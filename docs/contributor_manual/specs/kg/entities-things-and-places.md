@@ -16,7 +16,7 @@
 > child, with its id, its tag and its tests; this file points at it and never restates it. Nothing here is built
 > unless tagged [OK], and nothing built is specified here as new.
 > Tags: **[OK]** built and pinned · **[PARTIAL]** exists in part · **[GAP]** designed, not built ·
-> **[PROPOSED]** a design that waits on an owner question at the end of this file. Every line that is not [OK] cites
+> **[PROPOSED]** a design that waits on an owner question (none does now). Every line that is not [OK] cites
 > an issue. A test named without a folder is to be written by the step that builds the line. "R7" is ruling 7 of
 > "Owner rulings 2026-12-15".
 
@@ -79,7 +79,7 @@ taken; three were changed (R7, R14, R15).
 | R9 | **A source that is a thing** is linked to it; the source's custody is the last links of the thing's chain, marked as the institution's record; converted to statements later. | `etp.life.a-source-can-be-the-thing` |
 | R10 | **Life events** for every kind are a seeded starter list the project edits. | `etp.life.events-for-every-kind` |
 | R11 | **Agency** is exported as the source says it, never asserted. | "Data model as RDF", the row "Agent that is not a person" |
-| R12 | **Authority links:** `skos:exactMatch` when confirmed; a proposed link is never exported; `owl:sameAs` beside it for one release. The review found two errors in what this ruling was asked on; question 1. | the row "Authority link"; question 1 |
+| R12 | **Authority links:** `skos:exactMatch` when confirmed; a proposed link is never exported; `owl:sameAs` beside it for one release. The review found two errors in what this ruling was asked on; **corrected by R32.** | the row "Authority link" |
 | R13 | VIAF, the Library of Congress, Pleiades and GeoNames are **kept, after the owner's eight**. | `etp.authority.viaf-and-loc`, `etp.authority.pleiades-and-geonames` |
 | R14 | **Changed.** The stratigraphic matrix is a **full editor**, not a table first. | `etp.arch.matrix-*`, Steps 8.5 to 8.8 |
 | R15 | **Changed.** 3D also means **point clouds and reflectance (RTI) images**, in this spec. | `etp.model3d.point-cloud-*`, `etp.model3d.rti-*`, Steps 9.6 to 9.10 |
@@ -99,6 +99,21 @@ taken; three were changed (R7, R14, R15).
 | R29 | `../source/structured-data.md` **Steps 2.5 and 2.6 stay early**, beside the taxonomy. | Alpha order rows 15 and 16 |
 | R30 | **Outside look-ups** never send a living person or a restricted or sensitive item automatically; by hand only, showing first what is sent. | `etp.authority.nothing-restricted-is-sent-unasked` |
 | R31 | **Strands are an open list.** Ownership, custody and location, and use are a seeded starting set ("someone else might have different questions"); a project adds its own lines of enquiry about a thing, each with its events and its RDF pattern; ownership is shown first by default; the life view and search treat an added strand like a seeded one. | `etp.life.strands-are-a-seeded-open-list`, `etp.life.an-added-strand-is-a-chain-like-any-other`, `etp.screen.strands-are-added-and-renamed`, Steps 3.3 and 3.4 |
+
+**The last nine (about 21:00), on the questions of the second pass, and one addition.**
+
+| # | Ruling | Where it is written |
+|---:|---|---|
+| R32 | **A confirmed authority link on an entity is `la:equivalent`.** This corrects R12, which was asked on a wrong premise. | the row "Authority link"; `gazetteer.links-proposed-confirmed` |
+| R33 | **The CIDOC-CRM and Linked Art mapping and the Local Contexts handling are reviewed now, by the spec's author, against the published standards; a human expert reviews before 1.0.** | "Reviewed 2026-12-15" under "Data model as RDF" and under "Rights"; `etp.ld.mapping-is-expert-reviewed-before-1-0`, Step 4.13 |
+| R34 | **A glTF converter is approved as a dependency.** | `etp.model3d.is-a-source-kind`: GLTFKit2 |
+| R35 | **Readers for LAZ and E57 are approved as dependencies.** | `etp.model3d.point-cloud-is-a-source-kind`: laspy with lazrs; pye57 |
+| R36 | **A matrix made elsewhere is read** from a table of relations (CSV) and from the single most-used program's file; others on request. | `etp.arch.matrix-imports`, Step 8.9 |
+| R37 | **Each of the four built things with no home gets one; nothing built is dropped:** inclusion in a project's graph, comments on names and statements, the second SPARQL door, the speaker views. | `etp.screen.inclusion-in-a-projects-graph`, `etp.screen.comments-on-names-and-statements`, `etp.screen.second-sparql-door-is-a-documented-alias`, `etp.screen.statements-by-speaker`, Steps 1.10 to 1.13 |
+| R38 | **The tidy-ups are done:** the two card lines reworded, the two knowledge lanes leave `rotate:`, the two empty milestones are listed to close. | `kg/kg-entities-and-statements.md`; `roadmap.yaml`; the GitHub plan |
+| R39 | **Alpha 1's Suggested shows the suggestions already built;** the new predictor replaces them later. | `etp.screen.suggested-shows-what-is-built`, Step 1.14; Alpha order rows 25, 89 and 90 |
+| R40 | **Sensitive, and nobody there to ask: hold.** The outside look-up (or the export, or the answer) is skipped for that item, and the item goes on a "Waiting for You" list. | `etp.rights.sensitive-by-default-asks-first`, `etp.authority.nothing-restricted-is-sent-unasked`, `etp.rights.seen-and-set-in-the-app` |
+| #7822 | **The paragraph says who says so** (owner's review of real output, 2026-12-15: "En 1736, sanó a un niño enfermo" stated as fact). Attribution, disagreement, agency that is not a person's as the source states it, the tables for French, Portuguese, Italian, German, Latin and Arabic, and lives in more than one language: four steps queued in the lane `kg-paragraph`. | "Lives of everything", the parts table; Alpha order row 26; Alpha 1's acceptance |
 
 **R8 and R26 read together.** A label informs and never restricts. An item a label covers is, by default,
 *sensitive*, and sensitive means one thing only: **before it leaves the project, Fichero asks a person.** The
@@ -216,7 +231,7 @@ every kind": record, page, band, relations, chain; `ontology.life.one-model-for-
 | Part | Owner |
 |---|---|
 | The record (mentions add up; same-entity links are proposals a person decides) | `kg/people-and-lives.md` section A; a thing's own reasons, `things.record.*` |
-| The page (sections of sourced lines; no model prose) | `kg/people-and-lives.md` section C and I; as text, `kg/kg-paragraph-realisation.md` |
+| The page (sections of sourced lines; no model prose) | `kg/people-and-lives.md` section C and I; as text, `kg/kg-paragraph-realisation.md`. **The paragraph says who says so** (#7822): what a source states is attributed to it ("según el libro de milagros, sanó a un niño"), never stated as fact; agency that is not a person's is always attributed (R11); where sources disagree the paragraph says so in one sentence; names are said once and then shortened without guessing a gender; and it is written from tables for Spanish and English, and for French, Portuguese, Italian, German, Latin and Arabic, including a life whose sources are in more than one language. These are that spec's lines (its Stages 2 and 3; doubt as attribution is its Step 2.4, #6839), built by #7822's four steps in the lane `kg-paragraph`; this spec restates none of them and puts them in the Alpha order (row 26) |
 | Transactions (sale, gift, bequest, pawn, loan, theft, loss, move, valuation) as events with roles | `kg.card.transaction-is-an-event-with-roles` (`kg/kg-entities-and-statements.md`, section L); the seeded kinds, `things.transaction.*` |
 | The chain (who held it, in order, recorded passages and gaps, forks where sources disagree, three strands: owner, keeper, place) | `things.chain.*` (`kg/things-and-their-lives.md`) |
 | Suggestions (a likely link, a lost record, an inferred date), never drawn as fact | `kg/kg-predictions.md` |
@@ -287,8 +302,9 @@ it, so a reader can see that no example needs a model of its own.
   shown as the last links of the thing's chain, marked as the holding institution's record and never counted as
   a transaction a source states. Turning that custody list into statements sourced to the catalogue record is
   later work, done when catalogue records import as sources (Stage 7). *Use:* a book historian reads a copy's
-  life and turns its pages from the same page. *RDF:* `crm:P138_represents` (an image or a model of the thing) or
-  `crm:P70_documents`; for a digitised copy, the source is `crm:P130_shows_features_of` the copy. *Test:*
+  life and turns its pages from the same page. *RDF:* the row "A picture, a model or a scan of a thing" (the
+  file's visual item `crm:P138_represents` the thing); a written source about it `crm:P70_documents` it; for a
+  digitised copy, the source `crm:P130_shows_features_of` the copy. *Test:*
   test_source_is_the_thing.py.
 - `etp.life.events-for-every-kind` — **[GAP]** (#7819; ruled R10, R24) the seeded kinds of event reach lives that
   are not a person's or a movable thing's: made, repaired, altered, consecrated, destroyed (a thing or a
@@ -384,8 +400,9 @@ thing's own track: its places in date order, from its move events and attestatio
   confirmed by a person; a confirmed link can be undone. Candidates and the typed link are built on the engine
   side for places (`source.geo.gazetteer-candidates`, `source.geo.gazetteer-typed-record`, both [PARTIAL]); this
   line is met when the same holds for people and bodies and a person can do it in the app
-  (`kg.entity.authority-link-create`). *RDF:* a confirmed link is exported by the row "Authority link" of the
-  mapping (R12; question 1); a proposed one is never exported. *Test:* test_authority_links_are_confirmed.py.
+  (`kg.entity.authority-link-create`). *RDF:* a confirmed link is `la:equivalent` the authority's address (R32;
+  the row "Authority link" of the mapping); a proposed one is never exported. *Test:*
+  test_authority_links_are_confirmed.py.
 - `gazetteer.enrichment-kept-apart` — **[GAP]** (#5380) facts fetched from Wikidata or a gazetteer are statements
   sourced to it and the fetch date, in their own layer, never overwriting what the pages say; disagreements stand
   side by side, marked. The layer is `kg.enrich.imported-vs-extracted-layers` (#1674); this line adds that the
@@ -459,20 +476,28 @@ that line keeps its own renditions for reading signs and stands on the source ki
 
 **What the platform draws, and what it does not.** RealityKit and Quick Look load USD-family files. They do not
 load glTF, a point cloud or an RTI file. A glTF or GLB file is therefore kept as the original, exported unchanged,
-and drawn from a USDZ made from it on import; what makes that conversion is a dependency the owner approves
-(question 3), and until it is approved a glTF file imports, is listed, cited and exported, and its Preview says in
-words that it cannot be drawn yet. A point cloud and a reflectance image are drawn by Fichero's own renderers on
-the platform's graphics framework (Metal), with no dependency; reading LAZ and E57 needs one (question 4).
+and drawn from a USDZ made from it on import. A point cloud and a reflectance image are drawn by Fichero's own
+renderers on the platform's graphics framework (Metal).
+
+**The dependencies, approved by the owner (R34, R35), and why each** (licences and dates read on 2026-12-15):
+
+| Job | Library | Licence | Why this one |
+|---|---|---|---|
+| glTF and GLB to USDZ, in the app | **GLTFKit2** | MIT | a Swift and Objective-C loader that gives a SceneKit scene, which the platform's own writer saves as USDZ; no second runtime. Its notes say it does not yet conform to all of glTF 2.0, so a file that does not convert is kept and says so. The alternative read, Adobe's file-format plug-ins for OpenUSD, needs a whole OpenUSD build |
+| LAS and LAZ, on Fichero Server | **laspy** with its **lazrs** backend | BSD-2-Clause; MIT | laspy 2.7 is pure Python and current (January 2026); lazrs ships ready-built for Apple silicon, so nothing is compiled on the person's Mac. LASzip itself (Apache-2.0) and PDAL (BSD) were read and are heavier native builds |
+| E57, on Fichero Server | **pye57** | MIT, over libE57Format (BSL-1.0) | it wraps the library CloudCompare, MeshLab and FreeCAD read E57 with, and installs on Apple silicon; the pure-Rust `e57` package (MIT) is newer and marked alpha |
+| PLY; `.ptm` and `.rti` | none: Fichero's own readers | | PLY is simple; the two programs that read RTI files (Relight, OpenLIME) are under the GPL and are not used or copied. The readers are written from the formats' published descriptions, which this review did not fetch: the step confirms them first |
+
+Each is named in `NOTICE` and the licence list by the step that adds it.
 
 - `etp.model3d.is-a-source-kind` — **[GAP]** (#7819, #5366) a USDZ, glTF or GLB file imports as a source of kind
   3D model: stored by content hash like any original, with a rendered thumbnail, its size, its units where the
   file states them, and its attributes through the one resolver; it appears in the Library, in search and in
-  exports like any source. A glTF or GLB file is stored and exported as it came, and is drawn only once the
-  conversion of question 3 exists; before that its Preview says so. No 3D file is a source today (the 3D canvas
+  exports like any source. A glTF or GLB file is stored and exported as it came, and is drawn from a USDZ that
+  GLTFKit2 and the platform's writer make from it on import (R34); a file that does not convert is still a
+  source, and its Preview says in words that it cannot be drawn. No 3D file is a source today (the 3D canvas
   is a view of cards, not a source). *Use:* the object itself, not only its photograph, sits beside the pages
-  that mention it. *RDF:* `schema:3DModel` and `crm:E73_Information_Object`, `schema:encodingFormat`
-  `model/gltf-binary` or `model/vnd.usdz+zip`, `crm:P138_represents` the thing. *Test:*
-  test_3d_model_is_a_source.py.
+  that mention it. *RDF:* the row "3D model" of the mapping. *Test:* test_3d_model_is_a_source.py.
 - `etp.model3d.viewer` — **[GAP]** (#7819) the Preview shows a 3D model in a viewer on the Mac, iPad and iPhone
   (RealityKit, the platform's own, for USD-family files): turn, zoom, reset, a light that can be moved for raking
   light, and the model's segments as marks; empty, loading, a file that cannot be read and a file that cannot be
@@ -496,15 +521,16 @@ the platform's graphics framework (Metal), with no dependency; reading LAZ and E
   export as the file they came in as, with their segments as annotations and their record of the thing, in the
   bundle of `../export/open-standards-profile.md`; rights are applied as for an image (a restricted one is left
   out and counted). *Test:* test_3d_model_export.py.
-- `etp.model3d.point-cloud-is-a-source-kind` — **[GAP]** (#7819, #5366; ruled R15) a PLY or LAS file imports as a
+- `etp.model3d.point-cloud-is-a-source-kind` — **[GAP]** (#7819, #5366; ruled R15, R35) a PLY, LAS, LAZ or E57 file imports as a
   source of kind point cloud: stored by content hash, with its number of points, its bounds, its units, its
   coordinate reference system where the file states one (`source.geo.crs-explicit`), whether it has colour and
   intensity, and a rendered thumbnail. A cloud too large to hold is tiled once into a derived store that says its
-  age, so opening it reads only what is looked at and memory stays bounded on an 8 GB Mac. LAZ and E57 wait on
-  question 4. *Use:* the scan of a church interior or of a trench is evidence beside the plan and the register.
-  *RDF:* `crm:E73_Information_Object` with `dcterms:format` and `dcterms:extent` (the number of points),
-  `crm:P138_represents` the thing or the place; a georeferenced cloud has `geo:hasBoundingBox`. *Test:*
-  test_point_cloud_is_a_source.py.
+  age, so opening it reads only what is looked at and memory stays bounded on an 8 GB Mac. LAS and LAZ are read
+  with laspy and lazrs, E57 with pye57, PLY by Fichero's own reader; an E57 file with several scans imports as
+  one source with the scans as its parts. *Use:* the scan of a church interior or of a trench is evidence beside
+  the plan and the register. *RDF:* the row "Point cloud; reflectance image" of the mapping, with
+  `dcterms:extent` (the number of points); a georeferenced cloud has `geo:hasBoundingBox`. *Test:*
+  test_point_cloud_is_a_source.py (one small file of each of the four formats).
 - `etp.model3d.point-cloud-viewer` — **[GAP]** (#7819) the Preview draws a point cloud on the Mac and iPad (and
   reads it on iPhone): turn, zoom, reset; point size; colour by the file's colour, by height or by intensity; a
   section plane that cuts the cloud; and the distance between two picked points in the file's units. It draws
@@ -517,8 +543,8 @@ the platform's graphics framework (Metal), with no dependency; reading LAZ and E
   lights where the file states them, and a thumbnail under the default light. It is also a page: regions and
   lines can be found and read on any rendering of it, and a reading records the light it was made under. *Use:* a
   worn inscription or a seal is read under the light that shows it, and the reading says which light. *RDF:* the
-  surface is a `crm:E36_Visual_Item` shown by a `crm:E73_Information_Object` with `dcterms:format`; in IIIF it is
-  a canvas with its default rendering, the original file carried in the bundle. *Test:* test_rti_is_a_source.py.
+  row "Point cloud; reflectance image" of the mapping; in IIIF it is a canvas with its default rendering, the
+  original file carried in the bundle. *Test:* test_rti_is_a_source.py.
 - `etp.model3d.rti-relight-viewer` — **[GAP]** (#7819) the Preview of a reflectance image has a light a person
   drags over a half-sphere, with the renderings the field uses (default, specular enhancement, the surface
   normals), zoom and reset; Save Rendering keeps the image under the present light as a derived image that cites
@@ -625,7 +651,16 @@ be recording a real problem in the record.
   exported. *Test:* test_arch_matrix_phases_and_checks.py.
 - `etp.arch.matrix-exports` — **[GAP]** (#7819; ruled R14) the matrix exports as a drawing (PDF and SVG), as a
   graph file (GraphML) and as a table of relations (CSV), each relation with its source, through the gate for
-  what leaves. Reading a matrix made in another program is question 5. *Test:* test_arch_matrix_export.py.
+  what leaves. *Test:* test_arch_matrix_export.py.
+- `etp.arch.matrix-imports` — **[GAP]** (#7819; ruled R36) a matrix made elsewhere is read from a table of
+  relations (CSV: one row a relation, with the two context numbers, the relation, and optionally its source),
+  and from the file of the single most-used matrix program; other programs' files on request. Each import is a
+  dry run first that says what contexts and relations would be made and which already exist, then one audited
+  batch with one undo; every relation made says it came from that file, and a relation the file states and the
+  project's registers contradict is kept and flagged, as any loop is. Which program is "the most used" could not
+  be confirmed from published sources on 2026-12-15 ("Still open", 1), so the table of relations is built first.
+  *Use:* an excavation's matrix, drawn years ago in another program, is not redrawn by hand. *Test:*
+  test_arch_matrix_import.py.
 - `etp.arch.exports` — **[GAP]** (#7819) finds, contexts, relations and find spots export in RDF by the mapping,
   as tables (one per register, with the row each record came from), and find spots as GeoJSON with their
   coordinate reference system said; a find spot marked sensitive is exported as its mark says (left out, or
@@ -707,19 +742,60 @@ standard provenance, so most of the picture above cannot be asked.
 
 One table maps every record to RDF. It is **data in the engine** (`etp.ld.mapping-is-one-table`), read by the
 SPARQL graph, by every RDF export and by the documentation, so the three cannot drift. CIDOC-CRM with Linked Art
-is the main model and the schema.org classes that ship stay beside it (R4). Prefixes: `crm:` CIDOC-CRM, `la:`
-Linked Art, `crmarchaeo:`, `crmsci:`, `crmba:` (buildings), `bf:` BIBFRAME, `prov:` PROV-O, `oa:` Web Annotation,
-`skos:`, `foaf:`, `dcterms:`, `void:`, `schema:`, `geo:` GeoSPARQL, `xsd:`, `rs:` RightsStatements.org, `cc:`
-Creative Commons, `fichero:` (`https://fichero.app/ns#`, which exists) for what no vocabulary has. The data file
-pins **one published version of each vocabulary** (the CIDOC-CRM RDFS, and one version each of CRMarchaeo and
-CRMsci, whose property names changed between versions), and a test checks every class and property in the table
-against that version's own schema file.
+is the main model and the schema.org classes that ship stay beside it (R4). Prefixes: `crm:` CIDOC-CRM
+(`http://www.cidoc-crm.org/cidoc-crm/`), `la:` Linked Art (`https://linked.art/ns/terms/`), `crmarchaeo:`
+(`http://www.cidoc-crm.org/extensions/crmarchaeo/`), `crmsci:` (`http://www.cidoc-crm.org/extensions/crmsci/`),
+`crmdig:` (`http://www.cidoc-crm.org/extensions/crmdig/`), `bf:` BIBFRAME, `prov:` PROV-O, `oa:` Web Annotation,
+`skos:`, `foaf:`, `dcterms:`, `void:`, `schema:`, `geo:` GeoSPARQL, `xsd:`, `fichero:`
+(`https://fichero.app/ns#`, which exists) for what no vocabulary has. The data file pins **one published version
+of each vocabulary**: CIDOC-CRM 7.1.3 (the latest official one; 7.2 and later are drafts), CRMarchaeo 2.1.1,
+CRMsci 3.2, CRMdig 5.0, and the Linked Art context of version 1; a test checks every class and property in the
+table against that version's own schema file, and fails for a name it does not find.
 
-**This table is a draft until it has been checked** by a person who works with CIDOC-CRM and Linked Art. That is
-the standing ruling: the Linked Art and CIDOC-CRM profiles "wait on the maintainer's domain review; deliberately
-not advertised" (`kg/kg-enrichment.md`, #4826). Until then every export says "mapping: draft" with its version,
-and the Linked Art profile is not offered (question 2). The same holds for the rows on community labels, which a
-person who knows Local Contexts checks (R7).
+**Reviewed 2026-12-15 (R33).** The spec's author checked this table against the published CIDOC-CRM 7.1.3
+declarations and property-class file, the CRMarchaeo 2.1.1, CRMsci 3.2 and CRMdig 5.0 schema files, and the Linked
+Art model pages (base, provenance, acquisition, custody, movement, assertion, digital, actors, places, concepts,
+rights) and its context. **What the review changed:**
+
+- An authority link is `la:equivalent`, which Linked Art uses for people, places, objects and types alike; its
+  context has no `exact_match`. SKOS matching stays only between concepts in the SKOS reference lists.
+- A name is Linked Art's `crm:E33_E41_Linguistic_Appellation` (a name that has a language), not a bare `E41`.
+- Who asserted a statement is `crm:P14_carried_out_by` on the act of stating, and its source is
+  `crm:P16_used_specific_object`; `P14`'s range is an actor, so software is named only in PROV-O. The time-span
+  of that act "is the moment when the assignment took place" (Linked Art's words), which is why the date of the
+  thing stated is never put there.
+- `crm:P138_represents` starts from a visual item, not from a file. A photograph, a model or a scan is a
+  `crmdig:D1_Digital_Object`; what it shows is a `crm:E36_Visual_Item` that represents the thing and is
+  `la:digitally_shown_by` the file.
+- Copyright status is Linked Art's `crm:P104_is_subject_to` a `crm:E30_Right` typed with the rights statement's
+  or licence's address, on the work or its visual item and not on the physical thing; `dcterms:rights` and
+  `dcterms:license` are written beside it for plain readers.
+- A loss is a transfer of custody with no receiver, as Linked Art writes it.
+- Membership of a group is `crm:P107i_is_current_or_former_member_of`; where a thing is now is
+  `crm:P55_has_current_location`.
+- CRMarchaeo's physical relation is spelled `AP11_has_physical_relation_to`, between stratigraphic units; its
+  stratigraphic relation `AP13_has_stratigraphic_relation_to` joins genesis events, not units. A deposit is an
+  `A2_Stratigraphic_Volume_Unit` and a cut an `A3_Stratigraphic_Interface` (both are `A8`), and a find lies in a
+  deposit by `AP21_contains`. CRMarchaeo has no "equal to" between units. The finding's properties are
+  `O19_encountered_object` and `O21_encountered_at`, as first written.
+- The buildings extension CRMba is not used: its only release is from 2016 and written against a CIDOC-CRM two
+  major versions old. A building is an object typed with the Getty AAT concept "building" (aat:300004792), with
+  its place, which is what Linked Art does.
+- Linked Art has no pattern for a role, an ordered part, a gap in provenance, a name's period, a 3D model or a
+  community label. Each of those rows is Fichero's own or CIDOC-CRM's, and says so; the Linked Art profile
+  leaves out what it cannot say and the CIDOC-CRM graph keeps it.
+
+**What the review could not check, for the expert to start with:** the exact identifiers of `P82a` and `P82b`
+and of the inverse `P46i_forms_part_of` in the 7.1.3 schema file (read only in part; the pinned test will tell);
+the domains and ranges marked from a summary and not read word for word (`P9`, `P24`, `P26`, `P27`, `P30`,
+`P45`, `P89`, `P130`, `P183`, and CRMarchaeo's `AP11` to `AP21`); that CRMarchaeo 2.1.1 is written against CRMsci
+2.0 while this table pins CRMsci 3.2; BIBFRAME, GeoSPARQL and Web Annotation, which were not re-read; and
+whether Linked Art readers accept the Fichero-own rows beside theirs.
+
+**A human expert reviews before 1.0** (R33; this stands in for the "domain review" of #4826 until then). Until
+that review is recorded in the data file, every export says "mapping reviewed 2026-12-15, awaiting an expert's
+review" with its version, and the CIDOC-CRM and Linked Art exports are offered below the Release tier only
+(`etp.ld.mapping-is-expert-reviewed-before-1-0`). The same holds for the rows on community labels.
 
 **What does not change.** The classes and predicates that ship today stay beside the new ones, so a query that
 works now keeps working. The stored type values keep their spelling (`location`, `organization`); what changes
@@ -728,14 +804,14 @@ entity by today's class and by the new one.
 
 | Record | RDF | Notes |
 |---|---|---|
-| Entity | an address under the project's base address (`etp.ld.base-address-is-the-projects`; one id in every part, `profile.ids.one-id-everywhere`, `profile.links.one-link-two-forms`); `rdfs:label` the preferred form; every form `crm:P1_is_identified_by` a `crm:E41_Appellation` with its language | today: `https://fichero.app/entity/<id>`, `rdfs:label` and a schema.org class |
+| Entity | an address under the project's base address (`etp.ld.base-address-is-the-projects`; one id in every part, `profile.ids.one-id-everywhere`, `profile.links.one-link-two-forms`); `rdfs:label` the preferred form; every form `crm:P1_is_identified_by` a `crm:E33_E41_Linguistic_Appellation` (Linked Art's name class, an `E41`) with `crm:P72_has_language` | today: `https://fichero.app/entity/<id>`, `rdfs:label` and a schema.org class |
 | Kind: person | `crm:E21_Person` (and `foaf:Person`, `schema:Person`, as today) | |
 | Kind: place | `crm:E53_Place` (and `schema:Place`) | |
-| Kind: organisation | `crm:E74_Group` (and `schema:Organization`) | a lineage or a household is a group with a category |
+| Kind: organisation | `crm:E74_Group` (and `schema:Organization`); a member by `crm:P107i_is_current_or_former_member_of` | a lineage or a household is a group with a category |
 | Kind: event | `crm:E5_Event`, or the narrower class its kind of event maps to (below) | |
 | Kind: document | `crm:E31_Document` | a writing the sources speak of, not a page of the project |
 | Kind: object | `crm:E22_Human-Made_Object` | |
-| Kind: building | `crm:E22_Human-Made_Object` with `crm:P2_has_type` the Getty AAT concept for the building type | the core has no class for a building; the extension CRMba has `crmba:B1_Built_Work`, the alternative the domain review decides (question 2) |
+| Kind: building | `crm:E22_Human-Made_Object` with `crm:P2_has_type` the Getty AAT concept "building" (aat:300004792) or a narrower one, and `crm:P55_has_current_location` its place | as Linked Art does; the extension CRMba is not used (reviewed 2026-12-15) |
 | Kind: land | `crm:E27_Site`, with a `crm:E53_Place` for where it is | |
 | Kind: image | `crm:E22_Human-Made_Object` that `crm:P65_shows_visual_item` a `crm:E36_Visual_Item` | |
 | Kind: nature | `crm:E20_Biological_Object` (an animal, a plant), `crm:E26_Physical_Feature` (a river, a hill), `crm:E5_Event` (a storm, a flood); chosen by category | |
@@ -743,18 +819,18 @@ entity by today's class and by the new one.
 | A saint who was a person; a person and their relic | two records and a link (ruled 2026-12-09): `fichero:veneratedAs` from the person to the spiritual being; `fichero:remainsOf` from the relic (an object) to the person | never one record with both lives |
 | No kind | `crm:E1_CRM_Entity`, typed by the sources' word | |
 | Hybrid | one address with one `rdf:type` per kind | |
-| Whose a kind is | the act of typing (a `crm:E17_Type_Assignment`) carries `prov:wasAssociatedWith` the person or the named method | a proposed kind is not exported |
-| Category tree | a `skos:ConceptScheme` per tree; a category a `skos:Concept`; nesting `skos:broader`; a match to the Getty AAT `skos:exactMatch` or `skos:closeMatch` | SKOS matching is right here: both ends are concepts |
+| Whose a kind is | the act of typing, a `crm:E17_Type_Assignment` (`crm:P41_classified` the entity, `crm:P42_assigned` the kind), with `crm:P14_carried_out_by` the person, or `prov:wasAssociatedWith` the named method | a proposed kind is not exported |
+| Category tree | a `skos:ConceptScheme` per tree; a category a `skos:Concept` (in CIDOC-CRM terms a `crm:E55_Type`); nesting `skos:broader`; a match to the Getty AAT `la:equivalent`, and in the SKOS reference lists also `skos:exactMatch` or `skos:closeMatch` | in the Linked Art profile a scheme is a set and a category its member, as Linked Art writes concept schemes |
 | Membership in a category | `crm:P2_has_type` the category; for a category about a person, the statement says whose it is (`prov:wasAttributedTo` the source or the researcher) | only accepted memberships |
 | The sources' own word | a `skos:Concept` in the scheme "the sources' words", `skos:prefLabel` as written with its language; tied to the entity inside the statement that uses it (`fichero:sourcesWord` on the statement) | never merged with the historian's category |
 | Card field (attribute) | a property under the project's base address (`<base>/field/<name>`), declared with `rdfs:label` and, where one fits, `rdfs:subPropertyOf` a standard one: a measure `crm:P43_has_dimension` (`crm:E54_Dimension`, value and unit), a material `crm:P45_consists_of`, a title `dcterms:title` | a value's source is its statement |
 | Mention | an `oa:Annotation`, motivation `oa:identifying`: target the segment (the IIIF canvas and its region, a stretch of a recording, a point on a model), body the entity | |
 | Statement (what is said) | as today an `rdf:Statement` (`rdf:subject`, `rdf:predicate`, `rdf:object`) with `fichero:sourceDocument`, `fichero:sourcePageLabel`, `fichero:sourceExcerpt`; added: `prov:wasDerivedFrom` the segment and `prov:wasGeneratedBy` the act below. It is a `prov:Entity` and nothing else | |
-| The act of stating it (who says so) | a separate node, a `crm:E13_Attribute_Assignment` that is also a `prov:Activity`: `crm:P140_assigned_attribute_to` the subject, `crm:P141_assigned` the object, `crm:P177_assigned_property_of_type` the predicate; `prov:wasAssociatedWith` the person or the software (provider, model, prompt version); `prov:endedAtTime` when it was made | the date and place of *this* node are when and where the assertion was made, never when the thing happened |
+| The act of stating it (who says so) | a separate node, a `crm:E13_Attribute_Assignment` that is also a `prov:Activity`: `crm:P140_assigned_attribute_to` the subject, `crm:P141_assigned` the object, `crm:P177_assigned_property_of_type` the predicate; `crm:P16_used_specific_object` the source it was read from; `crm:P14_carried_out_by` the person who made it, and `prov:wasAssociatedWith` the person or the software (provider, model, prompt version; software is not an actor in CIDOC-CRM, so it is named only here); `prov:endedAtTime` when it was made | the date and place of *this* node are when and where the assertion was made, never when the thing happened |
 | When and where the thing stated happened | on the **event** the statement states: `crm:P4_has_time-span` a `crm:E52_Time-Span` and `crm:P7_took_place_at`. For a statement that states no event (an attribute, a relation): `fichero:statedDate` a `crm:E52_Time-Span` and `fichero:statedPlace`, on the `rdf:Statement` | qualifiers, never nodes of the graph view (`kg.qualifier.qualifiers-are-not-edges`) |
-| A time-span | `crm:P82a_begin_of_the_begin` and `crm:P82b_end_of_the_end`, both `xsd:dateTime` (as Linked Art writes them); the date as written, in EDTF, as `fichero:edtf` | a bound the source does not give is absent, never guessed |
+| A time-span | `crm:P82a_begin_of_the_begin` and `crm:P82b_end_of_the_end`, both `xsd:dateTime` (as Linked Art writes them; a time with no zone is read as UTC); the date as the source writes it, as a name of the time-span (`crm:P1_is_identified_by`, Linked Art's way to give a date for display); the date in EDTF as `fichero:edtf` | a bound the source does not give is absent, never guessed |
 | How sure, and its state | `fichero:confidence`, `fichero:curationState`, `fichero:epistemicStatus` (as today) | no standard vocabulary carries these |
-| Role in an event | the predicate for that role in the event's class (below). The role's own name where the class has no predicate for it: the property-class pattern of the CIDOC-CRM RDF (`crm:PC14_carried_out_by` with `crm:P01_has_domain`, `crm:P02_has_range`, `crm:P14.1_in_the_role_of` a `skos:Concept`). The source's own word for the role: `fichero:roleAsWritten` on the statement | |
+| Role in an event | the predicate for that role in the event's class (below). The role's own name where the class has no predicate for it: the property-class pattern of the CIDOC-CRM 7.1.3 PC file (`crm:PC14_carried_out_by` with `crm:P01_has_domain`, `crm:P02_has_range`, `crm:P14.1_in_the_role_of` a type). The source's own word for the role: `fichero:roleAsWritten` on the statement | Linked Art has no role pattern; its profile carries the actor and leaves the role to the statement |
 | Agent that is not a person | exported as the source's proposition (the statement), never as `crm:P14_carried_out_by` | R11; "Problems", 9 |
 | Relation between entities | a statement whose predicate is the project's relation type, a property under the project's base address (`<base>/relation/<name>`) with `owl:inverseOf` its inverse; kinship also as the matching `schema:` property | |
 | An event and the statement that states it | the event `fichero:statedBy` each statement it rests on, so every event opens its page | |
@@ -763,30 +839,31 @@ entity by today's class and by the new one.
 | Event: sale, gift, bequest (owner changes) | `crm:E8_Acquisition`: `crm:P24_transferred_title_of` the thing, `crm:P23_transferred_title_from`, `crm:P22_transferred_title_to`; a price as `la:Payment` with a `crm:E97_Monetary_Amount` | Linked Art's shape |
 | Event: pawn, loan, deposit, return (keeper changes) | `crm:E10_Transfer_of_Custody`: `crm:P30_transferred_custody_of`, `crm:P28_custody_surrendered_by`, `crm:P29_custody_received_by` | |
 | Event: move (place changes) | `crm:E9_Move`: `crm:P25_moved`, `crm:P27_moved_from`, `crm:P26_moved_to` | |
-| Event: theft, confiscation, loss, finding | `crm:E8_Acquisition` or `crm:E10_Transfer_of_Custody`, told apart by the kind; a loss with no receiver as `crm:E6_Destruction` only when the source says destroyed | |
+| Event: theft, confiscation, loss, finding | `crm:E8_Acquisition` or `crm:E10_Transfer_of_Custody`, told apart by the kind; a loss is a transfer of custody with no receiver (as Linked Art writes it), and `crm:E6_Destruction` only when the source says destroyed | |
 | Attestation: valuation, inventory line | a `crm:E13_Attribute_Assignment` assigning a `crm:E97_Monetary_Amount`; it names the holder and changes nothing | never a transaction (R24) |
 | Event: made, altered, destroyed; founded, dissolved | `crm:E12_Production`, `crm:E11_Modification`, `crm:E6_Destruction`; `crm:E66_Formation`, `crm:E68_Dissolution` | |
 | The provenance chain | a Linked Art provenance activity (`crm:E7_Activity` typed with the AAT concept for provenance) per passage, its parts the events above (`crm:P9_consists_of`), each with `fichero:order` (a whole number) and, between one and the next, `crm:P183_ends_before_the_start_of`; a **gap** is `fichero:ProvenanceGap` (`fichero:gapInChainOf` the thing, `fichero:afterHolder`, `fichero:beforeHolder`, either of which may be absent at an end of the chain) with the time-span between; a **fork** is both events, each with its source | no vocabulary names a gap, and CIDOC-CRM gives parts no order |
 | A strand of a life (a line of enquiry) | a `skos:Concept` in the project's scheme of strands; the chain's activity carries `crm:P2_has_type` its strand. Seeded: ownership (its events `crm:E8_Acquisition`), custody (`crm:E10_Transfer_of_Custody`), location (`crm:E9_Move`), use (`crm:E7_Activity` with `crm:P16_used_specific_object` the thing). A strand a project adds: its events are `crm:E7_Activity`, or the class its kinds of event already map to, with `crm:P2_has_type` the kind and `crm:P16_used_specific_object` or `crm:P12_occurred_in_the_presence_of` the thing | R31; an added strand needs no new vocabulary, only its concept |
-| The holder now | `crm:P52_has_current_owner` and `crm:P50_has_current_keeper`, written **only** from the last link of the chain, and only when that link is a recorded passage | every earlier holder is in the chain, not here |
+| The holder and the place now | `crm:P52_has_current_owner`, `crm:P50_has_current_keeper` and `crm:P55_has_current_location`, written **only** from the last link of the strand, and only when that link is a recorded passage | every earlier holder is in the chain, not here |
 | Place: geometry over time | `geo:hasGeometry` a geometry with `geo:asWKT`, each with its time-span and its source; `crm:P89_falls_within` a parent | also Linked Places Format, as built |
-| Place: names over time | each name a `crm:E41_Appellation`; its period `fichero:usedDuring` a `crm:E52_Time-Span` (CIDOC-CRM gives an appellation no time-span; Linked Places calls it `when`) | |
-| Authority link | **as ruled (R12):** confirmed, `skos:exactMatch` the authority's canonical address (the table in `knowledge/authorities.py`); proposed, never exported. Question 1 asks to write `la:equivalent` on entities instead, because `skos:exactMatch` on a person or a chalice says it is a concept; in the reference lists the place's or person's `skos:Concept` carries `skos:exactMatch` either way | no RDF export writes an authority link today, so there is no `owl:sameAs` to keep beside it |
+| Place: names over time | each name a `crm:E33_E41_Linguistic_Appellation`; its period `fichero:usedDuring` a `crm:E52_Time-Span` (neither CIDOC-CRM nor Linked Art gives a name a period; Linked Places calls it `when`) | |
+| Authority link | **as ruled (R32):** confirmed, `la:equivalent` the authority's canonical address (the table in `knowledge/authorities.py`), on an entity of any kind and on a category; proposed, never exported. In the SKOS reference lists the place's or person's `skos:Concept` also carries `skos:exactMatch`, where both ends are concepts | no RDF export writes an authority link today, so there is no `owl:sameAs` to keep, and none is written |
 | A value from an authority | a statement with `prov:wasDerivedFrom` the authority's address, `prov:generatedAtTime` the fetch, in the imported layer | |
 | Track, journey | a `crm:E7_Activity` typed journey whose parts (`crm:P9_consists_of`) are the moves and stops, each with `fichero:order` | |
 | Georeferenced map | the IIIF georeference annotation (`source.geo.iiif-georef-out`); a place drawn on it, an `oa:Annotation` on the canvas region | |
 | Source (a page, a recording, a map, a model) | as `../export/open-standards-profile.md` writes it: a IIIF canvas, `dcterms:` catalogue fields | |
-| 3D model | `schema:3DModel`, `crm:E73_Information_Object`, `crm:P138_represents` the thing | |
-| Point cloud; reflectance image | `crm:E73_Information_Object` with `dcterms:format` and `crm:P138_represents`; a mark on a reflectance image adds `fichero:lightDirection` | |
-| Find | `crm:E22_Human-Made_Object` or `crm:E20_Biological_Object`; its find number `crm:P1_is_identified_by` a `crm:E42_Identifier`; its context `fichero:foundInContext` | |
-| Context; trench; site | `crmarchaeo:A8_Stratigraphic_Unit`, its number a `crm:E42_Identifier`, its type `crm:P2_has_type`; part of its trench and site by `crm:P46i_forms_part_of`; the excavation `crmarchaeo:A9_Archaeological_Excavation` | |
-| The finding of a find | `crmsci:S19_Encounter_Event` with `crmsci:O19_encountered_object` and `crmsci:O21_encountered_at` (the names of CRMsci 2.0; the pinned version decides) | |
-| Stratigraphic relation | five properties of Fichero's own, `fichero:above`, `fichero:below`, `fichero:cuts`, `fichero:fills`, `fichero:equalTo`, each `rdfs:subPropertyOf crmarchaeo:AP11_has_physical_relation` | CRMarchaeo's own typing of a relation is a property of a property, which plain RDF cannot say; its `AP13` joins modifications, not units |
+| A picture, a model or a scan of a thing | the file is a `crmdig:D1_Digital_Object` with `dcterms:format` and `la:access_point`; what it shows is a `crm:E36_Visual_Item` that `crm:P138_represents` the thing and is `la:digitally_shown_by` the file | `P138` starts from a visual item, never from the file |
+| 3D model | the row above, and `schema:3DModel` with `schema:encodingFormat` (`model/vnd.usdz+zip`, `model/gltf-binary`) | Linked Art says nothing of 3D |
+| Point cloud; reflectance image | the same row, with `dcterms:format`; a mark on a reflectance image adds `fichero:lightDirection` | |
+| Find | `crm:E22_Human-Made_Object` or `crm:E20_Biological_Object`; its find number `crm:P1_is_identified_by` a `crm:E42_Identifier`; its context: from a deposit, `crmarchaeo:AP21_contains` (the deposit contains the find); from any context, also `fichero:foundInContext` | `AP21` starts only from a volume unit, so a find recorded against a cut needs Fichero's own property |
+| Context; trench; site | a deposit (a layer, a fill) `crmarchaeo:A2_Stratigraphic_Volume_Unit`, a cut or a surface `crmarchaeo:A3_Stratigraphic_Interface`, one of unknown type `crmarchaeo:A8_Stratigraphic_Unit` (the class of both); its number a `crm:E42_Identifier`, its type `crm:P2_has_type`; part of its trench and site by `crm:P46i_forms_part_of`; the excavation a `crmarchaeo:A9_Archaeological_Excavation` that `crmarchaeo:AP3_investigated` the site | |
+| The finding of a find | `crmsci:S19_Encounter_Event` with `crmsci:O19_encountered_object` and `crmsci:O21_encountered_at` (CRMsci 3.2) | |
+| Stratigraphic relation | properties of Fichero's own: `fichero:above`, `fichero:below`, `fichero:cuts` and `fichero:fills`, each `rdfs:subPropertyOf crmarchaeo:AP11_has_physical_relation_to`; and `fichero:equalTo`, which has no parent | CRMarchaeo types a physical relation only in its logic, which plain RDF cannot say; its `AP13` joins the events that made the units, not the units; it has no "equal to" |
 | Work, edition, copy | `bf:Work`, `bf:Instance`, `bf:Item` (`bf:instanceOf`, `bf:itemOf`); the copy also `crm:E22_Human-Made_Object`, with `bf:shelfMark` and `bf:heldBy` | |
-| Copyright status (a source or a digital object) | **one** of: `dcterms:rights` one of the twelve RightsStatements.org addresses, or `dcterms:license` a Creative Commons licence or public-domain mark | never both; never on a person, a saint or a chalice |
+| Copyright status (a source or a digital object) | `crm:P104_is_subject_to` a `crm:E30_Right` whose `crm:P2_has_type` is **one** of: one of the twelve RightsStatements.org addresses, or a Creative Commons licence or public-domain mark (Linked Art's pattern); written beside it for plain readers, `dcterms:rights` or `dcterms:license` the same address. A credit line is a text `crm:P67i_is_referred_to_by`, typed aat:300026687 | never both; on the work or its visual item, never on a person, a saint or a chalice |
 | The licence of the exported data itself | `dcterms:license` on the export (below), chosen by the person at export | repositories ask for it; usually CC0 |
 | Rights holder, custodian, community | `dcterms:rightsHolder`; `fichero:custodian`; `fichero:community` | the holder *now* is the row above |
-| Community label or notice | `fichero:communityLabel` a node with: the label's address at the Local Contexts Hub, the Hub project it belongs to (`dcterms:isPartOf`), its name and the community's own text unchanged, every translation as a language-tagged literal, the community (`prov:wasAttributedTo`), who placed it, and when it was last read from the Hub (`prov:generatedAtTime`) | Local Contexts publishes no RDF vocabulary this spec could verify; checked before it is built (R7) |
+| Community label or notice | `fichero:communityLabel` (or `fichero:communityNotice`) a node with: the Hub project it belongs to, by that project's identifier at the Hub (`dcterms:isPartOf`); the label's name, its group (provenance, protocol or permission) and the community's own text unchanged; every translation as a language-tagged literal; the addresses of its icon and of its recording; the community (`prov:wasAttributedTo`), or for a notice who placed it; and when it was last read from the Hub (`prov:generatedAtTime`). The same text is also written in `dcterms:rights`, because Local Contexts asks that labels sit in a rights field | Local Contexts publishes no RDF vocabulary and no identifier for one label of one project (read 2026-12-15); these are Fichero's own |
 | Sensitivity | `fichero:sensitivity` a `skos:Concept` from the project's scheme of reasons; who decided `prov:wasAttributedTo`; what to show in its place `fichero:showInstead` | carried only in an export that includes the item |
 | Restriction, consent | `dcterms:accessRights` (open, or restricted); consent as a `prov:Activity` with who, when and what for; neither says who the named readers are | the names of people who may see are never exported |
 | Who or what made anything | `prov:wasAttributedTo` (on a thing made) or `prov:wasAssociatedWith` (on an act) a `prov:Person` or a `prov:SoftwareAgent` (provider, model, prompt version); `prov:wasGeneratedBy` a run | `profile.provenance.prov-o-on-everything` |
@@ -901,6 +978,14 @@ The order the owner set, with what each is for and what exists:
 
 ### Behaviours: linked data
 
+- `etp.ld.mapping-is-expert-reviewed-before-1-0` — **[GAP]** (#7819, #4640; ruled R33; #4826 was closed asking
+  for this review) the mapping's data file records who reviewed it and when: the author's review of 2026-12-15
+  against the published standards, and then a human expert's for CIDOC-CRM and Linked Art and another's for the
+  Local Contexts rows. Until the two expert reviews are recorded, every export says "mapping reviewed
+  2026-12-15, awaiting an expert's review", and the CIDOC-CRM and Linked Art exports and the Hub connection are
+  offered in the Dev, Alpha and Beta tiers and not in Release; a test fails a Release build whose data file has
+  no expert review. *Use:* a museum that loads the export is not handed a mapping nobody in its field has read.
+  *Test:* test_mapping_review_gate.py.
 - `etp.ld.mapping-is-one-table` — **[GAP]** (#7819, #4640) the table "Data model as RDF" is one data file in the
   engine, with a row per record type and per field (class or property, vocabulary, whether it is exported); the
   SPARQL graph, every RDF export and the generated reference page read it, and a record type with no row fails a
@@ -937,7 +1022,7 @@ The order the owner set, with what each is for and what exists:
 - `etp.ld.service-is-refused-until-asked-for` — **[GAP]** (#7819; ruled R6) the request check of the SPARQL
   endpoint refuses a query that contains a `SERVICE` clause, in any letter case, with `SILENT`, and inside a
   subquery, before the query reaches the query library, and the refusal says in words that asking another server
-  is off. Today nothing refuses it and the library dials the address named (read 2026-12-15: a `SERVICE` to a
+  is off. Both doors refuse: the query route and its older twin (`POST /api/kg/sparql`). Today nothing refuses it and the library dials the address named (read 2026-12-15: a `SERVICE` to a
   closed local port raised a connection error, so it had dialled). This is a hole in what ships, not design: it
   is filed as a bug and built first, ahead of every other step. *Test:* test_sparql_service_is_refused.py.
 - `etp.ld.base-address-is-the-projects` — **[GAP]** (#7819; ruled R28) every address in exported and published
@@ -975,8 +1060,10 @@ The order the owner set, with what each is for and what exists:
   in the app is `kg.rdf-export-visible` (#4827). *Test:* test_export_profiles.py.
 - `etp.ld.linked-art-profile` — **[GAP]** (#7819, #4640; #4826 was closed with "needs the maintainer's domain
   review before anyone implements") **Linked Art** JSON-LD per thing: its record, its events, its chain
-  (`things.chain.exported-with-citations`). Not offered in the app, and not built, until the mapping has had its
-  domain review (question 2). *Test:* test_linked_art_profile.py (against Linked Art's published schema).
+  (`things.chain.exported-with-citations`), with what Linked Art cannot say left out and counted (roles, the
+  order of parts, gaps, a name's period, labels). Offered below the Release tier until the expert review of
+  `etp.ld.mapping-is-expert-reviewed-before-1-0` (R33). *Test:* test_linked_art_profile.py (against Linked Art's
+  published schema).
 - `etp.ld.import-says-where-it-came-from` — **[GAP]** (#7819, #4755) every fact that comes in from outside (an
   authority, an RDF or JSON-LD file, a library record, a register) is a statement in the imported layer with its
   source's address, the date fetched and the adapter or file it came through, shown wherever the value is shown
@@ -993,14 +1080,16 @@ The order the owner set, with what each is for and what exists:
   (`people.privacy.a-person-record-never-leaves-unasked`) and an item that is restricted or sensitive are left
   out of any automatic or bulk look-up and counted in its report ("12 not sent: 9 living, 3 sensitive"); a person
   with the owner's or an editor's role may send one by hand, from a sheet that shows the words that will be sent
-  and the address, and that sending is audited. A viewer sends nothing. *Test:*
+  and the address, and that sending is audited. Where nobody is there to ask (a look-up running as a recipe step
+  or a scheduled job), the look-up for that item is **held**: it is skipped, the rest of the job goes on, and the
+  item is put on the Waiting for You list with what would be sent and where (R40). A viewer sends nothing. *Test:*
   test_outside_lookup_passes_the_gate.py, OutsideLookupSheetTests.swift.
 - `etp.authority.factgrid` — **[GAP]** (#7819) FactGrid: search, fetch and reconcile through its Wikibase
   interface, and its SPARQL address for a federated query. *Use:* a historian of early modern Europe finds people
   and offices that Wikidata lacks. *Test:* test_authority_factgrid.py (recorded answers; no network in a test).
 - `etp.authority.getty` — **[GAP]** (#7819) the Getty vocabularies: ULAN for makers, TGN for places (its
   identifier exists), and AAT for **categories**, so a category in the project's tree can be matched to an AAT
-  concept by a link the person accepts (`skos:exactMatch` or `skos:closeMatch`), and a starter tree can be taken
+  concept by a link the person accepts (`la:equivalent`, R32; a looser one `skos:closeMatch`), and a starter tree can be taken
   from a branch of AAT (`proto.taxonomy.starter-trees-are-offered-never-imposed`). *Use:* "candlesticks" in one
   project and in another, or in a museum's data, are known to be the same category. *Test:*
   test_authority_getty.py.
@@ -1224,8 +1313,41 @@ notices an institution or a researcher places while that conversation has not ha
 community's, made and changed by it through the Local Contexts Hub, and a label's text may have translations and
 a recording. Many labels ask for something other than restriction (attribution, a named use, a provenance to be
 kept). Museum practice for sacred, secret and sensitive material, and for human remains: shown by decision. We
-adopt all of these as published, and invent no label. This section was written from general knowledge of Local
-Contexts; a person who knows it checks the section before Steps 2.9 and 2.10 are built (R7).
+adopt all of these as published, and invent no label.
+
+**Reviewed 2026-12-15 (R33)** against Local Contexts' own pages on the Labels, the Notices and the Hub's API
+(version 2, the default since February 2025). What the review found and this section now says:
+
+- **Labels are the community's; Notices are for institutions and researchers.** Labels come in three groups:
+  **provenance** (TK Attribution, Clan, Family, Multiple Communities, Community Voice, Creative; BC Provenance,
+  Multiple Communities, Clan), **protocol** (TK Verified, Non-Verified, Seasonal, Women General, Men General,
+  Women Restricted, Men Restricted, Culturally Sensitive, Secret/Sacred; BC Consent Verified, Consent
+  Non-Verified) and **permission** (TK Open to Commercialization, Non-Commercial, Community Use Only, Outreach,
+  Open to Collaboration; BC Research Use, Open to Collaboration, Open to Commercialization, Outreach,
+  Non-Commercial). Protocol labels "outline traditional protocols associated with access to this material".
+  Notices come in three groups too: engagement (Open to Collaborate), disclosure (Attribution Incomplete, TK
+  Notice, BC Notice) and collections care (Authorization, Belonging, Caring, Gender Aware, Leave Undisturbed,
+  Safety, Viewing, Withholding).
+- **A label informs.** Local Contexts calls the Labels "an educative and informational strategy"; nothing it
+  publishes makes one a legal instrument. This is R26.
+- **Showing one.** "The icons for the Labels cannot be changed"; a label's title and the community's customised
+  description "should always be easily accessible"; for a notice "the title, icon, and text must all be
+  displayed". Labels "should be incorporated into a rights management or similar field". A community may
+  translate a title and embed a recording in it.
+- **The Hub's API.** A key from a Hub account is needed for everything, public projects included. Keys are held
+  by confirmed communities, subscribed institutions, subscribed researchers and certified integration partners,
+  so the historian's own researcher account can hold the key, not only a community's or an institution's. One
+  project is read by its identifier, several at once, and a third call says which have changed since a date. A
+  project set to private at the Hub is not served at all. There is a sandbox with the same calls.
+- **Keeping up.** Changes at the Hub are served at once, and "regular updates should be scheduled or manually
+  run periodically"; Local Contexts suggests the small hours, Pacific time.
+
+**What the review could not check, for the expert to start with:** the names of the fields the API returns (the
+page that lists them refused the request; Step 2.9 reads them from the API itself); the name of the header the
+key travels in; any rate limit; whether a community can withdraw a label and how the API shows it; the
+address form of a Hub project's public page; and the "TK and BC Labels usage and style guide", a PDF this
+review did not read. **A person who works with Local Contexts reviews this section before 1.0**
+(`etp.ld.mapping-is-expert-reviewed-before-1-0`).
 
 **What exists.** `../source/rights-and-access.md` owns the rights and consent record and its enforcement, and its
 engine half is built in part: a record on a project, a source or a segment, with holders, consent, conditions,
@@ -1248,7 +1370,7 @@ before an item leaves; one **gate** that every way out passes through; and an **
 | Word | Who sets it | What it does |
 |---|---|---|
 | **Restricted** | a person, in a rights record | names who may see; everyone else is refused, in the app and on every way out |
-| **Sensitive** | a person; or a default (human remains, anything a community label covers, the kinds and categories a project adds) | before the item leaves the project, Fichero **asks a person**: include it, leave it out, or show something in its place. Inside the project nothing is hidden |
+| **Sensitive** | a person; or a default (human remains, anything a community label covers, the kinds and categories a project adds) | before the item leaves the project, Fichero **asks a person**: include it, leave it out, or show something in its place. With nobody there to ask, the item is **held** and listed under Waiting for You (R40). Inside the project nothing is hidden |
 | **Labelled** | the community, through the Hub | **informs**: the label is shown with the item and travels with it. It never refuses anything by itself; being labelled makes an item sensitive by default, and so asked about |
 
 **Rights are enforced inside Alpha** (R25). Sensitivity, the gate at export, publishing and the API, and the audit
@@ -1279,31 +1401,35 @@ the gate that makes it true (Alpha order).
   offered first, and nothing is chosen for them). *Use:* a reader of the export knows what they may do, in
   terms their repository already uses. *Test:* test_rights_vocabularies.py.
 - `etp.rights.hub-connection-reads-the-projects-labels` — **[GAP]** (#7819, #4953; ruled R7) Settings ›
-  Knowledge › Local Contexts connects the project to a project on the Local Contexts Hub with the community's or
-  the institution's own key. The key is kept in the Keychain of this Mac, never in the project's files, an
-  export or a log. Connected, Fichero reads that Hub project's labels and notices (for each: its address, its
-  kind, its name, the community's own text, every translation, the address of its icon and of its recording
-  where it has one, the community it is from, who placed it) and offers exactly those for attaching; a label is
-  never typed, composed or pasted in by hand. Reading is a call to the Hub: only the owner or an editor makes it,
-  the sheet shows the address first, and nothing of the project is sent. Without a connection the Rights section
-  says "Connect to the Local Contexts Hub to use a community's labels". Offline, the labels last read are used
-  and the date they were read is shown. Empty: "This Hub project has no labels yet." Error: the Hub's reason,
-  with Try Again. The step that builds this reads the Hub's own documentation for its present interface first
-  and names the version it built against. a11y: `settings.localcontexts.connect`,
+  Knowledge › Local Contexts connects the project to one or more projects on the Local Contexts Hub, each by its
+  identifier there, with a key from a Hub account: the community's, the institution's, or the historian's own
+  researcher account. The key is kept in the Keychain of this Mac, never in the project's files, an export or a
+  log. Connected, Fichero reads each Hub project through the Hub's API (version 2) and keeps, for each label and
+  notice, what the Hub returns: its name, its group, the community's own text, every translation, the addresses
+  of its icon and of its recording where it has one, the community it is from or who placed it. It offers
+  exactly those for attaching; a label is never typed, composed or pasted in by hand. Reading is a call to the
+  Hub: only the owner or an editor makes it, the sheet shows the address first, and nothing of the project is
+  sent. Without a connection the Rights section says "Connect to the Local Contexts Hub to use a community's
+  labels". Offline, the labels last read are used and the date they were read is shown. Empty: "This Hub project
+  has no labels yet." A project the Hub does not serve (it is private there, or the key may not read it) says
+  so in the Hub's words, with Try Again. Development and tests use the Hub's sandbox and recorded answers. a11y: `settings.localcontexts.connect`,
   `settings.localcontexts.project`, `settings.localcontexts.refresh`. *Use:* a community that has made its
   labels sees them, unaltered, on its material in the historian's project. *Test:* test_hub_connection.py
   (recorded answers; no network in a test), LocalContextsSettingsTests.swift.
 - `etp.rights.community-labels-are-carried-never-invented` — **[GAP]** (#7819, #4953; ruled R26) a label or a
   notice read from the Hub is attached to a source, a segment, an entity or a statement by a person, and from
   then on is shown with the community's own name, text and icon, unchanged and untranslated by Fichero, wherever
-  the item is shown, exported or published; its translations travel whole. **A label informs.** It refuses
+  the item is shown, exported or published; its translations travel whole. Where there is room for the icon
+  only, its title and text are one click away; a notice always shows its title, icon and text together. In an
+  export a label sits in the rights field of its item as well as in its own record, as Local Contexts asks. **A label informs.** It refuses
   nothing and hides nothing by itself; what the historian does about it is the historian's decision, recorded.
   An item a label covers is sensitive by default (`etp.rights.sensitive-by-default-asks-first`). A notice says
   who placed it (an institution or a researcher) and is never shown as a community's label. A project's own
   labels are kept apart and named as the project's (`source.rights.record`'s open labels). *Use:* a community's
   terms travel with its material. *Test:* test_community_labels_are_carried.py.
 - `etp.rights.labels-refresh-and-say-who-decided` — **[GAP]** (#7819; CARE's "authority to control") the labels
-  read from the Hub are read again on request and before every publish; a label whose text changed, or that the
+  read from the Hub are read again on request, before every publish, and once a day while the project is open
+  and online, by the Hub's call that says which projects changed since a date; a label whose text changed, or that the
   community has withdrawn, is listed for the historian with what changed, and nothing is removed or altered
   silently: a withdrawn label stays on the item marked "withdrawn by the community" with the date, until a person
   acts. The project records, for a community, who speaks for it in this project (a name, a role and how they
@@ -1324,11 +1450,14 @@ the gate that makes it true (Alpha order).
   beings, images, a category it names). Sensitive means **asks first**: an export, a publish or a hand-made
   look-up that would carry such an item shows a sheet listing them, by reason, and a person decides for each, or
   for all of one reason: include, leave out, or show in its place. The decision is recorded (who, when, for
-  which purpose) and stands until the item, its label or the purpose changes. Where no person is there to ask
-  (a scheduled export, a call through MCP, the command line or the SPARQL endpoint), an item with no recorded
-  decision is left out and counted as "waiting for a decision"; that is a question not yet answered, never a
-  refusal made by a label, and one decision by a person lifts it (question 9). Inside the project nothing is
-  hidden from its own people. *Test:* test_sensitive_by_default_asks_first.py, SensitiveAsksFirstSheetTests.swift.
+  which purpose) and stands until the item, its label or the purpose changes. In the sheet, items under a
+  protocol label are listed first, with the label's own text. Where no person is there to ask (a scheduled
+  export, a look-up running in a job, a call through MCP, the command line or the SPARQL endpoint), the item is
+  **held** (R40): it is skipped, the rest of the work goes on, and the item is put on the project's **Waiting
+  for You** list with the purpose, where it would have gone and when it was held. A person opens the list
+  (Knowledge › Waiting for You…; a count beside the Entities row while it is not empty), decides each item or
+  all of one reason, and may then run the held part again. A held item is a question not yet answered, never a
+  refusal made by a label. Inside the project nothing is hidden from its own people. *Test:* test_sensitive_by_default_asks_first.py, SensitiveAsksFirstSheetTests.swift.
 - `etp.rights.one-gate-for-everything-that-leaves` — **[GAP]** (#7819, #4953; ruled R25) one function decides what
   may leave, for one caller and one purpose (read, export, publish, answer the API, train, send to a model, send
   to an outside source), and answers yes, no, or "ask" with the reason and where the rule comes from. It is the
@@ -1359,7 +1488,10 @@ the gate that makes it true (Alpha order).
   editors set and withdraw them there and from Knowledge › Rights…; a restricted item says it is restricted and
   why wherever it would appear (`source.rights.restricted-is-said`); the export sheet and the publish sheet show,
   before anything is written, how many items will be withheld under each reason and how many wait for a
-  decision, and open the sheet of `etp.rights.sensitive-by-default-asks-first`. a11y: `inspector.rights`,
+  decision, and open the sheet of `etp.rights.sensitive-by-default-asks-first`. The **Waiting for You** list
+  shows what was held while nobody was there (R40): each item, the reason, the purpose and the date, with
+  Include, Leave Out, Show in Its Place, and Run Again for the held part; empty, it says "Nothing is waiting
+  for you." a11y: `kg.waiting-for-you`, `kg.waiting-for-you.row.<id>`, `inspector.rights`,
   `inspector.rights.status`, `inspector.rights.label.<id>`, `inspector.rights.sensitivity`,
   `export.withheld-report`, `export.asks-first`, `export.earlier-exports`. *Test:* RightsInspectorTests.swift,
   test_rights_api_refuses.py.
@@ -1390,19 +1522,20 @@ Every capability of this picture, the home it takes and the line that owns the s
 | Other names of an entity | 3 routes built | none | Inspector | `kg.entity.alias-editing` (#4828) |
 | Same-entity review pairs | 6 routes built | none | review surface | `people.bench.decide-by-key` (#7012), `people.record.link-is-a-proposal-with-reasons` (#7003) |
 | Statement review queues | built | `ClaimReviewQueueSheet` written, not mounted | review surface | `kg.claim.review-queue` (#372) |
-| Suggested links and facts | 14 routes built | `HeuristicReviewSheet` written, not mounted | Inspector "Suggested" | `kg.predict.inspector-suggested-section` (#7369) |
-| The life page and its paragraph | biography and paragraph routes built | none | Reader | `people.bio.is-a-reader-rendition` (#7008), `kg/kg-paragraph-realisation.md` |
+| Suggested links and facts | 14 routes built | `HeuristicReviewSheet` written, not mounted | Inspector "Suggested" | now, on what is built: `etp.screen.suggested-shows-what-is-built` (R39); later, fed by the predictor: `kg.predict.inspector-suggested-section` (#7369) |
+| The life page and its paragraph | biography and paragraph routes built | none | Reader | `people.bio.is-a-reader-rendition` (#7008), `kg/kg-paragraph-realisation.md` (the Reader draws it, #4838; it says who says so, #7822) |
 | Transactions and the chain | not built | none | life page | `things.chain.shown-on-the-life-page` (#7384) |
 | How many sources back a fact | 3 routes built | none (audit: no spec line) | Inspector, on a statement; a column | `etp.screen.fact-cross-check` |
 | Links between statements (supports, contradicts) | 6 routes built | a link can be made, not listed or removed | Inspector, on a statement | `etp.screen.statement-links` |
 | Standing curation rules | 8 routes built, 6 unreached | made in bulk, never seen | Settings › Knowledge | `etp.screen.curation-rules-list` |
 | Undo a statement merge; find duplicates in bulk | 3 routes built (audit: 2 unreached, 1 with no client) | none | Inspector, on a merged statement; Entities table and statements table | `etp.screen.statement-unmerge-and-bulk-duplicates` |
-| Include or leave out an item from a project's graph | 2 routes built, unreached | none | question 6 | `etp.screen.orphans-get-a-door-or-go` |
-| Comments on names and statements | 1 route built, no client, no spec | none | question 6 | `etp.screen.orphans-get-a-door-or-go` |
+| Include or leave out an item from a project's graph | 2 routes built, unreached | none | the tables' context menu and a column; the Inspector | `etp.screen.inclusion-in-a-projects-graph` |
+| Comments on names and statements | 1 route built (the read), no client, no spec | none | the Inspector, on a name and on a statement | `etp.screen.comments-on-names-and-statements` |
 | Names across scripts and languages (detect, transliterate, normalise, search) | 6 routes built, unreached | none | Search; the Inspector's other names | `../source/languages-scripts-signs.md` (#4939) owns the scripts; `kg.search.one-field` (#6770) owns folded names in search. Named here so the guard's baseline has an owner for the row; no line of this spec |
 | Interpretive frameworks, patterns and the reading circle | 16 routes built, no client | interpretations written, frameworks listed | the hermeneutic child's | `hermeneutic.pattern-and-circle-state-have-no-app-surface` (#4692, #7024) |
-| The second SPARQL door (`POST /api/kg/sparql`, a deprecated twin of the query route) | built, unreached | none needed | question 6 | `etp.screen.orphans-get-a-door-or-go` |
-| Speaker comparison and speaker groups | views written (`SpeakerComparisonView`, `SpeakerGroupView`), not mounted | none | question 6 | `etp.screen.orphans-get-a-door-or-go` (#4828 names speaker comparison) |
+| The second SPARQL door (`POST /api/kg/sparql`, an older twin of the query route) | built, unreached by the app | the console uses the query route | Settings › Knowledge, "SPARQL endpoint": both addresses shown; the API reference | `etp.screen.second-sparql-door-is-a-documented-alias` |
+| Statements grouped by who says them; two speakers compared | views written (`SpeakerComparisonView`, `SpeakerGroupView`: "groups claims by speaker"), not mounted | none | the statements table (Group by Speaker); an entity's page | `etp.screen.statements-by-speaker` (#4828 names speaker comparison) |
+| Things held while nobody was there to ask | not built | none | Knowledge › Waiting for You… | `etp.rights.seen-and-set-in-the-app`, `etp.rights.sensitive-by-default-asks-first` |
 | Top names, documents of a name, what it appears with | 5 routes built | `EntityDigestView` written, not mounted | Entities table, Inspector | `etp.screen.entity-browsing-aids` |
 | One search across names and statements | 3 routes built | none | Search | `search.name-and-statement-hits-are-their-own-rows` (#4604; `kg/kg-rendering.md` Step 1.5) |
 | Network measures; the whole-project graph | 10 routes and a page built | neighbourhood and Find Path only | graph | `explore/networks.md` (#5551); `etp.screen.whole-project-graph` |
@@ -1441,8 +1574,9 @@ spec's lane corrects them; nothing here re-specifies split or the enrich sheet.
   nothing opens are mounted in their homes or deleted, each by a decision recorded on #4828: `EntityDetailView`
   with `EntityNotesSection` and `EntitySourceGroupsView` (the entity page, in the Reader), `EntityKindChartView`
   (a summary above the Entities table grouped by kind), `EntityDigestView`, `EntityKindBlock`. A view that is
-  mounted reads through the generated client. `SpeakerComparisonView` and `SpeakerGroupView` are on the same
-  list and wait on question 6. *Test:* EntitiesScreensReachabilityTests.swift.
+  mounted reads through the generated client. `SpeakerComparisonView` and `SpeakerGroupView` are mounted by
+  `etp.screen.statements-by-speaker`, and `HeuristicReviewSheet`'s content by
+  `etp.screen.suggested-shows-what-is-built`. *Test:* EntitiesScreensReachabilityTests.swift.
 - `etp.screen.statement-kinds-and-certainty` — **[GAP]** (#7819, #7380) the project's list of statement kinds and
   its list of certainty levels are read and edited (add, rename, retire) as two more groups of the Entities
   table grouped by kind, under "Your types", by the commands and rules of `ontology.edit.types-in-the-table`;
@@ -1493,11 +1627,46 @@ spec's lane corrects them; nothing here re-specifies split or the enrich sheet.
   statements as proposals with their evidence, decided one at a time or together, each merge undoable. The
   routes exist (`POST /api/kg/claims/unmerge`, `/api/kg/claims/dedupe`, `/api/kg/entity-curation/dedupe`); the
   merge itself is `kg/kg-tables.md`'s. *Test:* StatementUnmergeTests.swift, FindDuplicatesTests.swift.
-- `etp.screen.orphans-get-a-door-or-go` — **[PROPOSED]** (#7819, #4828; question 6) four built things have no
-  home and no ruling: including or leaving out an item from a project's graph, comments on names and statements,
-  the second SPARQL door, and the two speaker views. Each gets a screen, or is marked internal, or is removed
-  with its tests moved to what replaces it, as question 6 is answered; until then each stays in the guard's
-  baseline with this line as its owner.
+- `etp.screen.suggested-shows-what-is-built` — **[GAP]** (#7819, #4759; ruled R39) the Inspector of a selected
+  entity has a Suggested section that lists the suggestions Fichero Server already makes (the routes the
+  unmounted `HeuristicReviewSheet` was written for): each row says what is suggested, why, and that it is a
+  suggestion and not a statement, with Accept, Reject and Cannot Tell as audited, undoable actions; nothing
+  suggested is drawn, counted or exported as a fact. Empty: "Nothing suggested for this yet." It is the section
+  `kg.predict.inspector-suggested-section` describes, built first on what exists; when the predictor of
+  `kg/kg-predictions.md` lands (#7365 to #7369) it replaces what feeds the section and adds its measured band in
+  words, and the screen does not change. a11y: `inspector.suggested`, `inspector.suggested.row.<id>`. *Use:*
+  Alpha 1 shows a historian that Fichero proposes and they decide. *Test:* SuggestedSectionTests.swift.
+- `etp.screen.inclusion-in-a-projects-graph` — **[GAP]** (#7819, #4828; ruled R37) a document, a name or a
+  statement can be marked as in or out of a project's graph from the context menu of the tables and from the
+  Inspector (Include in Graph, Leave Out of Graph), as an audited, undoable action on the routes that exist
+  (`POST` and `GET /api/kg/inclusion`); a column "In graph" shows and filters it, and the Inspector says which
+  projects include the item. Leaving a thing out of the graph does not delete it, hide it from search or change
+  its rights. *Use:* a historian keeps a doubtful register out of the network without losing its names. *Test:*
+  InclusionInGraphTests.swift.
+- `etp.screen.comments-on-names-and-statements` — **[GAP]** (#7819, #4828; ruled R37) the Inspector of a name
+  and of a statement has a Comments section: the thread that exists is read (`GET /api/kg/comments`), oldest
+  first, a reply under what it answers, and a person with the editor's role adds a comment or a reply as an
+  audited action. A comment is talk between the project's people about the record; it is not a note of the
+  historian's (`kg/kg-entity-inspector.md`) and not an interpretation (`kg/hermeneutic-layer.md`), and it is
+  never exported with the graph unless the export asks for comments. Nothing is listed on an item the reader
+  may not see. Empty: "No comments yet." a11y: `inspector.comments`, `inspector.comments.add`. *Use:* two
+  people working on one archive settle whether two Juan Pérez are one, where the question arose. *Test:*
+  test_kg_comments_write.py, CommentsInspectorTests.swift.
+- `etp.screen.statements-by-speaker` — **[GAP]** (#7819, #4828; ruled R37) the statements table has Group by
+  Speaker, which gathers statements under who says them in the source (a witness, a notary, a narrator), and an
+  entity's page has Compare Speakers, which sets what two speakers say about it side by side, each statement
+  with its page; the two written views (`SpeakerGroupView`, `SpeakerComparisonView`) are mounted for these and
+  read through the generated client. A statement whose source names no speaker is under "No speaker named" and
+  counted. *Use:* in a lawsuit, what each witness says about the image, side by side. *RDF:* the speaker is the
+  statement's `fichero:statedBySpeaker`, an entity; who says so in the *project* is the act of stating. *Test:*
+  StatementsBySpeakerTests.swift.
+- `etp.screen.second-sparql-door-is-a-documented-alias` — **[GAP]** (#7819, #7549; ruled R37) the older SPARQL
+  route (`POST /api/kg/sparql`) is kept as an alias of the query route for scripts written against it: it is
+  marked as an alias in the API reference and in the guard's list, it passes the same request check (updates
+  and `SERVICE` refused), the same gate and the same limits, and a test asks both doors the same queries and
+  gets the same answers and the same refusals. Settings › Knowledge shows the endpoint's two addresses and says
+  who may call them (R27). The app's console goes on using the query route. *Test:*
+  test_sparql_alias_is_the_same_door.py.
 
 ## Problems in the current plan
 
@@ -1510,8 +1679,8 @@ Each is a contradiction or a gap found while putting the specs together, or by t
    phases with two lanes, and `build-order.md` says tier 6 is worked beside tiers 1 to 5. **Still
    contradicting:** `../roadmap/master-plan-2026-11-28.md` says the knowledge graph is "after 1.0, from June" and
    "explicitly not in 1.0", and that Alpha 1 "stays on 20 December". This pass adds a dated pointer at its head;
-   the plan's own text is the manager's to revise. `roadmap.yaml`'s `rotate:` still lists two knowledge lanes
-   from when they had one rotating slot; with two lanes of their own they should leave it (question 7).
+   the plan's own text is the manager's to revise. `roadmap.yaml`'s `rotate:` listed two knowledge lanes from
+   when they had one rotating slot; *done (R38):* they leave it, having two lanes of their own.
 2. **One list of kinds is built by four steps in four specs.** `kg/people-and-lives.md` Step 1.2 (#7002) builds
    the closed list with five kinds; its Step 6.1 (not filed) adds the other six and makes kind a set;
    `../source/structured-data.md` Step 2.1 adds things and works as kinds; `kg/ontological-layer.md` Step 1.1
@@ -1553,16 +1722,17 @@ Each is a contradiction or a gap found while putting the specs together, or by t
     release; the owner ruled so (R12). Both halves of the premise were wrong. No RDF export writes an authority
     link today (only Linked Places, which writes `exactMatch`), so there is nothing to keep for a release. And
     `skos:exactMatch` relates concepts: on a person, a place or a chalice it says that thing is a concept. Linked
-    Art makes the distinction itself, `skos:exactMatch` for types and `la:equivalent` for everything else. *The
-    intent of R12 stands* (a confirmed link is a match and not an identity; a proposed one is never exported).
-    Which property writes it on an entity is question 1.
+    Art writes `la:equivalent` for every kind of record, types included (the second draft of this spec said it
+    used `skos:exactMatch` for types; the review of 2026-12-15 found its context has no such term). *The intent
+    of R12 stands* (a confirmed link is a match and not an identity; a proposed one is never exported). *Ruled
+    (R32):* `la:equivalent`.
 11. **A source can be a thing, and nothing says so.** *Ruled (R9):* `etp.life.a-source-can-be-the-thing`; this
     also answers the first open question of `kg/things-and-their-lives.md`.
 12. **Wording in three child lines that the closed list contradicts.** `things.record.mentions-add-up-to-a-thing`
     speaks of kinds "beneath `thing`" (ruled R2: read "any kind but person"). `kg.card.book-copy-and-work` says "a
     thing of kind `book`", and `kg.card.kinds-reach-things-and-works` lists "animal, plant or crop" as kinds; the
-    closed list has none of these (a book, an animal and a crop are categories). Changing a line's acceptance
-    text is the owner's (question 7); until then this spec reads each as a category.
+    closed list has none of these (a book, an animal and a crop are categories). *Done (R38):* the two card
+    lines are reworded in `kg/kg-entities-and-statements.md`; the first is read as R2 rules it.
 13. **Human remains.** The ruling of 2026-12-09 makes a body kept as a relic two records, the person and the
     thing, joined by a link; so does a saint who was a historical person. Archaeology brings burials. *Ruled
     (R8):* human remains are sensitive by default; the link has a row in the mapping.
@@ -1581,22 +1751,32 @@ Each is a contradiction or a gap found while putting the specs together, or by t
     review before anyone implements", and `kg/kg-enrichment.md` says the two profiles are "deliberately not
     advertised". The first draft's mapping never cited it and had errors a practitioner would have caught (a
     statement's date put on the act of asserting it; a sale and a bequest indistinguishable; names taken from two
-    versions of an extension). *Fixed in the table; still needed:* the review itself (question 2).
+    versions of an extension). *Ruled (R33):* reviewed on 2026-12-15 against the published standards, with what
+    changed and what could not be checked written under "Data model as RDF" and "Rights"; a human expert reviews
+    before 1.0 (Step 4.13), and until then the two exports stay below the Release tier.
 19. **A label that restricts against a label that informs.** R8 makes anything a label covers sensitive by
     default; R26 says a label only informs. *Reconciled, as the owner asked:* sensitive means "asks first"; the
-    table of three words under "Rights". One case the rulings do not reach is who is asked when nobody is there
-    (question 9).
+    table of three words under "Rights". With nobody there to ask: *ruled (R40)*, held and put on the Waiting
+    for You list.
 20. **"Suggested" at Alpha 1.** R22 names Suggested among Alpha 1's first screens. The Suggested section is
     `kg.predict.inspector-suggested-section` (#7369), which waits for four unbuilt steps of `kg/kg-predictions.md`
     that themselves wait for `../compute/correct-measure-distil.md`. Suggestions of an older kind are built
     (fourteen routes, with `HeuristicReviewSheet` written and not mounted), and that spec's Step 2.2 removes the
-    old sheet. Which of the two Alpha 1 means is question 8.
+    old sheet. *Ruled (R39):* Alpha 1 shows the suggestions that are built (`etp.screen.suggested-shows-what-is-built`,
+    Step 1.14, Alpha row 25); the predictor replaces what feeds the section later (rows 89 and 90), and that
+    spec's Step 2.2 then removes the old sheet's file, whose content the section already shows.
 21. **A child's build order names a step that moved.** `kg/people-and-lives.md` Step 1.1 waits for
     `kg.one.mention-is-the-link` "(`kg/kg-entities-and-statements.md` Step 1.3)"; that line is in Step 1.5 there.
     *Fixed here:* the Alpha order names Step 1.5; the child's sentence is corrected in this pass.
 22. **The platform does not draw three of the five new kinds of evidence.** RealityKit and Quick Look load
-    USD-family files, not glTF, point clouds or RTI files. *Fixed in the design; two dependencies to approve*
-    (questions 3 and 4).
+    USD-family files, not glTF, point clouds or RTI files. *Fixed in the design; the dependencies are approved
+    (R34, R35)* and named under "New kinds of evidence".
+24. **The paragraph states what a source states.** The owner's review of real output (#7822) found "En 1736,
+    sanó a un niño enfermo" said of an image as fact, no source named anywhere, and sources that disagree
+    flattened. `kg/kg-paragraph-realisation.md` already has the lines (doubt as attribution, disputes in one
+    sentence, the name once) in steps not yet built, and R11 already rules that agency which is not a person's
+    is the source's proposition. *Placed:* Alpha row 26, before the acceptance of Alpha 1.
+25. **Four built things had no home.** *Ruled (R37) and placed:* Steps 1.10 to 1.13.
 23. **Three strands, and a fourth the owner named.** `things.chain.three-strands` fixes owner, keeper and place;
     the owner's own list is ownership, custody and location, and use, and the owner asked that the list be open.
     *Ruled (R31):* four seeded, any number added; the child's line is unchanged and is the first three.
@@ -1672,7 +1852,7 @@ owned by a child keep their issue and are built from the child's text; steps of 
 two lanes (R1), the engine lane and the app lane each take the next row whose waits are met.
 
 **Alpha has no fixed date** (R22). **Alpha 1** ships when the first taxonomy and knowledge screens are in the app:
-kinds (row 12), cards (row 22), the paragraph (row 23) and Suggested (row 26; question 8). The rest of Alpha
+kinds (row 12), cards (row 22), the paragraph (row 23) and Suggested (row 25: the suggestions already built, R39). The rest of Alpha
 follows in two more cuts, and **rights come before anything leaves** (R25): rows 27 to 32 are above the first
 export (row 37).
 
@@ -1703,8 +1883,8 @@ export (row 37).
 | 22 | **The card** in the Inspector; the category browser (the card at the head of the life page arrives with row 46) | the same, Step 4.1 | 20, 21 | the card seen and edited |
 | 23 | **The paragraph** drawn in the Reader | `kg/kg-paragraph-realisation.md` Step 4.1 (#4838); its Steps 1.1 to 1.3 are built (#6846, #6835, #6836 closed) | nothing | an entity read as prose, every clause opening its statement |
 | 24 | A link is a proposal with reasons; the person decides | `kg/people-and-lives.md` Step 1.3 (#7003) | 9 | "are these two the same" is a decision |
-| 25 | One predictor per project; training; reasons; decide with undo | `kg/kg-predictions.md` Steps 1.1 to 1.4 (#7365 to #7368); they wait, outside this table, for `kg/kg-store-and-query.md` Stage 2 and `../compute/correct-measure-distil.md` Steps 1.1 to 2.2 | 24 | |
-| 26 | **Suggested** in the Inspector | the same, Step 2.1 (#7369) | 25 | a likely link, never drawn as fact (question 8) |
+| 25 | **Suggested** in the Inspector, showing the suggestions that are built (R39) | Step 1.14 here | nothing | a likely link or fact, labelled as a suggestion, decided where the entity is |
+| 26 | The paragraph says who says so: attribution, disagreement, agency that is not a person's as the source states it; the tables for French, Portuguese, Italian, German, Latin and Arabic; lives in more than one language | #7822, four steps queued in the lane `kg-paragraph` (`kg/kg-paragraph-realisation.md` Stages 2 and 3; its Step 2.4 is #6839) | 23 | "según el libro de milagros, sanó a un niño", never "sanó a un niño" |
 | | **Cut 2: rights before anything leaves, then the graph and its export** | | | |
 | 27 | A rights record on an entity | Step 2.1 here | nothing | a sacred object restricted as a thing |
 | 28 | A statement follows its evidence and its entities | Step 2.2 here | 27 | |
@@ -1764,16 +1944,23 @@ export (row 37).
 | 81 | Labels refreshed; who decided | Step 2.10 here | 80 | |
 | 82 | The whole-project graph as a scope; Rebuild Graph as a command | Step 1.7 here | nothing | |
 | 83 | Unmerge a statement; find duplicates in bulk | Step 1.8 here | nothing | |
-| 84 | The click-around walk of Alpha's acceptance | Step 4.10 here | 32, 37, 46, 58, 61, 66, 73 | |
+| 84 | Include an item in a project's graph, or leave it out | Step 1.10 here | nothing | |
+| 85 | Comments on names and statements | Step 1.11 here | nothing | |
+| 86 | Statements grouped and compared by who says them | Step 1.12 here | nothing | what each witness says, side by side |
+| 87 | The second SPARQL door is a documented alias, behind the same refusals | Step 1.13 here | 1, 30 | |
+| 88 | The click-around walk of Alpha's acceptance | Step 4.10 here | 32, 37, 46, 58, 61, 66, 73 | |
+| 89 | One predictor per project; training; reasons; decide with undo | `kg/kg-predictions.md` Steps 1.1 to 1.4 (#7365 to #7368); they wait, outside this table, for `kg/kg-store-and-query.md` Stage 2 and `../compute/correct-measure-distil.md` Steps 1.1 to 2.2 | 24 | |
+| 90 | The predictor's suggestions replace the built ones in the Suggested section, with no change of screen | the same, Step 2.1 (#7369) | 25, 89 | a measured band in words on every suggestion |
 
 **After Alpha**, in this order: a source can be the thing (Step 3.2); the published site's static RDF (Step
-4.11); the outside sources in the owner's order (Stage 6, each adapter a step); searching by steps, by distance
-and by what may leave (Steps 10.11 to 10.13); library entries (Stage 7); archaeological data with the matrix
-editor (Stage 8); 3D models, point clouds and reflectance images (Stage 9); the Linked Art profile (Step 4.12,
-after question 2); the time-period stamp retired (Step 1.9, after `kg/kg-predictions.md` Step 3.3); the orphans
-(Step 1.10, after question 6); and last, the guard's baseline empty (Step 1.11). The stages below are numbered by
-subject, not by order; the table is the order. The other steps of the children (the rest of the stitch bench,
-the rest of the paragraph, predictions' journey, the concept sheet) follow their own orders beside these.
+4.11); the Linked Art profile (Step 4.12); the outside sources in the owner's order (Stage 6, each adapter a
+step); searching by steps, by distance and by what may leave (Steps 10.11 to 10.13); library entries (Stage 7);
+archaeological data with the matrix editor (Stage 8); 3D models, point clouds and reflectance images (Stage 9);
+the time-period stamp retired (Step 1.9, after `kg/kg-predictions.md` Step 3.3); the guard's baseline empty (Step
+1.15); and, before 1.0, the mapping and the labels reviewed by a human expert (Step 4.13). The stages below are
+numbered by subject, not by order; the table is the order. The other steps of the children (the rest of the
+stitch bench, the rest of the paragraph, predictions' journey, the concept sheet) follow their own orders beside
+these.
 
 ### Stage 1 — A hole closed, and what is built, seen
 
@@ -1840,17 +2027,46 @@ App, on routes that exist.
 
 After `kg/kg-predictions.md` Step 3.3 (#7374). Its tests are replaced by that step's, none deleted before.
 
-#### Step 1.10 — Inclusion, comments, the second SPARQL door and the speaker views get a door or go
-- Behaviours: `etp.screen.orphans-get-a-door-or-go`
-- Tests: EntitiesScreensReachabilityTests.swift
+#### Step 1.10 — Include an item in a project's graph, or leave it out
+- Behaviours: `etp.screen.inclusion-in-a-projects-graph`
+- Tests: InclusionInGraphTests.swift
 - Size: S
 
-Waits on question 6.
+App, on routes that exist (R37).
 
-#### Step 1.11 — Every capability has a screen: the guard's baseline for these families is empty
+#### Step 1.11 — Comments on names and statements
+- Behaviours: `etp.screen.comments-on-names-and-statements`
+- Tests: test_kg_comments_write.py, CommentsInspectorTests.swift
+- Size: M
+
+The read route exists; the step adds the audited write if the action layer has none (R37).
+
+#### Step 1.12 — Statements grouped and compared by who says them
+- Behaviours: `etp.screen.statements-by-speaker`
+- Tests: StatementsBySpeakerTests.swift
+- Size: M
+
+App: the two written speaker views, mounted (R37).
+
+#### Step 1.13 — The second SPARQL door is a documented alias
+- Behaviours: `etp.screen.second-sparql-door-is-a-documented-alias`
+- Tests: test_sparql_alias_is_the_same_door.py
+- Depends on: 1.1
+- Size: S
+
+Fichero Server (R37). After Step 2.4, whose gate both doors pass.
+
+#### Step 1.14 — Suggested in the Inspector, showing the suggestions that are built
+- Behaviours: `etp.screen.suggested-shows-what-is-built`
+- Tests: SuggestedSectionTests.swift
+- Size: M
+
+App, on routes that exist (R39). `kg/kg-predictions.md` Step 2.1 (#7369) later changes what feeds the section, not the screen.
+
+#### Step 1.15 — Every capability has a screen: the guard's baseline for these families is empty
 - Behaviours: `etp.screen.every-capability-has-a-screen`
 - Tests: EntitiesScreensReachabilityTests.swift
-- Depends on: 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.10
+- Depends on: 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.10, 1.11, 1.12, 1.13, 1.14
 - Size: S
 
 Closes last, after the children's screens; the guard itself is #7820's.
@@ -1872,13 +2088,13 @@ Fichero Server, on `models/rights.py` and the one permission check.
 
 Fichero Server.
 
-#### Step 2.3 — Sensitivity marks; sensitive by default asks first
+#### Step 2.3 — Sensitivity marks; sensitive by default asks first; held when nobody is there
 - Behaviours: `etp.rights.sensitivity-is-set-by-a-person`, `etp.rights.sensitive-by-default-asks-first`
 - Tests: test_sensitivity_marks.py, test_sensitive_by_default_asks_first.py
 - Depends on: 2.1
 - Size: M
 
-Fichero Server: the marks, the defaults and the store of decisions. The sheet is Step 2.7's.
+Fichero Server: the marks, the defaults, the store of decisions and the held list (R40). The sheet and the Waiting for You list are Step 2.7's.
 
 #### Step 2.4 — The one gate, behind the RDF export, the SPARQL endpoint and the table exports
 - Behaviours: `etp.rights.one-gate-for-everything-that-leaves`
@@ -1904,13 +2120,13 @@ IIIF, the site, MCP, the command line, what Ask sends, outside look-ups. Split b
 
 Fichero Server (R3).
 
-#### Step 2.7 — The Rights section in the Inspector; the withheld report; the asks-first sheet
+#### Step 2.7 — The Rights section in the Inspector; the withheld report; the asks-first sheet; Waiting for You
 - Behaviours: `etp.rights.seen-and-set-in-the-app`
-- Tests: RightsInspectorTests.swift, test_rights_api_refuses.py, SensitiveAsksFirstSheetTests.swift
+- Tests: RightsInspectorTests.swift, test_rights_api_refuses.py, SensitiveAsksFirstSheetTests.swift, WaitingForYouListTests.swift
 - Depends on: 2.4, 2.6
 - Size: M
 
-App. Never before Step 2.4: a Rights section must be true when set. With `source.rights.restricted-is-said`.
+App. Never before Step 2.4: a Rights section must be true when set. With `source.rights.restricted-is-said`. Two batches (the section; the sheet and the list) if it passes 2,500 lines.
 
 #### Step 2.8 — Copyright status from the vocabularies; the licence of exported data
 - Behaviours: `etp.rights.statements-and-licences-from-the-vocabularies`
@@ -1926,7 +2142,7 @@ Fichero Server, then the field in the Rights section.
 - Depends on: 2.3, 2.7
 - Size: M
 
-R7. Not started before a person who knows Local Contexts has checked the section. Engine and app may be two batches.
+R7. Built against the Hub's API v2 and tested on its sandbox with recorded answers; the step reads the response's field names from the API, which the review of 2026-12-15 could not confirm. Engine and app may be two batches.
 
 #### Step 2.10 — Labels refreshed; who speaks and who decided
 - Behaviours: `etp.rights.labels-refresh-and-say-who-decided`
@@ -1979,7 +2195,7 @@ The fixture harness and the first two examples. The house and the person are add
 - Tests: test_rdf_mapping_table.py
 - Size: M
 
-Fichero Server: the data file, the check against each vocabulary's own schema file, the generated reference page. No export changes in this step. Marked "draft" until the domain review (question 2).
+Fichero Server: the data file, the check against each vocabulary's own schema file (CIDOC-CRM 7.1.3, CRMarchaeo 2.1.1, CRMsci 3.2, CRMdig 5.0, the Linked Art context), the generated reference page. No export changes in this step. The table says "reviewed 2026-12-15, awaiting an expert" until Step 4.13.
 
 #### Step 4.2 — The base address; kinds, categories and cards in the graph
 - Behaviours: `etp.ld.base-address-is-the-projects`, `etp.ld.kinds-categories-and-cards-in-the-graph`
@@ -2063,7 +2279,15 @@ R27. With `../export/public-site.md`.
 - Depends on: 4.8
 - Size: M
 
-Waits on question 2 (#4826).
+Offered below the Release tier until Step 4.13 (R33; #4826).
+
+#### Step 4.13 — The mapping and the labels are reviewed by a human expert before 1.0
+- Behaviours: `etp.ld.mapping-is-expert-reviewed-before-1-0`
+- Tests: test_mapping_review_gate.py
+- Depends on: 4.1
+- Size: S
+
+R33. The test is the gate; the review itself is a person's work, recorded in the data file.
 
 ### Stage 5 — Places
 
@@ -2303,6 +2527,14 @@ R14.
 - Depends on: 8.5, 2.4
 - Size: M
 
+#### Step 8.9 — A matrix made elsewhere is read
+- Behaviours: `etp.arch.matrix-imports`
+- Tests: test_arch_matrix_import.py
+- Depends on: 8.6
+- Size: M
+
+R36. The table of relations first; the one program's file second, after a sample file confirms its format.
+
 ### Stage 9 — 3D models, point clouds and reflectance images
 
 #### Step 9.1 — A 3D model is a source kind
@@ -2310,7 +2542,7 @@ R14.
 - Tests: test_3d_model_is_a_source.py
 - Size: M
 
-With #5366. glTF is stored and exported; drawing it waits on question 3.
+With #5366. glTF and GLB are converted to USDZ on import with GLTFKit2 (MIT; approved, R34) through the platform's own USDZ writer, the original kept.
 
 #### Step 9.2 — The 3D viewer
 - Behaviours: `etp.model3d.viewer`
@@ -2343,7 +2575,7 @@ The headset is not built in this step or any other; the line is carried here so 
 - Tests: test_point_cloud_is_a_source.py
 - Size: M
 
-R15. PLY and LAS; LAZ and E57 wait on question 4.
+R15, R35. PLY by Fichero's own reader; LAS and LAZ with laspy and its lazrs backend (BSD-2-Clause, MIT); E57 with pye57 (MIT, over libE57Format, BSL-1.0). One reader a batch if it passes 2,500 lines.
 
 #### Step 9.7 — The point cloud viewer
 - Behaviours: `etp.model3d.point-cloud-viewer`
@@ -2471,7 +2703,8 @@ After `kg/kg-store-and-query.md` Step 2.4 (#6758: every walk bounded).
 
 **Alpha 1** (R22) is met when a historian opens an entity and reads its kinds in whose words, changes a kind with
 undo, reads and edits its card in the Inspector, reads its paragraph in the Reader with every clause opening its
-statement, and decides a suggestion in the Inspector's Suggested section.
+statement and with what an image or a river is said to have done attributed to the source that says it (#7822),
+and decides one of the suggestions that are built in the Inspector's Suggested section (R39).
 
 **Alpha** is met when a historian, on four of the six worked examples (the image, the candlestick, the house, the
 person): opens the devotional image and reads "Object · Spiritual being" with the sources' three words beneath
@@ -2488,7 +2721,7 @@ SPARQL, saves it and exports its rows; and adds a strand "conservation" and sees
 Stage 7); the sherd opens with its context and its find spot, and its trench's matrix is drawn, a relation is
 added by dragging and undone (the sixth, with Stage 8); the chalice's model turns in the viewer with its maker's
 mark cited, a scan of the church opens as a point cloud, and a seal's reflectance image is read under a moved
-light (Stage 9); and a community's label, read from the Hub, is shown on the image and travels in its export
+light (Stage 9); a matrix made elsewhere is read from a table of relations (Step 8.9); and a community's label, read from the Hub, is shown on the image and travels in its export
 (Step 2.9).
 
 ## Test matrix
@@ -2527,7 +2760,9 @@ light (Stage 9); and a community's label, read from the Hub, is shown on the ima
 `inspector.rights.status`, `inspector.rights.label.<id>`, `inspector.rights.sensitivity`,
 `export.withheld-report`, `export.asks-first`, `export.earlier-exports`, `settings.localcontexts.connect`,
 `settings.localcontexts.project`, `settings.localcontexts.refresh`, `search.kind.graph`, `search.token.<key>`,
-`search.token.menu`, `search.show-query`, `search.export-results`. The children's identifiers are theirs.
+`search.token.menu`, `search.show-query`, `search.export-results`, `kg.waiting-for-you`,
+`kg.waiting-for-you.row.<id>`, `inspector.suggested`, `inspector.suggested.row.<id>`, `inspector.comments`,
+`inspector.comments.add`. The children's identifiers are theirs.
 
 ## UX completeness
 
@@ -2539,63 +2774,24 @@ shortened by the app. In the matrix and the viewers nothing is told by colour al
 
 ## Questions for the owner
 
-The twenty-one questions of the first draft and nine more were answered on 2026-12-15 and are "Owner rulings
-2026-12-15" above; none of them is repeated here. These nine are new: each comes from the review, or from a ruling
-meeting something neither of us had seen. Each has its options and a recommendation. None blocks rows 1 to 24 of
-the Alpha order; question 8 decides row 26, question 1 one row of the mapping (row 33), question 9 one case of
-row 29.
+None is open. The thirty questions of the first two drafts and the nine of the second pass were answered on
+2026-12-15 and are "Owner rulings 2026-12-15" above (R1 to R40).
 
-1. **Which property writes a confirmed authority link on an entity (R12, corrected).** You ruled `skos:exactMatch`
-   with `owl:sameAs` beside it for one release, on my recommendation. Two things I told you were wrong
-   ("Problems", 10): nothing writes `owl:sameAs` today, and `skos:exactMatch` on a person or a chalice says it is
-   a concept. (a) As ruled: `skos:exactMatch` on everything. (b) `la:equivalent` on entities, as Linked Art does;
-   `skos:exactMatch` on categories and in the reference lists, where both ends are concepts; no `owl:sameAs`,
-   since there is none to keep. (c) `owl:sameAs` on entities, which claims identity. *Recommend (b):* it keeps
-   what you ruled (a match, not an identity; proposed links never exported) and exports nothing false.
-2. **The domain review of the RDF table, and of the Local Contexts section.** #4826 was closed with "needs the
-   maintainer's domain review before anyone implements", and R7 asks that someone who knows Local Contexts check
-   that section. (a) Nothing of the mapping is built until a practitioner has checked it. (b) Steps 4.1 to 4.9
-   are built with the mapping marked "draft" in every export; the Linked Art profile (Step 4.12) and the label
-   rows wait for the check. (c) Ship it unchecked. *Recommend (b)*, and please say who the two checkers are;
-   (a) stops Alpha's export, (c) breaks the standing ruling. The same review settles whether a building is an
-   object with a type or CRMba's built work.
-3. **Drawing glTF.** The platform's 3D framework does not load glTF. (a) USD-family files are drawn now; a glTF
-   file imports, is kept and exported unchanged, and is drawn once a converter is approved as a dependency (the
-   step names the candidates and their licences). (b) Approve a converter now. (c) USDZ only; glTF refused.
-   *Recommend (a):* nothing is lost or refused, and the dependency is your decision when you see the candidates.
-4. **Point clouds and reflectance images: which files first** (R15). Fichero can read PLY, uncompressed LAS,
-   `.ptm` and `.rti` with code of its own; LAZ and E57 need a library each. (a) PLY, LAS, `.ptm` and `.rti` now;
-   LAZ and E57 when you approve the two libraries. (b) All six now, approving the libraries with this spec.
-   (c) Only the formats with no dependency, for good. *Recommend (a).* Most survey scans arrive as LAZ or E57, so
-   the second half matters and should not wait long.
-5. **Reading a matrix made elsewhere** (R14). The editor exports a drawing, GraphML and a table of relations.
-   (a) Also read the files of the two matrix programs archaeologists use (Harris Matrix Composer, Stratify), each
-   a small reader, as a dry run with one undo. (b) Read only a table of relations (CSV), which both can produce.
-   *Recommend (b) now, (a) when an excavation project asks:* the table covers both and needs no format research.
-6. **Four built things with no home and no ruling.** For each, a door, "internal", or removal. *Recommend:*
-   **including or leaving out an item from a project's graph**: a door, as Include in Graph and Leave Out in the
-   context menu of the tables, since two specs already speak of inclusion; **comments on names and statements**:
-   marked internal until collaboration has a spec that owns comments, because one route with no spec is not a
-   feature; **the second SPARQL door** (`POST /api/kg/sparql`, a deprecated twin): marked internal now and
-   removed at 1.0, its tests moved to the query route's; **the two speaker views**: decided on #4828 by whoever
-   owns recordings, since they are about speakers in a recording and not about entities.
-7. **Three small corrections that are yours to allow.** (a) `kg.card.book-copy-and-work` says "a thing of kind
-   `book`" and `kg.card.kinds-reach-things-and-works` lists "animal, plant or crop" as kinds; by the closed list
-   these are categories. Allow the two lines to be reworded (a `Spec-change:`)? (b) `roadmap.yaml`'s `rotate:`
-   still gives `kg-store-and-query` and `kg-readable-representation` a rotating slot; with two lanes of their own
-   (R1) they should leave it. (c) GitHub has fourteen open knowledge milestones, not the twelve I told you:
-   `kg-interactions` has no open issue and `kg-lenses-and-the-inspector` has three that the plan moves; close
-   both when empty? *Recommend yes to all three.*
-8. **What "Suggested" means for Alpha 1** (R22). The new Suggested section (#7369) waits for four unbuilt steps
-   of `kg/kg-predictions.md`, which wait for the measuring work of another spec. Suggestions of the older kind
-   are built, with a sheet that is written and not mounted. (a) Alpha 1 waits for the new predictor. (b) Alpha 1
-   ships the Suggested section in the Inspector showing the suggestions that are built, each labelled as a
-   suggestion and decided there; the new predictor replaces what feeds it, with no change of screen. (c) Alpha 1
-   ships without Suggested. *Recommend (b):* the screen you named lands first, on what is built, and the
-   predictor's honest bands arrive behind it. It needs one sentence added to `kg/kg-predictions.md` Step 2.1.
-9. **Sensitive, and nobody there to ask** (R8 with R26). You ruled that sensitive means "asks first" and that a
-   label never blocks. A scheduled export, a tool call or the endpoint answering a collaborator has no person to
-   ask. (a) An item with no recorded decision is left out and counted as "waiting for a decision", and one
-   decision by a person lifts it. (b) It is included, with its label. (c) The whole export stops until someone
-   decides. *Recommend (a):* it is a question not yet answered, not a refusal by a label, and it is the only one
-   of the three that cannot publish a burial's find spot by accident.
+**Still open after the third pass** (facts to settle, each with what this spec does meanwhile; none blocks a row
+of the Alpha order):
+
+1. **Which matrix program's file is read** (R36 asks for "the single most-used program's format"). This pass could
+   not confirm it from published sources: the site of Harris Matrix Composer, the program most often named in
+   the literature this spec's author knows, no longer answers (its address is parked), and Stratify's site
+   failed to load. *What the spec does:* Step 8.9 reads the table of relations (CSV) first, which every program
+   can produce; for the second format it takes Harris Matrix Composer's file if a sample file shows it can be
+   read, and otherwise Stratify's plain-text list. *Recommend:* an archaeologist the owner knows names the
+   program their colleagues use, before Step 8.9 is started.
+2. **The two human experts before 1.0** (R33): one who works with CIDOC-CRM and Linked Art, one who works with
+   Local Contexts. Step 4.13 is the gate. What the review of 2026-12-15 could not check is listed under "Data
+   model as RDF" and under "Rights", so the expert starts there.
+3. **GLTFKit2's limits** (R34). Its own notes say it does not yet conform to all of glTF 2.0. *What the spec
+   does:* Step 9.1 tests the conversion on the published sample models, and a file that does not convert stays
+   stored, cited and exported, and says in words that it cannot be drawn. If too many fail, the alternative is
+   Adobe's file-format plug-ins for OpenUSD (which read glTF), a much heavier dependency that would need its own
+   approval.
