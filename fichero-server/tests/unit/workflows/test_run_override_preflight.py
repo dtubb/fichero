@@ -16,7 +16,7 @@ import pytest
 from fastapi import HTTPException
 
 from fichero_server.api.routes.workflow.workflows import create_workflow_impl
-from fichero_server.api.routes.workflow_execution.core import _validate_workflow_for_execution
+from fichero_server.api.routes.workflow_execution.core import validate_workflow_for_execution
 from fichero_server.models import Workflow
 from fichero_server.workflows.types import WorkflowDef
 
@@ -44,7 +44,7 @@ def test_a_run_with_a_model_is_checked_against_that_model(only_an_openrouter_key
     request = SimpleNamespace(provider_override="openrouter", model_override="google/gemini-3-flash-preview")
     stored = _transcribe_stored_as_openai()
     nodes_before = json.dumps(stored.nodes, sort_keys=True)
-    assert _validate_workflow_for_execution(stored, request, None) is None
+    assert validate_workflow_for_execution(stored, request, None) is None
     # The choice is checked on a copy: the stored workflow is not rewritten by a preflight.
     assert stored.provider == "openai" and json.dumps(stored.nodes, sort_keys=True) == nodes_before
 
@@ -53,7 +53,7 @@ def test_without_a_choice_the_stored_provider_is_still_checked(only_an_openroute
     """WHY: the fix must not switch the check off. A run with no choice really will call the stored
     provider, so a missing key for it is still refused before the run starts."""
     with pytest.raises(HTTPException) as refused:
-        _validate_workflow_for_execution(_transcribe_stored_as_openai(), SimpleNamespace(), None)
+        validate_workflow_for_execution(_transcribe_stored_as_openai(), SimpleNamespace(), None)
     assert "requires an API key" in refused.value.detail
 
 

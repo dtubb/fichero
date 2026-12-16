@@ -130,7 +130,7 @@ def _build_workflow_with_checkpointer(
     )
 
 
-def _validate_workflow_for_execution(
+def validate_workflow_for_execution(
     workflow: Workflow,
     request: "ExecuteWorkflowRequest | None" = None,
     db: "Database | None" = None,
@@ -433,7 +433,7 @@ async def execute_workflow(
         from fichero_server.llm.spend import CloudSpendRefusedError  # noqa: PLC0415
 
         try:
-            _validate_workflow_for_execution(workflow, request, db)
+            validate_workflow_for_execution(workflow, request, db)
         except (EgressRefusedError, CloudSpendRefusedError) as refused:
             # A cloud refusal at the door (`ai.cloud.hand-run-refused-before-it-starts`): the words AND the typed refusal, so a
             # client offers the fixes as buttons and reads no sentence. `detail` is an object the app's error reader already takes.
@@ -982,7 +982,7 @@ async def read_again(db: Database, thread_id: str, *, documents: list[str] | Non
         skip_cache=bool(started_with.get("skip_cache")) and not reopen,
         force_recompute=bool(started_with.get("force_recompute")) and not reopen,
     )
-    _validate_workflow_for_execution(workflow, request, db)
+    validate_workflow_for_execution(workflow, request, db)
     try:
         await start_run(db, workflow, request, new_thread,
                         started_by=None if reopen else f"{READ_AGAIN_PREFIX}{thread_id}")
