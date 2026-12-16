@@ -158,7 +158,7 @@ def page_from_library(
         reading_kind=reading_kind,
     )
 
-    from fichero_server.api.routes.document.segment_readings import segment_order_key
+    from fichero_server.models.segments import segment_order_key
 
     # The page's order, the same key as its text (#5137): the database's row order is none.
     rows = sorted(

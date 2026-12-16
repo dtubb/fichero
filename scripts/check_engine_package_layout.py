@@ -37,7 +37,7 @@ FLOOR = 300  # 0.5 x the engine's modules at 2026-12-15
 # Baseline of today's tree (`--generate`). A count may only fall.
 BASELINE: dict[str, int] = {
     "actions-in-routers": 481,
-    "outside-importers": 119,
+    "outside-importers": 118,
     "private-names": 85,
 }
 
