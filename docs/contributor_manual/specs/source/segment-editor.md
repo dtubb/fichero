@@ -1017,7 +1017,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   * the order is `document_id, bbox_y, bbox_x, id` — down and ACROSS each page, then the id as a
     total tie-break. Stable, so a page break cannot show one row twice while never showing
     another (`created_at` cannot do that: rows written in one transaction share a timestamp), and
-    it is the same order `_segment_order_key` uses, so a scoped list reads the way the page reads.
+    it is the same order `segment_order_key` uses, so a scoped list reads the way the page reads.
     **Not `box_index`**, which is not a column at all: a real row's engine index lives in
     `metadata["box_index"]` and is only meaningful within one pass.
   * `limit` is capped at 1000 in the signature (`source.store.bounded-reads`), and `document_ids`
