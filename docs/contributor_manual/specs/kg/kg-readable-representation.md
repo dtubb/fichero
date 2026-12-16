@@ -287,6 +287,12 @@ often the wrong subject; not multilingual.
   showing, and neither highlight changes the current selection. This is the concrete,
   dual-surface form the "one gesture" ruling takes once there are two source renditions
   (transcript text and page image) to keep in sync, not a new requirement beyond it.
+  **Readable paragraph (#4852), built, untested, unseen, tag stays BROKEN:** the entity digest's
+  readable paragraph (Dev tier) opens the source on a click of a clause's own text as well as its numbered
+  citation; a citation whose statement the digest did not load is fetched by id (`getClaim`) and opened; both go
+  through `ClaimSourceRequest.request(for:destination: .both)`, the landing a biography sentence gets; an open
+  that fails says why under the paragraph. Code: `ReadableSourceOpener`, `ReadableEntry.Sentence.pieces`.
+  Test: `ReadableSourceOpenTests` (written, not yet run).
 - `kg.read.source-request-declares-intent` — **[BROKEN]** (#4834, retagged 2026-09-19 from the
   maintainer's own test session) clicking a claim in the Inspector goes to the page, the
   highlight is not precise, and he loses his place — the exact "reveal without losing your
