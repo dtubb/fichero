@@ -52,7 +52,7 @@ final class ModelsCatalogStore {
             guard case .ok(let answer) = response else { providerSearch = ProviderSearch(); return }
             let found = try answer.body.json
             let foundCards = found.cards.compactMap { card -> ProviderCard? in
-                let value = card.value
+                let value = card.additionalProperties.mapValues { $0.value }
                 guard let id = value["model_id"] as? String else { return nil }
                 let provider = value["provider"] as? String ?? ""
                 let price = (value["price_per_page"] as? Double).map { String(format: "$%.4f per page", $0) }
@@ -61,7 +61,7 @@ final class ModelsCatalogStore {
                                     usable: value["usable"] as? Bool ?? false)
             }
             let refusals = found.sources.compactMap { source -> String? in
-                let value = source.value
+                let value = source.additionalProperties.mapValues { $0.value }
                 return (value["answered"] as? Bool) == false ? value["why"] as? String : nil
             }
             providerSearch = ProviderSearch(cards: foundCards, notes: refusals)
@@ -110,7 +110,7 @@ final class ModelsCatalogStore {
     private func put(_ cardId: String, _ fields: [String: Any]) async -> Bool {
         do {
             let body = Components.Schemas.CardEditRequest(
-                id: cardId, fields: try OpenAPIObjectContainer(unvalidatedValue: fields.mapValues { $0 as Any? }))
+                id: cardId, fields: .init(additionalProperties: try fields.mapValues { try OpenAPIValueContainer(unvalidatedValue: $0) }))
             switch try await client.api.putCardEditApiRecipesCardsEditPut(body: .json(body)) {
             case .ok(let answer):
                 edits[cardId] = Self.view(try answer.body.json)
@@ -146,8 +146,8 @@ final class ModelsCatalogStore {
     }
 
     private nonisolated static func view(_ answer: Components.Schemas.CardEditView) -> EditView {
-        func words(_ container: OpenAPIRuntime.OpenAPIObjectContainer) -> [String: String] {
-            container.value.compactMapValues { value in
+        func words(_ container: [String: OpenAPIRuntime.OpenAPIValueContainer]) -> [String: String] {
+            container.compactMapValues { $0.value }.compactMapValues { value in
                 switch value {
                 case let text as String: text
                 case let list as [Any?]: list.compactMap { $0 as? String }.joined(separator: ", ")
@@ -157,6 +157,7 @@ final class ModelsCatalogStore {
                 }
             }
         }
-        return EditView(published: words(answer.published), edit: words(answer.edit), card: words(answer.card))
+        return EditView(published: words(answer.published.additionalProperties), edit: words(answer.edit.additionalProperties),
+                        card: words(answer.card.additionalProperties))
     }
 }
