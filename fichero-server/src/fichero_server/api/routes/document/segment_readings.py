@@ -1575,11 +1575,6 @@ def ordered_lines(db: Database, pass_id: str) -> list[Segment]:
     return sorted(rows, key=_segment_order_key)
 
 
-def in_box_order(rows: list[Segment]) -> list[Segment]:
-    """The rows in box order (`_segment_order_key`), for a sibling router that may not import the private key."""
-    return sorted(rows, key=_segment_order_key)
-
-
 def _as_written_sequence(db: Database, pass_id: str) -> dict[str, int] | None:
     """Each segment's place when the pass's `as-written` order is walked depth first, each level
     by position (a block, then its lines, then their words), or None when the pass has no such
