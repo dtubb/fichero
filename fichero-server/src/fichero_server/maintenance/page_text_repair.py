@@ -73,10 +73,10 @@ def _transcription_of(db: Any, doc: Any) -> tuple[str, str]:
     path = ((getattr(parent, "metadata", None) or {}).get("source_path") or getattr(parent, "path", None) or "")
     if path.lower().endswith(".pdf") and doc.sequence:
         try:
-            import fitz
+            from fichero_server.media.pdf_render import PdfPages
 
-            with fitz.open(path) as pdf:
-                layer = pdf[int(doc.sequence) - 1].get_text() or ""
+            with PdfPages(path) as pdf:
+                layer = pdf.text(int(doc.sequence) - 1)
             if layer.strip():
                 return layer, "the PDF's own text layer"
         except Exception:  # noqa: BLE001 -- a missing or unreadable file: the page has nothing to restore from and is flagged

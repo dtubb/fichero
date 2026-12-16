@@ -243,6 +243,25 @@ def test_pdf_loader_can_handle_and_is_a_pdf_loader():
     assert PDFLoader().can_handle(Path("file.docx")) is False
 
 
+def test_pdf_loader_reads_text_count_and_info_without_pymupdf(monkeypatch):
+    """The loader's text, page count and info dictionary come through pypdfium2 (#4609): PyMuPDF is not
+    importable here."""
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+    fixture = Path(__file__).resolve().parents[4] / "test-fixtures" / "files" / "multipage.pdf"
+    content = asyncio.run(PDFLoader(dpi=36).load(fixture))
+    assert content.metadata["page_count"] == 3 and len(content.images) == 3
+    assert content.text == "\n\n".join(f"--- Page {n} ---\nPage {n} of 3" for n in (1, 2, 3))
+    assert content.metadata["pdf_metadata"]["Title"] == ""
+
+
+def test_pdf_page_text_has_plain_line_ends():
+    from fichero_server.media.pdf_render import PdfPages
+
+    with PdfPages(Path(__file__).resolve().parents[4] / "test-fixtures" / "files" / "sample.pdf") as pdf:
+        assert pdf.text(0) == "Sample PDF for Fichero import tests.\nA second line of extractable text."
+
+
 def test_pdf_text_loader_can_handle_pdf_files():
     assert PDFTextLoader().can_handle(Path("file.pdf")) is True
 
