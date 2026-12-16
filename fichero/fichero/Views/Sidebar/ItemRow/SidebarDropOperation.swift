@@ -266,7 +266,8 @@ func applyLibraryItemDropOperation(
 }
 
 extension SidebarItemRow {
-    /// Copy the ⌥-dragged ids into the folder as one batch; how many copies were made. A failure is shown in words.
+    /// ⌥-drag copy executor for drops ONTO a folder: the ⌥-dragged ids copied as one batch (#6543); how many copies
+    /// were made. A failure is shown in words.
     func copyDroppedItems(_ ids: [String], folderId: String) async -> Int {
         guard !ids.isEmpty else { return 0 }
         guard let library else {
