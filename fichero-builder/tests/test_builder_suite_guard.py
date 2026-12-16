@@ -212,3 +212,25 @@ def test_the_suite_runs_under_umask_022_whatever_the_loops_umask(monkeypatch, tm
     monkeypatch.setattr(builder_suite.subprocess, "run", lambda argv, **k: seen.update(k) or subprocess.CompletedProcess(argv, 0, "", ""))
     builder_suite.run_suite(ROOT)
     assert seen["umask"] == 0o022
+
+
+def test_the_suites_scratch_home_is_removed_after_each_run(monkeypatch, tmp_path):
+    """The canary runs hourly and the live-edit watch on every harness.toml edit; each made a check-home- (and check-base-) folder
+    that nothing removed. They are gone after the run, as a ladder rung's are, and after a run that timed out."""
+    import tempfile
+    from fichero_builder import builder_suite, check_tool
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    base_env = check_tool.load(ROOT).base_path_env
+    for outcome in ("ran", "timed out"):
+        seen = {}
+
+        def run(argv, **k):
+            seen.update(k)
+            assert Path(k["env"]["HOME"]).is_dir()
+            if outcome == "timed out":
+                raise subprocess.TimeoutExpired(argv, 1)
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        monkeypatch.setattr(builder_suite.subprocess, "run", run)
+        builder_suite.run_suite(ROOT)
+        made = [seen["env"]["HOME"], *([seen["env"][base_env]] if base_env and seen["env"].get(base_env) else [])]
+        assert [d for d in made if Path(d).exists()] == [], outcome
