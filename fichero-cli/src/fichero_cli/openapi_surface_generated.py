@@ -201,7 +201,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-audit-log")
     def actions_list_audit_log_get(
         ctx: typer.Context,
-        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these audit rows (an undo's step and its new row) A list: repeat the flag, or give the values comma-separated, or as JSON."),
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these audit rows (an undo's step and its new row), 50 at most. A list: repeat the flag, or give the values comma-separated, or as JSON."),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
     ) -> None:
         """List Audit Log (GET /api/actions/audit)."""
@@ -14610,7 +14610,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         cloud_allowed: Optional[bool] = typer.Option(None, '--cloud-allowed/--no-cloud-allowed', help='Cloud Allowed.'),
         job: Optional[str] = typer.Option(None, '--job', help='Job.'),
-        keys: Optional[list[str]] = typer.Option(None, '--keys', help='Only the cards with these bookmark keys (the key an add by address answers) A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        keys: Optional[list[str]] = typer.Option(None, '--keys', help='Only the cards with these bookmark keys (the key an add by address answers), 50 at most. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         languages: Optional[str] = typer.Option(None, '--languages', help='Languages.'),
         mac_memory_gb: Optional[float] = typer.Option(None, '--mac-memory-gb', help='Mac Memory Gb.'),
         material: Optional[str] = typer.Option(None, '--material', help='Material.'),
