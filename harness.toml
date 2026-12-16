@@ -142,6 +142,9 @@ engine_repo = "/Users/Shared/fichero-engine"
 # every _scan_files test, the functional ones too, once a day on the loop's checkout (`builder daily-builds`), red = an alert
 daily_tests = [
   "fichero-server/tests/unit/scripts/test_check_spec_no_archive_names.py",
+  "fichero-server/tests/unit/api/test_body_dropping_sites_3931.py",
+  "fichero-server/tests/unit/api/test_change_stream_segment_ids.py",
+  "fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py",
   "fichero-server/tests/unit/test_activity_service_says_the_engines_words_6109.py",
   "fichero-server/tests/unit/db/test_shared_connection_lock.py",
   "fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py",
@@ -168,6 +171,7 @@ daily_tests = [
   "fichero-server/tests/unit/llm/test_egress_gate_every_call_site.py",
   "fichero-server/tests/unit/llm/test_kraken_runtime.py",
   "fichero-server/tests/unit/llm/test_kraken_two_pages_at_once.py",
+  "fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py",
   "fichero-server/tests/unit/llm/test_master_output_language.py",
   "fichero-server/tests/unit/llm/test_models_live_in_the_store.py",
   "fichero-server/tests/unit/llm/test_one_egress_gate_5368.py",
@@ -182,6 +186,7 @@ daily_tests = [
   "fichero-server/tests/unit/scripts/test_app_loggers_share_one_subsystem_6124.py",
   "fichero-server/tests/unit/scripts/test_check_capability_reference_current.py",
   "fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py",
+  "fichero-server/tests/unit/scripts/test_check_swift_source_guardrails.py",
   "fichero-server/tests/unit/scripts/test_db_access_guardrail.py",
   "fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py",
   "fichero-server/tests/unit/scripts/test_ios_never_links_ingest_3282.py",
@@ -248,6 +253,7 @@ daily_tests = [
   "fichero-server/tests/contracts/test_docs_coverage.py",  # both contract tests run in about 3 s, so every engine source change runs them (#6589)
   "fichero-server/tests/contracts/test_extensibility_guarantee.py",
   "fichero-server/tests/unit/db/test_shared_connection_lock.py",
+  "fichero-server/tests/unit/api/test_change_stream_segment_ids.py",
   "fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py",
   "fichero-server/tests/unit/api/test_no_alias_modules_in_routes.py",
   "fichero-server/tests/unit/api/test_routes_hpc.py",
@@ -261,6 +267,7 @@ daily_tests = [
   "fichero-server/tests/unit/jobs/test_one_throttle_rule_5819.py",
   "fichero-server/tests/unit/llm/test_egress_gate_every_call_site.py",
   "fichero-server/tests/unit/llm/test_kraken_two_pages_at_once.py",
+  "fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py",
   "fichero-server/tests/unit/llm/test_master_output_language.py",
   "fichero-server/tests/unit/llm/test_models_live_in_the_store.py",
   "fichero-server/tests/unit/llm/test_one_egress_gate_5368.py",
@@ -289,6 +296,7 @@ daily_tests = [
   "fichero-server/tests/unit/api/test_routes_kg_reset_removed.py",
   "fichero-server/tests/unit/api/test_structured_refusals_declared_5094.py",
   "fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py",
+  "fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py",
   "fichero-server/tests/unit/scripts/test_route_write_authz_guardrail.py",
   "fichero-server/tests/unit/transport/test_remote_run_in_activity_to_spec.py",
   "fichero-server/tests/unit/transport/test_revoke_ends_every_stream_5913.py",
@@ -307,8 +315,10 @@ daily_tests = [
 ]
 "fichero/fichero/" = [
   "fichero-server/tests/unit/test_activity_service_says_the_engines_words_6109.py",
+  "fichero-server/tests/unit/api/test_body_dropping_sites_3931.py",
   "fichero-server/tests/unit/scripts/test_app_loggers_share_one_subsystem_6124.py",
   "fichero-server/tests/unit/scripts/test_ios_never_links_ingest_3282.py",
+  "fichero-server/tests/unit/scripts/test_check_swift_source_guardrails.py",
   "fichero-server/tests/unit/scripts/test_sf_symbol_names.py",
   "fichero-server/tests/unit/seams/test_focused_value_seam.py",
   "fichero-server/tests/unit/seams/test_optional_callback_seam.py",
@@ -316,6 +326,7 @@ daily_tests = [
 ]
 "scripts/" = [
   "fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py",
+  "fichero-server/tests/unit/scripts/test_check_swift_source_guardrails.py",
   "fichero-server/tests/unit/security/test_real_data_guard.py",
 ]
 
@@ -661,8 +672,9 @@ w1 = { side = "engine", corpus = "perf-trial-samples", budget_s = 900, outputs =
 w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = ["library", "cache", "log", "models"], driver = [
   "pytest fichero-server/tests/perf/test_dense_page_whole_read_perf.py fichero-server/tests/perf/test_segment_edit_undo_perf.py",
   "python fichero-server/scripts/bench_reading.py --pages 20"] }
-w3 = { side = "engine", corpus = "perf-trial-samples", budget_s = 300, outputs = ["library", "log"], driver = [
-  "pytest fichero-server/tests/perf/test_search_workload_perf.py"] }
+# w3's budget covers the 501,000-row vector index test (#6793): its own ceiling is 600 s for the background build alone
+w3 = { side = "engine", corpus = "perf-trial-samples", budget_s = 1200, outputs = ["library", "log"], driver = [
+  "pytest fichero-server/tests/perf/test_search_workload_perf.py fichero-server/tests/perf/test_vector_index_when_large.py"] }
 w4 = { side = "engine", corpus = "perf-trial-samples", budget_s = 3600, outputs = ["library", "log"], driver = [
   "pytest fichero-server/tests/perf/test_entity_list_perf.py fichero-server/tests/perf/test_entity_detail_perf.py fichero-server/tests/perf/test_kg_claims_list_perf.py fichero-server/tests/perf/test_kg_graph_build_perf.py fichero-server/tests/perf/test_kg_neighbourhood_perf.py"] }
 w5 = { side = "engine", corpus = "perf-trial-samples", budget_s = 300, outputs = ["library", "log"], driver = [
