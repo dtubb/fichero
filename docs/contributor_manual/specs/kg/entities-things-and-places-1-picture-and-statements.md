@@ -723,7 +723,7 @@ These are the only deterministic code in the path, and each is the same for ever
   adds a relation the words imply, each as a reading with its span. The review also checks that every statement
   about a thing or a place is joined to it: where a passage concerns an entity and no role holds it, the review
   adds the role as a fix or flags "object not linked". *Use:* what the extractor got wrong is caught before a
-  person spends time on it, and the person sees why. *Test:* test_review_stage_by_page.py.
+  person spends time on it, and the person sees why. *Built (#7824, Step 11.15):* `knowledge/statement_review.py`, run by `extract_svo_only` when the recipe turns `review` on (this Mac's local model unless a `review_provider` and `review_model` are chosen; a cloud model costs under the recipe's cap): one call per page, keep / fix / reject with a reason, a fix under the proposal's grounding check, the verdict and reason on the claim's `metadata["review"]` with who proposed and who reviewed. *Not built:* the verdict is remembered for the life of the process, not stored; linking, reported speech, implied relations and the "object not linked" flag. *Test:* test_review_stage_by_page.py.
 - `etp.extract.the-parser-tier-is-an-optional-proposer` — **[GAP]** (#7823; R43) the parser tier that ships
   (`knowledge/spacy_svo.py`) stays, as a proposer that costs nothing and needs no model: it is off by default
   where a model is chosen, it is the fallback where none is, and what it proposes is in the same shape,
@@ -818,7 +818,7 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   those found, each part right or wrong (roles, speaker, modality, polarity, date, place, amount, entity
   link), spans refused by the gate, cost and time per page; and it says in words when a cell rests on fewer
   than ten pages. The bake-off runs it over the parser tier, a local model with and without review, and the
-  cloud models chosen, within a cap of five dollars; its numbers feed the model-precision screen (#7758).
+  cloud models chosen, within a cap of five dollars; its numbers feed the model-precision screen (#7758). *Bake-off not run yet:* it waits on Step 11.7 (#7943), which builds the gold set and the scorer, and moves to Step 11.21 (#7955); the model-precision numbers (#7758) are empty and nothing was spent on cloud models.
   *Test:* test_statement_scorer.py.
 - `etp.para.gold-pages-are-read-end-to-end` — **[GAP]** (#7819) the gold pages are put through extraction, review
   and the paragraph, and the paragraph's own scorer reads the result: every clause traces to a statement,
