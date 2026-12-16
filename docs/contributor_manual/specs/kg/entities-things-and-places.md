@@ -12,7 +12,7 @@
 > Design-led (Testing Constitution). **Status: DRAFT 2026-12-15** (from the owner's direction of 2026-12-15 on #7819,
 > paraphrased below; second pass the same day, with the owner's thirty-one rulings written in and the findings of an
 > independent review fixed; a fourth pass the same day wrote in "From the page to a statement" after the critical
-> review of the extraction and paragraph plan, with rulings R41 to R49, "Making sense of it: views" and "Automatically, and where you look"; the owner approves). This is the **umbrella** spec for entities: it gives the one picture and
+> review of the extraction and paragraph plan, with rulings R41 to R51, "Making sense of it: views" and "Automatically, and where you look"; the owner approves). This is the **umbrella** spec for entities: it gives the one picture and
 > the one build order, and it owns only the lines no other spec owns. Every line a child spec owns stays in that
 > child, with its id, its tag and its tests; this file points at it and never restates it. Nothing here is built
 > unless tagged [OK], and nothing built is specified here as new.
@@ -76,7 +76,7 @@ step number or Alpha row changed in the split.
 | 3 | `kg/entities-things-and-places-3-places-evidence-linked-data-rights.md` | "What the person sees (part 3)"; "Places"; "New kinds of evidence"; "Linked data"; "Searching the graph"; "Rights and permissions of cultural property"; "Screens for everything"; "Problems in the current plan"; "Consolidation" | `etp.arch.*`, `etp.authority.*`, `etp.ld.*`, `etp.lib.*`, `etp.model3d.*`, `etp.place.*`, `etp.rights.*`, `etp.screen.*`, `etp.search.*` |
 | 4 | `kg/entities-things-and-places-4-build-order.md` | "Build order" | none (steps only) |
 
-The rulings (R1 to R49) are in part 1, "Owner rulings 2026-12-15". The Alpha order (the table of rows) and every
+The rulings (R1 to R51) are in part 1, "Owner rulings 2026-12-15". The Alpha order (the table of rows) and every
 Stage and Step are in part 4, "Build order". The acceptance, the matrices and the questions are below.
 
 ## Acceptance
@@ -96,7 +96,9 @@ decade whose bars open their statements, and the places where the sources disagr
 reviewed and checked without the Recipe Designer being opened, its Overview page shows its calendar of
 documents, its index and what needs a person's eye, and one review queue holds what waits for them (rows 22.43
 to 22.48); Graph Health says what state the graph is in, and Read the Graph shows the network with, for the
-entity chosen, every statement, its folio and its quote (rows 22.70 to 22.73); and each of these is found by a SPARQL query (rows
+entity chosen, every statement, its folio and its quote (rows 22.70 to 22.73); an entity's page opens with its biography, in sentences
+that each open their source, with no gender guessed (rows 22.75 and 22.76); and a sentence a review flagged carries a mark, with the
+source's words and a fix to accept or reject there (rows 22.78 and 22.80); and each of these is found by a SPARQL query (rows
 22.1 to 22.22).
 
 **Alpha** is met when a historian, on four of the six worked examples (the image, the candlestick, the house, the
@@ -167,7 +169,8 @@ light (Stage 9); a matrix made elsewhere is read from a table of relations (Step
 `inspector.knowledge`, `inspector.knowledge.badge`, `kg.queue`, `kg.queue.row.<id>`, `kg.queue.accept`,
 `kg.queue.refuse`, `kg.queue.fix`, `kg.graph.explore`, `kg.graph.paths`, `kg.graph.cooccurrence`, `kg.tree`,
 `kg.sequence`, `kg.graph.measures`, `kg.chart.multiples`, `kg.coverage`, `kg.provenance`, `kg.gaps`,
-`kg.vocabulary`, `kg.health`, `kg.health.flag.<code>`, `kg.health.run-again`, `kg.read`, `kg.read.network`, `kg.read.entity-panel`, `kg.read.matrix`, `kg.read.page`,
+`kg.vocabulary`, `kg.health`, `kg.health.flag.<code>`, `kg.health.run-again`, `kg.read`, `kg.read.network`, `kg.read.entity-panel`, `kg.read.matrix`, `kg.read.page`, `kg.biography`, `kg.biography.language`, `kg.biography.copy`, `kg.biography.export`, `kg.finding.popover`, `kg.finding.accept`, `kg.finding.reject`, `kg.biography.check`,
+`designer.stage.review-outputs`, `settings.project.graph-fixes`,
 `kg.eventtable`, `kg.eventtable.kind`, `kg.eventtable.cell.<row>.<column>`, `kg.eventtable.totals`, `kg.eventtable.export`,
 `kg.chart`, `kg.chart.measure`, `kg.chart.by`, `kg.pivot`, `kg.pivot.cell.<r>.<c>`, `kg.disagreements`,
 `kg.disagreements.row.<id>`, `kg.view.save`, `kg.view.add-to-canvas`, `kg.view.export`,
@@ -186,7 +189,7 @@ shortened by the app. In the matrix and the viewers nothing is told by colour al
 ## Questions for the owner
 
 The thirty questions of the first two drafts and the nine of the second pass were answered on 2026-12-15 and
-are "Owner rulings 2026-12-15" in part 1 (R1 to R40); R41 to R49 followed the same day. None is open after the
+are "Owner rulings 2026-12-15" in part 1 (R1 to R40); R41 to R51 followed the same day. None is open after the
 fifth pass (4 and 5 below were ruled by R45 and R46).
 
 **Still open after the third pass** (facts to settle, each with what this spec does meanwhile; none blocks a row
