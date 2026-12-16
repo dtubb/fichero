@@ -209,8 +209,7 @@ struct ModelsPaneView: View {
         case .candidates(let list):
             if let store {
                 VStack(spacing: 0) {
-                    if let message = store.errorMessage { Text(message).foregroundStyle(.red).padding(6) }
-                    else if let notice = store.notice { Text(notice).foregroundStyle(.secondary).padding(6) }
+                    ModelsStoreNote(store: store)
                     ModelCandidatesListView(store: store, list: list, search: search, item: item ?? .usableNow,
                                             expansion: $expansion, setup: libraryManager.openLibraries.first?.recipeSetupStore)
                 }
@@ -220,7 +219,7 @@ struct ModelsPaneView: View {
         case .table:
             VStack(spacing: 0) {
                 table
-                if let message = store?.errorMessage { Text(message).foregroundStyle(.red).padding(6) }
+                if let store { ModelsStoreNote(store: store) }
                 if item == .allModels, ReviewedNames.isShown(on: FeatureManager.shared.activeBuildTier) {
                     Divider()
                     ModelsReviewedNamesView(client: (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient)
@@ -365,19 +364,8 @@ extension ModelsPaneView {
     private var rowInspector: some View {
         Form {
             if selection.count == 1, let row = ModelsWindowModel.selectedRow(selection.first, in: rows) {
-                ForEach(ModelsWindowModel.inspectorLines(for: row), id: \.label) { line in
-                    LabeledContent(line.label, value: line.value)
-                }
-                if let trained = answer.trained.first(where: { $0.id == row.id }) {
-                    LabeledContent("Trained on", value: trained.groundTruthWords)
-                } else {
-                    ForEach(ModelsWindowModel.placeLines(for: row, in: answer.places), id: \.label) { line in
-                        LabeledContent(line.label, value: line.value)
-                    }
-                }
-                if !row.usingNow.isEmpty || row.lastFailed != nil {
-                    Button("Show in Activity") { openWindow(id: ActivityWindowSelectionState.monitorWindowID) }
-                        .accessibilityIdentifier("models.inspector.show-in-activity")
+                ModelsRowLines(row: row, trained: answer.trained, places: answer.places) {
+                    openWindow(id: ActivityWindowSelectionState.monitorWindowID)
                 }
             } else {
                 Text("Select a model or a place.").foregroundStyle(.secondary)
