@@ -825,6 +825,9 @@ async def _watch_parent_process() -> None:
                 "Parent PID %d gone — engine self-terminating to free port",
                 parent_pid,
             )
+            from fichero_server.core import engine_log
+
+            engine_log.note_exit_reason(f"parent pid {parent_pid} gone")
             os.kill(os.getpid(), signal.SIGTERM)
             # ESCALATE, mirroring the supervising app (SIGTERM, 2s, SIGKILL —
             # #4291). Self-SIGTERM starts a GRACEFUL shutdown, and a graceful
@@ -1276,6 +1279,9 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     from fichero_server.api.change_stream import signal_sse_shutdown
 
     deadline = _arm_quit_deadline()
+    from fichero_server.core import engine_log
+
+    logger.warning("Engine exiting: %s", engine_log.exit_reason or "no signal seen")
     await _step("signal the SSE streams", signal_sse_shutdown)
     # #4553 follow-up: the WORKFLOW SSE stream never participated in shutdown.
     # Its generator loops forever emitting keepalives, so uvicorn's "Waiting for

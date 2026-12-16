@@ -269,6 +269,31 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _say_why_on_exit(server) -> None:
+    """The signal that stops `server` is kept for the "Engine exiting" line the teardown writes (#6532). uvicorn raises a
+    caught SIGTERM again once it has stopped, so nothing after `run()` can write it."""
+    uvicorns_handler = server.handle_exit
+
+    def noting(sig, frame) -> None:
+        from fichero_server.core import engine_log
+
+        engine_log.note_exit_reason(signal.Signals(sig).name)
+        uvicorns_handler(sig, frame)
+
+    server.handle_exit = noting
+
+
+def _serve(run) -> None:
+    """Run the server; one that raises is one "Engine exiting: crash" line (#6532), and the error still rises."""
+    try:
+        run()
+    except KeyboardInterrupt:
+        logger.info("Backend shutting down...")
+    except Exception as e:
+        logger.error("Engine exiting: crash: %r", e)
+        raise
+
+
 def _reload_enabled() -> bool:
     """#4381: reload is OPT-IN (FICHERO_BACKEND_RELOAD=1), never inferred.
 
@@ -610,17 +635,13 @@ def _main(argv: list[str] | None = None):
         uds_sock = _bind_uds_socket(uds_path)
         bound_inode = os.stat(uds_path).st_ino
         server = uvicorn.Server(uvicorn.Config(**uds_kwargs))
+        _say_why_on_exit(server)
         try:
             # Last stamp before uvicorn takes the thread: everything after this
             # is lifespan startup, and the app's first successful /api/health
             # poll closes the interval from the other side.
             _stamp("serving on UDS — health can now answer")
-            server.run(sockets=[uds_sock])
-        except KeyboardInterrupt:
-            logger.info("Backend shutting down...")
-        except Exception as e:
-            logger.error(f"Backend failed to start: {e}")
-            raise
+            _serve(lambda: server.run(sockets=[uds_sock]))
         finally:
             uds_sock.close()
             _release_uds_path(uds_path, bound_inode)
@@ -674,24 +695,14 @@ def _main(argv: list[str] | None = None):
         return
 
     if len(listener_hosts) == 1:
-        try:
-            uvicorn.run(**uvicorn_kwargs)
-        except KeyboardInterrupt:
-            logger.info("Backend shutting down...")
-        except Exception as e:
-            logger.error(f"Backend failed to start: {e}")
-            raise
+        _serve(lambda: uvicorn.run(**uvicorn_kwargs))
         return
 
     sockets = [_bind_listener_socket(host, port) for host in listener_hosts]
     server = uvicorn.Server(uvicorn.Config(**uvicorn_kwargs))
+    _say_why_on_exit(server)
     try:
-        server.run(sockets=sockets)
-    except KeyboardInterrupt:
-        logger.info("Backend shutting down...")
-    except Exception as e:
-        logger.error(f"Backend failed to start: {e}")
-        raise
+        _serve(lambda: server.run(sockets=sockets))
     finally:
         for sock in sockets:
             sock.close()

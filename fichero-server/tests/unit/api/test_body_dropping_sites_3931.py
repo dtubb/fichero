@@ -4,7 +4,7 @@ from pathlib import Path
 
 from _scan_files import scan_rglob
 
-CEILING = 119
+CEILING = 100
 PATTERN = "case .undocumented(let statusCode, _)"
 APP = Path(__file__).resolve().parents[4] / "fichero" / "fichero"
 

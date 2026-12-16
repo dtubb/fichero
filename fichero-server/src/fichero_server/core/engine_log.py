@@ -26,6 +26,17 @@ _ROTATED = re.compile(r"^engine\.log\.(\d+)$")
 _LOG_NAME = re.compile(r"\.log(\.\d+|\.gz)?$")
 
 
+#: Why the engine is ending, for the one "Engine exiting" line the teardown writes (#6532).
+exit_reason: str | None = None
+
+
+def note_exit_reason(reason: str) -> None:
+    """Keep the first reason the engine is ending: an engine whose parent vanished then sends itself SIGTERM."""
+    global exit_reason
+    if exit_reason is None:
+        exit_reason = reason
+
+
 def rotate(
     log: Path,
     max_bytes: int = DEFAULT_MAX_BYTES,
