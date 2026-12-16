@@ -276,6 +276,18 @@ Until they arrive every sample-bound line below stays `[PARTIAL]` with "unmeasur
 synthetic fixtures pin the method, not the result. Where the files live (a repo fixture folder, reduced,
 or a folder outside the repo named by an environment variable) is an owner question (see the end).
 
+## What the person sees
+
+A saved library that is not there when Fichero opens (`image.ops.missing-library-says-so`).
+
+- **Where it opens:** an alert over the window at launch, one library at a time, and a row in the sidebar's Projects section that stays until the library is found or removed.
+- **Drive not connected** (the path is under `/Volumes` and that drive is not mounted): the alert and the row say “The drive “<name>” is not connected. Connect it and Fichero will open this library.” The alert offers Look Again and Later. Look Again opens the library at once if the drive is back and otherwise leaves it listed. Later closes the alert and leaves the row, which also has Look Again. When the drive mounts, the library opens by itself and its row goes.
+- **Moved or deleted** (the drive is there, the folder is not): the alert and the row say the library was moved or deleted. The alert offers Locate… (a panel at its folder, then the library opens from where it was found) and Remove (it stays out of the open list).
+- **Empty:** with no missing library there is no alert and no row; the Projects section is as before.
+- **Loading:** the alert waits for restore's answer on each saved path; a drive slow to answer opens the library when it does and shows nothing meanwhile.
+- **Error:** a path that cannot be told apart (a folder that exists but cannot be opened) is not this alert; the engine's own refusal shows. The engine's 404 carries `code` (`volume_not_connected` or `library_moved_or_deleted`) and the drive name, for any caller.
+- **Acceptance:** a library on an unmounted drive shows the drive's name and Look Again, never Locate…; a deleted folder on a mounted drive shows “moved or deleted” and Locate…, never a drive name; Later keeps the row; a mount opens the library.
+
 ## Behaviors
 
 - `image.enhance.never-the-original` — **[OK]** every step writes a rendition or a chain row; the source file's bytes and checksum are unchanged. Pinned by `tests/unit/workflows/test_image_prep_source_immutability.py` and `preview.edit.chain-is-a-separate-row-never-the-source`.
