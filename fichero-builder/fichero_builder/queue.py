@@ -363,16 +363,35 @@ def save(lanes: list[dict]) -> None:
     tmp.replace(path())
 
 
+_GONE = object()
+
+
 def snapshot(lane: dict) -> None:
     """What the file held for this lane when the tick took its copy (kept in the copy as `_base`, never written): `store` tells a change
-    made from outside since then from the tick's own."""
+    made from outside since then from the tick's own, step by step and field by field (#8034)."""
     lane["_base"] = {"cursor": lane["cursor"], "order": [x["step"] for x in lane["steps"]],
-                     "steps": {x["step"]: json.dumps(x, sort_keys=True) for x in lane["steps"]}}
+                     "steps": {x["step"]: json.dumps(x, sort_keys=True) for x in lane["steps"]},
+                     "lane": {k: json.dumps(v, sort_keys=True) for k, v in lane.items() if k not in ("steps", "_base")}}
+
+
+def _merge_fields(mine: dict, was: dict, theirs: dict) -> None:
+    """Into `mine`, each field the file changed since `was` (the tick's copy at its load) that the tick did not change itself:
+    an edit made under the queue lock between the tick's load and its save survives (#8034); a field both changed is the tick's."""
+    def j(v):
+        return "\0gone" if v is _GONE else json.dumps(v, sort_keys=True)
+    for k in {*mine, *was, *theirs}:
+        m, w, t = mine.get(k, _GONE), was.get(k, _GONE), theirs.get(k, _GONE)
+        if j(m) == j(w) and j(t) != j(w):  # the tick left it, the file changed it
+            if t is _GONE:
+                del mine[k]
+            else:
+                mine[k] = t
 
 
 def _merge_outside(lane: dict, fresh: dict) -> None:
     """#6589 reliab-1: a `queue park`, `move` or `drop` made while the tick held its copy is kept: a step the tick left as it loaded
-    it takes the file's version, goes when the file dropped it, and the file's order and cursor stand when the tick did not move them."""
+    it takes the file's version, goes when the file dropped it, and the file's order and cursor stand when the tick did not move them.
+    #8034: a step the tick did change keeps every field the file changed that the tick did not, and so do the lane's own fields."""
     base = lane.get("_base")
     if base is None:
         return
@@ -384,6 +403,8 @@ def _merge_outside(lane: dict, fresh: dict) -> None:
             if x["step"] not in theirs:
                 continue  # dropped from outside
             x = theirs[x["step"]]
+        elif was is not None and x["step"] in theirs:  # touched by both: the file's changes to the fields the tick left
+            _merge_fields(x, json.loads(was), theirs[x["step"]])
         mine.append(x)
     names = {x["step"] for x in mine}
     mine += [x for x in fresh["steps"] if x["step"] not in names]  # a step added from outside
@@ -393,6 +414,8 @@ def _merge_outside(lane: dict, fresh: dict) -> None:
     lane["steps"][:] = mine
     if lane["cursor"] == base["cursor"]:
         lane["cursor"] = fresh["cursor"]
+    if "lane" in base:
+        _merge_fields(lane, {k: json.loads(v) for k, v in base["lane"].items()}, {k: v for k, v in fresh.items() if k not in ("steps", "_base")})
 
 
 def store(lane: dict, expect: tuple | None = None) -> bool:
