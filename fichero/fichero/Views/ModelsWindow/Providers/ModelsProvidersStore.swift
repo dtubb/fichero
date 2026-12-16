@@ -183,7 +183,8 @@ final class ModelsProvidersStore {
         }
     }
 
-    /// The probe of a provider's account, kept for its row (`models.row.account-from-a-probe`, #6588); a failed probe says why in `failure`.
+    /// The probe of a provider's account, kept for its row (`models.row.account-from-a-probe`, #6588); a failed probe says why
+    /// in `failure`.
     private(set) var accounts: [String: Components.Schemas.ProviderAccountResponse] = [:]
     /// What the search over the cloud providers' model lists found, with the providers it could not read.
     private(set) var cloudSearch: Components.Schemas.CloudModelSearchResponse?

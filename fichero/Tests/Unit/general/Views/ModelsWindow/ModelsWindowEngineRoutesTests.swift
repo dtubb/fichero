@@ -46,7 +46,7 @@ private final class ModelsRoutesEngine: URLProtocol {
         var line = "\(request.httpMethod ?? "") \(request.url?.path ?? "")"
         if let query = request.url?.query { line += "?\(query)" }
         Self.lock.lock()
-        Self.seen.append((line, String(decoding: body, as: UTF8.self)))
+        Self.seen.append((line, String(bytes: body, encoding: .utf8) ?? "<body not UTF-8>"))
         let status = Self.status
         let answer = Self.answer
         Self.lock.unlock()
@@ -129,7 +129,8 @@ struct ModelsWindowEngineRoutesTests {
         #expect(ModelsRoutesEngine.recorded().first?.line == "POST /api/providers/openai/probe")
         #expect(store.accounts["openai"]?.account == .ready)
 
-        ModelsRoutesEngine.reset(answer: #"{"provider_type":"openai","account":"needs-key","note":"no key","probed_at":"2026-12-15T00:00:00Z"}"#)
+        ModelsRoutesEngine.reset(
+            answer: #"{"provider_type":"openai","account":"needs-key","note":"no key","probed_at":"2026-12-15T00:00:00Z"}"#)
         await store.readAccount(type: "openai")
         #expect(ModelsRoutesEngine.recorded().first?.line == "GET /api/providers/openai/account")
         #expect(store.accounts["openai"]?.account == .needsKey)
