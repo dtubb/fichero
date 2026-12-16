@@ -78,19 +78,16 @@ def _blob(text: str) -> str:
     return normalize_source(expand_swift_path_components(text))
 
 
-def split_funcs(text: str) -> tuple[list[Func], str]:
-    """The functions in comment-free Swift `text` (by brace matching) and the text outside them."""
+def split_funcs(text: str) -> list[Func]:
+    """The functions in comment-free Swift `text`, found by brace matching."""
     funcs: list[Func] = []
-    outside: list[str] = []
     pos = 0
     while True:
         match = _FUNC_RE.search(text, pos)
         if not match:
-            outside.append(text[pos:])
             break
         brace = text.find("{", match.end())
         if brace == -1:
-            outside.append(text[pos:])
             break
         depth, end = 0, brace
         for end in range(brace, len(text)):
@@ -100,11 +97,10 @@ def split_funcs(text: str) -> tuple[list[Func], str]:
                 depth -= 1
                 if depth == 0:
                     break
-        outside.append(text[pos:match.start()])
         body = _blob(text[match.start():end + 1])
         funcs.append(Func(match.group(1), source_identifiers(body), dialled_paths(body)))
         pos = end + 1
-    return funcs, "\n".join(outside)
+    return funcs
 
 
 def reached_ops(ops: list[Op], funcs: list[Func], view_text: str) -> set[str]:
@@ -125,10 +121,7 @@ def reached_ops(ops: list[Op], funcs: list[Func], view_text: str) -> set[str]:
     return {op.key for op in ops if op.name in names or op.path in paths}
 
 
-def internal(key: str, ledger: dict) -> bool:
-    entry = ledger.get(key)
-    if isinstance(entry, dict) and entry.get("class") == "not-for-app":
-        return True
+def internal(key: str) -> bool:
     return any(fnmatchcase(key, pattern) for pattern in INTERNAL)
 
 
@@ -138,7 +131,7 @@ def judge(
     """(new gaps, stale baseline entries)."""
     gaps = {
         op.key for op in ops
-        if op.key not in reached and op.key not in by_action and not internal(op.key, ledger) and op.key not in ledger
+        if op.key not in reached and op.key not in by_action and not internal(op.key) and op.key not in ledger
     }
     return sorted(gaps - baseline), sorted(baseline - gaps)
 
@@ -168,7 +161,7 @@ def scan_swift() -> tuple[list[Func], str]:
         if in_view:
             view_text.append(text)
         else:
-            found, _ = split_funcs(text)
+            found = split_funcs(text)
             funcs += found
     return funcs, "\n".join(view_text)
 
@@ -176,7 +169,7 @@ def scan_swift() -> tuple[list[Func], str]:
 def _self_test() -> int:
     ops = [Op("GET /api/wired", "wiredApiWiredGet", "/wired"), Op("GET /api/planted", "plantedApiPlantedGet", "/planted")]
     service = 'func loadWired() { client.wiredApiWiredGet() }\nfunc loadPlanted() { client.plantedApiPlantedGet() }\n'
-    funcs, _ = split_funcs(service)
+    funcs = split_funcs(service)
     ok = {f.name for f in funcs} == {"loadWired", "loadPlanted"}
     reached = reached_ops(ops, funcs, "Button { store.loadWired() }")
     ok &= reached == {"GET /api/wired"}

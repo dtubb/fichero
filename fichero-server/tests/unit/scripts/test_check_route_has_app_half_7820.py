@@ -22,7 +22,7 @@ OPS = [
 
 
 def _reached(view: str) -> set[str]:
-    funcs, _ = _mod.split_funcs(SERVICE)
+    funcs = _mod.split_funcs(SERVICE)
     return _mod.reached_ops(OPS, funcs, view)
 
 
@@ -31,7 +31,7 @@ def test_a_service_method_no_view_calls_is_not_reached():
 
 
 def test_reach_is_transitive_through_a_store():
-    funcs, _ = _mod.split_funcs(SERVICE + "func refresh() { loadWired() }\n")
+    funcs = _mod.split_funcs(SERVICE + "func refresh() { loadWired() }\n")
     assert _mod.reached_ops(OPS, funcs, ".task { refresh() }") == {"GET /api/wired"}
 
 
