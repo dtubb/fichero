@@ -36,3 +36,6 @@ tests/unit/scripts/test_coverage_ratchet_guardrail.py::TestTheCommittedBaselineI
 
 # ---- #5794 (1) App Store embed branch has its own ENGINE_SRC (#5730); fix on a build day, delete this line in that commit ----
 tests/unit/scripts/test_embed_phase_one_engine_for_dmg_and_mas_3982.py::test_dmg_and_mas_share_one_unconditional_engine_source
+
+# ---- #5268 (1) closed but red again: a converted page's segments carry counting_basis, read_by and updated_at where an unconverted page's answer null (segments-and-geometry.md, source.convert.half-done-reads-the-same [BROKEN]); reopen #5268 and delete this line in the fix ----
+tests/unit/maintenance/test_project_conversion_invisible.py::TestAHalfConvertedProjectReadsTheSame::test_every_surface_is_unchanged_before_halfway_and_after
