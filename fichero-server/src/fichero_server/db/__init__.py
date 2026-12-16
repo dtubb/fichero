@@ -4454,7 +4454,7 @@ class Database(DatabaseEmbeddingMixin):
         page break falls in the same place every time and two requests cannot show one
         row twice while never showing another — `created_at` cannot do that, because
         rows written in one transaction share a timestamp. And it is the same order
-        `_segment_order_key` uses for a page's reading order, so a scoped list reads
+        `segment_order_key` uses for a page's reading order, so a scoped list reads
         the way the page reads rather than in some third sequence.
 
         NOT `box_index`: a real row has no such column. The engine's index for a row

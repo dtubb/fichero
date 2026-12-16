@@ -394,7 +394,7 @@ class TestAStretchSurvivesTheReadingChanging:
 class TestWordsOnOneLineReadLeftToRight:
     """The words of a line must not come out in uuid order (found 2026-09-26).
 
-    `_segment_order_key` sorted by `bbox_y` and then fell through to `row.id`.
+    `segment_order_key` sorted by `bbox_y` and then fell through to `row.id`.
     Two segments on the SAME line have identical `bbox_y` and, when nothing
     recorded a `box_index`, nothing else to separate them — so a random uuid
     decided which word came first. `media/ocr_geometry.py::reading_order` sorts

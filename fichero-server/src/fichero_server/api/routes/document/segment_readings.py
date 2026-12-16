@@ -813,7 +813,7 @@ def _retired_by_word(
     if sequence is not None and all(row.id in sequence for row in siblings):
         siblings.sort(key=lambda row: (sequence[row.id], row.id))
     else:
-        siblings.sort(key=_segment_order_key)
+        siblings.sort(key=segment_order_key)
     words: list[tuple[str, str]] = []
     older_by_word: dict[str, list[ReadingRead]] = {}
     for row in siblings:
@@ -1566,13 +1566,13 @@ def is_unconverted_pass(pass_id: str | None) -> bool:
 
 def ordered_lines(db: Database, pass_id: str) -> list[Segment]:
     """A pass's live lines in its reading order: its `as-written` order when that holds every line, else
-    the box order (`_segment_order_key`), the same rule the page's text is derived by. What a reader reads
+    the box order (`segment_order_key`), the same rule the page's text is derived by. What a reader reads
     in turn (`llm.working_lines`, #5487)."""
     rows = [row for row in db.query(Segment, pass_id=pass_id) if row.deleted_at is None and row.kind == "line"]
     sequence = _as_written_sequence(db, pass_id)
     if sequence is not None and rows and all(row.id in sequence for row in rows):
         return sorted(rows, key=lambda row: (sequence[row.id], row.id))
-    return sorted(rows, key=_segment_order_key)
+    return sorted(rows, key=segment_order_key)
 
 
 def _as_written_sequence(db: Database, pass_id: str) -> dict[str, int] | None:
@@ -1596,7 +1596,7 @@ def _as_written_sequence(db: Database, pass_id: str) -> dict[str, int] | None:
     return sequence
 
 
-def _segment_order_key(row: Segment) -> tuple:
+def segment_order_key(row: Segment) -> tuple:
     """Box order: the position a converted row recorded, then its place down and
     ACROSS the page, then its id.
 
@@ -1717,7 +1717,7 @@ def _line_readings_for(db: Database, pairs: list[tuple[str, str]]) -> list[Conte
         if sequence is not None and all(row.id in sequence for row in words):
             words.sort(key=lambda row: (sequence[row.id], row.id))
         else:
-            words.sort(key=_segment_order_key)
+            words.sort(key=segment_order_key)
         texts: dict[str, ContentRepresentation] = {}
         for row in words:
             items = readings_of.get((row.id, kind), [])
@@ -1850,7 +1850,7 @@ def derivation_source_digest() -> str:
 
     functions = (
         document_text, _text_bearing_rows, _readings_for_live_rows, _document_readings,
-        _segment_order_key, direction_rungs, _direction_of, _lines_are_vertical,
+        segment_order_key, direction_rungs, _direction_of, _lines_are_vertical,
         _has_no_direction_of_its_own, settle_neutral_directions,
     )
     return hashlib.sha256("\n".join(inspect.getsource(f) for f in functions).encode()).hexdigest()
@@ -2024,7 +2024,7 @@ def document_text(
     if ordered_segment_ids is None:
         # The pass's `as-written` order decides, when it holds every line that carries text (Q5:
         # a line moved in the order reads where it was moved to). It is built from the same file
-        # position as `_segment_order_key` (format.import, #5137), so until a person moves
+        # position as `segment_order_key` (format.import, #5137), so until a person moves
         # something the two are the same sequence and the text is byte-identical. A line the
         # order does not hold means the order cannot speak for the page, and the old rule decides
         # the WHOLE page -- never a mix of two orders.
@@ -2032,7 +2032,7 @@ def document_text(
         if sequence is not None and rows and all(row.id in sequence for row in rows):
             rows.sort(key=lambda row: (sequence[row.id], row.id))
         else:
-            rows.sort(key=_segment_order_key)
+            rows.sort(key=segment_order_key)
     else:
         # The NAMED order's sequence. Segments the order does not mention are LEFT
         # OUT rather than appended: an order is a claim about what reads and in
