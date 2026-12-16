@@ -439,15 +439,15 @@ extraction instead of waiting for it.
 
 | What a statement carries | Where it is held | Note |
 |---|---|---|
-| The event it belongs to, and its role in it | an event id and a role on the statement; the role as the source words it, beside the project's role | new fields; the two-role case needs neither |
+| The event it belongs to, and its role in it | an event id and a role on the statement; the role as the source words it, beside the project's role (an open list: who did it, to whom, from whom, for whom, before whom) | new fields; the two-role case needs neither |
 | **Who says so** | `speaker_name`, `speaker_entity_id` and `attribution_chain` (steps with the roles asserter, reporter, recorder, editor, translator), which exist and fit; `claim_speaker` and `scribe_name` stay | no new field: the extractor fills what is there |
 | How it is said (**modality**) | a new closed value: stated, reported, hearsay, conditional, intended, obliged | apart from `epistemic_status`; "tentative" no longer means "reported" |
 | Whether it is denied (**polarity**) | a new value: affirmed, denied; the denying words kept in the span | apart from rejected and withdrawn, which are a person's acts |
 | When | the date **as written**, its normalised span, its **precision** (day, month, year, decade, century, range, unknown) and its **calendar** | `time_start`, `time_end` and `time_precision` exist; the words, the calendar and the two coarser precisions are added |
 | The document's own date | `claim_recorded_at`, which exists | never printed as the date of the thing stated |
 | Status, occupation, condition, office | the source's words, quoted, on the statement that uses them | never a field of the person, never Fichero's category |
-| The name | the form as written, as a mention | `kg.one.mention-is-the-link` |
-| An amount or a measure | the words, the number, the unit and its system, each or in all | `structured.schema.amount-with-compound-units` |
+| The name | the form as written, as a mention, in the source's language and script | `kg.one.mention-is-the-link` |
+| An amount or a measure | the words; its parts, each a number and a unit of one system; the total in the smallest unit; each or in all | `structured.schema.amount-with-compound-units` |
 | Who proposed it, who reviewed it, and why | provider, model, prompt version; the reviewer and its reason | never shown as a person's review |
 
 The schema a model is given uses plain names for these (an event's `type` and `roles`, `attributed_to`,
@@ -476,7 +476,10 @@ document says it (provider, model, the reviewer).
   falls back to the id's first label, never to English by rule); a date is a span of time and an amount a
   number with a unit id. What it stores as words is the source's own, in the source's language and script,
   in every `as written` value and every span, with the language and the direction of the text recorded; no
-  step transliterates, lower-cases or re-spells them. Offsets count characters as Unicode code points of the
+  step transliterates, lower-cases or re-spells them. **An entity's name is in the source's language**: the
+  extractor never names a Spanish page's people, places or things in English; a readable or modern form is a
+  reading in that same language, and a label in another language is a separate, language-tagged label that
+  a person or the translation step adds. Offsets count characters as Unicode code points of the
   stored text, so a span is the same span in Arabic, Chinese or Greek; a language written without spaces is
   grounded by its characters, not by words. No extraction, review, check or paragraph code tests for a
   language to choose a path: what differs by language is data (number words, month names, variant
@@ -490,7 +493,10 @@ document says it (provider, model, the reviewer).
   source words it and, where the project has one, the project's role. A statement with one subject and one
   object needs no event. No stored statement is reshaped: an old triple reads as the two-role case. An
   adverbial ("before the notary", "in the city of", "on the tenth of March") is a role, a place or a date of
-  the event and is never an object. *Use:* "sales with their seller, buyer, thing, price and notary" is one
+  the event and is never an object. Roles are the project's open list, seeded with the general ones (who
+  did it, to whom or what, who received, from whom, **for whom or to whose account** (a beneficiary: rents
+  "belonging to the college"), before whom, who witnessed, who appraised, with what, where); a role the list
+  lacks is kept in the source's words and offered to the project, never dropped. *Use:* "sales with their seller, buyer, thing, price and notary" is one
   question, not five joins on guesswork. *RDF:* the rows "Role in an event" and "An event and the statement
   that states it". *Test:* test_event_roles_shape.py.
 - `etp.statement.who-says-so-is-a-named-field` — **[GAP]** (#7819) a statement that a voice inside the document
@@ -536,7 +542,10 @@ document says it (provider, model, the reviewer).
   Each is a person, with the role "the person held" in an event the source asserts, the status as the source
   words it, and a record that the source listed them as property. Such a person is never the thing of a
   transaction, never the object in a chain of ownership, custody or location, never given a category of thing,
-  and their price is in no sum of goods. *Use:* the people of an estate are found as people, with what the
+  and their price is in no sum of goods. This holds when a source sells them at auction: the sale is the
+  source's event, the person is the person held with the status in the source's quoted words, and the
+  paragraph says it of a person (in Spanish, "se remató a <name>, «<status as written>», por <amount>"), in
+  the person-first wording of `kg.card.person-first-wording-in-every-view-and-export`. *Use:* the people of an estate are found as people, with what the
   source did to them said as the source's act. *RDF:* the event's role is the person held (a property-class
   role); no `crm:P24_transferred_title_of` is written with a person as its object. *Test:*
   test_person_listed_as_property.py.
@@ -587,9 +596,12 @@ These are the only deterministic code in the path, and each is the same for ever
   digits is removed. A regnal year or an ambiguous start of year is a proposal with its reason. *Use:* a deed
   dated in words is dated. *RDF:* the row "A time-span". *Test:* test_dates_from_words_and_calendars.py.
 - `etp.extract.amounts-and-totals-are-cross-checked` — **[GAP]** (#7819; the fact cross-check that is built;
-  `structured.schema.amount-with-compound-units`) one reader turns an amount or a measure as written into a
-  number and a unit in the unit's own system, never converted into another; it tells a price for each from a
-  price for all. Where a source gives an amount both in words and in figures, and where a page gives a
+  `structured.schema.amount-with-compound-units`) one reader turns an amount or a measure as written into its
+  **parts**, each a number and a unit of one unit system (3,051 pesos, 1 real and 25½ maravedís; pounds,
+  shillings and pence; any system a project declares, with its ratios as data), keeps the words as written,
+  and gives the total in the system's smallest unit where the ratios are known; it never converts into
+  another system, and it tells a price for each from a price for all. An amount is never one number and one
+  unit when the source gives more. Where a source gives an amount both in words and in figures, and where a page gives a
   total, a deterministic check compares them and says, on the statements concerned, "words and figure differ"
   or "the lines do not add up to the total", with the two readings; it corrects nothing and prefers neither.
   *Use:* an account whose words say one sum and whose figures say another is flagged for the historian, who
@@ -801,7 +813,10 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   by Fichero. **When the teller is also the subject** (an interview, a memoir, a deposition in the first
   person), the sentence does not repeat the name as if it were another's ("According to N., N. worked"): it
   uses the table's self-reference form ("N. recalls working …"), and a pronoun only where the source or the
-  person states one; no gender is guessed, in the frame or in a phrase for a kind of event. *Use:* a life told
+  person states one; no gender is guessed, in the frame or in a phrase for a kind of event. **When no phrase fits what the
+  statement holds** (a kind of event with no phrase, a role the phrase has no place for, a language with no
+  table), the paragraph quotes the source's own words for it in quotation marks, attributed, and composes
+  nothing. *Use:* a life told
   by its own subject reads as testimony, and a disagreement shows both sources. *RDF:* nothing new: the
   paragraph is a view of statements that are all exported. *Test:* test_paragraph_events_and_tellers.py.
 - `etp.para.the-renderers-own-repairs` — **[GAP]** (#7822, points 7, 8, 11, 12, 14, 15, 16) on statements that
@@ -1362,7 +1377,7 @@ entity by today's class and by the new one.
 | A voice inside the document (who says so) | the voice's own act of saying: a `crm:E13_Attribute_Assignment` `crm:P14_carried_out_by` the speaker (a person or a group), with `fichero:attributionRole` (asserter, reporter, recorder, editor, translator) and `fichero:order` in the chain; the statement `fichero:saidBy` the speaker as a short path for queries | apart from the row "The act of stating it", which is Fichero's or the historian's act; an unnamed voice ("they say") is an unnamed group |
 | How it is said; whether it is denied | `fichero:modality` one of `fichero:stated`, `fichero:reported`, `fichero:hearsay`, `fichero:conditional`, `fichero:intended`, `fichero:obliged`; `fichero:polarity` `fichero:affirmed` or `fichero:denied` | an event is written as a CIDOC-CRM event only for a stated, affirmed statement; any other stays the source's proposition, as R11 does for agency |
 | Calendar and precision of a date | on the time-span: `fichero:calendar` a `skos:Concept` (Gregorian, Julian, Hijri, French Republican, regnal, feast), `fichero:datePrecision` (day, month, year, decade, century, range); the original in its own calendar as a second name of the time-span; the document's own date `fichero:recordedDate` on the statement | the bounds stay Gregorian `xsd:dateTime` so one query orders every date |
-| An amount or a measure as written | a `crm:E97_Monetary_Amount` (`crm:P90_has_value`, `crm:P180_has_currency` the unit as a concept of the project's unit system) or a `crm:E54_Dimension` (`crm:P90_has_value`, `crm:P91_has_unit`); the words `fichero:amountAsWritten`; `fichero:perUnit` true for a price for each; `fichero:quantity`; a thing's condition in the source's words `fichero:conditionAsWritten`; a failed check `fichero:crossCheck` a node with the check's name and its two values | never converted between systems; a person's price is in no sum |
+| An amount or a measure as written | a `crm:E97_Monetary_Amount` (`crm:P90_has_value`, `crm:P180_has_currency` the unit as a concept of the project's unit system) or a `crm:E54_Dimension` (`crm:P90_has_value`, `crm:P91_has_unit`); a compound amount is one such node for the total in the system's smallest unit with `fichero:amountPart` one node per part (value and unit), so 3,051 pesos, 1 real and 25½ maravedís is asked as one sum or by its parts; the words `fichero:amountAsWritten`; `fichero:perUnit` true for a price for each; `fichero:quantity`; a thing's condition in the source's words `fichero:conditionAsWritten`; a failed check `fichero:crossCheck` a node with the check's name and its two values | never converted between systems; a person's price is in no sum |
 | What a document says of itself | the source is also a `rico:Record` (a folio or an entry a `rico:RecordPart`): `rico:hasDocumentaryFormType` its genre (a `skos:Concept` of the project's scheme of genres), `rico:hasCreator` who drew it up, its date and `rico:identifier`; a certified or later copy a second `rico:Instantiation` with `rico:isDerivedFromInstantiation` the first and its certifier; beside these, `dcterms:type`, `dcterms:date`, `dcterms:spatial` | RiC-O 1.0, pinned and checked with the other vocabularies (Step 4.1) |
 | Proposed, reviewed, confirmed | three `prov:Activity` nodes on the statement's act of stating: extraction, review, a person's decision, each `prov:wasAssociatedWith` its agent; the review's `fichero:reviewVerdict` (keep, fix, reject) and `fichero:reviewReason`; a fixed statement `prov:wasRevisionOf` the proposal | a model's review is never written as a person's |
 | A translation of a statement | `fichero:translation` a language-tagged literal on the statement with `prov:wasGeneratedBy` its step | written only when the project asks; never a second statement (`kg.lang.translation-is-a-field-on-the-statement`) |
