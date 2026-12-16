@@ -11,11 +11,12 @@ import pytest
 
 import fichero_server.__main__ as backend_main
 from fichero_server.api import main
+from fichero_server.core import engine_log
 
 
 @pytest.fixture(autouse=True)
 def _no_reason_yet(monkeypatch):
-    monkeypatch.setattr(main, "_exit_reason", None)
+    monkeypatch.setattr(engine_log, "exit_reason", None)
 
 
 def _teardown_lines(monkeypatch, caplog) -> list[str]:
@@ -45,7 +46,7 @@ def test_a_vanished_parent_is_named_and_the_signal_it_sends_itself_is_not(monkey
     def fake_kill(pid, sig):
         if sig == 0:
             raise ProcessLookupError
-        main.note_exit_reason(signal.Signals(sig).name)  # what the server's handler does with the self-sent signal
+        engine_log.note_exit_reason(signal.Signals(sig).name)  # what the server's handler does with the self-sent signal
 
     def fake_exit(code):
         raise SystemExit(code)

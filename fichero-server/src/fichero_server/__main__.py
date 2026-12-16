@@ -275,9 +275,9 @@ def _say_why_on_exit(server) -> None:
     uvicorns_handler = server.handle_exit
 
     def noting(sig, frame) -> None:
-        from fichero_server.api.main import note_exit_reason
+        from fichero_server.core import engine_log
 
-        note_exit_reason(signal.Signals(sig).name)
+        engine_log.note_exit_reason(signal.Signals(sig).name)
         uvicorns_handler(sig, frame)
 
     server.handle_exit = noting
