@@ -373,6 +373,8 @@ def _invert_representation_create(before, after, ctx: ActionContext):
     representation_id = after.get("representation_id")
     if not representation_id:
         return None
+    if after.get("tied_word_reading_ids"):
+        return ("representation.retract_many", {"representation_ids": [representation_id, *after["tied_word_reading_ids"]]})
     return ("representation.retract", {"representation_id": representation_id})
 
 
@@ -489,6 +491,14 @@ def _write_reading(
         retired_words = sorted(retired_word_readings(db, segment, reading.kind, project_record_rule(db)))
         if retired_words:
             after["retired_word_segment_ids"] = retired_words
+    if segment is not None and segment.kind == "line" and reading.kind != WORLD_POINT:
+        # The line's words take their words of it, where words and boxes agree (#7332); the undo retracts them.
+        from fichero_server.api.routes.document.word_readings import tie_words_to_reading
+
+        tied = tie_words_to_reading(db, segment, reading)
+        if tied:
+            after["tied_word_reading_ids"] = tied
+            retired_words = [*retired_words, *(r.segment_id for r in db.query_in(ContentRepresentation, "id", tied))]
     return reading, after, retired_words
 
 
@@ -604,9 +614,11 @@ def create_many_representations(
     audit_id = uuid.uuid4().hex
     created: list[ContentRepresentation] = []
     retired: list[str] = []
+    tied: list[str] = []
     for item in params.readings:
-        reading, _after, retired_words = _write_reading(db, item, ctx)
+        reading, written, retired_words = _write_reading(db, item, ctx)
         created.append(reading)
+        tied += written.get("tied_word_reading_ids", [])
         retired += retired_words
     left_out: list[dict] = []
     for row in rows:
@@ -619,7 +631,7 @@ def create_many_representations(
     segment_ids = sorted(
         {r.segment_id for r in created if r.segment_id} | {item["segment_id"] for item in left_out} | set(retired)
     )
-    after = {"representation_ids": [r.id for r in created], "left_out": left_out}
+    after = {"representation_ids": [r.id for r in created] + tied, "left_out": left_out}
     result = {
         "representations": [r.model_dump(mode="json") for r in created],
         "left_out": left_out,
