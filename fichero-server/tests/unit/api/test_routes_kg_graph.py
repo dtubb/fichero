@@ -78,6 +78,9 @@ def test_metrics_counts_rows_and_claim_entity_links():
                 return [SimpleNamespace(entity_ids=["entity-1", "entity-2"])]
             return []
 
+        def execute_fetchall(self, _sql):
+            return []  # nothing is in the Trash
+
     response = asyncio.run(routes.metrics(db=DB()))
 
     assert response.entity_count == 1

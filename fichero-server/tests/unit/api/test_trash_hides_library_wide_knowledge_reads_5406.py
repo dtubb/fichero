@@ -1,0 +1,67 @@
+"""`safety.trash.every-read-leaves-it-out` (#5406): the library-wide knowledge reads leave a trashed page's knowledge out.
+
+Each read is asked three times: with both pages live, with one in the Trash, and after Put Back. The statement and the
+entity resting only on the trashed page leave the answer and its count, and come back.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+import fichero_server.api.routes.document.documents  # noqa: F401  (registers the actions)
+from fichero_server.actions.registry import ActionContext, registry
+from fichero_server.models import DocType, Document
+from fichero_server.models.knowledge import Annotation, AnnotationKind, KnowledgeClaim, KnowledgeEntity, Note
+
+CTX = ActionContext(actor="tester", library_path="/tmp/library.fichero")
+
+
+@pytest.fixture(autouse=True)
+def _quiet(monkeypatch):
+    monkeypatch.setattr(
+        "fichero_server.api.routes.document.documents.auto_snapshot_before_risky_operation", lambda *_a, **_k: None
+    )
+
+
+class _Knowledge:
+    """Two pages, each with its own entities and statements, in one language."""
+
+    def __init__(self, db):
+        self.db = db
+        self.trashed = Document(name="trashed.jpg", doc_type=DocType.file)
+        self.live = Document(name="live.jpg", doc_type=DocType.file)
+        for doc in (self.trashed, self.live):
+            db.save(doc)
+        self.zebra = KnowledgeEntity(canonical_name="Zebra", language="fr", source_document_ids=[self.trashed.id])
+        self.okapi = KnowledgeEntity(canonical_name="Okapi", language="fr", source_document_ids=[self.trashed.id])
+        self.giraffe = KnowledgeEntity(canonical_name="Giraffe", language="fr", source_document_ids=[self.live.id])
+        self.gnu = KnowledgeEntity(canonical_name="Gnu", language="fr", source_document_ids=[self.live.id])
+        for entity in (self.zebra, self.okapi, self.giraffe, self.gnu):
+            db.save(entity)
+        self.gone = KnowledgeClaim(text="zebra meets okapi", language="fr", source_document_id=self.trashed.id,
+                                   entity_ids=[self.zebra.id, self.okapi.id])
+        self.kept = KnowledgeClaim(text="giraffe meets gnu", language="fr", source_document_id=self.live.id,
+                                   entity_ids=[self.giraffe.id, self.gnu.id])
+        for claim in (self.gone, self.kept):
+            db.save(claim)
+
+    def each_state(self):
+        """Yield True while the page is live, False while it is in the Trash, True again after Put Back."""
+        yield True
+        registry.invoke(self.db, "document.delete", {"doc_id": self.trashed.id}, CTX)
+        yield False
+        registry.invoke(self.db, "document.restore", {"doc_id": self.trashed.id}, CTX)
+        yield True
+
+
+def test_the_graph_metrics_count_no_knowledge_resting_only_on_the_trash(db, client):
+    k = _Knowledge(db)
+    db.save(Annotation(document_id=k.trashed.id, kind=AnnotationKind.bookmark))
+    db.save(Annotation(document_id=k.live.id, kind=AnnotationKind.bookmark))
+    db.save(Note(body="gone", linked_document_ids=[k.trashed.id]))
+    db.save(Note(body="kept", linked_document_ids=[k.live.id]))
+    for live in k.each_state():
+        body = client.get("/api/kg/graph/metrics").json()
+        counts = (body["entity_count"], body["claim_count"], body["annotation_count"], body["note_count"])
+        assert counts == ((4, 2, 2, 2) if live else (2, 1, 1, 1))
+        assert body["avg_claims_per_entity"] == 1.0

@@ -14,7 +14,6 @@
   "kg/claim_search.py::find_similar_claims": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::clustering": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::communities": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
-  "kg/graph.py::metrics": "reads Annotation, KnowledgeClaim, KnowledgeEntity, Note without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::pagerank": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::similar": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/review.py::graph_candidates": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",

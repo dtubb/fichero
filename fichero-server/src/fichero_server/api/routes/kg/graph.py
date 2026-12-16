@@ -164,8 +164,18 @@ def metrics(
         Project,
     )
 
-    entities = db.query(KnowledgeEntity)
-    claims = db.query(KnowledgeClaim)
+    from fichero_server.knowledge.trash_visibility import (
+        trashed_document_ids,
+        visible_annotations,
+        visible_claims,
+        visible_entities,
+        visible_notes,
+    )
+
+    trashed = trashed_document_ids(db)
+    every_claim = db.query(KnowledgeClaim)
+    entities = visible_entities(db, db.query(KnowledgeEntity), trashed, every_claim)
+    claims = visible_claims(db, every_claim, trashed)
 
     total_claim_links_per_entity = sum(1 for c in claims for _ in (c.entity_ids or []))
     avg_cpe = (
@@ -178,8 +188,8 @@ def metrics(
     return GraphMetricsResponse(
         entity_count=len(entities),
         claim_count=len(claims),
-        annotation_count=len(db.query(Annotation)),
-        note_count=len(db.query(Note)),
+        annotation_count=len(visible_annotations(db, db.query(Annotation), trashed)),
+        note_count=len(visible_notes(db, db.query(Note), trashed)),
         interpretation_count=len(db.query(Interpretation)),
         document_citation_count=len(db.query(DocumentCitation)),
         project_count=len(db.query(Project)),
