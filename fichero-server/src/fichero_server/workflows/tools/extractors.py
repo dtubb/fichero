@@ -3023,6 +3023,8 @@ def _write_kg_rows(
             meta["anchor_state"] = anchor_state
         if anchor_candidates:
             meta["anchor_candidates"] = anchor_candidates
+        if isinstance(item.get("review"), dict):  # who proposed it, who reviewed it, the verdict and why (#7824)
+            meta["review"] = item["review"]
         if verb:
             meta["verb"] = verb
         if obj:
