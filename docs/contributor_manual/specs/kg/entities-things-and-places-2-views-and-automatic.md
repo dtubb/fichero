@@ -178,6 +178,71 @@ Graph Health and the network with its entity panel are in Alpha 1; the rest foll
   `kg.read.matrix`, `kg.read.page`, `kg.read.timeline`, `kg.read.flows`, `kg.read.sequences`, `kg.read.values`,
   `kg.read.vocabulary`. *Test:* KGReadTheGraphViewsTests.swift.
 
+### Biographies, in sentences
+
+**The owner's rule (R50).** "Also interesting is as sentences and paragraphs. Graphics are cool. But biographies
+are useful for historians." "Biography is the word." A biography is a first-class output, made from the graph with no model, for an
+entity of any kind: a person, a group, a place, a thing, a building, land, an image, a spiritual being. It stands on the paragraph
+renderer and its language tables (`kg/kg-paragraph-realisation.md`) and on the biography that is built in part
+(`kg.read.biography`, #4750; the life page is `kg/people-and-lives.md`'s). A prototype run on reviewed pages on
+2026-12-15 gave the structure below and five lessons for the shape, which are lines of part 1
+(`etp.statement.gender-is-recorded-only-from-the-sources-words` and the four beside it).
+
+An independent review of thirty-six prototype biographies the same day found them useful as a finding aid and
+not yet as biographies: four were empty and most said only that the entity appears in a document. Its counts
+(a wrong fact 7, something missing 28, identity 9, language 9, an unreadable quotation 14, attribution or
+certainty 17, an ethical fault 4) are the baseline for the lines below and for "Render, review, repair"; its
+twenty-three proposed fixes used seven of the eight operations, and one invented a kind, which the checks now
+set to none.
+
+- `etp.out.a-biography-is-made-from-the-graph` — **[GAP]** (#4750; R50) a **biography** is composed for any
+  entity, of any kind (a person, a group, a place, a thing, a building, land, an image, a spiritual being), from
+  its statements; biography is the word for all of them, in the entity's page, the export and the engine's route,
+  and for an object it is what museums call its provenance. It is composed in this order: a head (the name, the
+  status as the sources write it, the number of documents and folios); the sources' forms of the name ("written
+  as …"); then, document by document in order of date, one sentence for each statement, told from the role the
+  subject holds in it, with a source number; attribution where someone other than the document speaks ("según X",
+  "according to X"); whom they appear with, marked as appearing together and no more; the doubtful readings the
+  review noted; and a numbered list of sources by archive, signature and folio. The sentences come from templates
+  keyed by kind of event and role, kept as data for each language (Spanish and English first; another language
+  uses the frame from locale data). **Where no template fits, the source is quoted**, with its number; nothing is
+  paraphrased without one. Grammatical gender is never guessed: the frames are impersonal ("se puso en subasta a
+  <name>") unless the source's own words recorded it. A first mention is in full and later ones use the short
+  form. A garbled passage is given by its stored reading, the quotation one click away. A date inherited from the
+  file is said to be inherited. A generic group is not named as a party. Two statements that say the same with
+  different speakers are one sentence citing both; statements that disagree are both given. A person sold is
+  written of as a person. A thing or a place has its own frames, told from its side ("se tasó <thing> en 8
+  pesos", "se inventarió <thing>", "se entregó <thing> a <person>", "salió a subasta <thing>: hicieron postura
+  <A> y <B>"); the bids of one auction are gathered into one sentence; and its biography follows its valuations,
+  custody, sales and condition through time. The same graph gives the same text. **A biography is only as good as
+  the resolution of its entity**: it is built from the statements of one resolved entity, and of those a person
+  merged into it, and never by searching for a name (a run by name joined a statue of a saint to estates named
+  for the saint, a city to a board that sits in it, and seven different chasubles into one). A proposal that
+  another entity is the same, not yet decided, adds nothing to it and is shown at its foot. A template is used
+  only when the event is truly of its kind and every role it needs is filled; otherwise the source's verb is kept
+  and the clause quoted. Every sentence says who asserts it and whether it is conditional, claimed or reported;
+  an amount a statement has is always given; a date says where it comes from; a quotation is a whole clause; and
+  an entity of which the sources say nothing but its name is given one line saying so. *Use:* a page a historian
+  can read, check line by line and cite. *RDF:* the biography writes no data; each sentence carries the ids of
+  its statements. *Test:* test_biography_renderer.py.
+- `etp.out.a-category-summary-for-a-class-of-things` — **[GAP]** (#4750; R50) a class of things is not an entity
+  and has no biography: for a headword or a category ("chasubles") there is a category summary, made from the
+  graph with no model: how many things, in how many documents, the colours, materials and conditions as the
+  sources word them, the range of their valuations by unit, and when they are first and last seen, each count
+  opening its things. Seven chasubles are seven things with seven biographies and one summary. *Use:* "7
+  chasubles in 2 inventories" is read as a class, and each chasuble still has its own line of custody. *Test:*
+  test_category_summary.py.
+- `etp.screen.the-biography-heads-the-entity-page` — **[GAP]** (#8019, #7820; R50) the biography is at the top of
+  every entity's page, under the name Biography for every kind of entity, each sentence and each source number
+  opening its statement and the words on the page, a doubtful reading marked; with a switch of language, Copy
+  (the text with its numbered notes), and Export as Markdown, as DOCX through the export that exists, and as TEI
+  (a person with their events, each with its source). The network's entity panel shows its head and first lines.
+  An entity nothing has been read about says so. Identifiers `kg.biography`, `kg.biography.language`,
+  `kg.biography.sentence.<id>`, `kg.biography.copy`, `kg.biography.export`. At its foot, "Possibly the same as"
+  lists the undecided proposals with their evidence, each with Merge and Not the Same, audited and undoable;
+  after either the biography is drawn again. A category's page has its summary in the same place. *Use:* Alpha 1:
+  open a person and read their life as the documents tell it. *Test:* KGBiographyEntityPageTests.swift.
+
 ### Deterministic outputs
 
 The things a historian used to make by hand from a body of sources, each made here from the same graph by a
@@ -429,6 +494,68 @@ the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to ope
   the batch. Identifiers `kg.queue`, `kg.queue.filter.kind`, `kg.queue.row.<id>`, `kg.queue.accept`,
   `kg.queue.refuse`, `kg.queue.fix`. *Test:* KGReviewQueueTests.swift.
 
+### Render, review, repair
+
+**The owner's rule (R51).** "Can't we do this to improve the graph?" Yes; "we can do UX for this. Or as part of
+the recipe step for statements": both. What Fichero writes from the graph is the best test of the graph: a
+biography that reads wrongly shows a statement with no buyer, two entities that are one, a kind that is wrong.
+So the outputs are read back against their pages, and what is wrong in the graph is offered as a fix.
+
+1. The deterministic outputs are made from the graph: the biography first, then the paragraph, the calendar and
+   the index.
+2. A review model reads each output beside the pages it cites.
+3. Every finding whose cause is in the graph becomes a typed proposal of a fix, with a verbatim quotation as
+   evidence, a reason and a confidence.
+4. The proposals go to the one review queue; the project says whether to ask always (the default) or accept
+   by itself above a threshold.
+5. An accepted fix is a revision (#7972); the output is made again; the loop runs until a pass finds nothing new.
+
+A finding whose cause is a template goes to a list for the renderer, never to the graph. Nothing in it knows any
+one corpus.
+
+- `etp.recipe.outputs-are-reviewed-and-findings-become-graph-fixes` — **[GAP]** (#8021; R51) the statement recipe
+  has a stage, **Review against outputs**, directly after Extract statements and Review statements, and it is
+  part of the default automatic run. For the entities and documents a run touched, or for one entity on demand,
+  it makes the outputs, gives a review model each output's sentences with their statements beside the passages
+  they cite, and takes back findings. Each finding names its cause: the **graph**, which gives one proposal of a
+  fix, of one of eight kinds (`add_statement`, `change_statement`, `split_entity`, `merge_entities`,
+  `change_kind`, `change_role`, `add_reading`, `add_name_part`), with a verbatim quotation, a reason as a code
+  and in words, and a confidence; a **template**, which is written to a list for the renderer with the template
+  and the language, and changes no data; or the **source** itself, which gives at most a proposed reading. The
+  stage's settings are whether it runs, which outputs it reads (biography, paragraph, calendar), the review model
+  (local by default; a cloud model only if chosen and under the cap), and whether fixes are always asked (the
+  default) or accepted above a threshold the person sets. A fix accepted that way is applied by the same actions
+  as a person's, is a revision marked as a model's, never counts as a person's confirmation, never overrides a
+  person's decision, and can be undone in bulk; joining or splitting entities, and changing a person's kind, are
+  never accepted that way. After fixes the outputs are made again and the stage may run again; it stops when a
+  pass finds nothing new or after a stated number of passes, and never proposes again what a person refused. It
+  records which outputs were reviewed. The review model never rewrites an output: it fixes the graph or reports
+  the template. *Use:* the graph gets better by being read. *RDF:* an accepted fix is the row "An earlier version
+  of a statement"; a proposal is the row "Proposed, reviewed, confirmed". *Test:* test_render_review_repair_loop.py.
+- `etp.extract.a-graph-fix-proposal-is-checked-before-it-is-shown` — **[GAP]** (#8020; R51) before a proposed fix
+  is stored, deterministic checks hold it to the page and to the graph: its quotation is a verbatim slice of the
+  reading it names, by the grounding check; its operation is one of the eight; everything it names exists; a kind
+  is on the closed list and a role on the project's list; a join is of entities of compatible kinds and a split
+  names statements that belong to the entity; and one a person already refused is dropped. A proposal that fails
+  is refused with a reason code and counted, and is never shown as a fix. A proposal changes nothing until it is
+  accepted, and then only through the actions that exist. A proposal that names a kind outside the closed list
+  has that kind set to none and is flagged; nothing adds a kind. *Test:* test_graph_fix_proposal_checks.py.
+- `etp.screen.graph-fix-proposals-are-seen-and-decided` — **[GAP]** (#8022, #7820; R51) Needs Your Eye has the
+  kind Graph Fixes: each says the operation in words, what would change, the quotation that opens its page, the
+  sentence that prompted it, the reason, the confidence and what proposed it, with Accept, Refuse and Fix, on one
+  or many; the list can be grouped by the output the proposals came from (one group for each biography) or flat;
+  fixes accepted automatically are filtered and undone together. The Recipe Designer shows Review against outputs
+  as one block after Review statements, with its four settings. Identifiers `kg.queue.fix-proposal.<id>`,
+  `kg.queue.fix-proposal.evidence`, `designer.stage.review-outputs`, `settings.project.graph-fixes`. *Test:*
+  KGGraphFixProposalsTests.swift.
+- `etp.screen.a-flagged-sentence-is-fixed-where-it-is-read` — **[GAP]** (#8023, #7820; R51) a sentence of a
+  biography or a paragraph that has an open finding carries a mark; clicking it shows the finding, the source's
+  words and the proposed fix, with Accept and Reject, and the text is drawn again at once. Check This Biography
+  on any entity's page runs the loop for that entity. The folder's Overview says how many of its outputs have
+  been reviewed. Identifiers `kg.biography.sentence.<id>.mark`, `kg.finding.popover`, `kg.finding.accept`,
+  `kg.finding.reject`, `kg.biography.check`, `kg.overview.outputs-reviewed`. *Use:* Alpha 1: a historian reading
+  a biography fixes the graph without leaving the page. *Test:* KGOutputMarksInlineTests.swift.
+
 ### The baseline: the graph that exists
 
 A real library's graph, made by the extractor that is shipped, was read on 2026-12-15 (a read-only copy) and
@@ -488,7 +615,7 @@ and 90) keeps its lines and feeds the same two places once a graph is large enou
   folio or the neighbouring acts. Each shows its evidence, its method and its score, is listed in the review
   queue and in Suggested, and counts for nothing in any view, total or export until a person accepts it; a
   refusal is remembered. *Use:* "perhaps the same estate: five of six words shared, both places" is offered, and
-  the historian says yes. *RDF:* a prediction is the row "A proposed value" with its method and score; nothing is
+  the historian says yes. *RDF:* a prediction is the row "Proposed, reviewed, confirmed" with its method and score; nothing is
   exported as stated. *Test:* test_structural_predictions.py.
 - `etp.predict.meaning-is-never-predicted-from-spelling-alone` — **[GAP]** (#7999) what an unidentified term is,
   or which category it belongs to, is never proposed from the likeness of its spelling to another word (a run
