@@ -206,9 +206,12 @@ final class ModelsWindowStore {
         do {
             switch try await client.api.loadModelApiActivityModelsLoadPost(.init(body: .json(body))) {
             case .ok(let held): return finishHold(held: try held.body.json.loaded, words: nil, row: row, verb: "load")
-            case .notFound(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
-            case .conflict(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
-            case .unprocessableContent(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
+            case .notFound(let refusal):
+                return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
+            case .conflict(let refusal):
+                return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
+            case .unprocessableContent(let refusal):
+                return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "load")
             case .undocumented(let code, _): return finishHold(held: false, words: "HTTP \(code)", row: row, verb: "load")
             }
         } catch {
@@ -223,9 +226,12 @@ final class ModelsWindowStore {
         do {
             switch try await client.api.unloadModelApiActivityModelsUnloadPost(.init(body: .json(body))) {
             case .ok(let held): return finishHold(held: !(try held.body.json.loaded), words: nil, row: row, verb: "unload")
-            case .notFound(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
-            case .conflict(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
-            case .unprocessableContent(let refusal): return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
+            case .notFound(let refusal):
+                return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
+            case .conflict(let refusal):
+                return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
+            case .unprocessableContent(let refusal):
+                return finishHold(held: false, words: try refusal.body.json.detail.sentence, row: row, verb: "unload")
             case .undocumented(let code, _): return finishHold(held: false, words: "HTTP \(code)", row: row, verb: "unload")
             }
         } catch {
@@ -256,7 +262,9 @@ final class ModelsWindowStore {
 
     /// Keep a model's run settings (`PUT /api/activity/models/run-settings`); a null value puts that knob on Auto, so Reset to Auto
     /// sends every knob null. The answer is the settings now kept; nil with `errorMessage` set when the engine refuses.
-    func setRunSettings(of row: ActivityModelEntry, values: [String: (any Sendable)?]) async -> Components.Schemas.ModelRunSettingsResponse? {
+    func setRunSettings(
+        of row: ActivityModelEntry, values: [String: (any Sendable)?]
+    ) async -> Components.Schemas.ModelRunSettingsResponse? {
         do {
             let body = Components.Schemas.ModelRunSettingsBody(
                 id: row.id, values: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: values)))
