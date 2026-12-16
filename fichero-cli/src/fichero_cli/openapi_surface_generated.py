@@ -8529,12 +8529,18 @@ def register_generated_openapi_commands(
     def hpc_make_cluster_key_post(
         ctx: typer.Context,
         cluster_id: str = typer.Argument(..., help='Cluster Id'),
+        key_type: Optional[str] = typer.Option(None, '--key-type', help="Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make."),
     ) -> None:
         """Make Cluster Key (POST /api/hpc/clusters/{cluster_id}/key/make)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/make"
             params = None
-            return client.request("POST", endpoint_path, params=params)
+            payload = _build_json_payload({
+                "key_type": key_type,
+            }, {
+                "key_type": {'type': 'string', 'nullable': True, 'title': 'Key Type', 'description': "Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make.", 'x-cli-required': False},
+            }, required=False)
+            return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     @target_app.command("get-cluster-public-key")
@@ -8547,6 +8553,36 @@ def register_generated_openapi_commands(
             endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/public"
             params = None
             return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("start-replace-cluster-key")
+    def hpc_start_replace_cluster_key_post(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+        key_type: Optional[str] = typer.Option(None, '--key-type', help="Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make."),
+    ) -> None:
+        """Start Replace Cluster Key (POST /api/hpc/clusters/{cluster_id}/key/replace)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/replace"
+            params = None
+            payload = _build_json_payload({
+                "key_type": key_type,
+            }, {
+                "key_type": {'type': 'string', 'nullable': True, 'title': 'Key Type', 'description': "Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make.", 'x-cli-required': False},
+            }, required=False)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("finish-replace-cluster-key")
+    def hpc_finish_replace_cluster_key_post(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+    ) -> None:
+        """Finish Replace Cluster Key (POST /api/hpc/clusters/{cluster_id}/key/replace/confirm)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/replace/confirm"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("list-cluster-models")

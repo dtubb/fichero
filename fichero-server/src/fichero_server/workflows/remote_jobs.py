@@ -579,6 +579,7 @@ def build_ssh_command(
     control_dir: Path | None = None,
     ssh: str = "ssh",
     batch: bool = True,
+    verbose: bool = False,
 ) -> list[str]:
     """The ONE ssh argv builder (the dry-run path and ``SshShell`` both use it).
 
@@ -597,6 +598,7 @@ def build_ssh_command(
         opts += ["-o", "ControlMaster=auto", "-o", "ControlPersist=4h", "-o", f"ControlPath={control_dir}/%C"]
     return [
         ssh,
+        *(["-v"] if verbose else []),
         *opts,
         "-p",
         str(cluster.ssh_port),

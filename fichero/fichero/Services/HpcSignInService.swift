@@ -32,18 +32,10 @@ final class HpcSignInService {
     /// Opens the one connection. Returns when it is open or the attempt ended; while it runs, `prompts` is kept fresh.
     func signIn(clusterId: String) async {
         phase = .signingIn
-        let poller = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.refreshPrompts()
-                try? await Task.sleep(for: .milliseconds(700))
-            }
-        }
-        defer {
-            poller.cancel()
-            prompts = []
-        }
         do {
-            let response = try await client.api.signInApiHpcClustersClusterIdSignInPost(path: .init(clusterId: clusterId))
+            let response = try await answeringPrompts {
+                try await client.api.signInApiHpcClustersClusterIdSignInPost(path: .init(clusterId: clusterId))
+            }
             switch response {
             case .ok:
                 phase = .signedIn
@@ -55,6 +47,21 @@ final class HpcSignInService {
         } catch {
             phase = .failed("Could not reach Fichero Server to sign in: \(error.localizedDescription)")
         }
+    }
+
+    /// Runs `work` (a call during which the engine's ssh may ask something) while keeping `prompts` fresh.
+    private func answeringPrompts<T>(_ work: () async throws -> T) async rethrows -> T {
+        let poller = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshPrompts()
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+        }
+        defer {
+            poller.cancel()
+            prompts = []
+        }
+        return try await work()
     }
 
     func refreshPrompts() async {
@@ -164,6 +171,63 @@ final class HpcSignInService {
             path: .init(clusterId: clusterId)),
             case .ok(let success) = response, let body = try? success.body.json else { return nil }
         return body.publicKey
+    }
+
+    // MARK: Replace Key (`crypto.ssh.replace-key`, #5238)
+
+    struct NewKey: Equatable {
+        let publicKey: String
+        let keyType: String
+        let note: String
+    }
+
+    /// The engine's refusal of a key replacement, in its own words.
+    struct KeyRefusal: LocalizedError, Equatable {
+        let words: String
+        var errorDescription: String? { words }
+    }
+
+    /// Step 1: the engine makes a second pair beside the first and returns its public half. The old key stays in use.
+    func startReplaceKey(clusterId: String) async throws -> NewKey {
+        let response = try await client.api.startReplaceClusterKeyApiHpcClustersClusterIdKeyReplacePost(
+            path: .init(clusterId: clusterId))
+        switch response {
+        case .ok(let success):
+            let body = try success.body.json
+            return NewKey(publicKey: body.publicKey, keyType: body.keyType ?? "", note: body.note ?? "")
+        case .badRequest(let refusal):
+            throw KeyRefusal(words: (try? refusal.body.json)?.detail.sentence ?? "The engine refused that key type.")
+        case .notFound(let refusal):
+            throw KeyRefusal(words: (try? refusal.body.json)?.detail.sentence ?? "This cluster is no longer set up.")
+        case .conflict(let refusal):
+            throw KeyRefusal(words: (try? refusal.body.json)?.detail.sentence ?? "This cluster has no key to replace.")
+        case .unprocessableContent:
+            throw KeyRefusal(words: "The engine could not read the request.")
+        case .undocumented(let status, _):
+            throw KeyRefusal(words: "Making the new key failed (\(status)). The old key is still in use.")
+        }
+    }
+
+    /// Step 2: the engine logs in with the new key (ssh's questions are answered as in sign-in) and only then removes
+    /// the old pair. Returns the new key's type; a failed login throws the engine's reason and the old key stays.
+    func confirmReplaceKey(clusterId: String) async throws -> String {
+        let response = try await answeringPrompts {
+            try await client.api.finishReplaceClusterKeyApiHpcClustersClusterIdKeyReplaceConfirmPost(
+                path: .init(clusterId: clusterId))
+        }
+        switch response {
+        case .ok(let success):
+            return try success.body.json.keyType ?? ""
+        case .notFound(let refusal):
+            throw KeyRefusal(words: (try? refusal.body.json)?.detail.sentence ?? "This cluster is no longer set up.")
+        case .conflict(let refusal):
+            throw KeyRefusal(words: (try? refusal.body.json)?.detail.sentence
+                             ?? "The new key could not log in, so the old key stays in use.")
+        case .unprocessableContent:
+            throw KeyRefusal(words: "The engine could not read the request.")
+        case .undocumented(let status, _):
+            throw KeyRefusal(words: "Logging in with the new key failed (\(status)). The old key is still in use.")
+        }
     }
 
     struct CheckStep: Identifiable, Equatable {

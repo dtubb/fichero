@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One cluster's page in the Models & Providers window (`models.providers.settings-links-here`, `models.cluster.add-a-model`,
-/// #6588, #5740): its name and host, Sign in (the second factor is answered in the sheet), and the models chosen for it as
+/// #6588, #5740): its name and host, Sign in (the second factor is answered in the sheet), Replace Key
+/// (`crypto.ssh.replace-key`), and the models chosen for it as
 /// cards with the Mac's + / − beneath: + lists the models the engine says can run there; − or Delete takes one off.
 struct ModelsClusterPage: View {
     let cluster: HpcSignInService.Cluster
@@ -10,6 +11,7 @@ struct ModelsClusterPage: View {
     var finder: ModelFinderStore?
     @Binding var selection: ModelsCard?
     @State private var signingIn = false
+    @State private var replacingKey = false
     @State private var chosen: [String] = []
     @State private var adds = false
 
@@ -23,6 +25,8 @@ struct ModelsClusterPage: View {
             Section {
                 Button("Sign in…") { signingIn = true }
                     .accessibilityIdentifier("models.cluster.signIn")
+                Button("Replace Key…") { replacingKey = true }
+                    .accessibilityIdentifier("models.cluster.replaceKey")
             }
             ModelsCardGrid(cards: ModelsClusterRules.cards(chosen, candidates: candidates), selection: $selection,
                            add: { adds = true }, remove: remove,
@@ -33,6 +37,12 @@ struct ModelsClusterPage: View {
         .task(id: cluster.id) { chosen = await service.clusterModels(clusterId: cluster.id) }
         .sheet(isPresented: $signingIn) {
             HpcSignInSheet(clusterId: cluster.id, clusterName: cluster.name, service: service)
+        }
+        .background {
+            Color.clear.sheet(isPresented: $replacingKey) {
+                ReplaceKeySheet(clusterName: cluster.name, service: service,
+                                model: ReplaceKeyModel(service: service, clusterId: cluster.id))
+            }
         }
         .background {
             Color.clear.sheet(isPresented: $adds) {

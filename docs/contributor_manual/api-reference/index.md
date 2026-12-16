@@ -241,6 +241,14 @@ Between machines a transfer is always a copy. The sending engine pushes; the far
   cluster account (CCDB on the Alliance); 409 if a key is already made (it would orphan the one already added).
   `public` shows the same public half again (404 before one is made). Owner only. `DELETE .../key` removes both halves.
 
+`POST /api/hpc/clusters/{cluster_id}/key/replace` · `POST /api/hpc/clusters/{cluster_id}/key/replace/confirm`
+
+- Replace Key (`crypto.ssh.replace-key`). `replace` makes a second pair beside the first (optional `key_type`, as
+  for `make`) and answers `{cluster_id, public_key, key_type, note}` with the new public half to add at the cluster;
+  the old key stays in use. `confirm` logs in with the new key; only when that login succeeds is the old pair
+  deleted. A failed login answers 409 with the reason and keeps the old pair. Each step is audited
+  (`hpc.key.replace.start`, `.done`, `.failed`); not undoable. Owner only.
+
 ## Remote runs in Activity (#5740)
 
 `POST /api/reading-at-scale/jobs/{job_id}/catch-up`

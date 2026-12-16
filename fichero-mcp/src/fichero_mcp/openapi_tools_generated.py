@@ -4015,9 +4015,10 @@ def fichero_hpc_put_cluster_key(
 def fichero_hpc_make_cluster_key(
     *,
     cluster_id: Annotated[str, Field(description='Cluster Id')],
+    key_type: Annotated[Optional[str], Field(description="Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make.")] = None,
 ) -> Any:
     "Make Cluster Key\n\nFichero makes the cluster's key pair (`compute.secret.fichero-makes-the-key`): the private half stays in the\nengine's folder, the public half is returned to be added in CCDB. 409 if a key is already made.\n\nRoute: POST /api/hpc/clusters/{cluster_id}/key/make (toolset `hpc`; changes data, as the agent account when one exists)."
-    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/key/make")
+    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/key/make", json=_rt.body({"key_type": key_type}))
 
 
 def fichero_hpc_get_cluster_public_key(
@@ -4026,6 +4027,23 @@ def fichero_hpc_get_cluster_public_key(
 ) -> Any:
     'Get Cluster Public Key\n\nThe public half again, to copy into CCDB; never the private one.\n\nRoute: GET /api/hpc/clusters/{cluster_id}/key/public (toolset `hpc`; reads).'
     return _rt.call("GET", f"/api/hpc/clusters/{cluster_id}/key/public")
+
+
+def fichero_hpc_start_replace_cluster_key(
+    *,
+    cluster_id: Annotated[str, Field(description='Cluster Id')],
+    key_type: Annotated[Optional[str], Field(description="Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make.")] = None,
+) -> Any:
+    'Start Replace Cluster Key\n\nReplace Key, step 1 (`crypto.ssh.replace-key`): make a second pair beside the first and return its public\nhalf to add at the cluster. The old key stays in use.\n\nRoute: POST /api/hpc/clusters/{cluster_id}/key/replace (toolset `hpc`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/key/replace", json=_rt.body({"key_type": key_type}))
+
+
+def fichero_hpc_finish_replace_cluster_key(
+    *,
+    cluster_id: Annotated[str, Field(description='Cluster Id')],
+) -> Any:
+    'Finish Replace Cluster Key\n\nReplace Key, step 2: log in with the new key; only if that works is the old pair deleted. A failed login\nanswers 409 with the reason and leaves the old key in use.\n\nRoute: POST /api/hpc/clusters/{cluster_id}/key/replace/confirm (toolset `hpc`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/key/replace/confirm")
 
 
 def fichero_hpc_list_cluster_models(
@@ -10396,6 +10414,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_hpc_put_cluster_key", "hpc", "PUT", "/api/hpc/clusters/{cluster_id}/key", fichero_hpc_put_cluster_key),
     GeneratedTool("fichero_hpc_make_cluster_key", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/key/make", fichero_hpc_make_cluster_key),
     GeneratedTool("fichero_hpc_get_cluster_public_key", "hpc", "GET", "/api/hpc/clusters/{cluster_id}/key/public", fichero_hpc_get_cluster_public_key),
+    GeneratedTool("fichero_hpc_start_replace_cluster_key", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/key/replace", fichero_hpc_start_replace_cluster_key),
+    GeneratedTool("fichero_hpc_finish_replace_cluster_key", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/key/replace/confirm", fichero_hpc_finish_replace_cluster_key),
     GeneratedTool("fichero_hpc_list_cluster_models", "hpc", "GET", "/api/hpc/clusters/{cluster_id}/models", fichero_hpc_list_cluster_models),
     GeneratedTool("fichero_hpc_add_cluster_model", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/models", fichero_hpc_add_cluster_model),
     GeneratedTool("fichero_hpc_remove_cluster_model", "hpc", "DELETE", "/api/hpc/clusters/{cluster_id}/models/{card_id}", fichero_hpc_remove_cluster_model),

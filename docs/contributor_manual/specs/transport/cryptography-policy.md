@@ -168,17 +168,22 @@ Every open line names its test, and none of the test files exists yet unless the
 
 ### The cluster key
 
-- `crypto.ssh.key-type-by-capability` [GAP] (#5238) — a new cluster key's type is chosen from what the system
+- `crypto.ssh.key-type-by-capability` [OK] (#5238) — a new cluster key's type is chosen from what the system
   `ssh-keygen` can make and the cluster accepts, strongest first, and the key's file records its type: the name
   `id_ed25519` stops being a constant. Today the choice is Ed25519 everywhere; this spec names no post-quantum SSH
-  key type, because neither the advisory nor the OpenSSH release notes were read. Test (to write):
-  `test_cluster_key_type.py` in `fichero-server/tests/unit/remote_read/`.
-- `crypto.ssh.replace-key` [GAP] (#5238) — the person replaces a cluster's key: Fichero makes the new pair, shows
+  key type, because neither the advisory nor the OpenSSH release notes were read. Built: the type is read from
+  `ssh -Q key`, and an explicit type may be passed to the make route for a cluster that refuses the default. Test: `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`.
+- `crypto.ssh.replace-key` [OK] (#5238) — the person replaces a cluster's key: Fichero makes the new pair, shows
   the public half to add at the cluster, tests the connection with it, and only then removes the old pair. A failed
-  test leaves the old key in use and says so. Test (to write): the same `test_cluster_key_type.py`.
-- `crypto.ssh.test-connection-says-the-exchange` [GAP] (#5238) — Test Connection reports the key exchange the system
-  `ssh` negotiated with the cluster and whether it is a post-quantum hybrid, read from `ssh`'s own output. Test (to
-  write): the same `test_cluster_key_type.py`.
+  test leaves the old key in use and says so. Built: the engine half, `POST /api/hpc/clusters/{cluster_id}/key/replace`
+  and `POST /api/hpc/clusters/{cluster_id}/key/replace/confirm`, with the generated CLI and MCP commands; the Replace
+  Key… button on a cluster's page in the Models & Providers window runs both, answering ssh's questions as sign-in
+  does. Not undone by Edit › Undo: each step is audited and the old key stays until the new one has logged in. Tests:
+  `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`,
+  `fichero/Tests/Unit/general/Models/ReplaceKeyModelTests.swift`.
+- `crypto.ssh.test-connection-says-the-exchange` [OK] (#5238) — Test Connection reports the key exchange the system
+  `ssh` negotiated with the cluster and whether it is a post-quantum hybrid, read from `ssh`'s own output. Test:
+  `fichero-server/tests/unit/remote_read/test_cluster_key_type.py`.
 
 ### The update path
 
