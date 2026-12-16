@@ -255,6 +255,7 @@ daily_tests = [
   "fichero-server/tests/unit/llm/test_kraken_runtime.py",
 ]
 "fichero-server/src/fichero_server/" = [
+  "fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py",
   "fichero-server/tests/contracts/test_docs_coverage.py",  # both contract tests run in about 3 s, so every engine source change runs them (#6589)
   "fichero-server/tests/contracts/test_extensibility_guarantee.py",
   "fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py",
