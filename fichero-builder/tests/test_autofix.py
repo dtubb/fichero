@@ -558,3 +558,19 @@ def test_stricter_files_takes_a_lowered_baseline_only_when_its_own_rule_is_opted
     cfg = check_tool.load(pinned)
     assert check_tool.stricter_files(lane, "origin/integration", "HEAD", cfg, pinned, rows=True) == ("scripts/check_x_baseline.json",)
     assert [r["rule"] for r in journal.read() if r.get("event") == "auto"] == ["baseline-ints-only-lowered"]
+
+
+def test_an_inline_annotated_baseline_dict_in_a_guard_has_the_same_rule():
+    """#8030: scripts/check_engine_package_layout.py keeps `BASELINE: dict[str, int] = {...}` inline in the guard."""
+    g = "scripts/check_engine_package_layout.py"
+    src = 'import sys\nBASELINE: dict[str, int] = {\n    "actions-in-routers": 481,\n    "private-names": 88,\n}\nLIMIT = 9\n'
+    assert autofix.baseline_only_lowered(g, src, src.replace("88", "80"))
+    assert autofix.baseline_only_lowered(g, src, src.replace("88", "80").replace("481", "0"))
+    assert not autofix.baseline_only_lowered(g, src, src.replace("88", "89")), "raised"
+    assert not autofix.baseline_only_lowered(g, src, src.replace("88", "80").replace("481", "482")), "one lowered, one raised"
+    assert not autofix.baseline_only_lowered(g, src, src.replace("88", "80") + "print(1)\n"), "a lowered int plus another edit"
+    assert not autofix.baseline_only_lowered(g, src, src.replace("88", "80").replace("import sys", "import os")), "a lowered int plus another edit"
+    assert not autofix.baseline_only_lowered(g, src, src.replace("LIMIT = 9", "LIMIT = 1")), "an int lowered outside a BASELINE dict"
+    assert not autofix.baseline_only_lowered(g, src, src.replace("88", "80").replace("LIMIT = 9", "LIMIT = 1")), "...even beside a lowered one"
+    assert not autofix.baseline_only_lowered(g, src, src.replace('"private-names"', '"other-names"').replace("88", "80")), "a renamed key"
+    assert not autofix.baseline_only_lowered(g, "BASELINE = 5\n", "BASELINE = 3\n"), "a bare int is not a dict literal"

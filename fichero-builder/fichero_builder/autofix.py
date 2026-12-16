@@ -122,7 +122,7 @@ def _py_baseline_lowered(before: str, after: str) -> bool:
         if ast.dump(x) == ast.dump(y):
             continue
         ax, ay = _assign(x), _assign(y)
-        if not ax or not ay or ax[:2] != ay[:2] or not BASELINE_NAME.search(ax[0]):
+        if not ax or not ay or ax[:2] != ay[:2] or not BASELINE_NAME.search(ax[0]) or not (isinstance(ax[2], ast.Dict) and isinstance(ay[2], ast.Dict)):
             return False
         try:
             n = _lowered(ast.literal_eval(ax[2]), ast.literal_eval(ay[2]))
