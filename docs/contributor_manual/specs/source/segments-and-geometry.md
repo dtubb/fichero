@@ -1638,7 +1638,7 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   Built: no cursor is stored. What is left is asked of the database each time (results with boxes
   and no conversion marker), so a quit, a crash or a second run cannot make it wrong
   (`maintenance/project_conversion.py`).
-- `source.convert.half-done-reads-the-same` — **[OK]** (#5986: the CHECKPOINT refused after the first converted page met a transaction no Database recorded, a one-row read's result left open on an idle connection; every result is now read to the end, `fetch_one`, #6236; → #4998) at every moment of a conversion,
+- `source.convert.half-done-reads-the-same` — **[BROKEN]** (#5268, closed but red again on integration on 2026-12-15: a converted page's segments in `GET /api/segments/document/{doc_id}` carry `counting_basis` and `read_by` (set by `_with_texts` in `api/routes/document/segments.py`, #6451) and an `updated_at`, where the same lines on an unconverted page answer `null`, so the halfway answer differs from the one before; #5986: the CHECKPOINT refused after the first converted page met a transaction no Database recorded, a one-row read's result left open on an idle connection; every result is now read to the end, `fetch_one`, #6236; → #4998) at every moment of a conversion,
   every reader gets the same answer for every page as before it started, but for the ids. Pinned
   across surfaces rather than one: the page text at every point, a claim anchored by rectangle
   still revealing after its page converts, and the artifact still reporting its own boxes
@@ -1968,6 +1968,11 @@ step; a behaviour tagged OK is in none.
 - Behaviours: `source.convert.nests-by-containment`
 - Tests: fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py (extended), fichero-server/tests/unit/api/ (to write: test_conversion_nests_by_containment)
 - Size: M
+
+#### Step 1.9 — A half-converted project reads the same again (#5268)
+- Behaviours: `source.convert.half-done-reads-the-same`
+- Tests: fichero-server/tests/unit/maintenance/test_project_conversion_invisible.py (extended)
+- Size: S
 
 ### Stage 2 — Pointing and statements
 
