@@ -31,6 +31,7 @@ and nothing else.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import re
 import threading
@@ -164,16 +165,37 @@ class ProposedTriple:
     #: presenting a parse and a model as the same kind of thing.
     source: str = "spacy:dep"
     meta: dict[str, Any] = field(default_factory=dict)
+    #: When the clause says it: an ISO date, year-month or year read from a date adverbial (`time_start`).
+    time_start: str = ""
+    #: Where the clause says it happened ("en Sevilla"), without the preposition.
+    place: str = ""
+    #: Every other adverbial and the indirect participant, keyed by its preposition: {"a": "Pedro Mosquera"}.
+    qualifiers: dict[str, str] = field(default_factory=dict)
+    #: Who said it when the clause is reported speech. ``None`` is a plain statement; ``""`` is
+    #: reported by nobody named ("se dice que").
+    attributed_to: str | None = None
 
     def as_item(self) -> dict[str, Any]:
         """The shape `_write_kg_rows` consumes, minus anything it must infer."""
-        return {
+        item: dict[str, Any] = {
             "name": self.subject,
             "verb": self.verb,
             "object": self.object,
             "source_text": self.sentence,
             "extraction_source": self.source,
         }
+        if self.time_start:
+            item["time_start"] = self.time_start
+            item["time_precision"] = {4: "year", 7: "month", 10: "day"}.get(len(self.time_start), "")
+        if self.place:
+            item["claim_location"] = self.place
+        if self.qualifiers:
+            item["qualifiers"] = dict(self.qualifiers)
+        if self.attributed_to is not None:
+            # A report is somebody's saying, never a plain fact.
+            item["epistemic_status"] = "tentative"
+            item["attributed_to"] = self.attributed_to
+        return item
 
 
 @lru_cache(maxsize=4)
@@ -247,6 +269,19 @@ def _parsing():
         spacy_ner.mark_used()
 
 
+def _trim_edges(tokens: list[Any]) -> list[Any]:
+    """``tokens`` without the commas, semicolons and colons at either end of the span."""
+    ordered = sorted(tokens, key=lambda t: t.i)
+    while ordered and ordered[0].text in _EDGE_PUNCT:
+        ordered.pop(0)
+    while ordered and ordered[-1].text in _EDGE_PUNCT:
+        ordered.pop()
+    return ordered
+
+
+_EDGE_PUNCT = frozenset({",", ";", ":"})
+
+
 def _span_text(tokens: list[Any]) -> str:
     """A contiguous slice of the ORIGINAL text covering ``tokens``.
 
@@ -254,6 +289,7 @@ def _span_text(tokens: list[Any]) -> str:
     invents the whitespace, and a span that is not a substring of the page
     cannot be highlighted on it.
     """
+    tokens = _trim_edges(tokens)
     if not tokens:
         return ""
     doc = tokens[0].doc
@@ -278,7 +314,21 @@ def _subject_span(token: Any, relative_deps: frozenset[str] = _RELATIVE_CLAUSE_D
     for child in token.children:
         if child.dep_ in relative_deps:
             excluded.update(t.i for t in child.subtree)
+    for appositive in _appositives(token):
+        excluded.update(t.i for t in appositive.subtree)
     return [tok for tok in token.subtree if tok.i not in excluded]
+
+
+def _appositives(token: Any) -> list[Any]:
+    """The appositive children of ``token`` that are set off by a comma ("Pedro, vecino de Lima,").
+
+    A comma-less appositive is part of the name ("context 405", "San Miguel"), so it stays in the span.
+    """
+    doc = token.doc
+    return [
+        c for c in token.children
+        if c.dep_ == "appos" and c.left_edge.i > 0 and doc[c.left_edge.i - 1].text == ","
+    ]
 
 
 def _is_passive_clause(token: Any, lang_deps: _LangDeps, language: str) -> bool:
@@ -383,11 +433,15 @@ def propose_triples(
                 "never auto-bound to a prior subject (kg-readable review)",
                 skipped_no_subject, language,
             )
-        return out
+        return link_mentions(out)
 
     for token in doc:
         if token.pos_ not in ("VERB", "AUX"):
             continue
+        if _is_speech_verb(token, language) and any(c.dep_ == "ccomp" for c in token.children):
+            # "declararon que X": the report is carried by the clause it introduces, attributed.
+            continue
+        attributed_to = _reporter(token, lang_deps, language)
 
         # Auxiliaries belong to the verb phrase: "ha de dar", not "dar".
         verb_tokens = sorted(
@@ -397,6 +451,7 @@ def propose_triples(
         verb = _span_text(verb_tokens)
 
         is_passive = _is_passive_clause(token, lang_deps, language)
+        appositive_sources: list[Any] = []
         if is_passive:
             agent_tokens = _find_agent(token, lang_deps)
             if agent_tokens is None:
@@ -410,72 +465,290 @@ def propose_triples(
                 None,
             )
             subject_spans = [agent_tokens]
-            objects_text = (
-                [_span_text(_subject_span(patient, lang_deps.relative_clause))]
-                if patient is not None and patient.pos_ != "PRON" else [""]
+            patient_text = (
+                _span_text(_subject_span(patient, lang_deps.relative_clause))
+                if patient is not None and patient.pos_ != "PRON" else ""
             )
+            agent_ids = {t.i for t in agent_tokens}
+            exclude = {c.i for c in token.children if agent_ids & {t.i for t in c.subtree}}
+            _, when, place, qualifiers, _object_named = _complements(token, lang_deps, language, exclude)
+            object_text = patient_text
+            object_named = patient is not None and patient.pos_ == "PROPN"
         else:
             subjects = [c for c in token.children if c.dep_ in lang_deps.subject]
             if not subjects:
                 skipped_no_subject += 1
                 continue
             subject_spans = [_subject_span(s, lang_deps.relative_clause) for s in subjects]
-            object_children = [c for c in token.children if c.dep_ in lang_deps.object]
-            # English attaches a PP's true object TWO levels down (verb ->
-            # prep -> pobj) -- "sold the mine TO Pedro Mosquera" -- unlike
-            # Spanish, which attaches "a Pedro Mosquera" as a direct `obj`
-            # child. Verified against the real parse, not assumed.
-            # The PREPOSITION stays in the object text ("to Pedro Mosquera",
-            # never a bare "Pedro Mosquera"): a triple's object slot has no
-            # role, so a bare recipient reads as the thing sold -- "Juan
-            # Asprilla sold Pedro Mosquera" is a false and, in this corpus,
-            # a grave claim. Same shape Spanish ("a Pedro Mosquera") and the
-            # English `dative` path already produce. A pronominal pobj ("to
-            # him") names nobody and is skipped, like any pronoun object.
-            for c in token.children:
-                if c.dep_ == "prep" and any(
-                    g.dep_ == "pobj" and g.pos_ != "PRON" for g in c.children
-                ):
-                    object_children.append(c)
-            # A pronominal/clitic object names nobody -- the SAME principle
-            # #4666 applies to a pronominal subject, now applied to the
-            # other side of the triple ("la escritura | entregó | le" --
-            # "le" is a clitic, not a referent). Filtered on the TOKEN's
-            # own POS tag, not a lexical word list: a lexical check here
-            # (`is_pronoun_subject` on the rendered text) collided with
-            # real nouns that happen to share a pronoun's spelling --
-            # English "mine" the excavation vs. "mine" the possessive
-            # pronoun dropped "the mine" as an object on the review's own
-            # sample sentence. spaCy's POS tag tells the two apart; a
-            # lexical list cannot.
-            object_children = [c for c in object_children if c.pos_ != "PRON"]
-            objects_text = (
-                [_span_text(list(o.subtree)) for o in object_children]
-                if object_children else [""]
-            )
+            appositive_sources = subjects
+            object_text, when, place, qualifiers, object_named = _complements(token, lang_deps, language, set())
 
         for subject_tokens in subject_spans:
             subject_text = _span_text(subject_tokens)
-            if not subject_text:
+            if not subject_text or not (verb or object_text):
                 continue
-            for object_text in objects_text:
-                if not subject_text or not (verb or object_text):
+            sent = token.sent
+            out.append(
+                ProposedTriple(
+                    subject=subject_text,
+                    verb=verb,
+                    object=object_text,
+                    sentence=sent.text.strip(),
+                    char_start=sent.start_char,
+                    char_end=sent.end_char,
+                    meta={
+                        "passive": is_passive,
+                        "subject_named": _is_named(subject_tokens),
+                        "object_named": object_named,
+                    },
+                    time_start=when,
+                    place=place,
+                    qualifiers=dict(qualifiers),
+                    attributed_to=attributed_to,
+                )
+            )
+            if len(out) >= max_triples:
+                return _finish()
+        for subject in appositive_sources:
+            for appositive in _appositives(subject):
+                name = _span_text(_subject_span(subject, lang_deps.relative_clause))
+                described = _span_text(_without_relative(appositive, lang_deps.relative_clause))
+                if not name or not described:
                     continue
                 sent = token.sent
                 out.append(
                     ProposedTriple(
-                        subject=subject_text,
-                        verb=verb,
-                        object=object_text,
+                        subject=name,
+                        verb=_COPULA.get(language, "is"),
+                        object=described,
                         sentence=sent.text.strip(),
                         char_start=sent.start_char,
                         char_end=sent.end_char,
-                        meta={"passive": is_passive},
+                        source="spacy:dep:appositive",
+                        meta={"passive": False, "subject_named": subject.pos_ == "PROPN",
+                              "object_named": False, "appositive": True},
+                        attributed_to=attributed_to,
                     )
                 )
                 if len(out) >= max_triples:
                     return _finish()
     return _finish()
+
+
+#: The copula an appositive statement is stated with.
+_COPULA = {"es": "es", "en": "is"}
+
+#: Verbs that introduce reported speech, accent-folded and inflected by hand (the pipeline has no lemma for
+#: a hand-read corpus). ponytail: a lemma list per language when the model store ships lemmatizers everywhere.
+_SPEECH_VERBS = {
+    "es": frozenset({
+        "dice", "dicen", "dijo", "dijeron", "dixo", "dixeron", "declara", "declaran", "declaro", "declararon",
+        "afirma", "afirman", "afirmo", "afirmaron", "manifesto", "manifestaron", "testifico", "testificaron",
+        "aseguro", "aseguraron", "juro", "juraron", "confeso", "confesaron", "conto", "contaron", "refirio",
+        "refirieron", "alego", "alegaron",
+    }),
+    "en": frozenset({
+        "said", "says", "say", "stated", "states", "declared", "declares", "testified", "testifies", "claimed",
+        "claims", "reported", "reports", "told", "swore", "argued", "wrote", "confessed", "alleged",
+    }),
+}
+
+_PLACE_ENTS = frozenset({"LOC", "GPE", "FAC"})
+_PLACE_PREPOSITIONS = frozenset({"en", "in", "at", "de", "desde", "from"})
+_MAIN_OBJECT_DEPS = frozenset({"obj", "dobj", "attr", "oprd", "xcomp", "ccomp"})
+_ADVERBIAL_DEPS = frozenset({"obl", "prep", "npadvmod", "advmod"})
+_SECONDARY_KEY = {"es": "a", "en": "to"}
+
+
+def _is_speech_verb(token: Any, language: str) -> bool:
+    from fichero_server.knowledge.svo_quality import fold
+
+    return fold(token.text) in _SPEECH_VERBS.get(language, frozenset())
+
+
+def _reporter(token: Any, lang_deps: _LangDeps, language: str) -> str | None:
+    """Who said this clause, when it is the complement of a speech verb; ``None`` when it is not reported.
+
+    ``""`` is a report with no named speaker ("declararon que...": the subject is dropped).
+    """
+    head = token.head
+    if token.dep_ != "ccomp" or head.i == token.i or not _is_speech_verb(head, language):
+        return None
+    speakers = [c for c in head.children if c.dep_ in lang_deps.subject]
+    return _span_text(_subject_span(speakers[0], lang_deps.relative_clause)) if speakers else ""
+
+
+def _is_named(tokens: list[Any]) -> bool:
+    """Whether the span's head word is a proper noun."""
+    ids = {t.i for t in tokens}
+    heads = [t for t in tokens if t.head.i not in ids or t.head.i == t.i]
+    return bool(heads) and heads[0].pos_ == "PROPN"
+
+
+def _without_relative(token: Any, relative_deps: frozenset[str]) -> list[Any]:
+    excluded: set[int] = set()
+    for t in token.subtree:
+        if t.dep_ in relative_deps:
+            excluded.update(x.i for x in t.subtree)
+    return [t for t in token.subtree if t.i not in excluded]
+
+
+def _iso_date(text: str) -> str:
+    """``text`` as ISO year, year-month or date when it is a written date; ``""`` when it is not.
+
+    Read by `histdate`, the one date reader: "10 de marzo de 1650" and "March 10, 1650" are 1650-03-10.
+    """
+    from fichero_server.histdate import parse_historical_date
+
+    cleaned = re.sub(r"\b(de|del|el|on|in|en|the)\b", " ", text or "", flags=re.IGNORECASE)
+    cleaned = " ".join(cleaned.replace(",", " ").split())
+    if not cleaned:
+        return ""
+    parsed = parse_historical_date(cleaned)
+    if parsed is None or parsed.jdn is None:
+        return ""
+    iso = str(parsed.meta.get("converted_gregorian_iso") or "")
+    precision = parsed.meta.get("precision")
+    return {"day": iso, "month": iso[:7], "year": iso[:4]}.get(precision, "")
+
+
+def _complements(
+    token: Any, lang_deps: _LangDeps, language: str, exclude: set[int]
+) -> tuple[str, str, str, dict[str, str], bool]:
+    """One clause's object and its adverbials: ``(object, date, place, qualifiers, object_is_named)``.
+
+    The object is the verb's direct object or complement; a participant marked by a preposition ("a Pedro")
+    is a qualifier keyed by it unless the clause has nothing else. A date adverbial is the clause's date, a
+    place adverbial its place, every other adverbial a qualifier keyed by its preposition.
+    """
+    from fichero_server.knowledge.svo_quality import fold
+
+    direct: list[Any] = []
+    marked: list[Any] = []
+    secondary: list[Any] = []
+    qualifiers: dict[str, str] = {}
+    when = ""
+    place = ""
+    for c in sorted(token.children, key=lambda t: t.i):
+        if c.i in exclude:
+            continue
+        if c.dep_ == "prep":
+            if not any(g.dep_ == "pobj" and g.pos_ != "PRON" for g in c.children):
+                continue
+        elif c.pos_ == "PRON":
+            continue
+        if c.dep_ in _ADVERBIAL_DEPS:
+            preposition = c if c.dep_ == "prep" else next((g for g in c.children if g.dep_ == "case"), None)
+            if c.dep_ == "prep":
+                phrase = [t for g in c.children if g.dep_ == "pobj" for t in _without_relative(g, lang_deps.relative_clause)]
+            else:
+                phrase = [t for t in _without_relative(c, lang_deps.relative_clause)
+                          if preposition is None or t.i != preposition.i]
+            text = _span_text(phrase)
+            if not text:
+                continue
+            key = fold(preposition.text) if preposition is not None else c.dep_
+            iso = _iso_date(text)
+            if iso and not when:
+                when = iso
+            elif any(t.ent_type_ == "DATE" for t in phrase):
+                qualifiers.setdefault(key, text)
+            elif not place and key in _PLACE_PREPOSITIONS and any(t.ent_type_ in _PLACE_ENTS for t in phrase):
+                place = text
+            else:
+                qualifiers.setdefault(key, text)
+        elif c.dep_ in _MAIN_OBJECT_DEPS and c.dep_ in lang_deps.object:
+            (marked if any(g.dep_ == "case" for g in c.children) else direct).append(c)
+        elif c.dep_ in ("dative", "iobj") and c.dep_ in lang_deps.object:
+            secondary.append(c)
+        elif c.dep_ == "prep":
+            marked.append(c)
+
+    def role(c: Any) -> tuple[str, str]:
+        """The preposition folded, and the phrase without it."""
+        if c.dep_ == "prep":
+            return fold(c.text), _span_text([t for g in c.children if g.dep_ == "pobj" for t in g.subtree])
+        case = next((g for g in c.children if g.dep_ == "case"), None)
+        return (fold(case.text) if case is not None else ""), _span_text(
+            [t for t in c.subtree if case is None or t.i != case.i])
+
+    object_text = ""
+    object_head: Any = None
+    if direct:
+        object_head = direct[0]
+        object_text = _span_text(_without_relative(direct[0], lang_deps.relative_clause))
+        for extra in direct[1:]:
+            qualifiers.setdefault("obj", _span_text(extra.subtree))
+    elif marked:
+        object_head = marked[0]
+        object_text = _span_text(list(marked[0].subtree))
+        marked = marked[1:]
+    for c in marked:
+        key, text = role(c)
+        if text:
+            qualifiers.setdefault(key or c.dep_, text)
+    for c in secondary:
+        text = _span_text(c.subtree)
+        if not object_text:
+            object_head, object_text = c, text
+        elif text:
+            qualifiers.setdefault(_SECONDARY_KEY.get(language, "to"), text)
+    if object_head is not None and object_head.dep_ == "prep":
+        object_head = next((g for g in object_head.children if g.dep_ == "pobj"), object_head)
+    return object_text, when, place, qualifiers, object_head is not None and object_head.pos_ == "PROPN"
+
+
+_DETERMINERS = frozenset({
+    "el", "la", "los", "las", "the", "this", "that", "dicho", "dicha", "dichos", "dichas", "said",
+    "mencionado", "mencionada", "citado", "citada", "referido", "referida",
+})
+
+
+def link_mentions(
+    proposals: list[ProposedTriple], aliases: dict[str, str] | None = None
+) -> list[ProposedTriple]:
+    """Make the mentions of one document one entity, deterministically.
+
+    ``aliases`` is the KG alias index: accent- and case-folded name -> canonical name. In order:
+
+    1. a subject or object spelled as an earlier named one (case, accents, spacing aside) takes its first form;
+    2. a name in the alias index takes its canonical form;
+    3. a definite short form ("la cofradía", "the pin", "the said Pedro") whose words are all in exactly one
+       named mention of this document, or in one alias, takes that name.
+
+    Two names that merely resemble each other are never merged here. The input is not changed.
+    """
+    from fichero_server.knowledge.svo_quality import fold
+
+    aliases = aliases or {}
+    named: dict[str, str] = {}
+    for proposal in proposals:
+        for role in ("subject", "object"):
+            if proposal.meta.get(f"{role}_named"):
+                text = getattr(proposal, role)
+                named.setdefault(fold(text), aliases.get(fold(text), text))
+
+    def resolve(text: str) -> str:
+        key = fold(text)
+        if key in named:
+            return named[key]
+        if key in aliases:
+            return aliases[key]
+        words = key.split()
+        if words and words[0] in _DETERMINERS:
+            content = [w for w in words if w not in _DETERMINERS]
+            if content:
+                if " ".join(content) in aliases:
+                    return aliases[" ".join(content)]
+                candidates = {name for k, name in named.items() if all(w in k.split() for w in content)}
+                if len(candidates) == 1:
+                    return next(iter(candidates))
+        return text
+
+    return [
+        dataclasses.replace(p, subject=resolve(p.subject), object=resolve(p.object) if p.object else "")
+        for p in proposals
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -579,6 +852,45 @@ def dedupe_proposals(
     return unique, dropped
 
 
+#: Words that cannot end a span: a span cut off after one of them was sliced in the wrong place.
+_DANGLING = frozenset({
+    "de", "del", "la", "el", "los", "las", "un", "una", "y", "e", "o", "que", "a", "al", "en", "por", "con",
+    "para", "the", "of", "and", "or", "to", "in", "an", "by", "with", "for",
+})
+_BRACKETS = (("(", ")"), ("[", "]"), ("{", "}"), ("«", "»"), ("“", "”"))
+
+
+def malformed_span(role: str, span: str) -> str | None:
+    """Why ``span`` is not a well-formed piece of a statement, or ``None``.
+
+    An empty object is a clause with no object, not a malformed one. A span is malformed when it has a line
+    break, no letter or digit, an opening or closing mark with no partner, a stray mark at its start, or ends
+    on a word that cannot end a phrase ("la mina de").
+    """
+    from fichero_server.knowledge.svo_quality import fold
+
+    text = (span or "").strip()
+    if not text:
+        return None
+    if "\n" in text or "\r" in text:
+        return f"{role} {text!r} runs over a line break — a slice of the page, not a phrase"
+    if not any(ch.isalnum() for ch in text):
+        return f"{role} {text!r} has no letter or digit"
+    for opening, closing in _BRACKETS:
+        if text.count(opening) != text.count(closing):
+            return f"{role} {text!r} has an unmatched {opening}{closing}"
+    if text.count('"') % 2:
+        return f"{role} {text!r} has an unmatched quotation mark"
+    if not (text[0].isalnum() or text[0] in "¿¡«“\"'([{"):
+        return f"{role} {text!r} starts on punctuation"
+    if text[-1] in ",;:":
+        return f"{role} {text!r} ends on punctuation"
+    words = fold(text).split()
+    if words and words[-1].strip(".,;:") in _DANGLING:
+        return f"{role} {text!r} ends on {words[-1]!r} — cut off in the middle of a phrase"
+    return None
+
+
 def filter_proposals(
     proposals: list[ProposedTriple], text: str
 ) -> tuple[list[ProposedTriple], list[tuple[ProposedTriple, str]]]:
@@ -596,7 +908,12 @@ def filter_proposals(
     rejected: list[tuple[ProposedTriple, str]] = []
     for proposal in proposals:
         verb, obj = trim_predicate(proposal.verb, proposal.object)
-        reason = claim_rejection(proposal.subject, verb, obj, text)
+        reason = (
+            malformed_span("subject", proposal.subject)
+            or malformed_span("verb", verb)
+            or malformed_span("object", obj)
+            or claim_rejection(proposal.subject, verb, obj, text)
+        )
         if reason:
             rejected.append((proposal, reason))
             continue
@@ -610,6 +927,10 @@ def filter_proposals(
                 char_end=proposal.char_end,
                 source=proposal.source,
                 meta=proposal.meta,
+                time_start=proposal.time_start,
+                place=proposal.place,
+                qualifiers=proposal.qualifiers,
+                attributed_to=proposal.attributed_to,
             )
         )
     kept, duplicates = dedupe_proposals(kept)
