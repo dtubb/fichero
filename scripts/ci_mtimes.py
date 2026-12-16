@@ -23,10 +23,9 @@ def restore(manifest: str) -> None:
         print("no mtime manifest (cold cache)")
         return
     old = {}
-    with open(manifest, encoding="utf-8") as f:
-        for line in f:
-            blob, mt, path = line.rstrip("\n").split("\t", 2)
-            old[path] = (blob, int(mt))
+    for line in open(manifest, encoding="utf-8"):
+        blob, mt, path = line.rstrip("\n").split("\t", 2)
+        old[path] = (blob, int(mt))
     same = changed = 0
     for blob, path in tracked():
         o = old.get(path)
