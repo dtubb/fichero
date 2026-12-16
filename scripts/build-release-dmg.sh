@@ -117,6 +117,10 @@ APP_PLIST="$STAGE_DIR/$APP_NAME/Contents/Info.plist"
 echo "[2b/6] Re-sign staged app with Developer ID Application (inside-out + --timestamp)"
 APP="$STAGE_DIR/$APP_NAME"
 DEV_IDENTITY="${FICHERO_DEV_IDENTITY:-Developer ID Application: DANIEL GAVIN LIVINGSTONE TUBB (QAPB6CWYR6)}"
+if [ -n "$DEV_IDENTITY" ]; then :; else
+  echo "error: FICHERO_DEV_IDENTITY is empty; the app and the DMG must be signed with a Developer ID Application identity" >&2
+  exit 1
+fi
 
 # Hardened runtime is mandatory for notarization but blocks several things the
 # embedded CPython engine needs (executable memory, DYLD vars, loading non-
@@ -338,6 +342,12 @@ hdiutil detach "$MOUNT_POINT" -quiet
 echo "[6/6] Compress to final DMG"
 hdiutil convert "$DMG_RW" -format UDZO -o "$DMG_PATH"
 rm -f "$DMG_RW"
+
+# Sign the container itself (#4704): Gatekeeper's `spctl -t open` rejects an unsigned
+# disk image even when the app inside is notarized. Verify before the manifest is written.
+echo "  signing DMG container with $DEV_IDENTITY"
+codesign --force --sign "$DEV_IDENTITY" --timestamp "$DMG_PATH"
+codesign --verify --strict "$DMG_PATH"
 
 # Write release manifest
 {
