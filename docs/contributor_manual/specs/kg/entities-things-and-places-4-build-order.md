@@ -30,10 +30,10 @@ two lanes (R1), the engine lane and the app lane each take the next row whose wa
 
 **Alpha has no fixed date** (R22). **Alpha 1** ships when the first taxonomy and knowledge screens are in the app:
 kinds (row 12), cards (row 22), the paragraph (row 23) and Suggested (row 25: the suggestions already built, R39). **Rows 22.1 to
-22.80 were added on 2026-12-15, after the critical review, and sit above the paragraph** (R43): they are what
+22.81 were added on 2026-12-15, after the critical review, and sit above the paragraph** (R43): they are what
 makes a statement worth reading as prose. They are numbered under 22 so that no other row's number, and no
 sentence of this spec that cites one, changes. Row 23 still waits for nothing: the Reader's wiring is built early
-and shows whatever the engine gives, which improves as rows 22.1 to 22.80 land; it is not a claim that the
+and shows whatever the engine gives, which improves as rows 22.1 to 22.81 land; it is not a claim that the
 paragraph is right before they do. The builder runs them in nine lanes (the checks, the gold set, the
 translation, the recipe's two halves and the views' two halves beside the extraction and the paragraph), each taking the next row whose waits are met. The rest of Alpha
 follows in two more cuts, and **rights come before anything leaves** (R25): rows 27 to 32 are above the first
@@ -144,6 +144,7 @@ export (row 37).
 | 22.78 | Render, review, repair: a review model reads each deterministic output beside its pages, and every finding caused by the graph becomes a typed, evidenced fix proposal in the review queue | Step 11.89 here (#8021) | 22.30, 22.42, 22.47, 22.75, 22.77 | reading a biography shows that two estates are one and that a sale has no buyer; the graph is offered both fixes, with the words that prove them |
 | 22.79 | Graph-fix proposals in the app: in the review queue with their evidence and the sentence that prompted them, the Review Outputs stage in the Recipe Designer, and the setting for accepting them | Step 11.90 here (#8022) | 22.31, 22.48, 22.78 | "Merge these two estates? Both are 'the hacienda of … and its annex'; f. 28v and f. 57r" with Accept |
 | 22.80 | A flagged sentence of a biography or a paragraph carries a mark: click it for the finding, the source's words and the proposed fix, accept or reject there, and the text is drawn again; Check This Biography; the Overview shows how much has been reviewed | Step 11.91 here (#8023) | 22.76, 22.78 | reading a biography, a historian fixes the graph without leaving the page |
+| 22.81 | The Statements recipe in plain words: Find statements, Check statements, Check the write-ups, Ask me; its options with their defaults; a progress line for each folder; and no "SVO" anywhere a person reads | Step 11.92 here (#8024) | 22.31, 22.44 | "Auction of 1779: 9 pages read, 134 statements, 23 corrections waiting" |
 | 23 | **The paragraph** drawn in the Reader | `kg/kg-paragraph-realisation.md` Step 4.1 (#4838); its Steps 1.1 to 1.3 are built (#6846, #6835, #6836 closed). The Reader's wiring: it draws whatever the engine gives | nothing | an entity read as prose, every clause opening its statement |
 | 24 | A link is a proposal with reasons; the person decides | `kg/people-and-lives.md` Step 1.3 (#7003) | 9 | "are these two the same" is a decision |
 | 25 | **Suggested** in the Inspector, showing the suggestions that are built (R39) | Step 1.14 here | nothing | a likely link or fact, labelled as a suggestion, decided where the entity is |
@@ -986,10 +987,10 @@ script that is neither Latin nor Arabic where the step reads text. Engine before
 built beside the extraction (11.1, 11.9 to 11.13, 11.15 to 11.17, 11.19, 11.20) and the paragraph and app steps
 (11.2, 11.8, 11.14, 11.22, 11.24, 11.26); the recipe's stages and their pages in the Recipe Designer (11.27 to
 11.31) follow the checks and the review; the views (11.32 to 11.39, "Making sense of it: views") follow the first
-extraction. Steps 11.40 to 11.91 are the fifth pass: a statement's versions (11.40, 11.41), the taxonomy in
+extraction. Steps 11.40 to 11.92 are the fifth pass: a statement's versions (11.40, 11.41), the taxonomy in
 extraction (11.42 to 11.44, 11.68), the deterministic outputs (11.45 to 11.59), the automatic run, the folder's
 Overview and the one review queue (11.60 to 11.67), more of the graph (11.69 to 11.78) the structural
-predictions (11.79) the health of a graph that exists (11.80, 11.81) the two built-in sets of views (11.82 to 11.84) the biography (11.85 to 11.87) and render, review, repair (11.88 to 11.91).
+predictions (11.79) the health of a graph that exists (11.80, 11.81) the two built-in sets of views (11.82 to 11.84) the biography (11.85 to 11.87) render, review, repair (11.88 to 11.91) and the Statements recipe in plain words (11.92).
 
 #### Step 11.1 — The statement shape: evidence and reading, roles in an event, who says so, modality, a denial, the date as written (#7937)
 - Behaviours: `etp.statement.evidence-and-reading-are-two-layers`, `etp.statement.an-event-with-roles-is-the-shape`, `etp.statement.who-says-so-is-a-named-field`, `etp.statement.modality-is-its-own-value`, `etp.statement.a-denial-is-kept-and-is-not-a-rejection`
@@ -1712,3 +1713,11 @@ App (R51), on Step 11.89, in the queue of Step 11.66 and the Designer pages of S
 - Size: M
 
 App (R51), on Step 11.89 and the biography of Step 11.87. Alpha 1 shows the marks on biographies.
+
+#### Step 11.92 — The Statements recipe in plain words: Find statements, Check statements, Check the write-ups, Ask me; its options with their defaults; a progress line for each folder; and no "SVO" anywhere a person reads (#8024)
+- Behaviours: `etp.recipe.the-statements-recipe-in-plain-words`, `etp.screen.the-statements-recipe-and-its-options`
+- Tests: KGStatementsRecipeTests.swift, test_no_svo_in_user_facing_strings.py
+- Depends on: 11.28, 11.62
+- Size: M
+
+App, with the engine's names for the stages (R52). Code may keep svo_* names; nothing a person reads says SVO.
