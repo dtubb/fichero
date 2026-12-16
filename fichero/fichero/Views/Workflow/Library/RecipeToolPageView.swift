@@ -33,3 +33,17 @@ struct RecipeToolPageView: View {
         }
     }
 }
+
+#Preview {
+    RecipeToolPageView(
+        tool: ToolInfo(
+            name: "audio_transcribe", displayName: "Transcribe Audio",
+            description: "Turns speech into text. It keeps the timing.", category: "audio",
+            icon: "waveform", color: "blue",
+            inputPorts: [PortInfo(id: "in", name: "Audio", portType: "input", dataType: "files")],
+            outputPorts: [PortInfo(id: "out", name: "Reading", portType: "output", dataType: "json")],
+            usesLLM: true, supportsBatch: true, supportsStreaming: false,
+            supportsStructuredOutput: false, sortOrder: 1, tested: true, modelKind: "speech"
+        )
+    )
+}
