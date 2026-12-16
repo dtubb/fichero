@@ -1,5 +1,11 @@
 # Fichero master review and roadmap — 2026-11-28
 
+> **Superseded in two places by the owner's rulings of 2026-12-15 (#7819).** (1) The knowledge graph, people and things are no
+> longer "after 1.0" or "explicitly not in 1.0": they are worked on from Alpha, in two lanes of their own
+> (`../specs/roadmap.yaml`, phase `knowledge`; `../specs/kg/entities-things-and-places.md`). (2) Alpha 1 no longer "stays on 20
+> December": it has no fixed date and ships when the first taxonomy and knowledge screens land. The text below is the plan as
+> written on 2026-11-28 and is not edited; where it disagrees with these two rulings, the rulings hold.
+
 Read-only review of `origin/integration` at `176e8c0d40`, the builder's queue and journal, the briefs, the open issues
 (2,235) and the owner's rulings to 2026-11-28. Nothing in the repo was changed and no issue was filed. Where a claim
 was read from code but not run, it says "inferred". Dates are proposals; the lengths come from the measured pace in

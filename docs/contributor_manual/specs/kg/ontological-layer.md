@@ -414,7 +414,10 @@ This spec's own steps follow. Server before app; each ships alone.
 - Tests: test_ontology_lists_route.py, test_hybrid_entity.py, test_concept_citation_other_are_folded.py
 - Size: M
 
-Server. Waits for `kg/people-and-lives.md` Steps 1.2 and 6.1.
+Server. Waits for `kg/people-and-lives.md` Step 1.2, which builds all eleven kinds as a set (owner ruling 2026-12-15,
+#7819; it said "Steps 1.2 and 6.1" while the kinds beyond people were Step 6.1's). This step also moves a project's own
+entity types of today into its category tree, as one audited, undoable migration; the stored spellings of the seven
+types do not change.
 
 #### Step 1.2 — One model of a life for every kind: record, page, band, relations, chain (#7378)
 - Behaviours: `ontology.life.one-model-for-every-kind`, `ontology.life.band-and-chain-for-any-kind`

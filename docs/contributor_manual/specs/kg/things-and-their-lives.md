@@ -245,7 +245,10 @@ tree in `../source/attributes-and-prototypes.md` Stage 4. This spec's steps wait
 
 ## Build order
 
-Engine before app; each step ships alone. Stage 1 waits for `kg/people-and-lives.md` Steps 1.1, 1.3 and 6.1.
+Engine before app; each step ships alone. Stage 1 waits for `kg/people-and-lives.md` Steps 1.1, 1.2 and 1.3 (owner ruling
+2026-12-15, #7819: the kinds a thing needs are built in Step 1.2; it said "1.1, 1.3 and 6.1"). Step 2.2, which draws the
+chain on the life page, waits for what is left of that spec's Step 6.1 (the life page for a thing). The three strands of
+Step 2.1 are the first three of an open list (`etp.life.strands-are-a-seeded-open-list`, owner ruling 2026-12-15).
 
 ### Stage 1 — The thing and its transactions
 

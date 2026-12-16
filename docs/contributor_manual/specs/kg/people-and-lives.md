@@ -572,15 +572,18 @@ Engine before app; each step ships alone and is 25 files or fewer. Stage 1 can s
 - Tests: test_person_is_its_mentions.py, test_unnamed_person_is_a_record.py
 - Size: M
 
-Waits for `kg.one.mention-is-the-link` (`kg/kg-entities-and-statements.md` Step 1.3). → #7001
+Waits for `kg.one.mention-is-the-link` (`kg/kg-entities-and-statements.md` Step 1.5; this sentence said Step 1.3, where
+the line was before that spec's build order was renumbered; corrected 2026-12-15, #7819). → #7001
 
 #### Step 1.2 — Kinds of thing and of event, as one small list
-- Behaviours: `ontology.kinds.small-closed-set`, `ontology.events.kinds-are-the-sections`, `ontology.model-proposes-no-kind`
-- Tests: test_ontology_kinds.py, test_no_model_writes_a_kind.py
+- Behaviours: `ontology.kinds.small-closed-set`, `ontology.events.kinds-are-the-sections`, `ontology.model-proposes-no-kind`, `ontology.kinds.beyond-people`, `ontology.kinds.an-entity-has-a-set-of-kinds`
+- Tests: test_ontology_kinds.py, test_no_model_writes_a_kind.py, test_ontology_kinds_beyond_people.py, test_entity_kind_is_a_set.py
 - Depends on: 1.1
-- Size: S
+- Size: M
 
-→ #7002
+Owner ruling 2026-12-15 (#7819, R2 of `kg/entities-things-and-places.md`): the closed list is built once, all eleven
+kinds, held as a set on an entity. The two kinds lines and their two tests moved here from Step 6.1, so no five-kind
+list is built and rebuilt. → #7002
 
 #### Step 1.3 — A link is a proposal with reasons; the person decides; model work is labelled
 - Behaviours: `people.record.link-is-a-proposal-with-reasons`, `people.record.person-decides`, `people.record.model-work-is-labelled`
@@ -721,10 +724,13 @@ Needs `compute/correct-measure-distil.md` Step 4.1 (the switch rule).
 ### Stage 6 — Lives beyond people
 
 #### Step 6.1 — Things, nature and the spiritual have life pages; kind is a set
-- Behaviours: `ontology.kinds.beyond-people`, `ontology.kinds.an-entity-has-a-set-of-kinds`, `people.life.any-entity-with-a-history`, `people.life.sections-vary-by-entity-kind`
-- Tests: test_ontology_kinds_beyond_people.py, test_entity_kind_is_a_set.py, test_life_page_for_any_kind.py, test_sections_by_entity_kind.py
-- Depends on: 2.1
+- Behaviours: `people.life.any-entity-with-a-history`, `people.life.sections-vary-by-entity-kind`
+- Tests: test_life_page_for_any_kind.py, test_sections_by_entity_kind.py
+- Depends on: 2.1, 1.2
 - Size: M
+
+The kinds half of this step (the kinds beyond people; kind as a set) is built in Step 1.2 (owner ruling 2026-12-15,
+#7819). What stays here is the life page for a thing, for nature and for the spiritual.
 
 → #NEW-P8
 

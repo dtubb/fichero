@@ -24,6 +24,7 @@
 > for Alpha. Tier 6's knowledge milestones (lines 21 to 32) are worked beside tiers 1 to 5 from 2026-12-15, in their own lanes
 > (`roadmap.yaml`, phase `knowledge`), not after tier 5. Their order by step, across milestones, is the table "The Alpha order"
 > of kg/entities-things-and-places.md, the umbrella spec for entities, things and places; this file still orders the milestones.
+> Alpha 1 has no fixed date (owner ruling 2026-12-15): it ships when the first taxonomy and knowledge screens land.
 
 ## Format
 
@@ -318,7 +319,8 @@ etp.*) for lives of every kind, the track of a thing on a map, 3D models, archae
 as RDF, outside sources behind one interface, searching the graph, rights on entities and statements, and a screen for every
 capability. Its milestone, entities-things-and-places, is not on GitHub yet, so by this file's format it is named in tier 1's
 planned list and has no In order line and no row in the table above; it replaces the planned entity-taxonomy, whose four steps
-of source/structured-data.md (2.1, 2.2, 2.5, 2.6) are rows 5 and 6 of the umbrella's Alpha order and Step 6.1 of its Stage 6.
+of source/structured-data.md (2.1, 2.2, 2.5, 2.6) are rows 13 to 16 of the umbrella's Alpha order: all four stay early, beside
+the taxonomy, as the owner ruled on 2026-12-10 (#7493) and again on 2026-12-15 (R29 of that spec).
 No In order line moved and no count changed: the knowledge milestones keep lines 21 to 32 and are worked early by the second
 exception at the head of this file. The safety rule of 2026-12-11 for the entity work stands: no change to the segment store
 or to the runner's contracts, tests first, nothing turned off.

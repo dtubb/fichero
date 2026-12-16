@@ -22,11 +22,16 @@
 # milestones left `after-1.0` for the phase `knowledge`, beside the Alpha phases; the phase `things` is folded into it; the planned
 # milestone `entity-taxonomy` is replaced by `entities-things-and-places` (spec kg/entities-things-and-places.md, whose Alpha order
 # sequences the steps across the child specs). The 1.0 summary (`targets:`) says the same: knowledge is worked from Alpha.
+# 2026-12-15, later the same day (owner's rulings R1 and R22 of kg/entities-things-and-places.md): the knowledge work has two lanes,
+# one on Fichero Server and one on the app; and Alpha 1 has no fixed date: it ships when the first taxonomy and knowledge screens
+# land (kinds, cards, Suggested, the paragraph: rows 12, 22, 23 and 26 of that spec's Alpha order). phase-1's `ends:` is kept as the
+# date `builder eta` measures against, no longer a release date. `rotate:` still names two knowledge lanes from when they had one
+# rotating slot; whether they leave it is that spec's question 7, so it is unchanged here.
 rotate: [kg-store-and-query, kg-readable-representation, canvas-organize, read-any-hand]
 phases:
   - id: phase-1
     title: Solid ground
-    ends: 2026-12-20
+    ends: 2026-12-20  # owner 2026-12-15 (R22): not a release date any more. Alpha 1 ships when this exit holds AND the first taxonomy and knowledge screens are in the app (phase `knowledge`, exit, first sentence)
     release: Alpha 1
     lanes: 6
     exit: "Open a folder of page photos, run Find Regions, Find Lines and Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run, Step, File and Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read; pick Alpha in Settings and get the Alpha build."
@@ -38,8 +43,8 @@ phases:
     title: Entities, things and places, beside the Alpha phases
     beside: true
     release: Alpha
-    lanes: 2
-    exit: "On the six worked examples of kg/entities-things-and-places.md (a devotional image, a candlestick, a house, a book, a person, an archaeological find): open an entity of any kind and read its kinds in whose words, its categories and its card; read its life and its chain with the gaps; see it on the map; find it from the search field and open the search as SPARQL; export it as RDF with its rights applied. Also (the phase `things`, folded in): cut a run of inventory pages into entries, see each entry as a row of the kind's columns with its lines cited, and export the table as a spreadsheet."
+    lanes: 2  # owner 2026-12-15 (R1): one on Fichero Server, one on the app
+    exit: "For Alpha 1 (no fixed date, owner 2026-12-15): open an entity and read its kinds in whose words, read and edit its card, read its paragraph, and decide a suggestion. For Alpha, on four of the six worked examples of kg/entities-things-and-places.md (a devotional image, a candlestick, a house, a person; the book and the archaeological find follow with their stages): open an entity of any kind and read its kinds in whose words, its categories and its card, every value one click from its segment; read its life and its chain with the gaps; see it on the map; find it from the search field and open the search as SPARQL; mark it sensitive, be asked before it leaves, and export it as RDF with its rights applied and the export audited. Also (the phase `things`, folded in): cut a run of inventory pages into entries, see each entry as a row of the kind's columns with its lines cited, export the table as a spreadsheet, and open an entity card for a person, a thing or a place whose fields the project's attributes define."
     milestones: [kg-readable-representation, kg-store-and-query, reconstruct-the-record, kg-rendering, kg-confidence-and-provenance, people-and-lives, ontological-layer, things-and-their-lives, kg-tables, kg-entity-inspector, kg-enrichment, kg-predictions]  # owner 2026-12-15 (#7819): early, for Alpha; in build-order.md's order (its lines 21 to 32)
     planned: [entities-things-and-places, structured-data, attributes-and-prototypes, kg-entities-and-statements]  # entities-things-and-places: the umbrella spec's own steps (replaces the planned entity-taxonomy of 2026-12-10, #7493); not on GitHub yet
   - id: phase-2
