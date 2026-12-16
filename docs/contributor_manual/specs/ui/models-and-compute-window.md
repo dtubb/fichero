@@ -236,13 +236,32 @@ filters Activity by `model:`.
 
 ### A2. Search, bookmark, and what a recipe can reach (owner 2026-11-18)
 
-- `models.search.is-the-finder` — **[OK]** (#5611, #5612, #5970; built in the engine and in Set Up: the `find-models`
+- `models.search.is-the-finder` — **[BROKEN]** (#5611, #5612, #5970, #6588; in its own window the search field is not shown: `ModelsPaneView` mounts the bottom field only when `!ownWindow`, so the window whose whole job is search has none. **Built (not yet seen running):** the own window mounts the field at the top of its detail (`ModelsPaneView.searchFieldEdge`), tested in `ModelsWindowLayoutTests.searchFieldIsShown`, and stays [BROKEN] until the merged results below are drawn; the engine and Set Up parts are built: the `find-models`
   job on the search lane (`recipes/discovery.py` `search_online`, `search_online_for_step`: Zenodo's Kraken repository,
   HTR-United, Hugging Face), what it finds kept in the model store's `discovery/` folder (`keep_hub`, `found_for` per
   language), served as cards by `GET /api/recipes/candidates` with `runs_here`, `cannot_run_because` and `runs_on`, and
   Set Up's finder with "Searching online…" (`ModelFinderStore.searchOnline`); built in the window: its Search field and its Found item, tested over the route's captured answer in
   `ModelsWindowCandidatesAnswerTests.theSearchIsTheFinder`) the window's search IS the recipe finder's job: one search, one kept result, one card shape; nothing is
   searched twice and no second catalogue exists. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowCandidatesAnswerTests.swift`.
+- `models.search.includes-provider-catalogs` — **[PARTIAL]** (#6588; engine) the window's one search also reads the model lists
+  of the cloud providers that are set up, OpenRouter first, beside Zenodo, HTR-United and Hugging Face:
+  `GET /api/recipes/candidates/provider-models?q=<words>` asks each provider's own model list (the provider models route's
+  source) and answers cards merged in the finder's one card shape, each with its `provider`, its `price_per_page` and `usable`.
+  A provider with no key answers its cards with `usable` false and the words "Needs a key at OpenRouter"; a provider that
+  did not answer is named in `sources` with why, never dropped. Acceptance: with a stub OpenRouter list holding
+  `qwen/qwen-2.5-vl`, `q=qwen` returns that card with provider OpenRouter and its price per page; with no key the same card
+  says "Needs a key at OpenRouter"; a refusing provider is one `sources` row naming it. The window lists them in a "Provider Catalogs"
+  group of the search results, each row with its provider, price and Usable words (`ModelsCatalogStore`); not built or run in
+  a worker. *Tests:* `fichero-server/tests/unit/recipes/test_provider_catalog_search_6588.py`.
+- `models.card.editable` — **[PARTIAL]** (#6588; engine and app) the Inspector shows a model's full card, the recipe designer's
+  card view (one component, never a copy), with Edit: the person corrects the card's name, note, languages, scripts, hands,
+  material, licence, measured CER and memory. `PUT /api/recipes/cards/edit` (`id`, `fields`) keeps the edit as the person's, beside the
+  published card, which `GET /api/recipes/cards/edit?id=` still returns as `published`; `DELETE` of it is Revert. The runner
+  and the recipe designer read the card with the edit applied (`cards.edited_card`). Acceptance: after an edit of the
+  languages, the card the rules read lists them and `published` keeps the old; after Revert the card is the published one.
+  The Inspector offers Edit Card and Revert for a found card (`ModelsCardEditSection`); both are undoable with ⌘Z; the
+  full card view shared with the recipe designer is not yet one component. *Tests:* `fichero-server/tests/unit/recipes/test_card_edits_6588.py`,
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardEditTests.swift`.
 - `models.bookmark.kept-not-added` — **[PARTIAL]** (#5460, #6588) a found card is BOOKMARKED, never "added": Bookmark keeps
   the card in the one kept list (`discovery/`, a `bookmarked` mark beside `found_for`) without downloading it, so it
   survives the next search letting it go; Download fetches a bookmarked card; Remove Bookmark lets it go when it is not
