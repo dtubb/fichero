@@ -18,3 +18,10 @@ struct MissingLibraryRow: View {
         }
     }
 }
+
+#Preview("Drive not connected, then moved or deleted") {
+    List {
+        MissingLibraryRow(path: "/Volumes/NoSuchDrive/Libraries/Box.fichero")
+        MissingLibraryRow(path: "/Libraries/Gone.fichero")
+    }
+}
