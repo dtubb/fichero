@@ -164,8 +164,8 @@ Every open line names its test, and none of the test files exists yet unless the
   ML-DSA-65 only and refuses any other, including P-256 and P-384, with a 422 (registration) or a 401 (sign-in) that
   names the accepted one and says to sign in again. The signed message names the algorithm, so a signature made for
   one algorithm is never checked as another. The stored algorithm field stays, so a later algorithm change is one
-  value. An old P-256 key is refused in words; there is no dual acceptance. An owner whose only clients are P-256 counts as keyless, so `migrate-owner` registers the app's new ML-DSA-65 key for them. Test:
-  `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`.
+  value. An old P-256 key is refused in words; there is no dual acceptance. An owner whose only clients are P-256 counts as keyless, so `migrate-owner` registers the app's new ML-DSA-65 key for them. Tests:
+  `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`, `fichero/Tests/Unit/general/Services/OwnerKeyStoreAlgorithmTests.swift`.
 - `crypto.signin.rekey-over-a-session` [OK] (#2403) — a signed-in client registers a new key by proving both: the
   request is signed by the old key and by the new one. The old key is then retired and no longer signs in. Revoking a
   person or a client (`multiuser.revoke-a-person-or-a-client`, `transport/multiuser-always-on.md`) works before,
