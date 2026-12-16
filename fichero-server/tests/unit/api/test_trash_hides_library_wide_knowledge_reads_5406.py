@@ -97,3 +97,31 @@ def test_similar_statements_leave_a_trashed_pages_statement_out(db, client, monk
         body = client.get(f"/api/kg/claim-search/{probe.id}/similar").json()
         assert [c["id"] for c in body["items"]] == ([k.gone.id, k.kept.id] if live else [k.kept.id])
         assert body["count"] == (2 if live else 1)
+
+
+def _zebra_and_giraffe_both_meet_kudu(db, k):
+    """Zebra (trashed page) and Giraffe (live page) share the neighbour Kudu and are never named together."""
+    kudu = KnowledgeEntity(canonical_name="Kudu", language="fr", source_document_ids=[k.live.id])
+    db.save(kudu)
+    db.save(KnowledgeClaim(text="giraffe meets kudu", source_document_id=k.live.id, entity_ids=[k.giraffe.id, kudu.id]))
+    db.save(KnowledgeClaim(text="zebra meets kudu", source_document_id=k.trashed.id, entity_ids=[k.zebra.id, kudu.id]))
+
+
+@pytest.mark.parametrize("path", ["pagerank", "communities", "clustering", "similar/{giraffe}"])
+def test_the_graph_rankings_leave_a_trashed_pages_entities_out(db, client, path):
+    k = _Knowledge(db)
+    _zebra_and_giraffe_both_meet_kudu(db, k)
+    for live in k.each_state():
+        body = client.get("/api/kg/graph/" + path.format(giraffe=k.giraffe.id)).json()
+        listed = {row["entity_id"] for row in body["items"]}
+        assert (k.zebra.id in listed) is live
+        assert listed - {k.zebra.id, k.okapi.id}, "the live page's entities are still ranked"
+
+
+def test_the_merge_candidates_from_the_graph_propose_no_entity_resting_only_on_the_trash(db, client):
+    k = _Knowledge(db)
+    _zebra_and_giraffe_both_meet_kudu(db, k)
+    for live in k.each_state():
+        body = client.get("/api/kg/review/graph-candidates", params={"threshold": 0, "min_shared": 1}).json()
+        proposed = {row["entity_a_id"] for row in body["items"]} | {row["entity_b_id"] for row in body["items"]}
+        assert (k.zebra.id in proposed) is live

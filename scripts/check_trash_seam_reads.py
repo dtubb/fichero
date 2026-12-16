@@ -34,6 +34,8 @@ KINDS = frozenset({"KnowledgeClaim", "KnowledgeEntity", "Annotation", "Note", "A
 SEAM = (
     "trash_visibility", "visible_claims", "visible_entities", "visible_annotations", "visible_notes",
     "visible_document_ids", "claim_is_hidden", "trashed_document_ids", "trashed_ids", "hide_trashed",
+    # The full-library graphs are built through the seam (`knowledge/graph.py`), so their nodes are already live ones.
+    "build_full_graph", "build_full_cooccurrence",
 )
 #: 443 GET handlers examined when set (2026-11-05); a tripwire at half, not a ratchet (#4487).
 SCAN_FLOOR = 220
