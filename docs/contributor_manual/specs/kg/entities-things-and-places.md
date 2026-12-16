@@ -12,7 +12,7 @@
 > Design-led (Testing Constitution). **Status: DRAFT 2026-12-15** (from the owner's direction of 2026-12-15 on #7819,
 > paraphrased below; second pass the same day, with the owner's thirty-one rulings written in and the findings of an
 > independent review fixed; a fourth pass the same day wrote in "From the page to a statement" after the critical
-> review of the extraction and paragraph plan, with rulings R41 to R43; the owner approves). This is the **umbrella** spec for entities: it gives the one picture and
+> review of the extraction and paragraph plan, with rulings R41 to R44, and "Making sense of it: views"; the owner approves). This is the **umbrella** spec for entities: it gives the one picture and
 > the one build order, and it owns only the lines no other spec owns. Every line a child spec owns stays in that
 > child, with its id, its tag and its tests; this file points at it and never restates it. Nothing here is built
 > unless tagged [OK], and nothing built is specified here as new.
@@ -114,10 +114,11 @@ taken; three were changed (R7, R14, R15).
 | R38 | **The tidy-ups are done:** the two card lines reworded, the two knowledge lanes leave `rotate:`, the two empty milestones are listed to close. | `kg/kg-entities-and-statements.md`; `roadmap.yaml`; the GitHub plan |
 | R39 | **Alpha 1's Suggested shows the suggestions already built;** the new predictor replaces them later. | `etp.screen.suggested-shows-what-is-built`, Step 1.14; Alpha order rows 25, 89 and 90 |
 | R40 | **Sensitive, and nobody there to ask: hold.** The outside look-up (or the export, or the answer) is skipped for that item, and the item goes on a "Waiting for You" list. | `etp.rights.sensitive-by-default-asks-first`, `etp.authority.nothing-restricted-is-sent-unasked`, `etp.rights.seen-and-set-in-the-app` |
-| #7822 | **The paragraph says who says so** (owner's review of real output, 2026-12-15: "En 1736, sanó a un niño enfermo" stated as fact). Attribution, disagreement, agency that is not a person's as the source states it, the tables for French, Portuguese, Italian, German, Latin and Arabic, and lives in more than one language: first queued as four steps in the lane `kg-paragraph`; **restructured the same day** after the critical review: the extraction that feeds the paragraph is designed in "From the page to a statement" and its steps are Alpha rows 22.1 to 22.34, above the paragraph. | "Lives of everything", the parts table; "From the page to a statement"; Alpha order rows 22.8, 22.22, 22.25 and 26; Alpha 1's acceptance |
+| #7822 | **The paragraph says who says so** (owner's review of real output, 2026-12-15: "En 1736, sanó a un niño enfermo" stated as fact). Attribution, disagreement, agency that is not a person's as the source states it, the tables for French, Portuguese, Italian, German, Latin and Arabic, and lives in more than one language: first queued as four steps in the lane `kg-paragraph`; **restructured the same day** after the critical review: the extraction that feeds the paragraph is designed in "From the page to a statement" and its steps are Alpha rows 22.1 to 22.41, above the paragraph. | "Lives of everything", the parts table; "From the page to a statement"; Alpha order rows 22.8, 22.22, 22.25 and 26; Alpha 1's acceptance |
 | R41 | **No human experts are available; this corrects R33.** Before 1.0 the CIDOC-CRM and Linked Art mapping and the Local Contexts handling each get **two independent AI reviews** (two separate sessions, neither shown the other's findings), and **machine validation in the tests**: the Linked Art JSON-LD shapes and the CIDOC-CRM RDFS. (The owner, 21:05: none available; the manager's ruling on how.) | `etp.ld.mapping-is-expert-reviewed-before-1-0`, Step 4.13 |
 | R42 | **A matrix made elsewhere is read from a table of relations (CSV edge list) and from Graphviz DOT**, which matrix programs widely export; another format when a user brings a file. This settles R36's "most-used program". (The owner had no view; the manager's ruling.) | `etp.arch.matrix-imports`, Step 8.9 |
-| R43 | **Extraction is by a model, into a richer statement shape, and a review model second-guesses it; Fichero is a general tool.** "Don't hand do stuff for any one source. Use models. Extract. Review. But we need richer kg." "We're making a generic tool." No hand-written rules or formulae for a source or a genre are the base of extraction. A model extracts events with roles, who says so, modality, denials, dates with precision and calendar, status and occupation as worded, things with quantity, material and condition, valuations as attestations, kinship, the hierarchy of places, the name as written, and the document's kind, folio and signatures; a review model, one call a page, keeps, fixes or rejects each statement with a reason. Genres are **guidance** in the prompt, on an open list a project extends (as strands are, R31), and coverage in the gold set; never code. Deterministic code is kept only for checks that hold for every source: grounding by offsets, reading dates, amounts and their arithmetic, the living-person check, and who proposed and reviewed. The parser tier that ships stays as an optional, cheap proposer. The gold set measures and is never turned into rules; it spans several domains and languages, the owner's own pages one part of it. A model on this Mac by default, a cloud model when the person chooses; what fits on a Mac with 8 GB is said. Nothing in the shape, the prompts or the paragraph assumes the owner's own corpora. **Language agnostic** ("Language agnostic."): extraction, review, the shape, the checks and the paragraph work for any language and script (Latin, Arabic and other right-to-left scripts, Chinese, Japanese and Korean, Cyrillic, Greek, Devanagari); the structure stored is language-neutral and the source's words stay as written in their own script; no code is English-only. And it is **in Fichero, the knowledge graph and the Recipe Designer** ("get it into fichero and the kg and recipe designer stuff"): the path is a recipe a person sees and changes, stage by stage, tries on a sample page, and compares. | "From the page to a statement"; Steps 11.1 to 11.31; Alpha order rows 22.1 to 22.34 |
+| R44 | **Deterministic views.** "We also want deterministic graphs, tables, etc. Ways to visualize this information. Make sense of data." Every view is derived from the statement graph by a query, with no model, and every cell, point, node and edge opens its statements and their words on the page: tables for each kind of event, charts, a pivot, the network, the timeline, the map, the matrix, the life of an entity and a view of disagreements; saved, placed on the canvas, and exported as an image, as CSV and as the SPARQL that made them. Built on what exists; nothing dropped. | "Making sense of it: views"; Steps 11.32 to 11.39; Alpha order rows 22.35 to 22.41 and 73.1 |
+| R43 | **Extraction is by a model, into a richer statement shape, and a review model second-guesses it; Fichero is a general tool.** "Don't hand do stuff for any one source. Use models. Extract. Review. But we need richer kg." "We're making a generic tool." No hand-written rules or formulae for a source or a genre are the base of extraction. A model extracts events with roles, who says so, modality, denials, dates with precision and calendar, status and occupation as worded, things with quantity, material and condition, valuations as attestations, kinship, the hierarchy of places, the name as written, and the document's kind, folio and signatures; a review model, one call a page, keeps, fixes or rejects each statement with a reason. Genres are **guidance** in the prompt, on an open list a project extends (as strands are, R31), and coverage in the gold set; never code. Deterministic code is kept only for checks that hold for every source: grounding by offsets, reading dates, amounts and their arithmetic, the living-person check, and who proposed and reviewed. The parser tier that ships stays as an optional, cheap proposer. The gold set measures and is never turned into rules; it spans several domains and languages, the owner's own pages one part of it. A model on this Mac by default, a cloud model when the person chooses; what fits on a Mac with 8 GB is said. Nothing in the shape, the prompts or the paragraph assumes the owner's own corpora. **Language agnostic** ("Language agnostic."): extraction, review, the shape, the checks and the paragraph work for any language and script (Latin, Arabic and other right-to-left scripts, Chinese, Japanese and Korean, Cyrillic, Greek, Devanagari); the structure stored is language-neutral and the source's words stay as written in their own script; no code is English-only. And it is **in Fichero, the knowledge graph and the Recipe Designer** ("get it into fichero and the kg and recipe designer stuff"): the path is a recipe a person sees and changes, stage by stage, tries on a sample page, and compares. | "From the page to a statement"; Steps 11.1 to 11.31; Alpha order rows 22.1 to 22.41 |
 
 **R8 and R26 read together.** A label informs and never restricts. An item a label covers is, by default,
 *sensitive*, and sensitive means one thing only: **before it leaves the project, Fichero asks a person.** The
@@ -235,7 +236,7 @@ every kind": record, page, band, relations, chain; `ontology.life.one-model-for-
 | Part | Owner |
 |---|---|
 | The record (mentions add up; same-entity links are proposals a person decides) | `kg/people-and-lives.md` section A; a thing's own reasons, `things.record.*` |
-| The page (sections of sourced lines; no model prose) | `kg/people-and-lives.md` section C and I; as text, `kg/kg-paragraph-realisation.md`. **The paragraph says who says so** (#7822): what a source states is attributed to it ("según el libro de milagros, sanó a un niño"), never stated as fact; agency that is not a person's is always attributed (R11); where sources disagree the paragraph says so in one sentence; names are said once and then shortened without guessing a gender; and it is written from tables for Spanish and English, and for French, Portuguese, Italian, German, Latin and Arabic, including a life whose sources are in more than one language. These are that spec's lines (its Stages 2 and 3; doubt as attribution is its Step 2.4, #6839), first queued as #7822's four steps; this spec restates none of them and puts them in the Alpha order (row 26). What the paragraph needs from extraction before it can do this (a statement that holds who says so, a label for each source, attribution that survives a person's confirmation) is "From the page to a statement", Alpha rows 22.1 to 22.34 |
+| The page (sections of sourced lines; no model prose) | `kg/people-and-lives.md` section C and I; as text, `kg/kg-paragraph-realisation.md`. **The paragraph says who says so** (#7822): what a source states is attributed to it ("según el libro de milagros, sanó a un niño"), never stated as fact; agency that is not a person's is always attributed (R11); where sources disagree the paragraph says so in one sentence; names are said once and then shortened without guessing a gender; and it is written from tables for Spanish and English, and for French, Portuguese, Italian, German, Latin and Arabic, including a life whose sources are in more than one language. These are that spec's lines (its Stages 2 and 3; doubt as attribution is its Step 2.4, #6839), first queued as #7822's four steps; this spec restates none of them and puts them in the Alpha order (row 26). What the paragraph needs from extraction before it can do this (a statement that holds who says so, a label for each source, attribution that survives a person's confirmation) is "From the page to a statement", Alpha rows 22.1 to 22.41 |
 | Transactions (sale, gift, bequest, pawn, loan, theft, loss, move, valuation) as events with roles | `kg.card.transaction-is-an-event-with-roles` (`kg/kg-entities-and-statements.md`, section L); the seeded kinds, `things.transaction.*` |
 | The chain (who held it, in order, recorded passages and gaps, forks where sources disagree, three strands: owner, keeper, place) | `things.chain.*` (`kg/things-and-their-lives.md`) |
 | Suggestions (a likely link, a lost record, an inferred date), never drawn as fact | `kg/kg-predictions.md` |
@@ -869,6 +870,100 @@ SELECT ?person ?words ?page WHERE {
   ?relation rdfs:label "signed"@en .
 }
 ```
+
+## Making sense of it: views
+
+**The owner's rule (R44).** "We also want deterministic graphs, tables, etc. Ways to visualize this information.
+Make sense of data." Once statements hold events with their roles, dates, amounts and speakers, a historian
+needs to see many at once. Every view here is **derived from the statement graph by a query, with no model**:
+the same question the search field writes in its Ask, Keyword and Graph ways (`etp.search.compiles-to-sparql-by-one-function`),
+drawn as a table, a chart, a network, a timeline or a map. The same data and the same question give the same
+view. And **every cell, point, node and edge opens the statements it rests on, and their words highlighted on
+the page** (`explore.source.every-mark-has-evidence`).
+
+Most of this is designed already, in the explore specs (#5032), and some is built; this section says which
+view is whose, what is in the app today, and the few lines the new shape adds. Nothing built is dropped.
+
+| View | Whose it is | In the app today | What this spec adds |
+|---|---|---|---|
+| **Tables** for each kind of event, columns from its roles | `kg/kg-tables.md`; `../explore/tables-and-counts.md` (`explore.table.*`) | the Entities and Statements tables; the Dataset table | `etp.view.a-table-for-each-kind-of-event` |
+| **Charts**: bars, lines and stacks over time and by category | `../explore/tables-and-counts.md` (`explore.count.chart-from-what-is-showing`, `explore.count.by-category-rolls-up`, `explore.count.sums-keep-units-apart`) | the kind chart (`EntityKindChartView`) | `etp.view.charts-count-and-sum-with-units-and-show-disagreement` |
+| **Pivot**: counts across two dimensions | `explore.count.cross-table-of-two-fields` | none | `etp.view.a-pivot-counts-across-two-dimensions` |
+| **Network**: entities joined through events | `../explore/networks.md` (`explore.network.*`; #5551) | the graph view; neighbourhood and Find Path | `etp.view.network-timeline-and-map-read-the-shape` |
+| **Timeline**, with a date's precision drawn | `../explore/time.md` (`explore.time.*`) | `KGTimelineView`, `DatasetTimelineView` (mounted in the Reader only, #5037) | the same line |
+| **Map**, with the hierarchy of places and their uncertainty | `../explore/place.md`; "Places" above | `KGMapView`, `KGScopeMapView`, `DatasetMapView` | the same line |
+| **Matrix** (stratigraphy) | `etp.arch.matrix-*`, Stage 8 | none | nothing |
+| **Life** of an entity, with its strands | `kg/people-and-lives.md`; `etp.life.*` | the life band, in part | nothing |
+| **Disagreement**: rival statements side by side | `explore.layers.disagreement-is-findable`; `etp.search` "sources disagree" (Step 10.10) | a statement's links in the Inspector | `etp.view.disagreements-side-by-side` |
+| Saving a view, the canvas, exports | the saved view (ruled 2026-10-04, #5063); `../ui/canvas-organize.md`; `explore.table.csv-and-parquet-of-what-is-showing` | saved searches; the canvas; CSV in part | `etp.view.views-are-saved-placed-on-the-canvas-and-exported-with-their-query` |
+
+### Behaviours: views
+
+- `etp.view.every-view-is-derived-from-statements-by-a-query` — **[GAP]** (#7819; R44) a view is a query over
+  statements and a way of drawing its answer; no model is called to make, summarise, label or lay out one, and
+  the same data and question give the same view (a stable order; a fixed seed where a layout needs one).
+  Every row, cell, bar, point, node, edge and pin carries the ids of the statements it rests on and opens them
+  and their highlighted words. By default a view counts stated, affirmed statements that are not rejected and
+  says in a line what it left out (proposed, reported, intended, denied, undated, unplaced), each of which a
+  person can bring in. Labels (kinds of event, roles, categories, units, months) are in the reader's language
+  from the project's lists, and the source's words stay as written. A view passes the same rights gate as any
+  read. *Use:* a chart in a thesis can be traced to its pages by a reader who doubts it. *RDF:* a view writes
+  no data; its query is SPARQL and can be exported. *Test:* test_view_marks_have_evidence.py.
+- `etp.view.a-table-for-each-kind-of-event` — **[GAP]** (#7819) for any kind of event the project has (a
+  valuation, a sale, a baptism, a find, an interview answer) there is a table with one row an event and its
+  columns from that kind's roles, with the date (normalised and as written), the place, amounts (the total in
+  the smallest unit and as written, each or in all), status and condition as worded, and the source's label
+  and folio; sorted, filtered and grouped by any column; with totals for each unit system kept apart, and a
+  price put on a person in no total of goods; exported as CSV and XLSX with the statements' ids. A cell two
+  sources fill differently shows both. *Use:* "every valuation: the thing, its material, its condition, the
+  amount, the appraiser, the date, the folio", sorted by amount. *RDF:* the query that makes the table is one
+  SPARQL pattern over the event's roles. *Test:* test_event_tables.py.
+- `etp.screen.event-tables-open-their-statements` — **[GAP]** (#7819, #7820) the table view that exists gains a
+  choice of kind of event; its columns, grouping, totals row, the line saying what was left out, and Export
+  are in the app, and a cell opens its statements in the Inspector and lands on their words in the source.
+  *Test:* EventTablesTests.swift.
+- `etp.view.charts-count-and-sum-with-units-and-show-disagreement` — **[GAP]** (#7819) from what a table is
+  showing: counts, sums and medians, over time (by year, decade or century; a date wider than a bin is drawn
+  as a span and never forced into one) and by category at any level of the nested tree, as bars, lines or
+  stacks. A sum or a median says its unit and never mixes two unit systems; a number under ten is said to be
+  small; a value two sources give differently is drawn as its range, marked, and **never averaged**; nothing
+  is smoothed, estimated or filled in. *Use:* what a college's estates were valued at, by kind of thing and
+  by decade. *Test:* test_view_counts_and_pivot.py.
+- `etp.view.a-pivot-counts-across-two-dimensions` — **[GAP]** (#7819; `explore.count.cross-table-of-two-fields`)
+  counts, or sums with their units, across any two of: the kind of event, a category at a chosen level, a
+  place at a chosen level, the year or decade, who says so, how it is said, the genre of the source, and the
+  entity in any role; "not stated" is a row and a column of its own; a cell opens its statements. *Use:*
+  category by place; kind of event by year. *Test:* test_view_counts_and_pivot.py.
+- `etp.screen.charts-and-pivot-open-their-statements` — **[GAP]** (#7819, #7820) Chart and Pivot are forms of
+  what a table is showing, drawn in the app; units are on every axis and total, nothing is told by colour
+  alone, the same numbers are a table beneath for a screen reader, and a bar, a point or a cell opens its
+  statements. *Test:* KGChartsAndPivotTests.swift.
+- `etp.view.network-timeline-and-map-read-the-shape` — **[GAP]** (#7819; #5551, #5037) the three views that
+  exist read what the shape holds. **Network:** people, groups, places and things are nodes; two are joined
+  when they share an event; the edge says the kind of event, weighs the number of statements, and opens them;
+  it is filtered by period, by kind of event and by who says so; no edge is inferred. **Timeline:** an event is
+  drawn as a span at its date's precision (a day a tick, a decade a bar), its calendar as written in its
+  label, rival dates side by side, the undated counted. **Map:** a place is drawn at the level the source
+  gives it within the places it lies in, an event only as precisely as it is placed, with its uncertainty as
+  an area, the unplaced counted. The lines of `../explore/networks.md`, `../explore/time.md` and
+  `../explore/place.md` are theirs and unchanged. *Test:* test_view_network_timeline_map.py.
+- `etp.screen.network-timeline-and-map-open-their-statements` — **[GAP]** (#7819, #7820) in the app the graph,
+  the timeline and the map draw the above, each also as a table, and every node, edge, bar and pin opens its
+  statements. *Test:* KGViewsOpenStatementsTests.swift.
+- `etp.view.disagreements-side-by-side` — **[GAP]** (#7819) one view lists where the sources disagree: statements
+  joined by a `contradicts` link (accepted, or proposed and marked so), and statements a check flagged (the
+  words and the figure of a sum; lines that do not add up to their total), each disagreement a row with its
+  rival statements side by side, their sources, their words and their pages. A proposed disagreement is
+  accepted or dismissed there. Fichero never picks one. *Use:* a historian works through every place the
+  record contradicts itself. *RDF:* the row "Two statements that disagree"; `fichero:crossCheck`. *Test:*
+  test_disagreement_view.py, DisagreementViewTests.swift.
+- `etp.view.views-are-saved-placed-on-the-canvas-and-exported-with-their-query` — **[GAP]** (#7819; #5063) a view
+  is saved as its question, its form and its settings, and runs again when opened, saying if its data has
+  changed; it can be placed on the canvas as an item that redraws from its question; and it is exported as an
+  image (PNG and PDF) with a caption of what it left out, as CSV with the statements' ids, and as the SPARQL
+  that made it, with Fichero's own functions marked (R21). Every export passes the gate for what leaves and
+  is one audit row. *Use:* a figure in a publication comes with the query that reproduces it. *Test:*
+  test_view_export_carries_its_query.py, KGViewSaveAndCanvasTests.swift.
 
 ## Places
 
@@ -2336,7 +2431,7 @@ Each is a contradiction or a gap found while putting the specs together, or by t
     per clause" with "other adverbials into qualifiers"; the statement has no place for a role or a second
     participant, while `kg.card.transaction-is-an-event-with-roles` (Alpha row 53) says a sale is an event with
     roles. The extractor and its gold set would have been built to a shape the plan replaces. *Fixed (R43):*
-    the shape is written first (Step 11.1) and everything else in rows 22.1 to 22.34 is built to it.
+    the shape is written first (Step 11.1) and everything else in rows 22.1 to 22.41 is built to it.
 27. **Four homes for "who says so", and none used.** The record has `speaker_*`, `attribution_chain`,
     `claim_speaker` and `scribe_name`; the extractor folded reported, hedged and speculated into "tentative",
     and the paragraph read "tentative" as doubt ("apparently"), which hides the speaker. *Fixed:*
@@ -2357,7 +2452,7 @@ Each is a contradiction or a gap found while putting the specs together, or by t
     statement). *Fixed:* `etp.lang.one-design-for-translation`; #7825 is the label, the gloss and the Reader's
     toggle, on #7162's design.
 32. **Three of the four issues were in no row of the order,** so Alpha 1 would have shipped the paragraph the
-    owner had just rejected over the triples the owner had just rejected. *Fixed:* rows 22.1 to 22.34.
+    owner had just rejected over the triples the owner had just rejected. *Fixed:* rows 22.1 to 22.41.
 33. **The first answer to the review was rules for each genre; the owner ruled against it.** The review
     proposed formulae for each kind of document as the free tier. *Ruled (R43):* no; a model extracts, a
     model reviews, genres are guidance on an open list, and code checks only what is true of every source.
@@ -2448,12 +2543,12 @@ two lanes (R1), the engine lane and the app lane each take the next row whose wa
 
 **Alpha has no fixed date** (R22). **Alpha 1** ships when the first taxonomy and knowledge screens are in the app:
 kinds (row 12), cards (row 22), the paragraph (row 23) and Suggested (row 25: the suggestions already built, R39). **Rows 22.1 to
-22.34 were added on 2026-12-15, after the critical review, and sit above the paragraph** (R43): they are what
+22.41 were added on 2026-12-15, after the critical review, and sit above the paragraph** (R43): they are what
 makes a statement worth reading as prose. They are numbered under 22 so that no other row's number, and no
 sentence of this spec that cites one, changes. Row 23 still waits for nothing: the Reader's wiring is built early
-and shows whatever the engine gives, which improves as rows 22.1 to 22.34 land; it is not a claim that the
-paragraph is right before they do. The builder runs them in seven lanes (the checks, the gold set, the
-translation and the recipe's two halves beside the extraction and the paragraph), each taking the next row whose waits are met. The rest of Alpha
+and shows whatever the engine gives, which improves as rows 22.1 to 22.41 land; it is not a claim that the
+paragraph is right before they do. The builder runs them in nine lanes (the checks, the gold set, the
+translation, the recipe's two halves and the views' two halves beside the extraction and the paragraph), each taking the next row whose waits are met. The rest of Alpha
 follows in two more cuts, and **rights come before anything leaves** (R25): rows 27 to 32 are above the first
 export (row 37).
 
@@ -2516,6 +2611,13 @@ export (row 37).
 | 22.32 | Try the knowledge stages on a sample page: the extracted and the reviewed statements, with every verdict, and nothing written | Step 11.29 here (#7961) | 22.30 |  |
 | 22.33 | The sample page's extracted and reviewed statements side by side in the Recipe Designer, with the verdicts and the page | Step 11.30 here (#7962) | 22.31, 22.32 | before a run, a historian sees what the models would make of one of their pages, and why each statement was kept, fixed or refused |
 | 22.34 | The bake-off is a recipe comparison: knowledge stages compared on the project's sample pages and on the gold set, in the designer's Compare | Step 11.31 here (#7963) | 22.21, 22.30 | "Compare" on the Extract stage says which model to trust on these pages, measured |
+| 22.35 | View data from the statement graph, every mark with its statements; a table for each kind of event with columns from its roles, totals with units | Step 11.32 here (#7964) | 22.5, 22.9 |  |
+| 22.36 | The event tables in the app: sorted, filtered, grouped, totalled, exported; a cell opens its statements and their words on the page | Step 11.33 here (#7965) | 22.35 | "all valuations: thing, material, condition, amount, appraiser, date, folio" as a table that opens its sources |
+| 22.37 | Counts, sums and medians over time and by category at any level, and a pivot across two dimensions, with units and with disagreement shown | Step 11.34 here (#7966) | 14, 22.35 |  |
+| 22.38 | Charts and the pivot drawn in the app: bars, lines and stacks over time and by category; a bar or a cell opens its statements | Step 11.35 here (#7967) | 22.36, 22.37 | what was valued, by category and decade, seen at a glance and opened to the page |
+| 22.39 | The network, the timeline and the map read the shape: edges are kinds of event, dates are spans at their precision, places keep their hierarchy and uncertainty | Step 11.36 here (#7968) | 22.35 |  |
+| 22.40 | The network, timeline and map in the app draw what the shape holds, and every node, edge, bar and pin opens its statements | Step 11.37 here (#7969) | 22.39 | who is joined to whom through sales and baptisms, in a chosen period |
+| 22.41 | The disagreement view: rival statements side by side, each with its source and its words, and the checks that failed | Step 11.38 here (#7970) | 22.5, 22.18, 22.36 | where the sources disagree, in one place, never averaged away |
 | 23 | **The paragraph** drawn in the Reader | `kg/kg-paragraph-realisation.md` Step 4.1 (#4838); its Steps 1.1 to 1.3 are built (#6846, #6835, #6836 closed). The Reader's wiring: it draws whatever the engine gives | nothing | an entity read as prose, every clause opening its statement |
 | 24 | A link is a proposal with reasons; the person decides | `kg/people-and-lives.md` Step 1.3 (#7003) | 9 | "are these two the same" is a decision |
 | 25 | **Suggested** in the Inspector, showing the suggestions that are built (R39) | Step 1.14 here | nothing | a likely link or fact, labelled as a suggestion, decided where the entity is |
@@ -2570,6 +2672,7 @@ export (row 37).
 | 71 | Graph in the search button's menu, written with tokens | Step 10.4 here; `../ui/search.md` Step 3.9 | 70 | "altar furniture and beneath" without a query language |
 | 72 | Results as rows that open | Step 10.5 here | 71 | |
 | 73 | Show Query, Save, Run Again, Export Results | Step 10.6 here; `kg/kg-store-and-query.md` Steps 5.2 and 5.3 (#7549) | 30, 72 | |
+| 73.1 | A view is saved, placed on the canvas and exported as an image, as CSV and as the SPARQL that made it | Step 11.39 here (#7971) | 73, 22.36, 22.38 | a chart in a chapter can be re-run and checked by someone else |
 | 74 | Ask shows its search before it runs | Step 10.7 here | 71 | |
 | 75 | Counts and spans | Step 10.8 here | 60, 70 | |
 | 76 | Gaps in chains | Step 10.9 here | 60, 70 | "things with gaps in their chain", asked in the search field |
@@ -3343,7 +3446,8 @@ script that is neither Latin nor Arabic where the step reads text. Engine before
 11.6, 11.18), the gold set (11.7, 11.21, 11.23) and the translation (11.25, with the children's steps) can be
 built beside the extraction (11.1, 11.9 to 11.13, 11.15 to 11.17, 11.19, 11.20) and the paragraph and app steps
 (11.2, 11.8, 11.14, 11.22, 11.24, 11.26); the recipe's stages and their pages in the Recipe Designer (11.27 to
-11.31) follow the checks and the review.
+11.31) follow the checks and the review; the views (11.32 to 11.39, "Making sense of it: views") follow the first
+extraction.
 
 #### Step 11.1 — The statement shape: evidence and reading, roles in an event, who says so, modality, a denial, the date as written (#7937)
 - Behaviours: `etp.statement.evidence-and-reading-are-two-layers`, `etp.statement.an-event-with-roles-is-the-shape`, `etp.statement.who-says-so-is-a-named-field`, `etp.statement.modality-is-its-own-value`, `etp.statement.a-denial-is-kept-and-is-not-a-rejection`
@@ -3588,6 +3692,70 @@ App, on Step 11.29.
 
 Fichero Server, with its rows in the Compare table that exists (`../source/recipe-designer.md`, section 8). One comparison path: the recipe's own (`recipes/bakeoff.py`), given the statement scorer.
 
+#### Step 11.32 — View data from the statement graph, every mark with its statements; a table for each kind of event with columns from its roles, totals with units (#7964)
+- Behaviours: `etp.view.every-view-is-derived-from-statements-by-a-query`, `etp.view.a-table-for-each-kind-of-event`
+- Tests: test_view_marks_have_evidence.py, test_event_tables.py
+- Depends on: 11.9, 11.5
+- Size: M
+
+Fichero Server. Builds on the dataset query and record stream that exist (`../explore/tables-and-counts.md`, `kg/kg-tables.md`); no model anywhere in a view.
+
+#### Step 11.33 — The event tables in the app: sorted, filtered, grouped, totalled, exported; a cell opens its statements and their words on the page (#7965)
+- Behaviours: `etp.screen.event-tables-open-their-statements`
+- Tests: EventTablesTests.swift
+- Depends on: 11.32
+- Size: M
+
+App, in the table view that exists (`kg/kg-tables.md`, the Dataset view modes).
+
+#### Step 11.34 — Counts, sums and medians over time and by category at any level, and a pivot across two dimensions, with units and with disagreement shown (#7966)
+- Behaviours: `etp.view.charts-count-and-sum-with-units-and-show-disagreement`, `etp.view.a-pivot-counts-across-two-dimensions`
+- Tests: test_view_counts_and_pivot.py
+- Depends on: 11.32
+- Size: M
+
+Fichero Server. Extends `explore.count.by-category-rolls-up`, `explore.count.sums-keep-units-apart` and `explore.count.cross-table-of-two-fields` to the statement shape; their lines stay theirs.
+
+#### Step 11.35 — Charts and the pivot drawn in the app: bars, lines and stacks over time and by category; a bar or a cell opens its statements (#7967)
+- Behaviours: `etp.screen.charts-and-pivot-open-their-statements`
+- Tests: KGChartsAndPivotTests.swift
+- Depends on: 11.34, 11.33
+- Size: M
+
+App, with Swift Charts as the kind chart that exists does (`EntityKindChartView`, `explore.count.kind-chart-is-the-first-tenant`).
+
+#### Step 11.36 — The network, the timeline and the map read the shape: edges are kinds of event, dates are spans at their precision, places keep their hierarchy and uncertainty (#7968)
+- Behaviours: `etp.view.network-timeline-and-map-read-the-shape`
+- Tests: test_view_network_timeline_map.py
+- Depends on: 11.32
+- Size: M
+
+Fichero Server: the data for three views that exist (`../explore/networks.md`, `../explore/time.md`, `../explore/place.md`; #5551, #5037). Their lines stay theirs.
+
+#### Step 11.37 — The network, timeline and map in the app draw what the shape holds, and every node, edge, bar and pin opens its statements (#7969)
+- Behaviours: `etp.screen.network-timeline-and-map-open-their-statements`
+- Tests: KGViewsOpenStatementsTests.swift
+- Depends on: 11.36
+- Size: M
+
+App: `KGTimelineView`, `KGMapView`, `KGScopeMapView` and the graph view, as Library view modes where #5037 asks.
+
+#### Step 11.38 — The disagreement view: rival statements side by side, each with its source and its words, and the checks that failed (#7970)
+- Behaviours: `etp.view.disagreements-side-by-side`
+- Tests: test_disagreement_view.py, DisagreementViewTests.swift
+- Depends on: 11.18, 11.5, 11.33
+- Size: M
+
+Fichero Server and app (a small route and a table); beside the search question "sources disagree" (Step 10.10).
+
+#### Step 11.39 — A view is saved, placed on the canvas and exported as an image, as CSV and as the SPARQL that made it (#7971)
+- Behaviours: `etp.view.views-are-saved-placed-on-the-canvas-and-exported-with-their-query`
+- Tests: test_view_export_carries_its_query.py, KGViewSaveAndCanvasTests.swift
+- Depends on: 11.33, 11.35
+- Size: M
+
+Fichero Server and app; on the saved-view record (ruled 2026-10-04, #5063: it stores the question and re-runs on open) and Show Query (Step 10.6).
+
 ## Acceptance
 
 **Alpha 1** (R22) is met when a historian opens an entity and reads its kinds in whose words, changes a kind with
@@ -3600,7 +3768,8 @@ witnesses said, before and after the historian confirms it; "could not sign" is 
 in words is a date; an account whose words and figures differ is flagged with both; the statue in the inventory
 is a thing; the interview was never sent to a cloud model; the five stages are in the Recipe Designer, and a
 sample page tried there shows what was extracted beside what the review kept, fixed and rejected, with nothing
-written; and each of these is found by a SPARQL query (rows
+written; the valuations are a table with a column for each role and totals by unit, a chart by category and
+decade whose bars open their statements, and the places where the sources disagree are side by side; and each of these is found by a SPARQL query (rows
 22.1 to 22.22).
 
 **Alpha** is met when a historian, on four of the six worked examples (the image, the candlestick, the house, the
@@ -3663,6 +3832,9 @@ light (Stage 9); a matrix made elsewhere is read from a table of relations (Step
 `inspector.comments.add`, `inspector.statement.said-by`, `inspector.statement.how`, `inspector.statement.denied`,
 `inspector.statement.event-roles`, `inspector.statement.date-as-written`, `inspector.statement.status-as-written`,
 `inspector.statement.reviewed-by`, `kg.genres.list`, `kg.genres.add`, `kg.genres.row.<id>`, `inspector.document.genre`,
+`kg.eventtable`, `kg.eventtable.kind`, `kg.eventtable.cell.<row>.<column>`, `kg.eventtable.totals`, `kg.eventtable.export`,
+`kg.chart`, `kg.chart.measure`, `kg.chart.by`, `kg.pivot`, `kg.pivot.cell.<r>.<c>`, `kg.disagreements`,
+`kg.disagreements.row.<id>`, `kg.view.save`, `kg.view.add-to-canvas`, `kg.view.export`,
 `designer.stage.extract`, `designer.stage.review`, `designer.stage.check`, `designer.stage.write`,
 `designer.stage.paragraph`, `designer.try.sample`, `designer.try.statement.<id>`, `designer.try.verdict.<id>`,
 `reader.paragraph.translation-toggle`, `reader.paragraph.translation-label`. The children's identifiers are theirs.
@@ -3678,7 +3850,7 @@ shortened by the app. In the matrix and the viewers nothing is told by colour al
 ## Questions for the owner
 
 The thirty questions of the first two drafts and the nine of the second pass were answered on 2026-12-15 and
-are "Owner rulings 2026-12-15" above (R1 to R40); R41 to R43 followed the same evening. Two are open after the
+are "Owner rulings 2026-12-15" above (R1 to R40); R41 to R44 followed the same evening. Two are open after the
 fourth pass (4 and 5 below).
 
 **Still open after the third pass** (facts to settle, each with what this spec does meanwhile; none blocks a row
