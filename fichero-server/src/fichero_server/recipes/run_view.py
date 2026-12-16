@@ -326,6 +326,9 @@ class RecipeRunStep(BaseModel):
         "`left_out`, which lists the pages a lining or reading stage left out (#5691)"))
     prepared: Optional[StagePrepared] = Field(default=None, description=(
         "a stage that prepares faded pages before lines: how many it prepared and left alone (#5580)"))
+    pages_to_check: Optional[int] = Field(default=None, description=(
+        "the Prepare Images stage: Pages to check, the engine's count of pages with an open proposal plus the sample "
+        "(`prep.check.worklist-of-proposals-and-a-sample`, #7328); null for any other stage or before the stage ran"))
     regions_found: Optional[StageRegions] = Field(default=None, description=(
         "a stage that finds regions with a YOLO layout model: its pages and regions (#5525)"))
     timing: Optional[StepTiming] = Field(default=None, description=(

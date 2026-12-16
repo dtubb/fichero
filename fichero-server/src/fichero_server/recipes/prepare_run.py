@@ -134,6 +134,9 @@ def run_prepare(db: Any, documents: list[str], parent: str,
         step["extra_operations"] = run_extra_operations(db, documents, extra, stop=lambda: _stop_asked(parent))
     if PAPER_STEPS.keys() & set(paper or []):  # ruled paper, writing that shows through (`image.enhance.onboarding-step`)
         step["paper_steps"] = run_paper_steps(db, documents, parent, paper, stop=lambda: _stop_asked(parent))
+    from fichero_server.recipes.prepare_check import to_check
+
+    step["pages_to_check"] = to_check(db)  # Activity's summary says "Pages to check: N" as the engine counts it (#7328)
     if _stop_asked(parent):  # stopped before its next page (#5609): the account counts the pages it looked at
         return None, "cancelled", "Stopped by you"
     return None, "done", None
