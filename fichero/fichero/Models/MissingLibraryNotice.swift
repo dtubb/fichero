@@ -91,7 +91,10 @@ final class MissingLibraryNotice {
                 postponed.remove(path)
                 causes[path] = nil
             } else {
-                causes[path] = Self.cause(of: path, isDirectory: isDirectory)
+                let cause = Self.cause(of: path, isDirectory: isDirectory)
+                causes[path] = cause
+                // The row now says Locate or Remove, so the alert must ask again with those buttons.
+                if cause == .movedOrDeleted { postponed.remove(path) }
             }
         }
     }

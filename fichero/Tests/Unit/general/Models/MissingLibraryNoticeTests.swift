@@ -91,8 +91,11 @@ struct MissingLibraryNoticeTests {
         var driveMounted = false
         let notice = MissingLibraryNotice(pathExists: { _ in false }, isDirectory: { _ in driveMounted }, open: { _ in })
         notice.report(path)
+        notice.postpone()
+        #expect(!notice.isShowing)
         driveMounted = true
         notice.lookAgain()
         #expect(notice.cause(of: path) == .movedOrDeleted && notice.paths == [path])
+        #expect(notice.current == path && notice.isShowing)
     }
 }
