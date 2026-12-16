@@ -117,6 +117,7 @@ def test_no_other_engine_module_imports_pymupdf():
     from pathlib import Path
 
     import fichero_server
+    from _scan_files import scan_rglob
 
     root = Path(fichero_server.__file__).parent
     found = set()
