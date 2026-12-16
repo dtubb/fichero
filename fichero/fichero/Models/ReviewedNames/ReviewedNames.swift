@@ -10,6 +10,9 @@ enum ReviewedNames {
     static let title = "Names a person reviewed"
     /// What a maker with none of its names reviewed reads, in place of a figure.
     static let notReviewed = "not reviewed"
+
+    /// The block is shown on the dev tier only.
+    static func isShown(on tier: FeatureTier) -> Bool { tier == .dev }
     /// What a maker whose steps carry no prompt version reads.
     static let noPromptVersion = "no prompt version"
 
