@@ -3844,7 +3844,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3911,7 +3911,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "No key sign-in, an unknown nonce, or a signature that does not verify.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3921,7 +3921,7 @@
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "The client is revoked or has no key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3988,7 +3988,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4055,7 +4055,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4153,7 +4153,7 @@
           "auth"
         ],
         "summary": "Migrate Owner",
-        "description": "Give an existing owner row its first key, once (multiuser.migrate-owner).\n\nAn owner whose only clients are P-256 counts as keyless (only live ML-DSA-65 clients count), so the app's new key is registered.\n\nSame guards as first-run. The key goes to the owner row only, never to another person.",
+        "description": "Give an existing owner row its first key, once (multiuser.migrate-owner).\n\nSame guards as first-run. The key goes to the owner row only, never to another person.",
         "operationId": "migrate_owner_api_auth_migrate_owner_post",
         "parameters": [
           {
@@ -4594,7 +4594,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
             "content": {
               "application/json": {
                 "schema": {

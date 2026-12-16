@@ -1067,7 +1067,7 @@ def fichero_auth_migrate_owner(
     client: Annotated[dict[str, Any], Field(description='FirstRunClient.')],
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
 ) -> Any:
-    "Migrate Owner\n\nGive an existing owner row its first key, once (multiuser.migrate-owner).\n\nAn owner whose only clients are P-256 counts as keyless (only live ML-DSA-65 clients count), so the app's new key is registered.\n\nSame guards as first-run. The key goes to the owner row only, never to another person.\n\nRoute: POST /api/auth/migrate-owner (toolset `auth`; changes data, as the agent account when one exists)."
+    'Migrate Owner\n\nGive an existing owner row its first key, once (multiuser.migrate-owner).\n\nSame guards as first-run. The key goes to the owner row only, never to another person.\n\nRoute: POST /api/auth/migrate-owner (toolset `auth`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/auth/migrate-owner", json=_rt.body({"client": client, "public_key_pem": public_key_pem}))
 
 

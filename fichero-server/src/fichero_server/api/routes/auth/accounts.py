@@ -921,6 +921,7 @@ _OLD_KEY = (
 )
 SIGN_IN_FAILURES_PER_MINUTE = 10
 _REFUSED = HTTPException(status_code=401, detail="sign-in refused")
+_REFUSED_401 = {401: {"model": ErrorDetail, "description": "Sign-in refused, or the key's algorithm is no longer accepted."}}
 MAX_OUTSTANDING_CHALLENGES = 5  # per client: a flood of challenges cannot grow memory
 _engine_id_lock = threading.Lock()
 _challenges: dict[str, tuple[str, int]] = {}  # nonce -> (client_id, expires_at, whole seconds)
@@ -1025,7 +1026,7 @@ def _signature_is_valid(public_key_pem: str, message: bytes, signature: str, alg
     return True
 
 
-@auth_router.post("/challenge", response_model=ChallengeResponse, responses={401: {'model': ErrorDetail}})
+@auth_router.post("/challenge", response_model=ChallengeResponse, responses=_REFUSED_401)
 def challenge(body: ChallengeRequest, app_db: AppDatabase = Depends(get_app_database)) -> ChallengeResponse:
     # An unknown and a revoked client look the same, so ids cannot be probed.
     client = _live_client(app_db, body.client_id)
@@ -1062,7 +1063,14 @@ def _rekey_message(engine_id: str, client_id: str, nonce: str, expires_at: int, 
     ).encode()
 
 
-@auth_router.post("/rekey", response_model=StatusResponse, responses={401: {'model': ErrorDetail}, 403: {'model': ErrorDetail}})
+@auth_router.post(
+    "/rekey",
+    response_model=StatusResponse,
+    responses={
+        401: {"model": ErrorDetail, "description": "No key sign-in, an unknown nonce, or a signature that does not verify."},
+        403: {"model": ErrorDetail, "description": "The client is revoked or has no key."},
+    },
+)
 def rekey(
     body: RekeyRequest, request: Request, app_db: AppDatabase = Depends(get_app_database)
 ) -> StatusResponse:
@@ -1145,7 +1153,7 @@ def _key_holder(app_db: AppDatabase, public_key_pem: str):
     return holders[0] if holders else None
 
 
-@auth_router.post("/key-challenge", response_model=ChallengeResponse, responses={401: {'model': ErrorDetail}})
+@auth_router.post("/key-challenge", response_model=ChallengeResponse, responses=_REFUSED_401)
 def key_challenge(body: KeyChallengeRequest, app_db: AppDatabase = Depends(get_app_database)) -> ChallengeResponse:
     """`multiuser.second-device-by-synced-key`: a nonce for any valid P-256 key, whether or not it is registered, so the
     answer does not say who holds a key; the sign-in refuses an unknown one. Counted apart from client sign-ins."""
@@ -1171,7 +1179,7 @@ def key_challenge(body: KeyChallengeRequest, app_db: AppDatabase = Depends(get_a
     )
 
 
-@auth_router.post("/sign-in-by-key", response_model=SignInResponse, responses={401: {'model': ErrorDetail}})
+@auth_router.post("/sign-in-by-key", response_model=SignInResponse, responses=_REFUSED_401)
 def sign_in_by_key(body: KeySignInRequest, app_db: AppDatabase = Depends(get_app_database)) -> SignInResponse:
     """Sign in with a trusted key from a device the engine has not seen: on the first success the engine registers a new
     `device` client (named by the device, same key, same person); a repeat from the same device reuses that row."""
@@ -1299,8 +1307,6 @@ def migrate_owner(
     x_fichero_launch_secret: str | None = Header(default=None, alias="X-Fichero-Launch-Secret"),
 ) -> FirstRunResponse:
     """Give an existing owner row its first key, once (multiuser.migrate-owner).
-
-    An owner whose only clients are P-256 counts as keyless (only live ML-DSA-65 clients count), so the app's new key is registered.
 
     Same guards as first-run. The key goes to the owner row only, never to another person."""
     _require_local_launch(request, x_fichero_launch_secret, body.public_key_pem)
@@ -1552,7 +1558,7 @@ def register_local_client(
     return SignInClient(id=client.id, kind=client.kind, name=client.name)
 
 
-@auth_router.post("/sign-in", response_model=SignInResponse, responses={401: {'model': ErrorDetail}})
+@auth_router.post("/sign-in", response_model=SignInResponse, responses=_REFUSED_401)
 def sign_in(body: SignInRequest, app_db: AppDatabase = Depends(get_app_database)) -> SignInResponse:
     now = time.time()
     recent = [t for t in _sign_in_failures.get(body.client_id, []) if now - t < 60]
