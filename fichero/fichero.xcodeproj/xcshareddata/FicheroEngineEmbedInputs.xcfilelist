@@ -361,6 +361,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/integrations/tinderbox.py
 $(SRCROOT)/../fichero-server/src/fichero_server/kept_export.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/_common.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/audit_record.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authorities.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authority_unlink.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/check_set.py
