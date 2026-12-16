@@ -186,14 +186,33 @@ and a new file for the rollback. Serves: reliable.
 - `local.safe.rules-only-edit-no-drain` [GAP] (#7762) — a change to `harness.toml` alone (no `fichero_builder` source
   changed) starts no drain and no re-exec: the loop reads the rules again in place at the next tick (the `[check]`,
   `[jail]`, `[train]`, `[models]`, `[loop].tell` ... it read once at its start), one `loop` row `rules-reread`; a file
-  that does not load keeps the rules in force and writes one `loop` row `rules-reread-refused`. Only a changed source
-  re-execs. Test: `test_loop_survives` (a rules-only edit: no drain, no re-exec, one re-read; a code change with a live
-  session and a running chain re-execs within `drain_grace_s`).
+  that does not load keeps the rules in force, changes no shared setting (`[queue]`, `[train]`, `[tip]` are set only
+  after the whole file loaded) and writes one `loop` row `rules-reread-refused`. The reread leaves the loop's own
+  parts as they are (`queue.KEEP_ON_REREAD`: the watchdog with its `loop_start`, the nightly's runners, the `deps`,
+  `gh_watch` and worker-cli jobs, the tip watch's closure): a change of what those read waits for a restart. Only a
+  changed source re-execs. Test: `test_loop_survives` (a rules-only edit: no drain, no re-exec, one re-read; a code change with a live
+  session and a running chain re-execs within `drain_grace_s`; `test_lane_role`: the watchdog survives a reread and a refused one leaves `TRAIN` and `[queue]` alone).
 - `local.queue.no-step-waits-on-a-missing-pane` [GAP] (#7762) — an external lane (not paused, not held, no `no_session`
   alert) whose cursor step has been `queued` over 30 min with no registered pane raises ONE alert naming it, with the
   actions `make-worker` (the lane becomes `kind = worker` when its worktree is under `[jail].workroot`, else refused) and
   `park`. A step whose `start_after` is more than 2 h ahead shows the time in `why_waiting` (`starts after <time>`), and
   one alert a day lists such steps. Tests `fichero-builder/tests/test_external_lane_waits.py`.
+- `local.queue.retired-head-is-not-unlanded-work` [GAP] (#7821) — a step in state `retired` or `dropped` is not another lane's
+  unlanded work: `other_heads` skips it, so a step is not refused for committing what a retired or dropped step once held.
+  Test `fichero-builder/tests/test_work_tree.py`.
+- `local.burn.a-lane-never-stops-silently` [GAP] (#7769) — a step carries the `milestone` it was added with and `burn add`
+  records the milestone on the lane whatever `add` was; `continue_lane` falls back to the newest step's milestone, and a
+  lane that still has none writes one `burn` row `state=no-milestone` instead of stopping without a word. Test
+  `fichero-builder/tests/test_burn.py`.
+- `local.train.start-row-and-named-waits` [GAP] (#7816) — every train writes one `train-start` row (`id`, `steps`, `area`,
+  `state=started`) when it starts (its own event: `train` rows stay one per train, written at its end); the heavy-lock label
+  of a rung names the ladder key of its own thread; the build lock file names its holder, and a train that waits for it
+  writes one `build-lock-wait` check row naming the holder (the daily builds when they hold it). Tests
+  `fichero-builder/tests/test_heavy_lock.py`, `test_train_queue.py`.
+- `local.check.cited-issue-must-exist` [GAP] (#7817) — `do_check` asks `gh issue view` for each issue number the range
+  cites, before any rung or train, and fails naming the numbers that resolve to no issue; a `gh` failure that is not a
+  missing number judges nothing. The landing's issues step reports such a number as a warning and goes on: a pushed step is
+  never refused for it. Test `fichero-builder/tests/test_cited_issues.py`.
 - `local.safe.known-good-sha` [GAP] (#7762) — the state dir's `builder-good.json` holds the last builder code sha that
   ran `[loop].good_after_min` minutes (unset = 60) with at least one landing and no canary condition
   (`local.safe.canary-reverts`), with the time and the landings counted. `builder rollback` (no argument: that sha;
