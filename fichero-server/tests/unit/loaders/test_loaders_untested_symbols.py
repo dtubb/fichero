@@ -243,6 +243,13 @@ def test_pdf_loader_can_handle_and_is_a_pdf_loader():
     assert PDFLoader().can_handle(Path("file.docx")) is False
 
 
+def test_pdf_page_text_has_plain_line_ends():
+    from fichero_server.media.pdf_render import PdfPages
+
+    with PdfPages(Path(__file__).resolve().parents[4] / "test-fixtures" / "files" / "sample.pdf") as pdf:
+        assert pdf.text(0) == "Sample PDF for Fichero import tests.\nA second line of extractable text."
+
+
 def test_pdf_text_loader_can_handle_pdf_files():
     assert PDFTextLoader().can_handle(Path("file.pdf")) is True
 

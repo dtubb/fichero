@@ -37,6 +37,18 @@ class PdfPages:
         ``CreationDate``, ...); a key the file does not carry is an empty string."""
         return self._pdf.get_metadata_dict()
 
+    def text(self, index: int) -> str:
+        """The page's text layer, lines ended by ``\\n``; an empty string for a page with none."""
+        page = self._pdf[index]
+        try:
+            textpage = page.get_textpage()
+            try:
+                return textpage.get_text_bounded().replace("\r\n", "\n")
+            finally:
+                textpage.close()
+        finally:
+            page.close()
+
     def size(self, index: int) -> tuple[float, float]:
         """The page's width and height in points, as displayed (rotation applied)."""
         return self._pdf[index].get_size()
