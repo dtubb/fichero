@@ -870,6 +870,23 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   language only where the bake-off shows it does something the locale data cannot (agreement or case in the
   frame's own words) and its runtime ships in the app; nothing waits for it. *Test:*
   test_paragraph_frame_from_locale_data.py.
+- `etp.lang.one-design-for-translation` — **[GAP]** (#7162, #7825) there is one design: a translation is a
+  record on the statement (`kg.lang.translation-is-a-field-on-the-statement`), written by the
+  `translate-statements` step, and the translated paragraph is composed from those records
+  (`kg.para.two-paragraphs`); nothing is cached by paragraph. #7825 adds only what that design lacked: the
+  second paragraph is labelled "Translation · machine · from <language>" with a way back; a name stays as
+  written; an institution is glossed once; a term of the period may keep the original in brackets; each
+  translated sentence opens the same passage, highlighted in the original; a translation is never matched by
+  search and is exported only as a labelled, language-tagged note with its provenance when the project asks;
+  and the step passes the living-person check. The English fields written at extraction (`verb_en`,
+  `object_en`) become such records, marked machine (`kg/kg-entities-and-statements.md` Step 9.2). A paragraph
+  whose frame is in the reader's language around quoted source words is only the fallback for a statement
+  with no translation. *RDF:* a translation is `fichero:translation`, a language-tagged literal on the
+  statement with `prov:wasGeneratedBy`. *Test:* test_translation_one_design.py.
+- `etp.screen.the-translated-paragraph-is-labelled` — **[GAP]** (#7825, #7820) in the Reader the paragraph can be
+  read in the original or in translation; the translation always carries its label ("Translation · machine ·
+  from Spanish", or "corrected by" a person), never replaces the original, and each of its sentences opens the
+  same passage, highlighted in the original. *Test:* TranslatedParagraphReaderTests.swift.
 
 **A question a historian can now ask** (to ship as an example in the console with Step 11.9; written against the
 rows above, to be run by the step that adds them): everyone a source says could not sign, with the page.
