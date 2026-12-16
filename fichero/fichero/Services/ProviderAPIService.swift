@@ -58,8 +58,8 @@ class ProviderAPIService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.items
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -75,8 +75,8 @@ class ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -89,8 +89,8 @@ class ProviderAPIService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.items
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -141,7 +141,8 @@ class ProviderAPIService {
         switch try await client.api.listLocalModelsApiLocalModelsGet(query: .init()) {
         case .ok(let okResponse): return try okResponse.body.json.models
         case .unprocessableContent: throw ProviderAPIServiceError.validationError("Validation error")
-        case .undocumented(let statusCode, _): throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -170,8 +171,8 @@ class ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -187,8 +188,8 @@ class ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -219,8 +220,8 @@ class ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -237,8 +238,8 @@ class ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -316,8 +317,8 @@ class ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
 
         guard !EngineConfig.engineProvisioningStrategy().connectsToRemoteHost else { return }
@@ -355,8 +356,8 @@ class ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -377,8 +378,8 @@ extension ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -430,8 +431,8 @@ extension ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -469,8 +470,8 @@ extension ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -487,8 +488,8 @@ extension ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -506,8 +507,8 @@ extension ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -520,8 +521,8 @@ extension ProviderAPIService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.items
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -540,8 +541,8 @@ extension ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -568,8 +569,8 @@ extension ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -586,8 +587,8 @@ extension ProviderAPIService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ProviderAPIServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
@@ -633,11 +634,24 @@ enum ProviderAPIServiceError: LocalizedError {
     /// could not be cleared — it may return at the next launch until this
     /// is resolved.
     case keyNotClearedLocally
+    /// The engine refused with its own words (#3931).
+    case refused(String)
+
+    /// The error for an undocumented status: the engine's `detail` when it gave one, else the status alone.
+    /// A 404 keeps its status: `ConfiguredModelLists` reads it as "this provider has no model list".
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> ProviderAPIServiceError {
+        guard statusCode != 404, let words = await EngineErrorDetail.message(from: payload) else {
+            return .unexpectedResponse(statusCode)
+        }
+        return .refused(words)
+    }
 
     var errorDescription: String? {
         switch self {
         case .validationError(let message):
             return "Validation error: \(message)"
+        case .refused(let reason):
+            return reason
         case .unexpectedResponse(let statusCode):
             return "Unexpected response: HTTP \(statusCode)"
         case .keyNotPersistedLocally:
