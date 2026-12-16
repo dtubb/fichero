@@ -546,5 +546,7 @@
   "POST /api/segments/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (segment.ground_truth inverts to the previous marks); the app's Mark as Ground Truth on a region, and its undo wiring, are not built yet",
   "PUT /api/segments/{segment_id}/readings/{reading_id}/ground-truth": "#4947 - engine undo exists via /api/actions/audit/{id}/undo (reading.ground_truth inverts to the previous mark); the app's Mark as Ground Truth on a line, and its undo wiring, are not built yet",
   "DELETE /api/hpc/clusters/{cluster_id}/models/{card_id}": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)",
-  "POST /api/hpc/clusters/{cluster_id}/models": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)"
+  "POST /api/hpc/clusters/{cluster_id}/models": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)",
+  "POST /api/hpc/clusters/{cluster_id}/key/replace": "a security action, not undoable by design: a key replace is audited, and the old pair is kept until a login with the new one succeeds (#5238)",
+  "POST /api/hpc/clusters/{cluster_id}/key/replace/confirm": "a security action, not undoable by design: a key replace is audited, and the old pair is kept until a login with the new one succeeds (#5238)"
 }
