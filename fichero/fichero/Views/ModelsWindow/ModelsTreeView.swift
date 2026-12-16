@@ -19,13 +19,32 @@ struct ModelsTreeView: View {
     var body: some View {
         let nodes = ModelsTreeNode.nodes(rows)
         Table(of: ModelsTreeNode.self, selection: $selection, columnCustomization: columns) {
-            TableColumn("Name") { Text($0.name).fontWeight($0.isGroup ? .semibold : .regular) }
+            TableColumn("Name") { node in
+                HStack(spacing: 4) {
+                    if let model = node.model {
+                        Image(systemName: ModelsWindowModel.mark(for: model))
+                            .foregroundStyle(ModelsWindowModel.isBroken(model) ? .red : .secondary)
+                            .accessibilityIdentifier("models.row.mark")
+                        if ModelsWindowModel.showsActiveDot(model) {
+                            Circle().fill(.green).frame(width: 7, height: 7).accessibilityIdentifier("models.row.active-dot")
+                        }
+                    }
+                    Text(node.name).fontWeight(node.isGroup ? .semibold : .regular)
+                }
+            }
                 .customizationID("name")
                 .disabledCustomizationBehavior(.visibility)
             TableColumn("Where", value: \.place).customizationID("where")
             TableColumn("Size", value: \.size).customizationID("size")
             TableColumn("Memory", value: \.memory).customizationID("memory")
             TableColumn("Fits here", value: \.fits).customizationID("fits")
+            TableColumn("") { node in
+                if let model = node.model, let verb = ModelsWindowModel.button(for: model) {
+                    Button(verb) { press(verb, [model]) }.buttonStyle(.link).accessibilityIdentifier("models.row.button")
+                }
+            }
+            .customizationID("button")
+            .disabledCustomizationBehavior(.visibility)
         } rows: {
             ForEach(nodes) { group in
                 DisclosureTableRow(group, isExpanded: open(group.name)) {
@@ -35,7 +54,7 @@ struct ModelsTreeView: View {
         }
         .contextMenu(forSelectionType: ModelsTreeNode.ID.self) { ids in
             let picked = ModelsTreeNode.models(ids, in: nodes)
-            ForEach(ModelsWindowModel.rowVerbs, id: \.self) { verb in
+            ForEach(ModelsWindowModel.rowVerbs + ModelsWindowModel.fixVerbs, id: \.self) { verb in
                 let targets = ModelsWindowModel.targets(of: verb, in: picked)
                 Button(verb) { press(verb, targets) }.disabled(targets.isEmpty)
             }
