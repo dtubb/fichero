@@ -58,6 +58,7 @@ from fichero_server.models import ActivityListResponse
 from fichero_server.api.routes.system.bug_report import BugReport, BugReportRequest
 from fichero_server.llm.failure import RunFailure
 from fichero_server.workflows.run_account import RunAccount
+from fichero_server.workflows.model_actions import ModelHoldBody, ModelRunSettingsBody, hold_row  # registers the models.* actions
 from fichero_server.recipes.run_view import RecipeRunStep, RecipeRunSummary, StepTiming
 
 logger = logging.getLogger(__name__)
@@ -2015,13 +2016,6 @@ async def put_run_settings(
     return await asyncio.to_thread(_run_settings_answer, runtime)
 
 
-class ModelRunSettingsBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    id: str = Field(min_length=1, description="the model's id in the models answer (it carries its place)")
-    values: dict[str, Any] = Field(description="knob -> value; null puts the knob on Auto (Reset to Auto sends every knob null)")
-
-
 class ModelRunSettingsResponse(BaseModel):
     id: str
     kind: str = Field(description="kraken, yolo, mlx or cloud: which knobs the model has")
@@ -2043,7 +2037,7 @@ def _row_or_404(db: Database, model_id: str) -> dict[str, Any]:
     from fichero_server.workflows import model_hold
 
     try:
-        return _hold_row(db, model_id)
+        return hold_row(db, model_id)
     except model_hold.ModelHoldError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.words) from exc
 
@@ -2089,24 +2083,10 @@ async def unload_idle_models(
     return UnloadIdleResponse.model_validate(result.result)
 
 
-class ModelHoldBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    id: str = Field(min_length=1, description="the model's id in the models answer")
-
-
 class ModelHoldResponse(BaseModel):
     id: str
     loaded: bool = Field(description="held in memory after the call")
     freed: list[str] = Field(default_factory=list, description="what an unload let go of, by name")
-
-
-def _hold_row(db: Database, model_id: str) -> dict[str, Any]:
-    from fichero_server.workflows import model_hold
-    from fichero_server.workflows.activity_models import models, places
-
-    listed = places()
-    return model_hold.find_row(models(db, accounts={(p["place"], p["provider"]): p["account"] for p in listed}), model_id)
 
 
 @router.post("/models/unload", response_model=ModelHoldResponse, dependencies=[Depends(_require_owner_or_bootstrap)],
@@ -2682,24 +2662,6 @@ def _action_unload_idle_models(db: Database, params: RunControlsParams, ctx: Act
     return {"freed": freed}, ChangeSpec(domains=["activity"], before={}, after={"freed": freed}, emit_type="models.unloaded")
 
 
-@action("models.unload_model", ModelHoldBody, domains=["activity"], owner_only=True, owner_scope="app")
-def _action_unload_model(db: Database, params: ModelHoldBody, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    from fichero_server.workflows import model_hold
-
-    freed = model_hold.unload(_hold_row(db, params.id))
-    return {"id": params.id, "loaded": False, "freed": freed}, ChangeSpec(
-        domains=["activity"], before={}, after={"freed": freed}, emit_type="models.unloaded")
-
-
-@action("models.load_model", ModelHoldBody, domains=["activity"], owner_only=True, owner_scope="app")
-def _action_load_model(db: Database, params: ModelHoldBody, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    from fichero_server.workflows import model_hold
-
-    name = model_hold.load(_hold_row(db, params.id))
-    return {"id": params.id, "loaded": True, "freed": []}, ChangeSpec(
-        domains=["activity"], before={}, after={"loaded": name}, emit_type="models.loaded")
-
-
 @action("models.set_run_settings", RunSettingsParams, domains=["activity"], owner_only=True, owner_scope="app")
 def _action_set_run_settings(db: Database, params: RunSettingsParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     from fichero_server.llm import model_run_settings as mrs
@@ -2708,18 +2670,6 @@ def _action_set_run_settings(db: Database, params: RunSettingsParams, ctx: Actio
         raise ValueError(f"No run settings for {params.runtime}; they exist for {sorted(mrs.KNOBS)}")
     before = mrs.run_settings(params.runtime)
     after = mrs.save_run_settings(params.runtime, params.values)
-    return after, ChangeSpec(domains=["activity"], before=before, after=after, emit_type="models.run_settings")
-
-
-@action("models.set_model_run_settings", ModelRunSettingsBody, domains=["activity"], owner_only=True, owner_scope="app")
-def _action_set_model_run_settings(db: Database, params: ModelRunSettingsBody, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    from fichero_server.llm import model_run_settings as mrs
-
-    kind = mrs.kind_of(_hold_row(db, params.id))
-    if kind is None:
-        raise ValueError(f"The engine reads no run settings for {params.id}.")
-    before = mrs.model_settings(kind, params.id)
-    after = mrs.save_model_settings(kind, params.id, params.values)
     return after, ChangeSpec(domains=["activity"], before=before, after=after, emit_type="models.run_settings")
 
 
