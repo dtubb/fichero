@@ -1,0 +1,9 @@
+close #5369 done : has_api_key answers from the app-supplied key first; pinned by test_one_key_store_5369.py
+close #5368 done : is_local_only reads the Set Up answer; no silent gpt-4o-mini fallback; pinned by test_egress_gate_every_call_site.py
+close #5799 done : a failed device-token migration shows in health; pinned by test_migrate_device_tokens_to_spec.py
+close #4333 done : build_backend_bundle.sh passes the Apple Development identity to briefcase package
+close #6374 done : OwnerKeyStore falls back locally on errSecMissingEntitlement; pinned by OwnerKeyStoreFallbackTests
+close #5311 done : remote_access_tls accepts .ts.net hosts and binds loopback
+map #7213 Step 1.1
+map #7100 Step 7.1
+map #6621 Step 7.1
