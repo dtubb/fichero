@@ -403,30 +403,84 @@ async def _build_term_plan(
     return payload
 
 
+PLAN_JOB_KIND = "research-plan"
+
+
+def register_job_kinds() -> None:
+    from fichero_server.execution import jobs
+
+    if PLAN_JOB_KIND not in jobs.KINDS:
+        jobs.register_kind(
+            PLAN_JOB_KIND, _run_plan_job, model=None, lane="network", name="Write a research plan", names=_plan_job_name
+        )
+
+
+def _plan_job_name(db: Database, subject: str, detail: dict[str, Any]) -> str | None:
+    folder = detail.get("project_name")
+    term = detail.get("term")
+    return f"Write a plan for {term} in {folder}" if folder and term else None
+
+
+def _run_plan_job(db: Database, plan_id: str) -> None:
+    """The job: draft the plan's brief from its term and save it on the plan. A plan deleted or a job stopped
+    before it ran has nothing to write; a failure raises, so the row says why."""
+    import asyncio
+
+    from fichero_server.execution import jobs
+
+    plan = db.get(ResearchPlan, plan_id)
+    if plan is None or "research_plan" in plan.metadata:
+        return
+    job_id = plan.metadata.get("job_id")
+    if job_id and jobs.job_state(db, job_id) in ("cancelled", "stopped"):
+        return
+    project = db.get(ResearchProject, plan.project_id)
+    payload = asyncio.run(
+        _build_term_plan(
+            plan.metadata["research_term"],
+            project_name=project.name if project else None,
+            project_description=project.description if project else None,
+        )
+    )
+    plan = db.get(ResearchPlan, plan_id)
+    if plan is None:
+        return
+    plan.metadata = {**plan.metadata, "research_plan": payload}
+    plan.updated_at = utc_now()
+    db.save(plan)
+
+
 @router.post("/plans", response_model=ResearchPlan)
 async def create_plan(
     request: PlanCreateRequest,
     db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
 ) -> ResearchPlan:
-    planning_payload: dict[str, Any] | None = None
+    # With a `term` the brief is written by a job (`research-plan`) in Activity: the plan comes back at once with
+    # `metadata.job_id`, and `metadata.research_plan` appears when the job has run.
+    body = request.model_dump(mode="json")
     if request.term:
-        project = db.get(ResearchProject, request.project_id)
-        planning_payload = await _build_term_plan(
-            request.term,
-            project_name=project.name if project else None,
-            project_description=project.description if project else None,
-        )
-    result = registry.invoke(
+        body["metadata"] = {**request.metadata, "research_term": request.term}
+    result = registry.invoke(db, "research.plan.create", {**body, "planning_payload": None}, ctx)
+    plan = ResearchPlan.model_validate(result.result)
+    if not request.term:
+        return plan
+    from fichero_server.actions.registry import started_by_for
+    from fichero_server.execution import jobs
+
+    project = db.get(ResearchProject, request.project_id)
+    register_job_kinds()
+    job_id = jobs.enqueue(
         db,
-        "research.plan.create",
-        {
-            **request.model_dump(mode="json"),
-            "planning_payload": planning_payload,
-        },
-        ctx,
+        PLAN_JOB_KIND,
+        plan.id,
+        started_by=started_by_for(ctx),
+        watched=True,
+        detail=json.dumps({"term": request.term, "project_id": request.project_id, "project_name": project.name if project else None}),
     )
-    return ResearchPlan.model_validate(result.result)
+    plan.metadata = {**plan.metadata, "job_id": job_id}
+    db.save(plan)
+    return plan
 
 
 @router.get("/projects/{project_id}/plans", response_model=ResearchCrudListResponse)

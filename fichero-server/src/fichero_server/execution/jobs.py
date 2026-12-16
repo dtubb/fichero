@@ -103,6 +103,7 @@ _KIND_MODULES = (
     "fichero_server.recipes.discovery",
     "fichero_server.recipes.bakeoff",
     "fichero_server.api.routes.kg.review",
+    "fichero_server.api.routes.research.crud",
     "fichero_server.recipes.samples",
     "fichero_server.importers.iiif_source",
     # A model download and a Find the Documents run left waiting by a restart need their runner
@@ -3252,6 +3253,11 @@ def children_of(db: "Database", parent_id: str, kind: str, states: tuple[str, ..
     return db.execute_fetchall(
         f"SELECT id, state, detail FROM jobs WHERE parent_id = ? AND kind = ? AND state IN ({marks}) "
         "ORDER BY created_at DESC, rowid DESC", [parent_id, kind, *states])
+
+
+def job_state(db: "Database", job_id: str) -> str:
+    """The state a job row is in now."""
+    return _job_row(db, job_id)[1]
 
 
 def _job_row(db: "Database", job_id: str) -> tuple[str, str]:
