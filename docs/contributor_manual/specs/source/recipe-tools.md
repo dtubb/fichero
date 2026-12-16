@@ -234,7 +234,7 @@ the tool's category.
 
 ### D. Where a person meets a tool
 
-- `recipe-tools.surface.tools-section-and-page` — **[PARTIAL]** (#6052) the Recipes window's sidebar has a Tools section
+- `recipe-tools.surface.tools-section-and-page` — **[PARTIAL]** (#6052) the workflow list in the main window (`WorkflowListView`) has a Tools section
   listing every tool the build offers, in its groups, and a tool's page shows its name, one sentence, ingredients,
   what it makes, the kind of model it needs with the models that fit, its release state and its own instructions; all
   of it read from the tools answers, with no table of tools in the app. No pane of the main window lists tools.
@@ -246,7 +246,7 @@ the tool's category.
   (`test_tools_answers_name_the_kind_of_model`). *Not built:* the installed models that fit a kind, and the release
   state (`recipe-tools.card.the-server-says-the-state`).
 - `recipe-tools.surface.run-alone-from-the-bar-and-the-menu` — **[PARTIAL]** (#6052, #6069) a tool can be run alone on the
-  selection from the run bar and from the selection's context menu; one the selection cannot feed is dimmed with help
+  selection from its page in the workflow list (`WorkflowListView`) and from the menu bar's Workflows submenu; one the selection cannot feed is dimmed with help
   that names the missing ingredient; the run is one row in the Activity window; Edit Instructions… opens the tool's
   page. Acceptance: with a page that has no lines selected, Clean Up Text is dimmed and its help reads "Needs a
   reading"; with a read page it runs and the Activity window shows one row named for the tool. *Test:* to write, RunAToolAloneTests (fichero/Tests/Unit/general/Views/Workflow/). *Built:* the tool's page in the recipe
