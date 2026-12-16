@@ -46,12 +46,12 @@ def word_reading(line_reading: ContentRepresentation, word: Segment, text: str) 
 def live_words(db: Database, line: Segment) -> list[Segment]:
     """The line's live word children in the order they read: by their stretch of the reading when every one has
     one (a cut made them), else by place on the page."""
-    from fichero_server.api.routes.document.segment_readings import _segment_order_key
+    from fichero_server.api.routes.document.segment_readings import segment_order_key
 
     words = [row for row in db.query(Segment, parent_segment_id=line.id) if row.kind == "word" and row.deleted_at is None]
     if words and all((row.metadata or {}).get("reading_span") for row in words):
         return sorted(words, key=lambda row: row.metadata["reading_span"][0])
-    return sorted(words, key=_segment_order_key)
+    return sorted(words, key=segment_order_key)
 
 
 def tie_words_to_reading(db: Database, line: Segment, reading: ContentRepresentation) -> list[str]:

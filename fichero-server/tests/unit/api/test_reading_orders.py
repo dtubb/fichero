@@ -102,7 +102,7 @@ class TestSeveralOrdersOverOnePage:
 
     def test_a_line_drawn_last_but_placed_second_reads_second(self, db):
         """The case that separates PAGE order from creation order, and the reason
-        `as-written` imports `_segment_order_key` rather than the row sort the
+        `as-written` imports `segment_order_key` rather than the row sort the
         app's index mapping uses."""
         doc, pass_row, rows = _page(db)
         marginal = Segment(
@@ -615,7 +615,7 @@ class TestConversionWritesTheOrderAtomically:
         order = as_written_order(db, pass_id)
         assert order is not None, "a converted page has no as-written order"
         # Every converted row is in it, in the order conversion gave them --
-        # `box_index` order, which is what `_segment_order_key` reads first.
+        # `box_index` order, which is what `segment_order_key` reads first.
         assert _sequence(db, order.id) == [row.id for row in live_rows_in_order(db, pass_id)]
 
     def test_the_orders_provenance_is_the_machines_not_a_persons(self, db, client):

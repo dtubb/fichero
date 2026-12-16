@@ -4969,13 +4969,13 @@ def _hyphenated_pairs(db: Database, cut: list[tuple[Segment, list]]) -> list[lis
     """The words broken at a line's end among the lines just cut: each line, in page order, whose reading ends with a
     hyphen and whose next cut line's reading starts with no space, gives [its last word, the next line's first word]
     (`segment-editor.edge.word-across-lines`). An offer only: nothing is joined here."""
-    from fichero_server.api.routes.document.segment_readings import _segment_order_key
+    from fichero_server.api.routes.document.segment_readings import segment_order_key
 
     def words_of(line: Segment) -> list[Segment]:
         children = [row for row in db.query(Segment, parent_segment_id=line.id) if row.deleted_at is None and row.kind == "word"]
         return sorted(children, key=lambda row: (row.metadata or {}).get("reading_span", [0])[0])
 
-    lines = sorted((row for row, _words in cut), key=_segment_order_key)
+    lines = sorted((row for row, _words in cut), key=segment_order_key)
     pairs = []
     for line, following in zip(lines, lines[1:]):
         text = (_counting_readings(db, line.id).get("transcription") or ("", ""))[1]
