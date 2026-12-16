@@ -77,7 +77,7 @@ final class MissingLibraryNotice {
         case .movedOrDeleted:
             return String(
                 localized: "\u{201C}\(name)\u{201D} was moved or deleted. Locate it, or remove it from your libraries.",
-                comment: "Missing library alert and sidebar row: the folder is gone from a drive that is there. The argument is the library's name.")
+                comment: "Missing library alert and row: the folder is gone from a drive that is there. The argument is its name.")
         }
     }
 
