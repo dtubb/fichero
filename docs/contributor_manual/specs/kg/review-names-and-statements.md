@@ -106,6 +106,18 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
   untyped access point; each with its evidence and the same keys; an item leaves on a decision;
   an empty group says so. Replaces the unmounted `ClaimReviewQueueSheet`,
   `ContradictionTriageSheet`, `EntityReconciliationSheet` and `HeuristicReviewSheet` doors.
+- `review.same-person-pairs` — **[OK]** (#5340, #5545 → #7003) The Entities tab of the Inspector has a button
+  (dev tier) that opens "Same Person?": `SamePersonPairsSheet`, driven by `SamePersonPairsModel`.
+  *What the person sees:* each name pair the engine proposes (`GET /api/kg/review/pairs`) side by side, which stays and
+  which joins it, with the maker, its score and the reason it gave; Same person, Different, Not sure. Same person is the
+  audited `review.accept` merge and Different the audited `review.reject`, each one window step, so Edit › Undo takes
+  it back and the pair returns. While the pairs are read the sheet says it is asking the server; an empty queue says no
+  names are waiting; a failed read shows the reason with Try Again; a refused decision is an alert and the pair stays.
+  *Acceptance:* `fichero/Tests/Unit/general/Models/SamePersonPairsModelTests.swift`. **Not built:** Not sure only sets the
+  pair aside until the sheet closes, because the engine keeps no "cannot tell" state yet
+  (`people.record.person-decides`); the lines each reason rests on are not shown, because the pair route returns the
+  reason as one sentence and no stretch ids (`people.record.link-is-a-proposal-with-reasons`); only the first 100 pairs
+  are read.
 - `review.flag-count-in-the-sidebar` — **[GAP]** (#5413, #5508) a folder's row in the sidebar
   shows its flagged count; the project's row the total; an empty knowledge row offers the names
   step.

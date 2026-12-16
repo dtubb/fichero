@@ -44,6 +44,16 @@ extension DocumentInspectorEntitiesTab {
                 .help("Statements to check: accept, reject, shortlist or edit the engine's queue")
                 .accessibilityLabel("Statements to check")
                 .accessibilityIdentifier("kg.statement-queue.open")
+
+                Button {
+                    showSamePersonPairs = true
+                } label: {
+                    Image(systemName: "person.2.badge.gearshape")
+                }
+                .buttonStyle(.plain)
+                .help("Same person? Decide the name pairs the engine proposes to merge")
+                .accessibilityLabel("Same person review")
+                .accessibilityIdentifier("kg.same-person.open")
             }
 
             if entitySelection.count > 1 {

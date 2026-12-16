@@ -53,6 +53,8 @@ struct DocumentInspectorEntitiesTab: View {
     @State var showReconcile = false
     /// Presents the statement review queue (#4828), dev tier.
     @State var showStatementQueue = false
+    /// Presents the same-person pair review (#5340), dev tier.
+    @State var showSamePersonPairs = false
     @State var dropTargetEntityId: String?
     /// In-place rename state — the id of the entity whose name is being
     /// edited inline, plus the draft text. (#1865)
@@ -130,6 +132,12 @@ struct DocumentInspectorEntitiesTab: View {
         }
         .sheet(isPresented: $showStatementQueue) {
             StatementReviewQueueSheet(
+                entityService: entityService,
+                actions: libraryManager?.library(owningService: entityService)?.actionsService
+            )
+        }
+        .sheet(isPresented: $showSamePersonPairs) {
+            SamePersonPairsSheet(
                 entityService: entityService,
                 actions: libraryManager?.library(owningService: entityService)?.actionsService
             )
