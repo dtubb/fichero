@@ -144,6 +144,12 @@
     "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
   },
   {
+    "file": "fichero/Tests/Unit/general/Models/ReplaceKeyModelTests.swift",
+    "pattern": "ed25519",
+    "count": 1,
+    "reason": "the Replace Key test reads the engine's Ed25519 key type in words; the type is the weakest a cluster key may be made with"
+  },
+  {
     "file": "fichero/Tests/Unit/general/Services/SyncedKeySignInTests.swift",
     "pattern": "P256.",
     "count": 2,
@@ -160,6 +166,12 @@
     "pattern": "Insecure.MD5",
     "count": 1,
     "reason": "a stable id derived from a pane name, not a secret"
+  },
+  {
+    "file": "fichero/fichero/Models/ReplaceKeyModel.swift",
+    "pattern": "ed25519",
+    "count": 1,
+    "reason": "Replace Key names the engine's Ed25519 key type in words; the engine makes it only when the cluster's ssh can make nothing stronger"
   },
   {
     "file": "fichero/fichero/Services/Auth/OwnerKeyStore.swift",
