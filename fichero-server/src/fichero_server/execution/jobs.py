@@ -93,6 +93,7 @@ _KIND_MODULES = (
     "fichero_server.training.local",
     "fichero_server.training.yolo_local",
     "fichero_server.training.spacy_names_local",
+    "fichero_server.training.extractor_lora_local",
     "fichero_server.sync_folder",
     "fichero_server.checking.job",
     "fichero_server.recipes.runner",
