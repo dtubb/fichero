@@ -272,7 +272,7 @@ def run_nlp_draft(
         entities = ner_fn(text, language=lang)
         proposals = [] if statements_too_uncertain else svo_fn(text, language=lang)
         kept, _rejected = filter_fn(proposals, text)
-        kept = spacy_svo.link_mentions(kept, _alias_index(db, kept))
+        kept = spacy_svo.link_mentions(kept)
     except Exception as exc:  # a parser bug must not fail the import
         logger.warning("nlp_draft: extraction failed for doc %s: %s", doc.id, exc)
         return NlpDraftResult(error=f"{type(exc).__name__}: {exc}")
@@ -307,24 +307,6 @@ def run_nlp_draft(
         )
 
     return NlpDraftResult(entity_ids=entity_ids, claim_ids=claim_ids, truncated=truncated)
-
-
-def _alias_index(db, proposals) -> dict[str, str]:
-    """Folded written name -> canonical name, for the written subjects and objects that are a stored entity's
-    canonical name. One query by those names, not a scan of the table; a name two live entities share is left
-    out. ponytail: aliases are not read here; an alias-column lookup is the upgrade.
-    """
-    from fichero_server.knowledge.svo_quality import fold
-    from fichero_server.models.knowledge import KnowledgeEntity
-
-    spans = sorted({t for p in proposals for t in (p.subject, p.object) if t})
-    if not spans:
-        return {}
-    owners: dict[str, set[str]] = {}
-    for row in db.query_fields_in(KnowledgeEntity, ["canonical_name", "merged_into_id"], "canonical_name", spans):
-        if row.merged_into_id is None:
-            owners.setdefault(fold(row.canonical_name), set()).add(row.canonical_name)
-    return {key: next(iter(names)) for key, names in owners.items() if len(names) == 1}
 
 
 def _write_draft(db, doc, entities, kept_proposals, text: str) -> tuple[list[str], list[str]]:

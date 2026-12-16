@@ -345,8 +345,9 @@ class TestEnglishRecipientKeepsItsPreposition:
             pytest.skip("en_core_web_sm not installed")
         objects = {p.object for p in props}
         assert "the mine" in objects
-        assert "to Pedro Mosquera" in objects
+        assert "to Pedro Mosquera" not in objects
         assert "Pedro Mosquera" not in objects
+        assert any(p.qualifiers.get("to") == "Pedro Mosquera" for p in props)
 
     def test_pronoun_recipient_is_dropped(self):
         props = propose_triples(
