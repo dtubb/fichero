@@ -14,6 +14,10 @@
 > the source reveal and the Reader pane.** Two hard constraints: (1) **NO LLM generation anywhere in the path** — rendering is
 > 100% deterministic from stored claims (the current `narrative_v1` LLM prompt "makes it up" and
 > is the thing being replaced); (2) **any language**, not just Spanish/English.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Why this spec exists
 

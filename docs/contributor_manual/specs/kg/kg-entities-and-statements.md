@@ -24,6 +24,10 @@
 > `kg-confidence-and-provenance.md` (section K and Stage 8).
 > Tags: **[OK]** built and tested · **[PARTIAL]** built, partly proven or partly wired ·
 > **[GAP]** intended, never built · **[BROKEN]** code contradicts the line.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent (the design)
 
@@ -709,7 +713,8 @@ its line or words. It is built on this spec's two records and adds none. The pat
   manual section is written.
 
 - `kg.card.kinds-reach-things-and-works` — **[GAP]** (#5546, #1678 → #NEW-4) the entity types every route and view
-  read reach the kinds of `ontology.kinds.beyond-people` (object, building, land, image, animal, plant or crop); a
+  read reach the kinds of `ontology.kinds.beyond-people` (object, building, land, image, nature, spiritual being; an animal,
+  a plant or a crop is of kind nature with a category, owner ruling 2026-12-15); a
   thing is created only through a row's `entity_ref` field or by a person, never by the names step; a work is a
   `Reference`, not a new entity type. Code today: `EntityType` (`models/knowledge.py`) is person, location,
   organization, event, concept, citation, other. *Test (to write):* test_entity_kinds_things_and_works.py.
@@ -737,7 +742,7 @@ its line or words. It is built on this spec's two records and adds none. The pat
   the date and the place as qualifiers and the amount as a typed value (words, amount in the smallest unit, unit
   system, period); two rows that record the same transaction differently stay side by side in the event. Closes,
   for amounts, the money half of `kg.names.types`. *Test (to write):* test_rows_second_reading.py.
-- `kg.card.book-copy-and-work` — **[GAP]** (#5636, #5380 → #NEW-8) a book in a row is a thing of kind `book` whose
+- `kg.card.book-copy-and-work` — **[GAP]** (#5636, #5380 → #NEW-8) a book in a row is a thing of kind object with the category book (owner ruling 2026-12-15) whose
   card holds the title, author and language as written, each cited; the work is a `Reference` linked from the copy
   by a proposal with its reasons (title similarity across languages, author, an authority's record when the
   project's opt-in allows) that a person confirms or refuses; a `Reference` first met in a source carries the mark
