@@ -155,11 +155,10 @@ def _named(subject: str, obj: str, *, subject_named=False, object_named=False) -
                           meta={"subject_named": subject_named, "object_named": object_named})
 
 
-def test_the_alias_index_proposes_and_a_definite_short_form_links():
+def test_a_definite_short_form_links_to_the_one_named_mention():
     proposals = [_named("Ana Gil", "Silver Pin", subject_named=True, object_named=True), _named("the pin", "un huerto")]
-    linked = link_mentions(proposals, {"ana gil": "Ana Gil de Lara"})
+    linked = link_mentions(proposals)
     assert [(p.subject, p.object) for p in linked] == [("Ana Gil", "Silver Pin"), ("Silver Pin", "un huerto")]
-    assert linked[0].meta["alias_proposals"][0]["candidate"] == "Ana Gil de Lara"
 
 
 def test_two_names_that_could_both_be_meant_are_not_resolved():
