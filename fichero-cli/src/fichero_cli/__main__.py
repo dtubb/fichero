@@ -961,11 +961,10 @@ def import_file(
 ) -> None:
     """Import a file or directory into the library (multipart upload).
 
-    For directories, every file is imported individually and a per-file
-    success/failure line is printed. Individual failures don't abort the
-    batch — a final summary line reports totals. Exit code is non-zero only
-    if every file failed (so CI scripts can distinguish "partial" from
-    "total failure").
+    A directory is sent as one folder upload, each file with its path inside
+    the folder, so the engine rebuilds the folder and imports it as a folder
+    dropped on the app (#4579). The engine's refusal ends the command with
+    exit code 1.
     """
     target = Path(path).expanduser()
 
@@ -981,34 +980,20 @@ def import_file(
         typer.echo(f"no importable files under {target}")
         return
 
-    succeeded: list[tuple[str, str]] = []
-    failed: list[tuple[str, str]] = []
     try:
         with _client(ctx) as client:
-            for file_path in files:
-                try:
-                    result = client.import_file(str(file_path), parent_id=parent)
-                    doc_id = (
-                        result.get("id")
-                        if isinstance(result, dict)
-                        else getattr(result, "id", "?")
-                    ) or "?"
-                    succeeded.append((file_path.name, str(doc_id)))
-                    typer.echo(f"imported {file_path.name} -> {doc_id}")
-                except FicheroError as exc:
-                    failed.append((file_path.name, str(exc)))
-                    typer.echo(f"failed {file_path.name}: {exc}", err=True)
+            answer = client.import_folder(target, files, parent_id=parent)
     except FicheroError as exc:
-        # Connection error before we even started — surface and bail.
-        typer.secho(str(exc), fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=1) from exc
-
+        _report_fichero_error(ctx, exc)
+    if ctx.obj["json"]:
+        typer.echo(render(answer, as_json=True))
+        return
+    for name, reason in (answer.get("failed") or {}).items():
+        typer.echo(f"failed {name}: {reason}", err=True)
     typer.echo(
-        f"summary: {len(succeeded)} imported, {len(failed)} failed, "
-        f"{len(files)} total"
+        f"sent {len(files)} files from {target.resolve().name}: "
+        f"{len(answer.get('documents') or [])} documents in folder {answer.get('folder_id')}"
     )
-    if failed and not succeeded:
-        raise typer.Exit(code=1)
 
 
 @app.command(name="import-slipbox")

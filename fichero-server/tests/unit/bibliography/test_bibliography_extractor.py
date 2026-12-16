@@ -1,7 +1,7 @@
 """Hardening for the bibliography extractor (#908) — pure logic + stubbed I/O.
 
-No real PDF parsing or LLM calls:
-- ``fitz.open`` is monkeypatched to return a fake doc with a canned ``.metadata``.
+No LLM calls:
+- the PDF metadata cases read a one-page PDF written here with a chosen info dictionary.
 - The LLM boundary (``fichero_server.llm.chat_structured_with_fallback``) and the layer
   functions on the extractor module are monkeypatched, so ``extract_full`` runs
   entirely offline.
@@ -11,9 +11,8 @@ Async functions are driven with ``asyncio.run`` (no pytest-asyncio dependency).
 from __future__ import annotations
 
 import asyncio
+import sys
 from types import SimpleNamespace
-
-import fitz
 
 import fichero_server.bibliography.extractor as ex
 from fichero_server.bibliography.extractor import (
@@ -71,36 +70,39 @@ def test_merge_does_not_mutate_base():
 # ===========================================================================
 
 
-class _FakeDoc:
-    def __init__(self, metadata):
-        self.metadata = metadata
+def pdf_with_info(path, info):
+    """Write a one-page PDF whose info dictionary holds ``info`` (PDF keys: Title, Author, ...)."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+        b"<< " + b" ".join(b"/" + k.encode() + b" (" + v.encode() + b")" for k, v in info.items()) + b" >>",
+    ]
+    out = b"%PDF-1.4\n"
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R /Info 4 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    path.write_bytes(out)
+    return path
 
-    def close(self):
-        pass
+
+def _pdf(tmp_path, info):
+    return pdf_with_info(tmp_path / "paper.pdf", info)
 
 
-def _patch_fitz(monkeypatch, metadata):
-    monkeypatch.setattr(fitz, "open", lambda _p: _FakeDoc(metadata))
-
-
-def _pdf(tmp_path):
-    p = tmp_path / "paper.pdf"
-    p.write_bytes(b"%PDF-1.4 fake")
-    return p
-
-
-def test_pdf_metadata_maps_fields(monkeypatch, tmp_path):
-    _patch_fitz(
-        monkeypatch,
-        {
-            "title": "  A Title  ",
-            "author": "Jane Doe; Bob Smith",
-            "subject": "A subject",
-            "keywords": "kw1, kw2",
-            "creationDate": "D:20200315120000+00'00'",
-        },
-    )
-    out = extract_from_pdf_metadata(_pdf(tmp_path))
+def test_pdf_metadata_maps_fields(tmp_path):
+    out = extract_from_pdf_metadata(_pdf(tmp_path, {
+        "Title": "  A Title  ",
+        "Author": "Jane Doe; Bob Smith",
+        "Subject": "A subject",
+        "Keywords": "kw1, kw2",
+        "CreationDate": "D:20200315120000+00'00'",
+    }))
     assert out["title"] == "A Title"  # trimmed
     assert out["authors"] == ["Jane Doe", "Bob Smith"]  # ; and , split
     assert out["date"] == "2020"  # year pulled from PDF date
@@ -108,35 +110,46 @@ def test_pdf_metadata_maps_fields(monkeypatch, tmp_path):
     assert out["metadata"]["pdf_keywords"] == "kw1, kw2"
 
 
-def test_pdf_metadata_empty_info_degrades_to_empty(monkeypatch, tmp_path):
-    _patch_fitz(monkeypatch, {})
-    assert extract_from_pdf_metadata(_pdf(tmp_path)) == {}
+def test_pdf_metadata_is_read_without_pymupdf(monkeypatch, tmp_path):
+    """The info dictionary is read through pypdfium2 (#4609): with PyMuPDF not importable the title still comes."""
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+    assert extract_from_pdf_metadata(_pdf(tmp_path, {"Title": "A Title"})) == {"title": "A Title"}
+
+
+def test_pdf_metadata_empty_info_degrades_to_empty(tmp_path):
+    assert extract_from_pdf_metadata(_pdf(tmp_path, {})) == {}
 
 
 def test_pdf_metadata_none_info_no_crash(monkeypatch, tmp_path):
-    # doc.metadata is None -> `info = doc.metadata or {}` -> {}.
-    _patch_fitz(monkeypatch, None)
-    assert extract_from_pdf_metadata(_pdf(tmp_path)) == {}
+    # The reader answers None for the info dictionary -> `info = pdf.info() or {}` -> {}.
+    from fichero_server.media.pdf_render import PdfPages
+
+    monkeypatch.setattr(PdfPages, "info", lambda self: None)
+    assert extract_from_pdf_metadata(_pdf(tmp_path, {"Title": "x"})) == {}
 
 
-def test_pdf_metadata_non_pdf_suffix_returns_empty(monkeypatch, tmp_path):
-    _patch_fitz(monkeypatch, {"title": "x"})
+def test_pdf_metadata_no_info_dictionary_returns_empty(tmp_path):
+    # A PDF whose trailer names no info dictionary at all.
+    path = _pdf(tmp_path, {})
+    path.write_bytes(path.read_bytes().replace(b" /Info 4 0 R", b""))
+    assert extract_from_pdf_metadata(path) == {}
+
+
+def test_pdf_metadata_non_pdf_suffix_returns_empty(tmp_path):
     txt = tmp_path / "notes.txt"
     txt.write_text("hi")
     assert extract_from_pdf_metadata(txt) == {}
 
 
-def test_pdf_metadata_missing_file_returns_empty(monkeypatch, tmp_path):
-    _patch_fitz(monkeypatch, {"title": "x"})
+def test_pdf_metadata_missing_file_returns_empty(tmp_path):
     assert extract_from_pdf_metadata(tmp_path / "nope.pdf") == {}
 
 
-def test_pdf_metadata_open_failure_returns_empty(monkeypatch, tmp_path):
-    def _boom(_p):
-        raise RuntimeError("corrupt")
-
-    monkeypatch.setattr(fitz, "open", _boom)
-    assert extract_from_pdf_metadata(_pdf(tmp_path)) == {}
+def test_pdf_metadata_open_failure_returns_empty(tmp_path):
+    corrupt = tmp_path / "paper.pdf"
+    corrupt.write_bytes(b"%PDF-1.4 fake")
+    assert extract_from_pdf_metadata(corrupt) == {}
 
 
 def test_pdf_metadata_none_path_returns_empty():

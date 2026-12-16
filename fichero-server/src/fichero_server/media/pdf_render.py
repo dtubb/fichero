@@ -32,6 +32,11 @@ class PdfPages:
     def count(self) -> int:
         return len(self._pdf)
 
+    def info(self) -> dict[str, str]:
+        """The PDF's info dictionary under its own keys (``Title``, ``Author``, ``Subject``, ``Keywords``,
+        ``CreationDate``, ...); a key the file does not carry is an empty string."""
+        return self._pdf.get_metadata_dict()
+
     def size(self, index: int) -> tuple[float, float]:
         """The page's width and height in points, as displayed (rotation applied)."""
         return self._pdf[index].get_size()

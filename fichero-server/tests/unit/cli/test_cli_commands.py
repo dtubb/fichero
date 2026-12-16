@@ -112,6 +112,10 @@ class FakeClient:
         self.calls.append(("import_file", path, parent_id))
         return {"id": "d99", "filename": str(path)}
 
+    def import_folder(self, folder, files, parent_id=None):
+        self.calls.append(("import_folder", str(folder), [str(f) for f in files], parent_id))
+        return {"documents": [{"id": f"d{i}"} for i, _ in enumerate(files)], "failed": {}, "folder_id": "f99"}
+
     def list_workflows(self):
         # Real FicheroClient.list_workflows() returns list[Workflow]; the fake
         # must match the typed contract or _resolve_workflow's attribute access
@@ -1428,14 +1432,11 @@ def test_import_manifest_prints_artifact_counts(monkeypatch, tmp_path):
     assert "artifacts_skipped: 1" in result.output
 
 
-# -- import --recursive ---------------------------------------------------
-def test_import_directory_recursive(tmp_path):
-    """A directory PATH should fan out into per-file imports.
-
-    Hidden files (dot-prefixed) and hidden subdirs are skipped at every depth;
-    individual successes/failures are reported per-line; a final summary line
-    reports totals. Exit code stays zero unless every file failed.
-    """
+# -- import a folder -------------------------------------------------------
+def test_import_directory_is_one_folder_upload(tmp_path):
+    """A directory PATH goes to the engine as one folder upload (#4579), so the engine rebuilds the
+    folder and pairs a layout file with its image as a local drop does. Hidden files and the contents
+    of hidden folders are left out at every depth."""
     (tmp_path / "a.txt").write_text("a")
     (tmp_path / "b.txt").write_text("b")
     (tmp_path / ".hidden.txt").write_text("h")
@@ -1446,51 +1447,42 @@ def test_import_directory_recursive(tmp_path):
     hidden_dir.mkdir()
     (hidden_dir / "x.txt").write_text("x")
 
-    result = runner.invoke(cli.app, ["import", str(tmp_path)])
+    result = runner.invoke(cli.app, ["import", str(tmp_path), "--parent", "p1"])
+
     assert result.exit_code == 0
-    out = result.output
-    # Three visible files were imported (recursive default for directories);
-    # hidden file and hidden-dir contents are skipped.
-    assert "imported a.txt -> d99" in out
-    assert "imported b.txt -> d99" in out
-    assert "imported c.txt -> d99" in out
-    assert ".hidden.txt" not in out
-    assert "x.txt" not in out
-    assert "summary: 3 imported, 0 failed, 3 total" in out
+    calls = [c for c in _last_client().calls if c[0].startswith("import_")]
+    assert calls == [(
+        "import_folder", str(tmp_path),
+        [str(tmp_path / "a.txt"), str(tmp_path / "b.txt"), str(sub / "c.txt")], "p1",
+    )]
+    assert f"sent 3 files from {tmp_path.name}: 3 documents in folder f99" in result.output
 
 
 def test_import_directory_no_recursive(tmp_path):
-    """``--no-recursive`` keeps the import to top-level files only."""
+    """``--no-recursive`` keeps the upload to the folder's own files."""
     (tmp_path / "a.txt").write_text("a")
     sub = tmp_path / "sub"
     sub.mkdir()
     (sub / "c.txt").write_text("c")
 
     result = runner.invoke(cli.app, ["import", str(tmp_path), "--no-recursive"])
+
     assert result.exit_code == 0
-    assert "imported a.txt" in result.output
-    assert "c.txt" not in result.output
-    assert "summary: 1 imported, 0 failed, 1 total" in result.output
+    assert ("import_folder", str(tmp_path), [str(tmp_path / "a.txt")], None) in _last_client().calls
+    assert f"sent 1 files from {tmp_path.name}: 1 documents in folder f99" in result.output
 
 
-def test_import_directory_continues_on_failure(monkeypatch, tmp_path):
-    """One failure must not abort the batch — log and keep going."""
-    (tmp_path / "ok.txt").write_text("o")
-    (tmp_path / "bad.txt").write_text("b")
+def test_import_directory_says_the_engines_refusal_and_fails(monkeypatch, tmp_path):
+    (tmp_path / "a.txt").write_text("a")
 
-    def selective_import(self, path, parent_id=None):
-        self.calls.append(("import_file", path, parent_id))
-        if path.endswith("bad.txt"):
-            raise FicheroError("boom")
-        return {"id": "d-ok", "filename": path}
+    def refused(self, folder, files, parent_id=None):
+        raise FicheroError("413: a.txt: over the upload limit")
 
-    monkeypatch.setattr(FakeClient, "import_file", selective_import)
+    monkeypatch.setattr(FakeClient, "import_folder", refused)
     result = runner.invoke(cli.app, ["import", str(tmp_path)])
-    assert result.exit_code == 0  # partial success is still success
-    out = result.output
-    assert "imported ok.txt -> d-ok" in out
-    assert "failed bad.txt: boom" in out
-    assert "summary: 1 imported, 1 failed, 2 total" in out
+
+    assert result.exit_code == 1
+    assert "over the upload limit" in result.output
 
 
 def test_import_single_file_unchanged(tmp_path):

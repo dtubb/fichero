@@ -1170,6 +1170,38 @@ class FicheroClient:
             raise FicheroError(f"{file_path.name}: {next(iter(raw['failed'].values()))}")
         return Document.model_validate(raw["documents"][0])
 
+    def import_folder(
+        self, folder: str | Path, files: list[Path], parent_id: str | None = None
+    ) -> dict[str, Any]:
+        """Upload the files of one folder in one request (#4579): `POST /api/documents/import-batch`, each
+        `files` part named by its path inside the folder (`Letters/sub/a.jpg`), so the engine rebuilds the
+        folder and imports it as a local folder drop. Returns the engine's answer (`documents`, `folder_id`)."""
+        from contextlib import ExitStack
+
+        top = Path(folder).expanduser()
+        # The folder's own name, also when it was given as `.` or ends in `..`.
+        top_name = top.resolve().name
+        parts = []
+        # ponytail: every file is open for the one request, so a folder is bounded by the open-file limit and the
+        # engine's upload limit; a larger folder needs an upload session the engine does not have yet.
+        with ExitStack() as opened:
+            for file_path in files:
+                try:
+                    # As listed, symlinks not followed: a link in the folder to a file elsewhere is uploaded
+                    # under the name it has in the folder.
+                    inside = Path(file_path).expanduser().relative_to(top)
+                except ValueError as exc:
+                    raise FicheroError(f"{file_path} is not inside {top}") from exc
+                try:
+                    handle = opened.enter_context(Path(file_path).open("rb"))
+                except OSError as exc:
+                    raise FicheroError(f"cannot open {file_path} for upload: {exc}") from exc
+                name = "/".join((top_name, *inside.parts))
+                parts.append(("files", (name, handle, "application/octet-stream")))
+            return self.request(
+                "POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=parts
+            )
+
     # -- workflows ---------------------------------------------------------
     def list_workflows(self) -> list[WorkflowResponse]:
         """List workflows as the API returns them — run eligibility included.

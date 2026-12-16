@@ -174,6 +174,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
   come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
   build if `fitz` or `pymupdf` is imported again.
+  *Built:* a PDF's info dictionary (title, author, subject, keywords, creation date) is read through pypdfium2
+  (`PdfPages.info`; `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); the eight modules
+  that still import PyMuPDF are a written list a test holds to, which fails for a module added or a listed module
+  that stops (`test_no_other_engine_module_imports_pymupdf` in
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* those eight
+  modules, and the dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
+  bundle lists it), so a read moved to pypdf needs it added there first; tests also build their PDFs with PyMuPDF.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
@@ -204,8 +211,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   more than loose files. Built as an entry to the one set importer, not a new importer.
   *Built:* `POST /api/documents/import-batch`, when every part's filename is a path inside one folder, rebuilds the
   tree under a temp folder from the parts' relative paths and runs `import.folder` on it
-  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* no client (app, CLI)
-  calls it yet.
+  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`); the command line's
+  `fichero import <folder>` sends the folder in one such request, each file under its path inside the folder, and
+  prints the documents made and the folder's id (`FicheroClient.import_folder`;
+  `fichero-server/tests/unit/cli/test_cli_client.py`, `fichero-server/tests/unit/cli/test_cli_commands.py`).
+  *Not built:* the Mac app connected to an engine on another machine sends no folder; the route answers when the
+  import ends, so neither client shows progress; the command line holds every file open for the one request.
 
 ### After a page lands
 
