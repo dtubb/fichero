@@ -57,7 +57,8 @@ INTERNAL: dict[str, str] = {
     "GET /api/health*": "liveness probe for the process that starts the engine, not a view",
 }
 
-_FUNC_RE = re.compile(r"\bfunc\s+([A-Za-z_][A-Za-z0-9_]*)")
+_FUNC_RE = re.compile(r"\bfunc\s+([A-Za-z_][A-Za-z0-9_]*)|\binit\s*[(?!]")
+_TYPE_RE = re.compile(r"\b(?:class|struct|actor|enum|extension)\s+([A-Za-z_][A-Za-z0-9_]*)")
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,9 @@ def _blob(text: str) -> str:
 
 
 def split_funcs(text: str) -> list[Func]:
-    """The functions in comment-free Swift `text`, found by brace matching."""
+    """The functions in comment-free Swift `text`, found by brace matching.
+
+    An `init` is named after the type declared above it, so a view that builds `Model(...)` reaches what the init calls."""
     funcs: list[Func] = []
     pos = 0
     while True:
@@ -98,7 +101,11 @@ def split_funcs(text: str) -> list[Func]:
                 if depth == 0:
                     break
         body = _blob(text[match.start():end + 1])
-        funcs.append(Func(match.group(1), source_identifiers(body), dialled_paths(body)))
+        name = match.group(1)
+        if name is None:
+            types = _TYPE_RE.findall(text, 0, match.start())
+            name = types[-1] if types else "init"
+        funcs.append(Func(name, source_identifiers(body), dialled_paths(body)))
         pos = end + 1
     return funcs
 

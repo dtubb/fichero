@@ -57,3 +57,16 @@ def test_the_real_tree_matches_the_baseline_and_self_test_passes():
         done = subprocess.run([sys.executable, str(_SCRIPTS / "check_route_has_app_half.py"), *args],
                               capture_output=True, text=True, timeout=300)
         assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_view_reaches_a_route_through_a_models_init():
+    model = (
+        "final class ReplaceModel {\n"
+        "    convenience init(service: Svc) {\n"
+        "        self.init(start: { try await service.startReplace() })\n"
+        "    }\n"
+        "}\n"
+    )
+    ops = [_mod.Op("POST /api/replace", "startReplaceApiReplacePost", "/replace")]
+    funcs = _mod.split_funcs(model + "func startReplace() { client.startReplaceApiReplacePost() }\n")
+    assert _mod.reached_ops(ops, funcs, "ReplaceModel(service: service)") == {"POST /api/replace"}
