@@ -109,7 +109,14 @@ final class ModelsCatalogStore {
 
     private func put(_ cardId: String, _ fields: [String: Any]) async -> Bool {
         do {
-            let sendable = fields.compactMapValues { $0 as? any Sendable }
+            let sendable: [String: (any Sendable)?] = fields.compactMapValues { value in
+                switch value {
+                case let text as String: text
+                case let list as [String]: list
+                case let number as Double: number
+                default: nil
+                }
+            }
             let body = Components.Schemas.CardEditRequest(
                 id: cardId, fields: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: sendable)))
             switch try await client.api.putCardEditApiRecipesCardsEditPut(body: .json(body)) {
