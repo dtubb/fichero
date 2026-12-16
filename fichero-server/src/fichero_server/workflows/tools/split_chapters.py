@@ -93,43 +93,26 @@ def _outline_with_pypdf(path: Path) -> list[tuple[str, int]]:
     return rows
 
 
-def _outline_with_pymupdf(path: Path) -> tuple[list[tuple[str, int]], int]:
-    try:
-        import fitz  # PyMuPDF
-    except ImportError as exc:  # pragma: no cover - dependency guard
-        raise RuntimeError("split_chapters requires PyMuPDF") from exc
+def _outline_top_level(path: Path) -> tuple[list[tuple[str, int]], int]:
+    """The outline's top-level rows as (title, page) and the PDF's page count."""
+    from fichero_server.media.pdf_render import PdfPages
 
-    doc = fitz.open(str(path))
-    try:
-        page_count = doc.page_count if hasattr(doc, "page_count") else len(doc)
-        rows: list[tuple[str, int]] = []
-        for entry in doc.get_toc() or []:
-            if not isinstance(entry, (list, tuple)) or len(entry) < 3:
-                continue
-            try:
-                level = int(entry[0])
-                title = _normalise_title(str(entry[1]))
-                page = int(entry[2])
-            except (TypeError, ValueError):
-                continue
-            if level == 1 and title and page > 0:
-                rows.append((title, page))
-        return rows, page_count
-    finally:
-        doc.close()
+    with PdfPages(path) as pdf:
+        rows = [
+            (_normalise_title(title), page)
+            for level, title, page in pdf.outline()
+            if level == 1 and _normalise_title(title)
+        ]
+        return rows, pdf.count
 
 
 def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
-    try:
-        import fitz  # PyMuPDF
-    except ImportError as exc:  # pragma: no cover - dependency guard
-        raise RuntimeError("split_chapters requires PyMuPDF") from exc
+    from fichero_server.media.pdf_render import PdfPages
 
-    doc = fitz.open(str(path))
     pages: list[PdfPageText] = []
-    try:
-        for index, page in enumerate(doc, start=1):
-            text = page.get_text("text") or ""
+    with PdfPages(path) as pdf:
+        for index in range(pdf.count):
+            text = pdf.text(index)
             first_lines = tuple(
                 line.strip()
                 for line in text.splitlines()[:5]
@@ -137,35 +120,20 @@ def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
             )
             pages.append(
                 PdfPageText(
-                    sequence=index,
+                    sequence=index + 1,
                     text=text,
                     first_lines=first_lines,
-                    large_heading=_large_heading_from_page(page),
+                    large_heading=_large_heading(pdf.sized_runs(index)),
                 )
             )
-    finally:
-        doc.close()
     return pages
 
 
-def _large_heading_from_page(page: Any) -> str | None:
-    try:
-        text_dict = page.get_text("dict")
-    except Exception:
-        return None
-
-    spans: list[tuple[str, float, float]] = []
-    for block in text_dict.get("blocks", []):
-        for line in block.get("lines", []):
-            for span in line.get("spans", []):
-                text = _normalise_title(str(span.get("text") or ""))
-                size = float(span.get("size") or 0)
-                y_pos = float(span.get("bbox", [0, 9999])[1])
-                if text:
-                    spans.append((text, size, y_pos))
-    if not spans:
-        return None
-
+def _large_heading(runs: list[tuple[str, float, float]]) -> str | None:
+    """The largest run in the top 180 points of a page, when it is at least 1.35 times the page's mean run
+    size and 3 to 90 characters long. ``runs`` are `PdfPages.sized_runs` rows."""
+    spans = [(_normalise_title(text), size, top) for text, size, top in runs]
+    spans = [span for span in spans if span[0]]
     top_spans = [span for span in spans if span[2] < 180]
     if not top_spans:
         return None
@@ -232,7 +200,7 @@ def _ranges_from_starts(
 def detect_chapter_ranges(pdf_path: str | Path) -> list[ChapterRange]:
     """Detect chapter ranges from outline, heading heuristics, or fallback."""
     path = Path(pdf_path)
-    outline_rows, page_count = _outline_with_pymupdf(path)
+    outline_rows, page_count = _outline_top_level(path)
     pypdf_rows = _outline_with_pypdf(path)
     if pypdf_rows:
         outline_rows = pypdf_rows

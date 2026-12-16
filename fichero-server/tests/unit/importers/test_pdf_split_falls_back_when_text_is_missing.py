@@ -107,7 +107,6 @@ STILL_ON_PYMUPDF = {
     "importers/ingest.py",
     "importers/pdf_annotations.py",
     "workflows/tools/book_structure.py",
-    "workflows/tools/split_chapters.py",
     "workflows/tools/vision_base.py",
 }
 

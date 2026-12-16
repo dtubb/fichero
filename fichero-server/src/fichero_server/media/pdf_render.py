@@ -49,6 +49,54 @@ class PdfPages:
         finally:
             page.close()
 
+    def outline(self) -> list[tuple[int, str, int]]:
+        """The PDF's outline in file order as (level, title, page), level and page counted from 1; an entry
+        that points at no page of this file is left out."""
+        rows = []
+        for mark in self._pdf.get_toc():
+            dest = mark.get_dest()
+            index = dest.get_index() if dest is not None else None
+            if index is not None:
+                rows.append((mark.level + 1, mark.get_title(), index + 1))
+        return rows
+
+    def label(self, index: int) -> str:
+        """The page's own label (``iv``, ``Front 3``); an empty string when the file gives it none."""
+        return self._pdf.get_page_label(index)
+
+    def sized_runs(self, index: int) -> list[tuple[str, float, float]]:
+        """The page's text as runs of one font size within a line: (text, font size in points, how far the
+        top of the run's first character is below the top of the page, in points of the unrotated page)."""
+        import pypdfium2.raw as raw
+
+        page = self._pdf[index]
+        try:
+            page_top = page.get_cropbox()[3]
+            textpage = page.get_textpage()
+            try:
+                runs: list[tuple[str, float, float]] = []
+                chars: list[str] = []
+                size = top = 0.0
+                for i in range(textpage.count_chars()):
+                    code = raw.FPDFText_GetUnicode(textpage, i)
+                    char = "\n" if code < 32 or 0xD800 <= code <= 0xDFFF else chr(code)
+                    char_size = raw.FPDFText_GetFontSize(textpage, i)
+                    if chars and (char == "\n" or (not char.isspace() and char_size != size)):
+                        runs.append(("".join(chars), size, top))
+                        chars = []
+                    if char == "\n" or (not chars and char.isspace()):
+                        continue
+                    if not chars:
+                        size, top = char_size, page_top - textpage.get_charbox(i)[3]
+                    chars.append(char)
+                if chars:
+                    runs.append(("".join(chars), size, top))
+                return runs
+            finally:
+                textpage.close()
+        finally:
+            page.close()
+
     def size(self, index: int) -> tuple[float, float]:
         """The page's width and height in points, as displayed (rotation applied)."""
         return self._pdf[index].get_size()
