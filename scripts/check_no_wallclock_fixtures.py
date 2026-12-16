@@ -19,6 +19,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _scan_files import scan_rglob  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DIRS = ("fichero-builder/tests",)
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
@@ -81,7 +84,7 @@ def scan(dirs: list[Path]) -> list[str]:
     for d in dirs:
         if not d.is_dir():
             raise FileNotFoundError(f"{d} is not a directory: a scan of it would read clean while looking at nothing")
-        for p in sorted(d.rglob("test_*.py")):
+        for p in sorted(scan_rglob(d, "test_*.py")):
             found += [f"{p.relative_to(ROOT) if p.is_relative_to(ROOT) else p}:{line}: {name} reads the real clock against a fixed date" for line, name in offenders(p)]
     return found
 
