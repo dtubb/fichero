@@ -26,11 +26,10 @@ def _list(value: Any) -> list:
     return list(value) if isinstance(value, (list, tuple)) else [value]
 
 
-#: Scripts whose historical material is written in columns, and the way the columns run (ruled 2026-09-28, #5173:
-#: Mongolian columns left to right, Chinese and Japanese right to left). Simplified Han and Korean stay `ltr`: their
-#: material is mostly modern and horizontal. A person changes any of them in setup (#5595).
-VERTICAL_BY_DEFAULT: dict[str, str] = {"Mong": "ttb-lr", "Phag": "ttb-lr", "Hani": "ttb", "Hant": "ttb",
-                                       "Jpan": "ttb", "Hira": "ttb", "Kana": "ttb"}
+#: Scripts whose historical material is written in columns that run right to left (Chinese and Japanese). Simplified
+#: Han and Korean stay `ltr`: their material is mostly modern and horizontal. A person changes any of them in setup
+#: (#5595). Mongolian and Phags-pa columns, left to right, are the language policy's own derivation (#5173).
+VERTICAL_BY_DEFAULT: dict[str, str] = {"Hani": "ttb", "Hant": "ttb", "Jpan": "ttb", "Hira": "ttb", "Kana": "ttb"}
 
 
 def default_direction(script: str) -> str:

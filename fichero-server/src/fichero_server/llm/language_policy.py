@@ -924,12 +924,15 @@ def describe(resolution: LanguageResolution) -> dict[str, Any]:
 # Direction (`source.dir.per-segment`, `source.dir.logical-order-stored`; #4938)
 # ---------------------------------------------------------------------------
 
-#: The four straight directions, plus the two a manuscript actually needs: a
-#: boustrophedon inscription that turns at the end of every line, and a line
-#: that follows a curved or slanted baseline rather than any axis.
+#: The four straight directions, plus the three a manuscript actually needs: vertical
+#: lines whose columns advance left to right (#5173), a boustrophedon inscription that
+#: turns at the end of every line, and a line that follows a curved or slanted baseline
+#: rather than any axis. `ttb` is vertical with columns advancing right to left (Chinese,
+#: Japanese, Korean); `ttb-lr` is vertical with columns advancing left to right.
 DIRECTION_LTR = "ltr"
 DIRECTION_RTL = "rtl"
 DIRECTION_TTB = "ttb"
+DIRECTION_TTB_LR = "ttb-lr"
 DIRECTION_BTT = "btt"
 DIRECTION_ALTERNATING = "alternating"
 DIRECTION_FOLLOWS_BASELINE = "follows-baseline"
@@ -937,6 +940,7 @@ DIRECTIONS: tuple[str, ...] = (
     DIRECTION_LTR,
     DIRECTION_RTL,
     DIRECTION_TTB,
+    DIRECTION_TTB_LR,
     DIRECTION_BTT,
     DIRECTION_ALTERNATING,
     DIRECTION_FOLLOWS_BASELINE,
@@ -951,6 +955,10 @@ _RTL_SCRIPTS = frozenset(
      # Variants of the above and Hanifi Rohingya (#6733): nastaliq, the Syriac styles.
      "Aran", "Syre", "Syrj", "Syrn", "Rohg"}
 )
+
+#: Scripts written in vertical lines whose columns advance left to right (ruled 2026-10-04, #5173):
+#: Mongolian (Manchu is written in it) and Phags-pa. They derive `ttb-lr`.
+_COLUMNS_LEFT_TO_RIGHT_SCRIPTS = frozenset({"Mong", "Phag"})
 
 #: Scripts that MAY be written vertically. They resolve `ltr` all the same,
 #: because "may be vertical" is not a direction and a page of modern horizontal
@@ -1006,12 +1014,12 @@ def lines_are_columns(boxes: list[tuple[float, float]]) -> bool | None:
 
 
 def direction_is_known(direction: str | None) -> bool:
-    """Whether a value is one of the six directions."""
+    """Whether a value is one of the listed directions."""
     return direction in DIRECTIONS
 
 
 class BadDirection(ValueError):
-    """Raised when a direction outside the six is recorded."""
+    """Raised when a direction outside the list is recorded."""
 
     def __init__(self, direction: str) -> None:
         self.direction = direction
@@ -1158,6 +1166,15 @@ def resolve_direction(
         # letters' own bidi class still decides the direction below, exactly as before it was
         # named, so this changes the basis a caller sees and not the answer.
         script_from_letters = resolved_script.source == SOURCE_DETECTED
+
+    if script in _COLUMNS_LEFT_TO_RIGHT_SCRIPTS:
+        return LanguageResolution(
+            language=DIRECTION_TTB_LR,
+            status=RESOLVED,
+            source=SOURCE_DERIVED_FROM_SCRIPT,
+            basis=f"worked out from the script ({script}): written top to bottom, the columns from left to right",
+            level=None,
+        )
 
     if lines_are_vertical and (
         script_may_be_vertical(script) or (script is None and text_may_be_vertical(text))

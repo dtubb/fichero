@@ -166,9 +166,9 @@ class TestTheDerivation:
 
 
 class TestTheVocabulary:
-    def test_the_six_directions_a_manuscript_needs(self):
+    def test_the_seven_directions_a_manuscript_needs(self):
         assert set(DIRECTIONS) == {
-            "ltr", "rtl", "ttb", "btt", "alternating", "follows-baseline"
+            "ltr", "rtl", "ttb", "ttb-lr", "btt", "alternating", "follows-baseline"
         }
 
     @pytest.mark.parametrize("direction", DIRECTIONS)

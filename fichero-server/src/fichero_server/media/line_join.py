@@ -16,7 +16,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from fichero_server.media.layout_order import reading_order
+from fichero_server.media.layout_order import line_axis, reading_order
 
 #: The raster the union is drawn on, per unit of the page's fractions on each axis. A union is the same
 #: under any scaling of the axes, so the page's own aspect is not needed.
@@ -53,6 +53,7 @@ def join_order(outlines: list[list[Point]], direction: str | None) -> list[int]:
 
 def _along(direction: str | None) -> tuple[float, float]:
     """The unit vector a line is read along."""
+    direction = line_axis(direction)
     if direction == "rtl":
         return (-1.0, 0.0)
     if direction in ("ttb", "btt"):
@@ -159,7 +160,7 @@ def simple_outline(polygon: list[Point]) -> tuple[list[Point], bool]:
 
 
 def _vertical_text(direction: str | None) -> bool:
-    return direction in ("ttb", "btt")
+    return line_axis(direction) in ("ttb", "btt")
 
 
 def row_groups(outlines: list[list[Point]], direction: str | None) -> list[list[int]]:
