@@ -387,6 +387,9 @@ final class ProviderAPIServiceKeyPersistenceTests: XCTestCase {
         let guardAt = try XCTUnwrap(src.range(of: "guard !EngineConfig.engineProvisioningStrategy().connectsToRemoteHost else {"))
         let readAt = try XCTUnwrap(src.range(of: "ProviderKeyStore.keysForEngineSupply()"))
         XCTAssertLessThan(guardAt.lowerBound, readAt.lowerBound)
+        let afterGuard = src[guardAt.upperBound...]
+        let returnAt = try XCTUnwrap(afterGuard.range(of: "return\n"))
+        XCTAssertLessThan(returnAt.lowerBound, readAt.lowerBound, "the guard must return before any key is read")
     }
 
     /// The engine and the Keychain must receive the IDENTICAL trimmed value —

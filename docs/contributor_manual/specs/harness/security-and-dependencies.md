@@ -22,7 +22,7 @@ transport; update path and signing; dependency vulnerabilities; algorithm agilit
 
 - `secdeps.release.dmg-container-is-signed` [OK] (#4704) — the final DMG is signed with the Developer ID identity
   (`--timestamp`) after the last `hdiutil convert`, verified with `codesign --verify --strict`, and the manifest is
-  written only after that. An empty `FICHERO_DEV_IDENTITY` stops the script with a message naming the variable. Test:
+  written only after that. A set-but-empty `FICHERO_DEV_IDENTITY` stops the script with a message naming the variable. Test:
   `fichero-server/tests/unit/scripts/test_dmg_container_signed_4704.py`.
 - `secdeps.release.dmg-passes-spctl-in-preflight` [GAP] (#4704) — the release preflight runs
   `spctl -a -t open --context context:primary-signature` on the built DMG so the signature stays true.
@@ -35,8 +35,8 @@ transport; update path and signing; dependency vulnerabilities; algorithm agilit
 
 ### Keys and egress
 
-- `secdeps.keys.remote-engine-pushes-no-key` [OK] (#4820) — `ai/provider-keys.md` `keys.remote-engine-not-app-business`.
-  Test: `ProviderAPIServiceKeyPersistenceTests` (the guard precedes every key read).
+- #4820 (the remote-engine key guard) is owned and pinned by `keys.remote-engine-not-app-business` in `ai/ai-settings.md`;
+  this milestone holds no line of its own.
 - `secdeps.keys.status-reads-app-supplied-keys` [GAP] (#5369) — `has_api_key` counts the in-memory keys; Add Provider
   never writes the engine keychain.
 - `secdeps.keys.deleted-key-reads-missing-at-once` [PARTIAL] (#5882) — the lookup cache is 30 s today, not 0; a deleted or
@@ -49,7 +49,6 @@ transport; update path and signing; dependency vulnerabilities; algorithm agilit
 
 - `secdeps.share.second-device-registers-by-sync` [GAP] (#5898); `secdeps.share.multiuser-address-and-account` [GAP]
   (#6568); `secdeps.share.revoke-cascade-question` [GAP] (#5351).
-- `secdeps.share.ts-net-address-prepares` [OK] (#5311) — `remote_access_tls` accepts a `.ts.net` host.
 - `secdeps.transport.uds-default` [GAP] (#4037); `secdeps.transport.cli-pinned-https` [GAP] (#4083);
   `secdeps.transport.engine-openssl-floor` [GAP] (#7213, owned by `crypto.tls.engine-openssl-floor`).
 - `secdeps.access.remote-library-survives-restart` [GAP] (#6754); `secdeps.access.engine-wide-stores` [GAP] (#5181);
