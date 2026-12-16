@@ -19,7 +19,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, codemap, jail, journal, land_tool, models
+from fichero_builder import check_tool, client, codemap, jail, journal, land_tool, landed, models
 
 SCRIPTS = client.scripts_dir()  # the checkout's scripts; do_review takes [harness].scripts_dir from the pinned rules
 
@@ -611,6 +611,11 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     since = check_since(a, repo, branch, head)
     if not since:
         raise RuntimeError(f"{branch!r} is not a branch in {repo}")
+    if gone := landed.unresolved_issues(repo, since, head, getattr(a, "gh", "gh")):  # #7817: before any rung or train, not after the push
+        msg = f"the commits cite {', '.join('#' + str(n) for n in gone)}, which resolve to no issue: cite the issue the step is for"
+        journal.append("check", repo=str(repo), since=since, head=head, ok=False, failed="issues", detail=msg)
+        return {"ok": False, "failed": "issues", "rungs": [{"name": "issues", "argv": [], "exit_code": 1, "ok": False, "timed_out": False, "seconds": 0,
+                                                            "stdout_tail": "", "stderr_tail": msg}]}
     maintainer = bool(getattr(a, "maintainer", False))  # the manager approved a pinned-file change (dev-workflows.run.loop-needs-maintainer)
     approve = getattr(a, "approve_weakened", False)  # the manager approved weakened tests (an alert's approve); a tuple: only those files
     approve = approve if isinstance(approve, tuple) else bool(approve)

@@ -211,6 +211,23 @@ def cited_issues(repo, base: str, sha: str) -> list[dict]:
     return out
 
 
+GONE = re.compile(r"could not resolve|not found|no issue|404", re.I)  # what gh says of a number that is no issue (a PR, a typo, a deleted one)
+
+
+def unresolved_issues(repo, base: str, sha: str, gh: str = "gh") -> list[int]:
+    """#7817: the issue numbers cited by base..sha that gh says do not exist, sorted. A gh failure that is not a missing number (the network,
+    a rate limit) is not a verdict: that number is left out, and the landing's own comment step says it."""
+    gone = []
+    for n in sorted({c["number"] for c in cited_issues(repo, base, sha)}):
+        try:
+            r = subprocess.run([gh, "issue", "view", str(n), "--json", "number"], capture_output=True, text=True, timeout=60)
+        except (subprocess.TimeoutExpired, OSError):
+            continue
+        if r.returncode and GONE.search(r.stderr):
+            gone.append(n)
+    return gone
+
+
 def _gh(gh: str, *args) -> str:
     try:
         r = subprocess.run([gh, *args], capture_output=True, text=True, timeout=120)
@@ -246,7 +263,13 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
             labels.append(name)
         _gh(gh, "issue", "edit", str(n), "--add-label", name)
     for n, cs in by_issue.items():
-        said = _gh(gh, "issue", "view", str(n), "--json", "comments", "--jq", ".comments[].body")
+        try:
+            said = _gh(gh, "issue", "view", str(n), "--json", "comments", "--jq", ".comments[].body")
+        except Red as e:
+            if not GONE.search(str(e)):
+                raise
+            done.append(f"WARNING #{n} does not resolve to an issue: not commented, the landing stands")  # #7817: pushed is landed, never refused
+            continue
         if not (cs := [c for c in cs if c["commit"]["sha"][:7] not in said]):
             done.append(f"#{n} already names these commits: not commented again")
             continue
