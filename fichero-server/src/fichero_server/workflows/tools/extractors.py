@@ -3167,6 +3167,11 @@ def _write_kg_rows(
         t_start = _checked_claim_date(item.get("time_start"), "time_start", meta)
         t_end = _checked_claim_date(item.get("time_end"), "time_end", meta)
         t_precision = (item.get("time_precision") or "").strip() or None
+        # The parser tier's other adverbials and a reported clause's speaker ride on the claim (#7823).
+        if item.get("qualifiers"):
+            meta["qualifiers"] = dict(item["qualifiers"])
+        if item.get("attributed_to") is not None:
+            meta["attributed_to"] = str(item["attributed_to"])
         # Toulmin (#907) — populated by the LLM only for analytic
         # claim_types; fact claims emit empty strings which we drop.
         grounds_val = (item.get("grounds") or "").strip() or None
