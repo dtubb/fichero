@@ -12,7 +12,7 @@ struct WordsModeView: View {
 
     @State private var vocabulary: Components.Schemas.VocabularyResponse?
     @State private var errorText: String?
-    @State private var concordanceTerm: WordsRow?
+    @State private var concordanceTerm: WordsTableView.Row?
 
     var body: some View {
         Group {
@@ -23,8 +23,8 @@ struct WordsModeView: View {
                 if vocabulary.linesRead == 0 {
                     ContentUnavailableView("No lines are read in this folder yet", systemImage: "text.word.spacing")
                 } else {
-                    WordsTable(heading: Self.heading(vocabulary), rows: vocabulary.terms.map(WordsRow.init),
-                               onCount: { concordanceTerm = $0 })
+                    WordsTableView(heading: Self.heading(vocabulary), rows: vocabulary.terms.map(WordsTableView.Row.init),
+                                   onCount: { concordanceTerm = $0 })
                 }
             } else {
                 ProgressView("Counting the words of this folder…")
@@ -65,135 +65,8 @@ struct WordsModeView: View {
     }
 }
 
-/// One vocabulary row with sortable keys (an undated term sorts first ascending).
-struct WordsRow: Identifiable, Hashable {
-    let term: String
-    let count: Int
-    let ratePerThousand: Double
-    let documents: Int
-    let firstJdn: Int?
-    let lastJdn: Int?
-    let unevenness: Double?
-    var id: String { term }
-    var firstSort: Int { firstJdn ?? Int.min }
-    var lastSort: Int { lastJdn ?? Int.min }
-    var unevennessSort: Double { unevenness ?? -1 }
-}
-
-extension WordsRow {
-    init(_ term: Components.Schemas.VocabularyTerm) {
-        self.term = term.term
-        self.count = term.count
-        self.ratePerThousand = term.ratePerThousand
-        self.documents = term.documents
-        self.firstJdn = term.firstJdn
-        self.lastJdn = term.lastJdn
-        self.unevenness = term.unevenness
-    }
-}
-
-/// The vocabulary table under its heading; a row's count calls `onCount`.
-struct WordsTable: View {
-    let heading: String
-    let rows: [WordsRow]
-    let onCount: (WordsRow) -> Void
-
-    @State private var sortOrder = [KeyPathComparator(\WordsRow.count, order: .reverse)]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(heading)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-            Table(rows.sorted(using: sortOrder), sortOrder: $sortOrder) {
-                TableColumn("Term", value: \.term)
-                TableColumn("Count", value: \.count) { row in
-                    Button("\(row.count)") { onCount(row) }
-                        .buttonStyle(.borderless)
-                        .help("Show the \(row.count) lines this count counts")
-                }
-                TableColumn("Per 1,000 words", value: \.ratePerThousand) { row in
-                    Text(row.ratePerThousand, format: .number.precision(.fractionLength(1)))
-                }
-                TableColumn("Documents", value: \.documents) { row in Text("\(row.documents)") }
-                TableColumn("First", value: \.firstSort) { row in Text(WordsModeView.year(row.firstJdn)) }
-                TableColumn("Last", value: \.lastSort) { row in Text(WordsModeView.year(row.lastJdn)) }
-                TableColumn("Unevenness", value: \.unevennessSort) { row in
-                    Text(row.unevenness.map { $0.formatted(.number.precision(.fractionLength(2))) } ?? "–")
-                }
-            }
-        }
-    }
-}
-
-/// Every occurrence of a term in its line, the term centred (`terms.concordance.every-occurrence-in-its-line`).
-/// A row opens its document.
-struct ConcordanceSheet: View {
-    let term: String
-    let folderId: String
-    let researchService: ResearchService
-    let onOpenDocument: (String) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var concordance: Components.Schemas.ConcordanceResponse?
-    @State private var errorText: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(term).font(.headline)
-                if let concordance { Text("\(concordance.count) lines").foregroundStyle(.secondary) }
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-            }
-            if let errorText {
-                ContentUnavailableView("The engine refused", systemImage: "exclamationmark.triangle",
-                                       description: Text(errorText))
-            } else if let concordance {
-                List(concordance.rows, id: \.self) { row in
-                    Button { onOpenDocument(row.documentId) } label: {
-                        HStack(spacing: 6) {
-                            Text(row.left.joined(separator: " "))
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                                .lineLimit(1).truncationMode(.head)
-                            Text(row.term).bold()
-                            Text(row.right.joined(separator: " "))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .lineLimit(1)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .padding()
-        .frame(minWidth: 560, minHeight: 360)
-        .task {
-            do {
-                concordance = try await researchService.loadConcordance(term: term, folderId: folderId)
-            } catch {
-                errorText = error.localizedDescription
-            }
-        }
-    }
-}
-
-#Preview("Words table — letters 1893") {
-    WordsTable(
-        heading: "Counted: the transcription reading · 412 lines read · 3,870 words",
-        rows: [
-            WordsRow(term: "rain", count: 14, ratePerThousand: 3.6, documents: 5, firstJdn: 2_412_465,
-                     lastJdn: 2_412_810, unevenness: 0.42),
-            WordsRow(term: "archive", count: 9, ratePerThousand: 2.3, documents: 3, firstJdn: 2_412_500,
-                     lastJdn: 2_412_700, unevenness: 0.81),
-            WordsRow(term: "noon", count: 4, ratePerThousand: 1.0, documents: 4, firstJdn: nil, lastJdn: nil,
-                     unevenness: nil)
-        ],
-        onCount: { _ in }
-    )
-    .frame(width: 760, height: 320)
+#Preview("Words mode — no engine") {
+    WordsModeView(folderId: "folder-1", researchService: LibraryPreviewFixtures.library.researchService,
+                  onOpenDocument: { _ in })
+        .frame(width: 760, height: 320)
 }
