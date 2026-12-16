@@ -19,4 +19,9 @@ final class ChatSurfaceTabTests: XCTestCase {
             XCTAssertFalse(tab.help.isEmpty)
         }
     }
+
+    func testNoViewNamesPlanCompareKnowledgeOrSources() {
+        XCTAssertEqual(ChatSurfaceTab.allCases.map(\.rawValue), ["conversation", "scope"])
+        XCTAssertEqual(ChatSurfaceTab.allCases.map(\.title), ["Conversation", "Scope"])
+    }
 }
