@@ -34,7 +34,7 @@ The geometry contract is `fichero_server/media/ocr_geometry.py`.
 
 | Producer | Word boxes? | Where |
 |---|---|---|
-| PDF text layer, at ingest | **Yes** | `from_pymupdf_page` reads `page.get_text("words")` — every word and its rectangle, free, no model |
+| PDF text layer, at ingest | **Yes** | `from_pdf_text_layer` reads `PdfPages.words` — every word and its rectangle, free, no model |
 | Apple Vision transcription | **Yes** | `_vision_word_boxes` walks `\S+` runs and asks the recognised-text candidate for each range's box, with char spans, y-flipped to top-left |
 | LLM vision transcription | **No, in every shipped configuration** | see below |
 | Google Vision / Textract / Azure / Tesseract / Paddle / EasyOCR / docTR | Parsers exist and are tested; no live caller | `ocr_geometry.py` |

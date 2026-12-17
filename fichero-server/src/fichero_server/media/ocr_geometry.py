@@ -405,12 +405,9 @@ def pdf_rect_to_display(
     annotations are the one that matters) undoes it on the way out.
 
     This is why the signature takes numbers rather than a page object: it
-    holds for any PDF library. PyMuPDF is today's worked example —
-    ``page.rect`` and ``get_pixmap`` are the rotated view while
-    ``get_text("words")`` is unrotated — and the pypdfium2/pypdf stack the
-    engine is migrating to splits the same way (pdfium renders honouring
-    ``/Rotate``; pypdf hands back the authored boxes). The migration replaces
-    the CALLERS of this function, never the function.
+    holds for any PDF library. pypdfium2 splits this way (``PdfPages.size``
+    and ``render`` are the rotated view, ``PdfPages.words`` is unrotated), and
+    so did PyMuPDF before it (#4609).
 
     ``display_width``/``display_height`` are the RENDERED page's dimensions.
     ``rotation`` is ``/Rotate``: 0/90/180/270. Anything else is a malformed
@@ -433,20 +430,20 @@ def pdf_rect_to_display(
     )
 
 
-def from_pymupdf_page(
-    page: Any,
+def from_pdf_text_layer(
+    pdf: Any,
+    index: int,
     *,
-    page_index: int | None = None,
     model: str | None = None,
     source: str | None = "pdf_text_layer",
 ) -> OCRGeometryResult:
     """Read a PDF page's existing text layer as geometry — no model involved.
 
     A PDF with a text layer already carries the answer: every word and its
-    rectangle, in page space, produced when the file was made. ``get_text()``
-    with no argument flattens that to a string and the rectangles are dropped
-    at the moment of extraction (#4418). ``get_text("words")`` returns the
-    identical text WITH its geometry, at no extra cost.
+    rectangle, in page space, produced when the file was made. A plain text
+    read flattens that to a string and the rectangles are dropped at the
+    moment of extraction (#4418). ``PdfPages.words`` (pypdfium2, #4609) gives
+    the words WITH their geometry.
 
     So for born-digital PDFs — and every scan someone has already OCR'd
     elsewhere — regions need no model, no workflow and no new pipeline.
@@ -469,27 +466,22 @@ def from_pymupdf_page(
     scan: geometry is unavailable, which is not the same as recognising
     nothing.
     """
-    rect = getattr(page, "rect", None)
-    page_width = float(getattr(rect, "width", 0.0) or 0.0)
-    page_height = float(getattr(rect, "height", 0.0) or 0.0)
+    page_width, page_height = (float(side) for side in pdf.size(index))
     if page_width <= 0 or page_height <= 0:
         raise ValueError(
-            "from_pymupdf_page: page has no usable dimensions "
+            "from_pdf_text_layer: page has no usable dimensions "
             f"({page_width}x{page_height}) — cannot normalise geometry"
         )
 
-    rotation = int(getattr(page, "rotation", 0) or 0)
+    rotation = pdf.rotation(index)
 
-    words = list(page.get_text("words") or [])
+    words = pdf.words(index)
 
     boxes: list[OCRGeometryBox] = []
     parts: list[str] = []
     cursor = 0
     for word in words:
-        # PyMuPDF word tuples: (x0, y0, x1, y1, text, block, line, word_no).
-        # Already top-left origin, already page space.
-        if len(word) < 5:
-            continue
+        # Word tuples: (x0, y0, x1, y1, text). Top-left origin, unrotated page space.
         x0, y0, x1, y1 = pdf_rect_to_display(
             rotation,
             page_width,
@@ -533,7 +525,7 @@ def from_pymupdf_page(
                 confidence=None,
                 char_start=char_start,
                 char_end=cursor,
-                page_index=page_index,
+                page_index=index,
                 provider="pymupdf",
                 model=model,
                 source=source,
