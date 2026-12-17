@@ -431,7 +431,7 @@ document says it (provider, model, the reviewer).
   project's list, a normalised date, a number and a unit) is the reading, held beside the span with the rule,
   model or person that made it. A statement with a reading and no span is not grounded and is not written. *Use:*
   a historian reads "widow of" as a relation and opens the three words on the page that say it. *RDF:* the rows
-  "The words a statement rests on" and "Statement (what is said)". *Test:* test_statement_evidence_and_reading.py.
+  "The words a statement rests on" and "Statement (what is said)". *Built:* (#7937) `EvidenceSpan` and `Amount` on the statement record (`evidence_spans`, `amount`), and the write path refuses a new statement that has a reading and no span (`knowledge/statement_shape.py`); a stored statement without spans reads as "no span recorded". Spans export as `oa:Annotation` with position and quote selectors. *Not built:* the extractors do not fill spans yet. *Test:* test_statement_evidence_and_reading.py.
 - `etp.statement.the-shape-is-language-neutral` — **[GAP]** (#7819; R43) what a statement stores as structure
   has no language: the kind of event, each role, a relation, a genre, a unit, the modality, the polarity and
   the calendar are ids, each with a label per language (the project's lists hold the labels; a missing label
@@ -471,14 +471,14 @@ document says it (provider, model, the reviewer).
   event whatever its kind (a review of 2026-12-15 found a seizure and a cession filed as handovers, and a
   signature as a certification). *Use:* "sales with their seller, buyer, thing, price and notary" is one
   question, not five joins on guesswork. *RDF:* the rows "Role in an event" and "An event and the statement that
-  states it". *Test:* test_event_roles_shape.py.
+  states it". *Built:* (#7937) `event_id`, `role`, `role_as_written`, `listed_as_property`, the seed role list, and the filter that keeps a person listed among goods out of a chain or a sum (`goods_only`). *Not built:* the extractors do not write events, and the chain computation does not call the filter yet. *Test:* test_event_roles_shape.py.
 - `etp.statement.who-says-so-is-a-named-field` — **[GAP]** (#7819) a statement that a voice inside the document
   makes (a witness, a party, "it is said", "according to", a thing heard from another) carries that voice in
   `speaker_name`, `speaker_entity_id` and an `attribution_chain` step with the role reporter, each with its
   span; hearsay adds a step per voice, in order. A statement the document makes in its own voice has the
   document as its only asserter. These are the fields that exist; none is added. `epistemic_status` is never
   used to mean "someone else said this". *Use:* what the witnesses said the confraternity owned is searched and
-  read as what the witnesses said. *RDF:* the row "A voice inside the document". *Test:*
+  read as what the witnesses said. *RDF:* the row "A voice inside the document". *Built:* (#7937) offsets on an attribution step (`source_char_start`, `source_char_end`); `fichero:saidBy` in the export. No field was added for the voice. *Not built:* the extractors do not fill the chain yet. *Test:*
   test_reported_speech_fills_attribution.py.
 - `etp.statement.modality-is-its-own-value` — **[GAP]** (#7819) a statement carries one of: **stated** (the
   source says it happened or is so), **reported** (a named or unnamed voice says it), **hearsay** (a voice says
@@ -486,13 +486,13 @@ document says it (provider, model, the reviewer).
   yet carried out), **obliged** (a debt, a promise, a duty). A chain of holders, a count of events and a
   life's dates read only stated statements unless a person asks for more; a bequest is intended until a source
   states the thing passed. *Use:* a will that leaves a candlestick adds no link to its chain. *RDF:*
-  `fichero:modality`. *Test:* test_modality_values.py.
+  `fichero:modality`. *Built:* (#7937) `modality` with the six values, `stated` by default, and `fichero:modality`. *Not built:* the chain, the count and the life's dates do not read it yet. *Test:* test_modality_values.py.
 - `etp.statement.a-denial-is-kept-and-is-not-a-rejection` — **[GAP]** (#7819) what a source says did not happen
   or was not so ("could not sign", "died without children", "never paid", "left no will") is a statement with
   polarity denied, its negating words inside its span, and it is said, searched and exported like any other.
   `rejected` and withdrawn remain acts of a person or of the review about a statement and are never set
   because the source's sentence is negative. A proposer that drops the negating word fails the grounding gate.
-  *Use:* everyone a register says could not sign. *RDF:* `fichero:polarity`. *Test:*
+  *Use:* everyone a register says could not sign. *RDF:* `fichero:polarity`. *Built:* (#7937) `polarity` (affirmed or denied) and `fichero:polarity`; a denied statement with no span for its negating words is refused. *Not built:* the extractors do not set it yet. *Test:*
   test_denial_is_not_rejection.py.
 - `etp.statement.a-date-keeps-its-words-precision-and-calendar` — **[GAP]** (#7819; #4936 and #3314 own dates in
   any calendar on a segment) a dated statement keeps the date as the source writes it (its span), the
