@@ -376,8 +376,12 @@ imported and its tests were not run.
   rebuilt before anything checkpoints (#5644). Unique indexes are skipped today. Retire this line when
   `scripts/repro_duckdb_wal_index.py` prints "clean" on the bundled DuckDB. Step 1.4, #8046.
 - `data.recovery.crash-loop-is-seen` [PARTIAL] — an engine that dies again and again is stopped and its reason
-  shown (`EmbeddedBackendService.swift:146-158`, `EngineLifecycleController.swift:115-185`). The two reviews read
-  the app's restart budget differently and did not settle it. Step 1.3, #8043; the gate that sees it is #8044.
+  shown: a crash every 74 s trips the guard, one crash an hour does not, and a clean restart resets the count. The
+  window and the limit are named constants; their values are an open question below. Today
+  `EmbeddedBackendService.swift:146-158` stops only above 5 crashes in 60 s (`crashLoopMaxRestarts`,
+  `crashLoopWindow`), and on 2026-12-17 an engine that died every 74 s was restarted without end
+  (`EngineLifecycleController.swift:115-185`). This contradicts `engine.auto-respawn-bounded-backoff` [OK], named
+  in the table of lines elsewhere. Step 1.3, #8043; the gate that sees it is #8044.
 
 ### Backup
 
@@ -612,6 +616,7 @@ Each row is a note. The original line stays where it is, with its tag, until its
 | `source.store.saved-is-found-after-a-crash` [OK] | `source/source-model.md:1568` | Must agree; same test. Too wide in the same way: true for plain indexes, not for unique ones |
 | `source.store.one-managed-database` [PARTIAL] | `source/source-model.md:1569` | Same rule; `data.store.one-managed-database` lists the remaining exceptions |
 | `source.store.close-waits-then-closes-everything` [OK] | `source/source-model.md:1610` | Same line under a `data.` id |
+| `engine.auto-respawn-bounded-backoff` [OK] | `harness/engine-startup-lifecycle.md:77` | Its [OK] is too wide: it says the engine "is restarted up to 5 times" and the alert shows "when the attempts are spent"; on 2026-12-17 an engine that died every 74 s was restarted without end. `data.recovery.crash-loop-is-seen` states the property #8043 asks for |
 | `engine.launch.health-answers-before-the-rest` [OK] | `harness/engine-startup-lifecycle.md:88` | Must agree: health answers before the shared database is open, so it can name a failed open (`data.recovery.failure-is-not-swallowed`) |
 | `engine.health.answers-fast-under-load` [OK] | `harness/engine-startup-lifecycle.md:92` | Must agree: health never waits on a database, also when the app database cannot open |
 | `engine.app-database-made-once-at-start` [OK] | `harness/engine-startup-lifecycle.md:89` | Same; `data.recovery.failure-is-not-swallowed` belongs beside it: made once, and a failure to make it is said |
@@ -821,7 +826,8 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
   restore does; that restore fails on an unreadable file; whether DuckDB uses `F_FULLFSYNC` on macOS; whether a
   caller revokes a deleted user's `clients` rows; whether roles are keyed by path in practice. DuckDB 2.0.1 was
   tested with the repro scripts only. DuckDB's documented guidance is cited from memory. The app's restart budget
-  for an engine that dies after it was ready was read two ways and not settled.
+  for an engine that dies after it was ready was read two ways by the reviews; the spec's reviewer read it at
+  integration as more than 5 crashes in 60 s.
 - LanceDB: the reproductions use raw lancedb with the code's call sequence, not `fichero_server`. Which call failed
   in the two-writer test; how often a write straddles a swap in a real model change; the `create_table` race
   between the swap's two renames; the stale embedded-ids cache; whether an interrupted page embed is queued again at
@@ -847,6 +853,8 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
 - Is a format number that makes an old app refuse a project acceptable, given two Macs on different versions?
 - What does the person see when a WAL was set aside: an alert at launch, or a note in Activity?
 - May the quit wait grow from 2 s to 5 s?
+- What are the crash-loop guard's window and limit (`data.recovery.crash-loop-is-seen`)? They must stop an engine
+  that dies every 74 s and leave alone one that dies once an hour.
 - Is a package in a cloud-synced folder (iCloud Drive, Dropbox) supported for more than one Mac? Lance commits by
   rename and compaction deletes files; two Macs on one package would write the same table, with no lock between
   them.
