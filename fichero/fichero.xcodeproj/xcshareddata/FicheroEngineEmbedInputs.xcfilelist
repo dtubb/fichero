@@ -162,6 +162,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/research/tools.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/core.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/explain.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/terms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/sync_folders.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/actions.py
@@ -756,6 +757,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/retrieval/graph_rag.py
 $(SRCROOT)/../fichero-server/src/fichero_server/retrieval/query_compiler.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/query_parser.py
+$(SRCROOT)/../fichero-server/src/fichero_server/search/terms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/accounts.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/authz.py

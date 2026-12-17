@@ -45,7 +45,7 @@ final class ViewDisplayModeTests: XCTestCase {
         // superseding the combined "Data" mode of 29090f32f).
         XCTAssertEqual(
             ViewDisplayMode.selectableCases,
-            [.icon, .list, .table, .columns, .grid, .cards, .timeline, .calendar, .geoMap, .canvas, .space]
+            [.icon, .list, .table, .columns, .grid, .cards, .timeline, .calendar, .geoMap, .words, .canvas, .space]
         )
         XCTAssertFalse(ViewDisplayMode.selectableCases.contains(.workspace))
     }
@@ -55,7 +55,7 @@ final class ViewDisplayModeTests: XCTestCase {
         XCTAssertEqual(
             ViewDisplayMode.allCases,
             [.icon, .list, .table, .canvas, .space, .columns,
-             .grid, .cards, .timeline, .calendar, .geoMap, .workspace]
+             .grid, .cards, .timeline, .calendar, .geoMap, .words, .workspace]
         )
     }
 
@@ -66,5 +66,15 @@ final class ViewDisplayModeTests: XCTestCase {
         // reverts to its honest name — two "Columns" would mislead.
         XCTAssertEqual(ViewDisplayMode.table.label, "Table")
         XCTAssertEqual(ViewDisplayMode.columns.label, "Columns")
+    }
+
+    /// A sidebar change lays the library out by the mode's own layout, except that Space lays out as Canvas.
+    func testSidebarChangeLayoutFollowsTheModeSpaceAsCanvas() {
+        for mode in ViewDisplayMode.allCases where mode != .space {
+            XCTAssertEqual(ContentView.libraryLayout(for: mode), mode.libraryLayout, "\(mode)")
+        }
+        XCTAssertEqual(ContentView.libraryLayout(for: .space), .canvas)
+        XCTAssertEqual(ContentView.libraryLayout(for: .words), .words)
+        XCTAssertEqual(ContentView.libraryLayout(for: .workspace), .canvas)
     }
 }

@@ -244,21 +244,33 @@ that rests on a model's readings says so in the footnote itself and cannot be ex
 
 ### A. The sources' own terms
 
-- `terms.vocabulary.table-of-any-set` — **[GAP]** (#5032 → #7017) for any set, a Library view mode lists its terms
+- `terms.vocabulary.table-of-any-set` — **[PARTIAL]** (#5032 → #7017) for any set, a Library view mode lists its terms
   as a table: count, rate per thousand words read, number of writers and of record types that use it, first and
   last attestation, and how unevenly it falls in time. Rows sort and filter on those columns only; no column and no
   title ranks a term as important. A row opens the term's sheet. Counts say which reading was counted
-  (`explore.corpus.which-reading`). *Test (to write):* test_vocabulary_table.py (counts equal a hand count on a keyed
-  fixture; the payload has no field of free prose).
-- `terms.concordance.every-occurrence-in-its-line` — **[GAP]** (#5032 → #7017) every occurrence of a term or a name
+  (`explore.corpus.which-reading`). Built: the engine route `GET /api/terms/vocabulary` (set = a folder, `kind` and
+  `level` of the reading counted, sort, `min_count`, `limit`), whose rows carry count, rate, number of documents,
+  first and last attestation (document date), unevenness (Gini over the dated documents) and the query of the
+  term's lines. Not built: the writer and record-type columns (they wait for the writer field,
+  `kg/people-and-lives.md` Step 4.2; the payload names them in `waits_for`) and the opening of a row to the term's
+  sheet (Step 1.3); the Library's Words view mode is built (below). *Test:* `search/test_vocabulary_table.py`
+  (counts equal a hand count of planted pages through the route; no field of free prose).
+- `terms.concordance.every-occurrence-in-its-line` — **[PARTIAL]** (#5032 → #7017) every occurrence of a term or a name
   is listed in its line with the term centred, sortable by left context, right context, date and writer; each row
   shows the crop of the written line on demand and opens the page with the stretch lit. Builds
-  `explore.corpus.keyword-in-context`. *Test (to write):* test_concordance_rows.py.
-- `counts.open.every-count-opens-to-its-lines` — **[GAP]** (#5032 → #7017) every number on every view of this spec
+  `explore.corpus.keyword-in-context`. Built: the engine route `GET /api/terms/concordance` (term, set, reading,
+  `window`, `sort` of left, right, date or order, `limit`/`offset`); a row names its segment, document and the words
+  each side. A sort by writer is refused until the writer field exists. In the app, a vocabulary count opens the
+  concordance sheet; a row opens its document. Not built: the crop on demand and the page opened with the stretch
+  lit (the app, Step 1.3). *Test:* `search/test_concordance_rows.py`.
+- `counts.open.every-count-opens-to-its-lines` — **[PARTIAL]** (#5032 → #7017) every number on every view of this spec
   opens to the list of occurrences it counts, and each of those to its page, in one step each
   (`explore.source.aggregate-opens-to-a-list`). A guard walks every view payload: each count carries the ids of what
-  it counts or a query that returns them, and no field holds text a model composed. *Test (to write):*
-  test_term_payloads_open_and_hold_no_model_prose.py.
+  it counts or a query that returns them, and no field holds text a model composed. Built for the two routes of
+  this step: a vocabulary row's `lines` is the concordance query that returns its count, and the guard walks both
+  payloads. The other views of this spec join the guard as they are built. *Test:*
+  `search/test_term_payloads_open_and_hold_no_model_prose.py`.
+
 - `terms.forms.variants-are-proposals` — **[GAP]** (#5032 → #7018) spellings, abbreviations and translations of a
   term are grouped by a labelled method into proposals; a group becomes one term only when a person accepts it, and
   an accepted grouping can be cut, which separates its counts. The Forms part shows each form as a crop of the
@@ -300,6 +312,15 @@ that rests on a model's readings says so in the footnote itself and cannot be ex
   time. Slots come from text alignment of acts of one kind (`xcorpus.link.shared-structure`) or from a column the
   person names; vectors may rank which acts to align and decide nothing else. *Test (to write):*
   test_slot_alternatives.py.
+
+#### What the person sees (the Words view)
+
+The Library's view modes gain "Words". It opens on the open folder and shows the table with its columns and the
+reading counted at its head. The empty state reads "No lines are read in this folder yet" when the set has no read
+line; a loading state shows while the route answers; an error shows the engine's text when it refuses. Acceptance:
+opening Words on a folder of read pages lists its terms, and a row's count equals the number of lines its
+concordance shows. Built: `WordsModeView` (Library view mode `.words`); a row's count opens the concordance
+sheet, whose rows show the term centred and open their document.
 
 ### B. Counts as ranges
 

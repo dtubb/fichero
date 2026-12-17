@@ -2731,6 +2731,7 @@ from fichero_server.api.routes import workers as workers_routes  # noqa: E402
 from fichero_server.api.routes import find_documents as find_documents_routes  # noqa: E402
 from fichero_server.api.routes import evaluation as evaluation_routes  # noqa: E402
 from fichero_server.api.routes import reading_at_scale as reading_at_scale_routes  # noqa: E402
+from fichero_server.api.routes.search import terms as terms_routes  # noqa: E402
 from fichero_server.api.routes import sync_folders as sync_folder_routes  # noqa: E402
 from fichero_server.api.routes import (  # noqa: E402
     ingest,
@@ -2942,6 +2943,8 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # /api/evaluation — trained against out-of-the-box readers on held-out checked pages (#5441).
     (evaluation_routes.router, "/api", ["evaluation"]),
     (reading_at_scale_routes.router, "/api", ["reading-at-scale"]),
+    # /api/terms — the sources' own words: a set's vocabulary and a term's concordance (#7017).
+    (terms_routes.router, "/api", ["terms"]),
     # /api/sync-folders — a project tied to a folder on the engine's disk, kept current (#4952).
     (sync_folder_routes.router, "/api", ["sync-folders"]),
     # Source-model slice 10 (#4931): the ONE typed link. Segments are on it now;

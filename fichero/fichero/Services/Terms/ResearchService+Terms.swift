@@ -1,0 +1,49 @@
+import FicheroAPIClient
+import Foundation
+import OpenAPIRuntime
+
+extension ResearchService {
+    // MARK: - The sources' own words (#7017)
+
+    /// Every term of the set under `folderId` (the whole project when empty), with its count and its lines query.
+    func loadVocabulary(
+        folderId: String = "",
+        kind: String = "transcription",
+        limit: Int? = nil
+    ) async throws -> Components.Schemas.VocabularyResponse {
+        let response = try await client.api.termsVocabulary(
+            .init(query: .init(folderId: folderId, kind: kind, limit: limit))
+        )
+        switch response {
+        case .ok(let okResponse): return try okResponse.body.json
+        case .unprocessableContent: throw ServiceError.unexpectedResponse
+        case .undocumented(let statusCode, let payload): throw await Self.refusal(statusCode, payload)
+        }
+    }
+
+    /// Every occurrence of `term` in its line. `count` is the total; `limit` and `offset` page the rows.
+    func loadConcordance(
+        term: String,
+        folderId: String = "",
+        window: Int = 6,
+        limit: Int? = nil,
+        offset: Int = 0
+    ) async throws -> Components.Schemas.ConcordanceResponse {
+        let response = try await client.api.termsConcordance(
+            .init(query: .init(term: term, folderId: folderId, window: window, limit: limit, offset: offset))
+        )
+        switch response {
+        case .ok(let okResponse): return try okResponse.body.json
+        case .unprocessableContent: throw ServiceError.unexpectedResponse
+        case .undocumented(let statusCode, let payload): throw await Self.refusal(statusCode, payload)
+        }
+    }
+
+    /// The engine's own words for a refusal (a folder that is not a document is a 404 with its `detail`).
+    private static func refusal(_ statusCode: Int, _ payload: UndocumentedPayload) async -> APIError {
+        let message = await EngineErrorDetail.message(from: payload)
+            ?? String(localized: "The engine refused with HTTP \(statusCode).",
+                      comment: "A Words view request the engine refused without its own words; the HTTP status code")
+        return APIError.httpError(statusCode: statusCode, message: message)
+    }
+}

@@ -298,18 +298,7 @@ extension ContentView {
     /// Handles `.onChange(of: sidebarMode)`.
     /// Re-normalizes view/preview/layout modes for the new sidebar context.
     static func libraryLayout(for mode: ViewDisplayMode) -> LibraryLayout {
-        switch mode {
-        case .icon: return .icons
-        case .list: return .list
-        case .table: return .table
-        case .columns: return .columns
-        case .grid: return .grid
-        case .cards: return .cards
-        case .timeline: return .timeline
-        case .calendar: return .calendar
-        case .geoMap: return .geoMap
-        case .canvas, .space, .workspace: return .canvas
-        }
+        mode == .space ? .canvas : mode.libraryLayout
     }
 
     func handleSidebarModeChange() {
