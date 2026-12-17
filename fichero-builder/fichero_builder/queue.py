@@ -3804,6 +3804,17 @@ ABANDONED: set = set()  # tids the loop timed out while their thread still ran: 
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
 
+def _same_red_again(st: dict, back: dict) -> list[str]:
+    """#8091: the checks and test cases a train named red for this step, when an earlier train named any of them too (else []): a step that
+    turns trains red twice on the same failing check or test is parked, not sent into a third. The names are kept on the step."""
+    text = back.get("findings") or back.get("why") or ""
+    from . import ci
+    names = sorted(set(re.findall(r"\bcheck_[a-z0-9_]+\b", text)) | set(ci.failing(text)))
+    again = sorted(set(names) & set(st.get("train_red_names") or ()))
+    st["train_red_names"] = sorted({*(st.get("train_red_names") or ()), *names})
+    return again
+
+
 def _keep_finding(st: dict, back: dict) -> None:
     """local.train.sent-back-keeps-its-finding: what a train said about a step it sent back stays on the step, with the guards it names,
     until the step's head changes or the manager retries it."""
@@ -4425,6 +4436,7 @@ def apply_train(res: train.Result, spec: list) -> None:
     A step whose head moved while the train ran (a newer `builder done`) is left alone."""
     heads = {x["key"]: x["head"] for x in spec}
     alerts: list[tuple] = []
+    parks: list[tuple] = []
     with journal.Lock("queue"):
         lanes = load()
         for lane in lanes:
@@ -4460,6 +4472,10 @@ def apply_train(res: train.Result, spec: list) -> None:
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-conflict-held", other=", ".join(earlier),
                                    detail=f"{res.id}: conflicts with {', '.join(earlier)} in the train: it waits for them to land, then is rebased onto origin")
                     continue
+                elif key in res.back and (again := _same_red_again(st, res.back[key])):
+                    parks.append((lane, st, f"{key} turned {res.id} red a second time on {', '.join(again)}: parked, not sent into the next train"))
+                    st.pop("train_id", None)
+                    continue
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
@@ -4484,6 +4500,9 @@ def apply_train(res: train.Result, spec: list) -> None:
                     continue
                 journal.append("queue", lane=lane["id"], step=st["step"], state="train-cleared" if key in res.landed else "train-sent-back",
                                detail=f"{res.id}: " + ("green; lands in train order" if key in res.landed else res.back[key]["why"][:200]))
+        for lane, st, why in parks:  # after the walk: _park reorders the lane's steps
+            _park(lane, st, why)
+            alerts.append((lane["id"], st["step"], why))
         save(lanes)
     for lane_id, step, why in alerts:
         alert(lane_id, step, why, str(journal.path()), [])

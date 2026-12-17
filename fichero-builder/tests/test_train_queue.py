@@ -1930,3 +1930,29 @@ def test_every_train_writes_a_started_row_with_its_id_steps_and_area(world):
     t.go()
     (row,) = [r for r in journal.read() if r["event"] == "train-start"]
     assert row["steps"] == t.trains[0] and row["id"] and "area" in row
+
+
+def test_a_step_that_turns_a_train_red_twice_on_the_same_check_is_parked_with_an_alert(world, monkeypatch):
+    """#8091: deps/ultralytics-floor made five trains red on check_requirements_matches_pyproject."""
+    Trained(*world, ["1"])
+    alerts = []
+    monkeypatch.setattr(queue, "alert", lambda *a: alerts.append(a))
+
+    def red(tid, head, why):
+        lanes = queue.load()
+        lanes[0]["steps"][0].update(state="train", head=head, train_id=tid)
+        queue.save(lanes)
+        spec = [{"key": "l1/1", "head": head}]
+        queue.apply_train(train.Result(id=tid, steps=["l1/1"], back={"l1/1": {"kind": "red", "why": why, "findings": why}}, result="red"), spec)
+        return queue.load()[0]["steps"][0]
+
+    first = red("t1", "h1", "check_requirements_matches_pyproject: red")
+    assert first["state"] == "train" and "train_back" in first and not alerts, "the first red goes back to the lane"
+    lanes = queue.load()
+    lanes[0]["steps"][0].pop("train_back")
+    queue.save(lanes)
+    second = red("t2", "h2", "check_requirements_matches_pyproject: red again")
+    assert second["state"] == "parked" and "train_back" not in second and "second time" in second["why"]
+    assert len(alerts) == 1
+    other = red("t3", "h3", "check_other_guard: a different red")
+    assert other["state"] == "train", "a different failing check is not the same red"
