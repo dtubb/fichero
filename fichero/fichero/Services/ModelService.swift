@@ -28,8 +28,8 @@ class ModelService {
         case .ok(let okResponse):
             let tasks = try okResponse.body.json
             return tasks.items.map { convertToHFTaskCategory($0) }
-        case .undocumented(let statusCode, _):
-            throw ModelServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ModelServiceError.refused(statusCode, payload)
         }
     }
 
@@ -62,8 +62,8 @@ class ModelService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ModelServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ModelServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ModelServiceError.refused(statusCode, payload)
         }
     }
 
@@ -80,8 +80,8 @@ class ModelService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ModelServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw ModelServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ModelServiceError.refused(statusCode, payload)
         }
     }
 
@@ -120,9 +120,19 @@ class ModelService {
 enum ModelServiceError: Error, LocalizedError {
     case unexpectedResponse(Int)
     case serverError(String)
+    /// The engine refused and said why: its `detail`, shown as it is.
+    case refused(String)
+
+    /// The error for an undocumented status: the engine's `detail` when it gave one, else the status alone.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> ModelServiceError {
+        guard let words = await EngineErrorDetail.message(from: payload) else { return .unexpectedResponse(statusCode) }
+        return .refused(words)
+    }
 
     var errorDescription: String? {
         switch self {
+        case .refused(let words):
+            return words
         case .unexpectedResponse(let code):
             return "Unexpected response from model service (status: \(code))"
         case .serverError(let message):

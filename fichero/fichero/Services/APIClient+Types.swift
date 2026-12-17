@@ -1,5 +1,6 @@
 import FicheroAPIClient
 import Foundation
+import OpenAPIRuntime
 
 // MARK: - Response Types
 
@@ -16,6 +17,12 @@ enum APIError: LocalizedError {
     case serverError(String)
     case httpError(statusCode: Int, message: String)
     case connectionFailed
+
+    /// The error for an undocumented status: the engine's `detail` when it gave one, else `fallback`. The status is kept.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload, else fallback: String) async -> APIError {
+        let words = await EngineErrorDetail.message(from: payload)
+        return .httpError(statusCode: statusCode, message: words ?? fallback)
+    }
 
     var errorDescription: String? {
         switch self {

@@ -227,8 +227,8 @@ final class PairingService {
                                       multiuserBlocker: body.multiuserBlocker,
                                       tailnetServeConflict: TailnetServeConflict(body.tailnetServeConflict?.additionalProperties),
                                       sharedLibraryCount: body.sharedLibraryCount)
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Unexpected response")
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Unexpected response")
         }
     }
 
@@ -238,8 +238,8 @@ final class PairingService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.tailnetUrl
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Unexpected response")
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Unexpected response")
         }
     }
 
@@ -258,8 +258,8 @@ final class PairingService {
                     transport: $0.transport
                 )
             }
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Unexpected response")
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Unexpected response")
         }
     }
 
@@ -281,8 +281,8 @@ final class PairingService {
                     username: device.username
                 )
             }
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Unexpected response")
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Unexpected response")
         }
     }
 
@@ -296,8 +296,8 @@ final class PairingService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw APIError.httpError(statusCode: 422, message: detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Unexpected response")
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Unexpected response")
         }
     }
 
@@ -372,8 +372,8 @@ final class PairingService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.items.map(\.libraryPath)
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Unexpected response")
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Unexpected response")
         }
     }
 

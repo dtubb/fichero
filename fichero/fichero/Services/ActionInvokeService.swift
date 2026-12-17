@@ -131,9 +131,9 @@ extension ActionLibraryService {
             let message = (try? refusal.body.json)?.detail ?? "This step cannot be taken back now."
             invokeLogger.error("undoAction(\(auditId)) 409: \(message)")
             throw APIError.httpError(statusCode: 409, message: message)
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
             invokeLogger.error("undoAction(\(auditId)) HTTP \(statusCode)")
-            throw APIError.httpError(statusCode: statusCode, message: "Undo failed")
+            throw await APIError.refused(statusCode, payload, else: "Undo failed")
         }
     }
 
@@ -156,9 +156,9 @@ extension ActionLibraryService {
             let message = (try? error.body.json)?.detail?.description ?? "Undo failed"
             invokeLogger.error("undoSet 422: \(message)")
             throw APIError.httpError(statusCode: 422, message: message)
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
             invokeLogger.error("undoSet HTTP \(statusCode)")
-            throw APIError.httpError(statusCode: statusCode, message: "Undo failed")
+            throw await APIError.refused(statusCode, payload, else: "Undo failed")
         }
     }
 
@@ -200,9 +200,9 @@ extension ActionLibraryService {
             let message = (try? error.body.json)?.detail?.description ?? "Share failed"
             invokeLogger.error("shareLibrary(\(user), \(role)) 422: \(message)")
             throw APIError.httpError(statusCode: 422, message: message)
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
             invokeLogger.error("shareLibrary(\(user), \(role)) HTTP \(statusCode)")
-            throw APIError.httpError(statusCode: statusCode, message: "Share failed")
+            throw await APIError.refused(statusCode, payload, else: "Share failed")
         }
     }
 }

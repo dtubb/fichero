@@ -115,11 +115,8 @@ class APIClient {
         switch response {
         case .ok:
             return
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(
-                statusCode: statusCode,
-                message: "Unexpected create-library response"
-            )
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Unexpected create-library response")
         default:
             throw APIError.invalidResponse
         }
