@@ -12,14 +12,14 @@
 import XCTest
 
 final class StatementHistoryTests: XCTestCase {
-    private typealias SH = StatementHistory
+    private typealias History = StatementHistory
 
-    private func answer(_ json: String) throws -> [SH.Revision] {
-        try SH.decode(Data(json.utf8)).items
+    private func answer(_ json: String) throws -> [History.Revision] {
+        try History.decode(Data(json.utf8)).items
     }
 
-    private func statement(_ json: String) throws -> [String: SH.JSONValue] {
-        try SH.decodeStatement(Data(json.utf8))
+    private func statement(_ json: String) throws -> [String: History.JSONValue] {
+        try History.decodeStatement(Data(json.utf8))
     }
 
     private let twoRevisions = """
@@ -33,7 +33,7 @@ final class StatementHistoryTests: XCTestCase {
     """
 
     func testVersionsComeInOrderWithTheOldAndTheNewValue() throws {
-        let versions = SH.versions(revisions: try answer(twoRevisions),
+        let versions = History.versions(revisions: try answer(twoRevisions),
                                    current: try statement(#"{"text":"3,051 pesos","updated_at":"c","polarity":"affirmed"}"#))
         XCTAssertEqual(versions.map(\.number), [1, 2, 3])
         XCTAssertEqual(versions[1].changes, [.init(field: "text", oldValue: "3,501", newValue: "3,051")])
@@ -42,7 +42,7 @@ final class StatementHistoryTests: XCTestCase {
     }
 
     func testAModelIsDrawnAsAMachineAndAPersonByName() throws {
-        let versions = SH.versions(revisions: try answer(twoRevisions), current: try statement(#"{"text":"x"}"#))
+        let versions = History.versions(revisions: try answer(twoRevisions), current: try statement(#"{"text":"x"}"#))
         XCTAssertEqual(versions[1].actor, .model("review-model"))
         XCTAssertEqual(versions[1].actor?.symbol, "cpu")
         XCTAssertEqual(versions[2].actor, .person("Ana"))
@@ -52,16 +52,16 @@ final class StatementHistoryTests: XCTestCase {
     }
 
     func testOnlyEarlierVersionsCanBeRevertedToAndTheCurrentOneIsMarked() throws {
-        let versions = SH.versions(revisions: try answer(twoRevisions), current: try statement(#"{"text":"x"}"#))
+        let versions = History.versions(revisions: try answer(twoRevisions), current: try statement(#"{"text":"x"}"#))
         XCTAssertEqual(versions.map(\.revertRevisionId), ["r1", "r2", nil])
         XCTAssertEqual(versions.map(\.isCurrent), [false, false, true])
         XCTAssertEqual(versions[1].rowIdentifier, "inspector.statement.history.version.2")
-        XCTAssertEqual(SH.historyIdentifier, "inspector.statement.history")
-        XCTAssertEqual(SH.revertIdentifier, "inspector.statement.history.revert")
+        XCTAssertEqual(History.historyIdentifier, "inspector.statement.history")
+        XCTAssertEqual(History.revertIdentifier, "inspector.statement.history.revert")
     }
 
     func testAStatementWithNoRevisionIsItsOwnCurrentVersion() throws {
-        let versions = SH.versions(revisions: [], current: try statement(#"{"text":"x"}"#))
+        let versions = History.versions(revisions: [], current: try statement(#"{"text":"x"}"#))
         XCTAssertEqual(versions.count, 1)
         XCTAssertTrue(versions[0].isCurrent)
     }
@@ -69,34 +69,35 @@ final class StatementHistoryTests: XCTestCase {
     func testCountsAndClocksAreNotChanges() throws {
         let old = try statement(#"{"text":"a","mention_count":1,"updated_at":"a"}"#)
         let new = try statement(#"{"text":"a","mention_count":2,"updated_at":"b"}"#)
-        XCTAssertTrue(SH.changes(from: old, to: new).isEmpty)
+        XCTAssertTrue(History.changes(from: old, to: new).isEmpty)
     }
 
     func testTheWordsOfAnyScriptAreShownAsWritten() throws {
         for (old, new) in [("باع يوحنا", "باع يوحنا المنجم"), ("Ο Ιωάννης", "Ο Ιωάννης πούλησε"), ("Juan vendio", "Juan vendió")] {
-            let changes = SH.changes(from: ["text": .string(old)], to: ["text": .string(new)])
+            let changes = History.changes(from: ["text": .string(old)], to: ["text": .string(new)])
             XCTAssertEqual(changes, [.init(field: "text", oldValue: old, newValue: new)])
         }
     }
 
     func testAChangeNobodyRecordedSaysSo() throws {
-        let revisions = try answer(#"{"items":[{"id":"r","claim_id":"c","kind":"edit","before":{"text":"a"},"created_at":"2026-12-17T10:00:00Z"}]}"#)
-        XCTAssertEqual(SH.versions(revisions: revisions, current: ["text": .string("b")])[1].actor, .unrecorded)
+        let json = #"{"items":[{"id":"r","claim_id":"c","kind":"edit","before":{"text":"a"},"created_at":"2026-12-17T10:00:00Z"}]}"#
+        let revisions = try answer(json)
+        XCTAssertEqual(History.versions(revisions: revisions, current: ["text": .string("b")])[1].actor, .unrecorded)
     }
 
     func testTheEngineGivenReasonsAreInTheReadersLanguage() {
-        XCTAssertEqual(SH.reason(code: "reverted", text: "went back"), String(localized: "Went back to an earlier version"))
-        XCTAssertEqual(SH.reason(code: "figures_agree", text: "the figures agree"), "the figures agree")
+        XCTAssertEqual(History.reason(code: "reverted", text: "went back"), String(localized: "Went back to an earlier version"))
+        XCTAssertEqual(History.reason(code: "figures_agree", text: "the figures agree"), "the figures agree")
     }
 
     func testAStatementWhoseEvidenceChangedIsMarked() throws {
-        XCTAssertTrue(SH.evidenceChanged(try statement(#"{"evidence_changed":true}"#)))
-        XCTAssertFalse(SH.evidenceChanged(try statement(#"{"evidence_changed":false}"#)))
-        XCTAssertFalse(SH.evidenceChanged(try statement(#"{}"#)))
+        XCTAssertTrue(History.evidenceChanged(try statement(#"{"evidence_changed":true}"#)))
+        XCTAssertFalse(History.evidenceChanged(try statement(#"{"evidence_changed":false}"#)))
+        XCTAssertFalse(History.evidenceChanged(try statement(#"{}"#)))
     }
 
     func testTheTimeIsShownForAReaderAndAnUnreadableOneAsGiven() {
-        XCTAssertNotEqual(SH.shownTime("2026-12-17T10:00:00Z"), "2026-12-17T10:00:00Z")
-        XCTAssertEqual(SH.shownTime("not a time"), "not a time")
+        XCTAssertNotEqual(History.shownTime("2026-12-17T10:00:00Z"), "2026-12-17T10:00:00Z")
+        XCTAssertEqual(History.shownTime("not a time"), "not a time")
     }
 }
