@@ -3,6 +3,9 @@ import SwiftUI
 /// A tool's page: shown as a sheet from the library's Tools section.
 struct RecipeToolPageView: View {
     let tool: ToolInfo
+    /// The pages the tool would run on (the focused Items selection), and how a run starts; nil run = no button.
+    var documents: [Document] = []
+    var runAlone: ((String) -> Void)?
 
     var body: some View {
         let toolPage = RecipeToolPage(tool)
@@ -15,6 +18,16 @@ struct RecipeToolPageView: View {
             Section("Makes") { lines(toolPage.makes) }
             Section("Model") { Text(toolPage.modelKind) }
             Section("Tested") { Text(toolPage.testedLine) }
+            if let runAlone {
+                let reason = RunAToolAlone.reason(tool: tool, documents: documents)
+                Section {
+                    Button(RunAToolAlone.title) { runAlone(tool.name) }
+                        .disabled(reason != nil)
+                        .help(reason ?? "")
+                        .accessibilityIdentifier("recipeToolRunAlone")
+                    if let reason { Text(reason).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
             if let instructions = toolPage.instructions {
                 Section("Instructions") { Text(instructions).font(.callout).textSelection(.enabled) }
             }
