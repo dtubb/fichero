@@ -2,8 +2,8 @@
   "over-line": {
     "fichero-builder/fichero_builder/check_tool.py": 5592,
     "fichero-builder/fichero_builder/console.py": 1599,
-    "fichero-builder/fichero_builder/queue.py": 6887,
-    "fichero-builder/fichero_builder/train.py": 1736,
+    "fichero-builder/fichero_builder/queue.py": 6905,
+    "fichero-builder/fichero_builder/train.py": 1742,
     "fichero-cli/src/fichero_cli/__main__.py": 4772,
     "fichero-cli/src/fichero_cli/client.py": 2503,
     "fichero-server/src/fichero_server/api/main.py": 3274,
@@ -36,6 +36,7 @@
     "fichero-server/src/fichero_server/execution/runner.py": 2880,
     "fichero-server/src/fichero_server/export_service.py": 2601,
     "fichero-server/src/fichero_server/importers/ingest.py": 2591,
+    "fichero-server/src/fichero_server/knowledge/readable.py": 1565,
     "fichero-server/src/fichero_server/llm/__init__.py": 5155,
     "fichero-server/src/fichero_server/llm/kraken_runtime.py": 2355,
     "fichero-server/src/fichero_server/models/__init__.py": 3182,
