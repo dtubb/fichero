@@ -28,8 +28,8 @@ struct EditorialService {
             return InspectorEditorial.Answer(facts: facts, drawn: body.drawn)
         case .unprocessableContent:
             return InspectorEditorial.Answer(facts: [], drawn: nil)
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }

@@ -22,8 +22,8 @@ struct SignService {
                     )
                 }
             }
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -35,8 +35,8 @@ struct SignService {
             return try okResponse.body.json.total
         case .unprocessableContent:
             return 0
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -55,8 +55,8 @@ struct SignService {
             return (uses, body.withheld ?? 0)
         case .unprocessableContent:
             return ([], 0)
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -78,8 +78,8 @@ struct SignService {
             }
         case .unprocessableContent:
             return []
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -91,8 +91,8 @@ struct SignService {
             return Dictionary(pairs, uniquingKeysWith: { first, _ in first })
         case .unprocessableContent:
             return [:]
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 

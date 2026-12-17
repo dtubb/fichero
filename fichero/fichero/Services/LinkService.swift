@@ -21,8 +21,8 @@ struct LinkService {
             }
         case .unprocessableContent:
             return []
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -32,8 +32,8 @@ struct LinkService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.types.map { InspectorLinks.LinkType(key: $0.key, label: $0.label) }
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -47,8 +47,8 @@ struct LinkService {
             return try okResponse.body.json.reference
         case .unprocessableContent:
             throw SegmentServiceError.unexpectedResponse(404)
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }

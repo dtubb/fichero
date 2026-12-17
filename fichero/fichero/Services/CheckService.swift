@@ -34,8 +34,8 @@ final class CheckService: FlaggedLineTransport {
             return try JSONEncoder().encode(okResponse.body.json)
         case .unprocessableContent:
             throw SegmentServiceError.unexpectedResponse(422)
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -46,8 +46,8 @@ final class CheckService: FlaggedLineTransport {
             return try JSONEncoder().encode(okResponse.body.json)
         case .unprocessableContent:
             throw SegmentServiceError.unexpectedResponse(422)
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -61,8 +61,8 @@ final class CheckService: FlaggedLineTransport {
             return
         case .unprocessableContent:
             throw SegmentServiceError.unexpectedResponse(422)
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }

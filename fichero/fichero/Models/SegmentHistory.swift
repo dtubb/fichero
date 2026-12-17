@@ -113,8 +113,8 @@ extension SegmentService {
             }
         case .unprocessableContent:
             return []
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }
