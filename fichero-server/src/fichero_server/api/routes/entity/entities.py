@@ -1318,7 +1318,9 @@ async def get_entity_alias_map(
     """Return the full alias → entity mapping for reviewer decisions."""
     entries: list[EntityAliasMapEntry] = []
     seen: set[str] = set()
-    for entity in db.all(KnowledgeEntity):
+    from fichero_server.knowledge.trash_visibility import visible_entities
+
+    for entity in visible_entities(db, db.all(KnowledgeEntity)):
         # Skip tombstoned (merged-away) entities — their aliases now belong to
         # the absorber and must not resurface in the reviewer map (#1849).
         if entity.merged_into_id is not None:
@@ -1467,8 +1469,14 @@ def entity_digest(
     db: Database = Depends(_digest_library_database),
 ) -> Response:
     """Export the visible entity graph as markdown or plain text."""
-    all_entities = {entity.id: entity for entity in db.all(KnowledgeEntity)}
-    all_claims = db.query(KnowledgeClaim)
+    from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_claims, visible_entities
+
+    trashed = trashed_document_ids(db)
+    every_claim = db.query(KnowledgeClaim)
+    all_entities = {
+        entity.id: entity for entity in visible_entities(db, db.all(KnowledgeEntity), trashed, every_claim)
+    }
+    all_claims = visible_claims(db, every_claim, trashed)
     claims_by_entity: dict[str, list[KnowledgeClaim]] = defaultdict(list)
     for claim in all_claims:
         for entity_id in claim.entity_ids or []:
