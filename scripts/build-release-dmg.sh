@@ -116,9 +116,9 @@ APP_PLIST="$STAGE_DIR/$APP_NAME/Contents/Info.plist"
 # innermost-first so parent seals capture already-signed children. See #2662.
 echo "[2b/6] Re-sign staged app with Developer ID Application (inside-out + --timestamp)"
 APP="$STAGE_DIR/$APP_NAME"
-DEV_IDENTITY="${FICHERO_DEV_IDENTITY-Developer ID Application: DANIEL GAVIN LIVINGSTONE TUBB (QAPB6CWYR6)}"
+DEV_IDENTITY="${FICHERO_DEV_IDENTITY:-}"
 [ -n "$DEV_IDENTITY" ] || {
-  echo "error: FICHERO_DEV_IDENTITY is empty; the app and the DMG must be signed with a Developer ID Application identity" >&2
+  echo "error: FICHERO_DEV_IDENTITY is not set or is empty; the app and the DMG must be signed with a Developer ID Application identity" >&2
   exit 1
 }
 
