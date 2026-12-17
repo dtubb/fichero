@@ -1669,7 +1669,7 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
     changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
     by = (changed,) if changed is not None else ()
     r = guards(tree, cfg, *by, **({"force": force} if force else {}))
-    if force and r["ok"]:  # local.train.sent-back-keeps-its-finding: the guards a train was red at run on head merged with the current base too
+    if r["ok"]:  # #8091: every guard also runs on head merged with the current base (what the train lands); `force` = the guards a train sent the step back for
         if (red := _forced_on_base(root, head, pinned, cfg, force, **scratch)) is not None:
             return red
     reds = [x for x in r.get("results") or [] if not x.get("ok")]
@@ -1707,18 +1707,18 @@ def _merged_with_base(root, head: str, pinned) -> tuple[str, str]:
 
 
 def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, **scratch) -> dict | None:
-    """The guards `force` names, run over head merged with the current base; the red result, or None when green or not runnable."""
+    """The guards `force` names (every guard when empty), run over head merged with the current base; the red result, or None when green or not runnable."""
     merged, tip = _merged_with_base(root, head, pinned)
     if not merged:
         return None
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0))
+        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0)) if force else guards(mtree, cfg)
     finally:
         drop_tree(root, mtree)
     if r["ok"]:
         return None
-    return {**r, "reason": f"{', '.join(x['name'] for x in r['results'] if not x.get('ok'))}: red on head merged with the current base {tip[:9]}, the guard a merge train sent this step back for"}
+    return {**r, "reason": f"{', '.join(x['name'] for x in r['results'] if not x.get('ok'))}: red on head merged with the current base {tip[:9]}" + (", the guard a merge train sent this step back for" if force else "")}
 
 
 def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[str], force: tuple = ()) -> set[Path]:
