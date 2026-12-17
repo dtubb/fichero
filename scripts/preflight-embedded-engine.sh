@@ -128,7 +128,12 @@ else
   exit 1
 fi
 
-echo "Building embedded engine with Briefcase"
+BRIEFCASE_PIN="$(tr -d '[:space:]' < "$ROOT_DIR/.briefcase-version")"
+BRIEFCASE_FOUND="$("$BRIEFCASE" --version 2>/dev/null | tail -n 1 | tr -d '[:space:]')"
+echo "Building embedded engine with Briefcase $BRIEFCASE_FOUND (pinned $BRIEFCASE_PIN)"
+if [ "$BRIEFCASE_FOUND" != "$BRIEFCASE_PIN" ]; then
+  echo "warning: briefcase $BRIEFCASE_FOUND is not the pinned $BRIEFCASE_PIN; run scripts/setup_venv.sh" >&2
+fi
 
 # fm-bridge FIRST — before briefcase stages the source tree, because briefcase
 # copies whatever is on disk at that moment. This step used to live only in
