@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from fichero_server.db import db_manager
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.main import assert_library_read_authorized, whole_library_reader_only
+from fichero_server.knowledge.trash_visibility import visible_claims, visible_entities
 from fichero_server.models.knowledge import KnowledgeEntity, KnowledgeClaim
 from fichero_server.llm.multilingual import (
     detect_language,
@@ -303,7 +304,7 @@ async def get_claims_by_language(
     assert_library_read_authorized(request, x_fichero_library_path)
     db = db_manager.get_database(x_fichero_library_path)
 
-    all_claims = db.all(KnowledgeClaim)
+    all_claims = visible_claims(db, db.all(KnowledgeClaim))
     filtered = [
         c for c in all_claims
         if c.language == source_language or source_language in (c.source_languages or [])
@@ -347,7 +348,7 @@ async def get_entities_by_language(
     assert_library_read_authorized(request, x_fichero_library_path)
     db = db_manager.get_database(x_fichero_library_path)
 
-    all_entities = db.all(KnowledgeEntity)
+    all_entities = visible_entities(db, db.all(KnowledgeEntity))
     filtered = [
         e for e in all_entities
         if e.language == language
