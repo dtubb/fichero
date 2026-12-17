@@ -22,7 +22,7 @@ transport; update path and signing; dependency vulnerabilities; algorithm agilit
 
 - `secdeps.release.dmg-container-is-signed` [OK] (#4704) — the final DMG is signed with the Developer ID identity
   (`--timestamp`) after the last `hdiutil convert`, verified with `codesign --verify --strict`, and the manifest is
-  written only after that. An unset or empty `FICHERO_DEV_IDENTITY` stops the script with a message naming the variable. Test:
+  written only after that. An unset or empty `FICHERO_DEV_IDENTITY` stops the script with a message naming the variable and the state (`is unset`, `is empty`); `release-all.sh` passes it explicitly. Test:
   `fichero-server/tests/unit/scripts/test_dmg_container_signed_4704.py`.
 - `secdeps.release.dmg-passes-spctl-in-preflight` [GAP] (#4704) — the release preflight runs
   `spctl -a -t open --context context:primary-signature` on the built DMG so the signature stays true.

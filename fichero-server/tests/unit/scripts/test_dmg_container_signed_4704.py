@@ -37,7 +37,12 @@ def test_dmg_is_signed_then_verified_after_the_final_convert() -> None:
 def _identity_lines() -> str:
     lines = _lines()
     start = _index('DEV_IDENTITY="${FICHERO_DEV_IDENTITY')
-    end = next(n for n in range(start, len(lines)) if lines[n] == "}")
+    empty = next(
+        n
+        for n in range(start, len(lines))
+        if "FICHERO_DEV_IDENTITY is empty" in lines[n]
+    )
+    end = next(n for n in range(empty, len(lines)) if lines[n] == "}")
     return "\n".join(lines[start : end + 1])
 
 
@@ -51,14 +56,45 @@ def _run_identity_lines(env: dict[str, str]) -> subprocess.CompletedProcess[str]
     )
 
 
-@pytest.mark.parametrize("env", [{}, {"FICHERO_DEV_IDENTITY": ""}])
+@pytest.mark.parametrize(
+    ("env", "message"),
+    [
+        ({}, "FICHERO_DEV_IDENTITY is unset"),
+        ({"FICHERO_DEV_IDENTITY": ""}, "FICHERO_DEV_IDENTITY is empty"),
+    ],
+)
 def test_unset_or_empty_identity_stops_the_script_naming_the_variable(
-    env: dict[str, str],
+    env: dict[str, str], message: str
 ) -> None:
     result = _run_identity_lines({"PATH": "/usr/bin:/bin", **env})
     assert result.returncode == 1
-    assert "FICHERO_DEV_IDENTITY" in result.stderr
+    assert message in result.stderr
     assert "identity=" not in result.stdout
+
+
+def test_every_caller_of_the_dmg_script_sets_the_identity() -> None:
+    scripts = SCRIPT.parent
+    callers = [
+        p
+        for p in scripts.iterdir()
+        if p.suffix == ".sh" and p != SCRIPT and "build-release-dmg.sh" in p.read_text()
+    ]
+    invoking = [
+        p
+        for p in callers
+        if any(
+            '/build-release-dmg.sh"' in line and not line.lstrip().startswith("#")
+            for line in p.read_text().splitlines()
+        )
+    ]
+    assert [p.name for p in invoking] == ["release-all.sh"]
+    for p in invoking:
+        line = next(
+            ln
+            for ln in p.read_text().splitlines()
+            if '/build-release-dmg.sh"' in ln and not ln.lstrip().startswith("#")
+        )
+        assert 'FICHERO_DEV_IDENTITY="$DEV_IDENTITY"' in line
 
 
 def test_a_named_identity_is_kept() -> None:
