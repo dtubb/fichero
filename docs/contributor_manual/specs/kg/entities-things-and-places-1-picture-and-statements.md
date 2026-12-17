@@ -930,14 +930,14 @@ methods section can say what the models did.
   version is exported unless earlier ones are asked for. *Use:* "the model read 3,501; the review made it 3,051
   because the figures and the total agree; a person confirmed" can be read, and reversed. *RDF:*
   `prov:wasRevisionOf` from each version to the one before, each a `prov:Entity` with its `prov:wasGeneratedBy`;
-  the current version alone is the `rdf:Statement`. *Test:* test_statement_revisions.py.
+  the current version alone is the `rdf:Statement`. *Built:* (#7972) the `StatementRevision` record; a save of a claim inside `changing(...)` writes a revision with the whole earlier shape, kind, actor, verdict and reason; `GET /api/claims/{id}/revisions` and `POST /api/claims/{id}/revert` (action `claim.revert`, itself a revision); `prov:wasRevisionOf` export. The patch and entity-merge writers set `changing(...)`. *Not built:* the curation-state routes and the re-extraction writer do not set `changing(...)`, so their changes are recorded as an edit with no recorded author; earlier versions are not yet an export option. *Test:* test_statement_revisions.py.
 - `etp.statement.evidence-is-re-anchored-when-the-transcription-changes` — **[GAP]** (#7972) a span names the
   reading it was cut from. When a newer reading of the page replaces it, each span is looked for again in the new
   text, exactly and then by the spelling tolerance; found, the statement gets a revision with the new place; not
   found, or found with different words, the statement is marked "its evidence changed" and waits for a person,
   with both readings. A span is never moved silently and a statement is never dropped because its page was
   corrected. *Use:* correcting a transcription does not orphan what was already confirmed on it. *RDF:* the new
-  `oa:TextPositionSelector` on the new reading; `fichero:evidenceChanged` on a statement that waits. *Test:*
+  `oa:TextPositionSelector` on the new reading; `fichero:evidenceChanged` on a statement that waits. *Built:* (#7972) `reanchor_statements` looks each span up in the new text, exactly then with a spelling tolerance of 0.85; found, it writes a revision with the new place; not found or changed, it sets `evidence_changed`. `fichero:evidenceChanged` in the export. *Not built:* nothing calls `reanchor_statements` yet when a reading is replaced, and the waiting statement does not store the new reading's id. *Test:*
   test_statement_reanchoring.py.
 - `etp.screen.a-statements-history-is-seen-and-reverted` — **[GAP]** (#7981, #7972, #7820) a statement's row in
   the Inspector has History: its versions in order, each with what changed (the old value and the new), who or
@@ -945,7 +945,7 @@ methods section can say what the models did.
   and the time; Revert to This Version, which is undoable; and a mark on a statement whose evidence changed,
   which opens both readings side by side. Identifiers `inspector.statement.history`,
   `inspector.statement.history.version.<n>`, `inspector.statement.history.revert`. *Use:* trust in a fix comes
-  from seeing it. *Test:* StatementHistoryTests.swift.
+  from seeing it. *Built:* (#7972) the History toggle on a statement row in the Inspector, with each version's change, actor, verdict, reason, time and Revert to This Version. *Not built:* the side-by-side view of both readings. *Test:* StatementHistoryTests.swift.
 
 ### Extraction speaks the taxonomy
 
