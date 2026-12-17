@@ -6,7 +6,8 @@ import pytest
 from pydantic import ValidationError
 
 from fichero_server.knowledge.statement_shape import NO_SPAN_RECORDED, refuse_ungrounded, span_status
-from fichero_server.models.knowledge import EvidenceSpan, KnowledgeClaim
+from fichero_server.models.knowledge import KnowledgeClaim
+from fichero_server.models.statement_shape import EvidenceSpan
 from fichero_server.workflows.tools._entity_writer import save_claim
 
 from ._shape_helpers import PAGES, claim, graph_of, span

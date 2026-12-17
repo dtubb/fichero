@@ -13,7 +13,8 @@ from difflib import SequenceMatcher
 from typing import Any
 
 from fichero_server.knowledge.statement_revisions import changing
-from fichero_server.models.knowledge import EvidenceSpan, KnowledgeClaim
+from fichero_server.models.knowledge import KnowledgeClaim
+from fichero_server.models.statement_shape import EvidenceSpan
 
 #: How alike two readings of the same words must be to count as a spelling difference, not other words.
 SPELLING_TOLERANCE = 0.85
