@@ -41,3 +41,9 @@ def test_deliver_presses_enter_again_while_a_collapsed_paste_sits_in_the_input_l
         return next(boxes) if a[0] == "capture-pane" else ""
     assert tell.deliver(tmux, "%1", "a long message", sleep=lambda s: None)
     assert [c[-1] for c in calls if c[0] == "send-keys"] == ["a long message", "Enter", "Enter", "Enter"]
+
+
+def test_a_choice_menu_is_a_draft_but_never_awaiting_enter():
+    menu = "❯ [Pasted text #1 +4 lines]\nChoose:\n❯ 1. Yes\n  2. No\n"
+    assert tell.input_unsent(menu) and not tell.awaiting_enter(menu, "the step words")
+    assert tell.awaiting_enter("❯ [Pasted text #2 +12 lines]\n") and tell.awaiting_enter("❯ the step words go here", "the step words go here")

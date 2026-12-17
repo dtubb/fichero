@@ -83,9 +83,9 @@ def _tmux(*a: str) -> str:
 
 
 def _unsent(pane: str, words: str) -> bool:
-    """The input line (the ❯ box) holds an unsent message: the words, a collapsed paste or another draft (tell.input_unsent)."""
+    """The input line (the ❯ box) holds the words or a collapsed paste, waiting for Enter (tell.awaiting_enter)."""
     from fichero_builder import tell
-    return bool(words) and tell.input_unsent(_tmux("capture-pane", "-e", "-p", "-t", pane), words)
+    return bool(words) and tell.awaiting_enter(_tmux("capture-pane", "-e", "-p", "-t", pane), words)
 
 
 def _tell(pane: str, words: str) -> None:

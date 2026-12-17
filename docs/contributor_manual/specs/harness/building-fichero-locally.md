@@ -877,7 +877,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   (paused and parked lanes, rung-starts of checks dead for days). Tests: `fichero-builder/tests/test_watchdog.py`, the real
   cases in `::test_the_dead_rows_of_2026_11_25_and_lanes_the_loop_does_not_run_raise_nothing_and_one_live_slow_step_does`.
 - `local.watchdog.pane-rules` [OK] (#8014) — two more rules read each watched lane's pane every tick. `unsent-draft`: the input
-  line (the last `❯` line) has held an unsent message for over 5 minutes and the pane shows a collapsed `[Pasted text` marker:
+  line (the last `❯` line) has held an unsent message for over 5 minutes and the input line holds a collapsed `[Pasted text` marker:
   Enter is pressed and one `watchdog` row says so. Other undimmed text (a permission menu's `❯ 1. Yes`) gets no Enter, since Enter
   would approve the tool call. `idle-prompt`: a `sent` step whose pane shows an empty prompt, no spinner and no output change for
   10 minutes after the send is told again once (a `watchdog` row); still idle 10 minutes after that, one alert at once. The jail

@@ -112,8 +112,8 @@ def _idle_prompt(capture: str) -> bool:
 
 def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, alert, only=()) -> list[str]:
     """#8014: two rules read from the lanes' panes; `panes` is their memory (kept in the watchdog state file).
-    - unsent-draft: the input line held an undimmed draft (`tell.input_unsent`) for over DRAFT_S and the pane shows a collapsed
-      `[Pasted text` marker: Enter is pressed (never for other text: a permission menu's selected option reads as a draft) and one `watchdog` row says so (again after another DRAFT_S).
+    - unsent-draft: the input line held an undimmed draft (`tell.input_unsent`) for over DRAFT_S and the input line holds a collapsed
+      `[Pasted text` marker (`tell.awaiting_enter`): Enter is pressed (never for other text: a permission menu's selected option reads as a draft) and one `watchdog` row says so (again after another DRAFT_S).
     - idle-prompt: a step `sent` whose pane shows an idle empty prompt with no output change for IDLE_S after the send is told again
       once (a `watchdog` row); still idle IDLE_S after that, one alert at once (the 3 h 'sent with no word' alert came too late)."""
     from fichero_builder import tell
@@ -133,7 +133,7 @@ def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, al
         if tell.input_unsent(cap):
             e.pop("idle_since", None)
             e.setdefault("draft_since", now)
-            if now - e["draft_since"] > DRAFT_S and "[Pasted text" in cap:  # a permission menu's `❯ 1. Yes` is undimmed text too: no Enter
+            if now - e["draft_since"] > DRAFT_S and tell.awaiting_enter(cap):  # a permission menu's `❯ 1. Yes` is undimmed text too: no Enter
                 enter(lane)
                 journal.append("watchdog", lane=lane["id"], step=s["step"], cause="unsent-draft", detail=f"the input line held an unsent draft for {(now - e['draft_since']) / 60:.0f} min; Enter pressed")
                 did.append(f"unsent-draft:{lane['id']}: Enter pressed")

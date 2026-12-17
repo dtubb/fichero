@@ -56,3 +56,11 @@ def test_a_permission_menu_held_over_five_minutes_gets_no_enter(tmp_path, monkey
     run(tmp_path, monkeypatch, menu, 1000, log)
     run(tmp_path, monkeypatch, menu, 1000 + 20 * 60, log)
     assert ("enter",) not in log
+
+
+def test_a_menu_below_an_old_paste_marker_in_the_scrollback_gets_no_enter(tmp_path, monkeypatch):
+    menu = "❯ [Pasted text #1 +4 lines]\n● working\nChoose:\n❯ 1. Yes\n  2. No\n"
+    log = []
+    run(tmp_path, monkeypatch, menu, 1000, log)
+    run(tmp_path, monkeypatch, menu, 1000 + 20 * 60, log)
+    assert ("enter",) not in log

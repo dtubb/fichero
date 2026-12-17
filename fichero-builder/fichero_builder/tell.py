@@ -19,15 +19,24 @@ def _tmux(*a: str) -> subprocess.CompletedProcess:
     return subprocess.run(["tmux", *a], capture_output=True, text=True)
 
 
-def input_unsent(capture: str, words: str = "") -> bool:
-    """#8014: the pane's input line (the last ❯ line of an `-e` capture) holds an unsent message: a collapsed `[Pasted text ...]`, the
-    first 40 characters of `words`, or any other non-empty draft that is not dim (a dim text is Claude Code's suggestion). One rule
-    for `run._unsent`, `tell.send`, `deliver`, the nudge and the watchdog."""
+def _input_line(capture: str) -> tuple[str, str]:
+    """(the pane's last ❯ line, its text after the ❯ with the box edge cut off)."""
     box = next((ln for ln in reversed(capture.splitlines()) if "❯" in ln), "")
-    text = re.sub(r"[│|].*$", "", ANSI.sub("", box).split("❯", 1)[-1]).strip()
-    if not text:
-        return False
-    return "[Pasted text" in text or (bool(words) and words[:40] in text) or "\x1b[2m" not in box
+    return box, re.sub(r"[│|].*$", "", ANSI.sub("", box).split("❯", 1)[-1]).strip()
+
+
+def awaiting_enter(capture: str, words: str = "") -> bool:
+    """#8014: the input line (the last ❯ line of an `-e` capture) holds a collapsed `[Pasted text ...]` or the first 40 characters of
+    `words`: a message waiting for Enter. Other text (a `❯ 1. Yes` menu) is not, so Enter is never pressed on it."""
+    _, text = _input_line(capture)
+    return "[Pasted text" in text or (bool(words) and words[:40] in text)
+
+
+def input_unsent(capture: str, words: str = "") -> bool:
+    """#8014: the input line holds an unsent message (`awaiting_enter`) or any other non-empty draft that is not dim (a dim text is
+    Claude Code's suggestion). For "do not type into this" (`tell.send`) and the idle check; never a reason to press Enter."""
+    box, text = _input_line(capture)
+    return bool(text) and (awaiting_enter(capture, words) or "\x1b[2m" not in box)
 
 
 def deliver(tmux: Callable[..., str], target: str, text: str, sleep: Callable[[float], None] | None = None, settle: float = 0.5, wait: float = 2.0) -> bool:
@@ -39,7 +48,7 @@ def deliver(tmux: Callable[..., str], target: str, text: str, sleep: Callable[[f
     tmux("send-keys", "-t", target, "Enter")
     for _ in range(3):
         sleep(wait)
-        if not input_unsent(tmux("capture-pane", "-e", "-p", "-t", target), text):
+        if not awaiting_enter(tmux("capture-pane", "-e", "-p", "-t", target), text):
             return True
         tmux("send-keys", "-t", target, "Enter")
     return False
