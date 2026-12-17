@@ -133,6 +133,12 @@ alias is not a second rule.
   schema before it, run the migration in a child process, kill the child with `-9` at once, reopen; it opens and
   the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Test: `test_kill_matrix.py`,
   unwritten. Step 1.5, #8048.
+- `data.durability.release-gate-runs-the-built-engine` [GAP] — before Publish and nightly, the built engine is
+  started on an app database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
+  displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
+  the derivative queue empties and no new crash report exists. P6 and the kill matrix cover the bundled DuckDB
+  only; this is the one gate that would have caught both crashes of 2026-12-17, and the crash review ranks it
+  first because `/api/health` answered 74 s before the segfault. Step 1.5, #8049 (and #8044).
 - `data.durability.alter-through-one-door` [GAP] — every `ALTER TABLE` goes through one helper, which checkpoints
   when the bundled DuckDB cannot replay that ALTER on that table. Sites today: `db/app.py:448-499`,
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
@@ -596,8 +602,8 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 - Tests: fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py
 - Size: S
 #### Step 1.5 — the kill matrix, in the gate and before a release (#8048, #8049)
-- Behaviours: `data.durability.kill-matrix`, `data.durability.every-schema-change-replays`
-- Tests: test_kill_matrix.py
+- Behaviours: `data.durability.kill-matrix`, `data.durability.every-schema-change-replays`, `data.durability.release-gate-runs-the-built-engine`
+- Tests: test_kill_matrix.py; the built-engine release gate of #8049
 - Depends on: 1.1
 - Size: M
 #### Step 1.6 — every ALTER through one door (#8050)
