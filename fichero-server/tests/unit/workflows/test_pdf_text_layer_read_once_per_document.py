@@ -4,7 +4,7 @@
 carried the parent PDF's path. Two of the things each task did with that path
 opened the whole document and walked EVERY page:
 
-* `_try_pdf_text_layer` — PyMuPDF open, `get_text()` on each page;
+* `_try_pdf_text_layer` — one open, the text of each page;
 * `_pdf_text_layer_geometry` — the same walk, collecting word boxes.
 
 Once per page, over an N-page document, that is N opens and N x N page
@@ -27,9 +27,6 @@ No engine, no model, no real PDF.
 
 from __future__ import annotations
 
-import sys
-from unittest.mock import MagicMock
-
 import pytest
 
 from fichero_server.workflows.tools import vision_base
@@ -37,61 +34,50 @@ from fichero_server.workflows.tools import vision_base
 PAGE_TEXT = "Mis padecimientos en la causa que se me ha seguido. " * 2
 
 
-class _FakePage:
-    def get_text(self, _mode="text"):
+class _FakePdf:
+    """Stands in for `PdfPages`: seven pages of text, and a note of every open."""
+
+    opens: list[str] = []
+    count = 7
+
+    def __init__(self, path) -> None:
+        self.opens.append(str(path))
+
+    def text(self, _index):
         return PAGE_TEXT
-
-
-class _FakeDoc:
-    def __init__(self, pages: int) -> None:
-        self._pages = [_FakePage() for _ in range(pages)]
-
-    def __iter__(self):
-        return iter(self._pages)
-
-    def __len__(self):
-        return len(self._pages)
-
-    def __getitem__(self, index):
-        return self._pages[index]
 
     def close(self):
         pass
 
 
 @pytest.fixture
-def counting_fitz(monkeypatch):
-    """A fake PyMuPDF that counts how many times a document is opened."""
-    opens: list[str] = []
+def counting_opens(monkeypatch):
+    """A fake `PdfPages` that counts how many times a document is opened."""
+    from fichero_server.media import pdf_render
 
-    def fake_open(path):
-        opens.append(str(path))
-        return _FakeDoc(7)
-
-    module = MagicMock()
-    module.open = fake_open
-    monkeypatch.setitem(sys.modules, "fitz", module)
+    monkeypatch.setattr(_FakePdf, "opens", [])
+    monkeypatch.setattr(pdf_render, "PdfPages", _FakePdf)
 
     # lru_cache is process-global: a previous test's entries would make this
     # one pass for the wrong reason.
     vision_base._try_pdf_text_layer_cached.cache_clear()
-    yield opens
+    yield _FakePdf.opens
     vision_base._try_pdf_text_layer_cached.cache_clear()
 
 
-def test_seven_pages_open_the_document_once(counting_fitz) -> None:
+def test_seven_pages_open_the_document_once(counting_opens) -> None:
     """The whole point: one open for a 7-page fan-out."""
     for _page in range(7):
         result = vision_base._try_pdf_text_layer_cached("/soto.pdf")
         assert result is not None
 
-    assert len(counting_fitz) == 1, (
-        f"the document was opened {len(counting_fitz)} times for 7 pages — "
+    assert len(counting_opens) == 1, (
+        f"the document was opened {len(counting_opens)} times for 7 pages — "
         "each page is re-extracting the entire PDF"
     )
 
 
-def test_without_the_cache_it_really_is_once_per_page(counting_fitz) -> None:
+def test_without_the_cache_it_really_is_once_per_page(counting_opens) -> None:
     """Proof the CACHE is what prevents it, not something else.
 
     If the uncached function did not open per call, the test above would be
@@ -100,10 +86,10 @@ def test_without_the_cache_it_really_is_once_per_page(counting_fitz) -> None:
     for _page in range(7):
         vision_base._try_pdf_text_layer("/soto.pdf")
 
-    assert len(counting_fitz) == 7
+    assert len(counting_opens) == 7
 
 
-def test_the_cache_returns_a_tuple_not_a_shared_list(counting_fitz) -> None:
+def test_the_cache_returns_a_tuple_not_a_shared_list(counting_opens) -> None:
     """A cache must not hand two callers the same mutable object.
 
     This is why the cached geometry twin returns a tuple, and why this one
@@ -118,12 +104,12 @@ def test_the_cache_returns_a_tuple_not_a_shared_list(counting_fitz) -> None:
     assert len(first) == 7
 
 
-def test_different_documents_are_cached_separately(counting_fitz) -> None:
+def test_different_documents_are_cached_separately(counting_opens) -> None:
     """Caching per document must not collapse two documents into one."""
     a = vision_base._try_pdf_text_layer_cached("/soto.pdf")
     b = vision_base._try_pdf_text_layer_cached("/other.pdf")
 
-    assert len(counting_fitz) == 2
+    assert len(counting_opens) == 2
     assert a is not b
 
 

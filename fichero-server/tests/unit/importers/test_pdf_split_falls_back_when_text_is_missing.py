@@ -104,7 +104,6 @@ def test_partial_fitz_recovery_is_reported_with_real_counts():
 #: pypdfium2 is taken off it, and no module is added.
 STILL_ON_PYMUPDF = {
     "importers/pdf_annotations.py",
-    "workflows/tools/vision_base.py",
 }
 
 

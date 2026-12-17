@@ -25,7 +25,7 @@ These tests cover:
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -224,14 +224,9 @@ async def test_llm_vision_pdf_zero_sequence_selection_does_not_process_whole_pdf
     pdf = tmp_path / "multipage.pdf"
     pdf.write_bytes(b"%PDF-1.4 stub multipage")
 
-    fake_doc = MagicMock()
-    fake_doc.__len__.return_value = 3
-    fitz_mock = MagicMock()
-    fitz_mock.open.return_value = fake_doc
     vision_mock = AsyncMock(return_value="first page only")
 
     with (
-        patch.dict("sys.modules", {"fitz": fitz_mock}),
         patch(
             "fichero_server.workflows.tools.vision_base.save_artifact",
             new=AsyncMock(return_value=None),
