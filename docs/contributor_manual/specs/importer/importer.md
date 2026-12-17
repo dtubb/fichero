@@ -191,7 +191,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   that still imports PyMuPDF is a written list a test holds to, which fails for a module added or a listed module
   that stops (`test_no_other_engine_module_imports_pymupdf` in
   `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* that
-  module, PDF annotations (`importers/pdf_annotations.py`): pypdfium2 gives an annotation's kind, rectangle,
+  module, PDF annotations (`importers/pdf_annotations.py`), because pypdfium2 gives an annotation's kind, rectangle,
   quads, text and author but not its colour once the annotation has an appearance stream, which the ones
   PyMuPDF writes do (`FPDFAnnot_GetColor` answers false for them), so the colour needs pypdf or a read of the
   appearance stream's own paint; and the
