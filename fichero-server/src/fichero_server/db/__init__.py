@@ -1227,6 +1227,14 @@ class Database(DatabaseEmbeddingMixin):
             self._fold_activity_tables,
             self._apply_added_jobs_columns,
         ))
+        self._checkpoint_after_migrations()
+
+    def _checkpoint_after_migrations(self) -> None:
+        """One CHECKPOINT after the open-time migrations (and after a reconnect re-runs them), before the library is handed
+        out: an ALTER left in the WAL cannot be replayed by DuckDB on a table with a non-constant default, so a process
+        killed later would leave a library that never opens again (#8041). Raises: a checkpoint that fails is a library
+        that is not safe to hand out."""
+        self.conn.execute("CHECKPOINT")
 
     #: An open-time step slower than this is logged as a warning, named (#5228).
     SLOW_OPEN_STEP_SECONDS = 0.5
@@ -1617,6 +1625,7 @@ class Database(DatabaseEmbeddingMixin):
                 exc,
             )
         self._materialize_schema()
+        self._checkpoint_after_migrations()
 
     def library_uuid(self) -> str | None:
         """The library's stable sync UUID, or ``None`` if not yet minted.

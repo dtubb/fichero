@@ -446,6 +446,7 @@ class AppDatabase:
         _client_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(clients)").fetchall()}
         if "key_algorithm" not in _client_cols:
             self.conn.execute("ALTER TABLE clients ADD COLUMN key_algorithm VARCHAR")
+            self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see below, #8041)
         _device_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(devices)").fetchall()
         }
@@ -594,6 +595,9 @@ class AppDatabase:
             "ON library_acl_overrides(user_id, library_path)"
         )
 
+        # One CHECKPOINT after every migration, before the database is handed out: whatever an ALTER above did is in
+        # the file, not the WAL, so a process killed later never leaves DuckDB a WAL it cannot replay (#8041).
+        self.conn.execute("CHECKPOINT")
         logger.info("App database schema initialized")
 
     def save_provider(self, provider: Provider) -> Provider:
