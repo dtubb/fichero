@@ -337,3 +337,21 @@ def test_a_no_result_run_whose_rerun_names_a_case_is_that_base_red(tmp_path, mon
     steps, alerts = _lane(monkeypatch, tmp_path)
     runs = iter([(2, "boom"), (1, RED)])
     assert builder_suite.canary(root, lambda sha: next(runs))["new"] == ["tests/test_a.py::test_x", "tests/test_b.py::test_y"] and len(steps) == 1
+
+
+def test_a_write_into_the_real_state_dir_fails_the_session_as_a_named_case(tmp_path):
+    """#8033: the suite passed 2432 and conftest failed the session on a stray journal.jsonl in the real state dir, naming no case:
+    the canary read `builder-suite: no result`. The hygiene failure is now one `ERROR <file>::<case>` line the canary names."""
+    import shutil
+    import sys
+    from fichero_builder import ci
+    proj = tmp_path / "proj"
+    (proj / "tests").mkdir(parents=True)
+    shutil.copy(Path(__file__).with_name("conftest.py"), proj / "tests" / "conftest.py")
+    (proj / "tests" / "test_w.py").write_text("from conftest import REAL_STATE\n\ndef test_w():\n    REAL_STATE.mkdir(parents=True, exist_ok=True)\n    (REAL_STATE / 'journal.jsonl').write_text('x')\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    r = subprocess.run([sys.executable, "-B", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], cwd=proj, capture_output=True, text=True,
+                       env={"PATH": "/usr/bin:/bin", "HOME": str(home), "PYTHONPATH": str(ROOT / "fichero-builder")})
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert ci.failing(r.stdout) == ["tests/conftest.py::real_state_dir_hygiene"]
