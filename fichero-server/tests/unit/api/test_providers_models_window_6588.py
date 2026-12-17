@@ -133,8 +133,12 @@ def test_a_402_badges_needs_credit_a_429_over_limit_and_an_answer_clears_it(clie
     assert flags("openai") == (False, False)
 
 
-def test_a_quota_refusal_from_a_call_sets_the_state_and_a_recorded_answer_clears_it():
+def test_a_quota_refusal_from_a_call_sets_the_state_and_a_recorded_answer_clears_it(monkeypatch):
+    import fichero_server.llm as llm
     from fichero_server.llm import LLMConfig, ProviderQuotaError, _raise_provider_quota_error, _record_usage
+
+    # the quota log writes an Activity row, which opens a database this test does not read
+    monkeypatch.setattr(llm, "_log_provider_quota_hit", lambda *a, **k: None)
 
     class Refused(Exception):
         status_code = 402
