@@ -20559,6 +20559,29 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("run-tool-alone")
+    def workflow_execution_run_tool_alone_post(
+        ctx: typer.Context,
+        config: Optional[str] = typer.Option(None, '--config', help="The tool's settings; its defaults where not given. JSON."),
+        selection: str = typer.Option(..., '--selection', help='The declared scope of a run. Validation is the whole point: this is the first place in the system that can say "that request does not describe a coherent selection" and refuse, rather than running and discovering the scope was wrong from its effects on real archival data. JSON.'),
+        tool_name: str = typer.Option(..., '--tool-name', help="The tool's registry name, as `GET /api/workflows/tools` lists it."),
+    ) -> None:
+        """Run Tool Alone (POST /api/workflow-execution/run-tool)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/workflow-execution/run-tool"
+            params = None
+            payload = _build_json_payload({
+                "config": config,
+                "selection": selection,
+                "tool_name": tool_name,
+            }, {
+                "config": {'additionalProperties': True, 'type': 'object', 'title': 'Config', 'description': "The tool's settings; its defaults where not given.", 'x-cli-required': False},
+                "selection": {'properties': {'kind': {'$ref': '#/components/schemas/SelectionKind'}, 'ids': {'items': {'type': 'string'}, 'type': 'array', 'title': 'Ids'}, 'input_reading': {'type': 'string', 'maxLength': 200, 'nullable': True, 'title': 'Input Reading'}}, 'type': 'object', 'required': ['kind'], 'title': 'WorkflowSelection', 'description': 'The declared scope of a run.\n\nValidation is the whole point: this is the first place in the system that\ncan say "that request does not describe a coherent selection" and refuse,\nrather than running and discovering the scope was wrong from its effects\non real archival data.', 'x-cli-required': True},
+                "tool_name": {'type': 'string', 'title': 'Tool Name', 'description': "The tool's registry name, as `GET /api/workflows/tools` lists it.", 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("list-runs-route")
     def workflow_execution_list_runs_route_get(
         ctx: typer.Context,

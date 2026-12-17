@@ -9672,6 +9672,16 @@ def fichero_workflow_execution_execute(
     return _rt.call("POST", "/api/workflow-execution/execute", json=_rt.body({"allow_cloud_once": allow_cloud_once, "checkpoint_ns": checkpoint_ns, "force_new": force_new, "force_recompute": force_recompute, "inputs": inputs, "interrupt_after": interrupt_after, "interrupt_before": interrupt_before, "model_override": model_override, "over_cap_once": over_cap_once, "provider_override": provider_override, "selection": selection, "skip_cache": skip_cache, "thread_id": thread_id, "workflow_id": workflow_id}))
 
 
+def fichero_workflow_execution_run_tool_alone(
+    *,
+    config: Annotated[Optional[dict[str, Any]], Field(description="The tool's settings; its defaults where not given.")] = None,
+    selection: Annotated[dict[str, Any], Field(description='The declared scope of a run. Validation is the whole point: this is the first place in the system that can say "that request does not describe a coherent selection" and refuse, rather than running and discovering the scope was wrong from its effects on real archival data.')],
+    tool_name: Annotated[str, Field(description="The tool's registry name, as `GET /api/workflows/tools` lists it.")],
+) -> Any:
+    "Run Tool Alone\n\nRun ONE tool alone on the selected pages: a one-step run named for the tool, so the Activity window shows one row\n(`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`). It starts through `start_run`, as `/execute` does; the\ntool's recipe is made here and kept nowhere. Refused (400), in words, for a tool whose kind of model is not installed.\n\nRoute: POST /api/workflow-execution/run-tool (toolset `workflow-execution`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/workflow-execution/run-tool", json=_rt.body({"config": config, "selection": selection, "tool_name": tool_name}))
+
+
 def fichero_workflow_execution_list_runs_route(
     *,
     archived: Annotated[Optional[bool], Field(description='the ARCHIVED runs instead (Show Archived, `activity.pane.archive-old-runs`)')] = None,
@@ -11044,6 +11054,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_workflow_execution_compare_runs", "workflow-execution", "GET", "/api/workflow-execution/comparisons", fichero_workflow_execution_compare_runs),
     GeneratedTool("fichero_workflow_execution_dry_run", "workflow-execution", "POST", "/api/workflow-execution/dry-run", fichero_workflow_execution_dry_run),
     GeneratedTool("fichero_workflow_execution_execute", "workflow-execution", "POST", "/api/workflow-execution/execute", fichero_workflow_execution_execute),
+    GeneratedTool("fichero_workflow_execution_run_tool_alone", "workflow-execution", "POST", "/api/workflow-execution/run-tool", fichero_workflow_execution_run_tool_alone),
     GeneratedTool("fichero_workflow_execution_list_runs_route", "workflow-execution", "GET", "/api/workflow-execution/runs", fichero_workflow_execution_list_runs_route),
     GeneratedTool("fichero_workflow_execution_archive_runs_route", "workflow-execution", "POST", "/api/workflow-execution/runs/archive", fichero_workflow_execution_archive_runs_route),
     GeneratedTool("fichero_workflow_execution_delete_runs_route", "workflow-execution", "POST", "/api/workflow-execution/runs/delete", fichero_workflow_execution_delete_runs_route),

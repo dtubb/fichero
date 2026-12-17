@@ -45451,6 +45451,72 @@
         }
       }
     },
+    "/api/workflow-execution/run-tool": {
+      "post": {
+        "tags": [
+          "workflow-execution"
+        ],
+        "summary": "Run Tool Alone",
+        "description": "Run ONE tool alone on the selected pages: a one-step run named for the tool, so the Activity window shows one row\n(`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`). It starts through `start_run`, as `/execute` does; the\ntool's recipe is made here and kept nowhere. Refused (400), in words, for a tool whose kind of model is not installed.",
+        "operationId": "run_tool_alone_api_workflow_execution_run_tool_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunToolAloneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecuteAcceptedResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "the tool cannot run on this selection: its kind of model is not installed, or its settings are refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/workflow-execution/threads/{thread_id}/resume": {
       "post": {
         "tags": [
@@ -108548,6 +108614,32 @@
         ],
         "title": "RunStatus",
         "description": "Canonical lifecycle states of a workflow run (#4316)."
+      },
+      "RunToolAloneRequest": {
+        "properties": {
+          "tool_name": {
+            "type": "string",
+            "title": "Tool Name",
+            "description": "The tool's registry name, as `GET /api/workflows/tools` lists it."
+          },
+          "selection": {
+            "$ref": "#/components/schemas/WorkflowSelection",
+            "description": "What the tool reads: the documents pointed at."
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config",
+            "description": "The tool's settings; its defaults where not given."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_name",
+          "selection"
+        ],
+        "title": "RunToolAloneRequest",
+        "description": "Run one tool alone on the pages pointed at (`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`)."
       },
       "RunUsageResponse": {
         "properties": {
