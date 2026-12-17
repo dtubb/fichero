@@ -275,7 +275,7 @@ mark Preflight PENDING
 if [ "$SKIP_DMG" = true ]; then mark DMG SKIPPED "--skip-dmg"; else mark DMG PENDING; fi
 if [ "$RUN_MAC_TESTFLIGHT" = true ]; then mark "Mac TestFlight" PENDING; else mark "Mac TestFlight" SKIPPED "not requested"; fi
 if [ "$RUN_IOS_TESTFLIGHT" = true ]; then mark "iOS TestFlight" PENDING; else mark "iOS TestFlight" SKIPPED "not requested"; fi
-if [ "$RUN_GITHUB" = true ]; then mark Publish PENDING; else mark Publish SKIPPED "no --github"; fi
+if [ "$RUN_GITHUB" = true ]; then mark "UX gate" PENDING; mark Publish PENDING; else mark Publish SKIPPED "no --github"; fi
 
 echo "=== Fichero release ==="
 echo "Sparkle feed: $SPARKLE_FEED_URL"
@@ -915,10 +915,25 @@ publish_part() {
   # Success is texted only once the live appcast carries this build (release.lane.live-appcast-verified).
   guard verify-appcast "$(project_setting CURRENT_PROJECT_VERSION)" || fail_part "the live appcast does not carry this build"
 }
+# The UX gate (#8044): the XCUITests, the crash-path tests and ux_smoke.py over the built app, in the fichero-ux Aqua session.
+# Publish refuses on red, and there is no skip. FICHERO_UX_GATE_CMD names the command that runs it in that session (ssh, sudo -u,
+# a launchd kick) and exits with the gate's status; unset, this machine's own scripts/ux_gate.sh runs, which refuses any other user.
+ux_gate_part() {
+  ${FICHERO_UX_GATE_CMD:-"$ROOT_DIR/scripts/ux_gate.sh"} || fail_part "the UX gate is red or could not run; see its results dir (scripts/ux_gate.sh)"
+}
 if [ "$RUN_GITHUB" = true ]; then
   echo
-  echo "── GitHub/Sparkle release ──"
-  run_part Publish publish_part "GitHub release, appcast, live appcast verified"
+  echo "── UX gate ──"
+  run_part "UX gate" ux_gate_part "XCUITests, crash paths, ux_smoke.py green; no new crash report"
+  if grep -q "^UX gate	OK	" "$FICHERO_RELEASE_SUMMARY"; then
+    echo
+    echo "── GitHub/Sparkle release ──"
+    run_part Publish publish_part "GitHub release, appcast, live appcast verified"
+  else
+    CURRENT_PART=Publish
+    mark Publish FAILED "not published: the UX gate is red"
+    CURRENT_PART=""
+  fi
 fi
 
 # The docs site is its own part after Publish (#7754): a failed deploy-site.sh is a FAILED "Site" row, named and texted, but
