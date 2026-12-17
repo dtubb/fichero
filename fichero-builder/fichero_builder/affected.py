@@ -122,6 +122,18 @@ def whole_reason(changed: list[str], python_path: tuple[str, ...]) -> str:
     return ""
 
 
+def touched_dir_tests(changed: list[str], blobs: dict[str, str], is_test) -> list[str]:
+    """#8091: every test file under the tests/unit directory of the same name, for each src/NAME/DIR/ file the diff touches (a
+    deletion too), whether or not the import scan reaches it. A test of the directory that imports nothing changed still ran at the
+    train, so it runs at the check."""
+    dirs = set()
+    for c in changed:
+        parts = Path(c).parts
+        if len(parts) >= 5 and parts[1] == "src":
+            dirs.add("/".join((parts[0], "tests", "unit", parts[3])) + "/")
+    return sorted(f for f in blobs if is_test(f) and any(f.startswith(d) for d in dirs))
+
+
 def select(root, changed: list[str], blobs: dict[str, str], cfg_test_globs: tuple, python_path: tuple[str, ...], always: tuple,
            cache_dir: Path | None = None) -> dict:
     """{"whole": reason or '', "tests": [files], "changed_tests": [files], "always": [files]}: the tests this change can affect.
@@ -156,7 +168,8 @@ def select(root, changed: list[str], blobs: dict[str, str], cfg_test_globs: tupl
                 seen_names.add(n)
                 todo.append(n)
     changed_tests = [c for c in changed if c.endswith(".py") and is_test(c) and c in m["edges"]]
-    tests = sorted({*(f for f in seen_files if is_test(f)), *changed_tests, *(a for a in always if a in m["edges"])})
+    tests = sorted({*(f for f in seen_files if is_test(f)), *changed_tests, *(a for a in always if a in m["edges"]),
+                    *touched_dir_tests(changed, blobs, is_test)})
     return {"whole": "", "tests": tests, "changed_tests": changed_tests, "always": list(always)}
 
 
