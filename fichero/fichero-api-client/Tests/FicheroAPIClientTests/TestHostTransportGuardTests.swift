@@ -54,10 +54,19 @@ struct TestHostTransportGuardTests {
         ))
     }
 
-    @Test("the XCTest environment markers still arm the guard")
-    func environmentMarkersStillArmTheGuard() {
+    @Test("the XCTestBundlePath environment marker still arms the guard")
+    func bundlePathMarkerStillArmsTheGuard() {
         #expect(TestHostTransportGuard.detectsTestHost(
             environment: ["XCTestBundlePath": "/tmp/FicheroTests.xctest"],
+            processName: "Fichero",
+            loadedBundlePaths: []
+        ))
+    }
+
+    @Test("the XCTestConfigurationFilePath environment marker still arms the guard")
+    func configurationFileMarkerStillArmsTheGuard() {
+        #expect(TestHostTransportGuard.detectsTestHost(
+            environment: ["XCTestConfigurationFilePath": "/tmp/FicheroTests-config.xctestconfiguration"],
             processName: "Fichero",
             loadedBundlePaths: []
         ))
