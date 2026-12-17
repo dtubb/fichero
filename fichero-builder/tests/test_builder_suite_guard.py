@@ -242,6 +242,18 @@ def test_the_suite_runs_under_umask_022_whatever_the_loops_umask(monkeypatch, tm
     assert seen["umask"] == 0o022
 
 
+def test_the_suite_is_not_cut_before_twice_its_loaded_wall_time(monkeypatch, tmp_path):
+    """On 2026-12-16 the whole suite, run as the canary runs it (pytest_argv, 2 workers) on 566e9771b under load, took 3080 s; the
+    canary cut it at 3600 s and the hourly run on that sha was one case `builder-suite: no result`. It gets twice that time."""
+    import tempfile
+    from fichero_builder import builder_suite
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    seen = {}
+    monkeypatch.setattr(builder_suite.subprocess, "run", lambda argv, **k: seen.update(k) or subprocess.CompletedProcess(argv, 0, "", ""))
+    builder_suite.run_suite(ROOT)
+    assert seen["timeout"] >= 2 * 3080
+
+
 def test_the_suites_scratch_home_is_removed_after_each_run(monkeypatch, tmp_path):
     """The canary runs hourly and the live-edit watch on every harness.toml edit; each made a check-home- (and check-base-) folder
     that nothing removed. They are gone after the run, as a ladder rung's are, and after a run that timed out."""
