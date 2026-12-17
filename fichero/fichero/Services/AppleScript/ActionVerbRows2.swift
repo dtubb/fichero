@@ -3,6 +3,7 @@
 #if os(macOS)
 enum ActionVerbRows2 {
     static let rows: [String: String] = [
+        "entity bulk upsert": "entity.bulk_upsert",
         "entity create": "entity.create",
         "entity delete": "entity.delete",
         "entity embed": "entity.embed",
