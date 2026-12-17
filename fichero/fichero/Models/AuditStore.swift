@@ -54,8 +54,8 @@ final class AuditStore {
             case .unprocessableContent(let error):
                 let detail = try? error.body.json
                 loadError = detail?.detail?.description ?? "Validation error"
-            case .undocumented(let statusCode, _):
-                loadError = "Unexpected response (\(statusCode))"
+            case .undocumented(let statusCode, let payload):
+                loadError = await EngineErrorDetail.message(from: payload) ?? "Unexpected response (\(statusCode))"
             }
         } catch {
             if error.isCancellationError { return }   // superseded — not a failure
@@ -97,8 +97,8 @@ final class AuditStore {
             case .conflict(let refusal):
                 statusMessage = (try? refusal.body.json)?.detail ?? "This step cannot be taken back now."
                 return false
-            case .undocumented(let statusCode, _):
-                statusMessage = "Undo failed (\(statusCode))"
+            case .undocumented(let statusCode, let payload):
+                statusMessage = await EngineErrorDetail.message(from: payload) ?? "Undo failed (\(statusCode))"
                 return false
             }
         } catch {
