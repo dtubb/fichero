@@ -14,3 +14,6 @@ SCHEMA_IRI = "https://schema.org/"
 
 # The Web Annotation vocabulary: a statement's span is an oa:Annotation with a position and a quote selector (#7937).
 OA_IRI = "http://www.w3.org/ns/oa#"
+
+# PROV-O: a statement's earlier versions are prov:Entity, each prov:wasRevisionOf the one before (#7972).
+PROV_IRI = "http://www.w3.org/ns/prov#"

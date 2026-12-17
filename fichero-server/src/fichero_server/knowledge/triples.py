@@ -46,7 +46,7 @@ from urllib.parse import quote
 from rdflib import Graph, Literal, Namespace, URIRef
 from rdflib.namespace import FOAF, RDF, RDFS, SKOS, XSD
 
-from fichero_server.knowledge.namespaces import FICHERO_IRI, OA_IRI, SCHEMA_IRI
+from fichero_server.knowledge.namespaces import FICHERO_IRI, OA_IRI, PROV_IRI, SCHEMA_IRI
 
 from fichero_server.knowledge._common import enum_value, extract_svo, slug_verb
 
@@ -60,6 +60,7 @@ logger = logging.getLogger(__name__)
 FICHERO = Namespace(FICHERO_IRI)
 SCHEMA = Namespace(SCHEMA_IRI)
 OA = Namespace(OA_IRI)
+PROV = Namespace(PROV_IRI)
 
 
 def _entity_uri(entity_id: str) -> URIRef:
@@ -101,6 +102,7 @@ def make_graph() -> Graph:
     g.bind("foaf", FOAF)
     g.bind("schema", SCHEMA)
     g.bind("oa", OA)
+    g.bind("prov", PROV)
     g.bind("skos", SKOS)
     g.bind("rdfs", RDFS)
     g.bind("rdf", RDF)
@@ -175,6 +177,8 @@ def _shape_to_triples(graph: Graph, c_uri: URIRef, claim: "KnowledgeClaim") -> N
         graph.add((c_uri, FICHERO.reviewVerdict, Literal(enum_value(claim.review_verdict))))
     if claim.review_reason:
         graph.add((c_uri, FICHERO.reviewReason, Literal(claim.review_reason)))
+    if claim.evidence_changed:
+        graph.add((c_uri, FICHERO.evidenceChanged, Literal(True)))
     for n, span in enumerate(claim.evidence_spans or []):
         a = URIRef(f"{c_uri}/span/{n}")
         target, position, quote_sel = (URIRef(f"{a}/{k}") for k in ("target", "position", "quote"))
