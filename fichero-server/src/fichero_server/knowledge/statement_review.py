@@ -48,10 +48,6 @@ class Verdicts(BaseModel):
     items: list[Verdict] = Field(default_factory=list)
 
 
-#: ponytail: kept for the life of the process; the upgrade is to store the verdict beside the claim and look it up there.
-_ASKED: dict[str, list[dict[str, Any]]] = {}
-
-
 def _ask_key(text: str, claims: list[dict[str, Any]], model: str) -> str:
     shown = [[c.get("subject", ""), c.get("verb", ""), c.get("object", ""), c.get("source_text", "")] for c in claims]
     return hashlib.sha256(json.dumps([REVIEW_VERSION, model, text, shown], ensure_ascii=False).encode()).hexdigest()
@@ -110,13 +106,18 @@ async def review_page(
     proposed_by: str,
     check: Callable[[dict[str, Any]], str | None],
     ask: Callable[..., Any] | None = None,
+    store: dict[str, list[dict[str, Any]]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Review one page's statements in one call; see the module doc. ``ask`` is the model call (tests pass one)."""
+    """Review one page's statements in one call; see the module doc. ``ask`` is the model call (tests pass one).
+
+    ``store`` is the page's own saved verdicts (the caller keeps it on the page's document, so it survives a restart and
+    has no life of its own): a verdict found there for the same page text, statements, model and version is reused and
+    the model is not called; a new verdict is written into it, and the caller saves it. None asks every time."""
     if not claims or not (text or "").strip():
         return list(claims), []
     reviewed_by = f"{config.provider}:{config.model}"
     key = _ask_key(text, claims, reviewed_by)
-    verdicts = _ASKED.get(key)
+    verdicts = store.get(key) if store is not None else None
     if verdicts is None:
         if ask is None:
             from fichero_server.llm import chat_structured_with_fallback as ask
@@ -133,5 +134,6 @@ async def review_page(
             return [{**c, "review": {"proposed_by": proposed_by, "reviewed_by": reviewed_by,
                                      "verdict": "unreviewed", "reason": why}} for c in claims], []
         verdicts = [v.model_dump() for v in (getattr(result, "items", None) or [])]
-        _ASKED[key] = verdicts
+        if store is not None:
+            store[key] = verdicts
     return apply_verdicts(claims, verdicts, proposed_by=proposed_by, reviewed_by=reviewed_by, check=check)
