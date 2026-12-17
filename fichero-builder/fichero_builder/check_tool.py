@@ -2372,6 +2372,8 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     b = [a.replace(GATE, rbase) for a in (cmd or cfg.build)]
     if "-derivedDataPath" in b[:-1]:
         b[b.index("-derivedDataPath") + 1] = derived
+    elif Path(b[0]).name == "xcodebuild":  # #8039: without it Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
+        b[1:1] = ["-derivedDataPath", derived]
     b = [a for a in b if a != "-disableAutomaticPackageResolution"]  # its first build there resolves the packages into its own derived data
     bundle = f"{rbase}/results/{name}.xcresult"  # a build only: Xcode refuses a bundle path that exists, so it is removed first
     b = with_result_bundle(b, bundle)
