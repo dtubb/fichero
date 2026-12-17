@@ -26,9 +26,9 @@ extension StatementService {
         }
         return (try? JSONDecoder().decode(RevertAnswer.self, from: data))?.auditId
     }
+}
 
-    private struct RevertAnswer: Decodable {
-        let auditId: String?
-        enum CodingKeys: String, CodingKey { case auditId = "audit_id" }
-    }
+private struct RevertAnswer: Decodable {
+    let auditId: String?
+    enum CodingKeys: String, CodingKey { case auditId = "audit_id" }
 }
