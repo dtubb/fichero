@@ -55,3 +55,16 @@ def test_undoing_a_repeat_link_keeps_the_link_the_step_did_not_make(db):
     link_entity(db, entity.id, "wikidata", "Q42", provenance_kind=ProvenanceKind.human, created_by="earlier")
     _undo(db, _link(db, entity.id)["id"])
     assert [link["authority_id"] for link in authority_links_of(db, entity.id)] == ["Q42"]
+
+
+def test_undoing_a_link_also_lifts_the_rejection_of_the_namesake_it_made(db):
+    entity = KnowledgeEntity(canonical_name="Douglas Adams", entity_type=EntityType.person)
+    db.save(entity)
+    _snap(db, "Q42")
+    _snap(db, "Q43")
+    linked = _link(db, entity.id)
+    assert len(same_as_links(db, entity.id, DIFFERENT_FROM)) == 1
+
+    _undo(db, linked["id"])
+    assert authority_links_of(db, entity.id) == []
+    assert same_as_links(db, entity.id, DIFFERENT_FROM) == []
