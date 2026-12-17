@@ -55,8 +55,14 @@ def test_the_status_verb_serves_the_console(monkeypatch, tmp_path):
     for g in ("ROOT", "LOOP_LANES"):  # main sets them from the cwd's harness.toml: run from the repo root, a later test read 2 lanes
         monkeypatch.setattr(console, g, getattr(console, g))
     monkeypatch.setattr(console, "server", lambda host, port: (seen.update(host=host, port=port), _Stub())[1])
+    for loop in ("_auto_refresh", "_history_loop", "rows_of"):  # the page's background work is not this test's: it outlived the test
+        monkeypatch.setattr(console, loop, lambda *a: None)
+    before = set(threading.enumerate())
     assert cli.main(["status", "--port", "9998", "--state", str(tmp_path)]) == 0
     assert seen == {"host": "127.0.0.1", "port": 9998}
+    started = [t for t in threading.enumerate() if t not in before]
+    [t.join(5) for t in started]
+    assert not [t for t in started if t.is_alive()], "main's background loops end with the test: past it they wrote the real state dir"
 
 
 RUN_ROWS = [
