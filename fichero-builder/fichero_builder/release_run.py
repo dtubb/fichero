@@ -25,7 +25,7 @@ from fichero_builder import journal, queue
 
 # Groups run one after the other; a group's chains run side by side (Mac DMG on one machine, iOS on another).
 PLAN: list[list[list[str]]] = [
-    [["pause"]], [["sweep"]], [["freeze"]], [["guard"]], [["verify"]],
+    [["pause"]], [["sweep"]], [["freeze"]], [["guard"]], [["verify"]], [["ux"]],
     [["mac-dmg", "notarize", "mac-testflight"], ["ios"]],
     [["publish"]], [["merge"]], [["restore"]], [["text"]],
 ]
@@ -359,12 +359,12 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
     def staged(role):
         return _sh(f"test -d {tree(role)}/{_q(DEV_APP)}", at(role), 30)[0] == 0
 
-    def release(role, args, timeout_s):
+    def release(role, args, timeout_s, env=""):
         """release-all.sh with the stamped version; a build that fails on disk frees from the list and goes on, with --skip-app-build
         once the app is staged, in this stage and never from the top."""
         def go():
             for attempt in (1, 2):
-                cmd = f"FICHERO_RELEASE_VERSION={_q(green_detail('guard'))} scripts/release-all.sh {args}" + (" --skip-app-build" if attempt == 2 and staged(role) else "")
+                cmd = f"{env}FICHERO_RELEASE_VERSION={_q(green_detail('guard'))} scripts/release-all.sh {args}" + (" --skip-app-build" if attempt == 2 and staged(role) else "")
                 rc, out = on(role, cmd, timeout_s)()
                 if rc == 0 or attempt == 2 or "No space left" not in out:
                     return rc, out
@@ -375,7 +375,8 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
     def publish():
         """The release publish, then its issues: label, comment and a review row each (local.release.close-after-owner-test). A failure
         there is a journal row, never a red publish (the release is out)."""
-        rc, out = release("mac", "--dev --skip-dmg --skip-testflight --github --prerelease", 7200)()
+        # release-all.sh runs the UX gate before it publishes; the `ux` stage already ran it on this frozen sha in this run (#8044).
+        rc, out = release("mac", "--dev --skip-dmg --skip-testflight --github --prerelease", 7200, env="FICHERO_UX_GATE_CMD=true ")()
         if rc == 0:
             from fichero_builder import release_issues
             try:
@@ -431,6 +432,8 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
         "pause": pause, "sweep": do_sweep, "freeze": freeze, "guard": guard, "restore": restore,
         "verify": lambda: on("check", "cd fichero-builder && PYTHONPATH=. python3 -m fichero_builder verify-all --full --root .."
                              + (f" --state {shlex.quote(str(state))}" if at("check") == "local" else ""), 14400)(),  # a remote machine has its own state dir
+        # The UX gate (#8044) runs in the fichero-ux Aqua session: FICHERO_UX_GATE_CMD names the command that gets there (ssh, sudo -u).
+        "ux": on("check", "${FICHERO_UX_GATE_CMD:-scripts/ux_gate.sh}", 7200),
         "mac-dmg": release("mac", "--dev --mac-only --skip-testflight --skip-notarize", 7200),
         "notarize": release("mac", "--dev --mac-only --skip-testflight", 7200),
         "mac-testflight": release("mac", "--dev --mac-only --skip-dmg", 7200),

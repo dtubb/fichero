@@ -505,3 +505,19 @@ def test_the_freeze_reads_origin_and_never_touches_the_roots_checkout(tmp_path, 
     st = rr.real_stages(o, tmp_path / "st", "r33", branch="b", mac="local", ios="local", check_runner="local", floor_gb=1, text=print)
     assert st["freeze"]() == (0, base)
     assert git("rev-parse", "HEAD") != base and (o / "f").read_text() == "dirty" and not (tmp_path / "st" / "release-tree").exists()
+
+
+def test_the_ux_gate_runs_after_verify_before_any_build_and_the_publish_does_not_run_it_twice(tmp_path, monkeypatch):
+    """#8044: the nightly runs the UX gate once, between verify and the builds; publish tells release-all.sh it already ran."""
+    names = [s for g in rr.PLAN for c in g for s in c]
+    assert names.index("verify") < names.index("ux") < names.index("mac-dmg")
+    journal.append("release", run="r40", stage="guard", state="green", detail="2026.12.01")
+    calls = []
+    st = _stages(tmp_path, "r40", lambda script, machine, t: calls.append(script) or (0, ""), monkeypatch)
+    assert st["ux"]() == (0, "")
+    assert "scripts/ux_gate.sh" in calls[0] and "FICHERO_UX_GATE_CMD" in calls[0]
+    from fichero_builder import release_issues
+    monkeypatch.setattr(release_issues, "tag_release", lambda *a: [])
+    st["publish"]()
+    publishes = [c for c in calls if "release-all.sh" in c and "--github" in c]
+    assert publishes and "FICHERO_UX_GATE_CMD=true " in publishes[0]
