@@ -133,3 +133,13 @@ def test_the_alias_map_names_no_entity_resting_only_on_the_trash(db, client):
     for live in k.each_state():
         body = client.get("/api/entities/alias-map").json()
         assert {e["entity_id"] for e in body["entries"]} == (everyone if live else {k.giraffe.id, k.gnu.id})
+
+
+@pytest.mark.parametrize("fmt", ["markdown", "text"])
+def test_the_entity_digest_exports_no_knowledge_resting_only_on_the_trash(db, client, fmt):
+    k = _Knowledge(db)
+    for live in k.each_state():
+        body = client.get("/api/entities/digest", params={"format": fmt}).text
+        assert ("Zebra" in body) is live
+        assert ("zebra meets okapi" in body) is live
+        assert "Giraffe" in body and "giraffe meets gnu" in body

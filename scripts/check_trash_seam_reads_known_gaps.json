@@ -6,7 +6,6 @@
   "document/inspector.py::knowledge_graph": "reads KnowledgeClaim, KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "document/segment_readings.py::segment_statements": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "document/segments.py::list_document_segments": "reads Artifact without the Trash seam, so a trashed document's rows still show here (#5406)",
-  "entity/entities.py::entity_digest": "reads KnowledgeClaim, KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "entity/inspector.py::inspector": "reads Annotation, KnowledgeClaim, Note without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::clustering": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::communities": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
