@@ -216,7 +216,7 @@ struct ModelsPaneView: View {
         case .table:
             VStack(spacing: 0) {
                 table
-                if item == .allModels {
+                if item == .allModels, ReviewedNames.isShown(on: FeatureManager.shared.activeBuildTier) {
                     Divider()
                     ModelsReviewedNamesView(client: (libraryManager.openLibraries.first ?? libraryManager.globalLibrary)?.ficheroClient)
                 }

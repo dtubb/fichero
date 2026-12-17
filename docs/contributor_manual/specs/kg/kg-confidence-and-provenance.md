@@ -617,8 +617,8 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   a person verified of the reviewed ("80% of 10 reviewed"), and the words "of the reviewed, not of all" on every
   figure; a maker with none of its names reviewed reads "not reviewed", with no figure. The engine answers
   `GET /api/kg/review-precision` and the app words it without counting. Built: `ReviewedNames` and
-  `ModelsReviewedNamesView`, tested by `fichero/Tests/Unit/general/Models/ReviewedNamesTests.swift` (8 verified and 2
-  rejected read 80% of 10; an unreviewed maker reads "not reviewed") and the route by
+  `ModelsReviewedNamesView` (shown on the dev tier only, `ReviewedNames.isShown(on:)`), tested by `fichero/Tests/Unit/general/Models/ReviewedNamesTests.swift` (8 verified and 2
+  rejected read 80% of 10; an unreviewed maker reads "not reviewed"), `ReviewedNamesTierTests.swift` (the tier rule) and the route by
   fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py; the Swift is not compiled by the worker
   that wrote it.
 - `kg.teach.page-is-checked-for-names` — **[OK]** (#5545) engine. A page counts as ground truth for names
