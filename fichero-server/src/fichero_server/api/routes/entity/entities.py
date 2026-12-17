@@ -1318,7 +1318,9 @@ async def get_entity_alias_map(
     """Return the full alias → entity mapping for reviewer decisions."""
     entries: list[EntityAliasMapEntry] = []
     seen: set[str] = set()
-    for entity in db.all(KnowledgeEntity):
+    from fichero_server.knowledge.trash_visibility import visible_entities
+
+    for entity in visible_entities(db, db.all(KnowledgeEntity)):
         # Skip tombstoned (merged-away) entities — their aliases now belong to
         # the absorber and must not resurface in the reviewer map (#1849).
         if entity.merged_into_id is not None:

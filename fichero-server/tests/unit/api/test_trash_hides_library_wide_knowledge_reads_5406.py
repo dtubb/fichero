@@ -125,3 +125,11 @@ def test_the_merge_candidates_from_the_graph_propose_no_entity_resting_only_on_t
         body = client.get("/api/kg/review/graph-candidates", params={"threshold": 0, "min_shared": 1}).json()
         proposed = {row["entity_a_id"] for row in body["items"]} | {row["entity_b_id"] for row in body["items"]}
         assert (k.zebra.id in proposed) is live
+
+
+def test_the_alias_map_names_no_entity_resting_only_on_the_trash(db, client):
+    k = _Knowledge(db)
+    everyone = {k.zebra.id, k.okapi.id, k.giraffe.id, k.gnu.id}
+    for live in k.each_state():
+        body = client.get("/api/entities/alias-map").json()
+        assert {e["entity_id"] for e in body["entries"]} == (everyone if live else {k.giraffe.id, k.gnu.id})
