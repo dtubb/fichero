@@ -341,8 +341,36 @@ def _validate_model_sync() -> bool:
         return True  # Don't block startup on validation errors
 
 
+#: How long a failed app database keeps the engine up so health can say why before it exits (#8045).
+APP_DB_FAILURE_EXIT_DELAY = 3.0
+
+
+def _exit_engine(code: int) -> None:
+    os._exit(code)
+
+
+def _is_database_error(exc: BaseException) -> bool:
+    import duckdb
+
+    return isinstance(exc, (duckdb.Error, OSError))
+
+
+def _fail_for_the_app_database(app_: FastAPI, exc: BaseException) -> None:
+    """The app database would not open (#8045): say why on `/api/health` (not ready, the error), log it, and end the engine
+    with a non-zero exit shortly after, so the app's crash-loop guard and failure screen see it instead of a healthy engine
+    that answers nothing."""
+    app_.state.app_database_error = f"{type(exc).__name__}: {str(exc).splitlines()[0] if str(exc) else ''}"[:300]
+    logger.error("the app database could not be opened; the engine will exit: %s", app_.state.app_database_error, exc_info=exc)
+    timer = threading.Timer(APP_DB_FAILURE_EXIT_DELAY, _exit_engine, args=(1,))
+    timer.daemon = True
+    timer.start()
+
+
 def _seed_builtin_providers() -> None:
     """Ensure Apple Intelligence (on-device) provider exists — no API key, always available on macOS."""
+    from fichero_server.db.app import get_app_db
+
+    get_app_db()  # a database that will not open is not "could not seed": it propagates (#8045)
     try:
         from fichero_server.db.app import get_app_db
         from fichero_server.models import Model, Provider, ProviderType
@@ -1062,7 +1090,13 @@ async def lifespan(app: FastAPI):
 
     def _open_app_db() -> None:
         _api_stamp("app db open + provider seed/collapse start")
-        _seed_builtin_providers()
+        try:
+            _seed_builtin_providers()
+        except Exception as exc:
+            if not _is_database_error(exc):
+                raise
+            _fail_for_the_app_database(app, exc)
+            return
         _collapse_duplicate_providers()
         _api_stamp("app db open + provider seed/collapse complete")
         _gate_multiuser_env()
@@ -2355,6 +2389,11 @@ async def health_check(
     them (7-9 s measured), and the app's readiness waits on health. Everything here is cheap except
     reading an OPEN library's count, which goes to the thread pool.
     """
+    failed = getattr(request.app.state, "app_database_error", None)
+    if failed:  # not ready: the engine is about to exit, and says why (#8045)
+        return HealthResponse(
+            status="unhealthy", error=f"app database failed: {failed}", dependencies={"app_database": f"failed: {failed}"}
+        )
     if x_fichero_library_path and db_manager.is_open(x_fichero_library_path):
         from starlette.concurrency import run_in_threadpool
 
