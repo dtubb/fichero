@@ -166,7 +166,7 @@ alias is not a second rule.
   finds no `.wal` holding DDL after the open returns; the jobs columns have a partial one today,
   `fichero-server/tests/unit/jobs/test_added_columns_survive_a_reconnect_5814.py`. Step 1.1, #8041.
 - `data.durability.app-database-wal-is-short` [GAP] — an account, device, role or setting change is in the main
-  file within seconds, not at quit. Today the WAL lives all session (default 16 MiB threshold, never reached).
+  file after each such write, not at quit. Today the WAL lives all session (default 16 MiB threshold, never reached).
   Guard: a test that pairs a device, kills the engine, removes the `.wal`, and still finds the device.
   Step 1.11, #8052.
 - `data.durability.quit-checkpoints-first` [PARTIAL] — at quit the first thing the engine does to its databases is
