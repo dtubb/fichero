@@ -1,4 +1,5 @@
 @testable import Fichero
+import OpenAPIRuntime
 import XCTest
 
 final class APIErrorTests: XCTestCase {
@@ -9,5 +10,20 @@ final class APIErrorTests: XCTestCase {
         XCTAssertEqual(APIError.serverError("offline").errorDescription, "Server error: offline")
         XCTAssertEqual(APIError.httpError(statusCode: 503, message: "busy").errorDescription, "HTTP 503: busy")
         XCTAssertTrue(APIError.connectionFailed.errorDescription?.contains("fichero serve") == true)
+    }
+
+    /// A search or model refusal says the engine's words; a bare status keeps its code (#3931).
+    func testSearchAndModelRefusalsSayTheEnginesWords() async {
+        func body() -> UndocumentedPayload {
+            UndocumentedPayload(body: HTTPBody(#"{"detail":"This project has no search index yet."}"#))
+        }
+        let search = await SearchServiceError.refused(409, body()).errorDescription
+        XCTAssertEqual(search, "This project has no search index yet.")
+        let model = await ModelServiceError.refused(409, body()).errorDescription
+        XCTAssertEqual(model, "This project has no search index yet.")
+        let bareSearch = await SearchServiceError.refused(503, UndocumentedPayload()).errorDescription
+        XCTAssertEqual(bareSearch, "Unexpected response: HTTP 503")
+        let bareModel = await ModelServiceError.refused(503, UndocumentedPayload()).errorDescription
+        XCTAssertEqual(bareModel, "Unexpected response from model service (status: 503)")
     }
 }
