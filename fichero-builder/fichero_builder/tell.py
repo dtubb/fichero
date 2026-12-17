@@ -39,6 +39,13 @@ def input_unsent(capture: str, words: str = "") -> bool:
     return bool(text) and (awaiting_enter(capture, words) or "\x1b[2m" not in box)
 
 
+def stuck_after_turn(capture: str) -> bool:
+    """#8092: the pane is idle (no spinner, `esc to interrupt` absent) with typed text in its input line that is not a numbered choice
+    (`❯ 1. Yes`): messages typed after a turn ended and never submitted. Enter is the right key for it; while a turn runs the box holds
+    queued input on purpose, and a menu's selected option is never submitted this way."""
+    return "esc to interrupt" not in capture and input_unsent(capture) and not re.match(r"\d+\.\s", _input_line(capture)[1])
+
+
 def deliver(tmux: Callable[..., str], target: str, text: str, sleep: Callable[[float], None] | None = None, settle: float = 0.5, wait: float = 2.0) -> bool:
     """The words literally, Enter as its own call (one send-keys with both loses the Enter), then Enter again (up to 3 times) while the
     input line still holds an unsent message. `tmux(*args)` returns stdout. True when the line was clear after an Enter."""
