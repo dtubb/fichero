@@ -4690,6 +4690,33 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("revert")
+    def claims_revert_post(
+        ctx: typer.Context,
+        claim_id: str = typer.Argument(..., help='Claim Id'),
+        revision_id: str = typer.Option(..., '--revision-id', help='The revision whose earlier shape the statement goes back to.'),
+    ) -> None:
+        """Revert Claim (POST /api/claims/{claim_id}/revert)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/claims/{claim_id}/revert"
+            params = {
+                "revision_id": revision_id,
+            }
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("list-revisions")
+    def claims_list_revisions_get(
+        ctx: typer.Context,
+        claim_id: str = typer.Argument(..., help='Claim Id'),
+    ) -> None:
+        """List Claim Revisions (GET /api/claims/{claim_id}/revisions)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/claims/{claim_id}/revisions"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("transition-curation-state", hidden=True)
     @target_app.command("transition")
     def claims_transition_patch(
