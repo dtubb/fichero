@@ -23,3 +23,21 @@ def test_a_short_message_is_typed_and_a_long_one_goes_to_a_file_the_pane_reads(t
     (f,) = (tmp_path / "s" / "tells").iterdir()
     assert f.read_text().strip() == long and f"-l Read {f}" in log.read_text()
     assert tell.send("%404", "hi")[0] == 1, "no such pane"
+
+
+def test_a_collapsed_paste_and_an_undimmed_draft_are_unsent_and_a_dim_suggestion_is_not():
+    """#8014: `❯ [Pasted text #2 +12 lines]` is the message waiting for its Enter, not a submitted one."""
+    assert tell.input_unsent("x\n❯ [Pasted text #2 +12 lines]", "Read /x/msg-9.txt and do what it says")
+    assert tell.input_unsent("❯ some half typed words")
+    assert not tell.input_unsent("❯ \x1b[2mrun the tests\x1b[0m")
+    assert not tell.input_unsent("❯ ")
+
+
+def test_deliver_presses_enter_again_while_a_collapsed_paste_sits_in_the_input_line():
+    calls, boxes = [], iter(["❯ [Pasted text #1 +9 lines]", "❯ [Pasted text #1 +9 lines]", "❯ "])
+
+    def tmux(*a):
+        calls.append(a)
+        return next(boxes) if a[0] == "capture-pane" else ""
+    assert tell.deliver(tmux, "%1", "a long message", sleep=lambda s: None)
+    assert [c[-1] for c in calls if c[0] == "send-keys"] == ["a long message", "Enter", "Enter", "Enter"]

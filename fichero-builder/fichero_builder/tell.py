@@ -18,6 +18,32 @@ def _tmux(*a: str) -> subprocess.CompletedProcess:
     return subprocess.run(["tmux", *a], capture_output=True, text=True)
 
 
+def input_unsent(capture: str, words: str = "") -> bool:
+    """#8014: the pane's input line (the last ❯ line of an `-e` capture) holds an unsent message: a collapsed `[Pasted text ...]`, the
+    first 40 characters of `words`, or any other non-empty draft that is not dim (a dim text is Claude Code's suggestion). One rule
+    for `run._unsent`, `tell.send`, `deliver`, the nudge and the watchdog."""
+    box = next((ln for ln in reversed(capture.splitlines()) if "❯" in ln), "")
+    text = re.sub(r"[│|].*$", "", ANSI.sub("", box).split("❯", 1)[-1]).strip()
+    if not text:
+        return False
+    return "[Pasted text" in text or (bool(words) and words[:40] in text) or "\x1b[2m" not in box
+
+
+def deliver(tmux, target: str, text: str, sleep=None, settle: float = 0.5, wait: float = 2.0) -> bool:
+    """The words literally, Enter as its own call (one send-keys with both loses the Enter), then Enter again (up to 3 times) while the
+    input line still holds an unsent message. `tmux(*args)` returns stdout. True when the line was clear after an Enter."""
+    sleep = sleep or time.sleep
+    tmux("send-keys", "-t", target, "-l", text)
+    sleep(settle)
+    tmux("send-keys", "-t", target, "Enter")
+    for _ in range(3):
+        sleep(wait)
+        if not input_unsent(tmux("capture-pane", "-e", "-p", "-t", target), text):
+            return True
+        tmux("send-keys", "-t", target, "Enter")
+    return False
+
+
 def send(pane: str, msg: str, sleep=time.sleep) -> tuple[int, str]:
     if pane not in _tmux("list-panes", "-a", "-F", "#{pane_id}").stdout.split():
         return 1, f"ERROR: no pane {pane}"
@@ -27,20 +53,15 @@ def send(pane: str, msg: str, sleep=time.sleep) -> tuple[int, str]:
         f = d / f"tell-{time.strftime('%Y%m%d-%H%M%S')}-{abs(hash(msg)) % 10 ** 6}.txt"
         f.write_text(msg + "\n")
         msg = f"Read {f}"
+    def tmux(*a: str) -> str:
+        return _tmux(*a).stdout
+
     for _ in range(60):  # an unsent draft (typed text, not a dim suggestion) is never typed into
-        box = next((ln for ln in reversed(_tmux("capture-pane", "-e", "-p", "-t", pane).stdout.splitlines()) if "❯" in ln), "")
-        if "\x1b[2m" in box or not re.sub(r"[│|].*$", "", ANSI.sub("", box).split("❯", 1)[-1]).strip():
+        if not input_unsent(tmux("capture-pane", "-e", "-p", "-t", pane)):
             break
         sleep(5)
-    _tmux("send-keys", "-t", pane, "-l", msg)
-    sleep(1)
-    _tmux("send-keys", "-t", pane, "C-m")
-    for _ in range(3):
-        sleep(3)
-        tail = "\n".join(_tmux("capture-pane", "-p", "-t", pane).stdout.splitlines()[-6:])
-        if msg[:40] not in tail:
-            return 0, f"submitted to {pane}"
-        _tmux("send-keys", "-t", pane, "C-m")
+    if deliver(tmux, pane, msg, sleep, settle=1, wait=3):
+        return 0, f"submitted to {pane}"
     return 0, f"WARNING: {pane} may not have submitted"
 
 

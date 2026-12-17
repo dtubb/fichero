@@ -78,26 +78,21 @@ def _stop(pane: str, grace_s: float = 10.0) -> None:
     subprocess.run(["tmux", "kill-pane", "-t", pane], capture_output=True)
 
 
+def _tmux(*a: str) -> str:
+    return getattr(subprocess.run(["tmux", *a], capture_output=True, text=True), "stdout", "") or ""
+
+
 def _unsent(pane: str, words: str) -> bool:
-    """The words still sit in the pane's input line (the ❯ box), i.e. the Enter was swallowed."""
-    r = subprocess.run(["tmux", "capture-pane", "-p", "-t", pane], capture_output=True, text=True)
-    out = getattr(r, "stdout", "") or ""
-    box = next((ln for ln in reversed(out.splitlines()) if "❯" in ln), "")
-    return bool(words) and words[:40] in box
+    """The input line (the ❯ box) holds an unsent message: the words, a collapsed paste or another draft (tell.input_unsent)."""
+    from fichero_builder import tell
+    return bool(words) and tell.input_unsent(_tmux("capture-pane", "-e", "-p", "-t", pane), words)
 
 
 def _tell(pane: str, words: str) -> None:
-    """Into a Claude pane: the words literally, then Enter as its own call (one send-keys with both loses the Enter).
-    #6589 2026-11-19: Claude Code takes a long typed message as a paste and swallows the first Enter, so briefs sat
-    unsent for hours; the Enter is sent again (up to 3 times) while the words are still in the input line."""
-    subprocess.run(["tmux", "send-keys", "-t", pane, "-l", words], capture_output=True)
-    time.sleep(0.5)
-    subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"], capture_output=True)
-    for _ in range(3):
-        time.sleep(2)
-        if not _unsent(pane, words):
-            return
-        subprocess.run(["tmux", "send-keys", "-t", pane, "Enter"], capture_output=True)
+    """Into a Claude pane: tell.deliver (the words, Enter as its own call, Enter again up to 3 times while the line holds an unsent message;
+    #6589 2026-11-19: a long message is taken as a paste and the first Enter swallowed; #8014: a collapsed paste counts as unsent)."""
+    from fichero_builder import tell
+    tell.deliver(_tmux, pane, words)
 
 
 def _redeliver(pane: str, words: str) -> None:
