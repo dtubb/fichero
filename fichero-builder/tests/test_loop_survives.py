@@ -484,3 +484,25 @@ def test_drain_grace_under_the_grace_a_queued_check_still_starts(state, monkeypa
         assert not [r for r in journal.read() if r.get("state") in ("drain-held", "drain-expired")]
     finally:
         pool.shutdown(wait=True, cancel_futures=True)
+
+
+def test_the_jail_window_nudge_retries_enter_while_a_collapsed_paste_is_unsent(state, monkeypatch):
+    """#8014: queue.nudge on the jail-window path used to send the text and one Enter with no check."""
+    import types
+    calls, boxes = [], iter(["❯ [Pasted text #2 +12 lines]", "❯ "])
+    j = types.SimpleNamespace(user="w", sudo="sudo")
+
+    def tmux(jail_, *a):
+        calls.append(a)
+        if a[0] == "list-windows":
+            return "@1\tlane-x\tclaude\n"
+        return next(boxes) if a[0] == "capture-pane" else ""
+    monkeypatch.setattr(queue.jail, "load", lambda root: j)
+    monkeypatch.setattr(queue, "tmux_as_worker", tmux)
+    monkeypatch.setattr(queue.time, "sleep", lambda s: None)
+    from fichero_builder import watchdog
+    got = {}
+    monkeypatch.setattr(watchdog, "check", lambda lanes, rows, now, **kw: got.update(kw) or [])
+    queue.real_watchdog(state, lambda lane: None, lambda lane, text: "")([])
+    assert got["nudge"]({"id": "lane-x"}, "go on") == ""
+    assert [c[-1] for c in calls if c[0] == "send-keys"] == ["go on", "Enter", "Enter"], "Enter again while the paste is unsent"

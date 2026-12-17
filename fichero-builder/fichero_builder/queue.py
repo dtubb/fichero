@@ -3286,9 +3286,27 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
         wins = worker_windows(j, lane["id"]) if j is not None and j.user else []
         if not wins:
             return "no window"
-        tmux_as_worker(j, "send-keys", "-t", wins[0], "-l", text)
-        tmux_as_worker(j, "send-keys", "-t", wins[0], "Enter")
+        from fichero_builder import tell as tell_mod
+        tell_mod.deliver(lambda *a: tmux_as_worker(j, *a), wins[0], text)  # #8014: the same confirm-and-retry path as run._tell
         return ""
+
+    def pane_text(lane):
+        """The lane's pane as an `-e` capture (None when there is none): what the watchdog's unsent-draft and idle-prompt rules read."""
+        if lane.get("pane"):
+            r = subprocess.run(["tmux", "capture-pane", "-e", "-p", "-t", lane["pane"]], capture_output=True, text=True)
+            return r.stdout if r.returncode == 0 else None
+        j = jail.load(root)
+        wins = worker_windows(j, lane["id"]) if j is not None and j.user else []
+        return (tmux_as_worker(j, "capture-pane", "-e", "-p", "-t", wins[0]) or None) if wins else None
+
+    def enter(lane):
+        if lane.get("pane"):
+            subprocess.run(["tmux", "send-keys", "-t", lane["pane"], "Enter"], capture_output=True)
+        elif (j := jail.load(root)) is not None and j.user and (wins := worker_windows(j, lane["id"])):
+            tmux_as_worker(j, "send-keys", "-t", wins[0], "Enter")
+
+    def redeliver(lane, step):
+        return nudge(lane, f"Read {brief_of(step)} and do what it says; end your turn with the DONE line it names.")
 
     def stop_retry(lane_id, step, aid):
         lane = next((x for x in load() if x["id"] == lane_id), None)
@@ -3300,7 +3318,7 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
 
     def run(lanes):
         return watchdog.check(lanes, journal.rows(), time.time(), last_output=last_output, rung_timeout=lambda r: limits.get(r, 0.0), only=ONLY[0], loop_start=started,
-                              nudge=nudge, stop_retry=stop_retry, cancel=lambda head: check_tool.cancel_file(head).write_text("watchdog"),
+                              nudge=nudge, pane_text=pane_text, enter=enter, redeliver=redeliver, stop_retry=stop_retry, cancel=lambda head: check_tool.cancel_file(head).write_text("watchdog"),
                               alert=lambda lane, step, why: alert(lane, step, why, str(journal.STATE / "journal.jsonl"), ["retry", "park", "dismiss"]))
     return run
 

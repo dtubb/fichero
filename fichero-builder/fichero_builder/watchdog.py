@@ -15,6 +15,7 @@ Pure over its inputs: the loop passes the clock, the rows and the actions; the t
 from __future__ import annotations
 
 import json
+import zlib
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -25,6 +26,8 @@ SILENT_S = 20 * 60           # a working session with no output this long
 SLOW_FACTOR = 2.0            # a step past this many times its lane's median land time
 RUNNING = ("sent", "said-done", "done", "checking", "reviewing", "fixing")  # a cursor step in any other state is not watched
 RUNG_S = 60 * 60             # a rung's timeout when its figure is unknown, and the least any rung is given
+DRAFT_S = 5 * 60             # #8014: an undimmed draft (a collapsed paste) in the input line this long gets an Enter
+IDLE_S = 10 * 60             # #8014: a sent step's pane at an idle empty prompt this long is told again; this long after that, an alert
 NUDGE = ("The loop's watchdog: {why}. If you are stuck, say what blocks you on its own line as WAITING: <question>; "
          "otherwise carry on and end with the DONE line.")
 
@@ -101,9 +104,65 @@ def causes(lanes: list[dict], rows: list[dict], now: float, last_output: Callabl
     return out
 
 
+def _idle_prompt(capture: str) -> bool:
+    """An empty input line (a ❯ line with no text), no spinner (`esc to interrupt`): the session waits for a message."""
+    from fichero_builder import tell
+    return "❯" in capture and "esc to interrupt" not in capture and not tell.input_unsent(capture)
+
+
+def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, alert, only=()) -> list[str]:
+    """#8014: two rules read from the lanes' panes; `panes` is their memory (kept in the watchdog state file).
+    - unsent-draft: the input line held an undimmed draft (`tell.input_unsent`, a collapsed `[Pasted text` included) for over DRAFT_S:
+      Enter is pressed and one `watchdog` row says so (again after another DRAFT_S).
+    - idle-prompt: a step `sent` whose pane shows an idle empty prompt with no output change for IDLE_S after the send is told again
+      once (a `watchdog` row); still idle IDLE_S after that, one alert at once (the 3 h 'sent with no word' alert came too late)."""
+    from fichero_builder import tell
+    did = []
+    for lane in lanes:
+        if (s := watched(lane, only)) is None:
+            panes.pop(lane["id"], None)
+            continue
+        cap = pane_text(lane)
+        if cap is None:
+            panes.pop(lane["id"], None)
+            continue
+        e = panes.get(lane["id"]) or {}
+        if e.get("step") != s["step"]:
+            e = {"step": s["step"]}
+        panes[lane["id"]] = e
+        if tell.input_unsent(cap):
+            e.pop("idle_since", None)
+            e.setdefault("draft_since", now)
+            if now - e["draft_since"] > DRAFT_S:
+                enter(lane)
+                journal.append("watchdog", lane=lane["id"], step=s["step"], cause="unsent-draft", detail=f"the input line held an unsent draft for {(now - e['draft_since']) / 60:.0f} min; Enter pressed")
+                did.append(f"unsent-draft:{lane['id']}: Enter pressed")
+                e["draft_since"] = now
+            continue
+        e.pop("draft_since", None)
+        if s.get("state") != "sent" or not _idle_prompt(cap):
+            for k in ("idle_since", "hash", "redelivered_at", "alerted"):
+                e.pop(k, None)
+            continue
+        if e.get("hash") != (h := zlib.crc32(cap.encode())):  # any output change starts the idle clock again
+            e["hash"], e["idle_since"] = h, now
+        since = max(e["idle_since"], sent_at(rows, lane["id"], s["step"]))
+        if "redelivered_at" not in e:
+            if now - since >= IDLE_S:
+                said = redeliver(lane, s)
+                journal.append("watchdog", lane=lane["id"], step=s["step"], cause="idle-prompt", detail=f"the pane sat at an empty prompt for {(now - since) / 60:.0f} min after the send; the message was sent again" + (f" ({said})" if said else ""))
+                did.append(f"idle-prompt:{lane['id']}: message sent again")
+                e["redelivered_at"] = now
+        elif not e.get("alerted") and now - e["redelivered_at"] >= IDLE_S:
+            aid = alert(lane["id"], s["step"], f"watchdog idle-prompt: the pane of step {s['step']} is still at an empty prompt {IDLE_S // 60} min after the message was sent again")
+            e["alerted"] = True
+            did.append(f"idle-prompt:{lane['id']}: alert {aid}")
+    return did
+
+
 def check(lanes: list[dict], rows: list[dict], now: float, *, last_output, rung_timeout, nudge: Callable[[dict, str], str],
           stop_retry: Callable[[str, str, str], str], cancel: Callable[[str], None], alert: Callable[[str, str, str], str],
-          state: Path | None = None, median=nightly.median_land_s, only=(), loop_start: float = 0.0) -> list[str]:
+          state: Path | None = None, median=nightly.median_land_s, only=(), loop_start: float = 0.0, pane_text=None, enter=None, redeliver=None) -> list[str]:
     """One watchdog pass; returns what it did, one line each. `state` keeps the strikes (default <state dir>/watchdog.json)."""
     f = state or journal.STATE / "watchdog.json"
     try:
@@ -135,7 +194,11 @@ def check(lanes: list[dict], rows: list[dict], now: float, *, last_output, rung_
             strikes[c["key"]] = {**seen, "strike": 2, "at": now}
             did.append(f"{c['key']}: {action}")
     live = {c["key"] for c in now_causes}
-    strikes = {k: v for k, v in strikes.items() if k in live}  # a cause that ended is forgotten; the same step slow again later is new
+    panes = strikes.get("_panes", {})
+    if pane_text is not None:
+        did += pane_rules(lanes, rows, now, panes, pane_text=pane_text, enter=enter, redeliver=redeliver, alert=alert, only=only)
+    strikes = {k: v for k, v in strikes.items() if k in live}
+    strikes["_panes"] = panes  # a cause that ended is forgotten; the same step slow again later is new
     try:
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(strikes))
