@@ -18,7 +18,7 @@ from typing import Callable
 from fichero_builder import ci, journal, queue
 
 EVERY_S = 3600
-SUITE_TIMEOUT_S = 3600
+SUITE_TIMEOUT_S = 7200  # twice the 3080 s the suite took under load on 2026-12-16 (2 workers); a running canary holds off the next
 MARKER = "builder-suite-canary.last"
 CANARY_STATE = "builder-suite-canary.json"  # {"sha": the base last run, "failing": its failing cases}
 LIVE_STATE = "builder-suite-harness.json"  # {"sha256": the harness.toml last seen, "failing": its failing cases}
