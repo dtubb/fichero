@@ -83,3 +83,16 @@ def test_the_late_starts_are_one_alert_a_day(state):
     assert len(queue.late_start_alert("2026-12-16")) == 2
     first, second = _alerts()
     assert "2 step(s)" in first["what"] and "w1/1.1" in first["what"] and "w2/1.1" in first["what"]
+
+
+def test_the_loop_tick_runs_both_alerts(state, monkeypatch):
+    """#7762: the two alerts are called by the loop's tick, not only by a test."""
+    from test_queue_verb import Fake
+    called = []
+    monkeypatch.setattr(queue, "external_pane_alert", lambda *a, **k: called.append("external_pane_alert"))
+    monkeypatch.setattr(queue, "late_start_alert", lambda *a, **k: called.append("late_start_alert"))
+    for h in ("tip_tick", "idle_alert", "park_alert", "held_alert", "disk_floor_alerts", "train_when_due", "daily_when_due", "nightly_when_due",
+              "reconcile_when_due", "train_overdue", "uv_prune_when_due", "worker_cli_when_due", "deps_when_due", "gh_watch_when_due", "verify_when_idle"):
+        monkeypatch.setattr(queue, h, lambda *a, **k: None)
+    queue.tick(Fake().procs, {}, workers_n=1, push=False, out=lambda s: None)
+    assert called == ["external_pane_alert", "late_start_alert"]
