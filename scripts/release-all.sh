@@ -637,6 +637,26 @@ if [ "$SKIP_DMG" = false ]; then
 fi
 CURRENT_PART=""
 
+# ── Upgrade-launch gate (release.upgrade-launch, #8041; kill-and-reopen, #8049) ──
+# Before anything is published: the staged engine opens an older app.duckdb (made without the newest columns, with
+# a WAL left by a killed process) and must answer /api/health, and a SIGKILL during that open must still leave a
+# launchable database with its rows. A red names app.duckdb.wal and the migration.
+if [ "$SKIP_DMG" = false ] || [ "$RUN_GITHUB" = true ]; then
+  echo
+  echo "── Upgrade-launch gate (the staged engine opens an older app-support folder) ──"
+  if [ ! -d "$ENGINE_APP_STAGE" ]; then
+    echo "error: upgrade-launch gate: no staged engine at $ENGINE_APP_STAGE" >&2
+    mark Publish FAILED "upgrade-launch gate: no staged engine"
+    exit 1
+  fi
+  if ! "$RELEASE_DOCS_PY" "$ROOT_DIR/fichero-server/scripts/upgrade_launch_gate.py" \
+        --engine "$ENGINE_APP_STAGE" --mode both; then
+    echo "error: upgrade-launch gate FAILED (see UPGRADE-LAUNCH GATE lines above); nothing is published." >&2
+    mark Publish FAILED "upgrade-launch gate red"
+    exit 1
+  fi
+fi
+
 # fail_part REASON: end this TestFlight part (it runs in a subshell) with a
 # reason for the summary; the run goes on to the next part (#4 of 2026.11.14:
 # a stalled Mac upload must not cost iOS and the publish).
