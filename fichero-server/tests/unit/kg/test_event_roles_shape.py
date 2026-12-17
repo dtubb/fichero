@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from fichero_server.knowledge.statement_shape import goods_only
-from fichero_server.models.knowledge import SEED_EVENT_ROLES, Amount, AmountPart
+from fichero_server.models.statement_shape import Amount, AmountPart, SEED_EVENT_ROLES
 
 from ._shape_helpers import PAGES, claim, graph_of, span
 

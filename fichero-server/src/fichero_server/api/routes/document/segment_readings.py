@@ -92,12 +92,12 @@ from fichero_server.models.segments import (
     Segment,
     SegmentPass,
     SegmentPassChoice,
-    segment_order_key,
     derive_pass_provenance_kind,
     primary_live_segment_id,
     resolve_segment,
 )
 from fichero_server.core.off_loop import off_loop
+from fichero_server.models.segment_order import segment_order_key
 
 router = APIRouter(prefix="/segments")
 

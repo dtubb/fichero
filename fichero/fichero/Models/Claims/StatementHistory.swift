@@ -11,19 +11,31 @@ enum StatementHistory {
 
         init(from decoder: Decoder) throws {
             let box = try decoder.singleValueContainer()
-            if box.decodeNil() { self = .null }
-            else if let value = try? box.decode(Bool.self) { self = .bool(value) }
-            else if let value = try? box.decode(Double.self) { self = .number(value) }
-            else if let value = try? box.decode(String.self) { self = .string(value) }
-            else if let value = try? box.decode([JSONValue].self) { self = .array(value) }
-            else { self = .object(try box.decode([String: JSONValue].self)) }
+            if box.decodeNil() {
+                self = .null
+            } else if let value = try? box.decode(Bool.self) {
+                self = .bool(value)
+            } else if let value = try? box.decode(Double.self) {
+                self = .number(value)
+            } else if let value = try? box.decode(String.self) {
+                self = .string(value)
+            } else if let value = try? box.decode([JSONValue].self) {
+                self = .array(value)
+            } else {
+                self = .object(try box.decode([String: JSONValue].self))
+            }
+        }
+
+        private static func shownNumber(_ value: Double) -> String {
+            if value == value.rounded() { return String(Int(value)) }
+            return String(value)
         }
 
         /// What a reader sees for the value: the words as they are, numbers without a trailing ".0".
         var shown: String {
             switch self {
             case .string(let value): value
-            case .number(let value): value == value.rounded() ? String(Int(value)) : String(value)
+            case .number(let value): Self.shownNumber(value)
             case .bool(let value): value ? "yes" : "no"
             case .null: "none"
             case .array(let values): values.map(\.shown).joined(separator: ", ")

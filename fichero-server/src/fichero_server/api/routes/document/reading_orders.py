@@ -31,7 +31,7 @@ from fichero_server.api.errors import ErrorDetail as _RefusalBody
 from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import get_library_database, get_library_database_for_write
-from fichero_server.models.segments import segment_order_key
+from fichero_server.models.segment_order import segment_order_key
 from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 from fichero_server.db import Database
 from fichero_server.models import Segment

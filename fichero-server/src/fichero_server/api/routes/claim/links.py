@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from fichero_server.api.auth import action_context
+from fichero_server.api.routes.claim import revisions
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import claim_visible, document_reader, whole_library_reader_only, get_library_database, get_library_database_for_write
 from fichero_server.actions.registry import registry
@@ -27,6 +28,7 @@ from fichero_server.models import ClaimLinkListResponse, ClaimListResponse
 from fichero_server.core.off_loop import off_loop
 
 router = APIRouter(tags=["claim-links"])
+router.include_router(revisions.router)
 
 
 # =============================================================================

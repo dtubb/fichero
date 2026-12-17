@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, Any, Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from fichero_server.knowledge.statement_revisions import changing
-
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.auth import action_context, request_actor
 from fichero_server.api.routes.auth.accounts import _require_owner_or_bootstrap

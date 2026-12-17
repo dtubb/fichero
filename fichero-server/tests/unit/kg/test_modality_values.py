@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from fichero_server.models.knowledge import Modality
+from fichero_server.models.statement_shape import Modality
 
 from ._shape_helpers import claim, graph_of
 
