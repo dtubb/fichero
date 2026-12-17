@@ -13,8 +13,8 @@ extension SegmentService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw SegmentServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }

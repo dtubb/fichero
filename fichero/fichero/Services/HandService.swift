@@ -20,8 +20,8 @@ struct HandService {
                     InspectorHands.ListedHand(id: $0, label: hand.label, scribe: hand.scribe, date: hand.date, style: hand.style)
                 }
             }
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -41,8 +41,8 @@ struct HandService {
             }
         case .unprocessableContent:
             return []
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -82,8 +82,8 @@ struct HandService {
             return (attributions, body.withheld ?? 0)
         case .unprocessableContent:
             return ([], 0)
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }
