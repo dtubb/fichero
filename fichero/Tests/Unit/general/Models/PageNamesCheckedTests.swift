@@ -11,6 +11,8 @@ private final class NamesCheckedEngine: URLProtocol {
     nonisolated(unsafe) private static var seen: [Seen] = []
 
     static func reset() { lock.lock(); seen = []; lock.unlock() }
+    /// Each action answers with its own audit row, as the engine does; the window folds a repeated row into one step.
+    private static func auditId() -> String { lock.lock(); defer { lock.unlock() }; return "a\(seen.count)" }
     static func recorded() -> [Seen] { lock.lock(); defer { lock.unlock() }; return seen }
 
     override static func canInit(with request: URLRequest) -> Bool { request.url?.host == "names-checked.test" }
@@ -24,7 +26,7 @@ private final class NamesCheckedEngine: URLProtocol {
         Self.lock.unlock()
         let json = path.hasSuffix("/checked")
             ? #"{"checked":true,"by":"ana","at":"2026-12-14T09:30:00+00:00","cleared":null}"#
-            : #"{"ok":true,"audit_id":"a1","changed_domains":["document"],"result":{}}"#
+            : #"{"ok":true,"audit_id":"\#(Self.auditId())","changed_domains":["document"],"result":{}}"#
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
