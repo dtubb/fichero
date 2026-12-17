@@ -29,8 +29,8 @@ def match(recto: Image.Image, verso: Image.Image) -> dict[str, Any]:
     except ImportError:
         return {"show_through_only": False, "score": None, "reason": "no OpenCV"}
     recto_rgb, verso_rgb = np.asarray(recto.convert("RGB")), np.asarray(verso.convert("RGB"))
-    recto_dark = bt._darkness(recto_rgb, bt._paper(recto_rgb, 60))
-    verso_dark = bt._darkness(verso_rgb, bt._paper(verso_rgb, 60))
+    recto_dark = bt.darkness_under_paper(recto_rgb, bt.paper_estimate(recto_rgb, 60))
+    verso_dark = bt.darkness_under_paper(verso_rgb, bt.paper_estimate(verso_rgb, 60))
     recto_ink, verso_ink = float(np.percentile(recto_dark, 99.5)), float(np.percentile(verso_dark, 99.5))
     if recto_ink < RECTO_INK_MIN:
         return {"show_through_only": False, "score": None, "reason": "the page before has no ink to see through"}

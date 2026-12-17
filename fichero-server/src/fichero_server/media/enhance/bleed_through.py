@@ -25,7 +25,7 @@ _ECC_LONG_SIDE = 500
 Params = BleedThroughParams
 
 
-def _paper(rgb: Any, divisor: int) -> Any:
+def paper_estimate(rgb: Any, divisor: int) -> Any:
     """The paper under the ink: a closing per channel, blurred, at a working size and scaled back up (float32, H x W x 3)."""
     import cv2
     import numpy as np
@@ -41,7 +41,7 @@ def _paper(rgb: Any, divisor: int) -> Any:
     return closed.astype(np.float32)
 
 
-def _darkness(rgb: Any, paper: Any) -> Any:
+def darkness_under_paper(rgb: Any, paper: Any) -> Any:
     """How far each pixel is under the paper, on the grey of the page (float32, H x W)."""
     import cv2
     import numpy as np
@@ -87,8 +87,8 @@ def run(image: Image.Image, params: Params, verso: Image.Image | None = None) ->
         return image, account
     alpha = image.getchannel("A") if image.mode in {"RGBA", "LA"} else None
     rgb = np.asarray(image.convert("RGB"))
-    paper = _paper(rgb, params.window_divisor)
-    dark = _darkness(rgb, paper)
+    paper = paper_estimate(rgb, params.window_divisor)
+    dark = darkness_under_paper(rgb, paper)
     ink_level = float(np.percentile(dark, 99.5))
     if ink_level <= 8.0:  # no ink to tell show-through from
         return image, account
@@ -106,7 +106,7 @@ def run(image: Image.Image, params: Params, verso: Image.Image | None = None) ->
             account["reason"] = "no verso"
             return image, account
         verso_rgb = np.asarray(verso.convert("RGB"))
-        verso_dark = _darkness(verso_rgb, _paper(verso_rgb, params.window_divisor))
+        verso_dark = darkness_under_paper(verso_rgb, paper_estimate(verso_rgb, params.window_divisor))
         # both are registered as darkness (same polarity), the recto's without its own ink
         found = register_verso(np.clip(np.where(ink, 0.0, dark), 0, 255).astype("uint8"), np.clip(verso_dark, 0, 255).astype("uint8"))
         if found is None:
