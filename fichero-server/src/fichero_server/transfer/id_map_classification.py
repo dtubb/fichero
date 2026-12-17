@@ -221,6 +221,7 @@ CLASSIFICATION: dict[str, tuple[str, str]] = {
     "KnowledgeClaim.scribe_entity_id": (MAPPED, _KG),
     "KnowledgeClaim.editor_entity_id": (MAPPED, _KG),
     "KnowledgeClaim.merged_into_id": (MAPPED, "a merged claim's survivor, carried with it"),
+    "StatementRevision.claim_id": (MAPPED, "a statement's versions travel with the statement"),
     "KnowledgeClaimLink.claim_id": (MAPPED, "a link between claims; cut when one stays"),
     "KnowledgeClaimLink.related_claim_id": (MAPPED, "a link between claims; cut when one stays"),
     "KnowledgeEntity.source_document_ids": (MAPPED, "the mentioning pages in the set mapped; others dropped from the target's copy"),
