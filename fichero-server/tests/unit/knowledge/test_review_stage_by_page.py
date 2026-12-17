@@ -29,8 +29,7 @@ def _run(verdicts, claims=CLAIMS):
         calls.append(kwargs)
         return sr.Verdicts(items=[sr.Verdict(**v) for v in verdicts])
 
-    sr._ASKED.clear()
-    out = asyncio.run(sr.review_page(PAGE, claims, CONFIG, proposed_by="spacy:es", check=_check, ask=ask))
+    out = asyncio.run(sr.review_page(PAGE, claims, CONFIG, proposed_by="spacy:es", check=_check, ask=ask, store={}))
     return out, calls
 
 
@@ -72,17 +71,17 @@ def test_the_same_page_and_statements_are_not_asked_twice():
         calls.append(1)
         return sr.Verdicts(items=[])
 
-    sr._ASKED.clear()
+    saved: dict = {}  # what the page's document keeps: a second process starts from it, not from memory
     for _ in range(2):
-        asyncio.run(sr.review_page(PAGE, CLAIMS, CONFIG, proposed_by="spacy:es", check=_check, ask=ask))
-    assert len(calls) == 1
+        asyncio.run(sr.review_page(PAGE, CLAIMS, CONFIG, proposed_by="spacy:es", check=_check, ask=ask, store=saved))
+    assert len(calls) == 1 and len(saved) == 1
+    assert not hasattr(sr, "_ASKED")
 
 
 def test_an_unreachable_reviewer_leaves_every_statement_standing():
     async def ask(**kwargs):
         raise RuntimeError("no server")
 
-    sr._ASKED.clear()
     standing, rejected = asyncio.run(sr.review_page(PAGE, CLAIMS, CONFIG, proposed_by="p", check=_check, ask=ask))
     assert len(standing) == 3 and rejected == []
     assert {c["review"]["verdict"] for c in standing} == {"unreviewed"}
