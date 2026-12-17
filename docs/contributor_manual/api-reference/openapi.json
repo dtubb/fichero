@@ -26992,6 +26992,138 @@
         }
       }
     },
+    "/api/claims/{claim_id}/revisions": {
+      "get": {
+        "tags": [
+          "claims",
+          "claims"
+        ],
+        "summary": "List Claim Revisions",
+        "description": "The statement's earlier versions, oldest first: each the whole earlier shape, who changed it, the verdict and the reason.",
+        "operationId": "list_claim_revisions_api_claims__claim_id__revisions_get",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Claim Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementRevisionList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/claims/{claim_id}/revert": {
+      "post": {
+        "tags": [
+          "claims",
+          "claims"
+        ],
+        "summary": "Revert Claim",
+        "operationId": "revert_claim_api_claims__claim_id__revert_post",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Claim Id"
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The revision whose earlier shape the statement goes back to",
+              "title": "Revision Id"
+            },
+            "description": "The revision whose earlier shape the statement goes back to"
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeClaim"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/transfer": {
       "post": {
         "tags": [
@@ -90606,6 +90738,12 @@
             "nullable": true,
             "title": "Review Reason"
           },
+          "evidence_changed": {
+            "type": "boolean",
+            "title": "Evidence Changed",
+            "description": "A span's reading was replaced and the words were not found again: the statement waits for a person (#7972).",
+            "default": false
+          },
           "source_supports": {
             "items": {
               "$ref": "#/components/schemas/SourceSupport"
@@ -110119,6 +110257,12 @@
             "nullable": true,
             "title": "Review Reason"
           },
+          "evidence_changed": {
+            "type": "boolean",
+            "title": "Evidence Changed",
+            "description": "A span's reading was replaced and the words were not found again: the statement waits for a person (#7972).",
+            "default": false
+          },
           "source_supports": {
             "items": {
               "$ref": "#/components/schemas/SourceSupport"
@@ -116639,6 +116783,118 @@
         ],
         "title": "StartWorkflow",
         "description": "One shipped workflow Start runs, the recipe steps it carries out, and its model."
+      },
+      "StatementRevision": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "claim_id": {
+            "type": "string",
+            "title": "Claim Id"
+          },
+          "revision_of": {
+            "type": "string",
+            "nullable": true,
+            "title": "Revision Of",
+            "description": "the revision of this statement before this one"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "extraction",
+              "review",
+              "edit",
+              "merge",
+              "re-extraction",
+              "revert",
+              "reanchor"
+            ],
+            "title": "Kind",
+            "default": "edit"
+          },
+          "before": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Before",
+            "description": "the statement as it was before the change, whole"
+          },
+          "changed_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Changed By",
+            "description": "the person, or the model; none when nobody recorded it"
+          },
+          "changed_by_kind": {
+            "type": "string",
+            "enum": [
+              "model",
+              "person",
+              "process"
+            ],
+            "nullable": true,
+            "title": "Changed By Kind"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prompt Version"
+          },
+          "verdict": {
+            "type": "string",
+            "nullable": true,
+            "title": "Verdict"
+          },
+          "reason_code": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason Code"
+          },
+          "reason_text": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claim_id",
+          "before"
+        ],
+        "title": "StatementRevision",
+        "description": "One change to a statement: the whole earlier shape, who or what changed it, the verdict and the reason (#7972)."
+      },
+      "StatementRevisionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StatementRevision"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "count"
+        ],
+        "title": "StatementRevisionList"
       },
       "Status": {
         "type": "string",
