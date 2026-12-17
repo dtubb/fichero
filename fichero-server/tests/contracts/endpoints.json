@@ -3176,6 +3176,36 @@
         "response_model": "ClaimListResponse"
       },
       {
+        "method": "POST",
+        "path": "/claims/{claim_id}/revert",
+        "operation_id": "revert_claim_api_claims__claim_id__revert_post",
+        "summary": "Revert Claim",
+        "path_params": [
+          "claim_id"
+        ],
+        "query_params": [
+          {
+            "name": "revision_id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "KnowledgeClaim"
+      },
+      {
+        "method": "GET",
+        "path": "/claims/{claim_id}/revisions",
+        "operation_id": "list_claim_revisions_api_claims__claim_id__revisions_get",
+        "summary": "List Claim Revisions",
+        "path_params": [
+          "claim_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "StatementRevisionList"
+      },
+      {
         "method": "PATCH",
         "path": "/claims/{claim_id}/transition",
         "operation_id": "transition_claim_api_claims__claim_id__transition_patch",

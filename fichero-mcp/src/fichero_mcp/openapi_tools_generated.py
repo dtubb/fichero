@@ -2156,6 +2156,23 @@ def fichero_claim_links_get_related_claims(
     return _rt.call("GET", f"/api/claims/{claim_id}/related", params={"relation_type": relation_type})
 
 
+def fichero_claims_revert(
+    *,
+    claim_id: Annotated[str, Field(description='Claim Id')],
+    revision_id: Annotated[str, Field(description='The revision whose earlier shape the statement goes back to')],
+) -> Any:
+    'Revert Claim\n\nRoute: POST /api/claims/{claim_id}/revert (toolset `claims`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/claims/{claim_id}/revert", params={"revision_id": revision_id})
+
+
+def fichero_claims_list_revisions(
+    *,
+    claim_id: Annotated[str, Field(description='Claim Id')],
+) -> Any:
+    "List Claim Revisions\n\nThe statement's earlier versions, oldest first: each the whole earlier shape, who changed it, the verdict and the reason.\n\nRoute: GET /api/claims/{claim_id}/revisions (toolset `claims`; reads)."
+    return _rt.call("GET", f"/api/claims/{claim_id}/revisions")
+
+
 def fichero_claim_curation_transition(
     *,
     claim_id: Annotated[str, Field(description='Claim Id')],
@@ -10262,6 +10279,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_claim_links_list", "claim-links", "GET", "/api/claims/{claim_id}/links", fichero_claim_links_list),
     GeneratedTool("fichero_claim_links_create", "claim-links", "POST", "/api/claims/{claim_id}/links", fichero_claim_links_create),
     GeneratedTool("fichero_claim_links_get_related_claims", "claim-links", "GET", "/api/claims/{claim_id}/related", fichero_claim_links_get_related_claims),
+    GeneratedTool("fichero_claims_revert", "claims", "POST", "/api/claims/{claim_id}/revert", fichero_claims_revert),
+    GeneratedTool("fichero_claims_list_revisions", "claims", "GET", "/api/claims/{claim_id}/revisions", fichero_claims_list_revisions),
     GeneratedTool("fichero_claim_curation_transition", "claim-curation", "PATCH", "/api/claims/{claim_id}/transition", fichero_claim_curation_transition),
     GeneratedTool("fichero_classifications_list_values", "classifications", "GET", "/api/classifications", fichero_classifications_list_values),
     GeneratedTool("fichero_classifications_create_value", "classifications", "POST", "/api/classifications", fichero_classifications_create_value),
