@@ -381,6 +381,30 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   own clause with `doubt` `disputed`; a statement a person decided, or two in a language with no
   doubt words, makes no dispute. Tests: `fichero-server/tests/unit/knowledge/test_paragraph_doubt.py::test_a_dispute_is_one_sentence_with_both_readings`,
   `test_a_confirmed_statement_in_a_dispute_is_said_plainly`, `test_a_dispute_is_served_by_the_route`.
+- `kg.para.attributed-to-its-source` — **[PARTIAL]** (#7822 points 1, 2 and 6; `etp.para.attributed-by-default-and-on-confirmation`,
+  `ontology.agency.recorded-as-stated-never-asserted`) a sentence is opened with the table's "según {source}," /
+  "according to {source}," when a statement of it names its source or speaker (`claim_speaker`, `speaker_name`, else the
+  label of the first asserter, reporter or source-document step of its attribution chain), is reported by a source (a
+  reporter step), or has an agent that is not a person (its subject entity's kind is neither `person` nor `other`);
+  with no name the table's generic "una fuente" / "a source" stands. A person's confirmation changes none of it.
+  A group holding one such statement is attributed whole, never asserted. Built: the sentence opening, in a language with
+  doubt words; its words are `table:<language>:according` and its source is a `claim:<id>:<field>` segment. Not built: a
+  per-clause attribution in a joined sentence, a source's label from the document record (Step 11.12 of the umbrella),
+  the project's list of plain-record kinds, a "belief" or "miracle" modality as its own value (the reported step stands
+  for it), the hearsay and denial wording. Tests in `fichero-server/tests/unit/knowledge/test_paragraph_attributes_by_default.py`:
+  `test_what_an_image_is_said_to_do_is_attributed_to_its_source_never_asserted`,
+  `test_the_same_statement_of_a_person_is_said_plainly_and_a_confirmation_never_removes_the_attribution`,
+  `test_a_statement_the_source_reports_is_attributed_whoever_the_agent_is`,
+  `test_a_sentence_can_name_its_source_and_its_speaker`,
+  `test_an_undated_attributed_sentence_keeps_its_attribution_after_the_undated_words`.
+- `kg.para.dispute-names-its-sources` — **[PARTIAL]** (#7822 point 10) in a dispute each reading is attributed to its
+  statement's own source in short form where it names one ("… según el libro de bautismos y Nóvita según el censo"),
+  else with the table's "según una fuente" / "según otra". Only a stored `contradicts` link makes a dispute, so two
+  birthplaces or two birth years are shown as disagreeing once the link is stored; nothing infers it. Not built: a link
+  written for statements that cannot both hold (a one-valued verb such as a birth). Tests in the same file:
+  `test_two_birthplaces_that_disagree_each_name_their_source`,
+  `test_two_birth_years_that_disagree_say_so_in_english`,
+  `test_a_disputed_statement_of_a_non_person_agent_is_not_attributed_twice`.
 - `kg.para.person-decision-is-plain` — **[OK]** (#4751, → #6839) rule 2 outranks 3 to 5: a
   statement a person confirmed carries no hedge whatever its figure. Test (in `test_paragraph_doubt.py`):
   `test_a_confirmed_statement_is_never_hedged`.
