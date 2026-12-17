@@ -267,3 +267,22 @@ def test_recheck_reads_every_held_fixed_and_closes_only_those_the_review_agrees_
     r2 = bt.recheck(tmp_path, cls="residue", ask=lambda q: "AGREE\nleft is shown")
     assert r2["closed"] == 1 and ("issue", "edit", "4", "--title", "left of 4") in calls and not any(a[:3] == ("issue", "close", "4") for a in calls)
     assert bt.undo(tmp_path, r2["batch"]) == 1 and ("issue", "edit", "4", "--title", "t4") in calls, "undo restores the title"
+
+
+def test_the_sweep_of_part_of_issues_plans_only_the_named_ones_and_applies_only_fixed_by_kind(tmp_path, monkeypatch):
+    """#8090: `plan --only` keeps the named numbers; `apply --only-class fixed` closes an internal issue and labels the one the person sees."""
+    from fichero_builder import landed
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / "harness.toml").write_text('[models]\nreviewer_fast = { provider = "claude-code", model = "sonnet" }\n')
+    dec = [{"issue": 1, "title": "t1", "class": "fixed", "evidence": "e1", "action": "close"},
+           {"issue": 2, "title": "t2", "class": "fixed", "evidence": "e2", "action": "close"},
+           {"issue": 3, "title": "t3", "class": "duplicate", "evidence": "e3", "action": "close"}]
+    bt.plan_path().write_text(json.dumps({"decisions": dec}))
+    calls = []
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or ('{"body": "b"}' if a[:2] == ("issue", "view") else ""))
+    monkeypatch.setattr(landed, "visible_issues", lambda gh, numbers, files: {2})
+    r = bt.apply(tmp_path, ask=lambda p: "AGREE\nok", only_class="fixed")
+    assert r["closed"] == 2 and not [a for a in calls if a[:3] == ("issue", "close", "3")], "only the fixed class"
+    assert [a for a in calls if a[:2] == ("issue", "close")][0][2] == "1"
+    assert ("issue", "edit", "2", "--add-label", "landed") in calls and not [a for a in calls if a[:3] == ("issue", "close", "2")]
+    assert any(x.get("what") == "labelled" and x["issue"] == 2 for x in journal.read())

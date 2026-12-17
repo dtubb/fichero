@@ -299,15 +299,16 @@ def plan_path() -> Path:
     return journal.STATE / "triage-plan.json"
 
 
-def plan(root, gh: str = "gh") -> dict:
-    """Read everything, decide, write the plan file and one `triage-bulk` plan row; changes nothing on GitHub."""
+def plan(root, gh: str = "gh", only: set[int] | None = None) -> dict:
+    """Read everything, decide, write the plan file and one `triage-bulk` plan row; changes nothing on GitHub.
+    `only`: the plan keeps just those issue numbers (#8090: the one-time sweep of issues cited only by `Part of` lines)."""
     rules = tomllib.loads((Path(root) / "harness.toml").read_text())
     repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
     issues = issue_reconcile.issue_rows("open", "number,title,labels,milestone", 20000, gh=gh, cwd=root)
     closed = issue_reconcile.issue_rows("closed", "number,title,labels,milestone", 20000, gh=gh, cwd=root)
     decided = classify(issues, closed, fixes_by_issue(repo, f"origin/{branch}"), left_open(journal.read_cached()), spec_citations(root))
     done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "closed"}
-    p = {"made": time.strftime("%Y-%m-%dT%H:%M:%S"), "decisions": [d for d in decided if d["issue"] not in done]}
+    p = {"made": time.strftime("%Y-%m-%dT%H:%M:%S"), "decisions": [d for d in decided if d["issue"] not in done and (only is None or d["issue"] in only)]}
     plan_path().write_text(json.dumps(p, indent=1))
     counts = {c: sum(1 for d in p["decisions"] if d["class"] == c) for c in ("fixed", "duplicate", "spec-ok", "residue", "keep", "question")}
     journal.append("triage-bulk", what="plan", counts=counts, open=len(issues))
@@ -357,15 +358,17 @@ def review(root, sample: list[dict], gh: str, ask=None, model: str = "") -> dict
     return out
 
 
-def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
-    """The next BATCH closes of the plan: a sample reviewed, a disputed class held back as questions, the rest closed with a comment."""
+def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -> dict:
+    """The next BATCH closes of the plan: a sample reviewed, a disputed class held back as questions, the rest closed with a comment.
+    `only_class` takes that class alone. A `fixed` issue the person sees (landed.visible_issues, no changed files known) is labelled `landed`
+    with the evidence instead of closed: a published release closes it (#8090, owner ruling 2026-12-17)."""
     p = json.loads(plan_path().read_text())
     # 2026-11-28: a held issue is taken again only when the judge read it AFTER it was held (a new decision); `judged: True` (an
     # older plan) is never newer. Before, a judged issue was retaken on every apply and its batch reviewed again each time.
     judged = {d["issue"]: d["judged"] for d in p["decisions"] if isinstance(d.get("judged"), str)}
     done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and (r.get("what") in ("closed", "retitled")
             or (r.get("what") == "held" and not judged.get(r["issue"], "") > str(r.get("ts", ""))))}
-    batch = [d for d in p["decisions"] if d["action"] in ("close", "retitle") and d["issue"] not in done][:BATCH]
+    batch = [d for d in p["decisions"] if d["action"] in ("close", "retitle") and d["issue"] not in done and (not only_class or d["class"] == only_class)][:BATCH]
     if not batch:
         return {"batch": "", "closed": 0, "held": 0}
     bid = f"tb-{batch[0]['issue']}-{batch[-1]['issue']}"
@@ -377,6 +380,8 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
     for d in sample:
         journal.append("triage-bulk", what="reviewed", batch=bid, issue=d["issue"], cls=d["class"], agrees=verdicts[d["issue"]][0], why=verdicts[d["issue"]][1], model=model)
     closed = held = 0
+    from fichero_builder import landed
+    seen = landed.visible_issues(gh, [d["issue"] for d in batch if d["class"] == "fixed"], []) if only_class == "fixed" else set()
     for d in batch:
         if d["class"] in disputed:
             journal.append("triage-bulk", what="held", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"],
@@ -388,6 +393,10 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0) -> dict:
             _gh(gh, root, "issue", "edit", str(d["issue"]), "--title", d["new_title"])
             _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Retitled by the backlog triage (residue): {d['evidence']}.\nIt was: {d['title']}\n\n{undo_line}")
             journal.append("triage-bulk", what="retitled", batch=bid, issue=d["issue"], cls=d["class"], was=d["title"], title=d["new_title"])
+        elif d["class"] == "fixed" and only_class and d["issue"] in seen:
+            _gh(gh, root, "issue", "edit", str(d["issue"]), "--add-label", "landed")
+            _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Done work the person sees ({d['evidence']}): it closes with the release that carries it.\n\n{undo_line}")
+            journal.append("triage-bulk", what="labelled", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"])
         else:
             _gh(gh, root, "issue", "close", str(d["issue"]), "--reason", GH_REASON[d["class"]], "--comment",
                 f"Closed by the backlog triage ({d['class']}): {d['evidence']}.\n\n{undo_line}")
@@ -450,12 +459,12 @@ def undo(root, bid: str, gh: str = "gh") -> int:
 def main(a) -> int:
     try:
         if a.what == "plan":
-            r = plan(a.root, a.gh)
+            r = plan(a.root, a.gh, only={int(x) for x in a.only.replace("#", "").replace(",", " ").split()} or None)
             print(f"{r['open']} open; would close {r['closes']}: " + ", ".join(f"{k} {v}" for k, v in r["counts"].items()) + f"  (plan: {plan_path()})")
         elif a.what == "judge":
             print(json.dumps(judge(a.root, a.gh, batches=a.batches, newest=a.newest)))
         elif a.what == "apply":
-            r = apply(a.root, a.gh)
+            r = apply(a.root, a.gh, only_class=a.only_class)
             print(json.dumps(r))
         elif a.what == "recheck":
             print(json.dumps(recheck(a.root, a.gh, cls=a.cls)))
