@@ -733,11 +733,12 @@ def main(argv=None) -> int:
         journal.STATE = Path(a.state) if a.state else journal.STATE
         try:  # the console's copy, when it runs and has one (worked out hourly); else one gh read here
             v = json.loads(urllib.request.urlopen("http://127.0.0.1:8766/api/roadmap", timeout=3).read())
-            est = v["estimates"]
+            est, flow = v["estimates"], v.get("flow", "")
         except (OSError, ValueError, KeyError):
-            est = eta.estimate(eta.fetch(a.root, a.gh), _t.strftime("%Y-%m-%d"))
+            rows = eta.fetch(a.root, a.gh)
+            est, flow = eta.estimate(rows, _t.strftime("%Y-%m-%d")), eta.flow(rows, _t.strftime("%Y-%m-%d"))
         if a.line:
-            print(eta.line(est))
+            print(eta.line(est, flow))
         elif a.json:
             print(json.dumps(est, indent=1, sort_keys=True))
         else:

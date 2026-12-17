@@ -74,8 +74,22 @@ def open_history(issues: list[dict], today: str, days: int = 90, groups: dict[st
     return out
 
 
-def line(est: dict) -> str:
-    """The one line for the status text: the whole backlog's 14-day range."""
+def flow(issues: list[dict], today: str) -> str:
+    """#8090: the issues opened and closed yesterday and over the 7 whole days before today, and the open count now, so growth shows daily."""
+    def n(days: list[str]) -> str:
+        return f"{sum(i['created'] in days for i in issues)} opened, {sum(i['closed'] in days for i in issues)} closed"
+    back = _days_back(today, 7)
+    open_now = sum(1 for i in issues if not i["closed"])
+    return f"issues yesterday {n(back[-1:])}; 7 d {n(back)}; {open_now} open"
+
+
+def line(est: dict, flow_text: str = "") -> str:
+    """The one line for the status text: the whole backlog's 14-day range, then (when given) the opened/closed counts."""
+    text = _eta_line(est)
+    return f"{text}; {flow_text}" if flow_text else text
+
+
+def _eta_line(est: dict) -> str:
     a = est.get(ALL) or {}
     r = a.get("14") or {}
     if not a:
