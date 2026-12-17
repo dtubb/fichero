@@ -13,16 +13,16 @@ ROOT = Path(__file__).resolve().parents[4]
 
 
 def test_the_pin_is_one_exact_version():
-    assert re.fullmatch(r"\d+\.\d+\.\d+", (ROOT / ".briefcase-version").read_text().strip())
+    assert re.fullmatch(r"\d+\.\d+\.\d+", (ROOT / "scripts/briefcase-version").read_text().strip())
 
 
 def test_setup_venv_installs_the_pin_into_the_briefcase_venv():
     script = (ROOT / "scripts/setup_venv.sh").read_text()
     assert "fichero-server/.briefcase-venv" in script
-    assert '"briefcase==$(tr -d \'[:space:]\' < "$ROOT/.briefcase-version")"' in script
+    assert '"briefcase==$(tr -d \'[:space:]\' < "$ROOT/scripts/briefcase-version")"' in script
 
 
 def test_preflight_looks_where_setup_venv_installs_and_prints_the_pin():
     preflight = (ROOT / "scripts/preflight-embedded-engine.sh").read_text()
     assert "$ENGINE_DIR/.briefcase-venv/bin/briefcase" in preflight
-    assert ".briefcase-version" in preflight and "BRIEFCASE_FOUND" in preflight
+    assert "scripts/briefcase-version" in preflight and "BRIEFCASE_FOUND" in preflight

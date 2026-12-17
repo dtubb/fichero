@@ -6,7 +6,7 @@
 #   2. the briefcase `requires` of [tool.briefcase.app.fichero_server] and its .macOS block (spaCy's language
 #      models, the PyObjC frameworks, ...), with uv.lock's versions as constraints;
 #   3. Kraken and MLX by the same install scripts the bundle uses ([tool.fichero.kraken_bundle], [.mlx_bundle]);
-#   4. briefcase, at the version .briefcase-version pins, in fichero-server/.briefcase-venv (the release's Engine step runs it).
+#   4. briefcase, at the version scripts/briefcase-version pins, in fichero-server/.briefcase-venv (the release's Engine step runs it).
 # Then it imports what a Kraken, MLX, YOLO and spaCy recipe needs, and fails naming anything missing.
 # The repo-root .venv links to it. Re-run after a lock, pyproject or Python pin change; the last line compares Macs.
 # UV_PROJECT_ENVIRONMENT=<dir> builds that venv instead (another checkout's, from this tree) and links nothing.
@@ -38,9 +38,9 @@ SITE="$("$VPY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
 "$VPY" "$ROOT/scripts/install_kraken_into_engine_bundle.py" "$SITE"
 "$VPY" "$ROOT/scripts/install_mlx_into_engine_bundle.py" "$SITE"
 
-# 4. briefcase, pinned by .briefcase-version (#8037), in its own venv: scripts/preflight-embedded-engine.sh runs it from there.
+# 4. briefcase, pinned by scripts/briefcase-version (#8037), in its own venv: scripts/preflight-embedded-engine.sh runs it from there.
 "$UV" venv --python "$PY" "$ROOT/fichero-server/.briefcase-venv"
-"$UV" pip install --python "$ROOT/fichero-server/.briefcase-venv/bin/python" "briefcase==$(tr -d '[:space:]' < "$ROOT/.briefcase-version")"
+"$UV" pip install --python "$ROOT/fichero-server/.briefcase-venv/bin/python" "briefcase==$(tr -d '[:space:]' < "$ROOT/scripts/briefcase-version")"
 
 # What a recipe needs must import, or this fails naming it.
 "$VPY" - <<'EOF'

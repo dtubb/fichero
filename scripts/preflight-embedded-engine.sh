@@ -128,7 +128,7 @@ else
   exit 1
 fi
 
-BRIEFCASE_PIN="$(tr -d '[:space:]' < "$ROOT_DIR/.briefcase-version")"
+BRIEFCASE_PIN="$(tr -d '[:space:]' < "$ROOT_DIR/scripts/briefcase-version")"
 BRIEFCASE_FOUND="$("$BRIEFCASE" --version 2>/dev/null | tail -n 1 | tr -d '[:space:]')"
 echo "Building embedded engine with Briefcase $BRIEFCASE_FOUND (pinned $BRIEFCASE_PIN)"
 if [ "$BRIEFCASE_FOUND" != "$BRIEFCASE_PIN" ]; then
