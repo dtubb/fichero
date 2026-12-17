@@ -17,7 +17,7 @@
     "fichero-server/src/fichero_server/api/routes/document/segment_conversion.py": 1859,
     "fichero-server/src/fichero_server/api/routes/document/segment_readings.py": 2373,
     "fichero-server/src/fichero_server/api/routes/document/segments.py": 7234,
-    "fichero-server/src/fichero_server/api/routes/entity/entities.py": 2904,
+    "fichero-server/src/fichero_server/api/routes/entity/entities.py": 2912,
     "fichero-server/src/fichero_server/api/routes/ingest/core.py": 1710,
     "fichero-server/src/fichero_server/api/routes/ingest/image_editing.py": 1870,
     "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py": 1996,
