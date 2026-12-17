@@ -358,7 +358,7 @@ imported and its tests were not run.
 - `data.backup.before-a-migration` [GAP] — the first open by a new release copies the database before it
   migrates, so a bad migration can be undone. Step 1.11, #8052.
 - `data.backup.failure-is-said` [PARTIAL] — a scheduled snapshot that fails raises an Activity note. Today it is
-  logged (`db/storage_snapshots.py:1001-1003`). Step 4.3, #8080.
+  logged (`db/storage_snapshots.py:992`, `logger.exception`). Step 4.3, #8080.
 
 ### Security
 
