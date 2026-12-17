@@ -64,7 +64,7 @@ class PdfPages:
         try:
             textpage = page.get_textpage()
             try:
-                return textpage.get_text_bounded().replace("\r\n", "\n")
+                return textpage.get_text_range().replace("\r\n", "\n")
             finally:
                 textpage.close()
         finally:

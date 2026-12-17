@@ -383,3 +383,20 @@ class TestWordsAreReadThroughPdfium:
 
         with PdfPages(scanned_pdf) as pdf:
             assert pdf.words(0) == []
+
+
+def test_a_turned_page_whose_text_reads_upright_keeps_every_line_end(tmp_path: Path):
+    """A landscape page stored turned (/Rotate 90) with its text drawn to read upright: pdfium's read of the
+    text inside the page box lost the end of a line there and joined two words ("betaline2")."""
+    path = tmp_path / "landscape.pdf"
+    doc = fitz.open()
+    page = doc.new_page(width=400, height=600)
+    page.set_rotation(90)
+    for number, x in enumerate((100, 140, 180)):
+        page.insert_text((x, 300), f"line{number} alpha beta", fontsize=12, rotate=90)
+    doc.save(str(path))
+    doc.close()
+
+    with PdfPages(path) as pdf:
+        assert pdf.text(0).splitlines() == ["line0 alpha beta", "line1 alpha beta", "line2 alpha beta"]
+        assert [word[4] for word in pdf.words(0)] == ["line0", "alpha", "beta", "line1", "alpha", "beta", "line2", "alpha", "beta"]
