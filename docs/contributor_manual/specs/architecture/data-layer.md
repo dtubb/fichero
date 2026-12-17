@@ -329,8 +329,10 @@ imported and its tests were not run.
 
 ### Recovery
 
-- `data.recovery.always-starts` [BROKEN] — no state of any database stops the engine from starting and saying
-  what is wrong. Today a WAL that cannot replay fails every open of `app.duckdb`. Step 1.1, #8041.
+- `data.recovery.always-starts` [BROKEN] — no state of any database stops the engine from saying what is wrong.
+  A WAL that cannot replay is set aside and the engine starts (next line); an app database that still cannot open
+  has the one behaviour of `data.recovery.failure-is-not-swallowed`. Today a WAL that cannot replay fails every
+  open of `app.duckdb`. Step 1.1, #8041.
 - `data.recovery.unreplayable-wal-is-set-aside` [GAP] — on the bundled DuckDB's replay error, once per file per
   process, the `.wal` is renamed `<file>.wal.unreplayable-<time>`, the database is opened and checkpointed, and the
   person is told what was set aside and where (P1). It is never deleted. The matcher is the bundled DuckDB's
@@ -340,9 +342,12 @@ imported and its tests were not run.
   Acceptance: after a set-aside, a second `kill -9` and a third start still open; recovery without the checkpoint
   of `data.durability.checkpoint-after-migrations` re-arms the trap, so one test holds both together.
   Step 1.1, #8041.
-- `data.recovery.failure-is-not-swallowed` [BROKEN] — a database that cannot open is reported on `/api/health` with
-  its reason, and the engine does not answer as started. Today `_seed_builtin_providers` swallows it
-  (`api/main.py:345-350`, `:1063-1076`) and each request retries the open. Step 1.2, #8045.
+- `data.recovery.failure-is-not-swallowed` [BROKEN] — when `app.duckdb` cannot open, one thing happens: the
+  engine says it on health and ends non-zero. `/api/health`, which answers without the database
+  (`engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`), answers `unhealthy`
+  naming `app-db` and the reason; every other route refuses with that reason; no request retries the open; the
+  process then exits non-zero. Today `_seed_builtin_providers` swallows it (`api/main.py:345-350`, `:1063-1076`)
+  and each request retries the open. Step 1.2, #8045.
 - `data.recovery.project-says-what-to-do` [GAP] — a project that cannot open says why and offers its newest
   snapshot. Today: "Failed to initialize library database" (`db/manager.py:390-395`). Step 4.4, #8079 and #8080.
 - `data.recovery.restore-works-on-a-broken-project` [GAP] — a restore does not need the present database to be
@@ -580,6 +585,8 @@ Each row is a note. The original line stays where it is, with its tag, until its
 | `source.store.saved-is-found-after-a-crash` [OK] | `source/source-model.md:1568` | Must agree; same test. Too wide in the same way: true for plain indexes, not for unique ones |
 | `source.store.one-managed-database` [PARTIAL] | `source/source-model.md:1569` | Same rule; `data.store.one-managed-database` lists the remaining exceptions |
 | `source.store.close-waits-then-closes-everything` [OK] | `source/source-model.md:1610` | Same line under a `data.` id |
+| `engine.launch.health-answers-before-the-rest` [OK] | `harness/engine-startup-lifecycle.md:88` | Must agree: health answers before the shared database is open, so it can name a failed open (`data.recovery.failure-is-not-swallowed`) |
+| `engine.health.answers-fast-under-load` [OK] | `harness/engine-startup-lifecycle.md:92` | Must agree: health never waits on a database, also when the app database cannot open |
 | `engine.app-database-made-once-at-start` [OK] | `harness/engine-startup-lifecycle.md:89` | Same; `data.recovery.failure-is-not-swallowed` belongs beside it: made once, and a failure to make it is said |
 | `safety.snapshot.*`, `safety.net.restore-stops-the-workers-first` | `safety/undo-trash-rollback.md:145-153` | Kept there; `data.backup.*`, `data.recovery.restore-*`, `data.cross-store.snapshot-is-one-moment` and `data.cross-store.restore-is-atomic` add to them |
 | `runtime.torch.exits-cleanly` [PARTIAL] | `ai/local-runtimes.md:363` | Must agree: the fast exit closes every database first (`core/fast_exit.py:19-29`) |
