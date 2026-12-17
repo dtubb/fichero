@@ -1679,7 +1679,6 @@ ML_DSA_65_ALGORITHM = "ml-dsa-65"  # the one accepted sign-in algorithm (crypto.
 
 class AccountClient(BaseModel):
     """One client acting for a person (multiuser-always-on, slice 1): a device, the app, the CLI or an MCP client.
-
     It holds the client's PUBLIC key; the private half never reaches the engine."""
 
     model_config = ConfigDict(from_attributes=True)

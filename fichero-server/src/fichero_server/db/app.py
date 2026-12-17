@@ -30,8 +30,7 @@ from fichero_server.core.duckdb_session import checkpoint_tolerating_writers, co
 from pydantic import BaseModel
 from fichero_server.db.storage import settings
 from fichero_server.models import (
-    ML_DSA_65_ALGORITHM,
-    P256_ALGORITHM,
+    ML_DSA_65_ALGORITHM, P256_ALGORITHM,
     ActionAudit,
     AccountClient,
     AccountInvite,
@@ -1996,13 +1995,9 @@ class AppDatabase:
         return row is not None
 
     def user_has_key(self, user_id: str) -> bool:
-        """True when the person has a live client whose key the engine accepts (ML-DSA-65).
-
-        A P-256 row is refused at every sign-in route, so it does not count: the owner must be able to register a new key."""
         with self._lock:
             row = fetch_one(self.conn.execute(
-                "SELECT 1 FROM clients WHERE user_id = ? AND public_key_pem <> '' AND revoked_at IS NULL "
-                "AND key_algorithm = ? LIMIT 1",
+                "SELECT 1 FROM clients WHERE user_id = ? AND public_key_pem <> '' AND revoked_at IS NULL AND key_algorithm = ? LIMIT 1",
                 [user_id, ML_DSA_65_ALGORITHM],
             ))
         return row is not None
