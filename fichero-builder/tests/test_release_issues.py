@@ -171,6 +171,6 @@ def test_visible_numbers_need_the_heading_and_an_owning_behaviour_not_the_phrase
     d.mkdir(parents=True)
     (d / "harness.md").write_text("# H\n\nThe rule is about What the person sees in a window.\n\n- `h.a` [OK] (#11) a behaviour.\n")
     (d / "ui.md").write_text("# U\n\n## What the person sees\n\n- `u.a` [OK] (#12) a behaviour.\n\nSee also #13 in text.\n")
-    assert not 11 in release_issues.visible_numbers(tmp_path)
+    assert 11 not in release_issues.visible_numbers(tmp_path)
     assert 12 in release_issues.visible_numbers(tmp_path)
-    assert not 13 in release_issues.visible_numbers(tmp_path)
+    assert 13 not in release_issues.visible_numbers(tmp_path)
