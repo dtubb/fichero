@@ -17,13 +17,23 @@ extension EntityDigestContent {
                     .lineSpacing(6)
                     .textSelection(.enabled)
                     .environment(\.openURL, OpenURLAction { url in
-                        guard let claimId = ReadableEntry.claimId(fromCitation: url),
-                              let claim = claims.first(where: { $0.id == claimId }),
-                              let request = ClaimSourceRequest.request(for: claim, destination: .both)
-                        else { return .discarded }
-                        claimSourceNavigationState?.request(request)
+                        guard let claimId = ReadableEntry.claimId(fromCitation: url) else { return .discarded }
+                        let loaded = claims
+                        let service = entityService
+                        let navigation = claimSourceNavigationState
+                        Task { @MainActor in
+                            readableOpenFailure = await ReadableSourceOpener.open(
+                                claimId: claimId,
+                                loaded: loaded,
+                                fetch: { try await service.getClaim($0) },
+                                navigate: { navigation?.request($0) }
+                            )
+                        }
                         return .handled
                     })
+                if let readableOpenFailure {
+                    Text(readableOpenFailure).font(.callout).foregroundStyle(.red)
+                }
             } else {
                 Text(readableFailure ?? "The engine wrote no paragraph for this entity.")
                     .foregroundStyle(.secondary)

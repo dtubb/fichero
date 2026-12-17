@@ -290,6 +290,8 @@ struct EntityDigestContent: View {
     /// The engine's readable paragraph, Dev tier only (#4852). Internal: read/written from the Readable extension.
     @State var readable: ReadableEntry?
     @State var readableFailure: String?
+    /// Why the last citation or clause click opened nothing; nil when it opened.
+    @State var readableOpenFailure: String?
 
     var body: some View {
         ScrollView {
