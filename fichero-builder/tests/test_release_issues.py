@@ -141,3 +141,22 @@ def test_review_pages_gh_turns_a_timeout_into_a_failure_result_so_act_never_rais
     monkeypatch.setattr(subprocess, "run", slow)
     rc, text = review_page._gh("issue", "comment")
     assert rc != 0 and "timed out" in text
+
+
+def test_a_release_closes_the_issue_the_person_sees_and_lists_it_in_the_notes_as_please_check(repo):
+    """#8090 (owner ruling 2026-12-17): an issue labelled `landed` closes with the release that carries it; the release notes list it."""
+    class Seen(GH):
+        def __call__(self, *a):
+            super().__call__(*a)
+            if a[:2] == ("issue", "view"):
+                return 0, "landed\n" if a[2] == "7" else ""
+            return (0, "Old notes\n") if a[:2] == ("release", "view") else (0, "")
+    gh = Seen()
+    out = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
+    close = next(c for c in gh.calls if c[:3] == ("issue", "close", "7"))
+    assert "2026.12.10" in close[4] and "reopen" in close[4]
+    assert not [c for c in gh.calls if c[:3] == ("issue", "close", "8")]
+    assert {i["id"] for i in review_page.load()["items"]} == {"rel-2026.12.10-8"}, "the closed one is not queued for a verdict"
+    edit = next(c for c in gh.calls if c[:2] == ("release", "edit"))
+    assert edit[2] == "v2026.12.10" and edit[4].startswith("Old notes") and "## Please check" in edit[4] and "- #7 fix(a): one" in edit[4]
+    assert any("closed (please check)" in x for x in out)

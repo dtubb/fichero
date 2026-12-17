@@ -242,13 +242,77 @@ def _what(c: dict) -> str:
     return f"{c['sha'][:7]} {c['subject']} ({', '.join(c['tests']) or 'no test file'})"
 
 
-def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str]:
+PART_OF = re.compile(r"\bpart\s+(\d+)\s+of\s+(\d+)\b", re.I)
+DONE_STATES = ("landed", "closed-out")
+
+
+def queue_view(lane_id: str, step_key: str = "") -> tuple[set[int], set[int], bool] | None:
+    """(owed, held, partial) for the step this landing finishes, from the queue: the issues the step owes, the issues another
+    unfinished step (any lane) still owes, and whether the step's brief says it is part K of M with K < M (it closes with the last part).
+    None when the queue has no such lane: nothing can be said of a later step, so a `Part of` issue is never closed on a guess."""
+    from fichero_builder import queue
+    lane_id, _, step_key = (step_key.partition("/") if "/" in step_key else (lane_id, "", step_key))
+    lanes = queue.load()
+    lane = next((x for x in lanes if x["id"] == lane_id), None)
+    if lane is None:
+        return None
+    cur = next((s for s in lane["steps"] if s["step"] == step_key), None) if step_key else (lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None)
+    if cur is None:
+        return None
+    held = {n for x in lanes for s in x["steps"] if s is not cur and s["state"] not in DONE_STATES for n in s.get("issues", [])}
+    try:
+        part = PART_OF.search(Path(cur.get("brief", "")).read_text())
+    except OSError:
+        part = None
+    return {int(n) for n in cur.get("issues", [])}, held, bool(part and int(part.group(1)) < int(part.group(2)))
+
+
+def closes_on_landing(cited: list[dict], view: tuple[set[int], set[int], bool] | None, commits: list[dict]) -> tuple[set[int], list[dict]]:
+    """(the issue numbers this landing closes, `owed` entries for owed issues no commit cites). A `Fixes`/`Closes` line closes; an owed
+    issue (cited by `Part of`, or owed by the step and never cited) closes unless a later step is queued for it or the step is a part
+    K of M that is not the last. Without a queue view only the `Fixes`/`Closes` lines close."""
+    closing = {c["number"] for c in cited if c["kind"] in ("fixes", "closes")}
+    if view is None:
+        return closing, []
+    owed, held, partial = view
+    owned = {c["number"] for c in cited if c["kind"] == "part of"} | owed
+    if not partial:
+        closing |= owned - held
+    named = {c["number"] for c in cited}
+    return closing, [{"kind": "owed", "number": n, "rest": "", "commit": c} for n in sorted(owed - named) for c in commits]
+
+
+def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
+    """Owner ruling 2026-12-17: the issues the person sees (label `from-user`, or the range changes a Swift file, or a spec file citing
+    the number has a "What the person sees" part) close with the release that carries them; the rest close on landing. A gh that cannot
+    say makes the issue visible: when unsure, it is (b)."""
+    from fichero_builder import release_issues
+    swift = any(f.endswith(".swift") for f in files)
+    out = set()
+    for n in numbers:
+        try:
+            names = _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()
+        except Red:
+            out.add(n)
+            continue
+        if swift or "from-user" in names or release_issues.spec_sees(n):
+            out.add(n)
+    return out
+
+
+def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set[int] | None = None, visible: set[int] = frozenset(), train: str = "") -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
-    get the label `landed` and the comment (an issue closes only after a release and the owner's OK: release_issues), `Part of` comments, `Already built`
+    close or label as below, `Part of` comments (or closes, when it is in `closes`), `Already built`
     comments the proving test and labels the issue needs-your-test. A commit whose short sha an earlier comment on the issue already
-    names is not cited again (#7186: a landing's range once re-included old commits); an issue with nothing new is left alone."""
+    names is not cited again (#7186: a landing's range once re-included old commits); an issue with nothing new is left alone.
+
+    #8090 (owner ruling 2026-12-17): an issue in `closes` that the person does not see closes with the comment (the commits and the train id);
+    one in `visible` gets the label `landed` and stays open until a published release carries it (release_issues.tag_release).
+    `closes` None: every `Fixes`/`Closes` issue."""
     done = []
-    note = f"landed on {branch} at {sha[:7]}"
+    note = f"landed on {branch} at {sha[:7]}" + (f" (train {train})" if train else "")
+    if closes is None:
+        closes = {c["number"] for c in cited if c["kind"] in ("fixes", "closes")}
     by_issue: dict[int, list[dict]] = {}
     for c in cited:
         by_issue.setdefault(c["number"], []).append(c)
@@ -275,10 +339,13 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str) -> list[str
             continue
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
-        if kinds & {"fixes", "closes"}:
+        if n in closes and n not in visible:
+            _gh(gh, "issue", "close", str(n), "--comment", body)
+            done.append(f"#{n} closed: {note}")
+        elif n in closes:
             label(n, "landed")
             _gh(gh, "issue", "comment", str(n), "--body", body)
-            done.append(f"#{n} labelled landed: {note}")
+            done.append(f"#{n} labelled landed (the person sees it: closes with the release that carries it): {note}")
         elif kinds == {"already built"}:
             tests = ", ".join(c["rest"] for c in cs if c["rest"]) or "(none named)"
             _gh(gh, "issue", "comment", str(n), "--body", f"already built; the test that proves it: {tests} ({note})")
@@ -398,6 +465,7 @@ def main(a) -> int:
         raise Red("no READY verdict: " + ("; ".join(stops) or f"no verdict store under {journal.STATE}"))
 
     train_rows: list = []
+    fate: dict = {}  # what the issues step decided: the queue view, the issues it closes, the ones the person sees
 
     def train_verdict():  # the merge train's row is the verdict and the check: a cleared step is never checked or reviewed again
         rows = [r for r in journal.read() if r.get("event") == "train" and r.get("id") == a.train and r.get("candidate")]
@@ -504,7 +572,12 @@ def main(a) -> int:
         cited[:] = cited_issues(repo, base, sha)
         if a.no_issues:
             return "skipped (--no-issues)"
-        return "; ".join(update_issues(a.gh, cited, branch, sha)) or "no issue cited"
+        commits = commits_of(repo, base, sha)
+        view = queue_view(getattr(a, "lane", "") or "", getattr(a, "train_step", "") or "")
+        closes, owed = closes_on_landing(cited, view, commits)
+        fate.update(view=view, closes=closes, visible=visible_issues(a.gh, sorted(closes), [f for c in commits for f in c["files"]]))
+        cited.extend(owed)
+        return "; ".join(update_issues(a.gh, cited, branch, sha, closes, fate["visible"], getattr(a, "train", "") or "")) or "no issue cited"
 
     def specs():
         # manager 2026-11-04: never a write into the loop's root (twice its tree was left dirty with [OK] flips origin had not taken,
@@ -536,8 +609,17 @@ def main(a) -> int:
             journal.append("activity", kind="land", key=f"land {sha[:9]}", state="end", ok=False, failed=name)
             return 1
     journal.append("activity", kind="land", key=f"land {sha[:9]}", state="end", ok=True)
-    closing = {c["number"] for c in cited if c["kind"] in ("fixes", "closes")}
+    closing = fate.get("closes") if "closes" in fate else {c["number"] for c in cited if c["kind"] in ("fixes", "closes")}
+    owed = {c["number"] for c in cited if c["kind"] != "already built"}
     left_open = sorted({c["number"] for c in cited} - closing)  # a row, not a close: nothing is silently left (owner ruling)
+    # #8090: an owed issue still open with no later step queued for it is a row and an alert, never silent
+    view = fate.get("view")
+    stuck = sorted(owed - closing - (view[1] if view else set())) if not (view and view[2]) else []
+    if stuck and not a.no_issues:
+        why = "owed issues left open by the landing, with no later step queued for them: " + ", ".join(f"#{n}" for n in stuck)
+        journal.append("left-open", sha=sha, issues=stuck, detail=why)
+        from fichero_builder import queue
+        queue.alert(getattr(a, "lane", "") or "-", "land", f"{why} (landed {sha[:9]})", str(journal.path()), [], issues=stuck)
     # the history headline: a commit is code when it changes a file outside docs/ (a spec or docs commit is not; a merge lists no file)
     code = sum(any(not f.startswith("docs/") for f in c["files"]) for c in commits_of(repo, base, sha))
     journal.append("landed", sha=sha, step="done", ok=True, branch=branch, pushed=pushed, detail="landed",

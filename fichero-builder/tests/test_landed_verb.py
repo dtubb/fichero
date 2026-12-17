@@ -12,7 +12,7 @@ import types
 import pytest
 
 from fichero_builder import __main__ as cli
-from fichero_builder import journal, land_tool, landed
+from fichero_builder import journal, land_tool, landed, release_issues
 
 
 def _g(repo, *args):
@@ -25,6 +25,7 @@ def world(tmp_path, monkeypatch):
                  "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e"}.items():
         monkeypatch.setenv(k, v)
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(release_issues, "ROOT", tmp_path)  # no spec of the real checkout says what a number is about
     seed = tmp_path / "seed"
     seed.mkdir()
     _g(seed, "init", "-q", "-b", "integration")
@@ -260,7 +261,7 @@ def test_the_verdict_store_must_be_owned_and_private(world, capsys):
 
 def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     """issues.harness-closes-after-integration: one comment per cited issue naming each landed commit (sha, subject, its
-    tests); Fixes/Closes label `landed` and never close; Already built comments the proving test and labels needs-your-test."""
+    tests); Fixes/Closes close an issue the person does not see (#8090); Already built comments the proving test and labels needs-your-test."""
     world.ready(), world.green()
     (world.seed / "tests").mkdir()
     (world.seed / "tests" / "test_j.py").write_text("def test_j(): pass\n")
@@ -274,10 +275,10 @@ def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     assert go() == 0
     calls = world.gh_log.read_text().splitlines()
     first = world.sha[:7]
-    assert calls[1:3] == ["label create landed", "label create needs-your-test"], "the labels are created before any issue edit adds them (#7410)"
-    assert calls[3] == "issue edit 7 --add-label landed"
-    assert calls[4] == f"issue comment 7 --body landed on integration at {second[:7]}: {first} feat: g (no test file)"
-    assert not [c for c in calls if c.startswith("issue close")], "a landing never closes: only a release and the owner's OK do"
+    assert calls.index("label create landed") < calls.index("issue edit 9 --add-label needs-your-test"), "the labels are created before any issue edit adds them (#7410)"
+    assert calls[0] == f"issue close 7 --comment landed on integration at {second[:7]}: {first} feat: g (no test file)", "#8090: an internal issue closes on landing"
+    assert not [c for c in calls if c.startswith("issue edit 7")]
+    assert not [c for c in calls if c.startswith("issue close 6116")], "no queue lane: a Part-of issue is never closed on a guess"
     both = [c for c in calls if c.startswith("issue comment 6116 --body ")]
     assert len(both) == 1, "one comment per issue per landing, every citing commit in it"
     assert f"{first} feat: g (no test file)" in both[0] and f"{second[:7]} docs: j (tests/test_j.py)" in both[0]
@@ -757,3 +758,41 @@ def test_an_issue_whose_comments_already_name_the_commit_is_not_commented_again(
     gh.chmod(0o755)
     assert cli.main(["landed", sha, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(gh), "--state", str(world.tmp / "s"), "--push"]) == 0
     assert not world.gh_log.exists(), "nothing posted"
+
+
+def test_a_part_of_issue_with_no_later_step_closes_on_landing_with_the_train_in_the_comment():
+    cited = [{"kind": "part of", "number": 5, "rest": "", "commit": {"sha": "abcdef1", "subject": "x", "tests": [], "files": []}}]
+    owed = ({5, 6}, set(), False)
+    closes, extra = landed.closes_on_landing(cited, owed, [cited[0]["commit"]])
+    assert closes == {5, 6} and [e["number"] for e in extra] == [6], "an owed issue no commit cites closes too, listing the landed commits"
+    closes, _ = landed.closes_on_landing(cited, ({5}, {5}, False), [])
+    assert closes == set(), "a later step is queued for #5"
+    closes, _ = landed.closes_on_landing(cited, ({5}, set(), True), [])
+    assert closes == set(), "part 1 of 2 closes nothing"
+    closes, _ = landed.closes_on_landing(cited, None, [])
+    assert closes == set(), "no queue view: a Part-of line is never closed on a guess"
+
+
+def test_the_person_sees_it_gets_the_label_and_stays_open_and_a_train_id_names_the_close(tmp_path, monkeypatch):
+    monkeypatch.setattr(release_issues, "ROOT", tmp_path)
+    gh = tmp_path / "ghv"
+    log = tmp_path / "ghv.log"
+    gh.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {log}\n[ \"$1 $2\" = \"issue view\" ] && [ \"$3\" = 7 ] && echo from-user\nexit 0\n")
+    gh.chmod(0o755)
+    c = {"sha": "abcdef1234", "subject": "fix: x", "tests": ["t.py"], "files": ["a.py"], "message": ""}
+    cited = [{"kind": "fixes", "number": n, "rest": "", "commit": c} for n in (7, 8)]
+    assert landed.visible_issues(str(gh), [7, 8], ["a.py"]) == {7}
+    done = landed.update_issues(str(gh), cited, "integration", "abcdef1234", {7, 8}, {7}, "t-1")
+    calls = log.read_text().splitlines()
+    assert "issue edit 7 --add-label landed" in calls and not [x for x in calls if x.startswith("issue close 7")]
+    assert any(x.startswith("issue close 8 --comment landed on integration at abcdef1 (train t-1): abcdef1") for x in calls), done
+    assert landed.visible_issues(str(gh), [8], ["App/View.swift"]) == {8}, "a Swift change is something the person sees"
+
+
+def test_a_landing_that_leaves_an_owed_issue_open_with_no_step_queued_is_a_row_and_an_alert(world):
+    world.ready(), world.green()
+    _g(world.seed, "push", "-q", str(world.origin), "lane:integration")
+    assert world.go() == 0
+    row = [r for r in journal.read() if r["event"] == "left-open"]
+    assert row and row[0]["issues"] == [6116], "#6116 is cited only by Part of and no queue lane is known"
+    assert any(r["event"] == "alert" and "#6116" in r["what"] for r in journal.read())
