@@ -835,47 +835,7 @@ class LLMBatchItemError(RuntimeError):
         )
 
 
-_PROVIDER_QUOTA_HITS: set[str] = set()
-_PROVIDER_QUOTA_HITS_LOCK = threading.Lock()
-
-
-def _log_provider_quota_hit(
-    provider: str,
-    model: str | None = None,
-    detail: str | None = None,
-) -> None:
-    """Log a provider quota hit once per provider/model for the process."""
-    provider_key = (provider or "unknown").strip().lower() or "unknown"
-    model_key = (model or "").strip().lower() or "*"
-    quota_key = f"{provider_key}/{model_key}"
-    with _PROVIDER_QUOTA_HITS_LOCK:
-        if quota_key in _PROVIDER_QUOTA_HITS:
-            return
-        _PROVIDER_QUOTA_HITS.add(quota_key)
-
-    message = (
-        f"Provider {provider or 'unknown'} quota/limit hit — "
-        "set a different $large provider in Settings"
-    )
-    logger.warning(message)
-    if detail:
-        logger.debug("%s detail: %s", provider or "unknown", detail)
-
-    try:
-        from fichero_server.workflows.activity import get_activity_tracker
-        from fichero_server.workflows.activity_types import ActivityLevel, ActivityType
-
-        tracker = get_activity_tracker()
-        tracker.log(
-            type=ActivityType.SYSTEM_WARNING,
-            level=ActivityLevel.WARNING,
-            message=message,
-            metadata={"provider": provider or "unknown"},
-        )
-    except Exception:
-        # Activity logging is best-effort; the Python logger above is the
-        # guaranteed fallback.
-        pass
+from fichero_server.llm.provider_status import _PROVIDER_QUOTA_HITS, _log_provider_quota_hit  # noqa: E402,F401
 
 
 def _extract_exc_status_code(exc: BaseException) -> int | None:
