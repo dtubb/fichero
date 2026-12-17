@@ -89,6 +89,7 @@ enum ActionVerbRows1 {
         "claim prune trivial": "claim.prune_trivial",
         "claim restore": "claim.restore",
         "claim restore link": "claim.restore_link",
+        "claim revert": "claim.revert",
         "claim transition": "claim.transition",
         "claim unmerge": "claim.unmerge",
         "claim update link": "claim.update_link",
@@ -151,8 +152,7 @@ enum ActionVerbRows1 {
         "entity add name": "entity.add_name",
         "entity add relative place": "entity.add_relative_place",
         "entity adopt boundary": "entity.adopt_boundary",
-        "entity batch curation": "entity.batch_curation",
-        "entity bulk upsert": "entity.bulk_upsert"
+        "entity batch curation": "entity.batch_curation"
     ]
 }
 #endif
