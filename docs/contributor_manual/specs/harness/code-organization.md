@@ -921,6 +921,7 @@ Tests: <fichero-builder/tests/test_swift_core_rung.py>
 - Behaviours: `code-org.core.package`, `code-org.core.settings-match-the-target`, `code-org.core.one-import-line`, `code-org.core.tests-run-hostless`, `code-org.core.cluster-first-leaves`
 - Tests: the suite `PackageShapeTests` in the package's test target; the pytest `test_move_to_core` (the engine's `tests/unit/scripts/`); the thirteen moved test files, green under `swift test` in the rung of 0.1; the app build and the hosted tests green without them
 - Two batches: the empty package wired into the project, then the thirteen moves.
+- State: the package, `FicheroCore.swift` and `PackageShapeTests` exist; the move tool (`test_move_to_core`) and the thirteen moves do not.
 - Depends on: 0.1
 - Size: M
 Tests: <fichero/fichero-core/Tests/FicheroCoreTests/PackageShapeTests.swift>, <fichero-server/tests/unit/scripts/test_move_to_core.py>
@@ -969,6 +970,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 #### Step 1.3 — the ratchets
 - Behaviours: `code-org.ratchet.swift-compiler-warnings`, `code-org.ratchet.python-type-warnings`, `code-org.size.python-file`, `code-org.dead.no-unused-python`, `code-org.dead.no-unused-files-swift`
 - Tests: (to write) `check_swift_compiler_warning_ratchet`, `check_pyright_ratchet`, `check_python_file_size_ratchet` (built, #7541), `check_vulture_ratchet`, `check_periphery_ratchet`; fichero-builder/tests/test_build_check.py for the build-rung post-step
+- State: only `check_python_file_size_ratchet` exists; the pyright, vulture, periphery and Swift compiler-warning ratchets do not.
 - Depends on: 1.1
 - Size: M
 
