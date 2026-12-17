@@ -15,8 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from fichero_server.knowledge.statement_revisions import changing
-
+from fichero_server.knowledge.statement_revisions import save_changing
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.auth import action_context, request_actor
 from fichero_server.api.routes.auth.accounts import _require_owner_or_bootstrap
@@ -450,8 +449,7 @@ def merge_entities_impl(
 
         if changed:
             claim.updated_at = now
-            with changing(kind="merge", reason_code="entity_merge", reason_text="an entity it names was merged"):
-                db.save(claim)
+            save_changing(db, claim, kind="merge", reason_code="entity_merge", reason_text="an entity it names was merged")
             repointed_claim_ids.append(claim.id)
 
     alias_changes["claim_field_repoints"] = claim_field_repoints
@@ -735,8 +733,7 @@ def undo_entity_operation_impl(
                 continue
             setattr(claim, field, record["old_entity_id"])
             claim.updated_at = now
-            with changing(kind="merge", reason_code="entity_merge_undone", reason_text="an entity merge was undone"):
-                db.save(claim)
+            save_changing(db, claim, kind="merge", reason_code="entity_merge_undone", reason_text="an entity merge was undone")
             restored_claim_fields.append({"claim_id": claim.id, "field": field})
 
         undo = _record(

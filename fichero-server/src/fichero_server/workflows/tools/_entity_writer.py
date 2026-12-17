@@ -22,7 +22,8 @@ from typing import Optional
 
 from fichero_server.db import Database
 from fichero_server.knowledge._common import is_bare_is_a_copula
-from fichero_server.knowledge.statement_revisions import changing
+from fichero_server.knowledge.statement_revisions import save_changing
+from fichero_server.knowledge.statement_shape import refuse_ungrounded
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import (
@@ -1589,8 +1590,7 @@ def _repoint_claim_entity_references(
                 changed = True
 
         if changed:
-            with changing(kind="merge", reason_code="entity_merge", reason_text="an entity it names was merged"):
-                db.save(claim)
+            save_changing(db, claim, kind="merge", reason_code="entity_merge", reason_text="an entity it names was merged")
             repointed_claim_ids.append(claim.id)
 
     return repointed_claim_ids
@@ -2321,9 +2321,8 @@ def save_claim(
     confidence_origin: Optional[str] = None,
     claim_location: Optional[str] = None,
     claim_geo: Optional[GeoPoint] = None,
-    # A geocoded point is INFERRED and names its geocoder (#4668); the default
-    # keeps the manual claim-create route's meaning, where a person placing a
-    # pin IS the assertion.
+    # A geocoded point is INFERRED and names its geocoder (#4668); the default keeps the manual
+    # claim-create route's meaning, where a person placing a pin IS the assertion.
     claim_geo_basis: EvidenceBasis = EvidenceBasis.asserted,
     claim_geo_source: Optional[str] = None,
     date_values: Optional[list[EvidentialDateRange | dict]] = None,
@@ -2331,12 +2330,9 @@ def save_claim(
     attribution_chain: Optional[list[AttributionStep | dict]] = None,
     source_supports: Optional[list[SourceSupport | dict]] = None,
     claim_recorded_at: Optional[str] = None,
-    shape: Optional[dict] = None,
+    shape: Optional[dict] = None,  # statement-shape fields (#7937); a reading with no span is refused
 ) -> str | None:
     """Save a `KnowledgeClaim` row. Returns the claim ID.
-
-    ``shape`` carries the statement-shape fields (#7937: role, modality, polarity, evidence_spans, ...); a statement
-    that has a reading and no span for it is refused (`statement_shape.refuse_ungrounded`).
 
     Claims are document-scoped textual assertions linked to entities via
     ``entity_ids``. Date-style claims (no canonical entity to dedup) pass
@@ -2351,23 +2347,18 @@ def save_claim(
     (tentative/confirmed/rejected) so the inspector can filter and
     badge claims. None means leave the default on the model.
 
-    Defense-in-depth dedup (#896): if a claim already exists for the
-    same ``(source_document_id, source_page_label, entity_ids set)``
-    with text overlap >= 90%, return that claim's ID instead of
-    writing a new row. The Davidson ×6 incident landed before this
-    check existed; per the issue, the upstream fan-out gets fixed
-    separately but this guard means a partial regression can't
-    repopulate the same six rows.
+    Defense-in-depth dedup (#896): if a claim already exists for the same
+    ``(source_document_id, source_page_label, entity_ids set)`` with text overlap >= 90%, return that claim's ID
+    instead of writing a new row. The Davidson ×6 incident landed before this check existed; the upstream fan-out
+    is fixed separately but this guard means a partial regression can't repopulate the same six rows.
 
     Returns ``None`` when a matching `ClaimSuppressionRule` prunes the
     claim at write time.
     """
     entity_ids_set = set(entity_ids or [])
 
-    # Promoted SVO fields (#984): also accept subject/verb/object via
-    # the kwargs above; fall back to metadata['subject'/'verb'/'object']
-    # for one release of backwards compat so existing callers keep
-    # working before they migrate.
+    # Promoted SVO fields (#984): also accept subject/verb/object via the kwargs above; fall back to
+    # metadata['subject'/'verb'/'object'] for one release of backwards compat so existing callers keep working.
     meta = dict(metadata or {})
     sc = subject_canonical or (meta.get("subject") if isinstance(meta.get("subject"), str) else None)
     sv = predicate_verb or (meta.get("verb") if isinstance(meta.get("verb"), str) else None)
@@ -2639,8 +2630,6 @@ def save_claim(
         **(shape or {}),
     )
     if shape:
-        from fichero_server.knowledge.statement_shape import refuse_ungrounded
-
         refuse_ungrounded(claim)
     if sc and sv and so:
         existing = db.query(

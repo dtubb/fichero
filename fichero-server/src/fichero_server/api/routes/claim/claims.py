@@ -28,7 +28,6 @@ from fichero_server.models.knowledge import (
     ClaimType,
     EpistemicStatus,
     GeoPoint,
-    StatementRevision,
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
@@ -646,9 +645,8 @@ def patch_claim_impl(
         data["subject_canonical"] = db.get(KnowledgeEntity, new_subject_id).canonical_name
     _apply_claim_patch(claim, data, typed=typed)
 
-    # A patch that only touches, say, curation_state has not corrected any
-    # reading, so it leaves no superseded entry — the guard must fire on
-    # corrections, not on every save.
+    # A patch that only touches, say, curation_state has not corrected any reading, so it leaves no
+    # superseded entry — the guard must fire on corrections, not on every save.
     if claim_identity_snapshot(claim) != prior_identity:
         source = _curation_source_for_actor(actor)
         stamp(claim, source=source, actor=actor, basis="claim.patch")
@@ -658,10 +656,8 @@ def patch_claim_impl(
             # recording it here would let a tool freeze its own results.
             record_superseded(claim, identity=prior_identity)
 
-    from fichero_server.knowledge.statement_revisions import changing
-
-    with changing(kind="edit", by=actor, by_kind="person" if actor == "human" else None):
-        db.save(claim)
+    from fichero_server.knowledge.statement_revisions import save_changing
+    save_changing(db, claim, kind="edit", by=actor, by_kind="person" if actor == "human" else None)
     return claim, before
 
 
@@ -1673,79 +1669,3 @@ def _action_get_claim(
     if ctx.may_read is not None and claim.source_document_id and not ctx.may_read(claim.source_document_id):
         raise HTTPException(status_code=403, detail="You may not read the page this claim rests on")
     return _resolved_claim_dict(claim), ChangeSpec(domains=["claim"])
-
-
-# --- a statement keeps its versions (#7972) ---
-
-
-class StatementRevisionList(BaseModel):
-    items: list[StatementRevision]
-    count: int
-
-
-class ClaimRevertParams(BaseModel):
-    """Params for claim.revert: go back to the version before `revision_id`. A revision itself, so it can be undone."""
-
-    claim_id: str
-    revision_id: str
-
-
-@router.get("/{claim_id}/revisions", response_model=StatementRevisionList)
-async def list_claim_revisions(
-    claim_id: str,
-    request: Request,
-    db: Database = Depends(get_library_database),
-) -> StatementRevisionList:
-    """The statement's earlier versions, oldest first: each the whole earlier shape, who changed it, the verdict and the reason."""
-    from fichero_server.knowledge.statement_revisions import history
-
-    claim = db.get(KnowledgeClaim, claim_id)
-    if claim is None:
-        raise HTTPException(status_code=404, detail=f"Claim not found: {claim_id}")
-    if claim.source_document_id and not document_reader(request, optional_library_path(request))(claim.source_document_id):
-        raise HTTPException(status_code=403, detail="You may not read the page this claim rests on")
-    items = history(db, claim_id)
-    return StatementRevisionList(items=items, count=len(items))
-
-
-@router.post("/{claim_id}/revert", dependencies=[Depends(whole_library_reader_only)], response_model=KnowledgeClaim)
-async def revert_claim(
-    claim_id: str,
-    revision_id: str = Query(description="The revision whose earlier shape the statement goes back to"),
-    db: Database = Depends(get_library_database_for_write),
-    ctx: "ActionContext" = Depends(action_context),
-) -> KnowledgeClaim:
-    result = registry.invoke(db, "claim.revert", {"claim_id": claim_id, "revision_id": revision_id}, ctx)
-    return KnowledgeClaim.model_validate(result.result)
-
-
-@action(
-    "claim.revert",
-    ClaimRevertParams,
-    domains=["claim"],
-    undoable=True,
-    invert=_invert_patch_claim,
-)
-def _action_revert_claim(
-    db: Database, params: ClaimRevertParams, ctx: ActionContext
-) -> tuple[dict, ChangeSpec]:
-    from fichero_server.knowledge.statement_revisions import revert_statement
-
-    before = db.get(KnowledgeClaim, params.claim_id)
-    if before is None:
-        raise HTTPException(status_code=404, detail=f"Claim not found: {params.claim_id}")
-    snapshot = before.model_dump(mode="json")
-    try:
-        claim = revert_statement(db, params.claim_id, params.revision_id, by=ctx.actor)
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return _resolved_claim_dict(claim), ChangeSpec(
-        domains=["claim"],
-        target_ids=[claim.id],
-        before=snapshot,
-        after=claim.model_dump(mode="json"),
-        emit_type="claim.updated",
-        claim_ids=[claim.id],
-        entity_ids=list(claim.entity_ids or []),
-        emit_fn=_emit_claim_change_spec,
-    )

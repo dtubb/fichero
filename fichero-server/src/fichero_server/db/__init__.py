@@ -1813,15 +1813,10 @@ class Database(DatabaseEmbeddingMixin):
             ConversionRun,
             Conversation,
             Document,
-            # Source-model slice 8 (#4934), and ordered for the same reason as
-            # the two above: slice 6 writes these rows at a page's first edit,
-            # and slice 8 is the first thing to READ them per page
-            # (`resolve_working_pass`). It sits BEFORE `Segment` because
-            # `migrate_segment_indices` fires the moment `segments` and
-            # `segment_passes` both exist -- MID-ITERATION -- so a table
-            # registered after `SegmentPass` gets its index only on the SECOND
-            # open of the library. Alphabetical order would put it beside
-            # `SegmentPass` and quietly cost every first open its index.
+            # Source-model slice 8 (#4934), ordered like the two above: slice 6 writes these rows at a page's first
+            # edit and slice 8 first READS them per page (`resolve_working_pass`). It sits BEFORE `Segment` because
+            # `migrate_segment_indices` fires the moment `segments` and `segment_passes` both exist -- MID-ITERATION --
+            # so a table registered after `SegmentPass` gets its index only on the SECOND open of the library.
             SegmentPassChoice,
             DocumentCitation,
             DocumentNote,
@@ -1867,10 +1862,8 @@ class Database(DatabaseEmbeddingMixin):
             # reads them, so the position here is not load-bearing.
             ReadingOrder,
             ReadingOrderEntry,
-            # Source-model slice 10 (#4931): the one typed link and its
-            # vocabulary. The vocabulary table must exist before
-            # `_seed_builtin_link_types` runs at open, which is what registering
-            # it here guarantees -- `_ensure_table` creates it in this order.
+            # Source-model slice 10 (#4931): the one typed link and its vocabulary. The vocabulary table must exist
+            # before `_seed_builtin_link_types` runs at open, which registering it here guarantees (`_ensure_table` order).
             LibraryLinkType,
             TypedLink,
             LibraryReadingKind,
@@ -2545,8 +2538,7 @@ class Database(DatabaseEmbeddingMixin):
             self._ensure_transaction_started()
             with self._transaction_gate, self._lock, passages_dropped_on_text_change(self, [obj]):
                 exists = self._execute(f"SELECT 1 FROM {sql_table} WHERE id = $id", {"id": data["id"]}, fetch="one")
-                # A statement's earlier shape is kept as a revision (#7972), whoever writes it.
-                previous = self.get(type(obj), obj.id) if is_claim and exists else None
+                previous = self.get(type(obj), obj.id) if is_claim and exists else None  # kept as a revision (#7972)
                 sql = (
                     self._upsert_sql(sql_table, cols, placeholders)
                     if exists
@@ -2557,7 +2549,6 @@ class Database(DatabaseEmbeddingMixin):
                     self._write_kg_mentions([obj])
                     if previous is not None:
                         from fichero_server.knowledge.statement_revisions import record_change
-
                         record_change(self, previous, obj)
 
         if type(obj).__name__ == "SavedSearch":

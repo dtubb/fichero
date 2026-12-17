@@ -3012,9 +3012,8 @@ def _write_kg_rows(
 
         # Falls back to the predicate (legacy items) and then the whole page
         # chunk so older artifacts still surface something rather than going
-        # blank. A non-verbatim string is NOT eligible: it used to become the
-        # source_excerpt too, displacing the real page text with the model's
-        # paraphrase — the same substitution one field over.
+        # blank. A non-verbatim string is NOT eligible: it used to become the source_excerpt too, displacing the real
+        # page text with the model's paraphrase — the same substitution one field over.
         excerpt = verbatim_source_text or predicate or page_excerpt or None
 
         meta: dict[str, Any] = {}
@@ -3023,8 +3022,6 @@ def _write_kg_rows(
             meta["anchor_state"] = anchor_state
         if anchor_candidates:
             meta["anchor_candidates"] = anchor_candidates
-        if isinstance(item.get("review"), dict):  # who proposed it, who reviewed it, the verdict and why (#7824)
-            meta["review"] = item["review"]
         if verb:
             meta["verb"] = verb
         if obj:
@@ -3114,18 +3111,14 @@ def _write_kg_rows(
         # No confidence and no confidence source are written here: nobody measured the claim
         # (`kg.confidence.no-made-up-figure`), and a model's own stated certainty is not read.
 
-        # Temporal scope (#904) — empty strings become None so the
-        # KnowledgeClaim field stays NULL when the LLM doesn't date it.
+        # Temporal scope (#904) — empty strings become None so the KnowledgeClaim field stays NULL when undated.
         t_start = _checked_claim_date(item.get("time_start"), "time_start", meta)
         t_end = _checked_claim_date(item.get("time_end"), "time_end", meta)
         t_precision = (item.get("time_precision") or "").strip() or None
-        # The parser tier's other adverbials and a reported clause's speaker ride on the claim (#7823).
-        if item.get("qualifiers"):
-            meta["qualifiers"] = dict(item["qualifiers"])
-        if item.get("attributed_to") is not None:
-            meta["attributed_to"] = str(item["attributed_to"])
-        # Toulmin (#907) — populated by the LLM only for analytic
-        # claim_types; fact claims emit empty strings which we drop.
+        # Review (who proposed, who reviewed, verdict, why; #7824), the parser tier's adverbials and a reported clause's speaker (#7823).
+        meta.update({k: item[k] for k in ("review", "qualifiers") if isinstance(item.get(k), dict)})
+        meta.update({k: str(item[k]) for k in ("attributed_to",) if item.get(k) is not None})
+        # Toulmin (#907) — populated by the LLM only for analytic claim_types; fact claims emit empty strings we drop.
         grounds_val = (item.get("grounds") or "").strip() or None
         warrant_val = (item.get("warrant") or "").strip() or None
         if grounds_val or warrant_val:
