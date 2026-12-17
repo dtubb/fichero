@@ -33,6 +33,7 @@ from fichero_server.models.knowledge import (
     KnowledgeEntity,
     KnowledgeClaim,
 )
+from fichero_server.knowledge.wikipedia_snapshots import WIKIPEDIA_API, wikipedia_params, wikipedia_snapshots
 from fichero_server.knowledge.audit_record import audit_record, audit_record_response, new_audit_id
 from fichero_server.knowledge.authority_unlink import invert_link_authority  # also registers entity.unlink_authority
 from fichero_server.models import EntityAuditListResponse, KGGraphListResponse
@@ -210,30 +211,7 @@ async def _fetch_loc_snapshots(query: str, limit: int) -> list[AuthoritySnapshot
 
 
 async def _fetch_wikipedia_snapshots(query: str, limit: int) -> list[AuthoritySnapshot]:
-    """Wikipedia articles matching `query`, each as the Wikidata item it is attached to: the article
-    is the evidence (its opening and its address), the item is the identity. An article without an
-    item is dropped, since nothing could be linked to it."""
-    payload = await _authority_json(
-        "Wikipedia",
-        "https://en.wikipedia.org/w/api.php",
-        {"action": "query", "format": "json", "generator": "search", "gsrsearch": query, "gsrlimit": limit,
-         "prop": "extracts|pageprops|info", "exintro": 1, "explaintext": 1, "exsentences": 2,
-         "exlimit": "max", "ppprop": "wikibase_item", "inprop": "url"},
-    )
-    now = utc_now()
-    pages = sorted(payload.get("query", {}).get("pages", {}).values(), key=lambda page: page.get("index", 0))
-    return [
-        AuthoritySnapshot(
-            authority="wikidata",
-            authority_id=page["pageprops"]["wikibase_item"],
-            label=page["title"],
-            description=page.get("extract"),
-            source_url=page["fullurl"],
-            fetched_at=now,
-        )
-        for page in pages
-        if (page.get("pageprops") or {}).get("wikibase_item")
-    ]
+    return wikipedia_snapshots(await _authority_json("Wikipedia", WIKIPEDIA_API, wikipedia_params(query, limit)))
 
 
 async def _fetch_authority_snapshots(
@@ -251,12 +229,11 @@ async def _fetch_authority_snapshots(
         # polite to public authorities without introducing a second scheduler.
         for snapshot in await fetchers[authority](query, limit):
             key = (snapshot.authority, snapshot.authority_id)
-            kept = merged.get(key)
-            if kept is None:
-                merged[key] = snapshot
-            elif authority == "wikipedia":
-                # The same Wikidata item found twice: the Wikidata record stays, and the article
-                # only fills in what it lacks, so one item is one candidate and one cached row.
+            kept = merged.setdefault(key, snapshot)
+            if kept is snapshot:
+                continue
+            # One Wikidata item is one candidate: the article only fills in what the record lacks.
+            if authority == "wikipedia":
                 kept.description = kept.description or snapshot.description
             else:
                 snapshot.description = snapshot.description or kept.description
@@ -1446,7 +1423,6 @@ def link_authority_impl(
     ]
     if rejected:
         link["rejected"] = rejected
-    # What this step made and withdrew, so taking it back (`entity.unlink_authority`) touches only that.
     live_after = {row.id for kind in (SAME_AS, DIFFERENT_FROM) for row in same_as_links(db, entity.id, kind)}
     link["created_link_ids"] = sorted(live_after - live_before)
     link["withdrawn_link_ids"] = withdrawn
@@ -1883,8 +1859,7 @@ def _action_split_entity(
     "entity.link_authority",
     LinkAuthorityParams,
     domains=["entity"],
-    # Taken back by `entity.unlink_authority`, which removes the links this step made and
-    # restores the rejection it withdrew (#7819).
+    # Taken back by `entity.unlink_authority` (#7819).
     undoable=True,
     invert=invert_link_authority,
 )
