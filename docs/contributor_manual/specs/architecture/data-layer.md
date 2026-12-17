@@ -111,8 +111,9 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   created at `api/routes/library/core.py:139`, `transfer/remote.py:380` and `recipes/samples.py:949`, named as the
   store in the `db/manager.py:168-170` docstring, read by nothing and copied by snapshots. Guard: a test that builds
   a project and compares its top level with this line. Step 4.5, #8047.
-- `data.store.app-database-made-once` [OK] — (is `engine.app-database-made-once-at-start`) one `AppDatabase` per
-  engine (`db/app.py:2597-2609`). Test: `fichero-server/tests/unit/db/test_get_app_db_once_across_threads.py`.
+- `data.store.app-database-made-once` [OK] — (the same rule as the shared-database line at
+  `harness/engine-startup-lifecycle.md:89`, named in the table of lines elsewhere) one `AppDatabase` per engine,
+  whichever thread asks first. Test: `fichero-server/tests/unit/db/test_get_app_db_once_across_threads.py`.
 
 ### Durability
 
@@ -519,6 +520,28 @@ A static test cannot prove a lock is held at run time, so two runtime tests go w
   red with the lock removed first; in the review that took one try.
 - A folder whose `config.json` names `model_file` is refused by the store, and the marker file its code would
   write is never written.
+
+## What the person sees
+
+The data layer has no screen of its own. The person meets it where the lines above say something is shown; this
+section gathers those places and adds no rule.
+
+- **Where it is met.** At launch and when a project window opens; in the New Project panel
+  (`data.durability.local-volume`); in Settings › Snapshots (`safety.snapshot.listed-and-restored-in-settings`); in
+  the Activity pane (`data.migrations.failure-is-said`, `data.backup.failure-is-said`).
+- **Empty.** A project whose `vectors/` folder is empty or was deleted still lists every document; search by
+  meaning says it is rebuilding (`data.store.lance-is-derived`).
+- **Loading.** While projects open the app names the one it is opening (`sharing.launch.opens-few-at-a-time`);
+  while a re-embed runs search keeps answering from the old vectors (`data.lance.rebuild-keeps-search`).
+- **Error.** Each of these is said in words that name the file and what was kept: a WAL set aside
+  (`data.recovery.unreplayable-wal-is-set-aside`), a database that cannot open
+  (`data.recovery.failure-is-not-swallowed`), a project that cannot open, with its newest snapshot offered
+  (`data.recovery.project-says-what-to-do`), a newer format (`data.migrations.format-number`), a synced or network
+  folder (`data.durability.local-volume`), an engine stopped after repeated deaths
+  (`data.recovery.crash-loop-is-seen`). A notice that asks the person to act is an alert on the window, per the
+  spec template; whether a set-aside WAL is an alert or an Activity note is an open question below.
+- **Acceptance.** No launch ends in a window that neither shows the person's projects nor says what is wrong and
+  what was kept. The Click-around leg of the test matrix holds it once the Stage 1 and Step 4.4 screens exist.
 
 ## Lines elsewhere this spec supersedes or must agree with
 
