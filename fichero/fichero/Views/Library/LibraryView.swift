@@ -113,6 +113,8 @@ struct LibraryView: View {
     @AppStorage(CanvasColourBy.storageKey) var canvasColourByRaw = CanvasColourBy.off.rawValue
 
     @State var searchText: String = ""
+    /// The tools Project > Workflows > Run Alone offers (the engine's tools answer).
+    @State var runAloneTools: [ToolInfo] = []
     /// Precomputed lowercased ⌘F search keys per docId (#3865). Rebuilt only when
     /// the document set changes, so keystroke filtering is a dict lookup, not a
     /// fresh full-OCR scan. See `rebuildDocumentSearchKeys`.
