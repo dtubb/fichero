@@ -489,7 +489,8 @@ def connect_utc(database: Any = ":memory:", **kwargs: Any) -> duckdb.DuckDBPyCon
 # a lookup through the index misses rows that are there (a page's segments, a run's activity),
 # and an UPDATE or DELETE of such a row raises FATAL "Failed to delete all rows from index",
 # invalidating the database. DuckDB 1.3.2 is clean; 1.4.4 through 1.5.6 all do it. Primary
-# keys are not affected (measured), so they are left alone.
+# keys, column UNIQUE and table UNIQUE constraints are not affected (measured), so they are left alone;
+# `CREATE UNIQUE INDEX` indexes are, and are rebuilt too (#8046).
 #
 # The engine dies with a WAL whenever the app quits or crashes mid-write, so this is the
 # ordinary case, not an edge. Rebuilding the indexes from their tables right after the replay,
@@ -571,15 +572,17 @@ def wal_left_behind(database: str | Path) -> bool:
 
 
 def rebuild_secondary_indexes(conn: duckdb.DuckDBPyConnection) -> tuple[int, int]:
-    """Drop and recreate every non-unique, non-primary index from the SQL DuckDB recorded (#5644).
+    """Drop and recreate every non-primary index, unique ones included, from the SQL DuckDB recorded (#5644, #8046).
 
     An index is a speed-up, never data, so this cannot lose a row. Each index is rebuilt on its
     own: one that fails to come back is logged as an ERROR and its queries fall back to a scan,
-    never a wrong answer. Returns (rebuilt, failed).
+    never a wrong answer. A unique index is stale after a replay like the others (measured on 1.5.6: an UPDATE or
+    DELETE through it is a FATAL, and a duplicate key is accepted); if recreating it fails because the table holds
+    duplicates, it stays off and says so -- no row is merged or dropped. Returns (rebuilt, failed).
     """
     indexes = conn.execute(
         "SELECT index_name, sql FROM duckdb_indexes() "
-        "WHERE database_name = current_database() AND NOT is_unique AND NOT is_primary "
+        "WHERE database_name = current_database() AND NOT is_primary "
         "AND sql IS NOT NULL"
     ).fetchall()
     rebuilt = failed = 0
