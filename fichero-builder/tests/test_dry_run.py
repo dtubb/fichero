@@ -805,6 +805,7 @@ def test_the_prediction_judges_with_the_runs_pinned_copy_and_never_makes_one(roo
     from fichero_builder import check_tool, queue
     seen = {}
     monkeypatch.setattr(run, "merge_refusal", lambda w, p, h: "")
+    monkeypatch.setattr(run, "_on_current_base", lambda *a: "")  # tested in test_done_gate
     monkeypatch.setattr(queue, "precheck", lambda r, w, h, pinned="": seen.update(pinned=pinned) or (0, "ok"))
     monkeypatch.setattr(check_tool, "load", lambda p: object())
     monkeypatch.setattr(queue, "changed_files", lambda w, h, cfg: ("a", "b", []))
@@ -846,6 +847,7 @@ def _predict_with(monkeypatch, root, names, pytest_result):
     from fichero_builder import check_tool, queue
     ran = []
     monkeypatch.setattr(run, "merge_refusal", lambda w, p, h: "")
+    monkeypatch.setattr(run, "_on_current_base", lambda *a: "")  # tested in test_done_gate
     monkeypatch.setenv("PATH", str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])  # the venv's ruff
     for n in names:  # ruff lints what the diff names, so the files exist and are clean
         (root / "wt" / n).parent.mkdir(parents=True, exist_ok=True)
