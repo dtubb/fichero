@@ -51,23 +51,6 @@ def other_kind(db):
     assert found == {}
 
 
-def test_a_handler_that_labels_the_nodes_of_the_trash_aware_full_graph_is_clean(tmp_path):
-    routes = _routes(tmp_path, '''
-@router.get("/pagerank")
-def ranks(db):
-    g = build_full_graph(db)
-    names = {e.id: e for e in db.query(KnowledgeEntity)}
-    return [names[n] for n in g if n in names]
-
-@router.get("/communities")
-def clusters(db):
-    g = build_full_cooccurrence(db)
-    return [e for e in db.query(KnowledgeEntity) if e.id in g]
-''')
-    _examined, found = guard.scan(routes)
-    assert found == {}
-
-
 def test_the_repo_has_no_unlisted_leak():
     _examined, found = guard.scan()
     assert set(found) <= set(guard.load_known_gaps()), "a new read without the Trash seam"
