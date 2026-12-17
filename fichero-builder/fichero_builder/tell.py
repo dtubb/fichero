@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import subprocess
 import time
+from collections.abc import Callable
 
 from fichero_builder import journal
 
@@ -29,7 +30,7 @@ def input_unsent(capture: str, words: str = "") -> bool:
     return "[Pasted text" in text or (bool(words) and words[:40] in text) or "\x1b[2m" not in box
 
 
-def deliver(tmux, target: str, text: str, sleep=None, settle: float = 0.5, wait: float = 2.0) -> bool:
+def deliver(tmux: Callable[..., str], target: str, text: str, sleep: Callable[[float], None] | None = None, settle: float = 0.5, wait: float = 2.0) -> bool:
     """The words literally, Enter as its own call (one send-keys with both loses the Enter), then Enter again (up to 3 times) while the
     input line still holds an unsent message. `tmux(*args)` returns stdout. True when the line was clear after an Enter."""
     sleep = sleep or time.sleep

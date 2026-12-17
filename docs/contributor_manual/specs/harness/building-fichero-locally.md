@@ -876,6 +876,13 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   watchdog is a `watchdog-error` row, never a stopped tick. Fixed 2026-11-25 after its first live tick raised 22 false alerts
   (paused and parked lanes, rung-starts of checks dead for days). Tests: `fichero-builder/tests/test_watchdog.py`, the real
   cases in `::test_the_dead_rows_of_2026_11_25_and_lanes_the_loop_does_not_run_raise_nothing_and_one_live_slow_step_does`.
+- `local.watchdog.pane-rules` [OK] (#8014) — two more rules read each watched lane's pane every tick. `unsent-draft`: the input
+  line (the last `❯` line) has held an unsent message for over 5 minutes and the pane shows a collapsed `[Pasted text` marker:
+  Enter is pressed and one `watchdog` row says so. Other undimmed text (a permission menu's `❯ 1. Yes`) gets no Enter, since Enter
+  would approve the tool call. `idle-prompt`: a `sent` step whose pane shows an empty prompt, no spinner and no output change for
+  10 minutes after the send is told again once (a `watchdog` row); still idle 10 minutes after that, one alert at once. The jail
+  window nudge confirms delivery and presses Enter again, up to 3 times, while the paste is unsent. Tests:
+  `fichero-builder/tests/test_watchdog_panes.py`, `tests/test_tell.py`, `tests/test_loop_survives.py`.
 - `local.nightly.notarize-own-timeout` [OK] (#6589) — `[nightly].notarize_timeout_min` (default 90) is each notarization's own
   budget: `scripts/notarize.sh` submits and polls (never `--wait`) that many minutes, and the DMG part's timeout is the build's two
   hours plus two such budgets (the bundle inside, then the disk image). Tests: `fichero-builder/tests/test_nightly.py::test_notarization_has_its_own_budget_and_polls_never_waits`.

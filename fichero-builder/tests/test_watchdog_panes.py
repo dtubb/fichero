@@ -48,3 +48,11 @@ def test_a_spinner_or_changing_output_is_not_an_idle_prompt(tmp_path, monkeypatc
     for i in range(5):
         run(tmp_path, monkeypatch, IDLE + "x" * i, t + 40 * 60 + i * 6 * 60, log)
     assert log == []
+
+
+def test_a_permission_menu_held_over_five_minutes_gets_no_enter(tmp_path, monkeypatch):
+    menu = "Do you want to run this?\n❯ 1. Yes\n  2. No\n"
+    log = []
+    run(tmp_path, monkeypatch, menu, 1000, log)
+    run(tmp_path, monkeypatch, menu, 1000 + 20 * 60, log)
+    assert ("enter",) not in log
