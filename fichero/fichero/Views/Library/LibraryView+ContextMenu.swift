@@ -533,7 +533,8 @@ extension LibraryView {
                 }
             }
         }
-        if featureManager.isWorkflowRunOnSelectionEnabled, !runAloneTools.isEmpty, let service = activeLibraryReference?.workflowStore.executionService {
+        if featureManager.isWorkflowRunOnSelectionEnabled, !runAloneTools.isEmpty,
+           let service = activeLibraryReference?.workflowStore.executionService {
             let ids = selectedDocuments.map(\.id)
             target.runAlone = RunToolAloneVerbs(tools: runAloneTools, documents: selectedDocuments) { toolName in
                 Task { @MainActor in

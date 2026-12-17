@@ -440,7 +440,7 @@ def _port_to_response(port: PortDef) -> PortResponse:
     )
 
 
-def _model_kind(tool: ToolDef) -> str:
+def model_kind(tool: ToolDef) -> str:
     """none for a tool that uses no model; speech for the audio category; vision for a tool that reads images
     (the vision and video categories); text for every other model tool."""
     if not tool.uses_llm:
@@ -473,7 +473,7 @@ def _tool_to_response(tool: ToolDef) -> ToolResponse:
         parallelism=tool.parallelism,
         writes=list(tool.writes),
         anchors_at=tool.anchors_at,
-        model_kind=_model_kind(tool),
+        model_kind=model_kind(tool),
     )
 
 

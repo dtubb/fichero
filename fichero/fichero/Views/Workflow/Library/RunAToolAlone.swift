@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 /// recipe-tools.surface.run-alone-from-the-bar-and-the-menu: when "Run Alone" is offered, and why not.
 enum RunAToolAlone {
@@ -24,38 +24,5 @@ extension RunAToolAlone {
 
     static func reason(tool: ToolInfo, documents: [Document]) -> String? {
         reason(tool: tool, selectedCount: documents.count, readCount: readCount(documents))
-    }
-}
-
-/// What Project > Workflows > Run Alone acts on: the tools, the selected pages, and how a run starts.
-struct RunToolAloneVerbs: Equatable {
-    let tools: [ToolInfo]
-    let documents: [Document]
-    let run: @MainActor (_ toolName: String) -> Void
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.tools.map(\.name) == rhs.tools.map(\.name) && lhs.documents.map(\.id) == rhs.documents.map(\.id)
-    }
-}
-
-/// Project > Workflows > Run Alone ▸: each tool, dimmed with the reason it cannot run on the selection.
-struct FocusedRunAloneMenu: View {
-    @FocusedValue(\.itemVerbs) private var items
-
-    var body: some View {
-        if let alone = items?.runAlone, !alone.tools.isEmpty {
-            Menu(RunAToolAlone.title) {
-                ForEach(alone.tools) { tool in
-                    let reason = RunAToolAlone.reason(tool: tool, documents: alone.documents)
-                    Button(tool.displayName) { alone.run(tool.name) }
-                        .disabled(reason != nil)
-                        .help(reason ?? "")
-                }
-            }
-        } else {
-            Menu(RunAToolAlone.title) {}
-                .disabled(true)
-            Text(RunAToolAlone.nothingSelected)
-        }
     }
 }
