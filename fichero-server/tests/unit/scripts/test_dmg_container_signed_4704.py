@@ -8,8 +8,6 @@ manifest. An unset or empty identity stops the script with a message naming the 
 from __future__ import annotations
 
 import subprocess
-
-import pytest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "build-release-dmg.sh"
@@ -56,19 +54,17 @@ def _run_identity_lines(env: dict[str, str]) -> subprocess.CompletedProcess[str]
     )
 
 
-@pytest.mark.parametrize(
-    ("env", "message"),
-    [
-        ({}, "FICHERO_DEV_IDENTITY is unset"),
-        ({"FICHERO_DEV_IDENTITY": ""}, "FICHERO_DEV_IDENTITY is empty"),
-    ],
-)
-def test_unset_or_empty_identity_stops_the_script_naming_the_variable(
-    env: dict[str, str], message: str
-) -> None:
-    result = _run_identity_lines({"PATH": "/usr/bin:/bin", **env})
+def test_empty_identity_stops_the_script_naming_the_variable() -> None:
+    result = _run_identity_lines({"PATH": "/usr/bin:/bin", "FICHERO_DEV_IDENTITY": ""})
     assert result.returncode == 1
-    assert message in result.stderr
+    assert "FICHERO_DEV_IDENTITY is empty" in result.stderr
+    assert "identity=" not in result.stdout
+
+
+def test_unset_identity_stops_the_script_naming_the_variable() -> None:
+    result = _run_identity_lines({"PATH": "/usr/bin:/bin"})
+    assert result.returncode == 1
+    assert "FICHERO_DEV_IDENTITY is unset" in result.stderr
     assert "identity=" not in result.stdout
 
 
