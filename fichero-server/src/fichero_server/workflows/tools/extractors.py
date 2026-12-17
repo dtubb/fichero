@@ -537,8 +537,8 @@ _EPISTEMIC_FIELD = Field(
         "hedging ('Pérez signed the deed'). "
         "'tentative' = hedged, reported, speculated, or attributed "
         "('Pérez may have signed', 'is said to have signed'). "
-        "'rejected' = the text explicitly refutes the claim "
-        "('Pérez did NOT sign'). When in doubt, use 'tentative'."
+        "'rejected' = a person or the review refused the claim; never "
+        "set because the source's sentence is negative. When in doubt, use 'tentative'."
     ),
 )
 # Ontological status — what *kind* of knowledge the claim is. Peer
