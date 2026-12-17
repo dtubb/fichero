@@ -20,7 +20,7 @@
     "fichero-server/src/fichero_server/api/routes/entity/entities.py": 2912,
     "fichero-server/src/fichero_server/api/routes/ingest/core.py": 1710,
     "fichero-server/src/fichero_server/api/routes/ingest/image_editing.py": 1870,
-    "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py": 1996,
+    "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py": 1986,
     "fichero-server/src/fichero_server/api/routes/search/core.py": 2877,
     "fichero-server/src/fichero_server/api/routes/system/activity.py": 2981,
     "fichero-server/src/fichero_server/api/routes/system/chat.py": 1923,
