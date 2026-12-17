@@ -52,7 +52,7 @@ def test_detect_chapter_ranges_uses_pdf_outline(tmp_path: Path):
 
 
 def test_the_outline_and_page_count_are_read_without_pymupdf(tmp_path: Path, monkeypatch):
-    """The top-level outline rows and the page count come through pypdfium2 (#4609): PyMuPDF is not
+    """The top-level outline rows and the page count come through pypdf (#4609): PyMuPDF is not
     importable once the file is written."""
     pdf_path = tmp_path / "book.pdf"
     _write_pdf(
@@ -67,7 +67,7 @@ def test_the_outline_and_page_count_are_read_without_pymupdf(tmp_path: Path, mon
 
 
 def test_a_large_heading_starts_a_chapter_without_pymupdf(tmp_path: Path, monkeypatch):
-    """With no outline, a page's text and its large top line are read through pypdfium2 (#4609)."""
+    """With no outline, a page's text and its large top line are read through pypdf (#4609)."""
     pdf_path = tmp_path / "book.pdf"
     write_pdf(pdf_path, [
         PdfPage(texts=[(72, 72, heading, 24)] * bool(heading)
