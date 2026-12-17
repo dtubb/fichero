@@ -45,3 +45,11 @@ def test_the_source_list_leaves_a_trashed_source_out(db, client):
         assert {item["id"] for item in body["items"]} == ({trashed.id, live.id} if is_live else {live.id})
         assert body["count"] == (2 if is_live else 1)
 
+
+def test_the_explained_keyword_search_leaves_a_trashed_page_out(db, client):
+    trashed, live = _two(db, page_content="the quagga crossed the river")
+    for is_live in _each_state(db, trashed):
+        response = client.post("/api/search/explain", json={"query": "quagga", "search_type": "fulltext"})
+        assert response.status_code == 200, response.text
+        found = {source["source_id"] for source in response.json()["sources"]}
+        assert found == ({trashed.id, live.id} if is_live else {live.id})
