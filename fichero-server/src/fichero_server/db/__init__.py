@@ -1233,10 +1233,16 @@ class Database(DatabaseEmbeddingMixin):
         """One CHECKPOINT after the open-time migrations (and after a reconnect re-runs them), before the library is handed
         out: an ALTER left in the WAL cannot be replayed by DuckDB on a table with a non-constant default, so a process
         killed later would leave a library that never opens again (#8041). A write in flight on another connection
-        delays it for about 2 s and then lets the open succeed with a warning."""
+        delays it for about 2 s and then lets the open succeed with a warning.
+
+        DuckDB 1.5.6 forgets the `nextval` values of a session that checkpointed and then logged no other write, so the
+        sequences (`segment_forwarding_seq`) restart at 1 after a close and reopen. A catalog write after the
+        checkpoint makes the WAL carry them again (test_segment_migration)."""
         from fichero_server.core.duckdb_session import checkpoint_tolerating_writers
 
-        checkpoint_tolerating_writers(self.conn, f"library {self.path}")
+        if checkpoint_tolerating_writers(self.conn, f"library {self.path}"):
+            self.conn.execute("CREATE VIEW _wal_marker AS SELECT 1")
+            self.conn.execute("DROP VIEW _wal_marker")
 
     #: An open-time step slower than this is logged as a warning, named (#5228).
     SLOW_OPEN_STEP_SECONDS = 0.5
