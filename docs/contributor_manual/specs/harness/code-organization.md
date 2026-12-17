@@ -553,7 +553,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   The two ratchets of `Models` and `Services` (355 and 220 loose files) fall with each move and never rise (#1944;
   issue to file). Test (to write): the placement guard's own pytest gains the two cases;
   `check_file_placement --self-test`.
-- `code-org.core.no-upward-names` [GAP] — A file under `Models/` or `Services/` names no type declared under `Views/`
+- `code-org.core.no-upward-names` [OK] — A file under `Models/` or `Services/` names no type declared under `Views/`
   or `App/`. Today 58 files name 74 view-declared types and 22 name an app-declared one (`LaunchProfile` is one); most
   of those types are not views at all (`ActivityDetails`, `WorkflowStatus`, `SidebarDestination`, `WorkflowBarPolicy`),
   they are shared types written beside the first view that used them, so the fix is to move the declaration to its
@@ -561,7 +561,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   that never rises (#1944; issue to file). Test (to write): guard `check_swift_layer_direction`, baselined on today's
   80 files, with a `--self-test` planting a model that names a view-declared type; `--list` prints each type with the
   files that name it, most-named first.
-- `code-org.core.models-services-import-no-ui` [GAP] — A file under `Models/` or `Services/` imports no UI framework.
+- `code-org.core.models-services-import-no-ui` [OK] — A file under `Models/` or `Services/` imports no UI framework.
   Today 54 do (38 and 16). Where a type needs one for a small part (a `Color`, an `NSImage`, a `Binding`), that part
   goes into an extension file beside the views that use it (`Views/<Feature>/Type+SwiftUI.swift`) and the type itself
   is free to move. The count is a committed baseline that never rises (#1944; issue to file). Test (to write):
@@ -573,7 +573,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   `harness.toml` (`[check.guard_inputs]`), which name the package so a diff there runs them (#1944; issue to file).
   Test (to write): the pytest `test_swift_guards_scan_the_core_package` (the engine's `tests/unit/scripts/`) (each guard, given a
   temp tree with one offending file under the package, reports it).
-- `code-org.core.hostless-share` [GAP] — One number says how far this has gone: the share of Swift unit test
+- `code-org.core.hostless-share` [OK] — One number says how far this has gone: the share of Swift unit test
   declarations that run with no app host (both packages' tests over all unit tests), printed with the two counts by
   `check_swift_hostless_share` and held in a committed baseline that never falls; a batch that moves a test back into
   the hosted target, or adds hosted tests for code that is in the package, is red. Today 132 of about 9,430 (1.4 in
