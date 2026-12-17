@@ -876,6 +876,13 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   watchdog is a `watchdog-error` row, never a stopped tick. Fixed 2026-11-25 after its first live tick raised 22 false alerts
   (paused and parked lanes, rung-starts of checks dead for days). Tests: `fichero-builder/tests/test_watchdog.py`, the real
   cases in `::test_the_dead_rows_of_2026_11_25_and_lanes_the_loop_does_not_run_raise_nothing_and_one_live_slow_step_does`.
+- `local.watchdog.pane-rules` [OK] (#8014) — two more rules read each watched lane's pane every tick. `unsent-draft`: the input
+  line (the last `❯` line) has held an unsent message for over 5 minutes and the input line holds a collapsed `[Pasted text` marker:
+  Enter is pressed and one `watchdog` row says so. Other undimmed text (a permission menu's `❯ 1. Yes`) gets no Enter, since Enter
+  would approve the tool call. `idle-prompt`: a `sent` step whose pane shows an empty prompt, no spinner and no output change for
+  10 minutes after the send is told again once (a `watchdog` row); still idle 10 minutes after that, one alert at once. The jail
+  window nudge confirms delivery and presses Enter again, up to 3 times, while the paste is unsent. Tests:
+  `fichero-builder/tests/test_watchdog_panes.py`, `tests/test_tell.py`, `tests/test_loop_survives.py`.
 - `local.nightly.notarize-own-timeout` [OK] (#6589) — `[nightly].notarize_timeout_min` (default 90) is each notarization's own
   budget: `scripts/notarize.sh` submits and polls (never `--wait`) that many minutes, and the DMG part's timeout is the build's two
   hours plus two such budgets (the bundle inside, then the disk image). Tests: `fichero-builder/tests/test_nightly.py::test_notarization_has_its_own_budget_and_polls_never_waits`.
@@ -2772,11 +2779,11 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   no review and no landing (an external lane's `builder done` does those). Test `fichero-builder/tests/test_loop.py::test_run_check_fetches_the_lanes_head_and_runs_the_pinned_ladder_over_it_and_lands_nothing`.
 - `dev-workflows.run.tell` [PARTIAL] (#6116; manager 2026-11-02) — `builder tell <pane> <message>`: the tracked tell (the
   manager's tell.sh was untracked, so another machine lacked it): it waits for an unsent draft to leave the input box, types,
-  presses Enter and again while the text sits there; a message over 400 characters is written to `<state>/tells/` and the pane
+  presses Enter and again while the text, or a collapsed `[Pasted text #N +M lines]` marker, sits in the last `❯` input line (#8014); a message over 400 characters is written to `<state>/tells/` and the pane
   gets `Read <path>` (a long one arrived as its last line only). The loop and `builder measure` use it unless `[loop].tell` names
   a script. Test `fichero-builder/tests/test_tell.py`.
   The worker side does the same (#6589, manager 2026-11-19): the run's own tell into its pane (`run._tell`, the feed's next
-  brief and the DONE nudge) presses Enter again, up to 3 times, while the words still sit in the input line; a swallowed
+  brief and the DONE nudge) presses Enter again, up to 3 times, while the words or a collapsed `[Pasted text` marker still sit in the input line (`tell.awaiting_enter`; a choice menu's selected option is never taken for one) (#8014); a swallowed
   Enter left review briefs unsent for hours. Test `fichero-builder/tests/test_dry_run.py::test_tell_presses_enter_again_while_the_words_still_sit_unsent_in_the_input_line`.
 - `dev-workflows.models.review-by-path` [PARTIAL] (#6116; manager 2026-11-02, speed item 6a) — the review model is
   `[models].reviewer_fast` (sonnet) by default and `[models].reviewer` (opus) when the range touches `[models].reviewer_paths`
