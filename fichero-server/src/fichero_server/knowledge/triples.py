@@ -46,7 +46,7 @@ from urllib.parse import quote
 from rdflib import Graph, Literal, Namespace, URIRef
 from rdflib.namespace import FOAF, RDF, RDFS, SKOS, XSD
 
-from fichero_server.knowledge.namespaces import FICHERO_IRI, SCHEMA_IRI
+from fichero_server.knowledge.namespaces import FICHERO_IRI, OA_IRI, SCHEMA_IRI
 
 from fichero_server.knowledge._common import enum_value, extract_svo, slug_verb
 
@@ -59,6 +59,7 @@ logger = logging.getLogger(__name__)
 # The IRIs live in `namespaces` (#5228) -- see there for why they must not be renamed.
 FICHERO = Namespace(FICHERO_IRI)
 SCHEMA = Namespace(SCHEMA_IRI)
+OA = Namespace(OA_IRI)
 
 
 def _entity_uri(entity_id: str) -> URIRef:
@@ -99,6 +100,7 @@ def make_graph() -> Graph:
     g.bind("fichero", FICHERO)
     g.bind("foaf", FOAF)
     g.bind("schema", SCHEMA)
+    g.bind("oa", OA)
     g.bind("skos", SKOS)
     g.bind("rdfs", RDFS)
     g.bind("rdf", RDF)
@@ -147,6 +149,48 @@ def _predicate_uri(verb: str) -> URIRef:
     agree with the in-Python aggregation in ``triangulation``.
     """
     return URIRef(str(FICHERO) + slug_verb(verb))
+
+
+def _shape_to_triples(graph: Graph, c_uri: URIRef, claim: "KnowledgeClaim") -> None:
+    """The statement's shape (#7937): modality, polarity, who says so, role, event, calendar, review, and each span."""
+    graph.add((c_uri, FICHERO.modality, Literal(enum_value(claim.modality))))
+    graph.add((c_uri, FICHERO.polarity, Literal(enum_value(claim.polarity))))
+    if claim.speaker_entity_id:
+        graph.add((c_uri, FICHERO.saidBy, _entity_uri(claim.speaker_entity_id)))
+    elif claim.speaker_name:
+        graph.add((c_uri, FICHERO.saidBy, Literal(claim.speaker_name)))
+    if claim.event_id:
+        graph.add((c_uri, FICHERO.inEvent, URIRef(f"{FICHERO_IRI}event/{quote(claim.event_id, safe='')}")))
+    if claim.role:
+        graph.add((c_uri, FICHERO.role, Literal(claim.role)))
+    if claim.role_as_written:
+        graph.add((c_uri, FICHERO.roleAsWritten, Literal(claim.role_as_written)))
+    if claim.date_as_written:
+        graph.add((c_uri, FICHERO.dateAsWritten, Literal(claim.date_as_written)))
+    if claim.calendar is not None:
+        graph.add((c_uri, FICHERO.calendar, Literal(enum_value(claim.calendar))))
+    if claim.time_precision:
+        graph.add((c_uri, FICHERO.datePrecision, Literal(claim.time_precision)))
+    if claim.review_verdict is not None:
+        graph.add((c_uri, FICHERO.reviewVerdict, Literal(enum_value(claim.review_verdict))))
+    if claim.review_reason:
+        graph.add((c_uri, FICHERO.reviewReason, Literal(claim.review_reason)))
+    for n, span in enumerate(claim.evidence_spans or []):
+        a = URIRef(f"{c_uri}/span/{n}")
+        target, position, quote_sel = (URIRef(f"{a}/{k}") for k in ("target", "position", "quote"))
+        graph.add((c_uri, FICHERO.evidence, a))
+        graph.add((a, RDF.type, OA.Annotation))
+        graph.add((a, FICHERO.spanPart, Literal(span.part)))
+        graph.add((a, OA.hasTarget, target))
+        graph.add((target, OA.hasSource, URIRef(f"{FICHERO_IRI}text/{quote(span.reading_id, safe='')}")))
+        graph.add((target, FICHERO.readingLevel, Literal(span.reading_level)))
+        graph.add((target, OA.hasSelector, position))
+        graph.add((position, RDF.type, OA.TextPositionSelector))
+        graph.add((position, OA.start, Literal(span.char_start, datatype=XSD.integer)))
+        graph.add((position, OA.end, Literal(span.char_end, datatype=XSD.integer)))
+        graph.add((target, OA.hasSelector, quote_sel))
+        graph.add((quote_sel, RDF.type, OA.TextQuoteSelector))
+        graph.add((quote_sel, OA.exact, Literal(span.text)))
 
 
 def claim_to_triples(
@@ -204,6 +248,7 @@ def claim_to_triples(
     if editor:
         graph.add((c_uri, FICHERO.madeByPerson, Literal(editor)))
     graph.add((c_uri, FICHERO.curationState, Literal(enum_value(claim.curation_state))))
+    _shape_to_triples(graph, c_uri, claim)
 
     # The actual subject-predicate-object edges.
     for entity_id in (claim.entity_ids or []):
