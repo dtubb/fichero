@@ -101,6 +101,9 @@ class TrainingJobStatus(BaseModel):
     history: list[dict[str, Any]] = []
     request: dict[str, Any] | None = None
     measured: dict[str, Any] | None = None
+    held_out_score: dict[str, Any] | None = Field(
+        None, description="The landed reader's score on the held-out pages: `state` scoring (with the evaluation job's "
+        "id) or not measured (with why); the score itself lands on the model's card.")
 
 
 class CancelTrainingParams(BaseModel):

@@ -42,3 +42,19 @@ def test_the_run_is_read_and_stopped_through_its_job(db, notebook, client):
     stopped = client.post(f"/api/training/jobs/{started['job_id']}/cancel")
     assert stopped.status_code == 200 and stopped.json()["job_id"] == started["job_id"]
     assert client.get(f"/api/training/jobs/{started['job_id']}").json()["state"] != "running"
+
+
+def test_a_finished_run_says_how_its_held_out_score_stands_on_the_job_the_app_follows(db, notebook, client):
+    """WHY: the sheet's last line is the run's score on pages it never saw; the job route the sheet follows carries it
+    (scoring, or not measured with why), where it was dropped before."""
+    from fichero_server.training import job as training_job
+    from tests.unit.training.test_models_live_in_the_project import _request, _subject
+
+    hub = FakeHub()
+    started = training_job.start(db, _request(notebook), started_by="historian", target_factory=lambda: hub)
+    training_job.run(db, _subject(db, started["job_id"]), target=hub, sleep=lambda s: None)
+
+    status = client.get(f"/api/training/jobs/{started['job_id']}").json()
+
+    assert status["state"] == "done" and status["reader_id"]
+    assert status["held_out_score"]["state"] in ("scoring", "not measured")
