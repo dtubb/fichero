@@ -547,10 +547,16 @@ async def extract_svo_only(
                     return claim_rejection(claim.get("subject", ""), claim.get("verb", ""),
                                            claim.get("object", ""), record["text"])
 
+                page_doc = documents[record["index"]]
+                saved = page_doc.metadata.get("statement_review") if isinstance(page_doc.metadata, dict) else None
+                verdict_store = dict(saved) if isinstance(saved, dict) else {}
                 page_claims, review_rejected = await review_page(
-                    record["text"], page_claims, reviewer,
+                    record["text"], page_claims, reviewer, store=verdict_store,
                     proposed_by=f"{getattr(llm_config, 'provider', '')}:{getattr(llm_config, 'model', '')}",
                     check=refused)
+                if verdict_store != (saved or {}):  # a new verdict is kept on the page, so a rerun does not ask again
+                    page_doc.metadata = {**(page_doc.metadata or {}), "statement_review": verdict_store}
+                    db.save(page_doc)
                 for claim in [*page_claims, *review_rejected]:
                     review_counts[claim["review"]["verdict"]] += 1
             claims_by_entity: dict[str, list[dict]] = defaultdict(list)
