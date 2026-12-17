@@ -8,7 +8,7 @@ ends the row done or failed.
 
 Every registered action is reachable from every door (`POST /api/actions/invoke`, MCP, AppleScript), and from those
 the row would stay running with no work behind it. So `start` refuses (`ActionRefused`, a 409) unless the route
-invoked the action under `by_route`, and the three actions get no AppleScript verb.
+invoked the action under `by_route`; their AppleScript verbs reach the same 409.
 
 ponytail: the route still answers with the work's result, so the request lasts as long as the work does. Queued
 training whose request returns at once is `kg.predict.training-is-a-job` in `specs/kg/kg-predictions.md` (#7366).
