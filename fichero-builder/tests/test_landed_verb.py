@@ -791,8 +791,7 @@ def test_the_person_sees_it_gets_the_label_and_stays_open_and_a_train_id_names_t
 
 def test_a_landing_that_leaves_an_owed_issue_open_with_no_step_queued_is_a_row_and_an_alert(world):
     world.ready(), world.green()
-    _g(world.seed, "push", "-q", str(world.origin), "lane:integration")
-    assert world.go() == 0
+    assert world.go("--push") == 0
     row = [r for r in journal.read() if r["event"] == "left-open"]
     assert row and row[0]["issues"] == [6116], "#6116 is cited only by Part of and no queue lane is known"
     assert any(r["event"] == "alert" and "#6116" in r["what"] for r in journal.read())
