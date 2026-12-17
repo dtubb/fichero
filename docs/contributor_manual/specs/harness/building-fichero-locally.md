@@ -6667,7 +6667,7 @@ The builder's own tests:
   dir, and a run of the suite left lock files in the state dir its environment named) — the builder's suite never writes
   to the real state directory: one autouse fixture points the state dir at a temporary one, and a check at the end of
   the session fails if the real one changed, and the failure is a named case,
-  `ERROR tests/conftest.py::real_state_dir_hygiene`, so the base canary reads it as a failing case and not as
+  an `ERROR` line naming `real_state_dir_hygiene`, so the base canary reads it as a failing case and not as
   `builder-suite: no result` (#8033). This is the builder's half of the `test-environment-contract` spec. Serves
   rule 1. Tests: `fichero-builder/tests/test_builder_suite_guard.py::test_a_write_into_the_real_state_dir_fails_the_session_as_a_named_case`;
   to write: `fichero-builder/tests/test_selftest.py`, case `test_the_suite_leaves_the_real_state_dir_as_it_found_it`.
