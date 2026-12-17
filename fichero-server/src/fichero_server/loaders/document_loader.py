@@ -7,6 +7,7 @@ Handles: DOCX, XLSX, PPTX, EPUB, RTF, ODT, ODS, ODP
 import logging
 from pathlib import Path
 
+from fichero_server.core.pdfium_lock import async_pdfium
 from fichero_server.loaders import kreuzberg_cache  # noqa: F401 — env-var side effect
 from fichero_server.loaders.base import MediaContent, MediaLoader
 from fichero_server.loaders.transcript_loader import TRANSCRIPT_SUFFIXES, parse_transcript, transcript_text
@@ -155,7 +156,9 @@ class DocumentLoader(MediaLoader):
                 except TypeError:
                     config = kreuzberg.ExtractionConfig()
 
-            result = await kreuzberg.extract_file(str(path), config=config)
+            # Kreuzberg drives its own copy of PDFium: one at a time with every other PDFium call (#8042).
+            async with async_pdfium():
+                result = await kreuzberg.extract_file(str(path), config=config)
 
             metadata = {
                 "original_format": suffix.lstrip("."),

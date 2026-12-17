@@ -8,6 +8,7 @@ Secondary use: Extract text from digital PDFs (selectable text).
 import logging
 from pathlib import Path
 
+from fichero_server.core.pdfium_lock import async_pdfium
 from fichero_server.loaders import kreuzberg_cache  # noqa: F401 — env-var side effect
 from fichero_server.loaders.base import MediaContent, MediaLoader
 
@@ -139,7 +140,9 @@ class PDFTextLoader(MediaLoader):
                 except TypeError:
                     config = kreuzberg.ExtractionConfig()
 
-            result = await kreuzberg.extract_file(str(path), config=config)
+            # Kreuzberg drives its own copy of PDFium: one at a time with every other PDFium call (#8042).
+            async with async_pdfium():
+                result = await kreuzberg.extract_file(str(path), config=config)
 
             metadata = {
                 "original_format": "pdf",
