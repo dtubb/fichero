@@ -1436,7 +1436,7 @@ async def _handle_library_not_found(
 ):
     """A request named a library that does not exist: 404, nothing created
     (#5136). Only ``POST /api/library`` creates a library."""
-    return JSONResponse({"detail": str(exc)}, status_code=404)
+    return JSONResponse(exc.body, status_code=404)
 
 
 @app.exception_handler(RealLibraryRefused)
@@ -1841,9 +1841,9 @@ def _get_library_database_for_access(
         db = db_manager.get_database(x_fichero_library_path)
         logger.debug(f"Using database for library: {x_fichero_library_path}")
         return db
-    except LibraryNotFoundError as e:
-        # #5136: a missing library is refused, never created.
-        raise HTTPException(status_code=404, detail=str(e)) from e
+    except LibraryNotFoundError:
+        # #5136: a missing library is refused, never created; the handler answers 404 with the case and drive.
+        raise
     except RealLibraryRefused as e:
         raise LibraryAccessDeniedError({"detail": str(e), "code": LIBRARY_OUTSIDE_DEV_ROOTS}) from e
     except Exception as e:

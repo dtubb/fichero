@@ -24,20 +24,51 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+_VOLUMES_ROOT = Path("/Volumes")
+VOLUME_NOT_CONNECTED = "volume_not_connected"
+LIBRARY_MOVED_OR_DELETED = "library_moved_or_deleted"
+
+
+def unmounted_volume_name(package_path: str | Path) -> str | None:
+    """The name of the drive a path under ``/Volumes`` lives on when that drive is not mounted, else None."""
+    parts = Path(package_path).expanduser().parts
+    root = _VOLUMES_ROOT.parts
+    if len(parts) <= len(root) or parts[: len(root)] != root:
+        return None
+    volume = _VOLUMES_ROOT / parts[len(root)]
+    return None if volume.is_dir() else volume.name
+
+
 class LibraryNotFoundError(FileNotFoundError):
     """A request named a ``.fichero`` package that does not exist (#5136).
 
     Opening a library never creates one: only ``POST /api/library`` (and the
     engine's own global library) pass ``create=True``. The API maps this to
-    a 404 whose detail names the missing path.
+    a 404 whose detail names the missing path. ``code`` tells the two cases
+    apart (#6384, ``image.ops.missing-library-says-so``): the drive is not
+    connected (``volume_name`` names it), or the drive is there and the
+    library was moved or deleted.
     """
 
     def __init__(self, package_path: str | Path):
         self.package_path = str(package_path)
-        super().__init__(
-            f"Library does not exist: {self.package_path}. "
-            "Create it with POST /api/library (New Library) first."
-        )
+        self.volume_name = unmounted_volume_name(package_path)
+        if self.volume_name is not None:
+            self.code = VOLUME_NOT_CONNECTED
+            super().__init__(
+                f"The drive \u201c{self.volume_name}\u201d is not connected. "
+                "Connect it and Fichero will open this library."
+            )
+        else:
+            self.code = LIBRARY_MOVED_OR_DELETED
+            super().__init__(
+                f"Library does not exist: {self.package_path}. "
+                "Create it with POST /api/library (New Library) first."
+            )
+
+    @property
+    def body(self) -> dict[str, str | None]:
+        return {"detail": str(self), "code": self.code, "volume_name": self.volume_name}
 
 
 class RealLibraryRefused(PermissionError):

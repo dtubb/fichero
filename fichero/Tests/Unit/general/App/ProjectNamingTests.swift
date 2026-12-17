@@ -140,8 +140,9 @@ final class ProjectNamingTests: XCTestCase {
         XCTAssertTrue(alone.projects.isEmpty)
 
         let view = try Self.appSource("Views/Sidebar/Sections/SidebarView+ViewComponents.swift")
-        // a host-gone project is listed too
-        XCTAssertTrue(view.contains("if !byMac.local.isEmpty || !libraryManager.hostGoneRows.isEmpty {"))
+        // a host-gone project and a library that is not there are listed too
+        XCTAssertTrue(view.contains("if !byMac.local.isEmpty || !libraryManager.hostGoneRows.isEmpty"
+                                    + " || !MissingLibraryNotice.shared.paths.isEmpty {"))
         XCTAssertTrue(view.contains("Text(SidebarProjectSections.projectsHeading)"))
     }
 
