@@ -3,6 +3,8 @@
   "and": "and",
   "at": "at",
   "times": "times",
+  "articles": {"any": "the"},
+  "dating_verbs": ["dated to", "dated"],
   "prepositions": ["to", "from", "in", "at", "on", "by", "with", "for", "of", "into", "before", "after"],
   "contractions": {},
   "places": {
@@ -29,6 +31,7 @@
     "about": "about {year}",
     "after": "in or after {year}",
     "before": "in or before {year}",
+    "as_of": "as of {year}",
     "inferred": "{date} (date inferred)",
     "undated": "Undated:",
     "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]

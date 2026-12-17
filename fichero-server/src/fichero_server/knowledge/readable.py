@@ -89,8 +89,8 @@ def _chronological_key(claim: KnowledgeClaim) -> tuple[bool, str]:
     if not start and claim.date_values:
         starts = [dv.start for dv in claim.date_values if dv.start]
         if starts:
-            start = min(starts)
-    start = start or ""
+            start = min(starts, key=_sortable)
+    start = _sortable(start or "")
     return (start == "", start)
 
 
@@ -299,6 +299,8 @@ def _check_date_words(name: str, dates: object) -> None:
     for key in (*_DATE_PATTERNS, "inferred", "undated"):
         if not isinstance(dates.get(key), str) or not dates[key]:
             raise ValueError(f"{name}: dates.{key} must be a non-empty string")
+    if "as_of" in dates and (not isinstance(dates["as_of"], str) or "{year}" not in dates["as_of"]):
+        raise ValueError(f"{name}: dates.as_of must hold {{year}}")
     if "{date}" not in dates["inferred"]:
         raise ValueError(f"{name}: dates.inferred must hold {{date}}")
     months = dates.get("months")
@@ -377,6 +379,12 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
             raise ValueError(f"{path.name}: contractions must map two words to one")
         if not isinstance(table.get("subject_may_drop", False), bool):
             raise ValueError(f"{path.name}: subject_may_drop must be true or false")
+        articles = table.get("articles", {})
+        if not isinstance(articles, dict) or not all(k in ("any", "f", "m") and isinstance(v, str) and v for k, v in articles.items()):
+            raise ValueError(f"{path.name}: articles must map any, f or m to a word")
+        dating = table.get("dating_verbs", [])
+        if not isinstance(dating, list) or not all(isinstance(w, str) and w for w in dating):
+            raise ValueError(f"{path.name}: dating_verbs must be a list of verbs")
         places = table.get("places")
         if places is not None:
             _check_place_words(path.name, places)
@@ -390,6 +398,8 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
         tables[path.stem] = {
             **table,
             "frames": frames,
+            "articles": articles,
+            "dating_verbs": {_fold(v) for v in dating},
             "prepositions": {_fold(w) for w in prepositions},
             "contractions": {_fold(k): v for k, v in contractions.items()},
         }
@@ -398,7 +408,13 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
 
 _TABLES = load_language_tables(LANGUAGE_TABLES_DIR)
 
-_DATE_PARTS = re.compile(r"^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?")
+_DATE_PARTS = re.compile(r"^(\d{1,4})(?:-(\d{2}))?(?:-(\d{2}))?")
+
+
+def _sortable(start: str) -> str:
+    """`start` with its year padded to four digits, so that 875 sorts before 1200 as text."""
+    year, sep, rest = start.partition("-")
+    return year.zfill(4) + sep + rest if year.isdigit() else start
 
 
 def _claim_date(claim: KnowledgeClaim, language: str | None) -> dict | None:
@@ -421,6 +437,10 @@ def _claim_date(claim: KnowledgeClaim, language: str | None) -> dict | None:
             value = None
     elif value is not None and value.start:
         start, end, precision = value.start, value.end, value.precision
+    elif claim.claim_recorded_at and "as_of" in words and _DATE_PARTS.match(claim.claim_recorded_at):
+        # the document's own date: said as of that year, never as the date of the event
+        year = str(int(_DATE_PARTS.match(claim.claim_recorded_at).group(1)))
+        return {"text": words["as_of"].format(year=year), "level": "as_of", "basis": None, "as_written": None}
     else:
         return None
     parts = _DATE_PARTS.match(start)
@@ -719,8 +739,8 @@ def _entry_sort_key(claim: KnowledgeClaim) -> tuple[bool, str, object, str]:
     if not start and claim.date_values:
         starts = [dv.start for dv in claim.date_values if dv.start]
         if starts:
-            start = min(starts)
-    return (not bool(start), start or "", claim.created_at, claim.id)
+            start = min(starts, key=_sortable)
+    return (not bool(start), _sortable(start or ""), claim.created_at, claim.id)
 
 
 def _entity_role(claim: KnowledgeClaim, entity_id: str, entity_names: list[str]) -> str:
@@ -841,7 +861,12 @@ def _claim_pieces(claim: KnowledgeClaim) -> list[tuple[str, str]]:
     elif hedge and values["subject"]:
         pieces.insert(1, (hedge, f"table:{lang}:hedge"))
     date = _claim_date(claim, lang)
-    if pieces and date:
+    dates_the_thing = _fold(values["verb"] or "") in (_TABLES.get(lang or "") or {}).get("dating_verbs", ())
+    if pieces and date and dates_the_thing and values["object"]:
+        # a statement that dates the thing: its dates follow the object, they do not open the sentence
+        at = next(i for i, (_, o) in enumerate(pieces) if o == f"claim:{claim.id}:{_role_field(claim, 'object')}")
+        pieces.insert(at + 1, (f"({date['text']})", _date_origin(claim)))
+    elif pieces and date:
         pieces.insert(0, (f"{date['text'][0].upper()}{date['text'][1:]},", _date_origin(claim)))
     place = _claim_place(claim, lang)
     if pieces and place:
@@ -892,6 +917,50 @@ def _units(group_claims: list[KnowledgeClaim], language: str | None) -> list[tup
     return result
 
 
+def _same_object_units(
+    objects: list[tuple[str, list[KnowledgeClaim]]], lang: str
+) -> list[tuple[str, list[list[KnowledgeClaim]]]]:
+    """`objects` (`_units`) with the units of one object said twice, each with its own date, gathered as one entry
+    (object, its units in order); a unit with no date stays an entry of its own."""
+    found: list[tuple[str, list[list[KnowledgeClaim]]]] = []
+    for obj, members in objects:
+        dated = _claim_date(members[0], lang) is not None
+        same = next((e for e in found if dated and e[0] == obj and _claim_date(e[1][0][0], lang)), None)
+        if same:
+            same[1].append(members)
+        else:
+            found.append((obj, [members]))
+    return found
+
+
+def _repeated_object_pieces(
+    pieces: list[tuple[str, str, list[str]]], at: int, units: list[list[KnowledgeClaim]], lang: str
+) -> list[tuple[int, list[KnowledgeClaim], int]]:
+    """The pieces after an object said once for several dated units, appended to `pieces`: "(dos veces, en 1724 y
+    1726)", the count in the table's number words, a first word every date shares said once. Returns one mark
+    per unit: the object and the first date for the first unit, a joining word and its date for each next."""
+    table = _TABLES[lang]
+    count = len(units)
+    numbers = (table.get("doubt") or {}).get("numbers") or []
+    number = numbers[count - 1] if count <= len(numbers) else str(count)
+    dates = [_claim_date(u[0], lang)["text"] for u in units]
+    lead = dates[0].split()[0]
+    shared = all(d.split()[0] == lead and len(d.split()) > 1 for d in dates)
+    all_ids = [m.id for u in units for m in u]
+    pieces.append((f"({number} {table['times']},", f"table:{lang}:times", all_ids))
+    marks = []
+    for k, (unit, text) in enumerate(zip(units, dates)):
+        first = len(pieces)
+        if k and k == count - 1:
+            pieces.append((table["and"], f"table:{lang}:and", all_ids))
+        elif k:
+            pieces.append((",", "punctuation", all_ids))
+        shown = text.split(" ", 1)[1] if k and shared else text
+        pieces.append((shown + (")" if k == count - 1 else ""), _date_origin(unit[0]), [m.id for m in unit]))
+        marks.append((at if k == 0 else first, unit, len(pieces) - 1))
+    return marks
+
+
 def _merged_pieces(
     agg: "Aggregation", group_claims: list[KnowledgeClaim]
 ) -> tuple[list[tuple[str, str, list[str]]], list[tuple[int, list[KnowledgeClaim], int]]] | None:
@@ -917,7 +986,9 @@ def _merged_pieces(
     # a place every statement shares is said once at the end; otherwise each object is followed by its own
     texts = {(_claim_place(c, lang) or {}).get("text") for c in group_claims}
     one_place = len(texts) == 1 and None not in texts
-    for i, (obj, members) in enumerate(objects):
+    entries = _same_object_units(objects, lang)
+    for i, (obj, units) in enumerate(entries):
+        members = [m for unit in units for m in unit]
         if agg.verb:
             verb, contraction, shown, key = _seam(agg.verb, obj, lang, contract=i == 0)
             if i == 0 and contraction:
@@ -925,7 +996,7 @@ def _merged_pieces(
                 pieces.append((contraction, f"table:{lang}:{key}", ids))
         else:
             shown = obj
-        if i == len(objects) - 1 and i:
+        if i == len(entries) - 1 and i:
             pieces.append((_TABLES[lang]["and"], f"table:{lang}:and", ids))
         elif i:
             pieces.append((",", "punctuation", ids))
@@ -933,11 +1004,15 @@ def _merged_pieces(
         at = len(pieces) - 1
         if not one_place:
             pieces.extend(_place_pieces(members, lang, ids))
-        date = _claim_date(members[0], lang)
-        if date:
-            pieces.append((f"({date['text']})", _date_origin(members[0]), [m.id for m in members]))
+        if len(units) > 1:
+            marks.extend(_repeated_object_pieces(pieces, at, units, lang))
+        else:
+            date = _claim_date(members[0], lang)
+            if date:
+                pieces.append((f"({date['text']})", _date_origin(members[0]), [m.id for m in members]))
+            marks.append((at, members, len(pieces) - 1))
         pieces.extend(_doubt_pieces(members, lang, [m.id for m in members]))
-        marks.append((at, members, len(pieces) - 1))
+        marks[-1] = (marks[-1][0], marks[-1][1], len(pieces) - 1)
     if one_place:
         pieces.extend(_place_pieces(group_claims, lang, ids))
     if not pieces[-1][0].endswith((".", "!", "?")):
@@ -962,9 +1037,30 @@ def _place_pieces(claims: list[KnowledgeClaim], lang: str, ids: list[str]) -> li
     return pieces
 
 
+def _common_noun_pieces(
+    pieces: list[tuple[str, str, list[str]]], marks: list[tuple[int, list[KnowledgeClaim], int]],
+    claim: KnowledgeClaim, name: str, article: str,
+) -> tuple[list[tuple[str, str, list[str]]], list[tuple[int, list[KnowledgeClaim], int]]]:
+    """`pieces` with the page name, where it stands as the subject in full, preceded by `article` (the table's word
+    for the held gender, none when no gender is held) and, when it opens the sentence, a capital."""
+    origin = f"claim:{claim.id}:{_role_field(claim, 'subject')}"
+    at = next((i for i, p in enumerate(pieces) if p[1] == origin and p[0] == name), None)
+    if at is None:
+        return pieces, marks
+    lang = _claim_language(claim)
+    out = list(pieces)
+    if article:
+        out.insert(at, (article, f"table:{lang}:article", out[at][2]))
+        marks = [(i + (i >= at), m, j + (j >= at)) for i, m, j in marks]
+    if at == 0:
+        out[0] = (out[0][0][:1].upper() + out[0][0][1:], *out[0][1:])
+    return out, marks
+
+
 def _trace_group_sentence(
     agg: "Aggregation", group_claims: list[KnowledgeClaim], entity_id: str, entity_names: list[str],
     subject_words: tuple[str, str] | None = None, frame: dict | None = None, page_name: str = "",
+    common_noun: str | None = None,
 ) -> tuple[str, list[dict], list[dict]]:
     """The sentence of `_render_group_sentence`, with its clauses and segments (offsets within the sentence).
 
@@ -972,7 +1068,8 @@ def _trace_group_sentence(
     A merged group has one clause per unit (`_units`). `subject_words` is (words, origin) standing in for the
     subject piece; empty words leave the subject out and the sentence's next word opens with a capital.
     A `frame` (`_frame_for`) says a single claim with the page name (`page_name`) as subject (`_recentre_pieces`);
-    its clause is `revoiced`.
+    its clause is `revoiced`. `common_noun` is the article word of the page name (empty for none) when the name is a
+    common noun (`_common_noun_pieces`); None otherwise.
     """
     ids = list(agg.claim_ids)
     merged = _merged_pieces(agg, group_claims) if agg.count > 1 else None
@@ -994,6 +1091,8 @@ def _trace_group_sentence(
             marks = [(i - (i > at), m, j - (j > at)) for i, m, j in marks]
             if at == 0:
                 pieces[0] = (pieces[0][0][:1].upper() + pieces[0][0][1:], *pieces[0][1:])
+    if common_noun is not None:
+        pieces, marks = _common_noun_pieces(pieces, marks, group_claims[0], page_name, common_noun)
     text, segments = _join_pieces(pieces)
     spans = [(segments[i]["start"], segments[j]["end"], m) for i, m, j in marks] if len(marks) > 1 else [
         (0, len(text), group_claims)
@@ -1269,7 +1368,14 @@ def _short_name(db, entity: KnowledgeEntity) -> str:
     for name in found:
         if len(name) < len(full) and all(i == entity.id for i in held.get(name, [])):
             return name
-    return full
+    return _without_label(full)
+
+
+def _without_label(name: str) -> str:
+    """`name` without a closing parenthetical label ("Inés Valcárcel (la de Quito)"), which the first mention
+    says; the name itself when nothing else is left."""
+    bare = re.sub(r"\s*\([^()]*\)\s*$", "", name)
+    return bare or name
 
 
 def _is_withdrawn(claim: KnowledgeClaim) -> bool:
@@ -1400,8 +1506,12 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
                     drops = after_page and not hedged and (_TABLES.get(language or "") or {}).get("subject_may_drop")
                     words = ("", "") if drops else (short, f"name:{entity_id}") if short != _claim_subject(group_claims[0]) else None
                 named = True
+            common = None
+            if entity and words is None and entity.canonical_name[:1].islower():
+                articles = (_TABLES.get(language or "") or {}).get("articles", {})
+                common = articles.get(gender) or articles.get("any") or ""
             text, clauses, segments = _trace_group_sentence(
-                group, group_claims, entity_id, entity_names, words, frame, entity.canonical_name if entity else "")
+                group, group_claims, entity_id, entity_names, words, frame, entity.canonical_name if entity else "", common)
             after_page = bool(frame) or group_claims[0].subject_entity_id == entity_id
         if not text:
             continue
@@ -1416,7 +1526,7 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
         if said_a_date and not said_undated and not dated and undated_words:
             # the first undated sentence after dated ones opens with the table's undated words
             shift = len(undated_words) + 1
-            if attributed or (kind == "group" and words == ("", "")):  # a capital follows the prefix only as a name's
+            if attributed or segments[0]["origin"].endswith(":article") or (kind == "group" and words == ("", "")):  # a capital follows the prefix only as a name's
                 text = text[:1].lower() + text[1:]
             text = f"{undated_words} {text}"
             clauses = [{**c, "start": c["start"] + shift, "end": c["end"] + shift} for c in clauses]
