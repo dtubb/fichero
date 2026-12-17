@@ -559,7 +559,7 @@ async def run_tool_alone(
     """Run ONE tool alone on the selected pages: a one-step run named for the tool, so the Activity window shows one row
     (`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`). It starts through `start_run`, as `/execute` does; the
     tool's recipe is made here and kept nowhere. Refused (400), in words, for a tool whose kind of model is not installed."""
-    from fichero_server.api.routes.workflow.workflows import _model_kind  # noqa: PLC0415
+    from fichero_server.api.routes.workflow.workflows import model_kind  # noqa: PLC0415
     from fichero_server.workflows.registry import get_tool_def  # noqa: PLC0415
     from fichero_server.workflows.selection import SelectionRefused, selection_document_ids  # noqa: PLC0415
 
@@ -573,7 +573,7 @@ async def run_tool_alone(
     if named:
         await write_check(http_request, library_path, db, list(dict.fromkeys(named)))
     config = {**(tool.config_defaults or {}), **request.config}
-    if missing := _missing_model_reason(tool.name, tool.display_name, _model_kind(tool), config):
+    if missing := _missing_model_reason(tool.name, tool.display_name, model_kind(tool), config):
         raise HTTPException(status_code=400, detail=missing)
     workflow = _one_tool_recipe(tool, config)
     execute = ExecuteWorkflowRequest(workflow_id=workflow.id, selection=request.selection)
