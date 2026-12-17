@@ -592,7 +592,8 @@ the value from the original migration, unaffected by anything Settings has done 
   (`guard !EngineConfig.engineProvisioningStrategy().connectsToRemoteHost else { return }`,
   `EngineLifecycleController+ProviderKeys.swift:28-31`) — real code, but no test asserts the
   guard actually short-circuits for a remote-configured engine.
-  Built: `ProviderAPIServiceKeyPersistenceTests.testSupplyProviderKeysToEngineGuardsBeforeReadingKeys` pins the guard before the key read.
+  Built: `ProviderAPIServiceKeyPersistenceTests.testSupplyProviderKeysToEngineGuardsBeforeReadingKeys` pins that the guard
+  returns and that it precedes the key read. This test supersedes the "no test" sentence above.
 
 #### Verification (#4816)
 
