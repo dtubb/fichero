@@ -142,6 +142,7 @@ manager flips them by the rollout rule, one at a time, and the report shows what
 | `[train].python_at_once` | unset | true | commit true | `local.train.python-rungs-at-once` |
 | `[train].min_steps` / `max_wait_min` | 4 / 45 | 1 / 15 | commit 2 / 15 once Phase 1 is on (replaces `gather_min`) | `local.train.start` |
 | `[train].max_steps` | unset (6) | 8 | commit 8 | `local.train.size-follows-the-last-result` |
+| `[train].size_min` | unset (1: no floor) | unset | 4, by a config commit of its own | `local.train.size-has-a-floor` (below) |
 | `[tip].every_min` | no `[tip]` table: the tip watch is off | off | 60, with Phase 2 | `local.tip.watch-runs-everything` |
 | `[loop].max_rounds` | unset (3) | unset | 2, with Phase 3 | — |
 
@@ -209,6 +210,21 @@ and a new file for the rollback. Serves: reliable.
   of a rung names the ladder key of its own thread; the build lock file names its holder, and a train that waits for it
   writes one `build-lock-wait` check row naming the holder (the daily builds when they hold it). Tests
   `fichero-builder/tests/test_heavy_lock.py`, `test_train_queue.py`.
+- `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as
+  `local.train.size-follows-the-last-result` has it). With it set, the size the memory keeps after a train's result is never
+  under min(`size_min`, `max_steps`): a red, unresolved, timed-out or error train halves the size only down to the floor, and
+  a green one doubles it as before (`train.next_size`). The search inside a red train still names its culprit and sends it
+  back, and a step an unresolved train left unjudged still boards alone next (`local.train.unresolved-rides-alone`): neither
+  reads the size. A size typed with `queue train-size` under the floor stands until the next train's result. Unlike
+  `[train].size_floor` (which lifts one pick and leaves the memory at 1), this floor is the memory itself, so the writers'
+  pace (`landing_rate`) and the train row's `size` read it too. Measured 2026-12-15 and 12-16: 21 of 103 trains took every
+  seat their size allowed while more steps waited; a floor of 4 would have given them 41 more seats. 34 of the 67
+  one-step trains carried one step because only one waited (`[train].min_steps = 1` in the live rules), which no size
+  changes. Tests: `fichero-builder/tests/test_train_queue.py::test_with_size_min_the_size_never_falls_under_the_floor_after_any_result`,
+  `fichero-builder/tests/test_train_queue.py::test_size_min_unset_is_no_floor_the_size_halves_down_to_one`,
+  `fichero-builder/tests/test_train_queue.py::test_with_size_min_a_red_train_does_not_halve_the_next_ones_size`,
+  `fichero-builder/tests/test_train_queue.py::test_with_size_min_the_train_after_a_red_carries_four_and_its_search_still_names_the_culprit`,
+  `fichero-builder/tests/test_train_queue.py::test_with_size_min_steps_left_unresolved_still_board_alone`. Serves: fast.
 - `local.check.cited-issue-must-exist` [GAP] (#7817) — `do_check` asks `gh issue view` for each issue number the range
   cites, before any rung or train, and fails naming the numbers that resolve to no issue; a `gh` failure that is not a
   missing number judges nothing. The landing's issues step reports such a number as a warning and goes on: a pushed step is
@@ -469,7 +485,7 @@ and each adds a moving part.
 | Train rungs on hosted Linux (`[ci].train = "required"`, `local.ci.train-lands-on-green-checks`) | whole-tests plus security hold a runner over 8 h a day, and seven days of `report` rows agree | the rule that refuses `required` before agreement already exists; the CHECK's Python rungs are built (`local.throughput.python-rungs-on-hosted-linux`, `[ci].hosted_python`) |
 | A flakiness run for new and changed tests at the check | more than 5 new `flaky` entries a week come from tests under 7 days old | the list (Phase 1) shows whether new tests are the source |
 | A policy table that answers routine alerts on a clock | decision wait (metric 11) stays over 10 a day after Phases 1, 3 and 4 | red-on-base, pinned and review semantics do not change in this plan; 13 auto rules exist |
-| Train size by +1 and halving | steps a train stay under 3 with over 6 waiting at the median | `local.train.size-follows-the-last-result` already halves and doubles |
+| Train size by +1 and halving | steps a train stay under 3 with over 6 waiting at the median | `local.train.size-follows-the-last-result` already halves and doubles; `local.train.size-has-a-floor` stops the halving at `[train].size_min` |
 | Bisect beside the queue, a second train deep | culprit search holds an area's lane over 60 min a day | `extra_runs` were 42 on 39 red trains |
 | One rules source with an override that expires | `rules` rows `live-differs` stand over 24 h after Phase 4 | Phase 4 removes keys; `local.selftest.command` already says when live and pinned differ |
 | An inbox and a morning page for the owner | alerts with action `ask-owner` wait over a day | `manager/questions-pending.md` and the BLOCKED alert of Phase 4 carry it for now |
