@@ -58,3 +58,23 @@ def test_a_finished_run_says_how_its_held_out_score_stands_on_the_job_the_app_fo
 
     assert status["state"] == "done" and status["reader_id"]
     assert status["held_out_score"]["state"] in ("scoring", "not measured")
+
+
+def test_a_run_whose_phase_is_done_reads_as_done_while_its_queue_row_still_runs(db, notebook, client):
+    """WHY: the runner marks the phase done before it returns; until the queue row flips, the route the sheet follows
+    must already say done (the sheet stops watching), and Stop in that window ends nothing."""
+    from fichero_server.training import job as training_job
+    from tests.unit.training.test_models_live_in_the_project import _request
+
+    hub = FakeHub()
+    started = training_job.start(db, _request(notebook), started_by="historian", target_factory=lambda: hub)
+    job_id = started["job_id"]
+    db.execute("UPDATE jobs SET state = 'running' WHERE id = ?", (job_id,))
+    _state, detail = training_job._row(db, job_id)
+    training_job._save(db, job_id, detail, phase="done")
+    assert training_job._row(db, job_id)[0] == "running"
+
+    assert client.get(f"/api/training/jobs/{job_id}").json()["state"] == "done"
+
+    assert client.post(f"/api/training/jobs/{job_id}/cancel").status_code == 200
+    assert client.get(f"/api/training/jobs/{job_id}").json()["state"] == "done"
