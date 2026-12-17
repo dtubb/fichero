@@ -156,18 +156,21 @@ def test_a_release_closes_the_issue_the_person_sees_and_lists_it_in_the_notes_as
     close = next(c for c in gh.calls if c[:3] == ("issue", "close", "7"))
     assert "2026.12.10" in close[4] and "reopen" in close[4]
     assert not [c for c in gh.calls if c[:3] == ("issue", "close", "8")]
-    assert {i["id"] for i in review_page.load()["items"]} == {"rel-2026.12.10-8"}, "the closed one is not queued for a verdict"
+    assert {i["id"] for i in review_page.load()["items"] if i["status"] == "to-test"} == {"rel-2026.12.10-8"}, "the closed one is not queued for a verdict"
     edit = next(c for c in gh.calls if c[:2] == ("release", "edit"))
     assert edit[2] == "v2026.12.10" and edit[4].startswith("Old notes") and "## Please check" in edit[4] and "- #7 fix(a): one" in edit[4]
     assert any("closed (please check)" in x for x in out)
+    n = len(gh.calls)
+    again = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
+    assert all("already listed" in x for x in again) and len(gh.calls) == n, "a second pass closes, labels, comments and edits the notes of nothing"
 
 
-def test_spec_sees_needs_the_heading_and_an_owning_behaviour_not_the_phrase_in_text(tmp_path):
+def test_visible_numbers_need_the_heading_and_an_owning_behaviour_not_the_phrase_in_text(tmp_path):
     """#8090: the phrase in ordinary text, or a bare citation, does not make an issue visible; a heading plus an owning behaviour does."""
     d = tmp_path / release_issues.SPECS
     d.mkdir(parents=True)
     (d / "harness.md").write_text("# H\n\nThe rule is about What the person sees in a window.\n\n- `h.a` [OK] (#11) a behaviour.\n")
     (d / "ui.md").write_text("# U\n\n## What the person sees\n\n- `u.a` [OK] (#12) a behaviour.\n\nSee also #13 in text.\n")
-    assert not release_issues.spec_sees(11, tmp_path)
-    assert release_issues.spec_sees(12, tmp_path)
-    assert not release_issues.spec_sees(13, tmp_path)
+    assert not 11 in release_issues.visible_numbers(tmp_path)
+    assert 12 in release_issues.visible_numbers(tmp_path)
+    assert not 13 in release_issues.visible_numbers(tmp_path)

@@ -1049,8 +1049,7 @@ def roadmap_refresh() -> None:
             groups = {}
         issues = eta.fetch(ROOT)
         v = eta.view(issues, today, rows, groups)
-        v["flow"] = eta.flow(issues, today)
-        v["burn"] = burn.counts(issues, rows, today, queue.load())  # the per-milestone burn-down: open, closed this week, verdicts
+        v["flow"], v["burn"] = eta.flow(issues, today), burn.counts(issues, rows, today, queue.load())  # the per-milestone burn-down: open, closed this week, verdicts
         if not any(r.get("event") == "eta" and str(r.get("ts", ""))[:10] == today for r in rows):
             p50 = {g: e["14"]["p50"] for g, e in v["estimates"].items()}
             journal.append("eta", p50=p50, line=eta.line(v["estimates"], v["flow"]), burn=burn.line(v["burn"]))
