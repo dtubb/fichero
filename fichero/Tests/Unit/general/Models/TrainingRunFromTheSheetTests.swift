@@ -56,7 +56,7 @@ private final class TeachEngine: URLProtocol {
     }
     override func stopLoading() {}
 }
-// swiftlint:enable static_over_final_class switch_case_alignment
+// swiftlint:enable static_over_final_class
 
 @MainActor
 @Suite(.serialized)
