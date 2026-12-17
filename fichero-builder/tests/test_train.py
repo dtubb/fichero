@@ -520,7 +520,10 @@ def test_the_python_rungs_run_while_the_swift_rungs_run_and_the_wall_time_is_the
     wall = _t.time() - t0
     assert res.result == "green" and len(res.rungs) == len(names)
     assert spans["guards"][0] < spans["build"][1], "the guards started while the build ran"
-    assert wall < 0.85 * sum(took.values()) and wall >= max(0.6, 0.7) - 0.05, "the longest chain, not the sum"
+    # what each rung took, measured: a background process's timers are coalesced (macOS), so a 0.1 s sleep took 0.3 s on the runner
+    ran = {n: end - start for n, (start, end) in spans.items()}
+    chains = (ran["build"] + ran["swift-tests"], sum(ran[n] for n in names[2:]))
+    assert wall < 0.85 * sum(ran.values()) and wall >= max(chains) - 0.05, "the longest chain, not the sum"
     red = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c" if hs else "base", {}), tid="t", side_by_side=True,
                           rungs_for=lambda hs: names, rung=lambda n, c, only=(): (c == "base" or n not in ("unit", "swift-tests"), f"{n} red"))
     assert "red at swift-tests" in red.back["l/a"]["why"], "both chains red: the one that counts is the first in rung order"
