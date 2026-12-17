@@ -404,6 +404,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triangulation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triples.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/units.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/wikidata_enrich.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/wikipedia_snapshots.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/apple_guided_schemas.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/apple_translation.py
