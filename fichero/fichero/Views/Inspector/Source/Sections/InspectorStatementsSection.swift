@@ -50,7 +50,8 @@ struct InspectorStatementsSection: View {
                             onOpen: { open(row) },
                             onBegin: { editing = $0; failure = nil },
                             onCancel: { editing = nil },
-                            onCorrect: { correct in Task { await apply(correct) } }
+                            onCorrect: { correct in Task { await apply(correct) } },
+                            onReverted: { Task { await reload() } }
                         )
                     }
                     if let failure {
@@ -101,6 +102,9 @@ private struct StatementRowView: View {
     let onBegin: (InspectorStatementsSection.Correction) -> Void
     let onCancel: () -> Void
     let onCorrect: InspectorStatementsSection.Send
+    /// A revert changed the statement: the section re-reads.
+    var onReverted: () -> Void = {}
+    @State private var showsHistory = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -124,6 +128,14 @@ private struct StatementRowView: View {
             }
             if let editing {
                 editor(for: editing)
+            }
+            if row.isClaim {
+                Button(showsHistory ? "Hide History" : "History") { showsHistory.toggle() }
+                    .font(.caption).buttonStyle(.link)
+                    .accessibilityIdentifier("inspector.statement.history.toggle")
+                if showsHistory {
+                    StatementHistoryView(claimId: row.targetId, onReverted: onReverted)
+                }
             }
         }
     }

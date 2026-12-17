@@ -1,0 +1,102 @@
+//
+//  StatementHistoryTests.swift
+//  FicheroTests
+//
+//  A statement's History in the Inspector (#7972, `etp.screen.a-statements-history-is-seen-and-reverted`):
+//  its versions in order with the old and the new value, who made each change (a model as a machine, a person
+//  by name), the verdict, the reason and the time; the version a person may go back to; and the mark on a
+//  statement whose evidence changed.
+//
+
+@testable import Fichero
+import XCTest
+
+final class StatementHistoryTests: XCTestCase {
+    private typealias SH = StatementHistory
+
+    private func answer(_ json: String) throws -> [SH.Revision] {
+        try SH.decode(Data(json.utf8)).items
+    }
+
+    private func statement(_ json: String) throws -> [String: SH.JSONValue] {
+        try SH.decodeStatement(Data(json.utf8))
+    }
+
+    private let twoRevisions = """
+    {"items":[
+     {"id":"r1","claim_id":"c","kind":"review","before":{"text":"3,501","updated_at":"a","polarity":"affirmed"},
+      "changed_by":"review-model","changed_by_kind":"model","model":"m-1","prompt_version":"p-7",
+      "verdict":"corrected","reason_code":"figures_agree","reason_text":"the figures and the total agree",
+      "created_at":"2026-12-17T10:00:00Z"},
+     {"id":"r2","claim_id":"c","kind":"edit","before":{"text":"3,051","updated_at":"b","polarity":"affirmed"},
+      "changed_by":"Ana","changed_by_kind":"person","created_at":"2026-12-17T11:00:00Z"}]}
+    """
+
+    func testVersionsComeInOrderWithTheOldAndTheNewValue() throws {
+        let versions = SH.versions(revisions: try answer(twoRevisions),
+                                   current: try statement(#"{"text":"3,051 pesos","updated_at":"c","polarity":"affirmed"}"#))
+        XCTAssertEqual(versions.map(\.number), [1, 2, 3])
+        XCTAssertEqual(versions[1].changes, [.init(field: "text", oldValue: "3,501", newValue: "3,051")])
+        XCTAssertEqual(versions[2].changes, [.init(field: "text", oldValue: "3,051", newValue: "3,051 pesos")])
+        XCTAssertTrue(versions[0].changes.isEmpty)
+    }
+
+    func testAModelIsDrawnAsAMachineAndAPersonByName() throws {
+        let versions = SH.versions(revisions: try answer(twoRevisions), current: try statement(#"{"text":"x"}"#))
+        XCTAssertEqual(versions[1].actor, .model("review-model"))
+        XCTAssertEqual(versions[1].actor?.symbol, "cpu")
+        XCTAssertEqual(versions[2].actor, .person("Ana"))
+        XCTAssertEqual(versions[2].actor?.name, "Ana")
+        XCTAssertEqual(versions[1].verdict, "corrected")
+        XCTAssertEqual(versions[1].reason, "the figures and the total agree")
+    }
+
+    func testOnlyEarlierVersionsCanBeRevertedToAndTheCurrentOneIsMarked() throws {
+        let versions = SH.versions(revisions: try answer(twoRevisions), current: try statement(#"{"text":"x"}"#))
+        XCTAssertEqual(versions.map(\.revertRevisionId), ["r1", "r2", nil])
+        XCTAssertEqual(versions.map(\.isCurrent), [false, false, true])
+        XCTAssertEqual(versions[1].rowIdentifier, "inspector.statement.history.version.2")
+        XCTAssertEqual(SH.historyIdentifier, "inspector.statement.history")
+        XCTAssertEqual(SH.revertIdentifier, "inspector.statement.history.revert")
+    }
+
+    func testAStatementWithNoRevisionIsItsOwnCurrentVersion() throws {
+        let versions = SH.versions(revisions: [], current: try statement(#"{"text":"x"}"#))
+        XCTAssertEqual(versions.count, 1)
+        XCTAssertTrue(versions[0].isCurrent)
+    }
+
+    func testCountsAndClocksAreNotChanges() throws {
+        let old = try statement(#"{"text":"a","mention_count":1,"updated_at":"a"}"#)
+        let new = try statement(#"{"text":"a","mention_count":2,"updated_at":"b"}"#)
+        XCTAssertTrue(SH.changes(from: old, to: new).isEmpty)
+    }
+
+    func testTheWordsOfAnyScriptAreShownAsWritten() throws {
+        for (old, new) in [("باع يوحنا", "باع يوحنا المنجم"), ("Ο Ιωάννης", "Ο Ιωάννης πούλησε"), ("Juan vendio", "Juan vendió")] {
+            let changes = SH.changes(from: ["text": .string(old)], to: ["text": .string(new)])
+            XCTAssertEqual(changes, [.init(field: "text", oldValue: old, newValue: new)])
+        }
+    }
+
+    func testAChangeNobodyRecordedSaysSo() throws {
+        let revisions = try answer(#"{"items":[{"id":"r","claim_id":"c","kind":"edit","before":{"text":"a"},"created_at":"2026-12-17T10:00:00Z"}]}"#)
+        XCTAssertEqual(SH.versions(revisions: revisions, current: ["text": .string("b")])[1].actor, .unrecorded)
+    }
+
+    func testTheEngineGivenReasonsAreInTheReadersLanguage() {
+        XCTAssertEqual(SH.reason(code: "reverted", text: "went back"), String(localized: "Went back to an earlier version"))
+        XCTAssertEqual(SH.reason(code: "figures_agree", text: "the figures agree"), "the figures agree")
+    }
+
+    func testAStatementWhoseEvidenceChangedIsMarked() throws {
+        XCTAssertTrue(SH.evidenceChanged(try statement(#"{"evidence_changed":true}"#)))
+        XCTAssertFalse(SH.evidenceChanged(try statement(#"{"evidence_changed":false}"#)))
+        XCTAssertFalse(SH.evidenceChanged(try statement(#"{}"#)))
+    }
+
+    func testTheTimeIsShownForAReaderAndAnUnreadableOneAsGiven() {
+        XCTAssertNotEqual(SH.shownTime("2026-12-17T10:00:00Z"), "2026-12-17T10:00:00Z")
+        XCTAssertEqual(SH.shownTime("not a time"), "not a time")
+    }
+}
