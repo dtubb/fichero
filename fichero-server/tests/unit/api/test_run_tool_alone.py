@@ -59,3 +59,13 @@ def test_run_alone_refuses_a_tool_whose_kind_of_model_is_not_installed(client, d
 def test_run_alone_refuses_an_unknown_tool(client, db):
     r = client.post("/api/workflow-execution/run-tool", json=_body("no_such_tool", _page(db)))
     assert r.status_code == 404
+
+
+def test_run_alone_refuses_an_unknown_whisper_size_in_words(client, db):
+    doc = _page(db)
+    body = _body("audio_transcribe", doc) | {"config": {"whisper_model_size": "gigantic"}}
+    with patch("fichero_server.execution.runner.start_run", new=AsyncMock()) as start:
+        r = client.post("/api/workflow-execution/run-tool", json=body)
+    assert r.status_code == 400
+    assert "gigantic" in r.json()["detail"]
+    start.assert_not_called()
