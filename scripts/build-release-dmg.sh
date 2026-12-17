@@ -16,7 +16,7 @@ MANIFEST_PATH="$ROOT_DIR/build/releases/release-manifest.txt"
 VOLUME_NAME="Fichero"
 APP_NAME="Fichero.app"
 source "$ROOT_DIR/scripts/tier_build_map.sh"
-APP_PATH="$ROOT_DIR/fichero/build/xcode/Products/$MAC_CONFIG/$APP_NAME"
+APP_PATH="$FICHERO_PRODUCTS_DIR/$MAC_CONFIG/$APP_NAME"
 ICON_SOURCE="$ROOT_DIR/icons/fichero-icon.png"
 SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-https://tubb.ca/apps/fichero/appcast.xml}"
 
