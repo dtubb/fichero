@@ -9,8 +9,8 @@ extension PairingService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.libraries.filter { $0.isOpen != false }.map(\.path)
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Unexpected response")
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Unexpected response")
         }
     }
 

@@ -105,8 +105,8 @@ enum DeviceTokenRenewal {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Device token renew failed")
+        case .undocumented(let statusCode, let payload):
+            throw await APIError.refused(statusCode, payload, else: "Device token renew failed")
         }
     }
 }

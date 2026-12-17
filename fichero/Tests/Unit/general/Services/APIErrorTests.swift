@@ -12,6 +12,15 @@ final class APIErrorTests: XCTestCase {
         XCTAssertTrue(APIError.connectionFailed.errorDescription?.contains("fichero serve") == true)
     }
 
+    /// An undocumented status keeps its code and says the engine's words, else the caller's own (#3931).
+    func testRefusedKeepsTheStatusAndSaysTheEnginesWords() async {
+        let body = UndocumentedPayload(body: HTTPBody(#"{"detail":"This Mac is not sharing any library."}"#))
+        let said = await APIError.refused(409, body, else: "Share failed").errorDescription
+        XCTAssertEqual(said, "HTTP 409: This Mac is not sharing any library.")
+        let bare = await APIError.refused(503, UndocumentedPayload(), else: "Share failed").errorDescription
+        XCTAssertEqual(bare, "HTTP 503: Share failed")
+    }
+
     /// A search or model refusal says the engine's words; a bare status keeps its code (#3931).
     func testSearchAndModelRefusalsSayTheEnginesWords() async {
         func body() -> UndocumentedPayload {
