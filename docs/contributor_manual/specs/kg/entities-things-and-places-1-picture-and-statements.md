@@ -857,12 +857,14 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   nothing. *Use:* a life told
   by its own subject reads as testimony, and a disagreement shows both sources. *RDF:* nothing new: the
   paragraph is a view of statements that are all exported. *Test:* test_paragraph_events_and_tellers.py.
-- `etp.para.the-renderers-own-repairs` — **[GAP]** (#7822, points 7, 8, 11, 12, 14, 15, 16) on statements that
+- `etp.para.the-renderers-own-repairs` — **[PARTIAL]** (#7822, points 7, 8, 11, 12, 14, 15, 16) on statements that
   are already right, the paragraph: prints and sorts years before 1000 and before year 1; opens a sentence
   about a common-noun name with its article and a capital; says a long disambiguating label once; shortens a
   repeated name in English as it does in Spanish, guessing no gender; joins the same object said twice as
   "in 1724 and in 1726"; prints a document's date as "as of"; and puts a statement that dates the thing with
-  the dates. *Test:* test_paragraph_repairs.py.
+  the dates. *Built:* years of one to four digits, the article (a held gender only) and capital, a label once, the
+  same object twice, "as of", a dating verb listed in the table. *Not built:* years before year 1; re-centring with
+  shipped frames (the drafted frames wait for the owner's review). *Test:* test_paragraph_repairs.py.
 - `etp.para.the-frame-comes-from-published-locale-data` — **[GAP]** (#7822, point 17; R45) the words Fichero adds
   around a statement (list joining, date phrases, numbers, "according to", plural forms) come, for every
   language, from **published locale data, Unicode CLDR, which is the base** (R45): each language's table is

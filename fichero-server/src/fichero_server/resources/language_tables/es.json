@@ -4,6 +4,8 @@
   "at": "en",
   "times": "veces",
   "subject_may_drop": true,
+  "articles": {"f": "la", "m": "el"},
+  "dating_verbs": ["fechado en", "fechada en", "se fecha en", "data de"],
   "prepositions": ["a", "al", "de", "del", "en", "por", "para", "con", "ante", "desde", "hasta", "sobre"],
   "contractions": {"de el": "del", "a el": "al"},
   "places": {
@@ -30,6 +32,7 @@
     "about": "hacia {year}",
     "after": "en {year} o después",
     "before": "en {year} o antes",
+    "as_of": "a fecha de {year}",
     "inferred": "{date} (fecha inferida)",
     "undated": "Sin fecha conocida:",
     "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
