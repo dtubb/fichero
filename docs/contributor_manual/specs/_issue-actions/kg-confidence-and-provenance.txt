@@ -1,0 +1,1 @@
+file "kg-confidence-and-provenance Step 3.7: the cross-check line on a statement says how many sources agree and which differ (#7819)" Step 3.7 : Step 3.7 of docs/contributor_manual/specs/kg/kg-confidence-and-provenance.md (PROPOSED). The triangulation routes have no screen (kg.confidence.cross-check-is-a-screen). Cites #7819.

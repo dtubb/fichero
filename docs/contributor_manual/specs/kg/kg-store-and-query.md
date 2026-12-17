@@ -380,6 +380,33 @@ an answer uses search and the tables.
   query. Acceptance: a query saved in one session is listed and runs in the next. *Test:* to write,
   SavedQueriesTests (fichero/Tests/Unit/general/Models/).
 
+### H. Taking the whole graph out, and rebuilding it (#7819)
+
+> Added 2026-12-17, **PROPOSED**: two engine capabilities with no screen (audit of 2026-12-15). The export's format
+> and its provenance stay in `kg-enrichment.md` (`kg.rdf-export-visible`, the same gap seen from the engine) and
+> `kg-confidence-and-provenance.md` (`kg.prov.exported-as-prov`); this section owns the screens.
+
+- `kg.store.export-is-a-menu-item` — **[PROPOSED]** (#7819) the person takes the whole library's graph out as RDF.
+  Engine side, built: `GET /api/kg/export/rdf` serves N-Triples, Turtle, JSON-LD and RDF/XML. What the person sees:
+  File > Export > Knowledge Graph… opens a save panel with the four formats named by their use ("Turtle, readable",
+  "JSON-LD, for the web"), a line saying how many names and statements go out, and, when the library is large, a
+  progress row in the Activity pane; the file is written where the person chose and Reveal in Finder is offered. A
+  person who may not read the whole library sees the item disabled with the reason.
+  *Tests:* to write: `test_export_rdf_counts_what_it_writes.py` in fichero-server/tests/unit/api/;
+  `KnowledgeGraphExportCommandTests.swift` in fichero/Tests/Unit/general/Models/.
+  *Question for the owner:* one export of everything, or the scope of the window (one project, one folder)?
+  Recommended: everything first; a scope when the person has one selected.
+- `kg.store.rebuild-is-a-door-and-says-what-it-did` — **[PROPOSED]** (#7819, #5361) when a derived store is stale
+  (`kg.graph.derived-stores-say-their-age`), the person can rebuild it. Engine side, built: `/api/kg/rebuild` remakes
+  the vectors, triples, predictions and link table. What the person sees: Project > Rebuild Knowledge Index…
+  asks once ("This remakes the search index and the graph from your names and statements. Nothing you wrote
+  changes."), runs as a job in the Activity pane, and ends with one sentence of counts (names, statements, link
+  rows); a failure says which store failed and that the rest is unchanged. Not while another rebuild runs.
+  *Tests:* to write: `test_rebuild_reports_counts_and_refuses_a_second.py` in fichero-server/tests/unit/api/;
+  `RebuildKnowledgeIndexCommandTests.swift` in fichero/Tests/Unit/general/Models/.
+  *Question for the owner:* a menu item only, or also offered inline where a stale age is shown? Recommended: both,
+  one component.
+
 ## Build order
 
 ### Stage 1 — What is broken, and the numbers that keep it fixed
@@ -473,6 +500,19 @@ Beside the other stages: the console stands on the query operation as built and 
 - Behaviours: `kg.sparql.queries-are-kept`, `kg.sparql.examples-teach-the-shape`
 - Tests: SavedQueriesTests (fichero/Tests/Unit/general/Models/, to write); test_every_sparql_example_runs (fichero-server/tests/unit/api/, to write)
 - Depends on: 5.1
+- Size: M
+
+### Stage 6 — Export and rebuild as screens (#7819, PROPOSED)
+
+#### Step 6.1 — File > Export > Knowledge Graph… (#7819)
+- Behaviours: `kg.store.export-is-a-menu-item`
+- Tests: test_export_rdf_counts_what_it_writes.py (to write); KnowledgeGraphExportCommandTests (fichero/Tests/Unit/general/Models/, to write)
+- Size: M
+
+#### Step 6.2 — Project > Rebuild Knowledge Index… says what it did (#7819, #5361)
+- Behaviours: `kg.store.rebuild-is-a-door-and-says-what-it-did`
+- Tests: test_rebuild_reports_counts_and_refuses_a_second.py (to write); RebuildKnowledgeIndexCommandTests (fichero/Tests/Unit/general/Models/, to write)
+- Depends on: 2.1
 - Size: M
 
 ## Test matrix (legs this surface touches)

@@ -280,6 +280,21 @@ paid model was used).
   `confidence_source` and the evidential figure as the first source left them (pinned by
   `fichero-server/tests/unit/knowledge/test_corroboration_is_not_extraction_confidence.py`). Not built:
   the "three sources agree, one differs" display.
+- `kg.confidence.cross-check-is-a-screen` — **[PROPOSED]** (#7819) the person can ask of one statement "how many
+  sources say this, and which say otherwise?" and is answered on the statement itself. Engine side, built:
+  the triangulation routes (`api/routes/kg/triangulation.py`) return each statement's sources and its band
+  (single-source, corroborated, triangulated). No screen calls them; the inspector shows no such answer.
+  What the person sees: under a statement in the entity card, a line "Three sources agree" (or "One source"),
+  and, when a statement with the same subject and verb but another object exists, "One source says otherwise"; a
+  click on either lists the sources, each opening its page and passage, the agreeing ones first. A statement a
+  person verified says so and still lists the disagreeing source. The count is distinct sources, never the same
+  source twice, and is a different field from extraction confidence (`kg.confidence.three-questions-apart`); the
+  two-source and three-source limits are the engine's, not the app's.
+  *Tests:* to write: `test_triangulation_names_agreeing_and_disagreeing_sources.py` in
+  fichero-server/tests/unit/kg/; `FactCrossCheckLineTests.swift` in fichero/Tests/Unit/general/Views/Inspector/.
+  *Question for the owner:* is a statement with the same subject and verb and another object always a
+  disagreement, or only when the verb takes one object (a birth place, not "wrote")? Recommended: only for verbs
+  the engine marks single-valued; others are listed as "also".
 - `kg.confidence.makers-agree` — **[GAP]** (#6386, → #6764) when two INDEPENDENT makers (the tagger
   and a model; two different models) produce the same mention (same stretch, same type) or the
   same statement (same subject, verb, object and line), the row keeps one attribution step per
@@ -863,6 +878,12 @@ the behaviour's words before the change.
 - Behaviours: `kg.confidence.shown-as-a-band-with-its-reason`, `kg.confidence.threshold-is-a-view-control`
 - Tests: to write: `ConfidenceBandReasonTests.swift` in fichero/Tests/Unit/general/Views/Inspector/, `ConfidenceThresholdControlTests.swift` in fichero/Tests/Unit/general/Views/Library/
 - Depends on: 3.5
+- Size: M
+
+#### Step 3.7 — The cross-check line on a statement (#7819)
+- Behaviours: `kg.confidence.cross-check-is-a-screen`
+- Tests: to write: `test_triangulation_names_agreeing_and_disagreeing_sources.py` in fichero-server/tests/unit/kg/, `FactCrossCheckLineTests.swift` in fichero/Tests/Unit/general/Views/Inspector/
+- Depends on: 3.3
 - Size: M
 
 ### Stage 4 — Authorities and search
