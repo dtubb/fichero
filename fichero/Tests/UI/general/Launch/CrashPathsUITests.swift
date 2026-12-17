@@ -53,18 +53,10 @@ final class CrashPathsUITests: XCTestCase {
         }
         openFirstPDFs(count: 6)
 
-        var elapsed: TimeInterval = 0
-        let step: TimeInterval = 15
-        while elapsed < backlogWindow {
-            XCTAssertEqual(
-                app.state, .runningForeground,
-                "The app left the foreground \(Int(elapsed))s into the \(Int(backlogWindow))s backlog window "
-                + "(state \(app.state.rawValue)): it crashed with the derivative backlog running."
-            )
-            guard app.state == .runningForeground else { return }
-            Thread.sleep(forTimeInterval: step)
-            elapsed += step
-        }
+        XCTAssertFalse(
+            app.wait(for: .notRunning, timeout: backlogWindow),
+            "The app stopped running within the \(Int(backlogWindow))s backlog window: it crashed with the derivative backlog running."
+        )
         XCTAssertTrue(
             app.descendants(matching: .any).matching(identifier: "library.content.ready").firstMatch.exists,
             "The library was gone after \(Int(backlogWindow))s with the derivative backlog running."
@@ -86,7 +78,6 @@ final class CrashPathsUITests: XCTestCase {
         let pids = enginePIDs()
         XCTAssertFalse(pids.isEmpty, "No \"Fichero Server\" process found while the library was open: nothing to kill.")
         for pid in pids { kill(pid, SIGKILL) }
-        Thread.sleep(forTimeInterval: 3)
         app.terminate()
         XCTAssertEqual(app.state, .notRunning, "The app did not quit after its engine was killed.")
         launchApp()

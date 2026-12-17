@@ -129,10 +129,10 @@ Each XCUITest cites a spec behavior id; the identifier in the SwiftUI view is th
   build); `release-all.sh --github` runs it before Publish and does not publish on red (`FICHERO_UX_GATE_CMD` names the command
   that reaches the fichero-ux session). Not yet run on the iMac. *Test:*
   `fichero-server/tests/unit/scripts/test_ux_gate_8044.py`, `fichero-builder/tests/test_release_run.py`.
-- `ui-testing.crash-path-fixture` [OK] (#8044) — `test-fixtures/build_unembedded_pdf_library.py` builds a synthetic library of
+- `ui-testing.crash-path-fixture` [PARTIAL] (#8044) — `test-fixtures/build_unembedded_pdf_library.py` builds a synthetic library of
   many PDFs that name a font and embed none (stdlib only; never user data). `CrashPathsUITests` opens it with the real embedded
   engine: scroll the grid, open several PDFs quickly, three minutes of derivative backlog, quit and relaunch, kill -9 the engine
-  and relaunch; each must keep or reach `library.content.ready`. *Test:* `test_unembedded_pdf_library_8044.py`.
+  and relaunch; each must keep or reach `library.content.ready`. Not [OK] until the gate has run green on the iMac. *Test:* `test_unembedded_pdf_library_8044.py`.
 - `ui-testing.preview-render` [PARTIAL] (#4769) — the key surfaces' `#Preview`s render via `RenderPreview`
   per platform/size trait without crashing or blanking (catches the iOS stack-overflow class cheaply,
   no app launch). Grow the `*PreviewCatalog.swift` pattern beyond today's ~11% preview coverage.

@@ -9,7 +9,7 @@ RELEASE = (REPO / "scripts" / "release-all.sh").read_text()
 
 
 def test_gate_refuses_any_user_but_fichero_ux():
-    done = subprocess.run(["bash", str(GATE)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+    done = subprocess.run([str(GATE)], capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
     assert done.returncode == 2 and "fichero-ux" in done.stderr
 
 
