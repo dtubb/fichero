@@ -186,9 +186,12 @@ def test_the_deletion_commits_only_its_own_path(state):
 
 
 def _wait_steps():
+    """Until the steps-sync thread has ended: a thread left running writes its row into the next test's journal (the base canary, under load,
+    outran the 30 s join this had). A hung thread fails here instead of leaking."""
     t = issue_actions.WORKER
     if t:
-        t.join(30)
+        t.join(600)
+        assert not t.is_alive(), "the steps-sync thread still runs after 600 s"
 
 
 def test_the_steps_sync_runs_off_the_caller_one_thread_and_a_failure_is_one_row(state, monkeypatch):
