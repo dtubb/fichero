@@ -2288,6 +2288,10 @@ class KnowledgeClaim(BaseModel):
     reviewed_by: str | None = None
     review_verdict: ReviewVerdict | None = None
     review_reason: str | None = None
+    evidence_changed: bool = Field(
+        default=False,
+        description="A span's reading was replaced and the words were not found again: the statement waits for a person (#7972).",
+    )
     source_supports: list[SourceSupport] = Field(
         default_factory=list,
         description=(
@@ -2359,6 +2363,26 @@ class KnowledgeClaim(BaseModel):
         if self.listed_as_property and not (self.role or self.role_as_written):
             raise ValueError("listed_as_property is a flag on a role: the statement has none")
         return self
+
+
+class StatementRevision(BaseModel):
+    """One change to a statement: the whole earlier shape, who or what changed it, the verdict and the reason (#7972)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str = Field(default_factory=_new_id)
+    claim_id: str
+    revision_of: str | None = Field(default=None, description="the revision of this statement before this one")
+    kind: Literal["extraction", "review", "edit", "merge", "re-extraction", "revert", "reanchor"] = "edit"
+    before: dict = Field(description="the statement as it was before the change, whole")
+    changed_by: str | None = Field(default=None, description="the person, or the model; none when nobody recorded it")
+    changed_by_kind: Literal["model", "person", "process"] | None = None
+    model: str | None = None
+    prompt_version: str | None = None
+    verdict: str | None = None
+    reason_code: str | None = None
+    reason_text: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)
 
 
 class KnowledgeClaimLink(BaseModel):

@@ -22,6 +22,7 @@ from typing import Optional
 
 from fichero_server.db import Database
 from fichero_server.knowledge._common import is_bare_is_a_copula
+from fichero_server.knowledge.statement_revisions import changing
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import (
@@ -1588,7 +1589,8 @@ def _repoint_claim_entity_references(
                 changed = True
 
         if changed:
-            db.save(claim)
+            with changing(kind="merge", reason_code="entity_merge", reason_text="an entity it names was merged"):
+                db.save(claim)
             repointed_claim_ids.append(claim.id)
 
     return repointed_claim_ids

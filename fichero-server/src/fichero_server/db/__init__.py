@@ -1708,6 +1708,7 @@ class Database(DatabaseEmbeddingMixin):
             EntityResolutionRule,
             KnowledgeClaim,
             KnowledgeClaimLink,
+            StatementRevision,
             KnowledgeEntity,
             KnowledgePredictionRun,
             LibraryEntityType,
@@ -1833,6 +1834,7 @@ class Database(DatabaseEmbeddingMixin):
             KnownLibrary,
             KnowledgeClaim,
             KnowledgeClaimLink,
+            StatementRevision,
             KnowledgeEntity,
             KnowledgeNote,
             KnowledgePredictionRun,
@@ -2543,6 +2545,8 @@ class Database(DatabaseEmbeddingMixin):
             self._ensure_transaction_started()
             with self._transaction_gate, self._lock, passages_dropped_on_text_change(self, [obj]):
                 exists = self._execute(f"SELECT 1 FROM {sql_table} WHERE id = $id", {"id": data["id"]}, fetch="one")
+                # A statement's earlier shape is kept as a revision (#7972), whoever writes it.
+                previous = self.get(type(obj), obj.id) if is_claim and exists else None
                 sql = (
                     self._upsert_sql(sql_table, cols, placeholders)
                     if exists
@@ -2551,6 +2555,10 @@ class Database(DatabaseEmbeddingMixin):
                 self._execute(sql, data)
                 if is_claim:
                     self._write_kg_mentions([obj])
+                    if previous is not None:
+                        from fichero_server.knowledge.statement_revisions import record_change
+
+                        record_change(self, previous, obj)
 
         if type(obj).__name__ == "SavedSearch":
             self._save_saved_search_document(obj)
