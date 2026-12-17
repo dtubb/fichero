@@ -12,7 +12,6 @@
   "kg/graph.py::pagerank": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/graph.py::similar": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "kg/review.py::graph_candidates": "reads KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
-  "search/explain.py::get_search_metrics": "reads KnowledgeClaim without the Trash seam, so a trashed document's rows still show here (#5406)",
   "system/conversion.py::conversion_status": "reads Artifact without the Trash seam, so a trashed document's rows still show here (#5406)",
   "system/migrations.py::data_integrity_check": "reads KnowledgeClaim, KnowledgeEntity without the Trash seam, so a trashed document's rows still show here (#5406)",
   "system/views.py::document_view": "reads Annotation without the Trash seam, so a trashed document's rows still show here (#5406)"

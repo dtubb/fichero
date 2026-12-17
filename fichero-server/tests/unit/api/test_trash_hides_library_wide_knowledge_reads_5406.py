@@ -143,3 +143,11 @@ def test_the_entity_digest_exports_no_knowledge_resting_only_on_the_trash(db, cl
         assert ("Zebra" in body) is live
         assert ("zebra meets okapi" in body) is live
         assert "Giraffe" in body and "giraffe meets gnu" in body
+
+
+def test_the_search_metrics_count_no_page_or_statement_in_the_trash(db, client):
+    k = _Knowledge(db)
+    for live in k.each_state():
+        body = client.get("/api/search/metrics").json()
+        assert {s["id"] for s in body["top_sources"]} == ({k.trashed.id, k.live.id} if live else {k.live.id})
+        assert body["avg_results_returned"] == (2.0 if live else 1.0)
