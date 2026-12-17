@@ -21,7 +21,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # builds see it, via SparkleChannelDelegate). Both ship per release.
 DMG_PATH="$ROOT_DIR/build/releases/Fichero.dmg"
 DEV_DMG_PATH="$ROOT_DIR/build/releases/Fichero-dev.dmg"
-APP_PATH="$ROOT_DIR/fichero/build/xcode/Products/Release/Fichero.app"
+source "$ROOT_DIR/scripts/tier_build_map.sh"
+APP_PATH="$FICHERO_PRODUCTS_DIR/Release/Fichero.app"
 STAGED_APP_PATH="$ROOT_DIR/build/releases/dmg-stage/Fichero.app"
 
 RELEASE_REPO="dtubb/fichero"

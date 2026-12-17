@@ -39,6 +39,7 @@ set -euo pipefail
 # invocation waits for the first to finish. Set NO_BUILD_LOCK=1 to opt out.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT_DIR/scripts/tier_build_map.sh"
 PROJECT="$ROOT_DIR/fichero/fichero.xcodeproj"
 SCHEME="Fichero (Dev Local)"
 DERIVED_ROOT="${DERIVED_ROOT:-${TMPDIR:-/tmp}/fichero-dev-derived}"
@@ -111,12 +112,12 @@ ios_destination() {
 
 # do_build <config> <destination> <derived-subdir> [extra xcodebuild args...]
 #
-# The project pins SYMROOT to fichero/build/xcode/Products, so build products
+# The build passes SYMROOT="$FICHERO_PRODUCTS_DIR" (scripts/tier_build_map.sh, #8038), so build products
 # land there (per config+platform: Debug, Release, Debug-iphoneos, …) — modes
 # don't clobber each other, and build-release.sh/smoke scripts find the app
 # where they expect it. -derivedDataPath still gives each mode its own module
-# cache/intermediates scratch dir. ponytail: don't override SYMROOT — the
-# pinned layout already isolates by config, and other scripts depend on it.
+# cache/intermediates scratch dir. SYMROOT is set on the
+# command, not left to an Xcode preference, and other scripts depend on the layout.
 do_build() {
   local config="$1" destination="$2" subdir="$3"; shift 3
   local derived="$DERIVED_ROOT/$subdir"
@@ -130,9 +131,10 @@ do_build() {
     -destination "$destination" \
     -derivedDataPath "$derived" \
     -skipPackagePluginValidation \
+    SYMROOT="$FICHERO_PRODUCTS_DIR" \
     "$@" \
     build
-  APP_PATH="$ROOT_DIR/fichero/build/xcode/Products/$config${APP_SUFFIX:-}/Fichero.app"
+  APP_PATH="$FICHERO_PRODUCTS_DIR/$config${APP_SUFFIX:-}/Fichero.app"
 }
 
 # ── mode dispatch ───────────────────────────────────────────────────────────

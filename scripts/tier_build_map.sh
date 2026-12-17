@@ -20,6 +20,13 @@
 # Unknown values fall back to release (release-safe). iOS is always Local -- the
 # Python engine cannot run on-device, so there is no iOS Embedded variant.
 
+# Where the Mac app is built (#8038): every xcodebuild line passes SYMROOT="$FICHERO_PRODUCTS_DIR" and every
+# script that reads the built app reads <this>/<config>/Fichero.app. Stock xcodebuild puts products under
+# <derivedDataPath>/Build/Products, which is not this path, so the build command fixes it instead of
+# relying on a Mac's Xcode build-location preference.
+FICHERO_PRODUCTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/fichero/build/xcode/Products"
+export FICHERO_PRODUCTS_DIR
+
 TIER="${FICHERO_RELEASE_TIER:-release}"
 case "$TIER" in
   release)
