@@ -97,16 +97,27 @@ alias is not a second rule.
   database, and the app says search is rebuilding meanwhile. Code: re-embed and `db/vector_swap.py`. Test: none found
   for the delete-and-rebuild path. Step 2.7; issue owed: none is filed (#8047, this spec's own issue, is closed).
 - `data.store.one-process` [PARTIAL] — one engine process holds a project read-write; a second is refused in words
-  naming the file (`db/__init__.py:1251-1262`). Behaviour measured on DuckDB 1.5.6 by the review; no test in the
-  repository was found for it. Step 4.5; issue owed: none is filed (#8047, this spec's own issue, is closed).
-- `data.store.one-connect-path` [PARTIAL] — every DuckDB connection in the engine is made by `connect_utc`
-  (`core/duckdb_session.py:444-478`): UTC, memory share, spill folder, recovery. Guard: a test that fails on
-  `duckdb.connect(` in `src` outside that module. Test: none found. Step 4.5, #8081.
+  naming the file (`db/__init__.py:1251-1262`). Behaviour measured on DuckDB 1.5.6 by the review. The wording is
+  held with a mocked lock error by `test_connect_reports_actionable_library_lock_error` in
+  `fichero-server/tests/unit/db/test_db.py`; what is missing is a test with two real processes.
+  Step 4.5; issue owed: none is filed (#8047, this spec's own issue, is closed).
+- `data.store.one-connect-path` [OK] — every DuckDB connection in the engine is made by `connect_utc`
+  (`core/duckdb_session.py:444-478`): UTC, memory share, spill folder, recovery. Test: the AST guard
+  `test_every_engine_open_goes_through_connect_utc` in
+  `fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py`, which fails on `duckdb.connect(` outside
+  that module. It does not see `from duckdb import connect`; closing that hole is what is left of this line in
+  Step 4.5 (#8081).
 - `data.store.one-managed-database` [PARTIAL] — (agrees with `source.store.one-managed-database`, #5645) one
-  `Database` per project file; a store asks `database_for_file`. Today the embed worker (`db/embeddings.py:1981`),
-  the library merge (`api/routes/library/registry.py:486-487`, `:600-601`) and the workflow checkpointer
-  (`workflows/checkpointer.py:153`) hold their own. Guard: a test that fails on `Database(` outside `db/manager.py`
-  with an allow-list of one (the embed worker). Step 4.5, #8056.
+  `Database` per project file; a store asks `database_for_file`. Today these call `Database(` outside
+  `db/manager.py`: the embed worker (`db/embeddings.py:1981`), the library merge
+  (`api/routes/library/registry.py:486-487`, `:600-601`), `transfer/remote.py:382`, `db/storage_snapshots.py:116`
+  and `:136`, `workflows/cache.py:146` and `workflows/workflow_store.py:492`. The workflow checkpointer
+  (`workflows/checkpointer.py:153`) opens its file with `connect_utc(`, not `Database(`; it is a second allowed
+  exception beside the embed worker, as #8056 says. Guard: a test that fails on `Database(` outside
+  `db/manager.py` and on `connect_utc(` outside an allow-list. The allow-list is not one entry on the day the
+  guard lands: #8056 names `transfer/remote.py:382` and `db/storage_snapshots.py:116`, `:136`, which go first; the
+  sites still standing are listed frozen, a new one fails, and removing one shrinks the list down to the embed
+  worker and the checkpointer. Step 4.5, #8056.
 - `data.store.package-layout` [PARTIAL] — a project package holds `fichero.duckdb`, `vectors/`, `files/`,
   `storage/`, `models/`, `embedding.json`; this line is the only list. Vectors live in `<package>/vectors`
   (`db/__init__.py:1118`) and nowhere else. Alias: `data.lance.inside-package`. `lance/` is an empty folder still
@@ -188,8 +199,10 @@ alias is not a second rule.
   (`:175-215`) or by the app database's setup (`db/app.py:231-597`, autocommit). Step 4.1, #8075 and #8076.
 - `data.migrations.failure-is-said` [PARTIAL] — a failed migration is named on `/api/health` and in Activity;
   a failed required one refuses the open (P3). Today: health only, and the open goes on. Step 4.1, #8075 and #8076.
-- `data.migrations.idempotent` [OK] — running the open twice changes nothing the second time. Test, for one
-  migration: `fichero-server/tests/unit/db/test_app_db_devices_expires_at_migration.py`.
+- `data.migrations.idempotent` [PARTIAL] — running the open twice changes nothing the second time. Held for one
+  of the app database's eight ALTERs by `fichero-server/tests/unit/db/test_app_db_devices_expires_at_migration.py`;
+  for none of the project's about 40 open steps. Guard: a test that opens every database kind twice and compares
+  the schema and the statement log. Step 4.1; issue owed: none is filed (#8047, this spec's own issue, is closed).
 - `data.migrations.only-at-open` [BROKEN] — no schema statement runs after a database is handed out. Today
   `_materialize_schema` reruns after a reconnect (`db/__init__.py:1609-1619`), and `sync_folder._ensure` and
   `jobs._ensure` ALTER at first use. Either make this true or drop the line and rely on
@@ -372,8 +385,14 @@ imported and its tests were not run.
   `safety.snapshot.taken-while-open`. Tests: `fichero-server/tests/unit/db/test_storage_snapshots.py`,
   `fichero-server/tests/unit/db/test_snapshot_while_library_is_open.py`.
 - `data.backup.proved-by-reading-back` [PARTIAL] — a snapshot is refused unless its copy reads back to the row
-  counts at the moment of the copy (`db/manager.py:577-714`, #5562). Built; the test that holds it was not found by
-  name, so it is not tagged [OK]. Step 4.3; issue owed: none is filed (#8047, this spec's own issue, is closed).
+  counts at the moment of the copy (`db/manager.py:577-714`, #5562). Held in part: an empty copy is refused
+  (`test_an_unflushed_copy_is_refused_rather_than_recorded`) and a copy is openable and complete
+  (`test_the_copy_it_makes_is_openable_and_complete`), both in
+  `fichero-server/tests/unit/db/test_snapshot_while_library_is_open.py`; a copy that lost rows is refused by row
+  count for the conversion's snapshot (`test_a_copy_that_lost_rows_is_still_refused` in
+  `fichero-server/tests/unit/maintenance/test_conversion_snapshot_reads_back.py`). Not held: no test found gives
+  a scheduled or asked-for snapshot a copy that lost some of its rows.
+  Step 4.3; issue owed: none is filed (#8047, this spec's own issue, is closed).
 - `data.backup.app-database` [GAP] — `app.duckdb` is copied at each start that opened it cleanly, a few are kept,
   and recovery offers the newest (P4). Step 1.11, #8052.
 - `data.backup.before-a-migration` [GAP] — the first open by a new release copies the database before it
@@ -736,8 +755,8 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 
 ### Stage 4 — DuckDB 2.x, the format number, backups and restore, hygiene
 #### Step 4.1 — the format number (#8075, #8076)
-- Behaviours: `data.migrations.format-number`, `data.migrations.failure-is-said`, `data.migrations.atomic`
-- Tests: test_format_number.py
+- Behaviours: `data.migrations.format-number`, `data.migrations.failure-is-said`, `data.migrations.atomic`, `data.migrations.idempotent`
+- Tests: test_format_number.py, test_open_twice_changes_nothing.py
 - Size: M
 #### Step 4.2 — qualify DuckDB 2.x (#8077, #8078)
 - Behaviours: `data.migrations.new-files-open-in-the-last-release`
@@ -807,9 +826,10 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
   and whether Kreuzberg's linked PDFium and pypdfium2's are one loaded image, were not checked. The review's venv
   had a different ultralytics patch version from the pin.
 - This file: the tags follow the reviews at `f4232a82ab`. The [OK] lines cite tests that exist; this file's writer
-  did not run them. Three lines the reviews called sound (`data.store.one-process`,
-  `data.cross-store.search-never-shows-a-ghost`, `data.backup.proved-by-reading-back`) and three measured LanceDB
-  lines are [PARTIAL] here because no test holding them was found.
+  did not run them; the spec's reviewer ran them (99 passed). `data.cross-store.search-never-shows-a-ghost` and
+  three measured LanceDB lines are [PARTIAL] here because no test holding them was found;
+  `data.store.one-process` and `data.backup.proved-by-reading-back` are [PARTIAL] because the tests named on
+  their lines hold only part of them.
 
 ## Open questions for the creative director
 
