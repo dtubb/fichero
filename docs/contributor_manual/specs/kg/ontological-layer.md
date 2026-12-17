@@ -408,56 +408,11 @@ statement that used it is still there.
   both are audited, undoable and refused to a model's account (`proto.taxonomy.edits-keep-what-rests-on-them` is
   the same rule for category trees). *Test wanted:* test_type_retire_and_merge.py.
 
-### Statement kinds, other names, outside authorities and their screens (PROPOSED 2026-12-15; #7493, #7819)
-
-Added on the owner's instruction of 2026-12-15 that the taxonomy has this one home. These lines cover what the sections
-above do not: the lists a person sees and edits for the kind and the certainty of a statement, an entity's other names,
-the tie from a kind or category to an outside class, and a screen for each of them. They link and do not repeat
-`kg/kg-confidence-and-provenance.md` (how sure a name, merge or link is, and who made it), `kg/kg-entity-inspector.md` and
-`kg/kg-tables.md` (the alias lines) and `kg/kg-enrichment.md` (the authorities). The Fable audit of 2026-12-15
-(`manager/audit-built-no-ux-2026-12-15.md`) was not readable from the worker's account: its items 6 (statement kinds and
-certainty) and 7 (aliases) are taken from the manager's wording, and its KG section and top 10 were not read. The reviewer
-checks these lines against it.
-
-- `ontology.statement.kinds-are-a-list-the-person-sees` — **[GAP]** (#7819) the kinds of statement (`ClaimType`: fact,
-  analysis, interpretation, argument, historiography, theory; `EpistemicStatus`: tentative, confirmed, rejected) are one
-  list in the engine, each with whose voice it is (the source's or the historian's), read by the card, the Claims table, the
-  MCP tool and the CLI. *Test wanted:* test_statement_kinds.py.
-- `ontology.statement.certainty-in-words` — **[GAP]** (#7819) a statement carries one of five named levels (certain,
-  probable, possible, doubtful, unknown), stored beside and never inside the engine's confidence; a person sets it, a model
-  may propose it (dashed, counted when accepted) and never changes the statement's text; each level has one number for
-  `certainty` (`source.sure.three-kinds`) and for the export. *Test wanted:* test_statement_kinds.py.
-- `ontology.statement.edit-kind-and-certainty` — **[GAP]** (#7819) app. In the Claims table and on the entity card a person
-  sets a statement's kind and its level from a menu, as one audited, undoable action, and reads both as words, never a bare
-  number; a model's account is refused. a11y: `kg.statement.kind`, `kg.statement.certainty`. *Test wanted:*
-  StatementKindAndCertaintyTests.swift, EntityTaxonomyUITests.swift.
-- `ontology.names.other-names-edited-in-the-card` — **[GAP]** (#1688, #7819) an entity's other names, each with its language
-  and script (`kg.one.names-not-aliases`), are added, edited, removed and made preferred in the entity card, as audited,
-  undoable actions that are the same on the route, the MCP tool and the CLI (`kg.entity.alias-editing`,
-  `kg.tables.entity.alias-editing` own the command). A rename that changes the name keeps the old one as an other name; merge
-  and split move them. app. a11y: `kg.names.list`, `kg.names.add`. *Test wanted:* test_entity_other_names.py,
-  test_entity_names.py, EntityOtherNamesTests.swift.
-- `ontology.authority.map-a-kind-to-an-outside-class` — **[GAP]** (#1678, #4826, #7819) server. A kind, and a category in the
-  project's tree, can each be tied to an outside class: a Wikidata class, a Getty AAT term, a CIDOC-CRM or Linked Art class;
-  one per authority, made and confirmed by a person; a model only proposes, dashed. Uses `knowledge/authorities.py`.
-  *Test wanted:* test_kind_authority_mapping.py.
-- `ontology.authority.export-and-import-use-the-class` — **[GAP]** (#1678, #4826, #7819) server. The CIDOC-CRM, Linked Art
-  and RDF exports write the mapped class of each entity (the default class of its kind when its category is unmapped, and
-  the report says which were); an import looks the record's class up in the mappings and gives the kind and category, or,
-  when none matches, leaves the entity with no kind and keeps the outside class as written. *Test wanted:*
-  test_kind_authority_mapping.py.
-- `ontology.screen.every-capability-has-a-control` — **[GAP]** (#7758, #7819) app. The Entities table grouped by kind lists,
-  beside Fichero's kinds, Your types and the sources' words, the kinds of statement with their levels; Map to… (an outside
-  class) is in its menu and the context menu of a kind or category row; Merge Into… on a category names how many entities move
-  and confirms in a sheet; Change Kind… also moves an entity, or a selection, between categories in one undo. A test lists the
-  engine routes of these lines and fails for any with no app control (Mac; iPad and iPhone read). a11y: `kg.types.menu.map`.
-  *Test wanted:* EntityTaxonomyAvailabilityTests.swift, EntityTaxonomyUITests.swift.
-
-Acceptance (for these lines). On a fixture, a historian sets a statement's kind to "interpretation" and its level to
-"probable" and reads both as words; adds the other name "Gilde" (Dutch, Latin script) to an entity, renames it and finds the
-old name kept; ties the category "Craft guild" to a Wikidata class and exports, and the export names that class; merges
-"Craft guild" into another category, reads "3 entities moved", and undoes it.
-Empty, loading and error read as in "What the person sees" above.
+Statement kinds and certainty levels, other names, and the tie from a kind or category to a Wikidata, Getty AAT or
+CIDOC-CRM / Linked Art class are not specified here: `kg/entities-things-and-places-3-places-evidence-linked-data-rights.md`
+owns them (`etp.screen.statement-kinds-and-certainty`, the Getty AAT and CIDOC-CRM class rows and the category-tree
+mapping rows of its Linked Art table, and its point 14, which replaces the planned `entity-taxonomy`). A gap in those
+lines is added there, not here (#7493, #7819).
 
 ## Build order
 
@@ -511,40 +466,6 @@ where they are (`kg/kg-tables.md`); this step adds only the "Not built" of its t
 
 Server actions, then app. No new view and no new sidebar row: the home is the Entities row and its table. Waits
 for `kg/people-and-lives.md` Step 4.2 (the grouping and the counts).
-
-### Stage 2 — Statement kinds, other names, outside classes and their screens (#7493, #7819)
-
-#### Step 2.1 — Statement kinds and certainty in words
-- Behaviours: `ontology.statement.kinds-are-a-list-the-person-sees`, `ontology.statement.certainty-in-words`
-- Tests: test_statement_kinds.py
-- Depends on: 1.1
-- Size: S
-
-Server.
-
-#### Step 2.2 — Other names in the card
-- Behaviours: `ontology.names.other-names-edited-in-the-card`
-- Tests: test_entity_other_names.py, EntityOtherNamesTests.swift
-- Depends on: 1.1
-- Size: S
-
-Server, CLI and MCP, then app.
-
-#### Step 2.3 — Kinds and categories tied to outside classes, for import and export
-- Behaviours: `ontology.authority.map-a-kind-to-an-outside-class`, `ontology.authority.export-and-import-use-the-class`
-- Tests: test_kind_authority_mapping.py
-- Depends on: 1.4
-- Size: M
-
-Server.
-
-#### Step 2.4 — The screens for each of them
-- Behaviours: `ontology.statement.edit-kind-and-certainty`, `ontology.screen.every-capability-has-a-control`
-- Tests: StatementKindAndCertaintyTests.swift, EntityTaxonomyAvailabilityTests.swift, EntityTaxonomyUITests.swift
-- Depends on: 2.1, 2.2, 2.3
-- Size: M
-
-App.
 
 ## Test matrix
 
