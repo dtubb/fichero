@@ -64,3 +64,11 @@ def test_a_menu_below_an_old_paste_marker_in_the_scrollback_gets_no_enter(tmp_pa
     run(tmp_path, monkeypatch, menu, 1000, log)
     run(tmp_path, monkeypatch, menu, 1000 + 20 * 60, log)
     assert ("enter",) not in log
+
+
+def test_idle_then_a_draft_then_idle_again_does_not_crash(tmp_path, monkeypatch):
+    log, t = [], 1000
+    run(tmp_path, monkeypatch, IDLE, t, log)
+    run(tmp_path, monkeypatch, "● done with that\n\n❯ half typed\n", t + 60, log)
+    run(tmp_path, monkeypatch, IDLE, t + 120, log)
+    assert log == []

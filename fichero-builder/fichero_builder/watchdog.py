@@ -131,7 +131,8 @@ def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, al
             e = {"step": s["step"]}
         panes[lane["id"]] = e
         if tell.input_unsent(cap):
-            e.pop("idle_since", None)
+            for k in ("idle_since", "hash"):
+                e.pop(k, None)
             e.setdefault("draft_since", now)
             if now - e["draft_since"] > DRAFT_S and tell.awaiting_enter(cap):  # a permission menu's `❯ 1. Yes` is undimmed text too: no Enter
                 enter(lane)
