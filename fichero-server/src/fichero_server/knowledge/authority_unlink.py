@@ -48,12 +48,12 @@ def action_unlink_authority(
     from fichero_server.models.typed_links import TypedLink
 
     now = utc_now()
-    # Only the entity's own authority links can be touched: a `same_as` this step made, a
-    # `different_from` it withdrew. Any other link type or entity's link is left as it is.
+    # Only the entity's own authority links can be touched: a `same_as` or a namesake's
+    # `different_from` this step made, a `different_from` it withdrew. Any other link type or entity's link is left as it is.
     own = {link.id: link for link in db.query(TypedLink, from_id=params.entity_id)}
     for link_id in params.created_link_ids:
         link = own.get(link_id)
-        if link is not None and link.link_type == SAME_AS and link.deleted_at is None:
+        if link is not None and link.link_type in (SAME_AS, DIFFERENT_FROM) and link.deleted_at is None:
             link.deleted_at = now
             db.save(link)
     for link_id in params.withdrawn_link_ids:
