@@ -42,14 +42,6 @@
     "spec": "docs/contributor_manual/specs/source/iiif.md",
     "user": "IIIF viewers outside the app"
   },
-  "POST /api/training/kraken/here": {
-    "class": "not-for-app",
-    "area": "models",
-    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action training.start, training.start_here, training.start_vision_lora, by the action name the server offers (RecipeSetupStore+Training)",
-    "spec": "docs/contributor_manual/specs/ui/training-window.md",
-    "action": "training.start_here",
-    "user": "the CLI and MCP"
-  },
   "GET /api/settings/compute": {
     "class": "app-todo",
     "area": "system",
@@ -1766,39 +1758,6 @@
     "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action source_setting.set",
     "spec": "no spec",
     "app_reach": "action:source_setting.set",
-    "user": "the CLI and MCP"
-  },
-  "POST /api/training/kraken": {
-    "class": "not-for-app",
-    "area": "models",
-    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action training.start, training.start_here, training.start_vision_lora, by the action name the server offers (RecipeSetupStore+Training)",
-    "spec": "docs/contributor_manual/specs/ui/training-window.md",
-    "action": "training.start",
-    "user": "the CLI and MCP"
-  },
-  "GET /api/training/jobs/{job_id}": {
-    "class": "app-todo",
-    "area": "models",
-    "why": "a training job's state, and stopping it",
-    "spec": "docs/contributor_manual/specs/ui/training-window.md",
-    "surface": "Training window; Activity row",
-    "surface_home": "drafted"
-  },
-  "POST /api/training/jobs/{job_id}/cancel": {
-    "class": "app-todo",
-    "area": "models",
-    "why": "a training job's state, and stopping it",
-    "spec": "docs/contributor_manual/specs/ui/training-window.md",
-    "surface": "Training window; Activity row",
-    "action": "training.cancel",
-    "surface_home": "drafted"
-  },
-  "POST /api/training/vision-lora": {
-    "class": "not-for-app",
-    "area": "models",
-    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action training.start, training.start_here, training.start_vision_lora, by the action name the server offers (RecipeSetupStore+Training)",
-    "spec": "docs/contributor_manual/specs/ui/training-window.md",
-    "action": "training.start_vision_lora",
     "user": "the CLI and MCP"
   },
   "POST /api/reading-at-scale": {

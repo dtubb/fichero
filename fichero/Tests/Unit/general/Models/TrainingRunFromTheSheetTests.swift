@@ -3,6 +3,8 @@ import FicheroAPIClient
 import Foundation
 import Testing
 
+// swiftlint:disable static_over_final_class switch_case_alignment
+
 /// Teach a model from the start sheet: start, watch, stop, score on the held-out pages (#5941, #6588, #7819;
 /// `compute.tune.start`). Through the real `TrainedModelsStore` over the generated client; only the transport is stubbed.
 private final class TeachEngine: URLProtocol {
@@ -53,6 +55,7 @@ private final class TeachEngine: URLProtocol {
     }
     override func stopLoading() {}
 }
+// swiftlint:enable static_over_final_class switch_case_alignment
 
 @MainActor
 @Suite(.serialized)

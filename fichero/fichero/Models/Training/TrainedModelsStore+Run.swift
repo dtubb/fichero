@@ -32,28 +32,37 @@ extension TrainedModelsStore {
         return (TeachingData(teacher: teacher, base: base, scopeIds: scope, heldOutIds: held), nil)
     }
 
-    /// Start a run at one place of the sheet. The pages go to Hugging Face only when `pagesMayLeave` (the person's yes).
-    func startTraining(_ modelId: String, place: String, pagesMayLeave: Bool) async {
-        guard trainingRuns[modelId].map({ $0.isFinished }) ?? true else { return }
-        guard let node = models.first(where: { $0.id == modelId }) else { return }
+    /// The action and params a Start at this place posts, or why it cannot: the person's yes for Hugging Face, an
+    /// action the engine has, and a card that names its pages.
+    private func startRequest(_ modelId: String, place: String, pagesMayLeave: Bool)
+        -> (action: String, params: [String: (any Sendable)?])? {
+        guard let node = models.first(where: { $0.id == modelId }) else { return nil }
         guard let action = TrainingRunFacts.startAction(recipe: node.kind, place: place) else {
             trainingNotes[modelId] = "Fichero cannot start this training at that place yet."
-            return
+            return nil
         }
-        guard !TrainingRunFacts.sendsPagesAway(place: place) || pagesMayLeave else {
+        let away = TrainingRunFacts.sendsPagesAway(place: place)
+        guard !away || pagesMayLeave else {
             trainingNotes[modelId] = "The pages go to Hugging Face only after you say yes."
-            return
+            return nil
         }
-        await loadModel(modelId)  // the card holds the pages
         let (taught, why) = teachingData(modelId)
         guard let taught else {
             trainingNotes[modelId] = why
-            return
+            return nil
         }
         var params: [String: (any Sendable)?] = ["scope_ids": taught.scopeIds, "teacher": taught.teacher]
         if !taught.heldOutIds.isEmpty { params["held_out_ids"] = taught.heldOutIds }
         params[node.kind == "vision-lora" ? "base_repo" : "base"] = taught.base
-        if TrainingRunFacts.sendsPagesAway(place: place) { params["pages_may_leave"] = true }
+        if away { params["pages_may_leave"] = true }
+        return (action, params)
+    }
+
+    /// Start a run at one place of the sheet. The pages go to Hugging Face only when `pagesMayLeave` (the person's yes).
+    func startTraining(_ modelId: String, place: String, pagesMayLeave: Bool) async {
+        guard trainingRuns[modelId].map({ $0.isFinished }) ?? true else { return }
+        await loadModel(modelId)  // the card holds the pages
+        guard let (action, params) = startRequest(modelId, place: place, pagesMayLeave: pagesMayLeave) else { return }
         do {
             let request = Components.Schemas.InvokeActionRequest(
                 name: action,
