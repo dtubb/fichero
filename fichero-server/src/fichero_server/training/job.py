@@ -251,6 +251,8 @@ def request_cancel(db: Any, job_id: str, *, target_factory: Callable[[], Any] | 
 def status(db: Any, job_id: str) -> dict[str, Any]:
     state, detail = _row(db, job_id)
     reason = jobs.read_job(db, job_id)["reason"]
+    if detail.get("phase") == "done":  # the run finished; the queue row flips when its runner returns
+        state = "done"
     return {"job_id": job_id, "state": state, "reason": reason, **detail}
 
 
