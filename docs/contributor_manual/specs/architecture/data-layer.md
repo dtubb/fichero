@@ -1,4 +1,4 @@
-# Data layer: DuckDB, LanceDB, model files and native libraries — Design Spec (#8047)
+# Data layer: DuckDB, LanceDB, model files and native libraries — Design Spec (milestone data-layer)
 
 > Milestone: data-layer
 > Manual: TBD — the user manual must say where a project's data lives, what a snapshot holds, what "set aside" means
@@ -154,7 +154,8 @@ alias is not a second rule.
   only; this is the one gate that would have caught both crashes of 2026-12-17, and the crash review ranks it
   first because `/api/health` answered 74 s before the segfault. Step 1.5, #8049 (and #8044).
 - `data.durability.alter-through-one-door` [GAP] — every `ALTER TABLE` goes through one helper, which checkpoints
-  when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites today: `db/app.py:448-499`,
+  when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites
+  today: `db/app.py:448-499`,
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
   `execution/jobs.py:193-219`. Guard: a test that fails on `ALTER TABLE` in a string in `src` outside the helper.
   Second guard: a test that lists the project tables with a non-constant default (`provider_refs`, `actions`,
@@ -162,7 +163,8 @@ alias is not a second rule.
 - `data.durability.checkpoint-after-migrations` [PARTIAL] — an open that changed the schema ends with one
   checkpoint before the connection is handed out. App database: seven of eight ALTERs (`db/app.py:464-501`).
   Project: only the jobs columns (`db/__init__.py:1453-1459`). Guard: a test that opens an old-schema file and
-  finds no `.wal` holding DDL after the open returns. Step 1.1, #8041.
+  finds no `.wal` holding DDL after the open returns; the jobs columns have a partial one today,
+  `fichero-server/tests/unit/jobs/test_added_columns_survive_a_reconnect_5814.py`. Step 1.1, #8041.
 - `data.durability.app-database-wal-is-short` [GAP] — an account, device, role or setting change is in the main
   file within seconds, not at quit. Today the WAL lives all session (default 16 MiB threshold, never reached).
   Guard: a test that pairs a device, kills the engine, removes the `.wal`, and still finds the device.
@@ -205,8 +207,7 @@ alias is not a second rule.
   the schema and the statement log. Step 4.1; issue owed: none is filed (#8047, this spec's own issue, is closed).
 - `data.migrations.only-at-open` [BROKEN] — no schema statement runs after a database is handed out. Today
   `_materialize_schema` reruns after a reconnect (`db/__init__.py:1609-1619`), and `sync_folder._ensure` and
-  `jobs._ensure` ALTER at first use. Either make this true or drop the line and rely on
-  `data.durability.alter-through-one-door`. Step 1.6, #8050.
+  `jobs._ensure` ALTER at first use. Whether this line stays is an open question below. Step 1.6, #8050.
 - `data.migrations.open-is-bounded` [PARTIAL] — an open's steps do not grow with the project (#5228); a slow one
   is named (`db/__init__.py:1234-1249`). Step 4.5; issue owed: none is filed (#8047, this spec's own issue, is
   closed).
@@ -825,7 +826,9 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
   `transaction-always-ends` shown on a copy of the control flow); what an old connection left open across a
   restore does; that restore fails on an unreadable file; whether DuckDB uses `F_FULLFSYNC` on macOS; whether a
   caller revokes a deleted user's `clients` rows; whether roles are keyed by path in practice. DuckDB 2.0.1 was
-  tested with the repro scripts only. DuckDB's documented guidance is cited from memory. The app's restart budget
+  tested with the repro scripts only. The first ALTER table was measured on DuckDB 1.5.5, and the real-schema
+  reproduction on 1.5.6, 1.5.5, 1.4.4 and 1.3.2; moving the WAL aside by hand re-arms the trap. DuckDB's
+  documented guidance is cited from memory. The app's restart budget
   for an engine that dies after it was ready was read two ways by the reviews; the spec's reviewer read it at
   integration as more than 5 crashes in 60 s.
 - LanceDB: the reproductions use raw lancedb with the code's call sequence, not `fichero_server`. Which call failed
@@ -853,6 +856,7 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
 - Is a format number that makes an old app refuse a project acceptable, given two Macs on different versions?
 - What does the person see when a WAL was set aside: an alert at launch, or a note in Activity?
 - May the quit wait grow from 2 s to 5 s?
+- Is `data.migrations.only-at-open` made true, or dropped in favour of `data.durability.alter-through-one-door`?
 - What are the crash-loop guard's window and limit (`data.recovery.crash-loop-is-seen`)? They must stop an engine
   that dies every 74 s and leave alone one that dies once an hour.
 - Is a package in a cloud-synced folder (iCloud Drive, Dropbox) supported for more than one Mac? Lance commits by
