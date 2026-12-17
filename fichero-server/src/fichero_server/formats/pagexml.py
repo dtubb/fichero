@@ -39,6 +39,8 @@ from fichero_server.formats.harness import (
     xml_id,
 )
 from fichero_server.formats.validation import parse
+from fichero_server.llm.language_policy import DIRECTION_TTB_LR
+from fichero_server.media.layout_order import line_axis
 
 #: WRITE 2019, READ BOTH (ruled 2026-09-26). The 2019 schema is what current tools
 #: write, so writing the older one to please a single consumer would cost every
@@ -119,7 +121,6 @@ DIRECTIONS_IN = {value: key for key, value in DIRECTIONS_OUT.items()}
 #: `ttb-lr` (#5173) is PAGE's `readingDirection="top-to-bottom"` with `textLineOrder="left-to-right"`:
 #: vertical lines whose columns succeed left to right. Only a `Page` and a `TextRegion` have a
 #: `textLineOrder`; a line, word or glyph takes the one stated nearest above it.
-TTB_LR = "ttb-lr"
 LINE_ORDER_ELEMENTS = ("Page", "TextRegion")
 
 
@@ -136,18 +137,18 @@ def _direction_in(element: Any) -> str | None:
     """The element's `readingDirection` as a direction; None when it states none or one PAGE does not list."""
     direction = DIRECTIONS_IN.get(element.get("readingDirection") or "")
     if direction == "ttb" and _line_order(element) == "left-to-right":
-        return TTB_LR
+        return DIRECTION_TTB_LR
     return direction
 
 
 def _direction_out(element: Any, direction: str, report: LossReport, lost: str) -> None:
     """Write a direction on an element; `lost` says why when PAGE cannot hold it."""
-    mapped = DIRECTIONS_OUT.get("ttb" if direction == TTB_LR else direction)
+    mapped = DIRECTIONS_OUT.get(line_axis(direction))
     if not mapped:
         report.note("direction", 1, lost)
         return
     element.set("readingDirection", mapped)
-    if direction != TTB_LR:
+    if direction != DIRECTION_TTB_LR:
         return
     if _tag(element) in LINE_ORDER_ELEMENTS:
         element.set("textLineOrder", "left-to-right")
