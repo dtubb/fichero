@@ -408,6 +408,12 @@ statement that used it is still there.
   both are audited, undoable and refused to a model's account (`proto.taxonomy.edits-keep-what-rests-on-them` is
   the same rule for category trees). *Test wanted:* test_type_retire_and_merge.py.
 
+Statement kinds and certainty levels, other names, and the tie from a kind or category to a Wikidata, Getty AAT or
+CIDOC-CRM / Linked Art class are not specified here: `kg/entities-things-and-places-3-places-evidence-linked-data-rights.md`
+owns them (`etp.screen.statement-kinds-and-certainty`, the Getty AAT and CIDOC-CRM class rows and the category-tree
+mapping rows of its Linked Art table, and its point 14, which replaces the planned `entity-taxonomy`). A gap in those
+lines is added there, not here (#7493, #7819).
+
 ## Build order
 
 The lines of 2026-11-21 and 2026-11-30 are built elsewhere and stay there:
