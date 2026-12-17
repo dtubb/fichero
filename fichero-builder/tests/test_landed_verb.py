@@ -400,12 +400,12 @@ def test_a_red_step_after_the_refresh_can_be_run_again_and_finishes_the_rest(wor
     real = landed.as_worker
     monkeypatch.setattr(landed, "as_worker", lambda j, s: subprocess.CompletedProcess(s, 1, "", "sudo: a password is required"))
     assert world.go("--push") == 1 and rows()[-1]["step"] == "jail-root"
-    assert "issue edit 7 --add-label landed" in world.gh_log.read_text().splitlines(), "the push is the landing: labelled before the refresh"
+    assert any(c.startswith("issue close 7 ") for c in world.gh_log.read_text().splitlines()), "the push is the landing: closed before the refresh"
     monkeypatch.setattr(landed, "as_worker", real)
     assert world.go("--push") == 0
     assert rows()[-1]["step"] == "done"
     calls = world.gh_log.read_text().splitlines()
-    assert sum(c == "issue edit 7 --add-label landed" for c in calls) == 1, "the rerun finishes the rest and never labels twice"
+    assert sum(c.startswith("issue close 7 ") for c in calls) == 1, "the rerun finishes the rest and never closes twice"
     assert world.go("--push") == 1, "a finished landing is not run twice"
 
 
@@ -422,7 +422,7 @@ def test_without_push_an_unpushed_sha_is_refused_before_anything_moves_and_a_pus
     assert _g(world.engine, "rev-parse", "integration") != world.sha, "the engine repo's branch stays with origin"
     assert world.go("--push") == 0, "the rerun pushes"
     assert _g(world.origin, "rev-parse", "integration") == world.sha and rows()[-1]["step"] == "done" and rows()[-1]["pushed"] is True
-    assert "issue edit 7 --add-label landed" in world.gh_log.read_text() and wt.is_dir(), "a landed worktree waits out its grace period (#6204)"
+    assert "issue close 7 --comment landed on integration" in world.gh_log.read_text() and wt.is_dir(), "a landed worktree waits out its grace period (#6204)"
 
 
 def test_a_gh_that_times_out_is_a_red_step_never_a_traceback(world, monkeypatch, capsys):
@@ -479,7 +479,7 @@ def test_a_dirty_spec_file_it_would_edit_refuses_before_the_push_and_nothing_els
 
 
 def test_a_fixes_line_naming_several_issues_closes_each_and_the_done_row_names_what_stayed_open(world, capsys):
-    """Owner ruling: nothing is silently left. A row, not a close: an issue a landed commit cites with no Fixes line is named."""
+    """Owner ruling: nothing is silently left. A row, not a close (no queue lane here, so a Part-of issue is never closed on a guess): an issue a landed commit cites with no Fixes line is named."""
     (world.seed / "m").write_text("6")
     _g(world.seed, "add", "m"), _g(world.seed, "commit", "-qm", "feat: m\n\nFixes #20, #21\nCloses #22 (see #30)\nPart of #23, see #31")
     head = _g(world.seed, "rev-parse", "HEAD")
@@ -489,8 +489,8 @@ def test_a_fixes_line_naming_several_issues_closes_each_and_the_done_row_names_w
     assert cli.main(["landed", head, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(world.tmp / "gh"),
                      "--state", str(world.tmp / "s"), "--push"]) == 0
     log = world.gh_log.read_text().splitlines()
-    assert [c.split()[2] for c in log if c.startswith("issue edit") and c.endswith("--add-label landed")] == ["7", "20", "21", "22"]
-    assert not [c for c in log if c.startswith("issue close")]
+    assert [c.split()[2] for c in log if c.startswith("issue close")] == ["7", "20", "21", "22"], "#8090: each Fixes/Closes issue closes on landing"
+    assert not [c for c in log if c.startswith("issue edit") and c.endswith("--add-label landed")]
     assert rows()[-1]["left_open"] == [23, 6116], "#7 has its Fixes line in the first commit; an issue only mentioned in prose is not cited"
     assert "left open: #23, #6116" in capsys.readouterr().out
 
@@ -676,7 +676,7 @@ def test_a_train_landing_cites_only_its_own_commits_never_a_step_that_landed_bef
     journal.append("train", id="train-1", candidate="c" * 40, result="green", landed=["n1/1"], steps=["n1/1"])
     assert world.go("--push", "--train", "train-1", "--train-step", "n1/1") == 0, capsys.readouterr().err
     calls = world.gh_log.read_text()
-    assert "issue edit 7 --add-label landed" in calls and "issue comment 6116 " in calls, calls
+    assert "issue close 7 --comment landed on integration" in calls and "(train train-1)" in calls and "issue comment 6116 " in calls, calls
     assert "4242" not in calls, "a step that landed before this one is never cited again"
 
 
