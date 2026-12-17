@@ -371,3 +371,40 @@ class TestRotatedPages:
 
         with pytest.raises(ValueError, match="multiple of 90"):
             pdf_rect_to_display(45, 400.0, 600.0, 1.0, 2.0, 3.0, 4.0)
+
+
+class TestWordsAreReadThroughPdfium:
+    """#4609: the words and their rectangles come from pypdfium2, which gives characters, not words."""
+
+    def test_the_words_and_their_boxes_are_read_without_pymupdf(self, text_layer_pdf: Path, monkeypatch):
+        import sys
+
+        from fichero_server.media.pdf_render import PdfPages
+
+        monkeypatch.setitem(sys.modules, "fitz", None)
+        monkeypatch.setitem(sys.modules, "pymupdf", None)
+        with PdfPages(text_layer_pdf) as pdf:
+            words = pdf.words(0)
+            assert pdf.rotation(0) == 0
+
+        assert [word[4] for word in words] == _WORDS.split()
+        # Inserted at x=72 with its baseline 144 pt below the top: top-left origin, in points.
+        x0, y0, x1, y1, _text = words[0]
+        assert x0 == pytest.approx(72, abs=1) and x0 < x1
+        assert y0 < 144 < y1 and y1 - y0 < 20
+        assert [word[0] for word in words] == sorted(word[0] for word in words)
+
+    def test_a_rotated_page_gives_its_rotation_and_unrotated_boxes(self, tmp_path: Path):
+        from fichero_server.media.pdf_render import PdfPages
+
+        with PdfPages(TestRotatedPages._rotated_pdf(tmp_path, 0)) as upright:
+            want = upright.words(0)
+        with PdfPages(TestRotatedPages._rotated_pdf(tmp_path, 90)) as turned:
+            assert turned.rotation(0) == 90
+            assert turned.words(0) == want
+
+    def test_a_page_with_no_text_layer_has_no_words(self, scanned_pdf: Path):
+        from fichero_server.media.pdf_render import PdfPages
+
+        with PdfPages(scanned_pdf) as pdf:
+            assert pdf.words(0) == []

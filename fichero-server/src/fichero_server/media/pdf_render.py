@@ -122,6 +122,45 @@ class PdfPages:
             page.close()
 
     @_locked
+    def rotation(self, index: int) -> int:
+        """The page's ``/Rotate``: 0, 90, 180 or 270."""
+        return self._pdf[index].get_rotation()
+
+    @_locked
+    def words(self, index: int) -> list[tuple[float, float, float, float, str]]:
+        """The page's text layer as words in file order: (x0, y0, x1, y1, text) in points of the UNROTATED page,
+        origin at its top-left corner, y growing downward. pdfium gives characters; a word is a run of them
+        between the separators it reports (spaces and line ends, those it infers from a gap included), and its
+        box is the union of its characters' boxes."""
+        import pypdfium2.raw as raw
+
+        page = self._pdf[index]
+        try:
+            left, _bottom, _right, top = page.get_cropbox()
+            textpage = page.get_textpage()
+            try:
+                words: list[tuple[float, float, float, float, str]] = []
+                units: list[int] = []
+                box = (0.0, 0.0, 0.0, 0.0)
+                for i in range(textpage.count_chars() + 1):
+                    code = raw.FPDFText_GetUnicode(textpage, i) if i < textpage.count_chars() else 0
+                    if code <= 32 or code >= 0xFFFE or chr(code).isspace():
+                        if units:
+                            # pdfium hands back UTF-16 units: a character outside the basic plane is two of them.
+                            text = "".join(map(chr, units)).encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+                            words.append((box[0] - left, top - box[3], box[2] - left, top - box[1], text))
+                            units = []
+                        continue
+                    x0, y0, x1, y1 = textpage.get_charbox(i, loose=True)
+                    box = (min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y1)) if units else (x0, y0, x1, y1)
+                    units.append(code)
+                return words
+            finally:
+                textpage.close()
+        finally:
+            page.close()
+
+    @_locked
     def size(self, index: int) -> tuple[float, float]:
         """The page's width and height in points, as displayed (rotation applied)."""
         return self._pdf[index].get_size()
