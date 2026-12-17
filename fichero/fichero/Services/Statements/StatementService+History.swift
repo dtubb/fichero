@@ -14,14 +14,21 @@ extension StatementService {
         return (try StatementHistory.decode(list.data).items, try StatementHistory.decodeStatement(claim.data))
     }
 
-    /// "Revert to This Version": the statement goes back to the version before `revisionId`.
-    func revert(claimId: String, revisionId: String) async throws {
-        let (status, _) = try await client.requestData(
+    /// "Revert to This Version": the statement goes back to the version before `revisionId`. Answers the audit row the
+    /// engine wrote, which the window's UndoManager reverses (`UndoableChange.register`).
+    func revert(claimId: String, revisionId: String) async throws -> String? {
+        let (status, data) = try await client.requestData(
             path: "/api/claims/\(claimId)/revert", method: "POST",
             queryItems: [URLQueryItem(name: "revision_id", value: revisionId)]
         )
         guard (200...299).contains(status) else {
             throw SegmentServiceError.serverError("The statement was not reverted")
         }
+        return (try? JSONDecoder().decode(RevertAnswer.self, from: data))?.auditId
+    }
+
+    private struct RevertAnswer: Decodable {
+        let auditId: String?
+        enum CodingKeys: String, CodingKey { case auditId = "audit_id" }
     }
 }

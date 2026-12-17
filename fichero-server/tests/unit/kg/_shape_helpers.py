@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from fichero_server.knowledge import triples
-from fichero_server.models.knowledge import EvidenceSpan, KnowledgeClaim
+from fichero_server.models.knowledge import KnowledgeClaim
+from fichero_server.models.statement_shape import EvidenceSpan
 
 #: (language, page, a phrase on it): Spanish, English, Arabic (right to left), Greek (neither Latin nor Arabic)
 PAGES = [
