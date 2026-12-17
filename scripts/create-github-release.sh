@@ -261,9 +261,32 @@ fi
 export NOTES_HTML
 
 echo "[1/5] Sparkle-sign DMG(s) (Ed25519 key from Keychain)"
+# sign_update with no key file reads the Keychain itself and waits forever on a GUI prompt when unattended
+# (#8040). The key is read here with `security` and handed over as a pipe (--ed-key-file <(...)), so no key
+# file is written, and a watchdog ends a sign_update that is still waiting after SPARKLE_SIGN_TIMEOUT seconds.
 sparkle_sign() {
-  # No -f: sign_update reads the private key from the Keychain by default.
-  "$SPARKLE_BIN/sign_update" "$1" | grep -oE 'sparkle:edSignature="[^"]+"' | sed -E 's/sparkle:edSignature="([^"]+)"/\1/'
+  local out pid watchdog rc=0
+  out="$(mktemp)"
+  "$SPARKLE_BIN/sign_update" \
+    --ed-key-file <(security find-generic-password -s https://sparkle-project.org -a ed25519 -w) \
+    "$1" >"$out" 2>&1 &
+  pid=$!
+  ( sleep "${SPARKLE_SIGN_TIMEOUT:-60}"; touch "$out.timeout"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+  watchdog=$!
+  wait "$pid" || rc=$?
+  kill "$watchdog" 2>/dev/null || true
+  if [ -e "$out.timeout" ]; then
+    echo "error: sign_update did not finish in ${SPARKLE_SIGN_TIMEOUT:-60}s: the Keychain item (service https://sparkle-project.org, account ed25519) is probably waiting on a GUI prompt nobody can answer, or is locked; unlock the Keychain or allow sign_update/security to read it, then re-run" >&2
+    rm -f "$out" "$out.timeout"
+    return 1
+  fi
+  if [ "$rc" -ne 0 ]; then
+    echo "error: sign_update failed (exit $rc): $(tail -n 3 "$out")" >&2
+    rm -f "$out"
+    return 1
+  fi
+  grep -oE 'sparkle:edSignature="[^"]+"' "$out" | sed -E 's/sparkle:edSignature="([^"]+)"/\1/'
+  rm -f "$out"
 }
 if [ "$DRY_RUN" = false ]; then
   ED_SIGNATURE=$(sparkle_sign "$DMG_PATH")
@@ -282,7 +305,7 @@ if [ "$DRY_RUN" = false ]; then
     echo "  dev signature:  ${DEV_ED_SIGNATURE:0:20}…"
   fi
 else
-  echo "[DRY RUN] would run: $SPARKLE_BIN/sign_update on each DMG (key from Keychain)"
+  echo "[DRY RUN] would run: $SPARKLE_BIN/sign_update --ed-key-file <(security ...) on each DMG"
   ED_SIGNATURE="dry-run-placeholder-signature"
   DEV_ED_SIGNATURE="dry-run-placeholder-signature"
 fi
@@ -401,7 +424,18 @@ PUB_DATE=$(date -R)
 # ── Update appcast.xml (in the tubb.ca site repo) ───────────────────────────
 echo "[3/5] Update appcast.xml"
 
+# The feed is never written from a behind checkout (#8040: a stale checkout dropped the 2026.12.14 item).
+sync_site_checkout() {
+  if git -C "$SITE_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    if ! git -C "$SITE_DIR" pull --ff-only; then
+      echo "error: $SITE_DIR cannot fast-forward to its upstream (behind with local commits, diverged, or no upstream); fix the checkout, then re-run: the appcast is not written from a behind checkout" >&2
+      return 1
+    fi
+  fi
+}
+
 if [ "$DRY_RUN" = false ]; then
+  sync_site_checkout || exit 1
   # Ensure the channel skeleton exists, then insert this release's <item>(s)
   # as the first children — one insert path for seed and update alike. The
   # public (alpha) item is channel-less (every install sees it); the dev item carries
