@@ -1386,6 +1386,8 @@ Fichero Server and app; on the saved-view record (ruled 2026-10-04, #5063: it st
 
 Fichero Server (#7972). The history's screen is Step 11.41.
 
+*Built:* (#7972) revisions, the revert and revisions routes, and `reanchor_statements`. *Not built:* nothing calls the re-anchoring when a reading is replaced; the curation and re-extraction writers do not record who changed a statement.
+
 #### Step 11.41 — A statement's history in the Inspector: its versions side by side, who made each and why, and revert (#7981)
 - Behaviours: `etp.screen.a-statements-history-is-seen-and-reverted`
 - Tests: StatementHistoryTests.swift
@@ -1393,6 +1395,8 @@ Fichero Server (#7972). The history's screen is Step 11.41.
 - Size: S
 
 App, on Step 11.40.
+
+*Built:* (#7972) the History view and Revert to This Version. *Not built:* the side-by-side view of both readings.
 
 #### Step 11.42 — Extraction speaks the taxonomy: kinds from the closed list, the project's categories first, the sources' word always kept (#7973)
 - Behaviours: `etp.extract.speaks-the-taxonomy`
