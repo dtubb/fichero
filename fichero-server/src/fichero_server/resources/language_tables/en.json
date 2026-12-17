@@ -17,7 +17,9 @@
     "sources": "({count} sources)",
     "numbers": ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
     "according_one": "according to one source",
-    "according_other": "according to another"
+    "according_other": "according to another",
+    "according": "according to {source}",
+    "a_source": "a source"
   },
   "dates": {
     "day": "on {day} {month} {year}",
