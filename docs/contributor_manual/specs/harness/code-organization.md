@@ -94,7 +94,7 @@ counted again, by the guards where a guard exists and by a text scan where none 
 | Python modules over 3,000 lines | 8 | 13 (engine 10, Builder 2, CLI 1) | `wc -l` |
 | The largest engine modules | `db/__init__.py` 8,503; `vision_base.py` 6,430; `segments.py` 6,150; `execution/jobs.py` 5,554; `llm/__init__.py` 5,119 | 9,139; 6,436; 7,221; 6,456; 5,119; then `api/routes/document/documents.py` 4,864 | `wc -l` |
 | Builder and CLI modules over 1,500 lines | not counted | `fichero_builder/queue.py` 5,822; `fichero_builder/check_tool.py` 4,496; `fichero_builder/console.py` 1,597; `fichero_cli/__main__.py` 4,787; `fichero_cli/client.py` 2,471 | `wc -l` |
-| Guards this spec calls "(to write)" | 11 | 11, none written: `check_python_file_size_ratchet`, `check_vulture_ratchet`, `check_pyright_ratchet`, `check_swift_compiler_warning_ratchet`, `check_engine_package_layout`, `check_repo_root`, `check_periphery_ratchet`, `check_swift_dead_declarations_ratchet`, `check_feature_flags_have_readers`, `check_duplicate_functions_ratchet`, `review_dead_code` | `ls scripts/` |
+| Guards this spec calls "(to write)" | 10 | 10 to write, none written; `check_python_file_size_ratchet` is built (#7541): `check_vulture_ratchet`, `check_pyright_ratchet`, `check_swift_compiler_warning_ratchet`, `check_engine_package_layout`, `check_repo_root`, `check_periphery_ratchet`, `check_swift_dead_declarations_ratchet`, `check_feature_flags_have_readers`, `check_duplicate_functions_ratchet`, `review_dead_code` | `ls scripts/` |
 | Function bodies of 8 lines or more that exist in two files, exact copies | app 65 clusters, engine 23 (the review's scan, 2026-11-30) | app 29 clusters (59 functions, 730 lines), Python 9 (23 functions, 306 lines) | a simpler scan (bodies compared after comments and blank lines are removed; Python by syntax tree); the review's scan is not in the repository, so the two columns are not one measure and no fall is claimed |
 | Dead declarations, tests-only symbols, operations with no hand-written caller | 301; 280 and 191; 260 | not counted again | the review's scans are not in the repository (`code-org.review.monthly-numbers`) |
 
@@ -279,12 +279,11 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   (synchronized root, `AGENTS.md` rule 10); a move is `git mv`; `scripts/add-swift-file.rb` and
   `scripts/remove-swift-file.rb` are for the test targets and for a `membershipExceptions` entry, never a hand edit of
   `project.pbxproj`. Test: fichero-server/tests/unit/scripts/test_check_xcode_registration.py.
-- `code-org.size.python-file` [GAP] — A Python module is under 1,500 lines (ruled by the owner 2026-11-14: 1,500, as a
+- `code-org.size.python-file` [PARTIAL] — A Python module is under 1,500 lines (ruled by the owner 2026-11-14: 1,500, as a
   ratchet); a generated module (`*_generated.py`) is exempt; the gate is a ratchet (no module grows past its own count, the count of modules over the line never rises).
   Today 84 non-generated modules are over 1,000 and 8 over 3,000 (`db/__init__.py` 8,503; `workflows/tools/vision_base.py`
   6,430; `api/routes/document/segments.py` 6,150; `execution/jobs.py` 5,554; `llm/__init__.py` 5,119). A package
-  `__init__.py` re-exports and holds no logic beyond 200 lines. Test (to write): `check_python_file_size_ratchet`, baseline
-  json beside the swiftlint one (#2566).
+  `__init__.py` re-exports and holds no logic beyond 200 lines. Built: `check_python_file_size_ratchet` holds each module over the line to its baselined length, fails a new module over the line, and baselines a package `__init__.py` over 200 lines the same way; a module that shrinks fails until the baseline is lowered (#7541). Test: fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py; `check_python_file_size_ratchet --self-test`.
   Measured 2026-12-06: 84 over 1,000, 49 over 1,500, 13 over 3,000; the Builder's own `queue.py` (5,822) and
   `check_tool.py` (4,496) and the CLI's `__main__.py` (4,787) are among them, so the ratchet covers the four products
   from its first run (the table "Measured again").
@@ -371,7 +370,7 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 | dead Python | — | [GAP] `check_vulture_ratchet` |
 | commented-out code | `check_comment_hygiene.py`, `check_python_comment_hygiene.py` | [OK] |
 | Swift sizes | SwiftLint, `check_shell_chrome.py`, `lint.py` | [OK] |
-| Python sizes | — | [GAP] `check_python_file_size_ratchet` |
+| Python sizes | — | [PARTIAL] `check_python_file_size_ratchet` (built, #7541) |
 | SwiftLint warnings | `check_swiftlint_warning_ratchet.py` | [OK] per batch `--since`, nightly whole tree |
 | Swift compiler warnings, two buckets | — | [GAP] `check_swift_compiler_warning_ratchet` |
 | generated warnings fixed at source | — | [GAP] same guard + the generator range cap |
@@ -969,7 +968,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 
 #### Step 1.3 — the ratchets
 - Behaviours: `code-org.ratchet.swift-compiler-warnings`, `code-org.ratchet.python-type-warnings`, `code-org.size.python-file`, `code-org.dead.no-unused-python`, `code-org.dead.no-unused-files-swift`
-- Tests: (to write) `check_swift_compiler_warning_ratchet`, `check_pyright_ratchet`, `check_python_file_size_ratchet`, `check_vulture_ratchet`, `check_periphery_ratchet`; fichero-builder/tests/test_build_check.py for the build-rung post-step
+- Tests: (to write) `check_swift_compiler_warning_ratchet`, `check_pyright_ratchet`, `check_python_file_size_ratchet` (built, #7541), `check_vulture_ratchet`, `check_periphery_ratchet`; fichero-builder/tests/test_build_check.py for the build-rung post-step
 - Depends on: 1.1
 - Size: M
 
@@ -1134,7 +1133,7 @@ modules today) and is not repeated here; it sits between Steps 6.1 and 6.2.
 
 #### Step 6.1 — the two guards, with the three counts as baselines
 - Behaviours: `code-org.layers.routers-are-thin`, `code-org.layers.nothing-imports-routes`, `code-org.layers.no-private-names-across-routers`
-- Tests: (to write) `check_engine_package_layout` and `check_python_file_size_ratchet`, each with `--self-test`, baselined on the day's tree; the two are the guards of Steps 1.1 and 1.3 and are written once
+- Tests: (to write) `check_engine_package_layout` and `check_python_file_size_ratchet` (built, #7541), each with `--self-test`, baselined on the day's tree; the two are the guards of Steps 1.1 and 1.3 and are written once
 - Size: M
 
 #### Step 6.2 — one dependencies module under `api/`, one action helper

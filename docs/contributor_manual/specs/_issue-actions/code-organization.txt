@@ -17,3 +17,5 @@ close #7510 duplicate #7547 : same step 6.7
 close #7508 duplicate #7545 : same step 6.5
 close #7518 done : check_file_placement judges the root's files and folders and the engine package root, shims and test folders, each baselined, with --self-test and tests
 close #7505 duplicate #7542 : same step 6.2
+close #7541 done : check_python_file_size_ratchet with --self-test, its baseline and its pytest
+close #7506 duplicate #7543 : same step 6.3
