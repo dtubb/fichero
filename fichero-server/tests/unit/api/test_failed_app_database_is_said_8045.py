@@ -57,7 +57,8 @@ async def test_an_unopenable_app_database_gives_not_ready_health_and_a_non_zero_
         assert await _until(lambda: getattr(api_main.app.state, "app_database_error", None))
         health = (await client.get("/api/health")).json()
         assert health["status"] == "unhealthy", health
-        assert "Failure while replaying WAL" in health["error"], health
+        assert health["error"] == "app database failed: InternalException", health
+        assert str(tmp_path) not in str(health) and "WAL" not in str(health), health  # unauthenticated: no path, no message
         assert health["dependencies"]["app_database"].startswith("failed: ")
         assert exited.wait(10) and codes == [1]
     api_main.app.state.app_database_error = None

@@ -359,8 +359,10 @@ def _fail_for_the_app_database(app_: FastAPI, exc: BaseException) -> None:
     """The app database would not open (#8045): say why on `/api/health` (not ready, the error), log it, and end the engine
     with a non-zero exit shortly after, so the app's crash-loop guard and failure screen see it instead of a healthy engine
     that answers nothing."""
-    app_.state.app_database_error = f"{type(exc).__name__}: {str(exc).splitlines()[0] if str(exc) else ''}"[:300]
-    logger.error("the app database could not be opened; the engine will exit: %s", app_.state.app_database_error, exc_info=exc)
+    # Health is unauthenticated and a DuckDB message names the database's path: health gets the class name only, the log
+    # keeps the message and the traceback.
+    app_.state.app_database_error = type(exc).__name__
+    logger.error("the app database could not be opened; the engine will exit: %s", exc, exc_info=exc)
     timer = threading.Timer(APP_DB_FAILURE_EXIT_DELAY, _exit_engine, args=(1,))
     timer.daemon = True
     timer.start()

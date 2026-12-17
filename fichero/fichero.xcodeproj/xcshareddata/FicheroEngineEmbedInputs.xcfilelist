@@ -247,6 +247,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/core/loop_lag.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/naturalsort.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/no_model_in_get.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/off_loop.py
+$(SRCROOT)/../fichero-server/src/fichero_server/core/pdfium_lock.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/perf.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/single_flight.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/timeutil.py
