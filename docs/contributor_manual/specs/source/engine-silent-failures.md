@@ -96,14 +96,14 @@ row in Activity; a log line alone never counts.
 - `engine.silent.originals-unreachable-shows-thumbnail` — **[GAP]** (#5818, #4217 nearest open issues; #6306) see its own section below.
 - `engine.silent.export-leaves-images-out` — **[PARTIAL]** (#5818 open, "Pages whose original is missing fail in words") a Word export whose page images the engine may not open still finishes, naming the reason only in the log (`export_service.py:1362` WARNING, `:2022` ERROR; `_why_image_unavailable` `:2027-2041` already tells "moved or deleted", "may not read it: grant access", "may not open files in that folder"). Surfaced when: the export's result carries "N page images left out: grant access to the folder" and its row in Activity says so. Test: `tests/unit/export/test_word_export_says_images_left_out.py` (unwritten; check #5818 first, it may land it). Fixture: rows 15-16.
 - `engine.silent.recipe-summary-no-status-loop` — **[OK]** (#4420, #6213 — proposed title: "Activity summary logs 'no status for recipe run waiting:run-a-recipe' 3,717 times: a waiting row with no run behind it") `api/routes/system/activity.py:421-427` catches every exception from `_recipe_state`, logs a WARNING and appends a block with no stage; the poll repeats it every few seconds, so the person sees a blank row and the log 3,717 lines. Test: `fichero-server/tests/unit/jobs/test_activity_summary_one_source.py`. Fixture: none (the test builds its queue row in process). *Built 2026-11-20:* (#6745) a `waiting:` or `paused:` queue row, which stands for many runs and is no run, builds its block from its own state and reason and logs nothing; test `tests/unit/jobs/test_activity_summary_one_source.py::test_a_waiting_recipe_queue_row_has_a_status_and_logs_no_warning_6745`.
-- `engine.silent.pages-left-out-of-a-names-run` — **[PARTIAL]** (#4420, no issue yet) 997 pages "left out: no text" in one names run, one WARNING each (`extract_entities_only.py:271`). Built: each page is appended to the run's `left_out` list with its reason (`:269-270`), so the count exists. Unbuilt: the run's Activity row says "997 pages left out: no text", and the per-page WARNING is the collapsed kind. Test: `tests/unit/workflows/test_entities_only_left_out_is_counted.py` (unwritten).
+- `engine.silent.pages-left-out-of-a-names-run` — **[PARTIAL]** (#4420, no issue yet) 997 pages "left out: no text" in one names run, one WARNING each (`extract_entities_only.py:271`). Built: each page is appended to the run's `left_out` list with its reason (`:269-270`), so the count exists. Unbuilt: the run's Activity row says "997 pages left out: no text", and the per-page WARNING is the collapsed kind. Test: `tests/unit/workflows/test_entities_only_left_out_is_counted.py` (unwritten). Built (re-read 2026-11-30): the finished run's row says the count and the reason (`workflows/run_account.py`, `left_out_words` and `done_row_words`: "Partial: 3 pages left out: no text"). Tests: `tests/unit/workflows/test_entities_only_left_out_is_counted.py::test_a_finished_names_run_says_the_count_on_its_row`, `::test_the_pages_a_step_left_out_are_counted_with_their_reason`. Not built: the per-page WARNING is still written once per page (a plain `logger.warning` in `workflows/tools/extract_entities_only.py`, not `log_collapsed`).
 - `engine.silent.a-failure-is-written-four-times` — **[GAP]** (#4420, #6310 — proposed: "One failed page writes four log lines (ERROR, system_warning WARN, 2 INFO saves): collapse to one") the vision failure path amplifies logs ×4 (3,300 lines for 4 pages). The handler counts every WARNING-or-worse template, so today the ERROR line and the `[system_warning]` WARNING (`workflows/activity_types.py:47`) would be **two** degraded entries for one failure. The fix is one of: the activity-save WARNING carries `extra={"ledgered": True}`, or the vision `except` calls `failure_ledger.note("reading", ...)` once and both lines are marked. Test: `tests/unit/workflows/test_vision_failure_logs_once.py` (unwritten).
 - `engine.silent.thumbnail-404-without-reason` — **[OK]** (#4420, #6308) `/api/thumbnail` (`api/routes/system/storage.py`) and `/api/display` answer 404 with `{detail, reason}` and words, `reason` one of the unreadable-original codes (`engine.silent.originals-reason-is-one-of-three`), `not_generated_yet` (thumbnail only: the inline-generation permits are taken and the request is shed), or `no_picture` (the original is readable but no picture could be made). `/api/display` has no shed path, so it never answers `not_generated_yet`; `/api/source` keeps its bare 404 when the original is readable. 773 tiles in one Mac session. Test: `tests/unit/api/test_thumbnail_404_names_reason.py`. Fixture: none (the test writes its own library and originals).
 - `engine.silent.library-volume-dropped` — **[PARTIAL]** (#4420, #6311) a DuckDB error from a disk that is not answering is raised as `LibraryVolumeNotReachable` (`db/volume_dropped.py`) and answered by one handler (`api/main.py`) as a typed 503 `{detail, reason: library_volume_not_reachable, library}`: "the engine can't reach the library's disk" (the same error can be a failing internal disk, so it never says "disconnected" as fact), the library by display name only. The evidence is the disk, not the message: a real unplug first says "Cannot open file ...wal" on a commit, never "Input/output error", and later "database invalidated", so any DuckDB error while the library file cannot be stat-ed, or an "Input/output error", maps (`classify`). Mapped at `_execute`, `_execute_fetch_with_columns`, `_read_fetch_with_columns`, `get_committed`, schema `_execute_locked`, `commit`, `checkpoint`, BEGIN/COMMIT/ROLLBACK, and the manager's two CHECKPOINTs (`db/manager.py`). The log line is written once per library per outage, `failure_ledger` area `library-volume` has one entry per library (a counter), and the outage ends only when the file answers a stat AND a statement succeeds (a read served from DuckDB's cache does not end it). A read DuckDB answers from cache during the outage is real data and stays 200. Not mapped (direct `self.conn.execute` sites no request reaches first): the open-time folds and migrations, `COPY ... TO PARQUET` exports, the bulk insert at `~2578`, `~5288`. Unbuilt: health `degraded` at the first failure (it waits for the ledger's rate threshold) and the app saying it in words with Reconnect (Swift, a separate item). The real-unplug claim is built and tested; the item stays PARTIAL for the unbuilt parts above. Tests: `tests/unit/db/test_real_unplug_is_said_6311.py` (a real force-detached disk image, macOS, not under CI) and `tests/unit/db/test_volume_dropped_is_said.py` (one 503, one log line, one ledger entry, recovery; an invalidated database on a disk that answers is reopened, not refused). Fixture: row 27's line, still to add to `tests/fixtures/engine_logs/`. Built 2026-12-01: health is `degraded` at the first failed request (the first of the two unbuilt parts named above): the outage notes the ledger `at_once`, so `GET /api/health` lists one `library-volume` entry for the library after one 503, counted per request after that, and the entry leaves after the ledger's quiet window (`tests/unit/db/test_volume_dropped_is_said.py::test_health_is_degraded_at_the_first_failed_request`). Not built: the app saying it in words with Reconnect (no Swift code reads health's `degraded` or the 503's `reason` yet).
 - `engine.silent.warm-up-failure-reaches-health` — **[OK]** (#4420) a failed start-up warm-up (Keychain keys, Vision locales) is in `/api/health` `dependencies` as `failed: <Class>` (`startup_warnings.py:43-52`). The app shows it nowhere (`AppState+HealthCheck.swift:87-92` reads `dependencies` for versions and `previous_stall` only): that is `engine.silent.app-says-degraded`'s work. Test: `tests/unit/api/test_warm_up_failures_reach_health_4420.py`. Fixture: none (an in-process fault).
 - `engine.silent.swallowed-handlers-cannot-grow` — **[OK]** (#4420, #5315) a new handler whose body is only logging calls, `pass` or `continue` fails the ratchet (`test_swallowed_exception_seam.py:62-75`, `_only_logs`). The sweep is syntactic: any other statement, a `failure_ledger.note(...)` included, takes the handler off the list. Test: `tests/unit/seams/test_swallowed_exception_seam.py`. Fixture: none.
 - `engine.silent.import-stall-is-loud` — **[OK]** (#5807) a stalled import says so. Test: `tests/unit/api/test_import_stall_is_loud.py`. Fixture: none. A stall said when nothing is stalled (after a restart, pages only held for Continue read "stalled at 0 of 1000", measured 2026-11-20) is `importer.resume.held-queue-is-not-stalled` in `importer/importer.md`.
-- `engine.silent.info-lines-hide-the-signal` — **[PARTIAL]** (#4420, no issue yet; the log-collapse worker's branch `feat/logs-stale-servers-support`: rotation in `core/engine_log.py`, repeated-line collapse in `core/log_throttle.py`, both unmerged) 5 of the top 10 templates are INFO. Not this spec's to fix; this spec counts WARNING and above and reads the collapse's summary record, never edits it.
+- `engine.silent.info-lines-hide-the-signal` — **[PARTIAL]** (#4420, no issue yet; the log-collapse worker's branch `feat/logs-stale-servers-support`: rotation in `core/engine_log.py`, repeated-line collapse in `core/log_throttle.py`, both unmerged) 5 of the top 10 templates are INFO. Not this spec's to fix; this spec counts WARNING and above and reads the collapse's summary record, never edits it. Built (re-read 2026-11-30): `core/engine_log.py` and `core/log_throttle.py` are in the tree, and `log_collapsed` has one caller, the embedding warning in `Database.embed` (`db/__init__.py`). Tests: `tests/unit/core/test_log_throttle.py`, `tests/unit/core/test_engine_log.py`. Not built: the INFO templates of rows 5 and 7 are written once per event as before (`workflows/checkpointer.py`, `workflows/activity.py`).
 
 ## The originals class (added 2026-10-30, from the Air)
 
@@ -208,7 +208,7 @@ Design constraints (the owner's, and the other worker's):
 ### A. The failure ledger (`fichero_server/core/failure_ledger.py`)
 
 - `engine.silent.ledger-counts-by-signature` — **[PARTIAL]** (#4420, #6312 — proposed: "Install the failure-ledger handler; count paths as one template") every WARNING-or-worse record that reaches the root logger is counted by signature (`logger name | template`, `failure_ledger.py`), and the count stays exact when the line is collapsed (the summary record adds its `held` count, `:118-119`). Built: `LedgerHandler` (`:107-125`) and `note()` for explicit sites (`:63-68`); a record from a site that already called `note` carries `extra={"ledgered": True}` and is skipped (`:115`). Three gaps: (a) the handler is **installed nowhere** (`:9-10`); it goes on the root logger (`logging.getLogger().addHandler`) in the engine's `lifespan` (`api/main.py`), once, idempotent, so the embedded app, the dev uvicorn engine and the tests all have it (open question 1, decided); (b) an f-string record keeps its paths (`:31` normalises digits and hex only), so one message with a path per document is one signature per document, fills the 500-signature cap (`:26`, `:75-76`) and every later new failure is dropped silently: normalise paths as `scan_engine_log.py:22-24` does; (c) after the collapse branch merges, the embedding line goes through `log_collapsed`, which drops the `extra`, so the handler **and** `note` would each count it (two entries for one failure): `log_collapsed` gains an `extra=` passthrough, or `note(..., template=...)` registers the template the handler must skip. Test: `tests/unit/core/test_failure_ledger.py::test_counts_by_template_not_text`, `::test_a_collapsed_summary_adds_its_count`, `::test_info_is_not_counted`, `::test_a_line_that_noted_is_counted_once_by_the_handler` (built); `::test_a_collapsed_ledgered_line_is_counted_once` (#6314: written, skips until the collapse worker merges, and fails there if `log_collapsed` still drops `extra`); `::test_handler_is_installed_on_the_root_logger`, `::test_paths_are_one_template` (unwritten). Fixture: none (records are made in-process; the file shape is the scan script's test).
-- `engine.silent.ledger-counts-a-swallowed-exception` — **[GAP]** (#4420) a broad handler whose caller genuinely cannot act on the failure calls `failure_ledger.note("<area>", "<site>", kind=type(exc).__name__)` beside its log line; the seam sweep (`test_swallowed_exception_seam.py:62-75`) then no longer lists it, and its baseline entry must be deleted in the same commit (the sweep fails a stale entry). The sweep is syntactic, so `note` must not launder a handler whose caller *could* use a return value: #4420's rule ("a skip is distinguishable from a failure in the return value") still applies first; `note` is for the handler that stays broad. Migrating the 200-odd baselined handlers is not in this spec's first slice: the embedding, reading (OCR/HTR, vision, Kraken), search and storage paths go first. Test: the seam test itself, plus one `note` test per migrated area (`tests/unit/<area>/test_<area>_failures_reach_the_ledger.py`, unwritten).
+- `engine.silent.ledger-counts-a-swallowed-exception` — **[PARTIAL]** (#4420) a broad handler whose caller genuinely cannot act on the failure calls `failure_ledger.note("<area>", "<site>", kind=type(exc).__name__)` beside its log line; the seam sweep (`test_swallowed_exception_seam.py:62-75`) then no longer lists it, and its baseline entry must be deleted in the same commit (the sweep fails a stale entry). The sweep is syntactic, so `note` must not launder a handler whose caller *could* use a return value: #4420's rule ("a skip is distinguishable from a failure in the return value") still applies first; `note` is for the handler that stays broad. Migrating the 200-odd baselined handlers is not in this spec's first slice: the embedding, reading (OCR/HTR, vision, Kraken), search and storage paths go first. Test: the seam test itself, plus one `note` test per migrated area (`tests/unit/<area>/test_<area>_failures_reach_the_ledger.py`, unwritten). Built (re-read 2026-11-30): three sites call `failure_ledger.note` beside their log line: the embedding `except` in `Database.embed` (`db/__init__.py`, area `search`), the re-embed route (`api/routes/document/documents.py`, area `search`) and the dropped-disk mapper (`db/volume_dropped.py`, area `library-volume`). Tests: `tests/unit/core/test_failure_ledger.py::test_embedding_failure_degrades_health`, `tests/unit/db/test_volume_dropped_is_said.py::test_n_requests_make_one_503_one_log_line_one_ledger_entry_then_recover`. Not built: the reading (OCR/HTR, vision, Kraken) and storage handlers call no `note`, and no per-area test exists.
 - `engine.silent.ledger-thresholds-degrade` — **[PARTIAL]** (#4420, #6312 — proposed: "The ledger's rate window counts records, not collapsed repeats") a signature is **degraded** when it crosses either threshold and stays listed until it has been quiet: **rate** = 20 hits within 60 s (`RATE_COUNT`, `RATE_WINDOW_S`, `failure_ledger.py`), **total** = 200 since the process started (`TOTAL`, `:24,81`), **quiet** = not listed once 300 s pass with no new hit (`QUIET_S`, `:25,96`). `tripped` never resets (`:82`): after a quiet spell one new hit re-lists the entry for another 5 minutes, which is wanted (the 201st failure is still the same problem). Gap: the rate window appends **one** timestamp per record (`:80`) whatever `count` it carries, so under the collapse (5 records + 1 summary a minute) the rate threshold can never trip and only the total does: a 30-a-minute loop is listed after ~7 minutes instead of 40 s. The summary's `held` must count toward the window. Per-area overrides (a model that cannot load is degraded at 5 hits, not 20) are a later table in the module. Test: `tests/unit/core/test_failure_ledger.py::test_rate_threshold_degrades`, `::test_total_threshold_degrades`, `::test_quiet_period_clears`, `::test_slow_repeats_below_the_rate_do_not_degrade_until_the_total` (built); `::test_a_collapsed_summary_counts_toward_the_rate` (unwritten).
 - `engine.silent.ledger-reason-is-plain-language` — **[OK]** each degraded entry says, in one sentence a person reads without the log, **what stopped** (the site's sentence), **why** (the exception class, not the message) and **how many**: `"<sentence> (<Class>). <count> failures since <HH:MM>."` (`failure_ledger.py`; e.g. "Search is not indexing new pages: the search model cannot be loaded (EmbedderUnavailable). 87527 failures since 09:19."). A record seen only by the handler gets `"<area> keeps reporting the same problem: <count> times since <HH:MM>."`. Test: `tests/unit/core/test_failure_ledger.py::test_reason_is_plain_and_carries_no_path_or_id`. Fixture: none (in-process).
 - `engine.silent.ledger-handler-entry-names-its-area` — **[GAP]** (#4420, #6312) for a handler-seen record the `area` is the logger name's last component (`failure_ledger.py`: `db`, `main`, `jobs`, `change_stream`), which is not a word a person knows. A small table maps logger prefixes to areas (`fichero_server.db` → "Library", `fichero_server.execution` → "Jobs", `fichero_server.api.change_stream` → "Live updates", `fichero_server.workflows` → "Reading"; unknown → "The engine"), and the reason reads "Live updates keep reporting the same problem: 22,703 times since 10:37." Test: `tests/unit/core/test_failure_ledger.py::test_handler_entry_names_a_known_area` (unwritten).
@@ -234,13 +234,117 @@ Design constraints (the owner's, and the other worker's):
 - `engine.silent.every-bullet-names-its-proof` — **[OK]** each `engine.silent.<slug>` bullet names the test that proves its failure is surfaced (`Test:` plus a `tests/` path ending in `.py`, `::name` for the case; a second test on the bullet counts) and a fixture log (`Fixture:` plus a path), or says `Fixture: none (…)` when the fault is in-process. The guard, Test: `tests/unit/seams/test_engine_silent_spec_names_tests.py`, reads this file and **fails** an `[OK]` bullet that names no test, names a test file or `::name` that does not exist, or names neither a fixture nor `Fixture: none`, and any bullet that names a fixture path that does not exist (`_problems`). A bullet not yet [OK] may name a test that is not written: it is the work item, and the guard never fails on it. The `::name` check is a `def name` text search in the file, not a run. Fixture: none (the guard reads this file).
 - `engine.silent.real-log-becomes-fixture` — **[OK]** the way a silent failure enters the suite: take the offending line from a real log, strip ids and paths, add it to `tests/fixtures/engine_logs/<slug>.log`, write the test that reads it, tag the bullet. Rows 1-3 are the first (`embedding_380k.log`: 200 real-shaped lines, both causes; `embedding_collapsed.log`: the same under the collapse). Rows 6, 12, 15-16 and 27 are the next four fixtures, one per unwritten test above. Test: `tests/unit/scripts/test_scan_engine_log.py::test_the_embedding_flood_fails_and_is_named`. Fixture: `tests/fixtures/engine_logs/embedding_380k.log`.
 
-## Plan (build order)
+## Build order
 
-1. `scripts/scan_engine_log.py` + tests + fixture logs. **Built.**
-2. `core/failure_ledger.py` + unit tests (counting, thresholds, quiet period, the health field). **Built.**
-3. One call site: the embedding warning in `db/__init__.py` (`Database.embed`'s `except`), failing test first; the line keeps its `logger.warning` and gains `extra={"ledgered": True}`. **Built.**
-4. The guard test `test_engine_silent_spec_names_tests.py`. **Built.**
-5. Next, in order: install the handler in `lifespan` (root logger, idempotent) and normalise paths in the handler; the collapsed summary counts toward the rate; the `extra` passthrough in `log_collapsed` (with the collapse worker, at merge); the logger→area table; `ok()` and the latch rule once the owner rules on question 3; then the other call sites (change hub, activity summary, export, vision, DuckDB I/O), the Swift rows, the acceptance report, the smoke hook, the allow file.
+Built before this order was written (the `[OK]` bullets): the scan script with its tests and fixture logs, the ledger
+module with its unit tests and the health field, the embedding call site, the guard test, and the `extra` passthrough
+in `log_collapsed`. The steps below cover every bullet of this file that is not `[OK]`, the classes and the originals
+class included.
+
+### Stage 1 — The ledger counts what reaches the log
+
+#### Step 1.1 — The ledger handler is installed on the root logger, and a line with a path is one template (#6312)
+- Behaviours: `engine.silent.ledger-counts-by-signature`
+- Tests: fichero-server/tests/unit/core/test_failure_ledger.py (extended)
+- Size: S
+
+#### Step 1.2 — A collapsed summary counts toward the rate, and a handler entry names an area a person knows (#6312)
+- Behaviours: `engine.silent.ledger-thresholds-degrade`, `engine.silent.ledger-handler-entry-names-its-area`
+- Tests: fichero-server/tests/unit/core/test_failure_ledger.py (extended)
+- Depends on: 1.1
+- Size: S
+
+#### Step 1.3 — A site that succeeds clears its entry at once; an entry with a sentence outlives the quiet period (#6312)
+- Behaviours: `engine.silent.ledger-success-clears`
+- Tests: fichero-server/tests/unit/core/test_failure_ledger.py (extended)
+- Depends on: 1.1
+- Size: S
+
+### Stage 2 — Each failing path says it once, where a person looks
+
+#### Step 2.1 — A failed page writes one log line and one ledger entry, not four lines (#6310)
+- Behaviours: `engine.silent.a-failure-is-written-four-times`
+- Tests: fichero-server/tests/unit/workflows/ (to write: the vision failure logs once)
+- Depends on: 1.1
+- Size: S
+
+#### Step 2.2 — The reading and storage handlers that stay broad note the ledger and leave the swallowed-exception baseline (#4420)
+- Behaviours: `engine.silent.ledger-counts-a-swallowed-exception`
+- Tests: fichero-server/tests/unit/seams/test_swallowed_exception_seam.py (extended), one test per migrated area under fichero-server/tests/unit/ (to write)
+- Depends on: 1.1
+- Size: M
+
+#### Step 2.3 — Live-update key drift and a library disk that stops answering are degraded entries at the first failure
+- Behaviours: `engine.silent.change-hub-key-drift`, `engine.silent.library-volume-dropped`
+- Tests: fichero-server/tests/unit/api/test_change_hub_key_drift_is_degraded.py (extended), fichero-server/tests/unit/db/test_volume_dropped_is_said.py (extended)
+- Depends on: 1.1
+- Size: M
+
+#### Step 2.4 — The names run's per-page warning and the loud INFO templates are collapsed lines (#4420)
+- Behaviours: `engine.silent.pages-left-out-of-a-names-run`, `engine.silent.info-lines-hide-the-signal`
+- Tests: fichero-server/tests/unit/workflows/test_entities_only_left_out_is_counted.py (extended), fichero-server/tests/unit/core/test_log_throttle.py (extended)
+- Size: S
+
+#### Step 2.5 — Health says how many pages wait for the search model (#4395)
+- Behaviours: `engine.silent.embedding-fails-every-write`
+- Tests: fichero-server/tests/unit/core/test_failure_ledger.py (extended), fichero-server/tests/unit/db/test_embedding_outcomes_are_reported.py (extended)
+- Size: S
+
+#### Step 2.6 — A Word export's result and its Activity row say how many page images were left out, and why (#5818)
+- Behaviours: `engine.silent.export-leaves-images-out`
+- Tests: fichero-server/tests/unit/core/test_export_unreadable_image_5966.py (extended)
+- Size: S
+
+### Stage 3 — Originals that cannot be read
+
+#### Step 3.1 — The engine tells "access not granted" from "moved or deleted" for a path on a mounted volume (#6308)
+- Behaviours: `engine.silent.originals-reason-is-one-of-three`
+- Tests: fichero-server/tests/unit/api/test_display_404_names_why_unreachable_original.py (extended)
+- Size: S
+
+#### Step 3.2 — The folders that hold a project's originals are granted again after any restart; a bookmark that no longer resolves is named and kept (#6307)
+- Behaviours: `engine.silent.originals-access-restored-after-update`
+- Tests: fichero/Tests/Unit/general/Models/LaunchLoadOrderTests.swift (extended), fichero/Tests/Unit/general/Services/ (to write: the originals grant sweep)
+- Size: M
+
+#### Step 3.3 — The window says "Originals not reachable" with the reason, and a stand-in thumbnail is marked as the small copy (#6306)
+- Behaviours: `engine.silent.originals-unreachable-shows-thumbnail`, `engine.silent.originals-unreachable-says-so`
+- Tests: fichero/Tests/Unit/general/Views/ (to write)
+- Depends on: 3.1
+- Size: M
+
+#### Step 3.4 — Reconnect opens the picker at the saved path, grants the running engine and reloads, in one press (#6306)
+- Behaviours: `engine.silent.originals-one-press-reconnect`
+- Tests: fichero/Tests/Unit/general/Services/ (to write)
+- Depends on: 3.2, 3.3
+- Size: M
+
+### Stage 4 — The app shows what the engine keeps failing at
+
+#### Step 4.1 — Each degraded entry is a Connection status row and an Activity "Needs attention" row, and the engine pill turns amber (#4420)
+- Behaviours: `engine.silent.app-says-degraded`
+- Tests: fichero/Tests/Unit/general/App/ (to write: the degraded health rows and the pill)
+- Depends on: 1.2
+- Size: M
+
+#### Step 4.2 — Send Logs includes the current degraded list as a file beside the log (#4420)
+- Behaviours: `engine.silent.degraded-is-in-the-bug-report`
+- Tests: fichero/Tests/Unit/general/App/SendLogsToMaintainerTests.swift (extended)
+- Depends on: 4.1
+- Size: S
+
+### Stage 5 — The guard on real runs
+
+#### Step 5.1 — Allowed repeats live in one file, each with a reason; an entry without one is refused (#6313)
+- Behaviours: `engine.silent.allowlist-is-reasoned`
+- Tests: fichero-server/tests/unit/scripts/test_scan_engine_log.py (extended)
+- Size: S
+
+#### Step 5.2 — The acceptance run reports its engine log's repeats, and the launch smoke fails on a retry loop (#6313)
+- Behaviours: `engine.silent.scan-runs-in-the-acceptance-run`, `engine.silent.scan-runs-in-the-launch-smoke`
+- Tests: fichero-server/tests/unit/scripts/test_scan_engine_log.py (extended), a self-test case in scripts/smoke-launch-crash.sh (to write)
+- Depends on: 5.1
+- Size: M
 
 ## Open questions
 
