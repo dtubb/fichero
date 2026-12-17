@@ -1,0 +1,1 @@
+file "kg-rendering Step 4.1: open the whole-library graph page from the app (#7819)" Step 4.1 : Step 4.1 of docs/contributor_manual/specs/kg/kg-rendering.md (PROPOSED). /view/kg/global is defined by DocumentKGWebPane+Route.swift and nothing opens it (kg.render.library-graph-page-has-a-door). Cites #7819.
