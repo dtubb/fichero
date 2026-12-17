@@ -24,14 +24,15 @@ private final class TeachEngine: URLProtocol {
         let body = (try? JSONSerialization.jsonObject(with: request.bodyOrStream())) as? [String: Any] ?? [:]
         Self.seen.append(Seen(path: path, body: body))
         var json = "{}"
+        let scores = Self.scored
+            ? #"{"pages":2,"cer":{"diplomatic":0.05,"layout-insensitive":null}}"# : "null"
         switch path {
         case "/api/training/models":
             json = #"{"models":[{"id":"\#(Self.modelId)","name":"Notebook reader","kind":"kraken-reader","#
                 + #""base":"kraken-mccatmus","teacher":"google/gemini-3-flash-preview","#
                 + #""training_set":{"pages":8,"lines":210},"may_publish":false},"#
                 + #"{"id":"kraken-trained-new","name":"New reader","kind":"kraken-reader","base":"kraken-mccatmus","#
-                + #""may_publish":false,"scores":\#(Self.scored
-                    ? #"{"pages":2,"cer":{"diplomatic":0.05,"layout-insensitive":null}}"# : "null")}]}"#
+                + #""may_publish":false,"scores":\#(scores)}]}"#
         case "/api/training/model":
             json = #"{"id":"\#(Self.modelId)","name":"Notebook reader","kind":"kraken-reader","base":"kraken-mccatmus","#
                 + #""teacher":"google/gemini-3-flash-preview","may_publish":false,"evaluation_history":[],"#
