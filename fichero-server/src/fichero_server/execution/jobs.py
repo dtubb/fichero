@@ -106,8 +106,7 @@ _KIND_MODULES = (
     "fichero_server.api.routes.research.crud",
     "fichero_server.recipes.samples",
     "fichero_server.importers.iiif_source",
-    # A model download and a Find the Documents run left waiting by a restart need their runner
-    # registered when the queue first looks, not when something else happens to (2026-10-11).
+    # A model download and a Find the Documents run left waiting by a restart need their runner registered at first look.
     "fichero_server.llm.local_models",
     "fichero_server.finddocs.job",
     # The run history's housekeeping (#5711): a run log from before moved into lines, a chunk at a time.
@@ -3253,11 +3252,6 @@ def children_of(db: "Database", parent_id: str, kind: str, states: tuple[str, ..
     return db.execute_fetchall(
         f"SELECT id, state, detail FROM jobs WHERE parent_id = ? AND kind = ? AND state IN ({marks}) "
         "ORDER BY created_at DESC, rowid DESC", [parent_id, kind, *states])
-
-
-def job_state(db: "Database", job_id: str) -> str:
-    """The state a job row is in now."""
-    return _job_row(db, job_id)[1]
 
 
 def _job_row(db: "Database", job_id: str) -> tuple[str, str]:

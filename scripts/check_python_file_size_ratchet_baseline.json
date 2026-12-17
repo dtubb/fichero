@@ -54,7 +54,7 @@
     "fichero-server/src/fichero_server/workflows/tools/vision_base.py": 6434
   },
   "init-logic": {
-    "fichero-server/src/fichero_server/db/__init__.py": 9327,
+    "fichero-server/src/fichero_server/db/__init__.py": 9304,
     "fichero-server/src/fichero_server/formats/__init__.py": 284,
     "fichero-server/src/fichero_server/llm/__init__.py": 5155,
     "fichero-server/src/fichero_server/models/__init__.py": 3182,

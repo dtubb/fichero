@@ -434,7 +434,7 @@ def _run_plan_job(db: Database, plan_id: str) -> None:
     if plan is None or "research_plan" in plan.metadata:
         return
     job_id = plan.metadata.get("job_id")
-    if job_id and jobs.job_state(db, job_id) in ("cancelled", "stopped"):
+    if job_id and jobs.row_state(db, job_id) in ("cancelled", "stopped"):
         return
     project = db.get(ResearchProject, plan.project_id)
     payload = asyncio.run(
