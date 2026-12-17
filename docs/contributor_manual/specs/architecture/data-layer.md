@@ -511,8 +511,14 @@ measurement was made the row says so.
 Tesseract and libvips are not used.
 
 - `native.concurrency.pdfium-one-call-at-a-time` [BROKEN] — every PDFium call holds one process-wide lock inside
-  `media/pdf_render.py`: the constructor, `count`, `info`, `text`, `size`, `render` through to the RGB image, and
-  `close`. No other module imports pypdfium2. Step 1.7, #8042.
+  `media/pdf_render.py`: the constructor and every method of `PdfPages`, `render` through to the RGB image, and
+  `close`. The lock is an `RLock`, because `__exit__` calls `close`. No other module imports pypdfium2.
+  Step 1.7, #8042.
+- `native.concurrency.kreuzberg-pdfium-one-extraction-at-a-time` [GAP] — one Kreuzberg PDF extraction at a time per
+  child process. Kreuzberg loads its own `libpdfium.dylib` (`loaders/kreuzberg_cache.py:109` and the placement
+  step), outside the lock above; two extractions at once in one child would be the same race in that copy. Not
+  verified: no crash was reproduced, and whether the two copies are one loaded image was not checked.
+  Step 2.9; issue owed: none is filed (#8047, this spec's own issue, is closed).
 - `native.concurrency.pdf-sites-go-through-pdfpages` [GAP] — a PDF site, and each site that leaves PyMuPDF, goes
   through `PdfPages` as the context expression of a `with`, never a new `import pypdfium2`: a `PdfPages` left to the
   garbage collector closes its document on whatever thread drops it, outside the lock. Step 2.10, #8066.
@@ -553,7 +559,8 @@ a. **Import allow-list.** A table maps each native module to the files that may 
    `mlx_whisper`, `ultralytics`, `kraken`, `spacy`, `pykeen`, `transformers`: their runtime modules. A native module
    with no row fails the test, which keeps the table above current.
 b. **Locked wrapper.** In `media/pdf_render.py`, every `FunctionDef` of `PdfPages` (properties included) has a
-   body whose first statement is `with _PDFIUM_LOCK:`. Every `PdfPages(` call elsewhere is the context expression
+   body whose first statement after the docstring is `with _PDFIUM_LOCK:`; `_PDFIUM_LOCK` is an `RLock`
+   (`__exit__` calls `close`). Every `PdfPages(` call elsewhere is the context expression
    of a `with`.
 c. **Loader calls.** Fail on: `torch.load` without `weights_only=True`; any `from_pretrained` or
    `transformers.pipeline` without `revision=`; `YOLO(` outside a function that also calls `_verify_pinned`;
@@ -565,8 +572,9 @@ e. **Environment.** `os.environ[...] =`, `.update` and `.pop` only in the startu
 
 A static test cannot prove a lock is held at run time, so two runtime tests go with it:
 
-- The `PdfPages` stress test of #8042: a fresh subprocess per try, 4 threads behind a barrier, any PDF. It is shown
-  red with the lock removed first; in the review that took one try.
+- The `PdfPages` stress test of #8042: a fresh subprocess per try, 4 threads behind a barrier, a PDF whose page has
+  text in a font (a PDF with no font crashed 1 time in 10 unlocked, measured, which is too rare to show red). It
+  is shown red with the lock removed first; in the review that took one try.
 - A folder whose `config.json` names `model_file` is refused by the store, and the marker file its code would
   write is never written.
 
@@ -708,7 +716,7 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 - Tests: test_spacy_has_one_lock.py (in `fichero-server/tests/unit/knowledge/`)
 - Size: M
 #### Step 2.9 — the running engine does not fork itself (#8064)
-- Behaviours: `native.concurrency.no-fork-of-the-running-engine`
+- Behaviours: `native.concurrency.no-fork-of-the-running-engine`, `native.concurrency.kreuzberg-pdfium-one-extraction-at-a-time`
 - Tests: test_kreuzberg_worker_is_forked_by_the_seed.py (in `fichero-server/tests/unit/loaders/`)
 - Size: M
 #### Step 2.10 — PDF sites go through `PdfPages`, and renders do not starve the pool (#8066)
@@ -823,7 +831,8 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
   environment or Kraken line-finder findings. The spaCy race and MLX from several threads ran clean 3 times each,
   which does not show either is safe. PyMuPDF's documented position on threads is from memory; its GIL measurement
   is real. The YOLO training base was not run end to end. Whether the sandboxed app can reach the Kreuzberg fork,
-  and whether Kreuzberg's linked PDFium and pypdfium2's are one loaded image, were not checked. The review's venv
+  and whether Kreuzberg's linked PDFium and pypdfium2's are one loaded image, were not checked
+  (`native.concurrency.kreuzberg-pdfium-one-extraction-at-a-time` is the line for it). The review's venv
   had a different ultralytics patch version from the pin.
 - This file: the tags follow the reviews at `f4232a82ab`. The [OK] lines cite tests that exist; this file's writer
   did not run them; the spec's reviewer ran them (99 passed). `data.cross-store.search-never-shows-a-ghost` and
