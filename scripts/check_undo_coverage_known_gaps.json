@@ -548,5 +548,6 @@
   "DELETE /api/hpc/clusters/{cluster_id}/models/{card_id}": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)",
   "POST /api/hpc/clusters/{cluster_id}/models": "a cluster's model list is a choice changed in place on its page, not project data: a model taken off is put back with the same + (models.cluster.add-a-model, #6588)",
   "POST /api/hpc/clusters/{cluster_id}/key/replace": "a security action, not undoable by design: a key replace is audited, and the old pair is kept until a login with the new one succeeds (#5238)",
-  "POST /api/hpc/clusters/{cluster_id}/key/replace/confirm": "a security action, not undoable by design: a key replace is audited, and the old pair is kept until a login with the new one succeeds (#5238)"
+  "POST /api/hpc/clusters/{cluster_id}/key/replace/confirm": "a security action, not undoable by design: a key replace is audited, and the old pair is kept until a login with the new one succeeds (#5238)",
+  "POST /api/workflow-execution/run-tool": "starts a run of one tool, like POST /api/workflow-execution/execute; the way back is Cancel on its Activity row, and what it wrote is undone from its audit rows (#6052)"
 }
