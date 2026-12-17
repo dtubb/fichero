@@ -45,6 +45,8 @@ from fichero_server.knowledge.paragraph import (
     _sentence_end,
 )
 from fichero_server.models.knowledge import (
+    AttributionRole,
+    EntityType,
     ClaimCurationState,
     ClaimRelationType,
     EpistemicStatus,
@@ -321,9 +323,11 @@ def _check_doubt_words(name: str, doubt: object) -> None:
     the two attributions of a dispute."""
     if not isinstance(doubt, dict):
         raise ValueError(f"{name}: doubt must be an object")
-    for key in ("hedge", "one_source", "sources", "according_one", "according_other"):
+    for key in ("hedge", "one_source", "sources", "according_one", "according_other", "according", "a_source"):
         if not isinstance(doubt.get(key), str) or not doubt[key]:
             raise ValueError(f"{name}: doubt.{key} must be a non-empty string")
+    if doubt["according"].count("{source}") != 1:
+        raise ValueError(f"{name}: doubt.according must hold {{source}} once")
     if "{count}" not in doubt["sources"]:
         raise ValueError(f"{name}: doubt.sources must hold {{count}}")
     numbers = doubt.get("numbers")
@@ -532,6 +536,86 @@ def _doubt_pieces(claims: list[KnowledgeClaim], language: str | None, ids: list[
         return []
     number = words["numbers"][count - 1] if count <= len(words["numbers"]) else str(count)
     return [(words["sources"].format(count=number), f"table:{language}:sources", ids)]
+
+
+_NAMING_ROLES = (AttributionRole.asserter, AttributionRole.reporter, AttributionRole.source_document)
+#: Kinds whose agency is the source's proposition, never Fichero's (`ontology.agency.recorded-as-stated-never-asserted`):
+#: every kind but a person and the unclassified `other`, whose kind is not known.
+_UNATTRIBUTED_KINDS = (EntityType.person, EntityType.other)
+
+
+def _voice(claim: KnowledgeClaim) -> tuple[str, str] | None:
+    """The short form the statement names its source or speaker by, and the field it is read from:
+    `claim_speaker`, else `speaker_name`, else the label (or name) of the first asserter, reporter or
+    source-document step of its attribution chain; None when it names none."""
+    for field in ("claim_speaker", "speaker_name"):
+        value = " ".join((getattr(claim, field) or "").split())
+        if value:
+            return value, field
+    for step in sorted(claim.attribution_chain, key=lambda s: s.order):
+        value = " ".join((step.label or step.name or "").split())
+        if step.role in _NAMING_ROLES and value:
+            return value, "attribution_chain"
+    return None
+
+
+def _reported(claim: KnowledgeClaim) -> bool:
+    """A source reports the statement (a reporter in its attribution chain): it is the source's, never asserted."""
+    return any(step.role == AttributionRole.reporter for step in claim.attribution_chain)
+
+
+def _according_pieces(language: str, claim_id: str, voice: tuple[str, str] | None, ids: list[str]) -> list[tuple[str, str, list[str]]]:
+    """The table's "according to {source}" as pieces: its words, then the voice (a claim field) or the
+    table's generic source."""
+    before, after = _TABLES[language]["doubt"]["according"].split("{source}")
+    text, origin = (voice[0], f"claim:{claim_id}:{voice[1]}") if voice else (
+        _TABLES[language]["doubt"]["a_source"], f"table:{language}:a_source")
+    pieces = [(before.strip(), f"table:{language}:according", ids), (text, origin, ids)]
+    if after.strip():
+        pieces.append((after.strip(), f"table:{language}:according", ids))
+    return [p for p in pieces if p[0]]
+
+
+def _attribution(db, claims: list[KnowledgeClaim], language: str | None, cache: dict) -> tuple[list[tuple[str, str, list[str]]], str] | None:
+    """The pieces that open an attributed sentence, or None. A sentence is attributed when a statement of
+    it names its source, is reported by one, or has an agent that is not a person (its subject entity's
+    kind is neither person nor unclassified). A language with no doubt words says nothing. A group
+    that holds one such statement is attributed whole, never asserted."""
+    if language not in _TABLES or not _doubt_words(language):
+        return None
+    voice = next((v for v in map(_voice, claims) if v), None)
+    owner = next((c for c in claims if _voice(c) == voice), claims[0])
+
+    def non_person(claim: KnowledgeClaim) -> bool:
+        key = claim.subject_entity_id
+        if key and key not in cache:
+            cache[key] = db.get(KnowledgeEntity, key)
+        entity = cache.get(key)
+        return entity is not None and entity.entity_type not in _UNATTRIBUTED_KINDS
+
+    if not (voice or any(_reported(c) or non_person(c) for c in claims)):
+        return None
+    ids = [c.id for c in claims]
+    return _according_pieces(language, owner.id, voice, ids) + [(",", "punctuation", ids)], owner.id
+
+
+def _attribute_sentence(
+    text: str, clauses: list[dict], segments: list[dict], pieces: list[tuple[str, str, list[str]]],
+    group_claims: list[KnowledgeClaim], capital: bool,
+) -> tuple[str, list[dict], list[dict]]:
+    """`text` opened with the attribution `pieces` (offsets within the sentence moved on). The sentence's own
+    first word keeps its case only when it is a name (the subject's or an entity's)."""
+    head, head_segments = _join_pieces(pieces)
+    names = {f"claim:{c.id}:{_role_field(c, 'subject')}" for c in group_claims}
+    if segments and not (segments[0]["origin"] in names or segments[0]["origin"].split(":")[0] in ("name", "entity")):
+        text = text[:1].lower() + text[1:]
+    head = head[:1].upper() + head[1:] if capital else head[:1].lower() + head[1:]
+    shift = len(head) + 1
+    return (
+        f"{head} {text}",
+        [{**c, "start": c["start"] + shift, "end": c["end"] + shift} for c in clauses],
+        [*head_segments, *({**g, "start": g["start"] + shift, "end": g["end"] + shift} for g in segments)],
+    )
 
 
 def _date_origin(claim: KnowledgeClaim) -> str:
@@ -999,16 +1083,20 @@ def _dispute_sentence(
     while shared < min(len(one), len(other)) and one[shared][0] == other[shared][0]:
         shared += 1
     ids = [first.id, second.id]
+    # a statement that names its source says it; else the table's "one source" / "another"
+    named_one, named_other = _voice(first), _voice(second)
     pieces = [
         *((t, o, ids) for t, o in one[:shared]),
         *((t, o, [first.id]) for t, o in one[shared:]),
-        (words["according_one"], f"table:{language}:according_one", [first.id]),
+        *(_according_pieces(language, first.id, named_one, [first.id]) if named_one else
+          [(words["according_one"], f"table:{language}:according_one", [first.id])]),
         (_TABLES[language]["and"], f"table:{language}:and", ids),
     ]
     second_at = len(pieces)
     pieces += [
         *((t, o, [second.id]) for t, o in other[shared:]),
-        (words["according_other"], f"table:{language}:according_other", [second.id]),
+        *(_according_pieces(language, second.id, named_other, [second.id]) if named_other else
+          [(words["according_other"], f"table:{language}:according_other", [second.id])]),
         (".", "punctuation", ids),
     ]
     text, segments = _join_pieces(pieces)
@@ -1267,6 +1355,7 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
     short = _short_name(db, entity) if entity else ""
     gender = _page_gender(entity)
     places: list[dict] = []
+    subjects: dict = {}  # subject entities read for `_attribution`
     # a dispute, or the two halves of one passage, is one sentence at the place of its earlier statement;
     # the other statements are grouped
     order = {c.id: i for i, c in enumerate(claims)}
@@ -1316,13 +1405,18 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
             after_page = bool(frame) or group_claims[0].subject_entity_id == entity_id
         if not text:
             continue
+        attributed = None
+        if kind != "dispute":  # a dispute names each source itself
+            attributed = _attribution(db, group_claims, language, subjects)
+            if attributed:
+                text, clauses, segments = _attribute_sentence(text, clauses, segments, attributed[0], group_claims, capital=True)
         places.extend(c["place"] for c in clauses if c["place"])
         dated = any(c["date"] for c in clauses)
         undated_words = ((_TABLES.get(language or "") or {}).get("dates") or {}).get("undated")
         if said_a_date and not said_undated and not dated and undated_words:
             # the first undated sentence after dated ones opens with the table's undated words
             shift = len(undated_words) + 1
-            if kind == "group" and words == ("", ""):  # the capital of a left-out subject follows the prefix
+            if attributed or (kind == "group" and words == ("", "")):  # a capital follows the prefix only as a name's
                 text = text[:1].lower() + text[1:]
             text = f"{undated_words} {text}"
             clauses = [{**c, "start": c["start"] + shift, "end": c["end"] + shift} for c in clauses]
