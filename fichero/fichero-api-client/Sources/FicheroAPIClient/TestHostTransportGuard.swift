@@ -47,11 +47,40 @@ enum TestHostTransportGuard {
     /// same reasoning in `EngineConfig.isRunningUnderTests`; the two live in
     /// different modules (app vs. API-client package), so neither can import
     /// the other's copy.
-    static let isTestHost: Bool = {
-        let environment = ProcessInfo.processInfo.environment
-        return environment["XCTestConfigurationFilePath"] != nil
-            || environment["XCTestBundlePath"] != nil
-    }()
+    static let isTestHost: Bool = detectsTestHost(
+        environment: ProcessInfo.processInfo.environment,
+        processName: ProcessInfo.processInfo.processName,
+        loadedBundlePaths: Bundle.allBundles.map(\.bundlePath)
+    )
+
+    /// The detection rule, over explicit inputs so every runner can be tested
+    /// without launching that runner (#8035).
+    ///
+    /// Three signals, any one of which arms the guard:
+    /// * the XCTest environment markers (Xcode's runner, the app test host);
+    /// * the runner's process name (`swift test` runs `swiftpm-testing-helper`,
+    ///   which sets no XCTest variable; `xctest` is the bare XCTest runner);
+    /// * a test bundle (`*.xctest`) loaded into the process.
+    static func detectsTestHost(
+        environment: [String: String],
+        processName: String,
+        loadedBundlePaths: [String]
+    ) -> Bool {
+        if environment["XCTestConfigurationFilePath"] != nil
+            || environment["XCTestBundlePath"] != nil {
+            return true
+        }
+        if testRunnerProcessNames.contains(processName) {
+            return true
+        }
+        return loadedBundlePaths.contains { $0.hasSuffix(".xctest") }
+    }
+
+    /// Executable names of the processes that host Swift tests.
+    private static let testRunnerProcessNames: Set<String> = [
+        "swiftpm-testing-helper",
+        "xctest"
+    ]
 }
 
 /// The typed failure a test-host engine dial produces (#4511).
