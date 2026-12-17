@@ -29,7 +29,7 @@ def _git(repo, *args) -> subprocess.CompletedProcess:
 
 def as_worker(j: jail.Jail, script: str) -> subprocess.CompletedProcess:
     """`script` as the jail user from the workroot (the same boundary `builder work` crosses); a test replaces it."""
-    return subprocess.run([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", f"cd {shlex.quote(j.workroot)} && PYTHONDONTWRITEBYTECODE=1 && export PYTHONDONTWRITEBYTECODE && {script}"],
+    return subprocess.run([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", f"cd {shlex.quote(j.workroot)} && export PYTHONDONTWRITEBYTECODE=1 && {script}"],
                           capture_output=True, text=True, cwd="/")  # the owner's cwd is unreadable to the worker: getcwd failed (2026-11-02)
 
 
@@ -43,7 +43,7 @@ def _ok(r: subprocess.CompletedProcess, what: str) -> str:
     return r.stdout.strip()
 
 
-def foreign_files(path, limit: int = 5) -> list[str]:
+def foreign_files(path) -> list[str]:
     """Files under `path` owned by another user: what makes `worktree remove` fail when the worker left a __pycache__ there (#8032)."""
     me, out = os.getuid(), []
     for root, dirs, files in os.walk(path):
@@ -54,7 +54,7 @@ def foreign_files(path, limit: int = 5) -> list[str]:
                     out.append(p)
             except OSError:
                 continue
-            if len(out) >= limit:
+            if len(out) >= 5:
                 return out
     return out
 
