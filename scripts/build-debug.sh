@@ -10,8 +10,9 @@ SWIFTUI_ROOT="$ROOT_DIR/fichero"
 PROJECT="$SWIFTUI_ROOT/fichero.xcodeproj"
 SCHEME="Fichero (Dev Local)"
 CONFIGURATION="Debug"
+source "$ROOT_DIR/scripts/tier_build_map.sh"
 DERIVED_DATA="$SWIFTUI_ROOT/build/xcode"
-APP_PATH="$DERIVED_DATA/Products/$CONFIGURATION/Fichero.app"
+APP_PATH="$FICHERO_PRODUCTS_DIR/$CONFIGURATION/Fichero.app"
 
 echo "[1/1] Xcode Debug build"
 xcodebuild \
@@ -20,6 +21,7 @@ xcodebuild \
   -configuration "$CONFIGURATION" \
   -derivedDataPath "$DERIVED_DATA" \
   -skipPackagePluginValidation \
+  SYMROOT="$FICHERO_PRODUCTS_DIR" \
   build
 
 if [ ! -d "$APP_PATH" ]; then

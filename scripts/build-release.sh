@@ -17,7 +17,7 @@ source "$ROOT_DIR/scripts/tier_build_map.sh"
 SCHEME="$MAC_SCHEME"
 CONFIGURATION="$MAC_CONFIG"
 DERIVED_DATA="$SWIFTUI_ROOT/build/xcode"
-APP_PATH="$DERIVED_DATA/Products/$CONFIGURATION/Fichero.app"
+APP_PATH="$FICHERO_PRODUCTS_DIR/$CONFIGURATION/Fichero.app"
 SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-https://tubb.ca/apps/fichero/appcast.xml}"
 
 SKIP_BACKEND=false
@@ -105,6 +105,7 @@ run_or_dry xcodebuild \
   -configuration "$CONFIGURATION" \
   -derivedDataPath "$DERIVED_DATA" \
   -skipPackagePluginValidation \
+  SYMROOT="$FICHERO_PRODUCTS_DIR" \
   SPARKLE_FEED_URL="$SPARKLE_FEED_URL" \
   ENABLE_DEBUG_DYLIB=NO \
   ENABLE_PREVIEWS=NO \
