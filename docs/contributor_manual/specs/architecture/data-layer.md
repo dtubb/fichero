@@ -128,7 +128,10 @@ alias is not a second rule.
   Step 1.4, #8046.
 - `data.durability.every-schema-change-replays` [BROKEN] — no statement Fichero issues can leave a WAL that the
   bundled DuckDB cannot replay. Today `db/app.py:448` can (an ALTER on a table with `DEFAULT CURRENT_TIMESTAMP`,
-  no checkpoint). Guard: the kill matrix below. Step 1.5, #8048.
+  no checkpoint). Measured on DuckDB 1.5.6: any `ALTER` on a table that has a column with a non-constant default
+  fails to replay. The condition is the table's defaults, not the new column's. The test's fixture is the real
+  `clients` table without `key_algorithm`; the test first shows the reopen failing with no checkpoint. Guard: the
+  kill matrix below. Step 1.5, #8048.
 - `data.durability.kill-matrix` [GAP] — for each database kind and each migration: build the database at the
   schema before it, run the migration in a child process, kill the child with `-9` at once, reopen; it opens and
   the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Test: `test_kill_matrix.py`,
@@ -140,10 +143,11 @@ alias is not a second rule.
   only; this is the one gate that would have caught both crashes of 2026-12-17, and the crash review ranks it
   first because `/api/health` answered 74 s before the segfault. Step 1.5, #8049 (and #8044).
 - `data.durability.alter-through-one-door` [GAP] — every `ALTER TABLE` goes through one helper, which checkpoints
-  when the bundled DuckDB cannot replay that ALTER on that table. Sites today: `db/app.py:448-499`,
+  when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites today: `db/app.py:448-499`,
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
   `execution/jobs.py:193-219`. Guard: a test that fails on `ALTER TABLE` in a string in `src` outside the helper.
-  Step 1.6, #8050.
+  Second guard: a test that lists the project tables with a non-constant default (`provider_refs`, `actions`,
+  `node_cache` today) and fails when an ALTER targets one outside the helper. Step 1.6, #8050.
 - `data.durability.checkpoint-after-migrations` [PARTIAL] — an open that changed the schema ends with one
   checkpoint before the connection is handed out. App database: seven of eight ALTERs (`db/app.py:464-501`).
   Project: only the jobs columns (`db/__init__.py:1453-1459`). Guard: a test that opens an old-schema file and
