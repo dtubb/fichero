@@ -2329,8 +2329,12 @@ def save_claim(
     attribution_chain: Optional[list[AttributionStep | dict]] = None,
     source_supports: Optional[list[SourceSupport | dict]] = None,
     claim_recorded_at: Optional[str] = None,
+    shape: Optional[dict] = None,
 ) -> str | None:
     """Save a `KnowledgeClaim` row. Returns the claim ID.
+
+    ``shape`` carries the statement-shape fields (#7937: role, modality, polarity, evidence_spans, ...); a statement
+    that has a reading and no span for it is refused (`statement_shape.refuse_ungrounded`).
 
     Claims are document-scoped textual assertions linked to entities via
     ``entity_ids``. Date-style claims (no canonical entity to dedup) pass
@@ -2630,7 +2634,12 @@ def save_claim(
         evidential_confidence=claim_confidence,
         evidential_confidence_source=evidential_confidence_source,
         claim_recorded_at=claim_recorded_at,
+        **(shape or {}),
     )
+    if shape:
+        from fichero_server.knowledge.statement_shape import refuse_ungrounded
+
+        refuse_ungrounded(claim)
     if sc and sv and so:
         existing = db.query(
             KnowledgeClaim,
