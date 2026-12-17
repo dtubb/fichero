@@ -85,9 +85,9 @@ def test_spend_is_booked_per_provider_and_survives_a_month(tmp_path):
     spend._book(lib, 0.5, may, provider="anthropic")
     spend._book(lib, 2.0, june, provider="OpenAI")
     spend._book(lib, 0.25, june)  # no provider: the project's totals only
-    assert spend._by_provider(lib, "openai", june) == (2.0, 3.5)
-    assert spend._by_provider(lib, "anthropic", june) == (0.0, 0.5)
-    assert spend._by_provider(lib, "groq", june) == (0.0, 0.0)
+    assert spend._by_provider(spend._raw_ledger(lib), "openai", june) == (2.0, 3.5)
+    assert spend._by_provider(spend._raw_ledger(lib), "anthropic", june) == (0.0, 0.5)
+    assert spend._by_provider(spend._raw_ledger(lib), "groq", june) == (0.0, 0.0)
     assert spend.total_booked_usd(lib) == pytest.approx(4.25)
 
 
