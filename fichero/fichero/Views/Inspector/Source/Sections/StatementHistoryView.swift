@@ -8,6 +8,8 @@ struct StatementHistoryView: View {
     let onReverted: () -> Void
 
     @Environment(SegmentService.self) private var segmentService: SegmentService?
+    @Environment(ActionStore.self) private var actionStore: ActionStore?
+    @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @State private var versions: [StatementHistory.Version] = []
     @State private var evidenceChanged = false
     @State private var failure: String?
@@ -79,11 +81,22 @@ struct StatementHistoryView: View {
     private func revert(_ revisionId: String) async {
         guard let segmentService else { return }
         do {
-            try await StatementService(client: segmentService.client).revert(claimId: claimId, revisionId: revisionId)
+            let auditId = try await StatementService(client: segmentService.client)
+                .revert(claimId: claimId, revisionId: revisionId)
+            UndoableChange.register(
+                [auditId].compactMap { $0 }, named: "Revert Statement",
+                service: actionStore?.actionsService, steps: windowSteps,
+                afterEach: { [onReverted] in onReverted() })
             onReverted()
         } catch {
             failure = error.localizedDescription
         }
         await load()
     }
+}
+
+#Preview("Statement history") {
+    StatementHistoryView(claimId: "claim-1", onReverted: {})
+        .padding()
+        .frame(width: 320)
 }

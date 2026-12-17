@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 from fichero_server.knowledge.statement_shape import spans_missing
-from fichero_server.models.knowledge import EpistemicStatus, Polarity
+from fichero_server.models.knowledge import EpistemicStatus
+from fichero_server.models.statement_shape import Polarity
 
 from ._shape_helpers import PAGES, claim, graph_of, span
 

@@ -14,7 +14,8 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
-from fichero_server.models.knowledge import KnowledgeClaim, StatementRevision
+from fichero_server.models.knowledge import KnowledgeClaim
+from fichero_server.models.statement_shape import StatementRevision
 
 #: Fields that move without the statement changing: counts, scores, clocks, embeddings.
 VOLATILE_FIELDS = frozenset({
@@ -48,6 +49,12 @@ def changing(**fields: Any) -> Iterator[Change]:
         yield change
     finally:
         _current.reset(token)
+
+
+def save_changing(db: Any, claim: KnowledgeClaim, **fields: Any) -> None:
+    """`db.save(claim)` as a change made by `fields` (see `changing`)."""
+    with changing(**fields):
+        db.save(claim)
 
 
 def shape_of(claim: KnowledgeClaim) -> dict:
