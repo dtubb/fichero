@@ -520,11 +520,14 @@ def _missing_model_reason(tool_name: str, display_name: str, model_kind: str, co
     (no key, no model configured), and an embedding or line reader kind is not yet a `model_kind`."""
     if model_kind != "speech" or config.get("audio_mode", "local_whisper") != "local_whisper":
         return None
-    from fichero_server.llm.whisper_runtime import is_installed  # noqa: PLC0415
+    from fichero_server.llm.whisper_runtime import UnknownWhisperModelError, is_installed  # noqa: PLC0415
 
     size = str(config.get("whisper_model_size", "base"))
-    if is_installed(size):
-        return None
+    try:
+        if is_installed(size):
+            return None
+    except UnknownWhisperModelError:
+        return f"{display_name} was given a Whisper model size '{size}' that does not exist. Pick one of the sizes in its settings."
     return (f"{display_name} needs a speech model and none is installed: the Whisper model '{size}' is not on this Mac. "
             "Add one in the Models window, or pick another speech setting.")
 
