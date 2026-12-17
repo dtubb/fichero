@@ -269,28 +269,28 @@ def list_providers(
     def spent(provider_type: str) -> tuple[float | None, float | None]:
         return spend.provider_spend_usd(library, provider_type) if library else (None, None)
 
-    items = [
-        ProviderResponse(
+    items = []
+    for p in [*configured, *synthetic]:
+        kind = p.provider_type.value
+        month_usd, total_usd = spent(kind)
+        state = provider_status.state_of(kind)
+        items.append(ProviderResponse(
             id=p.id,
             name=p.name,
-            provider_type=p.provider_type.value,
+            provider_type=kind,
             api_base=p.api_base,
-            place=_row_place(p.provider_type.value, p.api_base),
+            place=_row_place(kind, p.api_base),
             enabled=p.enabled,
             sort_order=p.sort_order,
             # Synthetic local rows need no key; True means "no key required",
             # matching the catalog route's is_local handling.
-            has_api_key=(
-                True if p.id in synthetic_ids else has_api_key(p.provider_type.value)
-            ),
+            has_api_key=True if p.id in synthetic_ids else has_api_key(kind),
             created_at=p.created_at.isoformat(),
-            spend_usd_this_month=spent(p.provider_type.value)[0],
-            spend_usd_total=spent(p.provider_type.value)[1],
-            needs_credit=provider_status.state_of(p.provider_type.value) == provider_status.NEEDS_CREDIT,
-            over_limit=provider_status.state_of(p.provider_type.value) == provider_status.OVER_LIMIT,
-        )
-        for p in [*configured, *synthetic]
-    ]
+            spend_usd_this_month=month_usd,
+            spend_usd_total=total_usd,
+            needs_credit=state == provider_status.NEEDS_CREDIT,
+            over_limit=state == provider_status.OVER_LIMIT,
+        ))
 
     items.sort(key=lambda item: item.sort_order)
     return ProviderListResponse(

@@ -338,13 +338,18 @@ def assumed(library: str, now: datetime | None = None) -> tuple[int, float]:
     return int(data.get("assumed_calls", 0)), float(data.get("assumed_usd", 0.0))
 
 
-def _by_provider(library: str, provider: str, now: datetime | None = None) -> tuple[float, float]:
-    """`(this month, in all)` booked for `provider` in the project at `library`: calls booked without a provider count in the project's totals only."""
+def _raw_ledger(library: str) -> dict:
+    """The ledger file as written, `{}` when absent or unreadable."""
     try:
         raw = json.loads((_recipe_dir(library) / LEDGER).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return 0.0, 0.0
-    entry = (raw.get("by_provider") or {}).get(provider.strip().lower()) if isinstance(raw, dict) else None
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _by_provider(raw: dict, provider: str, now: datetime | None = None) -> tuple[float, float]:
+    """`(this month, in all)` booked for `provider` in the parsed ledger `raw`: calls booked without a provider count in the project's totals only."""
+    entry = (raw.get("by_provider") or {}).get(provider.strip().lower())
     if not isinstance(entry, dict):
         return 0.0, 0.0
     month = float(entry.get("usd", 0.0)) if entry.get("month") == _month(now) else 0.0
@@ -353,19 +358,16 @@ def _by_provider(library: str, provider: str, now: datetime | None = None) -> tu
 
 def provider_spend_usd(library: str, provider: str) -> tuple[float, float]:
     """`(this month, in all)` that cloud calls to `provider` have booked in the project at `library`."""
-    return _by_provider(library, provider)
+    return _by_provider(_raw_ledger(library), provider)
 
 
 def _book(library: str, usd: float, now: datetime | None = None, *, assumed_price: bool = False,
           provider: str | None = None) -> None:
     data = _ledger(library, now)
-    try:
-        by_provider = dict((json.loads((_recipe_dir(library) / LEDGER).read_text(encoding="utf-8")).get("by_provider")) or {})
-    except (OSError, ValueError, AttributeError):
-        by_provider = {}
+    by_provider = dict(_raw_ledger(library).get("by_provider") or {})
     if provider:
         key = provider.strip().lower()
-        month, total = _by_provider(library, key, now)
+        month, total = _by_provider({"by_provider": by_provider}, key, now)
         by_provider[key] = {"month": _month(now), "usd": round(month + usd, 6), "total_usd": round(total + usd, 6)}
     calls, assumed_usd = int(data.get("assumed_calls", 0)), float(data.get("assumed_usd", 0.0))
     if assumed_price:
