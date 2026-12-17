@@ -119907,6 +119907,13 @@
             "type": "object",
             "nullable": true,
             "title": "Measured"
+          },
+          "held_out_score": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Held Out Score",
+            "description": "The landed reader's score on the held-out pages: `state` scoring (with the evaluation job's id) or not measured (with why); the score itself lands on the model's card."
           }
         },
         "type": "object",
