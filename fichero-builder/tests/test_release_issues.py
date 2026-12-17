@@ -160,3 +160,14 @@ def test_a_release_closes_the_issue_the_person_sees_and_lists_it_in_the_notes_as
     edit = next(c for c in gh.calls if c[:2] == ("release", "edit"))
     assert edit[2] == "v2026.12.10" and edit[4].startswith("Old notes") and "## Please check" in edit[4] and "- #7 fix(a): one" in edit[4]
     assert any("closed (please check)" in x for x in out)
+
+
+def test_spec_sees_needs_the_heading_and_an_owning_behaviour_not_the_phrase_in_text(tmp_path):
+    """#8090: the phrase in ordinary text, or a bare citation, does not make an issue visible; a heading plus an owning behaviour does."""
+    d = tmp_path / release_issues.SPECS
+    d.mkdir(parents=True)
+    (d / "harness.md").write_text("# H\n\nThe rule is about What the person sees in a window.\n\n- `h.a` [OK] (#11) a behaviour.\n")
+    (d / "ui.md").write_text("# U\n\n## What the person sees\n\n- `u.a` [OK] (#12) a behaviour.\n\nSee also #13 in text.\n")
+    assert not release_issues.spec_sees(11, tmp_path)
+    assert release_issues.spec_sees(12, tmp_path)
+    assert not release_issues.spec_sees(13, tmp_path)

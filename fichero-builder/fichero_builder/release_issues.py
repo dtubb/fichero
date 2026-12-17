@@ -32,10 +32,23 @@ def spec_of(repo, number: int) -> str:
     return Path(r.stdout.split()[0]).stem if r.stdout.split() else ""
 
 
+SEES_HEADING = re.compile(r"^#+ .*What the person sees", re.M)
+
+
+def visible_numbers(root=None) -> set[int]:
+    """The issues a behaviour bullet owns in a spec file that has a "What the person sees" heading: read the spec tree once (#8090)."""
+    from fichero_builder import issue_reconcile
+    out: set[int] = set()
+    for p in sorted(Path(root or ROOT, SPECS).rglob("*.md")):
+        t = p.read_text()
+        if SEES_HEADING.search(t):
+            out |= {n for b in issue_reconcile.parse_bullets(p.name, t) for n in b.owned}
+    return out
+
+
 def spec_sees(number: int, root=None) -> bool:
-    """True when a spec file citing #N has a "What the person sees" part: the issue is about something the person sees (#8090)."""
-    pat = re.compile(rf"#{number}\b")
-    return any(pat.search(t) and "What the person sees" in t for p in sorted(Path(root or ROOT, SPECS).rglob("*.md")) for t in [p.read_text()])
+    """True when a spec file with a "What the person sees" heading has a behaviour that owns #N: the issue is about something the person sees (#8090)."""
+    return number in visible_numbers(root)
 
 
 def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:

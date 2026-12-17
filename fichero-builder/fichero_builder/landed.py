@@ -288,6 +288,7 @@ def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
     say makes the issue visible: when unsure, it is (b)."""
     from fichero_builder import release_issues
     swift = any(f.endswith(".swift") for f in files)
+    sees = release_issues.visible_numbers()
     out = set()
     for n in numbers:
         try:
@@ -295,7 +296,7 @@ def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
         except Red:
             out.add(n)
             continue
-        if swift or "from-user" in names or release_issues.spec_sees(n):
+        if swift or "from-user" in names or n in sees:
             out.add(n)
     return out
 

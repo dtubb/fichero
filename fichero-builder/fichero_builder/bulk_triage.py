@@ -366,7 +366,7 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -
     # 2026-11-28: a held issue is taken again only when the judge read it AFTER it was held (a new decision); `judged: True` (an
     # older plan) is never newer. Before, a judged issue was retaken on every apply and its batch reviewed again each time.
     judged = {d["issue"]: d["judged"] for d in p["decisions"] if isinstance(d.get("judged"), str)}
-    done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and (r.get("what") in ("closed", "retitled")
+    done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and (r.get("what") in ("closed", "retitled", "labelled")
             or (r.get("what") == "held" and not judged.get(r["issue"], "") > str(r.get("ts", ""))))}
     batch = [d for d in p["decisions"] if d["action"] in ("close", "retitle") and d["issue"] not in done and (not only_class or d["class"] == only_class)][:BATCH]
     if not batch:
@@ -440,7 +440,7 @@ def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
 
 
 def undo(root, bid: str, gh: str = "gh") -> int:
-    rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "retitled") and r.get("batch") == bid]
+    rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "retitled", "labelled") and r.get("batch") == bid]
     undone = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "reopened" and r.get("batch") == bid}
     n = 0
     for r in rows:
@@ -449,6 +449,9 @@ def undo(root, bid: str, gh: str = "gh") -> int:
         if r["what"] == "retitled":
             _gh(gh, root, "issue", "edit", str(r["issue"]), "--title", r["was"])
             _gh(gh, root, "issue", "comment", str(r["issue"]), "--body", f"Title restored: batch {bid} of the backlog triage was undone.")
+        elif r["what"] == "labelled":
+            _gh(gh, root, "issue", "edit", str(r["issue"]), "--remove-label", "landed")
+            _gh(gh, root, "issue", "comment", str(r["issue"]), "--body", f"Label `landed` removed: batch {bid} of the backlog triage was undone.")
         else:
             _gh(gh, root, "issue", "reopen", str(r["issue"]), "--comment", f"Reopened: batch {bid} of the backlog triage was undone.")
         journal.append("triage-bulk", what="reopened", batch=bid, issue=r["issue"])

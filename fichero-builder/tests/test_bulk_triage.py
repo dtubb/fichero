@@ -286,3 +286,17 @@ def test_the_sweep_of_part_of_issues_plans_only_the_named_ones_and_applies_only_
     assert [a for a in calls if a[:2] == ("issue", "close")][0][2] == "1"
     assert ("issue", "edit", "2", "--add-label", "landed") in calls and not [a for a in calls if a[:3] == ("issue", "close", "2")]
     assert any(x.get("what") == "labelled" and x["issue"] == 2 for x in journal.read())
+
+
+def test_a_labelled_issue_is_not_taken_again_by_the_next_apply_and_undo_removes_the_label(tmp_path, monkeypatch):
+    from fichero_builder import landed
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / "harness.toml").write_text('[models]\nreviewer_fast = { provider = "claude-code", model = "sonnet" }\n')
+    bt.plan_path().write_text(json.dumps({"decisions": [{"issue": 2, "title": "t2", "class": "fixed", "evidence": "e2", "action": "close"}]}))
+    calls = []
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or ('{"body": "b"}' if a[:2] == ("issue", "view") else ""))
+    monkeypatch.setattr(landed, "visible_issues", lambda gh, numbers, files: {2})
+    r = bt.apply(tmp_path, ask=lambda p: "AGREE\nok", only_class="fixed")
+    assert bt.apply(tmp_path, ask=lambda p: "AGREE\nok", only_class="fixed")["batch"] == "", "the second apply has nothing left"
+    assert len([a for a in calls if a[:2] == ("issue", "comment")]) == 1
+    assert bt.undo(tmp_path, r["batch"]) == 1 and ("issue", "edit", "2", "--remove-label", "landed") in calls
