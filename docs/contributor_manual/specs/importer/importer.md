@@ -178,11 +178,15 @@ the other deleted; Stage 1 does that before anything else is built on the import
   (`PdfPages.info`; `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); a page's text layer
   is read through pypdfium2 (`PdfPages.text`) by the page-text repair and by `PDFLoader`, which also takes its
   page count and info dictionary there (`fichero-server/tests/unit/workflows/test_metadata_tools_never_write_page_text.py`,
-  `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the six modules
+  `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the chapter split and the book structure
+  read the outline, the page labels, each page's text and its heading sizes through pypdfium2 (`PdfPages.outline`,
+  `label`, `sized_runs`; `fichero-server/tests/unit/cli/test_split_chapters.py`,
+  `fichero-server/tests/unit/workflows/test_book_structure.py`); the four modules
   that still import PyMuPDF are a written list a test holds to, which fails for a module added or a listed module
   that stops (`test_no_other_engine_module_imports_pymupdf` in
-  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* those six
-  modules, and the dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* those four
+  modules (the import's text, page count and word boxes, the text-layer segments, PDF annotations, the vision
+  step's text and word boxes), and the dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
   bundle lists it), so a read moved to pypdf needs it added there first; tests also build their PDFs with PyMuPDF.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a

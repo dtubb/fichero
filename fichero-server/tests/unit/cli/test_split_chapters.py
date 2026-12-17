@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 from pathlib import Path
 
 import fitz
@@ -22,6 +23,7 @@ from fichero_server.workflows.tools.split_chapters import (
     ChapterRange,
     PdfPageText,
     _heading_starts_from_pages,
+    _outline_top_level,
     detect_chapter_ranges,
     split_chapters,
     split_pdf_into_chapter_documents,
@@ -46,6 +48,42 @@ def test_detect_chapter_ranges_uses_pdf_outline(tmp_path: Path):
     assert ranges == [
         ChapterRange("Chapter 1", 1, 2, "outline"),
         ChapterRange("Chapter 2", 3, 4, "outline"),
+    ]
+
+
+def test_the_outline_and_page_count_are_read_without_pymupdf(tmp_path: Path, monkeypatch):
+    """The top-level outline rows and the page count come through pypdfium2 (#4609): PyMuPDF is not
+    importable once the file is written."""
+    pdf_path = tmp_path / "book.pdf"
+    _write_pdf(
+        pdf_path,
+        pages=[("Chapter 1", "Opening"), ("Body", "More"), ("Chapter 2", "Second"), ("Body", "The end")],
+        toc=[[1, "Chapter 1", 1], [2, "A section", 2], [1, "Chapter 2", 3]],
+    )
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+    assert _outline_top_level(pdf_path) == ([("Chapter 1", 1), ("Chapter 2", 3)], 4)
+
+
+def test_a_large_heading_starts_a_chapter_without_pymupdf(tmp_path: Path, monkeypatch):
+    """With no outline, a page's text and its large top line are read through pypdfium2 (#4609)."""
+    pdf_path = tmp_path / "book.pdf"
+    doc = fitz.open()
+    for heading in ("The Beginning", None, "The Next Part"):
+        page = doc.new_page()
+        if heading:
+            page.insert_text((72, 72), heading, fontsize=24)
+        for row in range(4):
+            page.insert_text((72, 300 + 20 * row), f"body line {row} of the page", fontsize=11)
+    doc.save(pdf_path)
+    doc.close()
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+    assert detect_chapter_ranges(pdf_path) == [
+        ChapterRange("The Beginning", 1, 2, "large_heading"),
+        ChapterRange("The Next Part", 3, 3, "large_heading"),
     ]
 
 
