@@ -1232,9 +1232,11 @@ class Database(DatabaseEmbeddingMixin):
     def _checkpoint_after_migrations(self) -> None:
         """One CHECKPOINT after the open-time migrations (and after a reconnect re-runs them), before the library is handed
         out: an ALTER left in the WAL cannot be replayed by DuckDB on a table with a non-constant default, so a process
-        killed later would leave a library that never opens again (#8041). Raises: a checkpoint that fails is a library
-        that is not safe to hand out."""
-        self.conn.execute("CHECKPOINT")
+        killed later would leave a library that never opens again (#8041). A write in flight on another connection
+        delays it for about 2 s and then lets the open succeed with a warning."""
+        from fichero_server.core.duckdb_session import checkpoint_tolerating_writers
+
+        checkpoint_tolerating_writers(self.conn, f"library {self.path}")
 
     #: An open-time step slower than this is logged as a warning, named (#5228).
     SLOW_OPEN_STEP_SECONDS = 0.5

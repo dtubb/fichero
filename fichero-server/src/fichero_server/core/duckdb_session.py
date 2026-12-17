@@ -31,6 +31,25 @@ import duckdb
 
 logger = logging.getLogger(__name__)
 
+
+def checkpoint_tolerating_writers(conn: Any, what: str, *, attempts: int = 8, wait: float = 0.25) -> bool:
+    """CHECKPOINT, retrying for about 2 s while another connection holds a write transaction (DuckDB refuses a
+    checkpoint then). Returns False and logs a warning when it still cannot: the open goes on and the next clean
+    checkpoint covers it, because a database must not fail to open for a write in flight (#8041)."""
+    import time
+
+    for attempt in range(attempts):
+        try:
+            conn.execute("CHECKPOINT")
+            return True
+        except duckdb.TransactionException as exc:
+            if "other write transactions" not in str(exc):
+                raise
+            if attempt + 1 < attempts:
+                time.sleep(wait)
+    logger.warning("%s: CHECKPOINT skipped, another write transaction stayed active; the next clean checkpoint covers it", what)
+    return False
+
 __all__ = [
     "connect_utc",
     "rebuild_secondary_indexes",

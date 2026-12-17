@@ -140,7 +140,7 @@ def test_every_app_database_add_column_is_followed_by_a_checkpoint():
     lines = Path(app_module.__file__).read_text().splitlines()
     for i, line in enumerate(lines):
         if re.search(r"ALTER TABLE .* (ADD|DROP) COLUMN", line):
-            assert any('"CHECKPOINT"' in later for later in lines[i + 1 : i + 14]), f"app.py:{i + 1} has no CHECKPOINT after it"
+            assert any('"CHECKPOINT"' in later or "checkpoint_tolerating_writers(" in later for later in lines[i + 1 : i + 14]), f"app.py:{i + 1} has no CHECKPOINT after it"
 
 
 def test_schema_initialisation_ends_in_a_checkpoint():
@@ -150,5 +150,27 @@ def test_schema_initialisation_ends_in_a_checkpoint():
     from fichero_server.db.app import AppDatabase
 
     app_body = inspect.getsource(AppDatabase._initialize_schema).rstrip().splitlines()
-    assert 'CHECKPOINT' in "\n".join(app_body[-4:])
+    assert "checkpoint_tolerating_writers(self.conn" in "\n".join(app_body[-4:])
     assert "self._checkpoint_after_migrations()" in inspect.getsource(Database._reconnect_after_invalidated)
+
+
+def test_a_write_in_flight_does_not_stop_the_open_from_succeeding(tmp_path, monkeypatch):
+    import duckdb
+
+    from fichero_server.core import duckdb_session
+    from fichero_server.db import Database
+
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    db = Database(tmp_path / "lib.duckdb")
+    other = db.conn.cursor()
+    other.execute("BEGIN")
+    other.execute("CREATE TABLE held (x INTEGER)")
+    other.execute("INSERT INTO held VALUES (1)")
+    try:
+        with pytest.raises(duckdb.TransactionException):
+            db.conn.execute("CHECKPOINT")  # the fixture is real: a bare checkpoint is refused
+        assert duckdb_session.checkpoint_tolerating_writers(db.conn, "test", attempts=2, wait=0) is False
+        db._checkpoint_after_migrations()  # does not raise
+    finally:
+        other.execute("ROLLBACK")
+    assert duckdb_session.checkpoint_tolerating_writers(db.conn, "test") is True
