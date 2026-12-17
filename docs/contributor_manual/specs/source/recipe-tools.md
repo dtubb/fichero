@@ -249,9 +249,13 @@ the tool's category.
   selection from its page in the workflow list (`WorkflowListView`) and from the menu bar's Workflows submenu; one the selection cannot feed is dimmed with help
   that names the missing ingredient; the run is one row in the Activity window; Edit Instructions… opens the tool's
   page. Acceptance: with a page that has no lines selected, Clean Up Text is dimmed and its help reads "Needs a
-  reading"; with a read page it runs and the Activity window shows one row named for the tool. *Test:* to write, RunAToolAloneTests (fichero/Tests/Unit/general/Views/Workflow/). *Built:* the tool's page in the recipe
-  library, which Edit Instructions… would open. *Not built:* Run Alone, its dimming and its menu item: no engine route
-  runs one tool on a selection as an Activity job, and the app does not fake one.
+  reading"; with a read page it runs and the Activity window shows one row named for the tool. *Test:* `test_run_tool_alone.py`
+  (fichero-server/tests/unit/api/: one Activity job named for the tool, a speech tool with no model refused, an unknown tool 404)
+  and `RunAToolAloneTests` (fichero/Tests/Unit/general/Views/Workflow/: the dimming reasons). *Built:* the route
+  `POST /api/workflow-execution/run-tool` (`run_tool_alone_api_workflow_execution_run_tool_post`) with its contract, CLI and MCP; `WorkflowExecutionService.runToolAlone`; the
+  Run Alone button on the tool's page; Project > Workflows > Run Alone ▸ with each tool dimmed by its reason. *Not built:*
+  the page button reads the pages from the focused Items selection, so it is dimmed "Select a page" when the workflow list has focus;
+  the app side has not been built or run by a person, so the tag stays PARTIAL.
 
 ## Build order
 
