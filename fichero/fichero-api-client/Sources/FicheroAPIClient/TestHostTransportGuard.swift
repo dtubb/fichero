@@ -79,7 +79,7 @@ enum TestHostTransportGuard {
     /// Executable names of the processes that host Swift tests.
     private static let testRunnerProcessNames: Set<String> = [
         "swiftpm-testing-helper",
-        "xctest",
+        "xctest"
     ]
 }
 
