@@ -151,3 +151,22 @@ def test_the_search_metrics_count_no_page_or_statement_in_the_trash(db, client):
         body = client.get("/api/search/metrics").json()
         assert {s["id"] for s in body["top_sources"]} == ({k.trashed.id, k.live.id} if live else {k.live.id})
         assert body["avg_results_returned"] == (2.0 if live else 1.0)
+
+
+def test_an_entitys_inspector_leaves_out_what_rests_only_on_the_trash(db, client):
+    k = _Knowledge(db)
+    also = KnowledgeClaim(text="giraffe seen on the gone page", source_document_id=k.trashed.id, entity_ids=[k.giraffe.id])
+    db.save(also)
+    gone_mark = Annotation(document_id=k.trashed.id, kind=AnnotationKind.bookmark, linked_entity_ids=[k.giraffe.id])
+    kept_mark = Annotation(document_id=k.live.id, kind=AnnotationKind.bookmark, linked_entity_ids=[k.giraffe.id])
+    gone_note = Note(body="gone", linked_document_ids=[k.trashed.id], linked_entity_ids=[k.giraffe.id])
+    kept_note = Note(body="kept", linked_document_ids=[k.live.id], linked_entity_ids=[k.giraffe.id])
+    for row in (gone_mark, kept_mark, gone_note, kept_note):
+        db.save(row)
+    for live in k.each_state():
+        body = client.get(f"/api/entities/{k.giraffe.id}/inspector").json()
+        assert {c["id"] for c in body["claims"]} == ({k.kept.id, also.id} if live else {k.kept.id})
+        assert body["claim_count"] == (2 if live else 1)
+        assert {d["id"] for d in body["documents"]} == ({k.live.id, k.trashed.id} if live else {k.live.id})
+        assert {a["id"] for a in body["annotations"]} == ({gone_mark.id, kept_mark.id} if live else {kept_mark.id})
+        assert {n["id"] for n in body["notes"]} == ({gone_note.id, kept_note.id} if live else {kept_note.id})

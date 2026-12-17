@@ -15,6 +15,12 @@ from pydantic import BaseModel
 
 from fichero_server.api.main import whole_library_reader_only, get_library_database
 from fichero_server.db import Database
+from fichero_server.knowledge.trash_visibility import (
+    trashed_document_ids,
+    visible_annotations,
+    visible_claims,
+    visible_notes,
+)
 from fichero_server.models.knowledge import (
     Annotation,
     EntityType,
@@ -149,12 +155,13 @@ def inspector(
         raise HTTPException(404, f"Entity not found: {entity_id}")
 
     # Claims that reference this entity.
-    all_claims = db.query(KnowledgeClaim)
+    trashed = trashed_document_ids(db)
+    all_claims = visible_claims(db, db.query(KnowledgeClaim), trashed)
     claims = [c for c in all_claims if entity_id in (c.entity_ids or [])]
     claims.sort(key=lambda c: c.created_at, reverse=True)
 
     # Documents those claims came from.
-    doc_ids: set[str] = {c.source_document_id for c in claims if c.source_document_id}
+    doc_ids: set[str] = {c.source_document_id for c in claims if c.source_document_id} - trashed
     documents = [
         d for d in (db.get(Document, did) for did in doc_ids)
         if d is not None
@@ -163,13 +170,13 @@ def inspector(
 
     # Annotations linked to this entity.
     annotations = [
-        a for a in db.query(Annotation)
+        a for a in visible_annotations(db, db.query(Annotation), trashed)
         if entity_id in (a.linked_entity_ids or [])
     ]
 
     # Notes that reference this entity.
     notes = [
-        n for n in db.query(Note)
+        n for n in visible_notes(db, db.query(Note), trashed)
         if entity_id in (n.linked_entity_ids or [])
     ]
     notes.sort(key=lambda n: n.updated_at, reverse=True)
