@@ -195,6 +195,14 @@ class DryRunResponse(BaseModel):
     scope_sentence: str = ""
 
 
+class RunToolAloneRequest(BaseModel):
+    """Run one tool alone on the pages pointed at (`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`)."""
+
+    tool_name: str = Field(description="The tool's registry name, as `GET /api/workflows/tools` lists it.")
+    selection: WorkflowSelection = Field(description='What the tool reads: the documents pointed at.')
+    config: dict[str, Any] = Field(default_factory=dict, description="The tool's settings; its defaults where not given.")
+
+
 class ExecuteAcceptedResponse(BaseModel):
     """Response when workflow execution has been accepted (202)."""
 
