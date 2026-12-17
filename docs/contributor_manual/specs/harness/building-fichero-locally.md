@@ -6666,10 +6666,11 @@ The builder's own tests:
 - `local.reliable.tests-never-touch-the-real-state` [BROKEN] (#6589; test review I4; 34 test files never set the state
   dir, and a run of the suite left lock files in the state dir its environment named) — the builder's suite never writes
   to the real state directory: one autouse fixture points the state dir at a temporary one, and a check at the end of
-  the session fails if the real one changed. This is the builder's half of the `test-environment-contract` spec. Serves
-  rule 1. Test (to write):
-  `fichero-builder/tests/test_selftest.py`, case `test_the_suite_leaves_the_real_state_dir_as_it_found_it`: today
-  `fichero-builder/tests/conftest.py` sets nothing and the check would fail.
+  the session fails if the real one changed, and the failure is a named case,
+  `ERROR tests/conftest.py::real_state_dir_hygiene`, so the base canary reads it as a failing case and not as
+  `builder-suite: no result` (#8033). This is the builder's half of the `test-environment-contract` spec. Serves
+  rule 1. Tests: `fichero-builder/tests/test_builder_suite_guard.py::test_a_write_into_the_real_state_dir_fails_the_session_as_a_named_case`;
+  to write: `fichero-builder/tests/test_selftest.py`, case `test_the_suite_leaves_the_real_state_dir_as_it_found_it`.
 - `local.reliable.suite-is-sound` [GAP] (#6589; test review I3, I5, K6, L1 to L3; 7 min 09 s serial, owed by every
   builder change) — the builder's suite passes from an installed package with no surrounding repository (the eight tests
   that read the repository move to the guards or carry a `repo` mark), has no test with no assertion, no two tests with
