@@ -16,7 +16,7 @@
     "fichero-server/src/fichero_server/api/routes/document/reading_orders.py": 1998,
     "fichero-server/src/fichero_server/api/routes/document/segment_conversion.py": 1859,
     "fichero-server/src/fichero_server/api/routes/document/segment_readings.py": 2373,
-    "fichero-server/src/fichero_server/api/routes/document/segments.py": 7234,
+    "fichero-server/src/fichero_server/api/routes/document/segments.py": 7233,
     "fichero-server/src/fichero_server/api/routes/entity/entities.py": 2912,
     "fichero-server/src/fichero_server/api/routes/ingest/core.py": 1710,
     "fichero-server/src/fichero_server/api/routes/ingest/image_editing.py": 1870,
@@ -35,7 +35,7 @@
     "fichero-server/src/fichero_server/execution/jobs.py": 6504,
     "fichero-server/src/fichero_server/execution/runner.py": 2880,
     "fichero-server/src/fichero_server/export_service.py": 2601,
-    "fichero-server/src/fichero_server/importers/ingest.py": 2591,
+    "fichero-server/src/fichero_server/importers/ingest.py": 2582,
     "fichero-server/src/fichero_server/knowledge/readable.py": 1565,
     "fichero-server/src/fichero_server/llm/__init__.py": 5155,
     "fichero-server/src/fichero_server/llm/kraken_runtime.py": 2355,
@@ -52,7 +52,7 @@
     "fichero-server/src/fichero_server/workflows/tools/extractors.py": 3559,
     "fichero-server/src/fichero_server/workflows/tools/llm_base.py": 1552,
     "fichero-server/src/fichero_server/workflows/tools/sources.py": 1622,
-    "fichero-server/src/fichero_server/workflows/tools/vision_base.py": 6440
+    "fichero-server/src/fichero_server/workflows/tools/vision_base.py": 6434
   },
   "init-logic": {
     "fichero-server/src/fichero_server/db/__init__.py": 9327,
