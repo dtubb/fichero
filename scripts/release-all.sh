@@ -580,7 +580,7 @@ if [ "$SKIP_DMG" = false ]; then
       DMG_ARGS+=(--notarize-app)
     fi
     need_disk "the $DMG_TIER DMG"
-    FICHERO_DMG_PATH="$TIER_DMG_PATH" "$ROOT_DIR/scripts/build-release-dmg.sh" "${DMG_ARGS[@]}"
+    FICHERO_DEV_IDENTITY="$DEV_IDENTITY" FICHERO_DMG_PATH="$TIER_DMG_PATH" "$ROOT_DIR/scripts/build-release-dmg.sh" "${DMG_ARGS[@]}"
     printf '%s\n' "$DMG_TIER" > "$TIER_DMG_PATH.tier"
     if [ "$SKIP_NOTARIZE" = false ]; then
       echo
