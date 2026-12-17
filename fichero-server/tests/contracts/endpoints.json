@@ -14070,6 +14070,16 @@
         "response_model": null
       },
       {
+        "method": "POST",
+        "path": "/workflow-execution/run-tool",
+        "operation_id": "run_tool_alone_api_workflow_execution_run_tool_post",
+        "summary": "Run Tool Alone",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "RunToolAloneRequest",
+        "response_model": null
+      },
+      {
         "method": "GET",
         "path": "/workflow-execution/runs",
         "operation_id": "list_workflow_runs_route_api_workflow_execution_runs_get",
