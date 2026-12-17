@@ -331,9 +331,15 @@ imported and its tests were not run.
 
 - `data.recovery.always-starts` [BROKEN] — no state of any database stops the engine from starting and saying
   what is wrong. Today a WAL that cannot replay fails every open of `app.duckdb`. Step 1.1, #8041.
-- `data.recovery.unreplayable-wal-is-set-aside` [GAP] — on the exact replay error, once per file per process, the
-  `.wal` is renamed `<file>.wal.unreplayable-<time>`, the database is opened and checkpointed, and the person is
-  told what was set aside and where (P1). It is never deleted. Step 1.1, #8041.
+- `data.recovery.unreplayable-wal-is-set-aside` [GAP] — on the bundled DuckDB's replay error, once per file per
+  process, the `.wal` is renamed `<file>.wal.unreplayable-<time>`, the database is opened and checkpointed, and the
+  person is told what was set aside and where (P1). It is never deleted. The matcher is the bundled DuckDB's
+  message (1.5.x: "GetDefaultDatabase with no default database set"), held as one constant and proved by the
+  kill-matrix fixture, so a DuckDB bump that rewords it fails a test. The notice says that everything written
+  since the last checkpoint (sign-ins, pairings, settings) is in the set-aside file and not in the database.
+  Acceptance: after a set-aside, a second `kill -9` and a third start still open; recovery without the checkpoint
+  of `data.durability.checkpoint-after-migrations` re-arms the trap, so one test holds both together.
+  Step 1.1, #8041.
 - `data.recovery.failure-is-not-swallowed` [BROKEN] — a database that cannot open is reported on `/api/health` with
   its reason, and the engine does not answer as started. Today `_seed_builtin_providers` swallows it
   (`api/main.py:345-350`, `:1063-1076`) and each request retries the open. Step 1.2, #8045.
