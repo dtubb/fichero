@@ -1,6 +1,6 @@
 """The paragraph's own repairs on statements that are already right (#7822 points 7, 8, 11, 12, 14, 15, 16).
 
-spec: entities-things-and-places-1 (`etp.para.the-renderers-own-repairs`)
+spec: entities-things-and-places-1-picture-and-statements (`etp.para.the-renderers-own-repairs`)
 """
 from __future__ import annotations
 
