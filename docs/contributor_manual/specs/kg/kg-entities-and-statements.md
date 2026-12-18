@@ -447,8 +447,8 @@ values alone; never a batch rewrite of a person's work.
   `mention.respan`; `entities_mentioned_in` read when a section's statements are written); the alias scan helpers stay for their own tests, no claim write reads them.
   Not built: the done-check still counts pages from `source_document_ids` and attribution (`recipes/done.py`
   `pages_with_names`), not from the mentions a run wrote; and `source_document_ids` is a cache that keeps pages
-  already listed (`sync_source_documents` adds, and drops only a repointed page), not purely derived. Tests: fichero-server/tests/unit/kg/test_mention_is_the_one_link.py,
-  fichero-server/tests/unit/kg/test_entity_ids_from_mentions_not_alias_scan.py.
+  already listed (`sync_source_documents` adds, and drops only a repointed page), not purely derived. Tests: fichero-server/tests/unit/knowledge/test_mention_is_the_one_link.py,
+  fichero-server/tests/unit/knowledge/test_entity_ids_from_mentions_not_alias_scan.py.
 - `kg.one.mention-links-segments-and-translations` — **[GAP]** (#5488; owner 2026-11-11: "link from an entity to the segments, or even the entity to the translation". Code: `KnowledgeClaim` anchors to a document and character offsets; its `source_segment_id` is not a Segment id; no mention row keys a segment or a reading) a mention names the segments it lies on (ordered segment ids with character ranges in each one's reading) and may lie on a TRANSLATION reading, resolved to source segments through `reading_alignments` (`source.editor.translation-aligned-by-clause-to-line-ranges`, #6463); the entity's page lists its mentions with the segment's picture, and a click selects the segment everywhere. *Test:* `test_mention_links_segments_and_translations.py` (not yet written).
 - `kg.one.names-not-aliases` — **[GAP]** (#1688) `names` (each form with language and script)
   is the record of a name's forms; `aliases` is derived from it until it is dropped; adding or
@@ -799,7 +799,7 @@ its line or words. It is built on this spec's two records and adds none. The pat
 
 #### Step 1.5 — The mention is the link; entity_ids and source pages derived (#5488, #1562)
 - Behaviours: `kg.one.mention-is-the-link`, `kg.one.names-not-aliases`, `kg.one.mention-links-segments-and-translations`
-- Tests: fichero-server/tests/unit/kg/test_mention_is_the_one_link.py, fichero-server/tests/unit/kg/test_entity_ids_from_mentions_not_alias_scan.py, fichero-server/tests/unit/kg/test_names_field_is_the_record.py
+- Tests: fichero-server/tests/unit/knowledge/test_mention_is_the_one_link.py, fichero-server/tests/unit/knowledge/test_entity_ids_from_mentions_not_alias_scan.py, fichero-server/tests/unit/kg/test_names_field_is_the_record.py
 - Depends on: 1.2
 - Size: M
 
