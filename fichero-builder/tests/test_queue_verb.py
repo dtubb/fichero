@@ -937,3 +937,15 @@ def test_a_redelivered_brief_is_named_by_a_path_in_the_lanes_inbox_that_the_work
     assert got.parent == inbox and not str(got).startswith(str(state)), "only the inbox is named"
     assert got.read_text() == fix.read_text() and got.stat().st_mode & 0o044 == 0o044, "world-readable, like brief.txt and msg-N.txt"
     assert jail.readable_copy("", str(fix)) == str(fix), "a lane with no inbox is not jailed: its own path"
+
+
+def test_redeliver_text_names_the_inbox_copy_of_a_sendback_never_the_state_path(tmp_path):
+    """#8105: the message redeliver sends names the lane inbox's ref- copy of the send-back, not the builder-state file."""
+    state, feed = tmp_path / "state", tmp_path / "feed"
+    state.mkdir(), feed.mkdir()
+    brief, fix = state / "brief.txt", state / "sendback-3.txt"
+    brief.write_text("brief\n")
+    fix.write_text("brief\n\nSent back: fix it\n")
+    text = queue.redeliver_text({"feed": str(feed)}, {"brief": str(brief), "resume_brief": str(fix)})
+    assert str(feed / "ref-sendback-3.txt") in text and str(state) not in text
+    assert (feed / "ref-sendback-3.txt").read_text() == fix.read_text()
