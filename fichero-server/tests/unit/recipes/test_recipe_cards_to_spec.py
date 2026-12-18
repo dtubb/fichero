@@ -20,6 +20,7 @@ from tests.unit.recipes.test_recipe_execution_to_spec import (  # noqa: F401  (f
     _recipe,
     _save,
     _start,
+    _start_refused_for_nothing_to_run,
     engine,
     pages,  # noqa: F811
 )
@@ -207,7 +208,7 @@ def test_source_chain_checked_before_run__a_page_reading_meets_the_names_step(cl
     assert (read_card["done"], read_card["of"]) == (2, 2), read_card
     assert reads and set(reads) == {"google/gemini-3-flash-preview"}
     first = len(reads)
-    _finished(client, _start(client))
+    _start_refused_for_nothing_to_run(client)  # every page is read: Start queues no run (#6811)
     assert len(reads) == first, "a page already read by this model is not read again"
     other = {**READ_PAGE, "model": {"cloud": "openrouter", "model": "qwen/qwen3-vl-8b"}}
     _save(client, _recipe(tmp_path, other))
