@@ -139,7 +139,7 @@ it. Spec-change: owner 2026-11-20.
   (`LastUpgradeCheck = 2700`, deployment targets 27), so the job looks for `/Applications/Xcode_27*.app` and `xcode-select`s it;
   when the hosted image has none, a `Swift NOT RUN` notice names the Xcodes it has and every later step is skipped, so the job is
   not red and not green. DerivedData and the cloned Swift packages are cached under `.ci/`, keyed on the app project's
-  `Package.resolved` and the Xcode major. It runs on pull requests, integration pushes and by hand, never on a lane push.
+  `Package.resolved` and the Xcode major. It runs on pull requests, train pushes, a nightly schedule against integration's tip (06:00 UTC) and by hand, never on a lane or integration push (#8091, 2026-12-18: integration's pushes run the Python tiers only, the newest sha cancelling the run before it, because whole runs queued behind the account's concurrent-job cap; engine-macos runs on the same triggers as this job).
   Acceptance: the shape test below. Test:
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`.
   Was: the runner `macos-26` above; the job now runs on `xcode-27` (the hosted image named for its Xcode) and is report-only on every branch, a `train/` branch

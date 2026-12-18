@@ -75,13 +75,14 @@ def test_each_python_tier_is_its_own_job_with_cached_uv_and_the_engine_job_keeps
         uv = next(s for s in jobs[name]["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
         assert uv["with"]["enable-cache"] is True, name
         tier = {"builder": "builder", "cli-mcp": "cli"}.get(name, "engine")
-        assert jobs[name]["if"] == f"needs.changes.outputs.{tier} == 'true'", f"{name} runs on every trigger, a train branch only when its diff touches the tier"
+        mac = " && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/'))" if name == "engine-macos" else ""  # never on an integration or lane push
+        assert jobs[name]["if"] == f"needs.changes.outputs.{tier} == 'true'{mac}", f"{name} runs on every trigger, a train branch only when its diff touches the tier"
 
 
 def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes():
     """ci.swift-on-actions: the app scheme's build and unit tests (never the UI plans), on the newest macOS runner."""
     swift = _workflow("tests.yml")["jobs"]["swift"]
-    assert swift["if"] == "needs.changes.outputs.swift == 'true' && (github.event_name != 'push' || github.ref == 'refs/heads/integration' || startsWith(github.ref, 'refs/heads/train/'))", "the Macs own Swift for lane checks"
+    assert swift["if"].startswith("needs.changes.outputs.swift == 'true' && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/'))"), "the Macs own Swift for lane checks"
     assert swift["runs-on"] == "xcode-27", "the only hosted image with Xcode 27 (hosted.swift-job-on-xcode-27)"
     steps = _steps(swift)
     assert "SWIFT_JOB_START" in steps["Start the memory sampler"]["run"]
@@ -237,22 +238,41 @@ def test_macos_only_is_a_registered_marker_that_skips_off_darwin_with_its_reason
 def test_a_run_the_builder_dispatches_for_a_sha_is_never_cancelled_and_only_push_runs_cancel():
     """local.ci.dispatch-never-cancelled: a workflow_dispatch with a head is grouped by that sha (a later push or dispatch of
     another sha never cancels it), names itself by the builder's key, and every testing job checks the head out; only the
-    push trigger cancels the run before it, and never on integration, where a running pass finishes."""
+    push trigger cancels the run before it on the same ref. #8091: integration's pushes share one group, so the newest sha's
+    run cancels the older (five whole runs queued behind the account's job cap); a train's push is never cancelled."""
     doc = _workflow("tests.yml")
     inputs = doc["on"]["workflow_dispatch"]["inputs"]
     assert inputs["head"]["default"] == "" and inputs["key"]["default"] == "", "a person's dispatch needs neither"
     conc = doc["concurrency"]
-    assert conc["group"] == "${{ (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/integration') && format('tests-sha-{0}', inputs.head || github.sha) || format('tests-{0}', github.ref) }}"
-    assert conc["cancel-in-progress"] == "${{ github.event_name == 'push' && github.ref != 'refs/heads/integration' }}", (
-        "integration: a running pass finishes (pushes come faster than a run ends)")
+    assert conc["group"] == ("${{ github.event_name == 'workflow_dispatch' && format('tests-sha-{0}', inputs.head || github.sha) || "
+                             "github.event_name == 'schedule' && format('tests-nightly-{0}', github.run_id) || format('tests-{0}', github.ref) }}")
+    assert conc["cancel-in-progress"] == "${{ github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/train/') }}", (
+        "a push to integration or a lane cancels the run before it on that ref; a train/** push and a dispatch never")
     builder_run = next(s["run"] for s in doc["jobs"]["builder"]["steps"] if "run" in s)
     lock = (ROOT / "fichero-server/uv.lock").read_text()
     pinned = re.search(r'name = "ruff"\nversion = "([^"]+)"', lock).group(1)
     assert f"--with ruff=={pinned}" in builder_run, "the builder tests call ruff: pinned to uv.lock's version"
     assert doc["run-name"] == "${{ inputs.key && format('tests {0}', inputs.key) || '' }}", "empty: GitHub's own name"
-    for name in ("changes", "engine", "engine-macos", "contracts", "builder", "swift"):
+    for name in ("changes", "engine", "engine-macos", "contracts", "cli-mcp", "builder", "swift"):
         checkout = next(s for s in doc["jobs"][name]["steps"] if s.get("uses", "").startswith("actions/checkout"))
-        assert checkout.get("with", {}).get("ref") == "${{ inputs.head }}", name
+        assert checkout.get("with", {}).get("ref") == "${{ inputs.head || (github.event_name == 'schedule' && 'integration' || '') }}", \
+            f"{name}: the dispatched head, the nightly's integration tip, else the event's own commit"
+
+
+def test_integration_pushes_run_the_python_tiers_and_swift_and_engine_macos_run_nightly_on_integration():
+    """#8091: a push to integration (or a lane) runs only the Python tiers; Swift and engine-macos run on train/**, pull requests,
+    dispatch and a nightly schedule that checks out integration's tip, so their drift is caught daily."""
+    doc = _workflow("tests.yml")
+    assert doc["on"]["schedule"] == [{"cron": "0 6 * * *"}], "nightly, 02:00 Atlantic"
+    jobs = doc["jobs"]
+    mac_gate = "(github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/'))"
+    assert jobs["swift"]["if"].startswith("needs.changes.outputs.swift == 'true' && " + mac_gate)
+    assert jobs["engine-macos"]["if"].startswith("needs.changes.outputs.engine == 'true' && " + mac_gate)
+    assert "refs/heads/integration" not in jobs["swift"]["if"] + jobs["engine-macos"]["if"], "never on an integration push"
+    for name in ("engine", "contracts", "cli-mcp", "builder"):
+        assert "github.event_name" not in jobs[name]["if"], f"{name}: the Python tiers run on every trigger, the nightly included"
+    checkout = next(s for s in jobs["changes"]["steps"] if s.get("uses", "").startswith("actions/checkout"))
+    assert "github.event_name == 'schedule' && 'integration'" in checkout["with"]["ref"], "the nightly tests integration, not main"
 
 
 def test_the_floor_probe_is_started_by_hand_with_floor_and_platform_changes_no_file_and_never_fails_the_run():
