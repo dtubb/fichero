@@ -470,6 +470,105 @@ def test_hosted_guards_supply_the_rung_and_a_red_or_late_run_runs_the_local_rung
         assert [x["rung"] for x in journal.read() if x.get("state") == "actions-local"] == ["guards"]
 
 
+_GITLEAKS_FINDING = {"scanner": "gitleaks", "rule": "generic-api-key", "severity": "secret", "where": "src/x.py:3", "red": True, "detail": "REDACTED"}
+
+
+@pytest.mark.parametrize("gitleaks,pushed", [("clean", True), ("finding", False), ("missing", False), ("no-json", False), ("timed-out", False),
+                                             ("lock-busy", False), ("unreachable", False)])
+def test_with_the_scanners_owed_a_gitleaks_only_scan_gates_the_hosted_guards_push(state, tmp_path, monkeypatch, gitleaks, pushed):
+    """#8091: [train].security_perf owes the scanners to the train, so the check's security row never shows gitleaks and no head was
+    ever pushed. The push gate now runs gitleaks alone over since..head on the runner; only a clean scan pushes. Anything else (a
+    finding, gitleaks missing or writing no report, a timeout, a busy lock, no runner) pushes nothing and the rung runs on the Macs."""
+    import json
+    from fichero_builder import actions, check_tool, push_gate
+    monkeypatch.setattr(check_tool, "SCANS_OWED", check_tool._PerThread(True))
+    monkeypatch.setattr(check_tool, "security_lints", lambda *a, **k: [])
+    monkeypatch.setattr(check_tool, "_rung_alert", lambda *a, **k: None)
+    monkeypatch.setattr(actions, "lane_branch", lambda root, lane, head: f"lane-{lane}")
+    tree, pinned = _guard_tree(tmp_path), tmp_path / "pinned"
+    pinned.mkdir()
+    (pinned / "harness.toml").write_text("[land]\nboundary = []\n")
+    cfg = check_tool.Config(actions=("guards",), guard_glob="scripts/check_*.py", min_guards=3, build_remote="imac:~/g",
+                            security={"enforce": True, "dirs": ["src"], "pins": {"gitleaks": "8.30.1"}})
+    since, head = "s" * 40, "h" * 40
+    scripts = []
+
+    def remote(root, c, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
+        scripts.append(cmd[-1])
+        assert lock_wait_s == push_gate.PUSH_SCAN_LOCK_S, "the push scan never waits out a long build for the lock"
+        if gitleaks == "lock-busy":
+            raise TimeoutError("held by a build")
+        if gitleaks == "unreachable":
+            return None
+        res = {"rows": [_GITLEAKS_FINDING] if gitleaks == "finding" else [], "table": "none",
+               "refused": {"missing": ["REFUSED: gitleaks is not installed on the runner"], "no-json": ["REFUSED: gitleaks wrote no JSON"]}.get(gitleaks, [])}
+        out = {"ok": True, "exit_code": 0, "stdout_tail": "SECURITY-RESULT " + json.dumps(res), "stderr_tail": "", "timed_out": gitleaks == "timed-out", "seconds": 1500}
+        return {"ok": True, "skipped": False, "results": [out]}
+    monkeypatch.setattr(check_tool, "_remote_build", remote)
+    sent, ran = [], []
+    monkeypatch.setattr(actions, "fetch_guards", lambda root, h, branch, pin, names, timeout_s, hh=None: (sent.append(names), {"state": "green", "run": 7})[1])
+    local = lambda c: (ran.append(c), {"ok": True, "reason": "", "results": []})[1]  # noqa: E731
+    row = check_tool.security(tree, since, head, ["src/x.py"], cfg)
+    assert "owed to the train" in row["stdout_tail"] and row.get("gitleaks_clean") is not True, "the owed row alone never lets a push through"
+    seen = {}
+    gate = lambda: push_gate.gate(seen, tree, since, head, cfg, lambda: row)  # noqa: E731 - the ladder's gate_scan
+    r = check_tool.guards_from_actions(tmp_path, head, "p" * 40, cfg, tree, None, local, gate, "x", since=since, pinned=pinned)
+    assert gitleaks == "lock-busy" or ("--only gitleaks" in scripts[0] and f"--since {since}" in scripts[0] and f"--head {head}" in scripts[0])
+    assert bool(sent) is pushed and r["ok"]
+    if pushed:
+        assert sent == [["check_other", "check_py"]] and r["actions_run"] == 7
+    else:
+        assert ran == [cfg], "nothing was pushed: the whole rung ran on the Macs"
+        why = [x["reason"] for x in journal.read() if x.get("state") == "actions-local"]
+        assert len(why) == 1 and why[0].startswith("not pushed: ") and "gitleaks" in why[0], why
+
+
+def test_the_push_scan_leaves_a_clean_security_row_alone_and_runs_nothing_when_the_scanners_are_not_owed(state, monkeypatch):
+    from fichero_builder import check_tool, push_gate
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: pytest.fail("no second scan"))
+    cfg = check_tool.Config(build_remote="imac:~/g", security={"dirs": ["src"], "pins": {"gitleaks": "8.30.1"}})
+    clean = {"ok": True, "gitleaks_clean": True}
+    monkeypatch.setattr(check_tool, "SCANS_OWED", check_tool._PerThread(True))
+    assert push_gate.push_scan(".", "s", "h", cfg, clean) is clean
+    monkeypatch.setattr(check_tool, "SCANS_OWED", check_tool._PerThread(False))
+    skipped = {"ok": True, "skipped": True}
+    assert push_gate.push_scan(".", "s", "h", cfg, skipped) is skipped, "not owed: the security row is the gate, as before"
+    assert push_gate.push_scan(".", "s", "h", check_tool.Config(), None) is None
+
+
+def test_security_scan_run_only_gitleaks_refuses_a_missing_or_silent_gitleaks_and_reports_a_finding(tmp_path):
+    """The runner side of the push gate: `--only gitleaks` runs gitleaks alone, and a gitleaks that is missing or writes no report is
+    REFUSED (never a clean scan); bandit and semgrep neither run nor refuse."""
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+    script = Path(__file__).resolve().parents[2] / "scripts" / "security_scan_run.py"
+    pins = json.dumps({"bandit": "1.9.4", "semgrep": "1.185.0", "gitleaks": "8.30.1"})
+
+    def scan(gitleaks_body: str | None) -> dict:
+        bin_ = tmp_path / f"bin-{len(list(tmp_path.iterdir()))}"
+        bin_.mkdir()
+        for tool in ("bandit", "semgrep"):  # present: a run of either would leave this mark
+            (bin_ / tool).write_text(f"#!/bin/sh\ntouch {tmp_path}/ran-{tool}\necho 9.9.9\n")
+            (bin_ / tool).chmod(0o755)
+        if gitleaks_body is not None:
+            (bin_ / "gitleaks").write_text("#!/bin/sh\n[ \"$1\" = version ] && { echo 8.30.1; exit 0; }\n" + gitleaks_body)
+            (bin_ / "gitleaks").chmod(0o755)
+        p = subprocess.run([sys.executable, str(script), "--since", "HEAD~1", "--head", "HEAD", "--pins", pins, "--only", "gitleaks"],
+                           capture_output=True, text=True, env={"PATH": f"{bin_}:/usr/bin:/bin"}, timeout=120)
+        line = [x for x in p.stdout.splitlines() if x.startswith("SECURITY-RESULT ")]
+        assert p.returncode == 0 and line, p.stderr
+        return json.loads(line[-1].split(" ", 1)[1])
+    report = 'for a in "$@"; do case "$a" in --report-path) n=1;; *) [ -n "$n" ] && { out="$a"; n=; };; esac; done\n'
+    assert scan(None)["refused"] == ["REFUSED: gitleaks is not installed on the runner"]
+    assert scan("exit 0\n")["refused"] == ["REFUSED: gitleaks wrote no JSON"]
+    assert scan(report + "echo '[]' > \"$out\"\n") == {"rows": [], "refused": [], "table": "none", "total": 0}
+    found = scan(report + 'echo \'[{"RuleID": "generic-api-key", "File": "src/x.py", "StartLine": 3, "Fingerprint": "f"}]\' > "$out"\n')
+    assert [(x["scanner"], x["red"]) for x in found["rows"]] == [("gitleaks", True)] and not found["refused"]
+    assert not list(tmp_path.glob("ran-*")), "bandit and semgrep never run under --only gitleaks"
+
+
 def test_the_repos_check_table_sends_the_guards_rung_to_actions_beside_unit():
     """#8091: the committed rules send the portable guards to guards.yml (the iMac is the bottleneck); a hung hosted job ends within
     the builder's wait, so a late run is the local rung's fallback, never a ladder held past actions_timeout_s by the job itself."""

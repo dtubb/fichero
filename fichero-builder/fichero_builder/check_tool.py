@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, journal, machines as machines_, runner_prep, steps
+from fichero_builder import actions, budget, client, journal, machines as machines_, push_gate, runner_prep, steps
 
 
 @dataclass(frozen=True)
@@ -4765,16 +4765,16 @@ def _runner_alert(why: str) -> None:
 RUNNER_FAULT = re.compile(r"^REFUSED: (\S+) (?:is not installed on the runner|is \S+ on the runner, the pin is)")
 
 
-def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins: dict, osv_on: bool) -> dict:
-    """The scan on cfg.build_remote. A result whose every REFUSED line is the runner's (a tool missing there, or at another version
-    than the pin) carries `_runner_refused` (those tools), so the caller tries the next runner."""
+def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins: dict, osv_on: bool, only: str = "", lock_wait_s: float | None = None) -> dict:
+    """The scan on cfg.build_remote (`only`: that scanner alone, push_gate's). A result whose every REFUSED line is the runner's (a tool
+    missing there, or at another version than the pin) carries `_runner_refused` (those tools), so the caller tries the next runner."""
     # the runner's ssh PATH is only the system dirs; a leading ~/ becomes $HOME/ (expanded there, so it sits inside double quotes), the rest is quoted
     parts = [*(cfg.security.get("path") or SECURITY_PATH), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     path = ":".join('"$HOME/"' + shlex.quote(d[2:]) if d.startswith("~/") else shlex.quote(d) for d in parts)
-    scan = shlex.join([_gate_python(cfg, GATE), "scripts/security_scan_run.py", "--since", since, "--head", head, "--pins", json.dumps({**pins, "osv-scanner-enabled": osv_on})])
+    scan = shlex.join([_gate_python(cfg, GATE), "scripts/security_scan_run.py", "--since", since, "--head", head, "--pins", json.dumps({**pins, "osv-scanner-enabled": osv_on}), *(("--only", only) if only else ())])
     # the pin check first (its report goes to stderr; a mismatch is the scan's own REFUSED line), then the scan under the same PATH
     script = f"export PATH={path}; scripts/install_security_tools.sh --check >&2; {scan}"
-    rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)))  # the scan keeps its own budget
+    rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)), **({"lock_wait_s": lock_wait_s} if lock_wait_s else {}))  # the scan keeps its own budget
     if rr is None:  # unreachable: the runner's fault too, the next one scans
         return {"_runner_refused": ["(unreachable)"]}
     r = rr["results"][0]
@@ -5514,18 +5514,18 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             if "security" not in seen:
                 seen["security"] = security(tree, since, head, names, cfg)
             return seen["security"]
-
+        gate_scan = lambda: push_gate.gate(seen, tree, since, head, cfg, scan)  # noqa: E731 - the push gate's row: gitleaks alone when the scanners are owed
         def guards_rung() -> dict:
             local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, force=tuple(train_guards), data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
             if guard_data or stricter or train_guards:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
                 return local(cfg)
             changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
-            return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, scan, lane,
+            return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, gate_scan, lane,
                                        since=since, pinned=pinned)
         out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
             ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
-            ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), scan, lane,
+            ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), gate_scan, lane,
                                                       lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only))),
             ("guards", guards_rung),
             ("security", scan),

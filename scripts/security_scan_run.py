@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The four scanners over one batch, reading only what is NEW, and one table (#6600, Step 2.30, `dev-workflows.quality.security-scan-rung`).
 
-    python scripts/security_scan_run.py --since <base> --head <head> --pins '{"bandit": "1.8.6", ...}'
+    python scripts/security_scan_run.py --since <base> --head <head> --pins '{"bandit": "1.8.6", ...}' [--only gitleaks]
 
 Runs bandit (`-b` its baseline), semgrep (`--baseline-commit <since>`), gitleaks (over `<since>..<head>`'s commits, with its baseline
 file) and, only when `osv-scanner-enabled`, osv-scanner; refuses a scanner that is missing or not at its pinned version (REFUSED by
 name); hands their JSON to `fichero_builder.security_rung` and prints one `SECURITY-RESULT {json}` line (last). Exit 0: the rung
-decides what a red means. Nothing here finds a vulnerability: the tools do."""
+decides what a red means. Nothing here finds a vulnerability: the tools do. `--only gitleaks` (#8091) runs gitleaks alone, for the
+push gate of a check whose other scanners are owed to the train; a gitleaks that writes no report is REFUSED, never a clean scan."""
 import argparse
 import json
 import re
@@ -49,11 +50,14 @@ def main() -> int:
     ap.add_argument("--since", required=True)
     ap.add_argument("--head", required=True)
     ap.add_argument("--pins", default="{}")
+    ap.add_argument("--only", choices=["gitleaks"], default="")
     a = ap.parse_args()
     pins = json.loads(a.pins)
-    osv_on = bool(pins.get("osv-scanner-enabled"))
-    refused = sr.refused_tools({n: version(n) for n in sr.SCANNERS}, pins)
-    broken = {r.split()[1] for r in refused}
+    osv_on = bool(pins.get("osv-scanner-enabled")) and not a.only
+    refused = sr.refused_tools({n: version(n) for n in sr.SCANNERS if n == a.only or not a.only}, pins)
+    if a.only:  # one scanner: the others' refusals are not this scan's, and they do not run
+        refused = [r for r in refused if r.split()[1] == a.only]
+    broken = {r.split()[1] for r in refused} | ({n for n in sr.SCANNERS if n != a.only} if a.only else set())
     out = Path(tempfile.mkdtemp(prefix="security-"))
     rows: list[dict] = []
     if "bandit" not in broken:
@@ -74,7 +78,10 @@ def main() -> int:
     if "gitleaks" not in broken:
         run(["gitleaks", "git", f"--log-opts={a.since}..{a.head}", "--redact", "--report-format", "json", "--report-path", str(out / "gitleaks.json"),
              "--baseline-path", "scripts/gitleaks_baseline.json", "--config", "scripts/gitleaks.toml"])
-        rows += sr.read_gitleaks(load(out / "gitleaks.json") or [], None)
+        if (d := load(out / "gitleaks.json")) is not None:
+            rows += sr.read_gitleaks(d, None)
+        else:  # it wrote no report (crashed, a bad flag): nothing was scanned, never a clean scan
+            refused.append("REFUSED: gitleaks wrote no JSON")
     if osv_on and "osv-scanner" not in broken:
         locks = ["fichero-server/uv.lock", "fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved", "fichero/fichero-api-client/Package.resolved"]
         run(["osv-scanner", "scan", *[x for p in locks if (ROOT / p).exists() for x in ("--lockfile", p)], "--config", "osv-scanner.toml", "--format", "json", "--output", str(out / "osv.json")])
