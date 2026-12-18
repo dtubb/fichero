@@ -70,12 +70,13 @@ def _report(repo, pinned, tid: str, base: str, cand: str, paths: list[str], cfg,
 def _hosted(repo, pinned, tid: str, base: str, cand: str, paths: list[str], cfg) -> dict:
     from fichero_builder import actions, ci, check_tool, push_gate
     tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=False)
-    try:
+    try:  # the same gate as a check's guards and Python rung (#8091): the public boundary and a clean gitleaks scan, or no push
         scan = push_gate.gitleaks_scan(tree, base, cand, cfg)
+        blocked = check_tool.push_blocker(tree, pinned, base, cand, scan)
     finally:
         check_tool.drop_tree(repo, tree)
-    if scan.get("skipped") or scan.get("not_run") or scan.get("gitleaks_clean") is not True:
-        return {"hosted": "not-run", "why": "not pushed: no clean gitleaks scan of the candidate: " + (scan.get("stdout_tail") or "")[:200]}
+    if blocked or scan.get("skipped") or scan.get("not_run") or scan.get("gitleaks_clean") is not True:
+        return {"hosted": "not-run", "why": "not pushed: " + (blocked or "no clean gitleaks scan of the candidate: " + (scan.get("stdout_tail") or ""))[:200]}
     ccfg = ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
     pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
     res = actions.fetch_python(repo, cand, f"train-{tid}", pin, base, paths, [], ccfg.start_min, ccfg.wait_min)

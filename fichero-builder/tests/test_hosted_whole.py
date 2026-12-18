@@ -22,6 +22,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(check_tool, "_lines", lambda root, *a: [PIN])
     monkeypatch.setattr(actions, "fetch_python", lambda *a, **k: sent.append(a) or {"state": "green", "run": 77})
     monkeypatch.setattr(push_gate, "gitleaks_scan", lambda root, since, head, cfg: {"ok": True, "gitleaks_clean": True})
+    monkeypatch.setattr(check_tool, "push_blocker", lambda root, pinned, since, head, scan: "" if (scan or {}).get("gitleaks_clean") else "no clean scan")
     return {"pinned": pinned, "trees": trees, "sent": sent}
 
 
@@ -85,6 +86,17 @@ def test_no_clean_gitleaks_scan_pushes_nothing(world, monkeypatch, scan):
     start.run()
     (row,) = _rows()
     assert world["sent"] == [] and row["hosted"] == "not-run" and row["why"].startswith("not pushed") and row["agree"] is None
+
+
+def test_a_candidate_over_the_public_boundary_is_not_pushed_even_with_a_clean_scan(world, monkeypatch):
+    """#8091 (manager 2026-12-18): the candidate passes the same gate as a check's guards and Python rung, push_blocker, not gitleaks alone."""
+    seen = []
+    monkeypatch.setattr(check_tool, "push_blocker", lambda root, pinned, since, head, scan: seen.append((since, head)) or "the public boundary: x")
+    start = Deferred()
+    _beside(world, lambda *a: (True, "g"), start=start)
+    start.run()
+    (row,) = _rows()
+    assert seen == [(BASE, CAND)] and world["sent"] == [] and row["hosted"] == "not-run" and "public boundary" in row["why"]
 
 
 def test_a_path_python_check_does_not_run_is_reported_not_run_and_the_rung_still_runs(world):
