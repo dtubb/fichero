@@ -10,9 +10,11 @@ throwaway HOME (`<home>/Library/Application Support/Fichero`) and holds
   * optionally a `.wal` left by a process that was SIGKILLed after an ALTER ... ADD COLUMN that was never
     checkpointed: `replayable` is one DuckDB replays (a table with nothing hanging off it), `poisoned` is the
     `clients` ALTER, which DuckDB cannot replay ("GetDefaultDatabase with no default database set") and which
-    kills every open natively.
+    kills every open natively; the engine sets such a WAL aside (engine.unreplayable-wal-is-set-aside) and starts;
+  * `corrupt` leaves no WAL but overwrites app.duckdb's main file with bytes that are not a DuckDB file: nothing
+    can open it, so the launch gate must be red on it.
 
-Usage: python build_fixture.py <home> [none|replayable|poisoned]   (needs fichero_server and duckdb importable)
+Usage: python build_fixture.py <home> [none|replayable|poisoned|corrupt]   (needs fichero_server and duckdb importable)
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ SRC = HERE.parents[3] / "src"
 #: (table, column) pairs the old-schema app.duckdb lacks: the migrations the engine runs at open.
 MIGRATIONS = (("clients", "key_algorithm"),)
 SEED_CLIENT_ID = "upgrade-launch-seed-client"
-WAL_MODES = ("none", "replayable", "poisoned")
+WAL_MODES = ("none", "replayable", "poisoned", "corrupt")
 
 
 def state_dir(home: Path) -> Path:
@@ -74,7 +76,9 @@ def build(home: Path, wal: str = "none", python: str = sys.executable) -> Path:
     state = state_dir(home)
     state.mkdir(parents=True, exist_ok=True)
     subprocess.run([python, str(HERE), "--step", "schema", str(state)], check=True, capture_output=True, text=True)
-    if wal != "none":
+    if wal == "corrupt":
+        (state / "app.duckdb").write_bytes(b"not a duckdb file " * 512)
+    elif wal != "none":
         step = subprocess.run([python, str(HERE), "--step", wal, str(state)], capture_output=True, text=True)
         if step.returncode != -signal.SIGKILL or not (state / "app.duckdb.wal").exists():
             raise RuntimeError(f"the {wal} step left no WAL (exit {step.returncode}): {step.stderr[-500:]}")
