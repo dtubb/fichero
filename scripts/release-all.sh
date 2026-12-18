@@ -641,7 +641,10 @@ CURRENT_PART=""
 # Before anything is published: the staged engine opens an older app.duckdb (made without the newest columns, with
 # a WAL left by a killed process) and must answer /api/health, and a SIGKILL during that open must still leave a
 # launchable database with its rows. A red names app.duckdb.wal and the migration.
-if [ "$SKIP_DMG" = false ] || [ "$RUN_GITHUB" = true ]; then
+# Only where this run staged the engine (SKIP_DMG=false): a publish-only run (`--skip-dmg --github`) skips the
+# rebuild that assigns ENGINE_APP_STAGE, and its stage may be older than the DMG it publishes; the run that built
+# the DMG already passed this gate.
+if [ "$SKIP_DMG" = false ]; then
   echo
   echo "── Upgrade-launch gate (the staged engine opens an older app-support folder) ──"
   if [ ! -d "$ENGINE_APP_STAGE" ]; then
