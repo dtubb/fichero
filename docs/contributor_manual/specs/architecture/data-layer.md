@@ -80,10 +80,9 @@ second lock, and it would have to be bundled and signed with every DuckDB bump.
 
 ## Behaviors
 
-Each line that is not [OK] ends with the build step that makes it true and the filed issue that owns it. Where no
-issue is filed the line says "issue owed"; it names #8047, this spec's own closed issue, only so that it is found
-when the owed issue is filed. A line that reconciles two reviews keeps one id and names the other as an alias; an
-alias is not a second rule.
+Each line that is not [OK] ends with the build step that makes it true and the filed issue that owns it. A line
+added before its issue is filed says "issue owed" until the issue is filed; no line here says it. A line that
+reconciles two reviews keeps one id and names the other as an alias; an alias is not a second rule.
 
 ### Which store owns what
 
@@ -91,16 +90,15 @@ alias is not a second rule.
   only in LanceDB or only in a derived file, and any vector can be rebuilt from its row. Alias:
   `data.cross-store.duckdb-is-truth`. Code: `db/__init__.py:6862-6872` (a vector row is written from a document
   row); the embedders read DuckDB rows only. Guard: a test that deletes `vectors/` and finds every document, reading
-  and statement intact. Test: none found. Step 2.7; issue owed: none is filed (#8047, this spec's own issue, is
-  closed).
+  and statement intact. Test: none found. Step 2.7, #8093.
 - `data.store.lance-is-derived` [PARTIAL] — a project's `vectors/` folder can be deleted and rebuilt from its
   database, and the app says search is rebuilding meanwhile. Code: re-embed and `db/vector_swap.py`. Test: none found
-  for the delete-and-rebuild path. Step 2.7; issue owed: none is filed (#8047, this spec's own issue, is closed).
+  for the delete-and-rebuild path. Step 2.7, #8093.
 - `data.store.one-process` [PARTIAL] — one engine process holds a project read-write; a second is refused in words
   naming the file (`db/__init__.py:1251-1262`). Behaviour measured on DuckDB 1.5.6 by the review. The wording is
   held with a mocked lock error by `test_connect_reports_actionable_library_lock_error` in
   `fichero-server/tests/unit/db/test_db.py`; what is missing is a test with two real processes.
-  Step 4.5; issue owed: none is filed (#8047, this spec's own issue, is closed).
+  Step 4.5, #8081 and #8056.
 - `data.store.one-connect-path` [OK] — every DuckDB connection in the engine is made by `connect_utc`
   (`core/duckdb_session.py:444-478`): UTC, memory share, spill folder, recovery. Test: the AST guard
   `test_every_engine_open_goes_through_connect_utc` in
@@ -204,13 +202,12 @@ alias is not a second rule.
 - `data.migrations.idempotent` [PARTIAL] — running the open twice changes nothing the second time. Held for one
   of the app database's eight ALTERs by `fichero-server/tests/unit/db/test_app_db_devices_expires_at_migration.py`;
   for none of the project's about 40 open steps. Guard: a test that opens every database kind twice and compares
-  the schema and the statement log. Step 4.1; issue owed: none is filed (#8047, this spec's own issue, is closed).
+  the schema and the statement log. Step 4.1, #8075 and #8076.
 - `data.migrations.only-at-open` [BROKEN] — no schema statement runs after a database is handed out. Today
   `_materialize_schema` reruns after a reconnect (`db/__init__.py:1609-1619`), and `sync_folder._ensure` and
   `jobs._ensure` ALTER at first use. Whether this line stays is an open question below. Step 1.6, #8050.
 - `data.migrations.open-is-bounded` [PARTIAL] — an open's steps do not grow with the project (#5228); a slow one
-  is named (`db/__init__.py:1234-1249`). Step 4.5; issue owed: none is filed (#8047, this spec's own issue, is
-  closed).
+  is named (`db/__init__.py:1234-1249`). Step 4.5, #8081 and #8056.
 - `data.migrations.never-converted-by-a-migration` [OK] — (is `source.store.never-converted-by-a-migration`)
   listed so the two specs agree. Test:
   `fichero-server/tests/unit/models/test_store_never_converted_by_a_migration_to_spec.py`.
@@ -251,8 +248,7 @@ imported and its tests were not run.
 
 - `data.lance.one-engine-process` [PARTIAL] — only the engine process that holds the DuckDB file opens the vector
   folder. Built: `Database.__init__` opens DuckDB first, DuckDB holds the file exclusively, and the forked embed
-  child never touches Lance (`db/embed_process.py:255-274`). By reading; no test found. Step 2.7; issue owed: none is
-  filed (#8047, this spec's own issue, is closed).
+  child never touches Lance (`db/embed_process.py:255-274`). By reading; no test found. Step 2.7, #8093.
 - `data.lance.one-writer-lock-per-package` [BROKEN] — every Lance write, compaction and index build on a package
   holds one process-wide lock, across every `Database` object for that project. Alias:
   `data.concurrency.lance-one-writer`. Today the lock is per `Database` object (`db/__init__.py:1144`), a library
@@ -266,8 +262,7 @@ imported and its tests were not run.
   `db/embeddings.py:854-855`, `:1709-1710`); 14 of 25 kills left 1 to 3 documents with no vectors. The one-commit
   form (`merge_insert`) was verified on the pinned versions. Step 2.2, #8057.
 - `data.lance.survives-kill` [PARTIAL] — a kill at any point leaves every table readable. Measured: 0 of 25 kills
-  during delete, add and optimize left an unreadable table. No test in the repository holds it. Step 2.7; issue owed:
-  none is filed (#8047, this spec's own issue, is closed).
+  during delete, add and optimize left an unreadable table. No test in the repository holds it. Step 2.7, #8093.
 - `data.lance.no-zero-grace-cleanup` [BROKEN] — old table versions are pruned only after a grace period, so a
   search or a write in flight is never broken by a compaction. Alias:
   `data.concurrency.lance-readers-keep-their-version`. Today a replace compacts with `grace=timedelta(0)`
@@ -290,11 +285,11 @@ imported and its tests were not run.
   from another handle fail "Append preempted by Merge", measured. Step 2.1, #8058.
 - `data.lance.schema-evolves-in-place` [PARTIAL] — a new column is added to an existing table before the append.
   Built as `_coerce_vectors_to_existing_schema`; when it fails the field is dropped without a word, the model stamp
-  included. Step 2.6; issue owed: none is filed (#8047, this spec's own issue, is closed).
+  included. Step 2.6, #8062 and #8063.
 - `data.lance.filters-are-escaped` [PARTIAL] — no caller value reaches a Lance filter unescaped. Built: every
   `.where` and `.delete` string is made in `db/__init__.py`, `db/embeddings.py` or `knowledge/entity_vectors.py`
   with `'` doubled; six hostile values matched and deleted nothing, measured. No test in the repository holds it.
-  Step 2.7; issue owed: none is filed (#8047, this spec's own issue, is closed).
+  Step 2.7, #8093.
 - `data.lance.no-full-scan-per-search` [PARTIAL] — a search reads no whole column beyond the search itself. Today
   `assert_vector_table_model_compatible` (`db/embeddings.py:1508-1512`) reads every row's model id on every search
   (0.12 s and 49 MB at 200k rows, measured; a `count_rows` filter took 0.011 s). Step 2.6, #8063.
@@ -360,7 +355,8 @@ imported and its tests were not run.
   engine says it on health and ends non-zero. `/api/health`, which answers without the database
   (`engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`), answers `unhealthy`
   naming `app-db` and the reason; every other route refuses with that reason; no request retries the open; the
-  process then exits non-zero. Today `_seed_builtin_providers` swallows it (`api/main.py:345-350`, `:1063-1076`)
+  process then exits non-zero. Chosen by the manager 2026-12-17 over keeping the process up: the exit is what the
+  crash-loop guard counts. Today `_seed_builtin_providers` swallows it (`api/main.py:345-350`, `:1063-1076`)
   and each request retries the open. Step 1.2, #8045.
 - `data.recovery.project-says-what-to-do` [GAP] — a project that cannot open says why and offers its newest
   snapshot. Today: "Failed to initialize library database" (`db/manager.py:390-395`). Step 4.4, #8079 and #8080.
@@ -397,7 +393,7 @@ imported and its tests were not run.
   count for the conversion's snapshot (`test_a_copy_that_lost_rows_is_still_refused` in
   `fichero-server/tests/unit/maintenance/test_conversion_snapshot_reads_back.py`). Not held: no test found gives
   a scheduled or asked-for snapshot a copy that lost some of its rows.
-  Step 4.3; issue owed: none is filed (#8047, this spec's own issue, is closed).
+  Step 4.3, #8080.
 - `data.backup.app-database` [GAP] — `app.duckdb` is copied at each start that opened it cleanly, a few are kept,
   and recovery offers the newest (P4). Step 1.11, #8052.
 - `data.backup.before-a-migration` [GAP] — the first open by a new release copies the database before it
@@ -431,8 +427,7 @@ The database review's `data.security.no-untrusted-pickle` is superseded: its rul
 - `data.memory.one-budget` [OK] — all open DuckDB instances share one budget scaled to the Mac
   (`core/duckdb_session.py:158-441`). Test: `fichero-server/tests/unit/core/test_duckdb_memory_budget.py`.
 - `data.memory.budget-names-what-it-leaves-out` [GAP] — the budget's log line says LanceDB and models are not in
-  it, and an open-project count beyond what the floors allow is refused or warned. Step 4.8; issue owed: none is filed
-  (#8047, this spec's own issue, is closed).
+  it, and an open-project count beyond what the floors allow is refused or warned. Step 4.8, #8094.
 
 ### Model files
 
@@ -523,14 +518,13 @@ Tesseract and libvips are not used.
   child process. Kreuzberg loads its own `libpdfium.dylib` (`loaders/kreuzberg_cache.py:109` and the placement
   step), outside the lock above; two extractions at once in one child would be the same race in that copy. Not
   verified: no crash was reproduced, and whether the two copies are one loaded image was not checked.
-  Step 2.9; issue owed: none is filed (#8047, this spec's own issue, is closed).
+  Step 2.9, #8064.
 - `native.concurrency.pdf-sites-go-through-pdfpages` [GAP] — a PDF site, and each site that leaves PyMuPDF, goes
   through `PdfPages` as the context expression of a `with`, never a new `import pypdfium2`: a `PdfPages` left to the
   garbage collector closes its document on whatever thread drops it, outside the lock. Step 2.10, #8066.
 - `native.concurrency.render-does-not-starve-the-pool` [GAP] — PDF renders asked by routes hold a permit or run on
   their own small pool, so serialised renders do not park the shared `asyncio.to_thread` pool. Today the display
-  GET renders with no permit (`api/routes/system/storage.py:340-342`). Step 2.10; issue owed: none is filed (#8047,
-  this spec's own issue, is closed).
+  GET renders with no permit (`api/routes/system/storage.py:340-342`). Step 2.10, #8066.
 - `native.concurrency.no-fork-of-the-running-engine` [PARTIAL] — a child that does not exec is forked by the seed,
   never by the running engine. Held for the embedder with a seed (`db/embed_process.py:325-338`, #6237). [BROKEN]
   for the Kreuzberg worker (`loaders/kreuzberg_cache.py:458-483`) and the embedder's fallback with no seed
@@ -544,8 +538,7 @@ Tesseract and libvips are not used.
   load (`llm/local_models.py:687-689`); [GAP] for Kreuzberg's other formats. Step 2.11, #8067.
 - `native.concurrency.two-pages-share-no-mutable-model` [PARTIAL] — two pages read at once share no model object
   that keeps page state. Held for Kraken's readers (a copy per page); not verified for the line finder, one object
-  for both pages (`llm/kraken_runtime.py:1505-1528`). Step 2.8; issue owed: none is filed (#8047, this spec's own
-  issue, is closed).
+  for both pages (`llm/kraken_runtime.py:1505-1528`). Step 2.8, #8065.
 - `native.concurrency.environment-set-before-threads` [GAP] — the engine does not change `os.environ` after
   startup. Today `formats/validation.py:214-221`, `llm/mlx_in_process.py:91` and `llm/mlx_model_store.py:841` do.
   Step 2.12, #8066.
@@ -630,7 +623,7 @@ Each row is a note. The original line stays where it is, with its tag, until its
 ## Build order
 
 The stages follow the issues filed from the three reviews (#8041 to #8085). A step's heading carries its issues;
-"issue owed" marks a step none is filed for. A test named without
+a step added before its issue is filed is marked "issue owed" until then, and no step here is. A test named without
 a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the step says otherwise.
 
 ### Stage 1 — the app always starts and nothing is lost
@@ -713,7 +706,7 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 - Tests: test_vector_maintenance.py
 - Depends on: 2.1
 - Size: M
-#### Step 2.7 — tests for what is built and held by none (issue owed)
+#### Step 2.7 — tests for what is built and held by none (#8093)
 - Behaviours: `data.store.duckdb-is-truth`, `data.store.lance-is-derived`, `data.lance.one-engine-process`, `data.lance.survives-kill`, `data.lance.filters-are-escaped`
 - Tests: test_vectors_are_derived.py, test_lance_filters_are_escaped.py
 - Size: M
@@ -798,7 +791,7 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 - Behaviours: `data.models.installed-means-whole`, `data.models.delete-frees-what-it-says`, `data.models.landing-is-whole-or-absent`, `data.models.integrity-by-hash`, `data.models.cards-survive-power-loss`
 - Tests: test_model_storage.py (in `fichero-server/tests/unit/llm/`)
 - Size: L (split: installed and delete; landing; hashes and cards)
-#### Step 4.8 — the memory budget says what it leaves out (issue owed)
+#### Step 4.8 — the memory budget says what it leaves out (#8094)
 - Behaviours: `data.memory.budget-names-what-it-leaves-out`
 - Tests: fichero-server/tests/unit/core/test_duckdb_memory_budget.py
 - Size: S
