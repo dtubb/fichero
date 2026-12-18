@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
@@ -159,6 +160,6 @@ def readable_copy(feed: str | None, path: str) -> str:
     if not feed or not Path(feed).is_dir():
         return path
     dest = Path(feed) / f"ref-{Path(path).name}"
-    dest.write_text(Path(path).read_text())
+    shutil.copyfile(path, dest)
     dest.chmod(0o644)
     return str(dest)
