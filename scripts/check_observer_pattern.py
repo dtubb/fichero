@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check_floor import require_scan_floor
+from _check_floor import require_reasoned_allowlist, require_scan_floor
 from collections import Counter
 from pathlib import Path
 from _scan_files import scan_rglob
@@ -212,6 +212,7 @@ def _summarize(found: dict[str, list[str]]) -> dict[str, int]:
 
 
 def main() -> int:
+    require_reasoned_allowlist(KNOWN_VIOLATIONS, "check_observer_pattern waivers")
     if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
         print(__doc__)
         return 0

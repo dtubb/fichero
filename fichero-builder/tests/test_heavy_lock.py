@@ -353,7 +353,7 @@ def test_a_ladder_keeps_its_own_runner_first_and_tries_the_idlest_next(monkeypat
 
 def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, monkeypatch):
     """The journal is 100+ MB and every ladder process asks for the rows: only the last ROW_TAIL_BYTES are read (a cut first line is
-    dropped), the last row per runner wins, and a row older than ROW_FRESH_S is not used."""
+    dropped), the last row per runner wins, and a row older than ROUTE_ROW_S is not used."""
     import json
     monkeypatch.setattr(journal, "STATE", tmp_path)
     monkeypatch.setattr(check_tool, "ROW_TAIL_BYTES", 400)
@@ -367,6 +367,24 @@ def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, 
     journal.path().write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in lines))
     rows = check_tool._runner_rows()
     assert set(rows) == {"a:~/g"} and rows["a:~/g"]["load"] == 2
+
+
+def test_one_row_freshness_window_for_placement_and_load_ranking(tmp_path, monkeypatch):
+    """Both the load-ranking rows and the machines' placement rows go stale at ROUTE_ROW_S; there is no third constant."""
+    import json
+    from fichero_builder import machines
+    assert not hasattr(machines, "ROW_FRESH_S") and not hasattr(check_tool, "ROW_FRESH_S")
+    m = machines.Machine(name="a", role="runner", cores=4, ram_gb=16, check_slots=1, build_slots=1, test_workers=1, min_free_gb=1.0,
+                         work_root="/w", checks_beside_build=1, ssh="a")
+    s = check_tool.ROUTE_ROW_S
+    assert machines._row(m, {"a:~/g": {"at": 1000.0}}, 1000.0 + s - 1) is not None
+    assert machines._row(m, {"a:~/g": {"at": 1000.0}}, 1000.0 + s) is None
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    now = time.time()
+    f = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t))  # noqa: E731
+    journal.path().write_text("".join(json.dumps({"event": "runner", "runner": r, "ts": f(now - age), "load": 1, "cores": 4}) + "\n"
+                                      for r, age in (("fresh:~/g", s - 60), ("stale:~/g", s + 60))))
+    assert set(check_tool._runner_rows()) == {"fresh:~/g"}
 
 
 def _alive(pid: int) -> bool:
@@ -413,3 +431,80 @@ def test_remote_run_turns_a_killed_or_given_up_wrapper_into_a_not_run_infra_row(
         row = check_tool._remote_run("tests", ["pytest"], tmp_path, 100, check_tool.Config(remote="imac:~/g"), None, None, "imac:~/g")
         assert row["not_run"] and row["infra"] and not row["ok"]
         assert row["stdout_tail"] == f"NOT RUN: {text}"
+
+
+def test_a_runner_row_is_fresh_for_three_measured_ticks_not_three_nominal_ones(tmp_path, monkeypatch):
+    """#7760: ticks run 100-170 s; the loop passes its measured interval, and a row 120 s old after a 150 s tick counts."""
+    from fichero_builder import check_tool, queue, work
+    cfg = check_tool.Config(remotes=("air:~/g",), parallel=4, slots_per_runner=1)
+    rows = {"air:~/g": _fit("air:~/g")}  # at = 1000
+    assert check_tool.runner_slots(rows, cfg, 1120.0, 150)[0] == 1 and check_tool.runner_slots(rows, cfg, 1120.0, 150)[1]["air:~/g"] == "counts 1"
+    assert check_tool.runner_slots(rows, cfg, 1120.0, 30)[1]["air:~/g"] == "no row in three ticks", "the nominal tick alone is the old rule"
+    assert check_tool.runner_slots(rows, cfg, 1000.0 + 3 * 150, 150)[1]["air:~/g"] == "no row in three ticks", "several measured ticks old: stopped answering"
+    assert check_tool.runner_slots(rows, cfg, 1000.0 + check_tool.ROUTE_ROW_S, 5000)[1]["air:~/g"] == "no row in three ticks", "never past ROUTE_ROW_S"
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(queue, "RUNNERS", {})
+    monkeypatch.setattr(queue, "PROBING", [None])
+    monkeypatch.setattr(queue, "SLOT_WHY", [None])
+    monkeypatch.setattr(work, "SLOTS", [0])
+    (tmp_path / "harness.toml").write_text('[check]\nslots_from_runners = true\nparallel = 4\nremote = ["air:~/g"]\n')
+    import time
+    probe = {k: v for k, v in _fit("air:~/g").items() if k != "at"}
+    n = queue.count_slots(tmp_path, probe=lambda n: dict(probe), now=time.time() + 120, measured_s=150.0)
+    assert [r for r in journal.read() if r["event"] == "slots"][-1]["runners"]["air:~/g"] == "counts 1" and n == 1
+
+
+def test_a_heavy_rung_names_the_ladder_of_its_own_thread(state, monkeypatch):
+    """#7816: two ladders run in two threads; each one's heavy wait label carries its own key."""
+    import threading
+    seen = {}
+
+    class Rec:
+        def __init__(self, what):
+            seen[threading.current_thread().name] = what
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(journal, "heavy", Rec)
+
+    def run(key):
+        check_tool._KEY[0] = key
+        check_tool._heavy("a heavy rung")(lambda: None)()
+    ts = [threading.Thread(target=run, args=(k,), name=k) for k in ("train a", "lane/1")]
+    [t.start() for t in ts]
+    [t.join(5) for t in ts]
+    assert seen == {"train a": "a heavy rung for train a", "lane/1": "a heavy rung for lane/1"}
+
+
+def test_a_train_waiting_on_the_build_lock_held_by_the_daily_builds_says_so(state, tmp_path):
+    """#7816: the wait row names the holder and says the daily builds hold it."""
+    import threading
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    held, release = threading.Event(), threading.Event()
+
+    def daily():
+        check_tool._KEY[0] = "daily-builds"
+        with check_tool.build_lock(cfg, train=False):
+            held.set()
+            release.wait(10)
+    d = threading.Thread(target=daily)
+    d.start()
+    assert held.wait(5)
+
+    def train():
+        check_tool._KEY[0] = "train t7"
+        with check_tool.build_lock(cfg):
+            pass
+    tr = threading.Thread(target=train)
+    tr.start()
+    for _ in range(100):
+        if any(r.get("state") == "build-lock-wait" for r in journal.read()):
+            break
+        time.sleep(0.05)
+    release.set()
+    d.join(5), tr.join(5)
+    (row,) = [r for r in journal.read() if r.get("state") == "build-lock-wait"]
+    assert row["rung"] == "train t7" and "daily-builds" in row["holder"] and "the daily builds" in row["detail"]

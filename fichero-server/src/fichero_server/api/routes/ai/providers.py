@@ -228,7 +228,7 @@ def always_present_local_providers(configured: list[Provider]) -> list[Provider]
     them present by default with nothing to "add". They are NOT stored in
     app_db (so a delete can't loop and no migration touches the live DB) —
     instead every model menu merges them in via this ONE helper, so
-    /api/providers, /api/chat/providers and the workflow bar all list the same
+    /api/providers and the workflow bar list the same
     set (#4671). A real configured row of the same type wins and the synthetic
     row is skipped, so there are never duplicates.
     """

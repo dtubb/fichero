@@ -31,6 +31,10 @@
 > (ruled 2026-09-20; see "Rulings of 2026-09-20" in `source-model.md`). That split belongs to the
 > audited-action layer, not to this set, and is not built yet. The other blocking question is
 > answered: see Rulings.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent
 

@@ -204,6 +204,7 @@ extension SidebarItemRow {
         // Sampled ONCE at the drop moment: ⌥-drop copies document payloads,
         // ⌘⌥-drop makes aliases at the target (Finder modifier grammar).
         let modifiersAtDrop = SidebarDropModifiers.current()
+        if targetKind == .document, putBackIfDraggedOutOfTrash(itemIDs, onto: targetFolder) { return true }
         // Another project's items onto this folder: a transfer (move, ⌥ copy, ⌘⌥ refused), not a move here
         // (#2397, `transfer.app.drop-checks-project`).
         if targetKind == .document, windowState.projectTransfer.beginIfAcrossProjects(
@@ -244,6 +245,17 @@ extension SidebarItemRow {
         return true
     }
 
+    /// Dragged out of this project's Trash onto a folder: Put Back with that folder as the place, one ⌘Z step
+    /// (`safety.trash.put-back`). False for a drag of live documents, which the caller moves.
+    private func putBackIfDraggedOutOfTrash(_ itemIDs: [String], onto targetFolder: SidebarItem) -> Bool {
+        guard let library else { return false }
+        let trashed = library.trashStore.draggedOut(itemIDs)
+        guard !trashed.isEmpty else { return false }
+        let folderId = extractActualId(from: targetFolder.id)
+        Task { await library.trashStore.putBack(trashed, into: folderId, steps: windowState.steps) }
+        return true
+    }
+
     /// The banner reports REAL outcomes: moves are optimistic (as they always
     /// were), but copies/aliases are awaited before anything claims success —
     /// a review finding: the old banner counted dispatched Tasks as applied,
@@ -260,36 +272,20 @@ extension SidebarItemRow {
             var applied = movedCount
             var failed = 0
             // Every dragged document in ONE audited move batch: one undo step for the whole selection (#6543).
-            if !moveIds.isEmpty {
-                if let library {
-                    switch await moveLibraryItemsIntoFolder(
-                        moveIds, folderId: folderId, library: library, steps: windowState.steps
-                    ) {
-                    case .applied:
-                        applied += moveIds.count
-                    case .failed(let reason):
-                        sidebarRowLogger.error("Move failed: \(reason)")
-                        sidebarState.dropErrorMessage = reason
-                        failed += moveIds.count
-                    }
+            let moved = await moveDroppedItems(moveIds, folderId: folderId)
+            applied += moved
+            failed += moveIds.count - moved
+            // Every ⌥-dragged document in ONE audited copy batch: one undo step (#6543).
+            let copyIds = asyncOps.filter { $0.0 == .copy }.map(\.1)
+            let copied = await copyDroppedItems(copyIds, folderId: folderId)
+            applied += copied
+            failed += copyIds.count - copied
+            for (operation, bareId) in asyncOps where operation == .alias {
+                if await aliasDocumentIntoFolder(documentId: bareId, folderId: folderId) {
+                    applied += 1
                 } else {
-                    DragDropLog.refused(
-                        "sidebar-row-move", reason: "no library bound to this window (folder \(folderId))"
-                    )
-                    failed += moveIds.count
+                    failed += 1
                 }
-            }
-            for (operation, bareId) in asyncOps {
-                let succeeded: Bool
-                switch operation {
-                case .copy:
-                    succeeded = await copyDocumentIntoFolder(documentId: bareId, folderId: folderId)
-                case .alias:
-                    succeeded = await aliasDocumentIntoFolder(documentId: bareId, folderId: folderId)
-                case .move:
-                    succeeded = true
-                }
-                if succeeded { applied += 1 } else { failed += 1 }
             }
             if let message = sidebarDropOutcomeMessage(
                 applied: applied, failed: failed, skips: skips
@@ -303,6 +299,23 @@ extension SidebarItemRow {
                         .joined(separator: " ")
                 }
             }
+        }
+    }
+
+    /// Move the dragged ids into the folder as one batch; how many moved. A failure is shown in words.
+    private func moveDroppedItems(_ ids: [String], folderId: String) async -> Int {
+        guard !ids.isEmpty else { return 0 }
+        guard let library else {
+            DragDropLog.refused("sidebar-row-move", reason: "no library bound to this window (folder \(folderId))")
+            return 0
+        }
+        switch await moveLibraryItemsIntoFolder(ids, folderId: folderId, library: library, steps: windowState.steps) {
+        case .applied:
+            return ids.count
+        case .failed(let reason):
+            sidebarRowLogger.error("Move failed: \(reason)")
+            sidebarState.dropErrorMessage = reason
+            return 0
         }
     }
 

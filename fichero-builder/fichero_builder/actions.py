@@ -70,6 +70,17 @@ def guards_key(head: str, pinned: str, names) -> str:
     return hashlib.sha1("\n".join([head, pinned, *sorted(names)]).encode(), usedforsecurity=False).hexdigest()[:16]
 
 
+def _push_and_dispatch(h, head: str, branch: str, pinned: str, workflow: str, inputs: dict) -> None:
+    """Push the head to the lane's `branch` and `pinned` to GUARDS_REF, then dispatch `workflow` from GUARDS_REF; RuntimeError when it cannot."""
+    if not branch:
+        raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
+    if err := h.push(head, branch):
+        raise RuntimeError(f"push to origin {branch} failed: {err}")
+    if err := h.push(pinned, GUARDS_REF):
+        raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
+    h.dispatch(GUARDS_REF, inputs, workflow=workflow)
+
+
 def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: float, h=None) -> dict:
     """{"state": "green"|"red"|"none", "run": id, "why": reason when none} of the guards.yml run of `head` judged by `pinned`. The head
     is pushed to `branch` (the lane's) so the run can check it out; `pinned` (the land branch's commit) is pushed to GUARDS_REF and the
@@ -78,13 +89,7 @@ def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: fl
     names = sorted(names)
     key = guards_key(head, pinned, names)
     try:
-        if not branch:
-            raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
-        if err := h.push(head, branch):
-            raise RuntimeError(f"push to origin {branch} failed: {err}")
-        if err := h.push(pinned, GUARDS_REF):
-            raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
-        h.dispatch(GUARDS_REF, {"head": head, "pinned": pinned, "guards": " ".join(names), "key": key}, workflow=GUARDS_WORKFLOW)
+        _push_and_dispatch(h, head, branch, pinned, GUARDS_WORKFLOW, {"head": head, "pinned": pinned, "guards": " ".join(names), "key": key})
         t0 = time.monotonic()
         while True:
             run = next((r for r in h.runs(GUARDS_WORKFLOW) if r["title"] == f"guards {key}"), None)
@@ -95,5 +100,39 @@ def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: fl
             if time.monotonic() - t0 > timeout_s:
                 return {"state": "none", "why": f"no finished {GUARDS_WORKFLOW} run 'guards {key}' within {timeout_s:g} s"}
             time.sleep(POLL_S)
+    except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+        return {"state": "none", "why": f"Actions not usable: {e}"}
+
+
+PYTHON_WORKFLOW = "python-check.yml"
+
+
+def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, owed, start_min: float, wait_min: float, h=None,
+                 clock=time.monotonic, sleep=time.sleep, poll_s: float = POLL_S) -> dict:
+    """local.throughput.python-rungs-on-hosted-linux: the Python test rungs of a check in python-check.yml, dispatched from GUARDS_REF
+    (the pinned commit) with the head, its base, the `paths` to run green on the head and the `owed` files that must be red on the base.
+    {"state": "green"|"red"|"wait"|"none", "run", "why"}. "none": no run row within `start_min` minutes, or an infrastructure end (cancelled, timed out, a
+    set-up step): the caller runs the rung on the Macs. "wait": a run that did not finish within `wait_min`: never a red; the caller runs
+    on the Macs too. A hosted red is not taken by the caller: the Mac judges it."""
+    h = h or ci.Hosted(ci.Cfg(wait_min=wait_min, start_min=start_min), str(root))
+    paths, owed = sorted(paths), sorted(owed)
+    key = guards_key(head, pinned, [base, *paths, "owed", *owed])
+    try:
+        _push_and_dispatch(h, head, branch, pinned, PYTHON_WORKFLOW, {"sha": head, "base": base, "paths": " ".join(paths), "owed": " ".join(owed), "key": key})
+        t0 = clock()
+        while True:
+            run = next((r for r in h.runs(PYTHON_WORKFLOW) if r["title"] == f"python {key}"), None)
+            if run and run["status"] == "completed":
+                break
+            if not run and clock() - t0 >= start_min * 60:
+                return {"state": "none", "why": f"no {PYTHON_WORKFLOW} run 'python {key}' started within {start_min:g} min"}
+            if clock() - t0 >= wait_min * 60:
+                return {"state": "wait", "run": run["id"] if run else "", "why": f"{PYTHON_WORKFLOW} run 'python {key}' did not finish within {wait_min:g} min"}
+            sleep(poll_s)
+        if run["conclusion"] == "success":
+            return {"state": "green", "run": run["id"]}
+        if run["conclusion"] != "failure":
+            return {"state": "none", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
+        return {"state": "red", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']} ended failure"}
     except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
         return {"state": "none", "why": f"Actions not usable: {e}"}

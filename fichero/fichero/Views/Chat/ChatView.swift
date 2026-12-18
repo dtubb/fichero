@@ -57,10 +57,10 @@ struct ChatView: View {
     /// documents…" item (#3015 / #2449 hybrid step 3).
     @State var showAttachSheet: Bool = false
 
-    // Provider/Model selection
-    @State var providers: [LLMProvider] = []
-    @State var selectedProvider: String = ""
-    @State var selectedModel: String = ""
+    /// The text default's model, named in the bottom bar; the engine picks the model itself.
+    @State var defaultModelName: String = ""
+    @Environment(AppState.self) var appState: AppState?
+    @Environment(\.scenePhase) var scenePhase
 
     @Environment(ChatService.self) var chatService
     @Environment(ConversationService.self) var conversationService
@@ -136,8 +136,7 @@ struct ChatView: View {
             if let conv = conversation, conv.messages.isEmpty {
                 await loadConversation(conv.id)
             }
-            // Load providers + the recent-conversation list for the title menu (#2449)
-            await loadProviders()
+            // The recent-conversation list for the title menu (#2449)
             await loadConversations()
         }
         // #4817: the dock mount (`PaneSpec.swift`'s `chatSurface`) is ONE

@@ -37,7 +37,7 @@ from pydantic import Field
 
 from mcp.server.fastmcp import FastMCP
 
-from fichero_cli import FicheroClient
+from fichero_cli import FicheroClient, FicheroError
 from fichero_mcp import openapi_runtime, ui_control
 from fichero_mcp.openapi_tools_generated import TAGS, TOOLS
 
@@ -478,22 +478,29 @@ def main() -> None:
     # A missing token is not fatal — unauthenticated endpoints still work — but
     # every authenticated tool call will then fail with a 401. Flag it once at
     # startup; each authenticated call also still raises a clear FicheroError.
-    with _client() as probe:
-        if not probe.token:
-            logger.warning(
-                "No Fichero auth token found. Set FICHERO_API_KEY, or start the "
-                "engine (it writes the key file). Authenticated tool calls will "
-                "be rejected until a token is available."
-            )
-        # Attach, never start (#5512): this launcher holds no engine of its own. With none running it
-        # says so in one sentence and still serves, so the client's first call answers in the same words.
-        try:
-            probe.health()
-        except Exception:
-            logger.error(
-                "No Fichero engine is running at %s. Open Fichero (the app starts the engine), then try again.",
-                _CONFIG["base_url"] or "the default address",
-            )
+    # Building the client can refuse the address in words (plain http://, or no certificate to verify a local
+    # https:// engine by): say that sentence and still serve, so the client's first call answers the same way.
+    try:
+        probe = _client()
+    except FicheroError as exc:
+        logger.error("%s", exc)
+    else:
+        with probe:
+            if not probe.token:
+                logger.warning(
+                    "No Fichero auth token found. Set FICHERO_API_KEY, or start the "
+                    "engine (it writes the key file). Authenticated tool calls will "
+                    "be rejected until a token is available."
+                )
+            # Attach, never start (#5512): this launcher holds no engine of its own. With none running it
+            # says so in one sentence and still serves, so the client's first call answers in the same words.
+            try:
+                probe.health()
+            except Exception:
+                logger.error(
+                    "No Fichero engine is running at %s. Open Fichero (the app starts the engine), then try again.",
+                    _CONFIG["base_url"] or "the default address",
+                )
     mcp.run()
 
 

@@ -7,6 +7,7 @@ audit row naming the action; undo removes that row and no other.
 from __future__ import annotations
 
 import asyncio
+import tempfile
 
 import pytest
 from PIL import Image
@@ -20,10 +21,16 @@ from fichero_server.models import ActionAudit, Document, FileType, ImageEditChai
 CHAIN_NAMES = sorted(_OPERATION_MODELS.keys() | _PARAMETERLESS_OPERATIONS)
 # Not a pixel row on one page: a split, a blank mark and a region cut write documents or flags, and have their own tests.
 OWN_TESTS = {"segment", "mark_blank", "square"}
-HAND_WRITTEN = {"crop", "rotate", "straighten", "enhance", "remove_background"}  # their rows do not carry `who` yet
-NEEDS = {"crop": {"left": 5, "top": 5, "width": 50, "height": 40}, "rotate": {"angle": 90}}  # the hand-written actions with a required setting
+NEEDS = {"crop": {"left": 5, "top": 5, "width": 50, "height": 40}, "rotate": {"angle": 90}}  # the actions with a required setting
 PIXEL_NAMES = [name for name in CHAIN_NAMES if name not in OWN_TESTS]
 CTX = ActionContext(actor="ui", library_path="/lib/test.fichero")
+
+
+@pytest.fixture(autouse=True)
+def engine_temp_dir_is_this_tests_own(tmp_path_factory, monkeypatch):
+    """The editor writes under `tempfile.gettempdir()/fichero-image-edits`; with TMPDIR unset that is the shared /tmp,
+    where another user's copy of the folder makes the write a PermissionError (#7316)."""
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path_factory.mktemp("engine-tmp")))
 
 
 def _page(db) -> Document:
@@ -62,9 +69,19 @@ def test_invoking_it_writes_one_row_and_one_audit_entry_and_undo_removes_it(db, 
     rows = result.result["operations"]
     assert [row["op"] for row in rows] == ["rotate", name], rows
     assert isinstance(rows[-1]["params"], dict)
-    if name not in HAND_WRITTEN:
-        assert rows[-1]["who"] == "run r1"
+    assert rows[-1]["who"] == "run r1"
     audits = db.query(ActionAudit)
     assert len(audits) == audits_before + 1 and audits[-1].action_name == f"image.{name}"
     asyncio.run(undo_action(audits[-1].id, request=None, db=db, ctx=CTX, x_fichero_library_path=CTX.library_path, x_fichero_origin_window=None))
     assert [row["op"] for row in _rows(db, doc)] == ["rotate"]
+
+
+@pytest.mark.parametrize("who", ["anyone at all", "x" * 80, "run", "person\nrun r1"])
+def test_who_takes_a_person_a_run_or_a_batch_and_nothing_else(who):
+    from pydantic import ValidationError
+
+    model = registry.get("image.rotate").params_model
+    with pytest.raises(ValidationError):
+        model(document_id="d", angle=90, who=who)
+    for ok in ("person", "recipe", "run r1", "batch b7"):
+        assert model(document_id="d", angle=90, who=ok).who == ok

@@ -168,6 +168,19 @@ def _picture_document_or_404(db: Database, doc_id: str) -> Document:
 _inline_thumbnail_permits = threading.BoundedSemaphore(2)
 
 
+def _refresh_thumbnail_then_release(doc, package_path, db) -> None:
+    """Make the current thumbnail after a stale one was served. The inline permit is taken here, without waiting, so a
+    request dropped before this runs cannot lose one; with none free the refresh is skipped and the next request tries again."""
+    from fichero_server.db.storage import ensure_thumbnail
+
+    if not _inline_thumbnail_permits.acquire(blocking=False):
+        return
+    try:
+        ensure_thumbnail(doc, package_path=package_path, db=db)
+    finally:
+        _inline_thumbnail_permits.release()
+
+
 def _inline_content_disposition(filename: str) -> str:
     """Build a Content-Disposition header safe for non-ASCII filenames."""
     ascii_fallback = (
@@ -222,6 +235,29 @@ async def get_thumbnail(
         )
         perf["cache_state"] = "hit" if thumb_path else "miss"
 
+        if not thumb_path:
+            # A thumbnail request never waits on a run (#7117): when the current revision has none (an edit or a run moved
+            # it) the last good one is served now and the current one is made after; a document whose thumbnail is being
+            # made right now is shed like a storm, not queued behind the lock.
+            from fichero_server.db.storage import last_good_thumbnail, thumbnail_is_being_made
+
+            stale = await asyncio.to_thread(last_good_thumbnail, doc, package_path)
+            being_made = await asyncio.to_thread(thumbnail_is_being_made, doc.id)
+            if stale is not None:
+                # The refresh (a background task) takes an inline permit itself, so a grid of stale pages cannot queue N jobs.
+                if not being_made:
+                    background_tasks.add_task(_refresh_thumbnail_then_release, doc, package_path, db)
+                perf["cache_state"] = "stale"
+                return FileResponse(stale, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+            if being_made:
+                perf["cache_state"] = "shed"
+                return JSONResponse(
+                    status_code=404,
+                    content={
+                        "detail": "Thumbnail not yet generated: try again in a moment",
+                        "reason": NOT_GENERATED_YET,
+                    },
+                )
         if not thumb_path:
             # BOUNDED inline generation (perf audit 2026-08-19): during an
             # import, thousands of concurrent misses each generated inline on

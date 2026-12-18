@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field
+from fichero_server.media.enhance.params import RotateParams
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -14,9 +14,7 @@ if TYPE_CHECKING:
 STEP = "rotate"
 
 
-class Params(BaseModel):
-    angle: float = Field(ge=-360.0, le=360.0)
-    expand: bool = True
+Params = RotateParams
 
 
 def run(image: Image.Image, params: Params) -> tuple[Image.Image, dict[str, Any]]:

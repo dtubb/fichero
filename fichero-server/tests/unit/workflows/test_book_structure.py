@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import sys
 from pathlib import Path
 
 import fitz
@@ -67,6 +68,28 @@ def test_extract_book_structure_from_pdf_builds_hierarchy(tmp_path: Path):
     markdown = render_book_structure_markdown(nodes)
     assert "Chapter: Chapter 1 (1-4)" in markdown
     assert "  - Section: Section 1.1 (2-3)" in markdown
+
+
+def test_the_outline_and_page_labels_are_read_without_pymupdf(tmp_path: Path, monkeypatch):
+    """A PDF's outline levels and its page labels come through pypdfium2 (#4609): PyMuPDF is not importable
+    once the file is written."""
+    pdf_path = tmp_path / "book.pdf"
+    _write_pdf_with_toc(
+        pdf_path,
+        toc=[[1, "Chapter 1", 1], [2, "Section 1.1", 2], [1, "Chapter 2", 3]],
+        page_count=4,
+        page_label_prefix="Front ",
+    )
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+    nodes = extract_book_structure_from_pdf(pdf_path, source_document_id="book-doc")
+
+    assert [(n.level, n.title, n.start_sequence, n.end_sequence, n.source_page_label) for n in nodes] == [
+        (1, "Chapter 1", 1, 2, "Front 1"),
+        (2, "Section 1.1", 2, 2, "Front 2"),
+        (1, "Chapter 2", 3, 4, "Front 3"),
+    ]
 
 
 def test_book_structure_tool_persists_nodes(tmp_path: Path):

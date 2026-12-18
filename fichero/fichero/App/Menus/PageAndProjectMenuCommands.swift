@@ -33,6 +33,10 @@ struct PageAndProjectMenuCommands: Commands {
             // ⌘±/⌘⇧M/⌘⌥L shortcuts on the leaf items).
             ImagePreviewMenuCommands()
 
+            Menu("Orders") {
+                Button("Manage Orders…") { NotificationCenter.default.post(name: .manageOrders, object: nil) }
+            }
+
             Divider()
             RotateImageMenuSection()
 

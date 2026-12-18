@@ -103,7 +103,6 @@
     "/api/chat/conversations/{conversation_id}/duplicate": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/chat/conversations/{conversation_id}/workspace": "Chat workspace binding; api-reference documents route families, per-path callout pending.",
     "/api/chat/extract-text": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
-    "/api/chat/providers": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/citation-usages": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/citations/document/{document_id}": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/citations/document/{document_id}.bib": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",

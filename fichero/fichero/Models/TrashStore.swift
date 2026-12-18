@@ -173,9 +173,9 @@ final class TrashStore: ChangeEventConsumer {
     /// that folder is gone or in the Trash. The selection is ONE step on the window's stack
     /// (`UndoableChange.batch`, named "Put Back 3 Items"), so ⌘Z sends all of it back to the Trash. Each
     /// put-back entry leaves the list in place; `notice` holds the engine's sentence about where the last
-    /// one went.
+    /// one went. `folderId` is the folder the items were dragged onto: they go there, not where they came from.
     @discardableResult
-    func putBack(_ ids: [String], steps: WindowSteps? = nil) async -> String? {
+    func putBack(_ ids: [String], into folderId: String? = nil, steps: WindowSteps? = nil) async -> String? {
         isWorking = true
         defer { isWorking = false }
         var said: [String] = []
@@ -185,7 +185,7 @@ final class TrashStore: ChangeEventConsumer {
                 service: actions, steps: steps, afterEach: { [weak self] in await self?.load() },
                 change: { id in
                     let result = try await self.actions.invokeAction(
-                        name: "document.restore", params: TrashPutBackParams(docId: id)
+                        name: "document.restore", params: TrashPutBackParams(docId: id, toFolderId: folderId)
                     )
                     if let sentence = result.resultObjectStrings["put_back"]?["message"] { said.append(sentence) }
                     self.entries.removeAll { $0.id == id }
@@ -206,6 +206,13 @@ final class TrashStore: ChangeEventConsumer {
             notice = said.count == 1 ? said[0] : "Put back \(said.count) items. " + (said.last ?? "")
         }
         return said.last
+    }
+
+    /// The items of a drag (document ids, bare or `doc:`-prefixed) that this Trash lists, as bare ids in the Trash's
+    /// order: what a drop on a folder puts back there. Empty for a drag of live documents, which is a move.
+    func draggedOut(_ prefixedIds: [String]) -> [String] {
+        let dragged = Set(prefixedIds.filter { !$0.contains(":") || $0.hasPrefix("doc:") }.map { extractActualId(from: $0) })
+        return entries.map(\.id).filter(dragged.contains)
     }
 
     /// Empty Trash…, first half: read what would go and ask (`emptyQuestion`). Nothing is removed.
@@ -273,11 +280,14 @@ final class TrashStore: ChangeEventConsumer {
     }
 }
 
-/// `document.restore`'s params for one Put Back: the item, which the engine returns to where it came from.
+/// `document.restore`'s params for one Put Back: the item, which the engine returns to where it came from, or to
+/// `toFolderId` when it was dragged onto that folder (left out of the JSON when nil).
 struct TrashPutBackParams: Encodable, Sendable {
     let docId: String
+    var toFolderId: String?
 
     enum CodingKeys: String, CodingKey {
         case docId = "doc_id"
+        case toFolderId = "to_folder_id"
     }
 }

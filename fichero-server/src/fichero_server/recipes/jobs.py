@@ -169,7 +169,7 @@ DISTIL: dict[str, Distil] = {
         teacher="the regions a person drew or corrected", student="a YOLO layout model", trainer="training.yolo_local",
         measure="region agreement on held-out corrected pages"),
     "correct": Distil(why="not built yet: the thinking palaeographer's corrections as lessons (#4642)"),
-    "find-names-tag-words": Distil(why="not built yet: Fichero has no spaCy trainer (#5536)"),
+    "find-names-tag-words": Distil(why="not offered yet: the spaCy trainer (training.spacy_names_local) exists, but no action starts it (#5536)"),
     "find-lines": Distil(why=_NOT_YET),
     "find-the-script": Distil(why=_NOT_YET),
     "refine-shapes": Distil(why=_NOT_YET),

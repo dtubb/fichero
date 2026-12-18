@@ -53,7 +53,7 @@ struct LibraryLayoutSection: View {
         case .columns: "columns"
         case .canvas: "canvas"
         case .space: "space"
-        case .grid, .cards, .timeline, .calendar, .geoMap: nil
+        case .grid, .cards, .timeline, .calendar, .geoMap, .words: nil
         }
     }
 

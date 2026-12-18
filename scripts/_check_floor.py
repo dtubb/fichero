@@ -61,3 +61,19 @@ def require_scan_floor(count: int, floor: int, what: str) -> None:
             file=sys.stderr,
         )
         sys.exit(2)
+
+
+def require_reasoned_allowlist(entries: "dict[str, str]", what: str) -> None:
+    """Exit 1 when an allowlist entry has no written reason (code-org.dead.waiver).
+
+    Args:
+        entries: allowlist entry -> the reason it is kept.
+        what: human noun for the allowlist, e.g. "dead-file waivers".
+    """
+    bare = sorted(name for name, reason in entries.items() if not (reason or "").strip())
+    if bare:
+        print(
+            f"{what}: {len(bare)} entr{'y' if len(bare) == 1 else 'ies'} with no written reason: " + ", ".join(bare),
+            file=sys.stderr,
+        )
+        sys.exit(1)

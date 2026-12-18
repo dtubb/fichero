@@ -62,7 +62,6 @@ struct SidebarItemRow: View {
     @Environment(WindowState.self) var windowState
     /// Finder-style Open in New Tab / New Window for sidebar rows (#1685).
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.horizontalSizeClass) var horizontalSizeClass
     /// True while the sidebar is the focused pane. Drives the inactive-selection
     /// grey: a selected row keeps its accent name+icon only while the sidebar
     /// has focus, and goes `.secondary` grey when focus is in the library/center

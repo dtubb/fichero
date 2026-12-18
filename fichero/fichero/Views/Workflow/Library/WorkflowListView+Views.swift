@@ -65,9 +65,40 @@ extension WorkflowListView {
                         .foregroundStyle(.primary)
                 }
             }
+            toolsSection
         }
         .onChange(of: selectedWorkflowIds) { _, newValue in
             selectedWorkflowId = newValue.first
+        }
+    }
+
+    /// The Tools section: every tool the engine offers, one titled section per group; a row opens the tool's page.
+    @ViewBuilder
+    var toolsSection: some View {
+        let groups = RecipeToolsSection.groups(from: toolCategories)
+        let toolsByName = Dictionary(
+            toolCategories.flatMap(\.tools).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        ForEach(groups) { group in
+            Section {
+                ForEach(group.toolNames, id: \.self) { name in
+                    if let tool = toolsByName[name] {
+                        Button(tool.displayName) { shownTool = tool }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("recipeTool.\(name)")
+                    }
+                }
+            } header: {
+                Text("Tools · \(group.title)").foregroundStyle(.primary)
+            }
+        }
+    }
+
+    func loadToolCategories() async {
+        do {
+            toolCategories = try await workflowService.listToolsGrouped().categories
+        } catch {
+            // The section stays empty; the workflows list is unaffected.
+            toolCategories = []
         }
     }
 

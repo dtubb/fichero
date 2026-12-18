@@ -241,6 +241,14 @@ Between machines a transfer is always a copy. The sending engine pushes; the far
   cluster account (CCDB on the Alliance); 409 if a key is already made (it would orphan the one already added).
   `public` shows the same public half again (404 before one is made). Owner only. `DELETE .../key` removes both halves.
 
+`POST /api/hpc/clusters/{cluster_id}/key/replace` · `POST /api/hpc/clusters/{cluster_id}/key/replace/confirm`
+
+- Replace Key (`crypto.ssh.replace-key`). `replace` makes a second pair beside the first (optional `key_type`, as
+  for `make`) and answers `{cluster_id, public_key, key_type, note}` with the new public half to add at the cluster;
+  the old key stays in use. `confirm` logs in with the new key; only when that login succeeds is the old pair
+  deleted. A failed login answers 409 with the reason and keeps the old pair. Each step is audited
+  (`hpc.key.replace.start`, `.done`, `.failed`); not undoable. Owner only.
+
 ## Remote runs in Activity (#5740)
 
 `POST /api/reading-at-scale/jobs/{job_id}/catch-up`
@@ -1836,6 +1844,7 @@ Each line is drawn from the route's own summary in `openapi.json`.
 
 **Reading orders:**
 
+- `GET /api/reading-orders/flows/document/{document_id}`: the crossings of live flows that leave this page or arrive on it.
 - `GET /api/reading-orders/flows/onto/{document_id}`: the flows this page's segments could join, nearest earlier page first.
 - `POST /api/reading-orders/{order_id}/place`: the single reorder call made by the Reader, the Inspector and the Segments pane. It is audited and undoable.
 
@@ -1906,6 +1915,7 @@ Spec: `docs/contributor_manual/specs/source/models-chains-and-projects.md` (`sou
 - `POST /api/auth/key-challenge` — a nonce for any valid P-256 key, whether or not it is registered yet (`multiuser.second-device-by-synced-key`); the device signs it for `sign-in-by-key`.
 - `POST /api/auth/sign-in-by-key` — sign in with a trusted key from a device the engine has not seen: on the first success the engine registers that device.
 - `GET /api/kg/comments` — the live comments on one node, oldest first; a reply carries its `parent_id`.
+- `GET /api/kg/review-precision` — per maker (provider, model, prompt version) and per kind: how much of what a person reviewed they verified (#7758).
 - `PUT /api/pair/own-devices` — turn signing in on your own devices on or off (`signin.own.*`, #6568); turning it on mints a new enrollment secret, stored only as a hash.
 - `POST /api/recipes/candidates/add` — add a model by its id or address (`models.manage.add-by-id-or-url`, #6588): one bookmarked card, filled in from the Hub; never chosen by the recipe rules until it is set up.
 - `POST /api/recipes/candidates/bookmark` — keep a found card without downloading it (`models.bookmark.kept-not-added`, #5460).

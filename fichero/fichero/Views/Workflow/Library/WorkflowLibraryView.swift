@@ -20,6 +20,9 @@ struct WorkflowListView: View {
     @State var isManagingDefaults = false
     @State private var showResetDefaultsConfirmation = false
     @State var templateOperationMessage: String?
+    /// The Tools section's data: the engine's grouped tools answer (`recipe-tools.surface.tools-section-and-page`).
+    @State var toolCategories: [CategoryTools] = []
+    @State var shownTool: ToolInfo?
     @State var workflowToRename: WorkflowSidebarItem?
     @State var renameDraft: String = ""
     let featureManager = FeatureManager.shared
@@ -43,6 +46,10 @@ struct WorkflowListView: View {
             .task {
                 guard !Task.isCancelled else { return }
                 await loadWorkflows()
+            }
+            .task { await loadToolCategories() }
+            .sheet(item: $shownTool) { tool in
+                RecipeToolPageView(tool: tool)
             }
             .onChange(of: executionObserver.workflowCompletedCount) { _, _ in
                 Task { await loadWorkflows() }
@@ -141,7 +148,7 @@ struct WorkflowListView: View {
                     listView
                 case .table:
                     tableView
-                case .columns, .grid, .cards, .timeline, .calendar, .geoMap, .canvas, .space, .workspace:
+                case .columns, .grid, .cards, .timeline, .calendar, .geoMap, .words, .canvas, .space, .workspace:
                     // Columns/Canvas/Space fall back to the same list view for
                     // workflows — the Miller browser is a library-content
                     // affordance (#4160 step 4), not a workflow one.

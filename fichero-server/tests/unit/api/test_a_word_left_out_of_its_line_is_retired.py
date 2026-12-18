@@ -35,10 +35,10 @@ def _counting_text(db, segment_id: str) -> str | None:
 
 
 def _words(db, line: Segment) -> list[Segment]:
-    from fichero_server.api.routes.document.segment_readings import _segment_order_key
+    from fichero_server.api.routes.document.segment_readings import segment_order_key
 
     rows = [s for s in db.all(Segment) if s.parent_segment_id == line.id and s.deleted_at is None]
-    return sorted(rows, key=_segment_order_key)
+    return sorted(rows, key=segment_order_key)
 
 
 def _a_line_of_words(db, doc_id: str) -> Segment:

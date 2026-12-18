@@ -3570,17 +3570,6 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
-    @target_app.command("list-providers")
-    def chat_list_providers_get(
-        ctx: typer.Context,
-    ) -> None:
-        """List Providers (GET /api/chat/providers)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = "/api/chat/providers"
-            params = None
-            return client.request("GET", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("list-agent-workspaces")
     def chat_list_agent_workspaces_get(
         ctx: typer.Context,
@@ -8540,12 +8529,18 @@ def register_generated_openapi_commands(
     def hpc_make_cluster_key_post(
         ctx: typer.Context,
         cluster_id: str = typer.Argument(..., help='Cluster Id'),
+        key_type: Optional[str] = typer.Option(None, '--key-type', help="Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make."),
     ) -> None:
         """Make Cluster Key (POST /api/hpc/clusters/{cluster_id}/key/make)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/make"
             params = None
-            return client.request("POST", endpoint_path, params=params)
+            payload = _build_json_payload({
+                "key_type": key_type,
+            }, {
+                "key_type": {'type': 'string', 'nullable': True, 'title': 'Key Type', 'description': "Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make.", 'x-cli-required': False},
+            }, required=False)
+            return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     @target_app.command("get-cluster-public-key")
@@ -8558,6 +8553,36 @@ def register_generated_openapi_commands(
             endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/public"
             params = None
             return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("start-replace-cluster-key")
+    def hpc_start_replace_cluster_key_post(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+        key_type: Optional[str] = typer.Option(None, '--key-type', help="Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make."),
+    ) -> None:
+        """Start Replace Cluster Key (POST /api/hpc/clusters/{cluster_id}/key/replace)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/replace"
+            params = None
+            payload = _build_json_payload({
+                "key_type": key_type,
+            }, {
+                "key_type": {'type': 'string', 'nullable': True, 'title': 'Key Type', 'description': "Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make.", 'x-cli-required': False},
+            }, required=False)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("finish-replace-cluster-key")
+    def hpc_finish_replace_cluster_key_post(
+        ctx: typer.Context,
+        cluster_id: str = typer.Argument(..., help='Cluster Id'),
+    ) -> None:
+        """Finish Replace Cluster Key (POST /api/hpc/clusters/{cluster_id}/key/replace/confirm)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/hpc/clusters/{cluster_id}/key/replace/confirm"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("list-cluster-models")
@@ -10935,6 +10960,17 @@ def register_generated_openapi_commands(
                 "style": {'type': 'string', 'enum': ['narrative', 'list', 'footnoted'], 'title': 'ParagraphStyle', 'description': 'Supported paragraph render styles.', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("get-review-precision")
+    def kg_get_review_precision_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Get Review Precision (GET /api/kg/review-precision)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/kg/review-precision"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("propose-entity-merge-candidates-from-co-occurrence-overlap", hidden=True)
@@ -14391,6 +14427,18 @@ def register_generated_openapi_commands(
             params = {
                 "include_deleted": include_deleted,
             }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("flow-continuations")
+    def reading_orders_flow_continuations_get(
+        ctx: typer.Context,
+        document_id: str = typer.Argument(..., help='Document Id'),
+    ) -> None:
+        """Flow Continuations (GET /api/reading-orders/flows/document/{document_id})."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/reading-orders/flows/document/{document_id}"
+            params = None
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
@@ -19404,6 +19452,68 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    target_app = existing_apps.get('terms')
+    if target_app is None:
+        target_app = typer.Typer(help='Generated OpenAPI commands for terms endpoints.', no_args_is_help=True)
+        root_app.add_typer(target_app, name='terms')
+        existing_apps['terms'] = target_app
+
+    @target_app.command("concordance")
+    def terms_concordance_get(
+        ctx: typer.Context,
+        descending: Optional[bool] = typer.Option(None, '--descending/--no-descending', help='Descending.'),
+        folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        level: Optional[str] = typer.Option(None, '--level', help='Level.'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='rows returned; `count` stays the total.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+        sort: Optional[str] = typer.Option(None, '--sort', help='left, right, date or order.'),
+        term: str = typer.Option(..., '--term', help='Term.'),
+        window: Optional[int] = typer.Option(None, '--window', help='words kept each side of the term.'),
+    ) -> None:
+        """Concordance (GET /api/terms/concordance)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/terms/concordance"
+            params = {
+                "descending": descending,
+                "folder_id": folder_id,
+                "kind": kind,
+                "level": level,
+                "limit": limit,
+                "offset": offset,
+                "sort": sort,
+                "term": term,
+                "window": window,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("vocabulary")
+    def terms_vocabulary_get(
+        ctx: typer.Context,
+        descending: Optional[bool] = typer.Option(None, '--descending/--no-descending', help='Descending.'),
+        folder_id: Optional[str] = typer.Option(None, '--folder-id', help='the set: a folder and everything under it; empty is the whole project.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='which reading is counted.'),
+        level: Optional[str] = typer.Option(None, '--level', help='at which level of that reading.'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        min_count: Optional[int] = typer.Option(None, '--min-count', help='Min Count.'),
+        sort: Optional[str] = typer.Option(None, '--sort', help='count, rate, documents, first, last, unevenness or term.'),
+    ) -> None:
+        """Vocabulary (GET /api/terms/vocabulary)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/terms/vocabulary"
+            params = {
+                "descending": descending,
+                "folder_id": folder_id,
+                "kind": kind,
+                "level": level,
+                "limit": limit,
+                "min_count": min_count,
+                "sort": sort,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     target_app = existing_apps.get('topics')
     if target_app is None:
         target_app = typer.Typer(help='Generated OpenAPI commands for topics endpoints.', no_args_is_help=True)
@@ -20158,6 +20268,7 @@ def register_generated_openapi_commands(
         doc_id: str = typer.Argument(..., help='Doc Id'),
         artifact_id: Optional[str] = typer.Option(None, '--artifact-id', help='Artifact Id.'),
         compare_types: Optional[str] = typer.Option(None, '--compare-types', help='Compare Types.'),
+        order: Optional[str] = typer.Option(None, '--order', help='Order.'),
         pages: Optional[str] = typer.Option(None, '--pages', help='Pages.'),
         representation: Optional[str] = typer.Option(None, '--representation', help='Representation.'),
     ) -> None:
@@ -20167,6 +20278,7 @@ def register_generated_openapi_commands(
             params = {
                 "artifact_id": artifact_id,
                 "compare_types": compare_types,
+                "order": order,
                 "pages": pages,
                 "representation": representation,
             }

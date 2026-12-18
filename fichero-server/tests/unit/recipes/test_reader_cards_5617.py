@@ -125,8 +125,7 @@ def test_source_find_broken_reader_unusable(client, here):
     assert _kraken(client)["kraken-trained-ad6820820952"]["available"] is True
     weights.write_bytes(b"")
 
-    kraken = next(p for p in client.get("/api/chat/providers").json()["items"] if p["id"] == "kraken")
-    offered = set(kraken["models"])
+    offered = {model_id for model_id, row in _kraken(client).items() if row["available"]}
     assert "kraken-zenodo-7933402" in offered
     assert not offered & {"kraken-trained-ad6820820952", "kraken-mccatmus"}, offered
 

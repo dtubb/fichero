@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from fichero_server.core.naturalsort import natural_key
 from fichero_server.core.timeutil import utc_now
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Optional
+from typing import TYPE_CHECKING, Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -28,10 +28,7 @@ from fichero_server.api.main import get_library_database, get_library_database_f
 from fichero_server.api.routes.workflow.batch import BatchResponse, get_batch_manager
 from fichero_server.api.routes.document.documents import _descendant_document_ids
 from fichero_server.db import Database
-from fichero_server.media.enhance import deskew as deskew_step, rotate as rotate_step
-from fichero_server.media.enhance import bleed_through as bleed_through_step, ruled_lines as ruled_lines_step
-from fichero_server.media.enhance import stain_flatten as stain_flatten_step
-from fichero_server.media.enhance import binarise as binarise_step, denoise as denoise_step
+from fichero_server.media.enhance import params as enhance_params  # the request-side params only; each step loads where it runs (#3950)
 from fichero_server.models import DocType, Document, FileType, ImageEditChain
 from fichero_server.models.anchors import NodeRegion, RegionConfidence
 from fichero_server.split_carry import carry_readings_over
@@ -66,11 +63,11 @@ class CropOperationRequest(BaseModel):
     page: int = Field(1, ge=1)
 
 
-class RotateOperationRequest(rotate_step.Params):
+class RotateOperationRequest(enhance_params.RotateParams):
     page: int = Field(1, ge=1)
 
 
-class StraightenOperationRequest(deskew_step.Params):
+class StraightenOperationRequest(enhance_params.DeskewParams):
     page: int = Field(1, ge=1)
     angle: Optional[float] = Field(
         None, ge=-45.0, le=45.0,
@@ -117,23 +114,23 @@ class FuzzyCleanOperationRequest(BaseModel):
     page: int = Field(1, ge=1)
 
 
-class StainFlattenOperationRequest(stain_flatten_step.Params):
+class StainFlattenOperationRequest(enhance_params.StainFlattenParams):
     page: int = Field(1, ge=1)
 
 
-class RuledLinesOperationRequest(ruled_lines_step.Params):
+class RuledLinesOperationRequest(enhance_params.RuledLinesParams):
     page: int = Field(1, ge=1)
 
 
-class BleedThroughOperationRequest(bleed_through_step.Params):
+class BleedThroughOperationRequest(enhance_params.BleedThroughParams):
     page: int = Field(1, ge=1)
 
 
-class DenoiseOperationRequest(denoise_step.Params):
+class DenoiseOperationRequest(enhance_params.DenoiseParams):
     page: int = Field(1, ge=1)
 
 
-class BinariseOperationRequest(binarise_step.Params):
+class BinariseOperationRequest(enhance_params.BinariseParams):
     page: int = Field(1, ge=1)
 
 
@@ -929,13 +926,14 @@ def _render_op(document_id: str, source_path: Path, op: dict[str, Any], page: in
 
 
 def crop_image_impl(
-    db: Database, document_id: str, request: CropOperationRequest
+    db: Database, document_id: str, request: CropOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
     op = {
         "op": "crop",
         "page": page,
+        "who": who,
         "params": {
             "left": request.left,
             "top": request.top,
@@ -948,13 +946,14 @@ def crop_image_impl(
 
 
 def rotate_image_impl(
-    db: Database, document_id: str, request: RotateOperationRequest
+    db: Database, document_id: str, request: RotateOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
     op = {
         "op": "rotate",
         "page": page,
+        "who": who,
         "params": {"angle": request.angle, "expand": request.expand},
     }
     chain = _render_and_append(db, document_id, source_path, op, page)
@@ -963,7 +962,7 @@ def rotate_image_impl(
 
 
 def straighten_image_impl(
-    db: Database, document_id: str, request: StraightenOperationRequest
+    db: Database, document_id: str, request: StraightenOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
@@ -972,12 +971,15 @@ def straighten_image_impl(
         angle, method = float(request.angle), "person"
         derived = _apply_operation(base, {"op": "straighten", "params": {"angle": angle, "expand": True}})
     else:
+        from fichero_server.media.enhance import deskew as deskew_step  # lazy (#3950)
+
         derived, account = deskew_step.run(base, deskew_step.Params())  # the one deskew: the angle it found and the page turned by it
         angle, method = account["angle"], "auto"
     op = {
         "op": "straighten",
         "page": page,
         "params": {"angle": angle, "expand": True, "method": method},
+        "who": who,
     }
     op["derived_path"] = _write_derived_image(document_id, page, derived)
     op["created_at"] = utc_now().isoformat()
@@ -988,13 +990,14 @@ def straighten_image_impl(
 
 
 def enhance_image_impl(
-    db: Database, document_id: str, request: EnhanceOperationRequest
+    db: Database, document_id: str, request: EnhanceOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
     op = {
         "op": "enhance",
         "page": page,
+        "who": who,
         "params": {
             "brightness": request.brightness,
             "contrast": request.contrast,
@@ -1010,13 +1013,14 @@ def enhance_image_impl(
 
 
 def remove_background_image_impl(
-    db: Database, document_id: str, request: RemoveBackgroundOperationRequest
+    db: Database, document_id: str, request: RemoveBackgroundOperationRequest, *, who: str = "person"
 ) -> ImageEditChain:
     doc = _get_or_404_document(db, document_id)
     source_path, page = _resolve_source_and_page(db, doc, request.page)
     op = {
         "op": "remove_background",
         "page": page,
+        "who": who,
         "params": {"method": request.method, "threshold": request.threshold},
     }
     return _render_and_append(db, document_id, source_path, op, page)
@@ -1540,6 +1544,10 @@ class SetImageOperationsParams(BaseModel):
     operations: list[dict[str, Any]] = Field(default_factory=list)
 
 
+#: Who made an edit: a person, the Prepare run (`recipe`), or a run or batch by its id. Bounded, so a caller cannot write free text onto a chain row.
+WhoField = Annotated[str, Field(max_length=64, pattern=r"^(person|recipe|run \S+|batch \S+)$")]
+
+
 class ClearImageOperationsParams(BaseModel):
     """Params for image.clear_operations — delete the whole edit chain."""
 
@@ -1548,22 +1556,27 @@ class ClearImageOperationsParams(BaseModel):
 
 class CropImageActionParams(CropOperationRequest):
     document_id: str
+    who: WhoField = "person"
 
 
 class RotateImageActionParams(RotateOperationRequest):
     document_id: str
+    who: WhoField = "person"
 
 
 class StraightenImageActionParams(StraightenOperationRequest):
     document_id: str
+    who: WhoField = "person"
 
 
 class EnhanceImageActionParams(EnhanceOperationRequest):
     document_id: str
+    who: WhoField = "person"
 
 
 class RemoveBackgroundImageActionParams(RemoveBackgroundOperationRequest):
     document_id: str
+    who: WhoField = "person"
 
 
 class SegmentImageActionParams(SegmentOperationRequest):
@@ -1683,7 +1696,7 @@ def _action_crop(
     db: Database, params: CropImageActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = crop_image_impl(db, params.document_id, params)
+    chain = crop_image_impl(db, params.document_id, params, who=params.who)
     after_ops = [dict(op) for op in chain.operations]
     return _chain_result(chain), _image_chain_spec(
         params.document_id, before_ops, after_ops
@@ -1701,7 +1714,7 @@ def _action_straighten(
     db: Database, params: StraightenImageActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = straighten_image_impl(db, params.document_id, params)
+    chain = straighten_image_impl(db, params.document_id, params, who=params.who)
     after_ops = [dict(op) for op in chain.operations]
     return _chain_result(chain), _image_chain_spec(
         params.document_id, before_ops, after_ops
@@ -1719,7 +1732,7 @@ def _action_enhance(
     db: Database, params: EnhanceImageActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = enhance_image_impl(db, params.document_id, params)
+    chain = enhance_image_impl(db, params.document_id, params, who=params.who)
     after_ops = [dict(op) for op in chain.operations]
     return _chain_result(chain), _image_chain_spec(
         params.document_id, before_ops, after_ops
@@ -1737,7 +1750,7 @@ def _action_remove_background(
     db: Database, params: RemoveBackgroundImageActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = remove_background_image_impl(db, params.document_id, params)
+    chain = remove_background_image_impl(db, params.document_id, params, who=params.who)
     after_ops = [dict(op) for op in chain.operations]
     return _chain_result(chain), _image_chain_spec(
         params.document_id, before_ops, after_ops

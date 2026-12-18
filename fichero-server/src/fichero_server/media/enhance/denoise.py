@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field
+from fichero_server.media.enhance.params import DenoiseParams
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -12,9 +12,7 @@ if TYPE_CHECKING:
 STEP = "denoise"
 
 
-class Params(BaseModel):
-    radius: int = Field(3, ge=3, le=5, description="Median filter size (3 or 5; 4 and above 5 read as 5).")
-    speck: int = Field(5, ge=0, le=9, description="Ink blobs no larger than this many pixels each way are removed; 0 is off.")
+Params = DenoiseParams
 
 
 def run(image: Image.Image, params: Params) -> tuple[Image.Image, dict[str, Any]]:

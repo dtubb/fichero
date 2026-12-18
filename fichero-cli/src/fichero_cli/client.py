@@ -611,6 +611,13 @@ class FicheroClient:
                 from fichero_cli.pairing import pinned_context
 
                 verify = pinned_context(self.base_url) or verify  # a host paired by its pin is trusted by it
+        elif transport is None and self.base_url.startswith("http://"):
+            # Never plain HTTP (`connection.cli-transport-fails-closed`, #7681): the key or session token would
+            # cross to a host nobody verified. The server's TCP listener is TLS-only, so nothing is lost.
+            raise FicheroError(
+                f"Refusing {self.base_url}: plain HTTP is neither encrypted nor verified. Use its https:// "
+                "address (`fichero pair` trusts a host by its link), or the app's socket on this Mac."
+            )
         self._client = httpx.Client(
             base_url=self.base_url, timeout=timeout, transport=transport,
             verify=verify,
@@ -1162,6 +1169,38 @@ class FicheroClient:
         if raw.get("failed"):
             raise FicheroError(f"{file_path.name}: {next(iter(raw['failed'].values()))}")
         return Document.model_validate(raw["documents"][0])
+
+    def import_folder(
+        self, folder: str | Path, files: list[Path], parent_id: str | None = None
+    ) -> dict[str, Any]:
+        """Upload the files of one folder in one request (#4579): `POST /api/documents/import-batch`, each
+        `files` part named by its path inside the folder (`Letters/sub/a.jpg`), so the engine rebuilds the
+        folder and imports it as a local folder drop. Returns the engine's answer (`documents`, `folder_id`)."""
+        from contextlib import ExitStack
+
+        top = Path(folder).expanduser()
+        # The folder's own name, also when it was given as `.` or ends in `..`.
+        top_name = top.resolve().name
+        parts = []
+        # ponytail: every file is open for the one request, so a folder is bounded by the open-file limit and the
+        # engine's upload limit; a larger folder needs an upload session the engine does not have yet.
+        with ExitStack() as opened:
+            for file_path in files:
+                try:
+                    # As listed, symlinks not followed: a link in the folder to a file elsewhere is uploaded
+                    # under the name it has in the folder.
+                    inside = Path(file_path).expanduser().relative_to(top)
+                except ValueError as exc:
+                    raise FicheroError(f"{file_path} is not inside {top}") from exc
+                try:
+                    handle = opened.enter_context(Path(file_path).open("rb"))
+                except OSError as exc:
+                    raise FicheroError(f"cannot open {file_path} for upload: {exc}") from exc
+                name = "/".join((top_name, *inside.parts))
+                parts.append(("files", (name, handle, "application/octet-stream")))
+            return self.request(
+                "POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=parts
+            )
 
     # -- workflows ---------------------------------------------------------
     def list_workflows(self) -> list[WorkflowResponse]:

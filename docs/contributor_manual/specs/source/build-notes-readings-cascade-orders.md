@@ -660,7 +660,7 @@ description that followed it was right about one of the two:
 |---|---|---|---|
 | `reading_order(pairs)` (`media/ocr_geometry.py`) | boxes | char span when every member has one, else top-then-left | — |
 | `_segment_row_sort_key(row)` (`routes/document/segments.py`) | rows, for the app's index mapping | `box_index` | `(created_at, id)` — **creation order** |
-| `_segment_order_key(row)` (`routes/document/segment_readings.py`) | rows, for derived text | `box_index` | `(bbox_y, bbox_x, id)` — **page order** |
+| `segment_order_key(row)` (`routes/document/segment_readings.py`) | rows, for derived text | `box_index` | `(bbox_y, bbox_x, id)` — **page order** |
 
 `reading_order` lives beside `union_bbox` because the old store's combine and the new store's
 joined text both need it, and "a second copy of this rule is how two combines would start
@@ -669,7 +669,7 @@ disagreeing about word order" (#4924). `_segment_row_sort_key` never falls back 
 rather than copying it. In all three, `id` is only ever the LAST resort that makes the sort total,
 never a meaningful position.
 
-**RULED 2026-09-26: `as-written` is PAGE order, so slice 10 imports `_segment_order_key`.** The
+**RULED 2026-09-26: `as-written` is PAGE order, so slice 10 imports `segment_order_key`.** The
 argument is in the name. *As written* means the order the source was written in — down the page and
 across the line. A line a person drew last but positioned third **was written third**, and an order
 that put it last would report the order of the editing session, not the order of the source: a
@@ -684,13 +684,13 @@ rules read first, which is why they agree on a converted page.
 
 **An imported segment remembers its place in its FILE (#5137, `62c62fbbd`).** `format.import` records
 `metadata.file_position` (the file's reading order for its blocks, then each block's lines and words
-as written), and `_segment_order_key` reads it in the same tier as `box_index`, because top-then-left
+as written), and `segment_order_key` reads it in the same tier as `box_index`, because top-then-left
 interleaves two columns and scrambles vertical text. **Pages imported before `62c62fbbd` have no
 `file_position` and keep box order until they are re-imported**; there is no backfill, and
 re-importing is the fix.
 
 **One of the three had a defect, found 2026-09-26 while enumerating them for this slice.**
-`_segment_order_key` sorted `(box_index, bbox_y, id)` with no `bbox_x`: two segments on one line
+`segment_order_key` sorted `(box_index, bbox_y, id)` with no `bbox_x`: two segments on one line
 share a `bbox_y`, and a hand-drawn word has no `box_index`, so **the words of a hand-segmented line
 came out of the derived text in uuid order** — precisely the paleography case, where a scholar
 segments words by hand. Fixed in `a79b901d8`; never released (the commit that introduced it is not
@@ -762,7 +762,7 @@ no order named (422); `OrderNeedsRenumbering`; a `legacy:` id.
 - Moving one entry writes one row (count the rows whose `version` changed); a forced
   renumber is its own audit row.
 - **Two tests, not one** (corrected 2026-09-26): a converted page's `as-written` order equals
-  **`_segment_order_key`** over that pass's live rows — page order, per the ruling above, not
+  **`segment_order_key`** over that pass's live rows — page order, per the ruling above, not
   `live_rows_in_order`, which is the app's index mapping and answers a different question — and an
   unconverted page's `as-written` order equals `reading_order` over the artifact's boxes. The
   earlier single test paired the row order against the box sorter, which is the wrong pairing for

@@ -47,6 +47,9 @@ struct ToolInfo: Codable, Identifiable {
     /// anchors_at, #5596). Mirrored for model sync; optional so older engines decode.
     let writes: [String]
     let anchorsAt: String?
+    /// The kind of model the tool needs (Python `model_kind`): "none", "text", "vision" or "speech".
+    /// Nil on an older engine; the app keeps no table of its own (`recipe-tools.card.kind-of-model`).
+    let modelKind: String?
 
     var id: String { name }
 
@@ -68,6 +71,7 @@ struct ToolInfo: Codable, Identifiable {
         case parallelism
         case writes
         case anchorsAt = "anchors_at"
+        case modelKind = "model_kind"
     }
 
     init(from decoder: Decoder) throws {
@@ -96,6 +100,7 @@ struct ToolInfo: Codable, Identifiable {
         parallelism = try container.decodeIfPresent(String.self, forKey: .parallelism)
         writes = try container.decodeIfPresent([String].self, forKey: .writes) ?? []
         anchorsAt = try container.decodeIfPresent(String.self, forKey: .anchorsAt)
+        modelKind = try container.decodeIfPresent(String.self, forKey: .modelKind)
     }
 
     /// Memberwise initializer for creating ToolInfo from code
@@ -121,7 +126,8 @@ struct ToolInfo: Codable, Identifiable {
         requiresGenerativeModel: Bool = false,
         parallelism: String? = nil,
         writes: [String] = [],
-        anchorsAt: String? = nil
+        anchorsAt: String? = nil,
+        modelKind: String? = nil
     ) {
         self.name = name
         self.displayName = displayName
@@ -145,6 +151,7 @@ struct ToolInfo: Codable, Identifiable {
         self.parallelism = parallelism
         self.writes = writes
         self.anchorsAt = anchorsAt
+        self.modelKind = modelKind
     }
 }
 

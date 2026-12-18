@@ -16,6 +16,10 @@
 > Tags: **[OK]** built and checked in the code · **[PARTIAL]** built in part, or built and not
 > reachable · **[GAP]** not built · **[BROKEN]** the code contradicts the line. The issues
 > filed from this review (milestone kg-rendering) are listed at the end.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent (the design)
 
@@ -241,6 +245,7 @@ For the graph find bar, the path chain and the graph List toggle.
   select the statement's first entity (`KGTimelineView.handleTap`, `KGMapView` pin tap); the
   timeline picks the nearest mark by date alone, so a tap in an empty stretch still selects
   something.
+  Built: (#6776, Swift uncompiled) a map pin holds every statement at its point and lists them; a row, like a timeline mark, requests the statement's passage in the Reader and the Preview (`.both`) (`KGMapPlaces`, `KGMapPlacesTests`).
   Was: that "Today" sentence describes the code before #6776; the timeline no longer selects on
   an empty stretch, and both views now also request the statement's page.
   Built: a timeline tap chooses the nearest mark within 14 points (`KGMarkHit.nearestIndex`) and
@@ -324,6 +329,17 @@ For the graph find bar, the path chain and the graph List toggle.
   canvas carries one spoken label. Not built: moving between nodes on the canvas itself with the
   arrow keys.
   Tests: `fichero/Tests/Unit/general/Views/Library/GraphAccessibleListTests.swift`.
+- `kg.render.library-graph-page-has-a-door` — **[PROPOSED]** (#7819) the whole library's graph opens from the app.
+  Built: `DocumentKGWebPane+Route.swift` maps `globalKGDocumentID` to `GET /view/kg/global`, and nothing opens it.
+  What the person sees: Project > Knowledge Graph (and a Graph button at the head of the Entities collection)
+  opens one page of the library's names and statements, drawn by the rules of this spec (names only, kinds
+  control, a mark that opens its statement), titled with the library's name; a library with no statements says so
+  and offers to run extraction, never an empty canvas. Above the edge ceiling of `kg-store-and-query.md` (Open
+  question 2) it asks for a scope.
+  *Tests:* to write: `LibraryGraphCommandOpensGlobalRouteTests.swift` in fichero/Tests/Unit/general/Views/Library/;
+  `test_view_kg_global_says_when_empty.py` in fichero-server/tests/unit/api/.
+  *Question for the owner:* a window of its own, or a mode of the Entities collection? Recommended: a mode of the
+  Entities collection (its Graph button), with the menu item selecting it, so there is one graph surface.
 
 ## Research flows (where each starts, and how many actions today)
 
@@ -444,6 +460,14 @@ under `fichero/Tests/Unit/general/Views/`; engine tests under `fichero-server/te
 - Size: M
 - Past 25 files, the builder splits it by area into commits: entity services, curation service,
   then the views that parse metadata.
+
+### Stage 4 — The whole-library graph has a door (#7819)
+
+#### Step 4.1 — Open the library's graph page from the app (#7819)
+- Behaviours: `kg.render.library-graph-page-has-a-door`
+- Tests: `LibraryGraphCommandOpensGlobalRouteTests.swift` in fichero/Tests/Unit/general/Views/Library/ (to write); `test_view_kg_global_says_when_empty.py` in fichero-server/tests/unit/api/ (to write)
+- Depends on: 1.1
+- Size: S
 
 ## Issues filed (milestone kg-rendering)
 

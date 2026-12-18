@@ -47,6 +47,10 @@ def as_dependencies() -> dict[str, str]:
         out = {HEALTH_KEYS.get(name, name): f"failed: {kind}" for name, kind in _WARNINGS.items()}
         if _PREVIOUS_STALL:
             out["previous_stall"] = _PREVIOUS_STALL
+        from fichero_server.core.duckdb_session import wal_set_aside_notes
+
+        if notes := wal_set_aside_notes():
+            out["wal_set_aside"] = " ".join(notes)
         if _MULTIUSER_WORDS:
             out["multiuser"] = _MULTIUSER_WORDS
         return out

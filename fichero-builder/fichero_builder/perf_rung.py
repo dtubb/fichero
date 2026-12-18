@@ -14,6 +14,9 @@ from fichero_builder import client
 
 ENGINE_PATHS = ("fichero-server/", "fichero-cli/", "fichero-mcp/", "pipeline/")
 APP_PATHS = ("fichero/",)
+# #7762 (0 reds in 235 train runs, 12 h in 5 days): the engine paths no perf workload runs or imports. A unit, integration or contract test and a
+# .md file move no figure; `tests/perf/`, `tests/conftest.py`, the fixtures and every source, script and dependency file still require the run.
+NO_FIGURE = ("fichero-server/tests/unit/", "fichero-server/tests/integration/", "fichero-server/tests/contracts/", "fichero-cli/tests/", "fichero-mcp/tests/")
 BASELINE = "scripts/perf_baseline.json"
 OWN_FRAME = "fichero_server/"  # a frame under this is ours, not a library's
 
@@ -32,9 +35,10 @@ def trial(root: Path | str | None = None):
 
 def required(changed: list[str]) -> str:
     """"" when the engine half is owed, else the reason it is not (a "not required" row, like red-on-base's)."""
-    if any(f.startswith(ENGINE_PATHS) for f in changed):
+    if any(f.startswith(ENGINE_PATHS) and not f.startswith(NO_FIGURE) and not f.endswith(".md") for f in changed):
         return ""
-    return "not required: no changed path is under fichero-server/, fichero-cli/, fichero-mcp/ or pipeline/"
+    return ("not required: no changed path is engine code, an engine dependency or a perf test (under fichero-server/, fichero-cli/, fichero-mcp/ or "
+            "pipeline/, outside their unit, integration and contract tests and their .md files)")
 
 
 def read_benchmarks(text: str) -> dict[str, float]:

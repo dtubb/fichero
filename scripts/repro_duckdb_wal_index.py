@@ -32,6 +32,7 @@ for f in (path, path + ".wal"):
 conn = duckdb.connect(path)
 conn.execute("CREATE TABLE t (id VARCHAR PRIMARY KEY, k VARCHAR)")
 conn.execute("CREATE INDEX idx_t_k ON t (k)")
+conn.execute("CREATE UNIQUE INDEX ux_t_id2 ON t (id)")  # #8046: unique indexes go stale too
 conn.close()
 subprocess.run([sys.executable, __file__, path, "child"])
 duckdb.connect(path).close()  # replay the WAL; the close checkpoints
@@ -39,5 +40,9 @@ conn = duckdb.connect(path)
 wrong = [k for (k,) in conn.execute("SELECT DISTINCT k FROM t").fetchall()
          if conn.execute("SELECT count(*) FROM t WHERE k = ?", [k]).fetchone()[0]
          != conn.execute("SELECT count(*) FROM t WHERE k || '' = ?", [k]).fetchone()[0]]
+try:  # a stale unique index: an UPDATE through it is a FATAL after the replay
+    conn.execute("UPDATE t SET id = id || 'x' WHERE k = 'key1'")
+except duckdb.Error as exc:
+    wrong.append(f"unique index: {type(exc).__name__}")
 print(f"duckdb {duckdb.__version__}: " + (f"{len(wrong)} of 10 keys wrong through the index" if wrong else "clean"))
 sys.exit(1 if wrong else 0)

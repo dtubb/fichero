@@ -2481,16 +2481,6 @@
       },
       {
         "method": "GET",
-        "path": "/chat/providers",
-        "operation_id": "list_providers_api_chat_providers_get",
-        "summary": "List Providers",
-        "path_params": [],
-        "query_params": [],
-        "request_model": null,
-        "response_model": "ChatProviderListResponse"
-      },
-      {
-        "method": "GET",
         "path": "/chat/workspaces",
         "operation_id": "list_agent_workspaces_api_chat_workspaces_get",
         "summary": "List Agent Workspaces",
@@ -5887,7 +5877,7 @@
           "cluster_id"
         ],
         "query_params": [],
-        "request_model": null,
+        "request_model": "HpcMakeKey",
         "response_model": "HpcPublicKey"
       },
       {
@@ -5895,6 +5885,30 @@
         "path": "/hpc/clusters/{cluster_id}/key/public",
         "operation_id": "get_cluster_public_key_api_hpc_clusters__cluster_id__key_public_get",
         "summary": "Get Cluster Public Key",
+        "path_params": [
+          "cluster_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "HpcPublicKey"
+      },
+      {
+        "method": "POST",
+        "path": "/hpc/clusters/{cluster_id}/key/replace",
+        "operation_id": "start_replace_cluster_key_api_hpc_clusters__cluster_id__key_replace_post",
+        "summary": "Start Replace Cluster Key",
+        "path_params": [
+          "cluster_id"
+        ],
+        "query_params": [],
+        "request_model": "HpcMakeKey",
+        "response_model": "HpcPublicKey"
+      },
+      {
+        "method": "POST",
+        "path": "/hpc/clusters/{cluster_id}/key/replace/confirm",
+        "operation_id": "finish_replace_cluster_key_api_hpc_clusters__cluster_id__key_replace_confirm_post",
+        "summary": "Finish Replace Cluster Key",
         "path_params": [
           "cluster_id"
         ],
@@ -7585,6 +7599,16 @@
         "query_params": [],
         "request_model": "ParagraphRenderRequest",
         "response_model": "ParagraphRenderResponse"
+      },
+      {
+        "method": "GET",
+        "path": "/kg/review-precision",
+        "operation_id": "get_review_precision_api_kg_review_precision_get",
+        "summary": "Get Review Precision",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "ReviewPrecision"
       },
       {
         "method": "GET",
@@ -9952,6 +9976,18 @@
         ],
         "request_model": null,
         "response_model": "ReadingOrderListResponse"
+      },
+      {
+        "method": "GET",
+        "path": "/reading-orders/flows/document/{document_id}",
+        "operation_id": "flow_continuations_api_reading_orders_flows_document__document_id__get",
+        "summary": "Flow Continuations",
+        "path_params": [
+          "document_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "FlowContinuationsResponse"
       },
       {
         "method": "GET",
@@ -13323,6 +13359,110 @@
         "response_model": "TaskResultResponse"
       }
     ],
+    "terms": [
+      {
+        "method": "GET",
+        "path": "/terms/concordance",
+        "operation_id": "terms_concordance",
+        "summary": "Concordance",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "descending",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "folder_id",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "level",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "term",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "window",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "ConcordanceResponse"
+      },
+      {
+        "method": "GET",
+        "path": "/terms/vocabulary",
+        "operation_id": "terms_vocabulary",
+        "summary": "Vocabulary",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "descending",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "folder_id",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "level",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "min_count",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "VocabularyResponse"
+      }
+    ],
     "topics": [
       {
         "method": "GET",
@@ -13772,6 +13912,11 @@
           },
           {
             "name": "compare_types",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "order",
             "required": false,
             "type": "string"
           },

@@ -23,12 +23,32 @@ import os
 import tempfile
 import threading
 import weakref
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
 import duckdb
 
 logger = logging.getLogger(__name__)
+
+
+def checkpoint_tolerating_writers(conn: Any, what: str, *, attempts: int = 8, wait: float = 0.25) -> bool:
+    """CHECKPOINT, retrying for about 2 s while another connection holds a write transaction (DuckDB refuses a
+    checkpoint then). Returns False and logs a warning when it still cannot: the open goes on and the next clean
+    checkpoint covers it, because a database must not fail to open for a write in flight (#8041)."""
+    import time
+
+    for attempt in range(attempts):
+        try:
+            conn.execute("CHECKPOINT")
+            return True
+        except duckdb.TransactionException as exc:
+            if "other write transactions" not in str(exc):
+                raise
+            if attempt + 1 < attempts:
+                time.sleep(wait)
+    logger.warning("%s: CHECKPOINT skipped, another write transaction stayed active; the next clean checkpoint covers it", what)
+    return False
 
 __all__ = [
     "connect_utc",
@@ -463,7 +483,7 @@ def connect_utc(database: Any = ":memory:", **kwargs: Any) -> duckdb.DuckDBPyCon
             first_open_lock = _first_open_locks.setdefault(key, threading.Lock())
         with first_open_lock:
             replaying = key not in _opened_in_this_process and wal_left_behind(key)
-            conn = apply_memory_limit(pin_utc_session(duckdb.connect(database, **kwargs)), key)
+            conn = apply_memory_limit(pin_utc_session(_connect_or_set_wal_aside(database, kwargs, key)), key)
             _opened_in_this_process.add(key)
             if replaying:
                 rebuilt, failed = rebuild_secondary_indexes(conn)
@@ -488,7 +508,8 @@ def connect_utc(database: Any = ":memory:", **kwargs: Any) -> duckdb.DuckDBPyCon
 # a lookup through the index misses rows that are there (a page's segments, a run's activity),
 # and an UPDATE or DELETE of such a row raises FATAL "Failed to delete all rows from index",
 # invalidating the database. DuckDB 1.3.2 is clean; 1.4.4 through 1.5.6 all do it. Primary
-# keys are not affected (measured), so they are left alone.
+# keys, column UNIQUE and table UNIQUE constraints are not affected (measured), so they are left alone;
+# `CREATE UNIQUE INDEX` indexes are, and are rebuilt too (#8046).
 #
 # The engine dies with a WAL whenever the app quits or crashes mid-write, so this is the
 # ordinary case, not an edge. Rebuilding the indexes from their tables right after the replay,
@@ -504,6 +525,46 @@ _opened_in_this_process: set[str] = set()
 _rebuilt_after_replay: set[str] = set()
 _first_open_locks: dict[str, threading.Lock] = {}
 _registry_lock = threading.Lock()
+
+
+#: Files whose unreplayable WAL this process set aside (once per file), key -> health note (file name, no path).
+_wal_set_aside: dict[str, str] = {}
+_WAL_REPLAY_FAILURE = "Failure while replaying WAL file"
+
+
+def wal_set_aside_notes() -> list[str]:
+    """One sentence per file whose WAL was set aside in this process, for health (names only: it is unauthenticated)."""
+    return list(_wal_set_aside.values())
+
+
+def _connect_or_set_wal_aside(database: Any, kwargs: dict, key: str) -> duckdb.DuckDBPyConnection:
+    """``duckdb.connect``; when DuckDB cannot replay the file's WAL, move the WAL aside and open again (#8041).
+
+    DuckDB 1.x cannot replay an ``ALTER TABLE ... ADD/DROP COLUMN`` on a table with a non-constant default, so a process
+    that died between such an ALTER and the next checkpoint leaves a file every start fails to open. The WAL is renamed
+    to ``<file>.wal.unreplayable-<UTC stamp>`` (never deleted: a newer DuckDB can read it) once per file per process;
+    every write in it that was not checkpointed is lost from the database, and the log and health say so.
+    """
+    try:
+        return duckdb.connect(database, **kwargs)
+    except duckdb.InternalException as exc:
+        wal = Path(f"{key}.wal")
+        if _WAL_REPLAY_FAILURE not in str(exc) or key in _wal_set_aside or not wal.exists():
+            raise
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        aside = wal.with_name(f"{wal.name}.unreplayable-{stamp}")
+        os.replace(wal, aside)
+        name = Path(key).name
+        _wal_set_aside[key] = (
+            f"The last session's un-checkpointed changes to {name} could not be read and were set aside "
+            f"as {aside.name}."
+        )
+        logger.error(
+            "DuckDB could not replay the WAL of %s (%s); set it aside at %s and opened the file without it. "
+            "Every write in that WAL that was not checkpointed is dropped from the database (#8041)",
+            key, str(exc).splitlines()[0], aside,
+        )
+        return duckdb.connect(database, **kwargs)
 
 
 def rebuilt_after_replay(database: str | Path) -> bool:
@@ -530,15 +591,17 @@ def wal_left_behind(database: str | Path) -> bool:
 
 
 def rebuild_secondary_indexes(conn: duckdb.DuckDBPyConnection) -> tuple[int, int]:
-    """Drop and recreate every non-unique, non-primary index from the SQL DuckDB recorded (#5644).
+    """Drop and recreate every non-primary index, unique ones included, from the SQL DuckDB recorded (#5644, #8046).
 
     An index is a speed-up, never data, so this cannot lose a row. Each index is rebuilt on its
     own: one that fails to come back is logged as an ERROR and its queries fall back to a scan,
-    never a wrong answer. Returns (rebuilt, failed).
+    never a wrong answer. A unique index is stale after a replay like the others (measured on 1.5.6: an UPDATE or
+    DELETE through it is a FATAL, and a duplicate key is accepted); if recreating it fails because the table holds
+    duplicates, it stays off and says so -- no row is merged or dropped. Returns (rebuilt, failed).
     """
     indexes = conn.execute(
         "SELECT index_name, sql FROM duckdb_indexes() "
-        "WHERE database_name = current_database() AND NOT is_unique AND NOT is_primary "
+        "WHERE database_name = current_database() AND NOT is_primary "
         "AND sql IS NOT NULL"
     ).fetchall()
     rebuilt = failed = 0

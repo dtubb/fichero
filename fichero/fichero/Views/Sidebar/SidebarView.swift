@@ -161,6 +161,8 @@ struct SidebarView: View {
         if RenderDiagnostics.printChanges { Self._printChanges() }
         BodyCount.tick("SidebarView")
         return sidebarObserved
+            // The launch loads no workflows (#5228); the row Run Workflow menu and the workflow-mirror routing read the global list.
+            .task { await libraryManager.globalLibrary?.workflowStore.loadWorkflowsIfNeeded() }
             .sidebarFocusedValues(config: SidebarFocusedValuesConfig(
                 selectedItem: selectedItem,
                 createFolder: handleCreateNewFolder,

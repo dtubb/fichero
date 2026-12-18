@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import contextvars
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 import difflib
@@ -72,6 +73,7 @@ class Config:
     build_timeout_s: float = 1800
     swift_core_timeout_s: float = 2400  # the host-less Swift rung's own budget (a cold build is about ten minutes); 0 = build_timeout_s
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
+    build_lock_per_runner: bool = False # local.speed.swift-runs-side-by-side (#7762): one build at a time per build runner entry and stable tree, not per machine; off = one at a time
     build_tree: str = ""                # a STABLE worktree path the build runs in, so xcodebuild is incremental ("" = the scratch tree)
     daily_tests: tuple = ()  # test files run once a day on the loop's checkout (every tree-scanning guardrail test, 2026-11-08)
     daily_builds: dict = field(default_factory=dict)  # {name: xcodebuild argv}: once a day on build_remote, never here (#6390)
@@ -103,9 +105,12 @@ class Config:
     run_keep_h: float = 8               # a gate dir's `run-*` older than this is swept when the runner is under [loop].disk_floor_gb
     remote_min_free_gb: float = 5       # less free on the remote = unreachable (an alert, the run here)
     parallel: int = 2                   # ladders at once (speed 3), never two whose batches share a file; 1 = one at a time
+    reuse_train_greens: bool = False    # local.train.green-rungs-are-not-run-twice (#7762): a train's Python rung green on the same tree, base, steps and rules is not run again
     reuse_fix_verdicts: bool = False    # local.check.fix-round-reuses-verdicts: a fix commit keeps the green rungs it cannot change; off = every rung runs
     slots_from_runners: bool = False    # local.flow.check-slots-from-runners: count the ladder slots each tick from the runners' rows, `parallel` a ceiling; off = `parallel`
     slots_per_runner: int = 1           # the slots one [check].remote entry gives while it is fit
+    slots_min: int = 1                  # with slots_from_runners the count never goes under this (#7762): a ladder is mostly light rungs, and each gate dir's heavy lock still runs one heavy command at a time
+    runner_hours: dict = field(default_factory=dict)  # {ssh host: "HH:MM-HH:MM"} (#7762): outside its hours the runner takes no new check, build or Swift run; unlisted = always
     runner_max_load: float = 1.0        # 1-minute load per core above this: the runner gives no slot
     runner_min_free_ram_gb: float = 4   # less free memory than this: the runner gives no slot
     parallel_builds: bool = False       # local.speed.mac-and-ios-builds-side-by-side: the Mac build and `build_ios` run at once on the build runner, each under its own locks; off = one after the other
@@ -113,10 +118,12 @@ class Config:
     perf: dict = field(default_factory=dict)      # [check.perf] (#6600): the engine perf rung: enforce, tests, timeout_s, dirs, declared
     security: dict = field(default_factory=dict)  # [check.security] (#6600): the security rung: enforce, where, pins, timeout_s, dirs
     always_tests: tuple = ()            # test files the unit rung always runs (contract tests, smoke set); () = no unit rung (speed-tests-1)
+    tests_by_reach: bool = False        # local.check.tests-by-reach: the train's whole-tests dirs run only the tests the diff can reach; off = whole dirs
     ui_tests: tuple = ()                # -only-testing ids of the segment editor's UI tests; () = no ui rung
     ui_runner: str = ""                 # "host:dir" with a logged-in GUI session; "" = build_remote
     ui: dict = field(default_factory=dict)  # [check.ui]: enforce (report-only until three green runs)
     worker_test_remote: str = ""        # "host:dir": where `worker-swift-test` runs a worker's named Swift suites (the iMac's tester GUI session); "" = the command refuses
+    measure_folder: str = ""            # a folder of public pages on `worker_test_remote`: what `worker-measure` runs scripts/soak_run.py on; "" = the command refuses
     swift_test_target: str = ""         # the Swift unit-test target ("" = the train runs the whole suite): with it, `swift_affected` picks
     swift_test_dir: str = ""            # the suites under this dir the train's Swift diff can affect, as -only-testing:<target>/<suite>
     swift_canary: tuple = ("AppSourceTests",)  # local.check.swift-canary: the small suite a runner runs, against its kept products, to prove its test host connects
@@ -149,6 +156,9 @@ def newer_code_knows(root, keys: list[str]) -> str:
             "code than its pinned rules; update the loop's checkout to the landed commit and it re-execs")
 
 
+_IGNORED_ROLLED_BACK: set = set()  # the [check] keys named once by a `rules` row `ignored-while-rolled-back` in this process
+
+
 def load(root) -> Config:
     """`<root>/harness.toml` [check]; no file = the default Config."""
     f = Path(root) / "harness.toml"
@@ -157,7 +167,12 @@ def load(root) -> Config:
     doc = tomllib.loads(f.read_text())
     c = doc.get("check", {})
     if unknown := sorted(set(c) - {x.name for x in fields(Config)} - {"test_env"} | ({"machines"} & set(c))):  # fail closed (review 3, spec item 2)
-        raise ValueError(f"harness.toml [check]: unknown keys {unknown}" + newer_code_knows(root, unknown))
+        from fichero_builder import safety
+        if not safety.pinned() or "machines" in unknown:
+            raise ValueError(f"harness.toml [check]: unknown keys {unknown}" + newer_code_knows(root, unknown))
+        # local.safe.known-good-sha (#7762): while `builder rollback` pins older code, a key it does not know is left out, one row each
+        safety.ignored_key_row(unknown, _IGNORED_ROLLED_BACK)
+        c = {k: v for k, v in c.items() if k not in unknown}
     if unknown := sorted(set(doc) - KNOWN_TABLES):
         # forward compatible (manager 2026-11-02: a [machines] table stopped the running loop): the loop and the rules file can
         # differ by a batch, so a NEW table is ignored here and named once by `rules_warnings`; a table that is a near-miss of
@@ -186,8 +201,8 @@ def load(root) -> Config:
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
-        build_lock=c.get("build_lock", d.build_lock), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
-        always_tests=tuple(c.get("always_tests", ())), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
+        build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), measure_folder=c.get("measure_folder", d.measure_folder), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
@@ -196,7 +211,8 @@ def load(root) -> Config:
         remote_guards=c.get("remote_guards", d.remote_guards), guard_inputs=dict(c.get("guard_inputs", {})), guards_by_diff=bool(c.get("guards_by_diff", d.guards_by_diff)), remote_min_free_gb=c.get("remote_min_free_gb", d.remote_min_free_gb), run_keep_h=float(c.get("run_keep_h", d.run_keep_h)),
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
         parallel=max(1, int(c.get("parallel", d.parallel))), auto=_auto_rules(c.get("auto", ())),
-        reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)),
+        reuse_fix_verdicts=bool(c.get("reuse_fix_verdicts", d.reuse_fix_verdicts)), reuse_train_greens=bool(c.get("reuse_train_greens", d.reuse_train_greens)), slots_from_runners=bool(c.get("slots_from_runners", d.slots_from_runners)), slots_per_runner=int(c.get("slots_per_runner", d.slots_per_runner)), slots_min=max(1, int(c.get("slots_min", d.slots_min))),
+        runner_hours=_runner_hours(c.get("runner_hours", {})),
         runner_max_load=float(c.get("runner_max_load", d.runner_max_load)), runner_min_free_ram_gb=float(c.get("runner_min_free_ram_gb", d.runner_min_free_ram_gb)),
         parallel_builds=bool(c.get("parallel_builds", d.parallel_builds)), parallel_swap_gb=float(c.get("parallel_swap_gb", d.parallel_swap_gb)),
         machines=machines_.declared(doc))
@@ -228,6 +244,9 @@ AUTO_RULES = {
     "allowlist-entries-only-removed": "a pinned guard's allowlist (a top-level literal named KNOWN/ALLOW/BASELINE/EXEMPT/DEBT, or a "
                                       "known-gaps/allowlist JSON) that only lost entries or had an entry's int count cut, every other statement identical, makes the guard "
                                       "stricter: not a pinned-file refusal, and the ladder judges with head's copy of that file (2026-11-14)",
+    "baseline-ints-only-lowered": "a pinned guard's *_baseline.json, or a top-level literal named BASELINE in a pinned guard, whose only change "
+                                  "is integer counts cut to a smaller non-negative int (no key added, removed or renamed, nothing else edited) "
+                                  "makes the guard stricter: the ladder judges with head's copy of that file (#8030)",
     "guard-data-added-routes": "a guard-data stop on a *_known_gaps.json keyed by routes resolves itself when the batch only ADDS entries "
                                "(no key removed, no existing text changed), each added key is a route in [check].routes_file at head, and "
                                "each added reason names an issue (#N) or a step",
@@ -581,11 +600,18 @@ def _runners(cfg: Config) -> tuple:
     return cfg.remotes or ((cfg.remote,) if cfg.remote else ())
 
 
+def _ring(cfg: Config) -> tuple:
+    """The runners the ladder slots are dealt over: `[check].remote` without those outside their `[check].runner_hours` (#7762); all of
+    them when that leaves none."""
+    r = _runners(cfg)
+    return tuple(x for x in r if not out_of_hours(cfg, x)) or r
+
+
 def _runners_for_slot(cfg: Config) -> tuple:
     """The runners in the order THIS thread's ladder tries them: started at its ladder slot's own runner (slot i, runner i mod n).
     2026-11-27: every ladder tried [check].remote in the same order, so all four slots queued on the first runner that answered
     (the iMac's first gate dir, behind its heavy lock) while imac:~/fichero-gate2 and m4 had no run all day."""
-    r = _runners(cfg)
+    r = _ring(cfg)
     if not r:
         return r
     i = SLOT[0] % len(r)
@@ -601,7 +627,7 @@ def _runners_for_slot(cfg: Config) -> tuple:
 
 def _owned(cfg: Config) -> set:
     """The runners the OTHER held ladder slots start on (slot i, runner i mod n): busy for this thread."""
-    r = _runners(cfg)
+    r = _ring(cfg)
     return {r[j % len(r)] for j in HELD if j != SLOT[0]} if r else set()
 
 
@@ -616,14 +642,11 @@ def _runners_for_base(cfg: Config) -> tuple:
     return r[1:] + r[:1]
 
 
-ROW_FRESH_S = 600  # a runner's latest row older than this says nothing about its load now
-
-
-ROW_TAIL_BYTES = 1 << 20  # runner rows are written every 30-300 s per runner: the last ROW_FRESH_S of them are in the journal's last MiB
+ROW_TAIL_BYTES = 1 << 20  # runner rows are written every 30-300 s per runner: the last ROUTE_ROW_S of them are in the journal's last MiB
 
 
 def _runner_rows() -> dict:
-    """runner -> its latest journal `runner` row, when under ROW_FRESH_S old. Reads only the journal's last ROW_TAIL_BYTES (the file is
+    """runner -> its latest journal `runner` row, when under ROUTE_ROW_S old. Reads only the journal's last ROW_TAIL_BYTES (the file is
     100+ MB and every ladder process calls this): a partial first line is dropped, a line that does not parse is skipped."""
     from fichero_builder import fleet
     try:
@@ -643,7 +666,7 @@ def _runner_rows() -> dict:
             r = json.loads(ln)
         except ValueError:
             continue
-        if isinstance(r, dict) and r.get("runner") and now - fleet._ts(r.get("ts")) < ROW_FRESH_S:
+        if isinstance(r, dict) and r.get("runner") and now - fleet._ts(r.get("ts")) < ROUTE_ROW_S:
             out[r["runner"]] = r  # file order: the last one wins
     return out
 
@@ -673,6 +696,7 @@ df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
 echo sysfree $(df -g /System/Volumes/Data | awk 'NR>1 {print $4}')
+echo pressure $(sysctl -n kern.memorystatus_vm_pressure_level)
 GUILAUNCH
 REAPSHORTCUTS
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
@@ -767,6 +791,11 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     sysfree = next((ln.split()[1] for ln in lines if ln.startswith("sysfree") and len(ln.split()) == 2), "")
     row["free_sys_gb"] = float(sysfree) if sysfree.replace(".", "", 1).isdigit() else None  # the internal disk the OS logs and swaps on
     row["cpu_idle_pct"] = float(idle) if idle.replace(".", "", 1).isdigit() else None
+    # #7762: the swap is judged with the memory pressure and with its growth since this runner's row before (budget.swap_tight)
+    level = next((ln.split()[1] for ln in lines if ln.startswith("pressure ") and len(ln.split()) == 2), "")
+    row["pressure"] = budget.PRESSURE.get(level, "?")
+    was = (last or {}).get("swap_mb") if now - ((last or {}).get("at") or 0) < ROUTE_ROW_S else None
+    row["swap_grew_mb"] = None if was is None or row["swap_mb"] is None else round(row["swap_mb"] - was, 1)
     row["shortcut_runners"] = counted
     if killed:
         row["reaped_shortcut_runners"] = killed
@@ -788,27 +817,55 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     return row
 
 
+HOURS = re.compile(r"([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)")
+
+
+def _runner_hours(table) -> dict:
+    """`[check].runner_hours` as read: {ssh host: "HH:MM-HH:MM"}; anything else refuses the rules file."""
+    if not isinstance(table, dict) or any(not isinstance(v, str) or not HOURS.fullmatch(v) for v in table.values()):
+        raise ValueError(f'harness.toml [check].runner_hours: each entry is host = "HH:MM-HH:MM" (got {table!r})')
+    return dict(table)
+
+
+def out_of_hours(cfg: Config, runner: str, now: float | None = None) -> str:
+    """local.flow.runner-hours (#7762, owner 2026-12-14: the MacBook Pro is a runner while nobody works on it): why `runner` (a host or a
+    `host:dir` entry) takes no NEW work now, or "". `[check].runner_hours` names a host's window in this Mac's local time, e.g.
+    `"pro-tester" = "21:00-07:00"` (a window may pass midnight); a host not named is always in its hours. What already runs there finishes."""
+    span = cfg.runner_hours.get(runner.partition(":")[0])
+    if not span:
+        return ""
+    h1, m1, h2, m2 = map(int, HOURS.fullmatch(span).groups())
+    t = time.localtime(time.time() if now is None else now)
+    a, b, cur = h1 * 60 + m1, h2 * 60 + m2, t.tm_hour * 60 + t.tm_min
+    return "" if ((a <= cur < b) if a < b else (cur >= a or cur < b)) else f"outside its hours {span}"
+
+
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
+    # `tick_s` is the loop's measured interval between ticks (#7760), at most ROUTE_ROW_S / 3: a row's age limit never passes ROUTE_ROW_S.
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
-    with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old, reachable, its
+    with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old (the loop's measured interval, #7760), reachable, its
     load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` free disk at least `remote_min_free_gb` and free `/tmp` at least `TMP_MIN_FREE_GB`.
-    `parallel` is a ceiling; no runner counted is one ladder on the loop's machine."""
+    `parallel` is a ceiling and `slots_min` a floor (#7762: on 2026-12-14 one loaded iMac took every slot away, though a ladder is mostly
+    light rungs and a heavy command still waits for its gate dir's own lock); no runner counted and no floor is one ladder on the loop's machine."""
     why = {}
+    limit = 3 * min(tick_s, ROUTE_ROW_S / 3)
     for name in _runners(cfg):
         r = rows.get(name)
-        if r is None or now - r.get("at", 0) >= 3 * tick_s:
+        if r is None or now - r.get("at", 0) >= limit:
             why[name] = "no row in three ticks"
         else:
-            why[name] = runner_unfit(r, cfg) or f"counts {cfg.slots_per_runner}"
+            why[name] = runner_unfit(r, cfg, now) or f"counts {cfg.slots_per_runner}"
     n = sum(cfg.slots_per_runner for w in why.values() if w.startswith("counts"))
-    return max(1, min(n, cfg.parallel)), why
+    return max(1, min(max(n, cfg.slots_min), cfg.parallel)), why
 
 
-def runner_unfit(r: dict, cfg: Config) -> str:
-    """Why a runner's latest row does not fit a heavy run ("" when it does): unreachable, its load per core over `runner_max_load`,
+def runner_unfit(r: dict, cfg: Config, now: float | None = None) -> str:
+    """Why a runner's latest row does not fit a heavy run ("" when it does): outside its `[check].runner_hours` (out_of_hours), unreachable, its load per core over `runner_max_load`,
     free memory under `runner_min_free_ram_gb`, free disk under `remote_min_free_gb`, free `/tmp` under `TMP_MIN_FREE_GB`, no swap
-    reading, or swap in use over
-    budget.SWAP_MB_MAX."""
+    reading, memory pressure critical, or swap that budget.swap_tight calls tight (#7762: over SWAP_MB_MAX WITH memory pressure or
+    growth since the row before, or over SWAP_MB_HARD; the total in use alone refuses nothing)."""
+    if late := out_of_hours(cfg, r.get("runner", ""), now):
+        return late
     if not r.get("reachable"):
         return f"unreachable: {r.get('detail', '')}"
     if r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
@@ -823,9 +880,9 @@ def runner_unfit(r: dict, cfg: Config) -> str:
         return low
     if r.get("swap_mb") is None:
         return "no swap reading"
-    if r["swap_mb"] > budget.SWAP_MB_MAX:
-        return f"{r['swap_mb']:g} MB swap in use, over {budget.SWAP_MB_MAX}"
-    return ""
+    if r.get("pressure") == "critical":
+        return "memory pressure critical"
+    return budget.swap_tight(r["swap_mb"], r.get("pressure", "?"), r.get("swap_grew_mb"))
 
 
 ROUTE_ROW_S = 900  # a runner row routes for this long: three of the probe's RUNNER_ROW_S rounds when slots_from_runners is off
@@ -871,7 +928,7 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
             why[name] = f"no row in {ROUTE_ROW_S} s"
         elif _dead(name):
             why[name] = "marked down"
-        elif w := runner_unfit(r, cfg):
+        elif w := runner_unfit(r, cfg, now):
             why[name] = w
         elif gui and r.get("gui") is not True:
             why[name] = f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
@@ -919,7 +976,7 @@ def routed(cfg: Config, argv, kind: str, gui: bool = False, rows_only: bool = Fa
     place of a GUI proof, and no relaunch of the proof."""
     if not cfg.build_remote:
         return cfg
-    pick = route(argv, cfg, kind, busy=_owned(cfg), heavy_=True, otherwise=cfg.build_remote, gui=gui)
+    pick = route(argv, cfg, kind, busy={*_owned(cfg), *_build_busy(cfg)}, heavy_=True, otherwise=cfg.build_remote, gui=gui)
     if pick and pick not in (_build_hosts(cfg) or (cfg.build_remote,)):  # 2026-12-06: the least-loaded check runner took the Swift run on the M4,
         pick = ""  # which [check].build_remotes had dropped (4694 failures, then it went off the network): Swift goes only where build_remotes says
     if not (gui or rows_only):
@@ -1016,6 +1073,19 @@ def sweep_gate_runs(remote: str, keep_h: float, ssh=None) -> float:
     return freed
 
 
+def sweep_orphan_runs(cfg: Config, ssh=None) -> float:
+    """At loop start: every runner's gate dir loses its `run-*` dirs older than the longest rung timeout that no live process names
+    (a killed ladder's copy). One `gate-runs-swept` row per dir; an unreachable runner is one `gate-runs-sweep-failed` row. Returns the GB freed."""
+    keep_h = max(cfg.build_timeout_s, cfg.swift_core_timeout_s, cfg.actions_timeout_s, 3600) / 3600
+    freed = 0.0
+    for remote in dict.fromkeys(_runners(cfg)):
+        try:
+            freed += sweep_gate_runs(remote, keep_h, ssh=ssh)
+        except OSError as e:
+            journal.append("runner", runner=remote, state="gate-runs-sweep-failed", detail=str(e)[:200])
+    return freed
+
+
 def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = False) -> subprocess.CompletedProcess:
     """One ssh. A host marked down answers 255 at once without connecting; a connect failure marks it. `probe`: goes through the mark,
     and a connect clears it. A command that outruns `timeout_s` answers SSH_TIMEOUT, never 255, and marks nothing."""
@@ -1065,7 +1135,7 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
         raise OSError(f"{host}: {(mk.stderr.decode().strip() or 'no run dir')[-200:]}")
     try:
         _PREP[(root, remote)] = {**runner_prep.prepare(_ssh, host, rdir, spec), "prep_where": host}
-    except OSError:
+    except BaseException:  # any failure or kill mid-prepare: the run-XXXXXX dir is removed, never left for the sweep
         runner_prep.drop(_ssh, host, rdir)
         raise
     _SHIPPED[(root, remote)] = rdir
@@ -1446,7 +1516,7 @@ def _heavy(what: str, local_only: bool = False):
             cfg = next((x for x in (*a, *k.values()) if isinstance(x, Config)), None)
             if local_only and cfg is not None and _runners(cfg):
                 return fn(*a, **k)
-            with journal.heavy(what):
+            with journal.heavy(f"{what} for {_KEY[0]}" if _KEY[0] else what):  # #7816: a waiting rung names its own ladder (the key is per thread)
                 return fn(*a, **k)
         return wrapped
     return deco
@@ -1469,21 +1539,51 @@ def case_homes(root, dirs, f: str) -> list[tuple[str, str]]:
     return homes or (bare if len(bare) == 1 else [])
 
 
-def rerun_files(tree, dirs: tuple, ids: list[str], cfg: Config, timeout_s: float) -> dict:
+PLACE_SKIP = {".git", "node_modules", ".build", "DerivedData", ".venv", "__pycache__"}
+
+
+def place_in_tree(root, f: str) -> str:
+    """local.reds.case-ids-are-placed (#7762): the ONE file of the tree whose root-relative path ends with `f` (a case id that lost its
+    dir, `test_security_rung.py` for a builder test), found in any dir; '' when none or more than one."""
+    root, name, hits = Path(root), Path(f).name, []
+    for d, subdirs, names in os.walk(root):
+        subdirs[:] = [x for x in subdirs if x not in PLACE_SKIP]
+        if name in names:
+            rel = (Path(d) / name).relative_to(root).as_posix()
+            if rel == f or rel.endswith("/" + f):
+                hits.append(rel)
+                if len(hits) > 1:
+                    return ""
+    return hits[0] if hits else ""
+
+
+def rerun_files(tree, dirs: tuple, ids: list[str], cfg: Config, timeout_s: float, place_anywhere: bool = False) -> dict:
     """The step search's rerun: the whole file of each failing case id, run the way its suite runs (a whole-tests dir's package
-    folder and config; an id that is a tree-root path runs engine-shaped). `unplaced` names the files no dir or root path holds."""
-    root, runs, unplaced, by_dir = Path(tree), [], [], {}
-    for f in dict.fromkeys(i.split("::")[0] for i in ids):
-        if homes := case_homes(root, dirs, f):
+    folder and config; an id that is a tree-root path runs engine-shaped). `unplaced` names the files no dir or root path holds.
+    `place_anywhere` (local.reds.case-ids-are-placed): such a file is looked for in any dir of the tree (`placed`: {id file: its path
+    from the root}, run engine-shaped), and one in no dir at all runs the whole dirs (`whole_for`); nothing is left unplaced."""
+    root, runs, unplaced, by_dir, placed = Path(tree), [], [], {}, {}
+    homing = tuple(dict.fromkeys([*dirs, *(d for v in cfg.whole_tests.values() for d in ([v] if isinstance(v, str) else v) if not d.endswith(".py"))]))
+    for f in dict.fromkeys(i.split("::")[0] for i in ids):  # a test of any whole-tests dir is placed, not only of the diff's own dirs
+        if homes := case_homes(root, homing, f):
             by_dir.setdefault(homes[0][0], []).append(homes[0][1])
         elif (root / f).is_file():
             by_dir.setdefault("", []).append(f)
+        elif place_anywhere and (p := place_in_tree(root, f)):
+            placed[f] = p
+            by_dir.setdefault("", []).append(p)
         else:
             unplaced.append(f)
+    whole_for = []
+    if place_anywhere and unplaced:
+        whole_for, unplaced = unplaced, []
+        for d in dirs:
+            if not d.endswith(".py") and d not in by_dir:
+                by_dir[d] = []
     for d, fs in by_dir.items():
         runs.append(pytest_rung(tree, fs, cfg, timeout_s) if not d else whole_tests_rung(tree, d, cfg, timeout_s, tuple(fs)))
     return {"ok": bool(runs) and not unplaced and all(r["ok"] for r in runs), "timed_out": any(r.get("timed_out") for r in runs),
-            "unplaced": unplaced, "runs": runs}
+            "unplaced": unplaced, "runs": runs, **({"placed": placed} if placed else {}), **({"whole_for": whole_for} if whole_for else {})}
 
 
 FILE_RESULT_LINE = re.compile(r"^FILE-RESULTS (\{.*\})\s*$", re.M)
@@ -1512,7 +1612,7 @@ def _base_runs(base, files: list[str], cfg: Config, timeout_s: float) -> dict[st
 
 
 @_heavy("the full engine suite", local_only=True)
-def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, all_reds: bool = False) -> dict:
+def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, all_reds: bool = False, only: dict | None = None) -> dict:
     """The green run: the engine-shaped pytest over the changed test files, then each whole-tests dir as its own pytest.
     One row: the first red (or the last green) as the row's own fields, `runs` = every command and its tail. A red package or dir stops the
     ones after it (a ladder's speed) unless `all_reds` (verify-all, #7410): every package and dir runs to the end, without `-x`, and `runs` lists every red."""
@@ -1528,7 +1628,9 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
     for d in whole:
         if runs and not runs[-1]["ok"] and not all_reds:
             break
-        runs.append(_retry_flake(lambda d=d: whole_tests_rung(tree, d, cfg, timeout_s), whole_tests_rung(tree, d, cfg, timeout_s), "green-run"))
+        sel = tuple((only or {}).get(d, ()))  # tests-by-reach: only these package-relative files of the dir
+        extra = (sel,) if sel else ()  # key off / no selection: the call keeps its four-argument shape
+        runs.append(_retry_flake(lambda d=d, extra=extra: whole_tests_rung(tree, d, cfg, timeout_s, *extra), whole_tests_rung(tree, d, cfg, timeout_s, *extra), "green-run"))
     if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
         return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": [], "complete": True}
     row = next((r for r in runs if not r["ok"]), runs[-1])
@@ -1983,8 +2085,10 @@ def _build_both(root, changed: list[str], cfg: Config) -> dict:
         _KEY[0], SLOT[0] = key, slot  # per-thread state of the ladder this thread works for
         return _build_one(root, changed, ios_cfg, tuple(cfg.build_ios), "build-ios")
 
-    with build_lock(cfg):
-        if cfg.build_tree:  # one at a time: a second `worktree add` beside a checkout is not safe
+    if cfg.build_lock_per_runner:  # #7762: each build takes its own (runner, tree) lock where it lands; the trees are made under build-tree-git
+        unlocked, ios_cfg = cfg, replace(ios_cfg, build_lock=cfg.build_lock)
+    with contextlib.nullcontext() if cfg.build_lock_per_runner else build_lock(cfg):
+        if cfg.build_tree and not cfg.build_lock_per_runner:  # one at a time: a second `worktree add` beside a checkout is not safe
             _stable_build_tree(root, cfg)
             _stable_build_tree(root, ios_cfg)
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -2060,7 +2164,7 @@ def _build_env_red(host: str, name: str, why: str) -> None:
     """Called just after the env-red's journal row is written. The count is read from the journal (each ladder is its own process), the
     consecutive env-reds of that runner since its last build that ran: the third raises one alert naming the runner and the last error
     (the build then runs here, as before, but no longer quietly)."""
-    rows = journal.read()
+    rows = journal.rows()
     start, run = 0, 0  # `start`: where this runner's streak began (after its last build that ran); `run`: its env-reds since
     for i, r in enumerate(rows):
         if r.get("event") == "check" and r.get("runner") == host and r.get("state") in _BUILD_RAN:
@@ -2153,6 +2257,18 @@ def tree_cpu(host: str, derived: str) -> tuple[float, list[int]] | None:
     return cpu, pids
 
 
+REAP_TEST_HOST = "for p in testmanagerd xctest; do pgrep -u $(id -u) -x $p | xargs kill -9 >/dev/null 2>&1; done; true"
+STALE_TEST_HOSTS: set = set()  # runners whose last Swift run was killed or whose canary ran no case: the next test script there reaps first
+
+
+def mark_test_host_stale(host: str, why: str) -> None:
+    """#8028: the next test script on `host` (bare ssh host or `host:path`) starts by ending the ssh user's own stale testmanagerd and
+    xctest (pgrep -u its uid, exact names), INSIDE the account's test-host lock: a reap sent after the lock is free could kill another
+    gate dir's live run. One `swift-test-host-stale` row."""
+    STALE_TEST_HOSTS.add(host.partition(":")[0])
+    journal.append("check", state="swift-test-host-stale", runner=host, why=why)
+
+
 def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> None:
     """While a Swift run is out on `host`: one look at its process tree every IDLE_POLL_S. A tree under IDLE_CPU_PCT for IDLE_KILL_S is
     killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting but is never killed."""
@@ -2172,6 +2288,7 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
             if pids and time.time() - since >= IDLE_KILL_S:
                 if _ssh(host, "kill -9 " + " ".join(map(str, pids)), 30, probe=True).returncode:
                     continue  # nothing was killed: no stuck report; the next look tries again
+                mark_test_host_stale(host, "a stalled Swift run was killed")
                 hit["why"] = f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)"
                 return
     finally:
@@ -2241,7 +2358,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
         return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                            "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'worker-tree' if name == WORKER_TEST else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
+    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'worker-tree' if name == WORKER_TEST else name if name.startswith(MEASURE) else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
     if keep_git:
         # the exact commit, never the shared `scan` ref: another ladder's push may have moved it since this run's push
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
@@ -2265,7 +2382,8 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
     shared = name in SHARED_DERIVED and not keep_git
     proj = _project_blob(src, b) if shared and not clean else ""  # local.train.build-reuses-derived: the derived dir is cleaned when the land base's project file changed
-    if proj and (seen := _state_json_read(DERIVED_PROJECT, {}).get(host)) and seen != proj:
+    dkey = cfg.build_remote if cfg.build_lock_per_runner else host  # per runner entry: each gate dir keeps its own derived data
+    if proj and (seen := _state_json_read(DERIVED_PROJECT, {}).get(dkey)) and seen != proj:
         journal.append("check", state="derived-cleaned", rung=name, runner=host, detail=f"the base's project file changed ({seen[:9]} -> {proj[:9]}): {derived} cleared")
         clean = True
         pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
@@ -2274,7 +2392,16 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
-    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}", wait_s=lock_wait_s,
+    script = f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}"
+    if (name in ("ui", WORKER_TEST) or b[-1] in ("test", "test-without-building")) and host in STALE_TEST_HOSTS:
+        STALE_TEST_HOSTS.discard(host)
+        script = f"{REAP_TEST_HOST}; {script}"  # #8028: runs under the locks below, so no other gate dir's live test host is there
+    if cfg.build_lock_per_runner and (name in ("ui", WORKER_TEST) or b[-1] in ("test", "test-without-building")):
+        # #7762: the test host is the app (TEST_HOST), one bundle id, one app-support folder and one GUI session per account: two gate dirs of
+        # one account compile side by side but run their tests one at a time, under a lock beside the gate dirs (the account's, not a gate's)
+        script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase.rsplit('/', 1)[0]}/{TEST_HOST_LOCK}", script, wait_s=lock_wait_s,
+                               limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
+    script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", script, wait_s=lock_wait_s,
                          limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
     timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0) + LOCK_GRACE_S  # the lock wait has its own limit: the run keeps all of timeout_s
     daily = name in cfg.daily_builds or name == "ios"  # a daily build's log is named so, for the alert's evidence
@@ -2331,7 +2458,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         r["incremental"] = bool(warm and not r.get("retried"))  # a build over kept products, not a cold one
         r["build_s"] = r.get("seconds")
         if r["ok"] and proj:
-            _state_json_write(DERIVED_PROJECT, {**_state_json_read(DERIVED_PROJECT, {}), host: proj})
+            _state_json_write(DERIVED_PROJECT, {**_state_json_read(DERIVED_PROJECT, {}), dkey: proj})
     if r["ok"] and name in WARNING_PLATFORMS and not keep_git and b[-1] != "build-for-testing":  # the baseline counts the app only; the test target is not in it
         _warning_ratchet(Path(src), host, bundle, name, r)
     journal.append("check", state="build-remote", rung=name, runner=host, ok=r["ok"], seconds=r.get("seconds"))
@@ -2347,6 +2474,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
 
 
 WORKER_TEST = "worker-test"
+TEST_HOST_LOCK = "test-host.lock"  # beside an account's gate dirs: one app-hosted test run at a time per account (build_lock_per_runner)
 WORKER_SUITE = re.compile(r"^[\w.+-]+/[\w.+-]+$")
 
 
@@ -2385,6 +2513,86 @@ def worker_swift_test(root, cfg: Config, suites: list[str], wait_min: float = 20
     return 1, "RED: " + (f"{len(cases)} failing case(s)" if cases else "no failing case named (a build error?)") + "\n" + "\n".join([*cases, *msgs] or [(row.get("errors") or full)[-1500:]]) + f"\nlog {row.get('log', '-')}"
 
 
+MEASURE = "worker-measure"
+MEASURE_EVERY_S = 5  # seconds between soak readings: a 30-page run ends within a few readings, so a 60 s default would mis-state its rate by up to 2x
+MEASURE_STEPS = ("regions", "segment", "read")  # scripts/soak_run.py's --steps names
+
+
+def _export_ref(root, ref: str, dest) -> None:
+    """The tree of `ref` in `root`, as files in `dest` (git archive; no .git)."""
+    arch = subprocess.run(_git_argv(root, ("archive", ref)), capture_output=True)
+    if arch.returncode:
+        raise RuntimeError(f"git archive {ref} failed: {arch.stderr.decode(errors='replace')[-200:]}")
+    subprocess.run(["tar", "-x", "-C", str(dest)], input=arch.stdout, check=True)
+
+
+def _measure_script(cfg: Config, steps: list[str], pages: int) -> tuple:
+    py, folder = _gate_python(cfg, GATE), shlex.quote(cfg.measure_folder)
+    each = "; ".join(f'rm -f m-{s}.out; {py} scripts/soak_run.py {folder} --limit {pages} --steps {s} --every {MEASURE_EVERY_S} --out m-{s}.json > m-{s}.out 2>&1; '
+                     f'echo "MEASURE-STEP {s} $? $(grep \'^FIGURES \' m-{s}.out | tail -1 | cut -c9-)"' for s in steps)
+    host = 'echo "MEASURE-HOST $(sysctl -n machdep.cpu.brand_string)|$(sysctl -n hw.ncpu)|$(sysctl -n hw.memsize)"'
+    return ("sh", "-c", f"{host}; {each}; true")  # a judged red (exit 1) still has its figures; only a run with no pages is no figure
+
+
+def _measure_parse(out: str) -> tuple[str, dict]:
+    """(the runner's chip line, {step: figures}) from one run's MEASURE lines; a step whose run printed no pages is left out."""
+    chip, got = "", {}
+    for ln in out.splitlines():
+        if ln.startswith("MEASURE-HOST "):
+            name, cores, mem = (ln[13:].split("|") + ["", ""])[:3]
+            chip = f"{name.strip()}, {cores.strip()} cores, {round(int(mem) / 2**30) if mem.strip().isdigit() else '?'} GB"
+        elif ln.startswith("MEASURE-STEP "):
+            _, step, _rc, *rest = ln.split(" ", 3) + [""]
+            try:
+                fig = json.loads(rest[0]) if rest and rest[0].strip() else None
+            except ValueError:
+                fig = None
+            if fig and fig.get("pages") and fig.get("pages_per_min"):
+                got[step] = fig
+    return chip, got
+
+
+def worker_measure(root, cfg: Config, steps: list[str], pages: int = 30, wait_min: float = 20.0, base: str | None = None) -> tuple[int, str]:
+    """`builder worker-measure` (local.worker.measure): scripts/soak_run.py on `[check].measure_folder` of `[check].worker_test_remote`, once on `base`'s tree (default `origin/<[land].branch>`) and once on
+    the worker's (uncommitted changes included), each in its own `worker-measure-<label>` dir, under the runner's heavy lock like `worker_swift_test`. One table of
+    per-step pages a minute (base, head, ratio), CPU %, loads, peak RSS, swap. Exit 0 measured; 2 could not run, with no figure. (exit code, text)."""
+    base = base or f"origin/{client.land_branch(root)}"
+    if not steps or any(s not in MEASURE_STEPS for s in steps) or pages < 1 or base.startswith("-"):
+        return 2, f"REFUSED: --steps from {','.join(MEASURE_STEPS)} and --pages at least 1, --base not an option"
+    if not cfg.worker_test_remote or not cfg.measure_folder:
+        return 2, "REFUSED: no [check].worker_test_remote and measure_folder in the pinned rules"
+    host, wait = cfg.worker_test_remote, f"WAITED {wait_min:g} min: {cfg.worker_test_remote} is busy (a train's Swift rung or another worker's run holds its lock); run it again later"
+    cmd, figs, chip = _measure_script(cfg, steps, pages), {}, ""
+    with tempfile.TemporaryDirectory(prefix="worker-measure-") as tmp:
+        try:
+            _export_ref(root, base, tmp)
+        except (RuntimeError, subprocess.CalledProcessError) as e:
+            return 2, f"COULD NOT RUN: the base tree {base} is not readable: {e}"
+        for label, src in (("base", tmp), ("head", str(root))):
+            try:
+                r = _remote_build(src, replace(cfg, build_remote=host, build_tree=""), cmd, f"{MEASURE}-{label}", reuse=False, timeout_s=cfg.build_timeout_s, lock_wait_s=wait_min * 60)
+            except TimeoutError:
+                return 2, wait
+            if r is None:
+                return 2, f"COULD NOT RUN: {host} is not reachable"
+            if r.get("lock_busy"):
+                return 2, wait
+            row = (r.get("results") or [{}])[0]
+            if r.get("remote_env_red") or not r["ok"]:
+                return 2, f"COULD NOT RUN on {host}: {env_red_why(row)} (log {row.get('log', '-')})"
+            chip, figs[label] = _measure_parse(row.get("stdout_tail") or "")
+    lost = [f"{s} on the {lb}" for s in steps for lb in ("base", "head") if s not in figs[lb]]
+    if lost:
+        return 2, f"NOT GREEN: no pages were measured for {', '.join(lost)}: no figure (a measurement that did not happen is not green)"
+    lines = [f"MEASURED {pages} pages of {cfg.measure_folder} on {host} ({chip}); base {base}", "",
+             "| step | base pages/min | head pages/min | ratio | CPU % base/head | loads base/head | peak RSS MB | swap MB |", "|---|---|---|---|---|---|---|---|"]
+    for s in steps:
+        b, h = figs["base"][s], figs["head"][s]
+        lines.append(f"| {s} | {b['pages_per_min']} | {h['pages_per_min']} | x{h['pages_per_min'] / b['pages_per_min']:.2f} | {b['cpu_pct']}/{h['cpu_pct']} | "
+                     f"{b['model_loads']}/{h['model_loads']} | {h['peak_rss_mb']} | {h['swap_mb']} |")
+    return 0, "\n".join(lines)
+
+
 def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     """#6390 (owner 2026-11-07): what the build rung does not compile (the iOS Simulator app, the Swift test target; the device iOS app is `build_ios`, #7183), built once a day on
     `[check].build_remote` from the stable tree at the loop's checkout, each with its own derived data there, under the same
@@ -2392,13 +2600,51 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     Never on this Mac (the owner's): no remote = nothing runs."""
     if not cfg.build_remote:
         return []
-    out = []
-    for name, argv in {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}.items():
-        r = _remote_build(root, cfg, tuple(argv), name)
-        out.append((name, r))  # an env red (could not run there) is kept, so the verb says why
+    out, was = [], _KEY[0]
+    _KEY[0] = was or "daily-builds"  # #7816: the build lock file names its holder
+    try:
+        for name, argv in {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}.items():
+            r = _remote_build(root, cfg, tuple(argv), name)
+            out.append((name, r))  # an env red (could not run there) is kept, so the verb says why
+    finally:
+        _KEY[0] = was
     return out
 
 BUILD_YIELD_S = 2.0  # a lane's build rung that took the build lock while a train waits for it lets go and tries again this much later
+
+
+def _build_tree_path(cfg: Config) -> str:
+    """The stable build tree of this Config: `[check].build_tree`; with `build_lock_per_runner` and a remote `build_remote`, one per
+    build runner entry (`<build_tree>-<host-and-dir>`), so two builds on two entries never rewrite one tree (2026-12-06: two trains
+    on the one tree failed on its index.lock)."""
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", cfg.build_remote).strip("-") if cfg.build_lock_per_runner and cfg.build_remote not in ("", "local") else ""
+    return cfg.build_tree + (f"-{slug}" if slug and cfg.build_tree else "")
+
+
+def _build_lock_path(cfg: Config) -> Path:
+    """The file build_lock takes: `[check].build_lock`; with `build_lock_per_runner`, `<build_lock>.<the stable tree's name>`: one build at
+    a time per build runner entry and tree (the Mac and iOS trees apart), each with its own `build-tree`, `derived` and heavy lock on the
+    runner's gate dir. The plain file when no stable tree is named."""
+    lp = Path(os.path.expanduser(cfg.build_lock))
+    tree = _build_tree_path(cfg)
+    return lp.with_name(f"{lp.name}.{Path(tree).name}") if cfg.build_lock_per_runner and tree and tree != cfg.build_tree else lp
+
+
+def _build_busy(cfg: Config) -> set:
+    """With `build_lock_per_runner`: the build runner entries whose build lock is held now (a build or a Swift run is on them)."""
+    out = set()
+    if not (cfg.build_lock_per_runner and cfg.build_lock):
+        return out
+    for h in dict.fromkeys((*cfg.build_remotes, *cfg.night_build_remotes, cfg.build_remote)):
+        lp = _build_lock_path(replace(cfg, build_remote=h)) if h else None
+        if lp is None or not lp.exists():
+            continue
+        with open(lp, "a") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                out.add(h)
+    return out
 
 
 def _train_waiting(lp: Path) -> bool:
@@ -2415,7 +2661,7 @@ def _train_waiting(lp: Path) -> bool:
 
 
 @contextlib.contextmanager
-def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = None):
+def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = None):  # noqa: D401 - see _build_lock_path for which file
     """local.train.build-lock-first: `[check].build_lock` held for one build. A merge train's build (its rung key starts `train `) says it
     waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn.
     With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken. A train's wait ends
@@ -2423,10 +2669,18 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
     if not cfg.build_lock:
         yield
         return
-    lp = Path(os.path.expanduser(cfg.build_lock))
+    lp = _build_lock_path(cfg)
     lp.parent.mkdir(parents=True, exist_ok=True)
     train = str(_KEY[0]).startswith("train ") if train is None else train
     with open(lp, "a") as f:
+        if train and wait_s is None:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(f, fcntl.LOCK_UN)
+            except BlockingIOError:  # #7816: say who holds it (daily-builds, another ladder), once, before the wait
+                holder = lp.read_text().strip() or "?"
+                journal.append("check", state="build-lock-wait", rung=str(_KEY[0]), holder=holder,
+                               detail=f"{_KEY[0]} waits for the build lock held by {holder}" + (" (the daily builds)" if "daily-builds" in holder else ""))
         if wait_s is not None:
             t0 = time.time()
             while True:
@@ -2463,6 +2717,9 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                     said = True
                     journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
                 time.sleep(BUILD_YIELD_S)
+        f.truncate(0)  # who holds it, for the next one who waits (append mode: the write lands at the start of the emptied file)
+        f.write(f"{os.getpid()} {_KEY[0] or 'unnamed'}")
+        f.flush()
         yield
 
 
@@ -2470,6 +2727,9 @@ def build_lock_free(cfg: Config) -> bool:
     """No build holds `[check].build_lock` now (local.train.second-train-on-the-first: a second train starts only then)."""
     if not cfg.build_lock:
         return True
+    if cfg.build_lock_per_runner and (hosts := tuple(h for h in _build_hosts(cfg) if h != "local")):  # #7762: a build runner entry with no build on it and no train waiting for it
+        busy = _build_busy(cfg)
+        return any(h not in busy and not _train_waiting(_build_lock_path(replace(cfg, build_remote=h))) for h in hosts)
     lp = Path(os.path.expanduser(cfg.build_lock))
     if not lp.exists():
         return True
@@ -2544,15 +2804,25 @@ def known_gaps_added_only(repo, since: str, head: str, f: str, cfg: Config) -> s
             return f"{k!r} gives no issue (#N) or step in its reason"
     return ""
 
+_TREE_GIT: contextvars.ContextVar[bool] = contextvars.ContextVar("build_tree_git", default=False)  # this thread holds the build-tree-git lock
+
+
 def _stable_build_tree(root, cfg: Config) -> str:
     """`[check].build_tree`: ONE worktree of the engine repo at a fixed path (the jail's workroot), checked out at the scratch
     tree's head and cleaned, so xcodebuild's records (absolute paths) match the last build and it compiles only what changed
     (2026-11-03: every ladder built in a new path, median 8.5 min for any change). Only the build rung and build-check use it,
     under the build and heavy locks; never the owner's own Xcode derived data."""
+    if cfg.build_lock_per_runner and not _TREE_GIT.get():  # #7762: the trees are several now; `worktree add` beside a checkout in one repo is not safe
+        token = _TREE_GIT.set(True)
+        try:
+            with journal.Lock("build-tree-git", what=f"the stable build tree of {cfg.build_remote or 'this Mac'}"):
+                return _stable_build_tree(root, cfg)
+        finally:
+            _TREE_GIT.reset(token)
     sha = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     common = (_lines(root, "rev-parse", "--path-format=absolute", "--git-common-dir") or [""])[0]
     repo = str(Path(common).parent) if common.endswith("/.git") else common
-    tree = Path(cfg.build_tree)
+    tree = Path(_build_tree_path(cfg))
     if not (tree / ".git").exists():
         tree.parent.mkdir(parents=True, exist_ok=True)
         _git(repo, "worktree", "prune")
@@ -2911,6 +3181,22 @@ def swift_only_new_tests(root, since: str, head: str, cfg: Config) -> list[str]:
     return added if added and all(n.startswith(under) and n.endswith(".swift") for n in added) else []
 
 
+def base_skip(root, since: str, head: str, f: str, cfg: Config, have: set, moved: dict) -> tuple[str, str] | None:
+    """Why red-on-base runs no base pass for changed test `f`, as (auto rule to journal or "", detail); None when it owes a red: a pure
+    move, or (unless it is Already built) a data-only, trim-only or timeout-only change. The rung and the hosted Python rung share it."""
+    if f in moved:  # 2026-11-25, app-bugs nightly-green-1 (alert 1932): 11 tests moved whole into the mirroring folder
+        return "red-on-base-pure-move", f"a pure move of {moved[f]} (R100): passing on base is expected; it runs green on head"
+    if f in have:
+        return None
+    if data_only(root, since, head, f):
+        return "", ""
+    if "red-on-base-trim-only" in cfg.auto and trim_only(root, since, head, f):
+        return "red-on-base-trim-only", "adds no check and no new test: no red owed; it runs green on head"
+    if "red-on-base-timeout-only" in cfg.auto and timeout_only(root, since, head, f):
+        return "red-on-base-timeout-only", "only timeout numbers, timeout marks or comments changed: no red owed; it runs green on head"
+    return None
+
+
 def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Config(), timeout_s: float = 1800,  # noqa: B008
                 head_tree=None, also_green: tuple = (), approve_red: bool | tuple = False) -> dict:
     """The failing run: each changed test file, copied onto a scratch tree at `since`, must FAIL there on its
@@ -2959,20 +3245,10 @@ def red_on_base(root, since: str, head: str, files: list[str], cfg: Config = Con
         moved = pure_moves(root, since, head) if "red-on-base-pure-move" in cfg.auto else {}
         need = []
         for f in files:
-            if f in moved:  # 2026-11-25, app-bugs nightly-green-1 (alert 1932): 11 tests moved whole into the mirroring folder
-                journal.append("auto", rule="red-on-base-pure-move", head=sha, file=f, detail=f"a pure move of {moved[f]} (R100): passing on base is expected; it runs green on head")
-                data_skipped.add(f)  # like data-only: a source change still owes a red from some other test
-                continue
-            if f not in have and data_only(root, since, head, f):
-                data_skipped.add(f)
-                continue  # its tests are base's own; it runs in the green run
-            if f not in have and "red-on-base-trim-only" in cfg.auto and trim_only(root, since, head, f):
-                journal.append("auto", rule="red-on-base-trim-only", head=sha, file=f, detail="adds no check and no new test: no red owed; it runs green on head")
-                data_skipped.add(f)  # like data-only: a source change still owes a red from some other test
-                continue
-            if f not in have and "red-on-base-timeout-only" in cfg.auto and timeout_only(root, since, head, f):
-                journal.append("auto", rule="red-on-base-timeout-only", head=sha, file=f, detail="only timeout numbers, timeout marks or comments changed: no red owed; it runs green on head")
-                data_skipped.add(f)
+            if (skip := base_skip(root, since, head, f, cfg, have, moved)) is not None:  # its tests are base's own; they run in the green run
+                if skip[0]:
+                    journal.append("auto", rule=skip[0], head=sha, file=f, detail=skip[1])
+                data_skipped.add(f)  # a source change still owes a red from some other test
                 continue
             need.append(f)
         for f, (passed, r) in _base_runs(base, need, cfg, timeout_s).items():
@@ -3184,7 +3460,7 @@ APPROVED_LABEL = "security-waiver-approved"
 def _rung_alert(name: str, detail: str) -> None:
     """A rung's alert, in the queue's shape (id, lane `harness`, step `rung-<name>`, what) so the console can answer it (#6589: 69
     id-less rows could never be dismissed). One open alert per rung and text: a check that says the same again adds nothing."""
-    rows = journal.read()
+    rows = journal.rows()
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     step, what = f"rung-{name}", detail[:300]
     if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and r.get("id") not in answered for r in rows):
@@ -3295,6 +3571,37 @@ def _perf_swift(root, cfg: Config) -> dict:
     return _report_only("perf", cfg.perf, True, [line], {"results": [row]})
 
 
+def _py_blobs(root) -> dict[str, str]:
+    """{path: blob sha} of every Python file of the tree."""
+    return {row.partition("\t")[2]: row.split()[1] for row in _lines(root, "ls-files", "-s", "*.py") or []}  # "<mode> <blob> <stage>\t<path>"
+
+
+def reach_selection(root, changed: list[str], cfg: Config) -> tuple[dict, dict]:
+    """(`affected.select` of `changed`, the tree's {py path: blob sha})."""
+    from . import affected
+    _materialize(root)
+    blobs = _py_blobs(root)
+    return affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE), blobs
+
+
+def reach_plan(root, changed: list[str], dirs: tuple, cfg: Config) -> dict:
+    """local.check.tests-by-reach: the train's whole-tests `dirs` narrowed to the tests `changed` can reach. {"whole": why the dirs run whole
+    or "", "dirs": the dirs still to run, "only": {dir: package-relative test files}, "ran": test files selected, "left_out": test files
+    of the dirs not selected}. A `.py` entry of `dirs` (a tree-reading test) always runs; a dir with no reached test is dropped."""
+    sel, blobs = reach_selection(root, changed, cfg)
+    if sel["whole"]:
+        return {"whole": sel["whole"], "dirs": tuple(dirs), "only": {}, "ran": 0, "left_out": 0}
+    chosen, only, left = set(sel["tests"]), {}, 0
+    for d in (x for x in dirs if not x.endswith(".py")):
+        every = [f for f in blobs if f.startswith(d.rstrip("/") + "/") and any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs)]
+        hit = [f for f in every if f in chosen]
+        left += len(every) - len(hit)
+        if hit:
+            only[d] = tuple(str(Path(f).relative_to(Path(d).parent)) for f in hit)
+    return {"whole": "", "dirs": tuple(sorted({*only, *(x for x in dirs if x.endswith(".py"))})), "only": only,
+            "ran": sum(len(v) for v in only.values()), "left_out": left}
+
+
 def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True, everything: bool = False, base=None) -> dict:
     """The unit rung (speed-tests-1): the tests this batch can affect (`affected.select`: the importers of every changed source file, the
     changed tests, `[check].always_tests`), or the whole suite when a change cannot be placed. A changed test file already ran in
@@ -3305,7 +3612,7 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     if not cfg.always_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].always_tests", "results": []}
     _materialize(root)  # the selection reads the tree's files here
-    blobs = {row.partition("\t")[2]: row.split()[1] for row in _lines(root, "ls-files", "-s", "*.py") or []}  # "<mode> <blob> <stage>\t<path>"
+    blobs = _py_blobs(root)
     sel = ({"whole": "the merge train runs the full unit tier", "tests": [], "changed_tests": [], "always": []} if everything
            else affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE))
     if sel["whole"]:
@@ -3688,7 +3995,7 @@ def other_runner(cfg: Config, skip: frozenset | set = frozenset()) -> str:
 def swift_faulted_today() -> set:
     """The runners whose last swift-tests check row today is NOT RUN for a runner fault (`runner_fault`, set by swift_tests)."""
     today, last = time.strftime("%Y-%m-%d"), {}
-    for r in journal.read():
+    for r in journal.rows():
         if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner") and r.get("ts", "").startswith(today):
             last[r["runner"]] = r.get("state") == "not-run" and bool(r.get("runner_fault"))
     return {h for h, fault in last.items() if fault}
@@ -3704,7 +4011,7 @@ def swift_benched(now: float | None = None) -> dict:
     or a fit canary there newer than the fault row (2026-12-09: the canary passed twice and the bench held the train back)."""
     now = time.time() if now is None else now
     last = {}
-    for r in journal.read():
+    for r in journal.rows():
         if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner"):
             last[r["runner"].partition(":")[0]] = r
     out, canaries = {}, swift_canary_read()  # a fit canary newer than the fault is a real Swift run there: the bench is lifted
@@ -3838,8 +4145,22 @@ def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
         a, b = cfg.night_hours
         h = time.localtime().tm_hour if hour is None else hour
         if (a <= h < b) if a < b else (h >= a or h < b):
-            return by_idleness(tuple(cfg.night_build_remotes), cfg)
-    return by_idleness(tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ()), cfg)
+            return _free_first(cfg, by_idleness(_in_hours(cfg, tuple(cfg.night_build_remotes)), cfg))
+    return _free_first(cfg, by_idleness(_in_hours(cfg, tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())), cfg))
+
+
+def _free_first(cfg: Config, hosts: tuple) -> tuple:
+    """With `build_lock_per_runner` and more than one build runner entry: those with no build on them first, the order otherwise kept."""
+    if not cfg.build_lock_per_runner or len(hosts) < 2:
+        return hosts
+    busy = _build_busy(cfg)
+    return tuple(sorted(hosts, key=lambda h: h in busy))
+
+
+def _in_hours(cfg: Config, hosts: tuple) -> tuple:
+    """`hosts` without the runners outside their `[check].runner_hours` (#7762); all of them when that would leave none, so a Swift run
+    is never NOT RUN for the clock alone."""
+    return tuple(h for h in hosts if not out_of_hours(cfg, h)) or hosts
 
 
 def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict | None:
@@ -4004,14 +4325,35 @@ def _swift_canary_run(root, cfg: Config, host: str) -> dict:
         else:
             m = HUNG.search(said) or COULD_NOT_RUN.search(said)
             out.update(fit=False, why=f"the test host did not run a case: {m.group(0) if m else said.strip()[-200:] or 'no output'}")
+            mark_test_host_stale(host, "the canary's test host ran no case")
     return out
+
+
+def _swift_fault_at(host: str) -> float:
+    """When the machine's (the host before ':') last swift-tests row with a runner was NOT RUN for a runner fault; 0.0 when its last such row is not one."""
+    last = None
+    for r in journal.rows():
+        if r.get("event") == "check" and r.get("rung") == "swift-tests" and (r.get("runner") or "").partition(":")[0] == host.partition(":")[0]:
+            last = r
+    if not last or last.get("state") != "not-run" or not last.get("runner_fault"):
+        return 0.0
+    try:
+        return time.mktime(time.strptime(last.get("ts", "")[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return 0.0
 
 
 def _swift_canary_record(host: str, out: dict) -> dict:
     """The canary's result kept, journaled and alerted; a fit one while Swift is down ends the down fact."""
+    kept = False
     with _CANARY_LOCK:  # the runners' canaries finish in parallel threads: one read-modify-write at a time
-        _state_json_write(SWIFT_CANARY, {**swift_canary_read(), host: out})
-    journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"])
+        old = swift_canary_read()
+        # local.check.swift-canary (#7815): a canary that did not run (fit None) says nothing of the runner, so it never replaces a fit
+        # record newer than the machine's last runner fault; the attempt is still journaled
+        kept = out["fit"] is None and (old.get(host) or {}).get("fit") is True and (old[host].get("at") or 0) > _swift_fault_at(host)
+        if not kept:
+            _state_json_write(SWIFT_CANARY, {**old, host: out})
+    journal.append("check", state="swift-canary", rung="swift-canary", runner=host, fit=out["fit"], why=out["why"], cases=out["cases"], kept_fit=kept or None)
     if out["fit"] is False:
         _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
     elif out["fit"] and host.partition(":")[0] not in swift_benched() and not swift_held_lately():  # a canary runs where the route lets no
@@ -4070,7 +4412,7 @@ def swift_held_lately(now: float | None = None, within: float = SWIFT_PROBE_S) -
     `within` seconds (SWIFT_PROBE_S by default) ago, "" otherwise. 2026-12-06 08:21-12:47: eight probe trains ran their Python rungs for 20-30 min each only to hold
     there; the base probe asks the same question in seconds and ends the down fact when a case runs."""
     now = time.time() if now is None else now
-    r = next((r for r in reversed(journal.read()) if r.get("event") == "check" and r.get("rung") == "swift-tests"), {})
+    r = next((r for r in reversed(journal.rows()) if r.get("event") == "check" and r.get("rung") == "swift-tests"), {})
     if r.get("state") != "not-run" or not str(r.get("reason", "")).startswith(SWIFT_HELD):
         return ""
     try:
@@ -4533,6 +4875,67 @@ def guards_from_actions(root, head: str, pinned_sha: str, cfg: Config, tree, cha
     return {**rest, "results": hosted + list(rest.get("results") or []), "actions_run": res["run"]}
 
 
+HOSTED_PY_PREFIXES = ("fichero-server/", "fichero-builder/")  # the packages python-check.yml installs; a path elsewhere keeps the rung on the Macs
+
+
+def _marks_macos_only(root, head: str, paths) -> bool:
+    """True when a file under `paths` (a test file, or a directory of them) at `head` names the macos_only marker: python-check.yml
+    deselects those tests, so a hosted green says nothing about them. One `git grep` over head's blobs, never root's working tree;
+    exit 1 is no match, any other failure counts as marked."""
+    r = subprocess.run(_git_argv(root, ["grep", "-l", "-F", "-q", "macos_only", head, "--", *paths]), cwd=str(root), capture_output=True, env=_git_env())
+    return r.returncode != 1
+
+
+def hosted_python_rung(root, since: str, head: str, pinned, tests: list[str], whole: tuple, needs_red: bool, scan, lane: str, local) -> dict:
+    """local.throughput.python-rungs-on-hosted-linux: with [ci].hosted_python = "rung" the red-on-base rung's pytest runs go to
+    python-check.yml (actions.fetch_python) while the Mac runs nothing; "report" runs the rung on the Mac as well and journals whether
+    the two agree; "off" (the default) is `local()`. Only a hosted green is the rung's green, as the Mac's red-on-base demands (it
+    subtracts no known reds). Anything else (a red, a run that never started, a queued or timed-out run, a push blocker, a red owed with
+    no changed test) is `local()`: the Mac judges, where red-on-base's refusals, exemptions and approvals live, so a hosted failure is
+    never a red by itself and a wait is never a red."""
+    from . import ci as _ci
+    toml = Path(pinned) / "harness.toml"
+    try:
+        ccfg = _ci.load(tomllib.loads(toml.read_text())) if toml.is_file() else None
+    except (ValueError, OSError) as e:  # tomllib.TOMLDecodeError is a ValueError, as is a bad [ci] value
+        journal.append("check", state="actions-local", rung="red-on-base", head=head, reason=f"harness.toml [ci] not readable: {e}")
+        return local()
+    if ccfg is None:
+        return local()
+    mode = ccfg.hosted_python
+    owe_whole = bool(OWE_WHOLE[0])
+    paths = [*tests, *(() if owe_whole else whole)]
+    if mode == "off" or not paths or (needs_red and not tests) or not all(p.startswith(HOSTED_PY_PREFIXES) for p in paths):
+        return local()
+    if _marks_macos_only(root, head, paths):  # the hosted run deselects macos_only: the Mac runs the whole Python rung
+        journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="a changed or owed test is marked macos_only: the Mac runs the rung")
+        return local()
+    cfg = load(pinned)
+    if needs_red:  # red_on_base's refusals (Already built, data-only, pure move, trim-only, timeout-only) live in the Mac rung
+        have = already_built_files(root, since, head, cfg)
+        moved = pure_moves(root, since, head) if "red-on-base-pure-move" in cfg.auto else {}
+        if kept := sorted(f for f in tests if f in have or base_skip(root, since, head, f, cfg, have, moved) is not None):
+            journal.append("check", state="actions-local", rung="red-on-base", head=head, reason=f"{kept}: Already built, data-only, a pure move, trim-only or timeout-only: the Mac judges the rung")
+            return local()
+    if why := push_blocker(root, pinned, since, head, scan()):
+        journal.append("check", state="actions-local", rung="red-on-base", head=head, reason="not pushed: " + why)
+        return local()
+    res = actions.fetch_python(root, head, actions.lane_branch(root, lane, head), (_lines(pinned, "rev-parse", "HEAD") or [""])[0], since,
+                               paths, tests if needs_red else [], ccfg.start_min, min(ccfg.wait_min, cfg.actions_timeout_s / 60))
+    green = res["state"] == "green"
+    if res["state"] in ("none", "wait"):
+        journal.append("check", state="actions-local" if res["state"] == "none" else "actions-wait", rung="red-on-base", head=head, reason=res["why"])
+    if mode == "report" or not green:
+        r = local()
+        journal.append("ci", state="python-report", head=head, mode=mode, hosted=res["state"], hosted_green=green, local_ok=bool(r.get("ok")),
+                       agree=green == bool(r.get("ok")), run=res.get("run", ""), detail="hosted Python run against the Mac's own")
+        return r
+    return {"argv": [], "exit_code": 0, "ok": True, "timed_out": False, "seconds": 0, "results": [], "actions_run": res["run"],
+            "stdout_tail": (f"owed to the train: {', '.join(whole)}\n" if owe_whole and whole else "")
+            + f"from GitHub run {res['run']}: {len(paths)} path(s) green on the head, {len(tests) if needs_red else 0} owed file(s) red on the base",
+            "stderr_tail": "", **({"owed": list(whole)} if owe_whole and whole else {})}
+
+
 def rung_not_run(r: dict) -> bool:
     """A rung that was skipped, refused or could not run is "not run" on the ladder and the console, never ok/green."""
     return bool(r.get("not_run") or r.get("skipped"))
@@ -4825,17 +5228,24 @@ def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool 
     whose head copy is the PINNED copy with allowlist entries removed (review: compared with the lane's merge base, an older guard minus
     an entry would have replaced a newer pinned one). The ladder lays head's copy of exactly these over the pinned ones; `rows`: one
     `auto` row each (the ladder's call only, never the presubmit's or the precheck's)."""
-    if "allowlist-entries-only-removed" not in cfg.auto:
+    removed, lowered = "allowlist-entries-only-removed" in cfg.auto, "baseline-ints-only-lowered" in cfg.auto
+    if not (removed or lowered):
         return ()
     from fichero_builder import autofix
     out = []
     for _s, _m, f in _changes(root, since, head, "--diff-filter=M"):
         src = Path(pinned) / f
         if f.startswith(cfg.check_paths) and f.endswith((".py", ".json")) and src.is_file() and not src.is_symlink():
-            if autofix.allowlist_only_removed(f, src.read_text(errors="replace"), "\n".join(_lines(root, "show", f"{head}:{f}") or [])):
-                if rows:
-                    journal.append("auto", rule="allowlist-entries-only-removed", head=head, file=f, detail="the pinned copy with only allowlist entries removed: the guard is stricter; head's copy judges")
-                out.append(f)
+            was, now = src.read_text(errors="replace"), "\n".join(_lines(root, "show", f"{head}:{f}") or [])
+            if removed and autofix.allowlist_only_removed(f, was, now):
+                rule, detail = "allowlist-entries-only-removed", "the pinned copy with only allowlist entries removed: the guard is stricter; head's copy judges"
+            elif lowered and autofix.baseline_only_lowered(f, was, now):
+                rule, detail = "baseline-ints-only-lowered", "the pinned copy with only a baseline's integer counts cut: the guard is stricter; head's copy judges"
+            else:
+                continue
+            if rows:
+                journal.append("auto", rule=rule, head=head, file=f, detail=detail)
+            out.append(f)
     return tuple(out)
 
 
@@ -5115,7 +5525,8 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
         out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
             ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
-            ("red-on-base", lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only)),
+            ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), scan, lane,
+                                                      lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only))),
             ("guards", guards_rung),
             ("security", scan),
             ("unit", lambda: from_actions("unit", root, head, cfg, lambda: unit(own, [f for _s, _m, f in _changes(root, since, head)], cfg, base=base_reds(root, since, pinned, cfg)), pinned, since, seen.get("security"), lane)),

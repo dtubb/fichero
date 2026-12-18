@@ -175,7 +175,7 @@ def part_python(c: Ctx) -> dict:
 def part_swift(c: Ctx) -> dict:
     hit = next((i for i in c.issues() if (i.get("body") or "").lstrip().startswith(SWIFT_KEY)), None)
     if not hit:
-        return {"counts": {"outdated": 0, "issues": 0}, "lines": [f"no open issue starts with {SWIFT_KEY}: the weekly Swift-pins workflow (deps-coverage-1) has not filed one"]}
+        return {"counts": {"outdated": 0, "issues": 0}, "lines": [f"no open issue starts with {SWIFT_KEY}: the weekly swift-packages-behind workflow has not filed one"]}
     rows = [ln for ln in hit["body"].splitlines() if ln.startswith("|") and not re.match(r"^\|[\s:|-]+\|?$", ln)][1:]
     return {"counts": {"outdated": len(rows), "issues": 1}, "lines": [f"#{hit['number']} {hit['title']}: {len(rows)} package row(s), {age_days(hit['createdAt']):.0f} day(s) old"]}
 
@@ -263,6 +263,8 @@ def part_backlog(c: Ctx, out=print) -> dict:
         else:
             lines.append(f"#{p['number']} {age:.0f} d: rebase already asked this week")
     done[week()] = sorted(mine)
+    if not c.dry:
+        _review_majors(old)
     c.state["actions_outdated"] = sum(p.get("headRefName", "").startswith("dependabot/github_actions/") for p in live)
     c.state["oldest_pr_days"] = max((age_days(p["createdAt"]) for p in live), default=0)
     if not c.dry and old and c.state.get("backlog_alert_day") != today():
@@ -270,6 +272,18 @@ def part_backlog(c: Ctx, out=print) -> dict:
                     "deps-weekly.json", [])
         c.state["backlog_alert_day"] = today()
     return {"counts": {"older_than_7_days": len(old), "open": len(live)}, "lines": lines}
+
+
+def _review_majors(old: list) -> None:
+    """A major bump past 7 days is one question on the owner's review list (id dep-<n>), added once; never a silent park."""
+    from fichero_builder import review_page
+    from fichero_builder.deps import bumps, is_major
+    have = {i.get("id") for i in review_page.load()["items"]}
+    for _, p in old:
+        majors = [f"{n} {a} -> {b}" for n, a, b in bumps(p) if is_major(a, b)]
+        if majors and not p.get("headRefName", "").startswith("dependabot/github_actions/") and f"dep-{p['number']}" not in have:
+            review_page.add(f"dep-{p['number']}", f"Dependabot major: {', '.join(majors)}", area="dependencies", issue=p.get("url", ""),
+                            why=f"Pull request #{p['number']} is a major bump open more than {MAX_AGE_DAYS} days: take it, hold it with a reason, or close it.", status="to-test")
 
 
 # 5. scan -----------------------------------------------------------------------------------------------------------------

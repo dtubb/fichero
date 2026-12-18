@@ -229,6 +229,33 @@ def _busy_child(pgid: int, leader: int) -> str:
     return ""
 
 
+def _group_pids(pgid: int) -> list[str]:
+    r = subprocess.run(["ps", "-ax", "-o", "pid=,pgid="], capture_output=True, text=True)
+    return [f[0] for f in (ln.split() for ln in r.stdout.splitlines()) if len(f) == 2 and f[1] == str(pgid)]
+
+
+def _sent_bytes(pgid: int) -> int | None:
+    """Bytes the processes of CMD's process group have sent so far (nettop -P -L 1, one -p per pid), or None when nettop gives none.
+    altool prints nothing while it uploads, so bytes on the wire are the progress its output does not show (#7755)."""
+    pids = _group_pids(pgid)
+    if not pids:
+        return None
+    cmd = ["nettop", "-P", "-L", "1", "-x"] + [a for p in pids for a in ("-p", p)]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    rows = [ln.split(",") for ln in r.stdout.splitlines() if ln.strip()]
+    if not rows or "bytes_out" not in rows[0]:
+        return None
+    col = rows[0].index("bytes_out")
+    total = 0
+    for row in rows[1:]:
+        if len(row) > col and row[col].strip().isdigit():
+            total += int(row[col])
+    return total
+
+
 def _newest_package(dirs, since: float, depth: int = 5) -> Path | None:
     """The newest .pkg or .ipa written since `since` under `dirs` (the export dir, its temp), at most `depth` levels down."""
     best = None
@@ -260,24 +287,28 @@ def _mtime(p: Path) -> float:
         return 0.0
 
 
-def progress_line(label: str, elapsed_s: float, child: str, pkg: Path | None) -> str:
+def progress_line(label: str, elapsed_s: float, child: str, pkg: Path | None, sent: int | None = None) -> str:
     """The minute line the owner asked for (2026-11-27): "mac-export 14m: productbuild running, Fichero.pkg 640 MB so far"."""
     try:
         size = f", {pkg.name} {pkg.stat().st_size // 1_000_000} MB so far" if pkg else ", no package written yet"
     except OSError:
         size = ", no package written yet"
-    return f"{label} {int(elapsed_s // 60)}m: {f'{child} running' if child else 'no busy child'}{size}"
+    sent_note = f", {sent // 1_000_000} MB sent" if sent else ""
+    return f"{label} {int(elapsed_s // 60)}m: {f'{child} running' if child else 'no busy child'}{size}{sent_note}"
 
 
 def watchdog(cmd: list[str], idle_seconds: float, log: Path | None = None, *, poll: float = 1.0,
-             hard_seconds: float | None = None, label: str = "", watch: tuple = (), progress_seconds: float = 60.0) -> int:
+             hard_seconds: float | None = None, label: str = "", watch: tuple = (), progress_seconds: float = 60.0,
+             sample_seconds: float = 60.0) -> int:
     """Run CMD, echoing its output; kill its process group after IDLE_SECONDS
-    with no output and no busy child (BUSY_CHILDREN), or after HARD_SECONDS
+    with no output, no busy child (BUSY_CHILDREN) and no growth in the bytes its
+    process group sends (sampled every SAMPLE_SECONDS, #7755), or after HARD_SECONDS
     whatever it does. Returns CMD's exit code, or 124 when it was killed."""
     hard = hard_seconds if hard_seconds is not None else 60 * float(os.environ.get("FICHERO_UPLOAD_HARD_MINUTES", "120"))
     t0, wall0 = time.monotonic(), time.time()
     dirs = (*watch, os.environ.get("TMPDIR") or "/tmp") if label else ()
     next_line, last_size = [t0 + progress_seconds], [-1]
+    next_sample, last_sent = [t0 + sample_seconds], [-1]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
     out = proc.stdout
     assert out is not None
@@ -301,7 +332,7 @@ def watchdog(cmd: list[str], idle_seconds: float, log: Path | None = None, *, po
                 next_line[0] += progress_seconds
                 child, pkg = _busy_child(proc.pid, proc.pid), _newest_package(dirs, wall0)
                 size = pkg.stat().st_size if pkg and pkg.exists() else -1
-                line = (progress_line(label, time.monotonic() - t0, child, pkg) + "\n").encode()
+                line = (progress_line(label, time.monotonic() - t0, child, pkg, max(last_sent[0], 0)) + "\n").encode()
                 sys.stdout.buffer.write(line)
                 sys.stdout.flush()
                 if sink:
@@ -310,11 +341,18 @@ def watchdog(cmd: list[str], idle_seconds: float, log: Path | None = None, *, po
                 if child or size > last_size[0] >= 0 or (size >= 0 > last_size[0]):  # work seen: activity; a line alone never is
                     last[0] = time.monotonic()
                 last_size[0] = size
+            if time.monotonic() >= next_sample[0]:  # bytes sent by the process tree: silent but sending is not idle
+                next_sample[0] += sample_seconds
+                sent = _sent_bytes(proc.pid)
+                if sent is not None:
+                    if sent > last_sent[0] >= 0:
+                        last[0] = time.monotonic()
+                    last_sent[0] = sent
             over = time.monotonic() - t0 > hard
             if not over and time.monotonic() - last[0] > idle_seconds and _busy_child(proc.pid, proc.pid):
                 last[0] = time.monotonic()  # silent, but a child is at work: not idle
             if over or time.monotonic() - last[0] > idle_seconds:
-                print(f"\nwatchdog: {f'past the hard ceiling of {hard:g} s' if over else f'no output and no busy child for {idle_seconds:g} s'}; "
+                print(f"\nwatchdog: {f'past the hard ceiling of {hard:g} s' if over else f'no output, no busy child and no bytes sent for {idle_seconds:g} s'}; "
                       f"killing {cmd[0]}", file=sys.stderr)
                 try:
                     os.killpg(proc.pid, signal.SIGTERM)

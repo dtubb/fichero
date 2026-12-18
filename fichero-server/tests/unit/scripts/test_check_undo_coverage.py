@@ -198,3 +198,42 @@ def test_enrich_import_is_honestly_not_undoable_in_the_registry():
 
     assert registry.get("entity.enrich_import").undoable is False
     assert registry.get("claim.delete").undoable is True
+
+
+class TestOnlyTheHelperFilesAStepOnAnUndoManager:
+    """`undo.one-path` (#5109): the axis the app has. A change registers ⌘Z through
+    `UndoableChange` -> `WindowSteps` -> `ActionUndo`, which holds audit rows; a file that files
+    its own closure on an `UndoManager` writes outside the engine's undo route."""
+
+    def test_a_file_that_files_its_own_closure_is_found(self, tmp_path):
+        view = tmp_path / "SomeView.swift"
+        view.write_text("func f() { undoManager.registerUndo(withTarget: self) { $0.put(back) } }\n")
+        assert check_undo_coverage.local_undo_closures([view]) == [str(view)]
+
+    def test_an_invocation_based_registration_is_found(self, tmp_path):
+        view = tmp_path / "SomeView.swift"
+        view.write_text("func f() { (undoManager.prepare(withInvocationTarget: self) as AnyObject).put(back) }\n")
+        assert check_undo_coverage.local_undo_closures([view]) == [str(view)]
+
+    def test_a_comment_or_a_function_of_the_same_name_is_not_a_registration(self, tmp_path):
+        store = tmp_path / "SomeStore.swift"
+        store.write_text(
+            "// was: undoManager.registerUndo(withTarget: self)\n"
+            "func registerUndo(_ auditId: String?, steps: WindowSteps?) { steps?.register([auditId ?? \"\"]) }\n"
+        )
+        assert check_undo_coverage.local_undo_closures([store]) == []
+
+    def test_in_the_app_only_the_known_ones_do_and_the_helper_is_not_one(self):
+        found = check_undo_coverage.local_undo_closures(check_undo_coverage.SWIFT_SOURCES)
+        assert check_undo_coverage.UNDO_HELPER not in found
+        assert set(found) == set(check_undo_coverage.KNOWN_LOCAL_CLOSURES)
+        assert all("#" in reason for reason in check_undo_coverage.KNOWN_LOCAL_CLOSURES.values())
+
+    def test_a_new_one_fails_the_guard(self, monkeypatch, tmp_path, capsys):
+        view = tmp_path / "NewView.swift"
+        view.write_text("func f() { undoManager.registerUndo(withTarget: self) { _ in } }\n")
+        monkeypatch.setattr(
+            check_undo_coverage, "SWIFT_SOURCES", [*check_undo_coverage.SWIFT_SOURCES, view])
+        monkeypatch.setattr(sys, "argv", ["check_undo_coverage.py"])
+        assert check_undo_coverage.main() == 1
+        assert "NewView.swift" in capsys.readouterr().out

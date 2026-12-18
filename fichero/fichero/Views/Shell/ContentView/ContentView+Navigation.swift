@@ -256,11 +256,16 @@ extension ContentView {
             }
 
         case .comparison(let comparison):
-            if let comp = comparison {
-                ComparisonDetailView(comparisonSummary: comp)
-            } else {
-                ModelComparisonView()
+            Group {
+                if let comp = comparison {
+                    ComparisonDetailView(comparisonSummary: comp)
+                } else {
+                    ModelComparisonView()
+                }
             }
+            // #5228: a project that was not current at launch loads its comparison history
+            // here, the first time a comparison surface appears for it.
+            .task(id: libraryManager.currentLibraryId) { await libraryManager.loadComparisonHistoryForCurrentLibrary() }
 
         case .workflow(let workflow):
             if Self.shouldUseCompactNavigationFlow(horizontalSizeClass: horizontalSizeClass) {

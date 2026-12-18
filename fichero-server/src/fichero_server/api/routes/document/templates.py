@@ -22,7 +22,6 @@ from fichero_server.api.routes.document.documents import (
 )
 from fichero_server.db import Database
 from fichero_server.models import Document
-from fichero_server.models.prototype_template import apply_choice, template_for_rows
 
 router = APIRouter()
 
@@ -71,6 +70,8 @@ async def get_scope_template(doc_id: str, db: Database = Depends(get_library_dat
     rows = [d for d in db.query(Document, parent_id=scope.id) if d.deleted_at is None]
     rows.sort(key=lambda d: (d.sequence if d.sequence is not None else 0, d.name or ""))
     choice = _stored_choice(scope)
+    from fichero_server.models.prototype_template import apply_choice, template_for_rows  # lazy (#3950)
+
     template = apply_choice(db, template_for_rows(db, rows), choice)
     return ScopeTemplate(
         columns=[TemplateColumn(**vars(c)) for c in template.columns],

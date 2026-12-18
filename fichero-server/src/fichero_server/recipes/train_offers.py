@@ -46,7 +46,7 @@ WAYS: dict[str, list[dict[str, Any]]] = {
     ],
     "find-names-tag-words": [
         {"method": "spacy-ner", "how": "fine-tune", "says": "Fine-tune a spaCy names model on your corrected names",
-         "targets": [], "why": "not available yet: Fichero has no spaCy trainer"},
+         "targets": [], "why": "not available yet: the spaCy trainer exists as a job on this Mac, but nothing starts it from here"},
     ],
 }
 

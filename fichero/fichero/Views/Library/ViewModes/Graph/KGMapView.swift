@@ -41,6 +41,10 @@ struct KGMapView: View {
     @State private var isLoading = false
     @State private var loadError: String?
     @State private var focusOnSelection = false
+    /// Off by default: only places the sources name are pinned. Geocoded and
+    /// coarse points are inferred and stay hidden until this is on (#6776).
+    @State private var showInferred = false
+    @State private var openedPlaceId: String?
     @State private var cameraPosition: MapCameraPosition = .automatic
 
     var body: some View {
@@ -60,11 +64,16 @@ struct KGMapView: View {
         HStack(spacing: 12) {
             Text("Map")
                 .font(.headline)
-            Text("\(locatedClaims.count) mapped · \(unmappedInScopeCount) unmapped")
+            Text(countText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
             provenanceLegend
+            Toggle("Show Inferred", isOn: $showInferred)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .help("Also pin places a geocoder or a coarse guess supplied, drawn open")
+                .accessibilityIdentifier("kgMap.showInferred")
             if selectedEntityId != nil {
                 Toggle("Focus", isOn: $focusOnSelection)
                     .toggleStyle(.switch)
@@ -75,6 +84,17 @@ struct KGMapView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
+
+    private var countText: String {
+        var text = "\(mapPlaces.places.count) places · \(unmappedInScopeCount) unmapped"
+        if mapPlaces.hiddenInferredCount > 0 {
+            text += " · \(mapPlaces.hiddenInferredCount) inferred hidden"
+        }
+        if claims.count >= Self.claimLimit { text += " · first \(Self.claimLimit) statements" }
+        return text
+    }
+
+    private static let claimLimit = 500
 
     private var provenanceLegend: some View {
         HStack(spacing: 10) {
@@ -98,7 +118,7 @@ struct KGMapView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let loadError {
             errorState(loadError)
-        } else if locatedClaims.isEmpty {
+        } else if mapPlaces.places.isEmpty && mapPlaces.unplaced.isEmpty {
             emptyState
         } else {
             HStack(spacing: 0) {
@@ -164,28 +184,56 @@ struct KGMapView: View {
 
     private var map: some View {
         Map(position: $cameraPosition) {
-            ForEach(locatedClaims) { located in
-                Annotation(located.label, coordinate: located.coordinate) {
-                    pin(for: located)
-                        .onTapGesture {
-                            if let entityId = located.primaryEntityId {
-                                selectedEntityId = entityId
-                            }
-                            if let request = ClaimSourceRequest.request(for: located.claim, destination: .reader) {
-                                claimSourceNavigationState?.request(request)
-                            }
-                        }
+            ForEach(mapPlaces.places) { place in
+                Annotation(place.label, coordinate: place.coordinate) {
+                    pin(for: place)
+                        .onTapGesture { openedPlaceId = place.id }
+                        .popover(isPresented: popoverBinding(for: place.id)) { statements(at: place) }
                 }
             }
         }
         .mapStyle(.standard(elevation: .flat))
     }
 
-    private func pin(for located: LocatedClaim) -> some View {
-        Image(systemName: located.provenance == .asserted ? "mappin.circle.fill" : "mappin.circle")
-            .font(.system(size: located.isSelected ? 28 : 20))
-            .foregroundStyle(located.color)
-            .opacity(located.provenance == .inferred ? 0.6 : 1.0)
+    private func popoverBinding(for id: String) -> Binding<Bool> {
+        Binding(get: { openedPlaceId == id }, set: { if !$0, openedPlaceId == id { openedPlaceId = nil } })
+    }
+
+    /// The statements behind a pin; a row opens that statement and its passage.
+    private func statements(at place: KGMapPlaces.Place) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(place.label).font(.headline)
+            List(Array(place.claims.enumerated()), id: \.offset) { _, claim in
+                Button { open(claim) } label: {
+                    Text(claim.text).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+            }
+            .listStyle(.inset)
+        }
+        .padding(10)
+        .frame(width: 320, height: min(300, CGFloat(60 + 44 * place.claims.count)))
+        .accessibilityIdentifier("kgMap.statements")
+    }
+
+    /// Select the claim's entity and open its statement in the Reader AND the
+    /// Preview, the way the Claims lens does.
+    private func open(_ claim: Components.Schemas.KnowledgeClaim) {
+        if let entityId = claim.subjectEntityId ?? (claim.entityIds ?? []).first {
+            selectedEntityId = entityId
+        }
+        if let request = ClaimSourceRequest.request(for: claim, destination: .both) {
+            claimSourceNavigationState?.request(request)
+        }
+    }
+
+    private func pin(for place: KGMapPlaces.Place) -> some View {
+        let primary = place.claims.lazy.compactMap { $0.subjectEntityId ?? ($0.entityIds ?? []).first }.first
+        let isSelected = primary != nil && primary == selectedEntityId
+        return Image(systemName: place.provenance == .asserted ? "mappin.circle.fill" : "mappin.circle")
+            .font(.system(size: isSelected ? 28 : 20))
+            .foregroundStyle(kgEntityColor(for: primary.flatMap { entityKindById[$0] }))
+            .opacity(place.provenance == .inferred ? 0.6 : 1.0)
             .background(
                 Circle()
                     .fill(Color(.windowBackgroundColor))
@@ -193,9 +241,9 @@ struct KGMapView: View {
             )
             .overlay(
                 Circle()
-                    .stroke(Color.accentColor, lineWidth: located.isSelected ? 2 : 0)
+                    .stroke(Color.accentColor, lineWidth: isSelected ? 2 : 0)
             )
-            .help(located.label)
+            .help(place.claims.count > 1 ? "\(place.label) · \(place.claims.count) statements" : place.label)
     }
 
     // MARK: - Data
@@ -208,47 +256,17 @@ struct KGMapView: View {
         return map
     }
 
-    /// Claims with valid coordinates that pass the scope filter.
-    private var locatedClaims: [LocatedClaim] {
-        claims.compactMap { claim -> LocatedClaim? in
-            guard let geo = claim.claimGeo else { return nil }
-            guard isInScope(claim) else { return nil }
-            let coordinate = CLLocationCoordinate2D(latitude: geo.lat, longitude: geo.lon)
-            guard CLLocationCoordinate2DIsValid(coordinate) else { return nil }
-            let primary = claim.subjectEntityId ?? (claim.entityIds ?? []).first
-            let kind = primary.flatMap { entityKindById[$0] }
-            return LocatedClaim(
-                claim: claim,
-                coordinate: coordinate,
-                provenance: KGSpatial.provenance(for: claim),
-                color: kgEntityColor(for: kind),
-                primaryEntityId: primary,
-                isSelected: primary != nil && primary == selectedEntityId
-            )
-        }
+    /// What the map draws: in-scope claims, inferred ones only when asked for.
+    private var mapPlaces: KGMapPlaces {
+        KGMapPlaces(claims: claims.filter(isInScope), showInferred: showInferred)
     }
 
     /// In-scope claims that name a place but have no coordinate to map.
     private var unmappedInScopeCount: Int { unplacedNames.count }
 
-    /// The PLACES that could not be mapped, by name, newest-first duplicates
-    /// collapsed.
-    ///
-    /// A count alone said "8 unmapped" and left the reader to guess WHICH
-    /// eight (Daniel, 2026-09-04: unplaced places belong in an honest panel,
-    /// never guessed onto the map). Naming them is also the only way to see
-    /// that the gazetteer is missing "Condoto" rather than that the extraction
-    /// failed — two very different problems that an integer cannot tell apart.
-    private var unplacedNames: [String] {
-        var seen = Set<String>()
-        var names: [String] = []
-        for claim in claims where isInScope(claim) && claim.claimGeo == nil {
-            guard let place = claim.claimLocation?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !place.isEmpty, seen.insert(place).inserted else { continue }
-            names.append(place)
-        }
-        return names
-    }
+    /// The PLACES that could not be mapped, by name (never guessed onto the
+    /// map: an honest panel, not a count — Daniel, 2026-09-04).
+    private var unplacedNames: [String] { mapPlaces.unplaced }
 
     private func isInScope(_ claim: Components.Schemas.KnowledgeClaim) -> Bool {
         // `claims` are already document-scoped by listClaims(sourceDocumentId:,
@@ -277,33 +295,12 @@ struct KGMapView: View {
             claims = try await service.listClaims(
                 sourceDocumentId: sourceDocumentId,
                 includeDescendants: sourceDocumentId != nil,
-                limit: 500
+                limit: Self.claimLimit
             )
             // Reframe to fit the freshly-loaded pins.
             cameraPosition = .automatic
         } catch {
             loadError = error.localizedDescription
-        }
-    }
-
-    /// One plottable claim location. Pre-computes colour / provenance so the
-    /// Map content builder stays a thin mapping.
-    private struct LocatedClaim: Identifiable {
-        let claim: Components.Schemas.KnowledgeClaim
-        let coordinate: CLLocationCoordinate2D
-        let provenance: KGProvenance
-        let color: Color
-        let primaryEntityId: String?
-        let isSelected: Bool
-
-        var id: String {
-            claim.id ?? "\(coordinate.latitude),\(coordinate.longitude)-\(claim.text.hashValue)"
-        }
-        var label: String {
-            claim.claimLocation
-                ?? claim.claimGeo?.placeName
-                ?? claim.subjectCanonical
-                ?? "Claim"
         }
     }
 }

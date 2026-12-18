@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fichero_builder import client, journal  # noqa: E402
+from fichero_builder import check_tool, client, journal  # noqa: E402
 
 REAL_STATE = journal.STATE  # the state dir the environment names, read before any test patches it
 _BEFORE = set(p.name for p in REAL_STATE.iterdir()) if REAL_STATE.is_dir() else set()
@@ -19,6 +19,13 @@ def own_state_dir(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(journal, "STATE", d)
     monkeypatch.setenv(client.state_env(), str(d))  # subprocesses the tests start
     yield d
+
+
+@pytest.fixture(autouse=True)
+def no_ladder_key():
+    """Every test starts with no ladder key in its thread: a test that runs a ladder (`verify`, `build-check`, a train rung) sets
+    check_tool._KEY and leaves it, and a later test in the same process saw its heavy lock named "... for build-check fffffffff"."""
+    check_tool._KEY[0] = ""
 
 
 def pytest_sessionfinish(session, exitstatus):

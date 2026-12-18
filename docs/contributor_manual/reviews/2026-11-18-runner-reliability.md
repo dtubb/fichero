@@ -2,8 +2,8 @@
 
 > The reviewer, for the owner. Read against `origin/integration` d01807cd12 (2026-11-17 night), file and line, nothing
 > run. Two surveys fed it (the engine's failure paths; the app's run and failure surfaces); every claim below cites a
-> path and a line in that tree, or says "to verify". The companion plan is `2026-11-18-runner-reliability-plan.md`; the
-> contract the plan builds is `../specs/compute/runner-reliability.md`; the window that shows models and places is
+> path and a line in that tree, or says "to verify". The companion plan was folded into the contract (its
+> files, issues and triage) on 2026-12-04; the contract is `../specs/compute/runner-reliability.md`; the window that shows models and places is
 > `../specs/ui/models-and-compute-window.md`.
 
 ## The ten things that matter most

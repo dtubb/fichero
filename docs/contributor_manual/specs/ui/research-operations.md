@@ -27,7 +27,7 @@
 2. **Read and extract run on Staged imports** before the person's Accept. What they produce is held as proposed, and
    a Reject removes it.
 3. **Only the catalogues listed in the approved brief are scripted.** One the agent finds by itself becomes a question.
-4. **Caps for the pilot: 5 USD a run and 20 USD a day.**
+4. **Cap for the pilot: 10 USD in total.**
 5. **Cloud reading is set per library** (cloud allowed, or local only), and the agent obeys.
 6. **The held-out set is one in ten of the person's decisions, chosen silently.**
 7. **The agent has an editor account on the one pilot library only**, and every staged import waits for the
@@ -285,16 +285,17 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   audit row. *Built:* a write allowlist for the chat (`actions/chat_tools.py` `is_write_allowed`); not built: the
   refusal by account kind in the registry. *Test (to write):* test_research_owner_stops.py (each of the six refuses
   an editor-role model account and succeeds for a person).
-- `research.ops.caps.per-run-per-day-per-project` — **[GAP]** (#2073 → #6993) a research folder has three caps, set
-  in its brief: per run, per day, and the project's monthly cloud cap that exists (`recipes/cloud_cap.py`). The engine
+- `research.ops.caps.per-run-per-day-per-project` — **[GAP]** (#2073 → #6993) a research folder has four caps, set
+  in its brief: per run, per day, a total for the folder (the pilot's is 10 USD), and the project's monthly cloud cap
+  that exists (`recipes/cloud_cap.py`). The engine
   counts every cost it can see against them, across both directions of driving: its own model calls, the cost an
   inside harness's session reports, and the cost an outside driver reports when it finishes a step. The call that
   would pass a cap is not made; the run stops, its Activity row says "stopped at the cap", and what remains is a
   question, not a failure. A run whose driver reports no cost is also held to a step count per run and per day, so a
   cap always stops it. *Test (to write):* test_research_caps.py (the step that would pass the run cap does not start;
-  the day cap holds across an inside and an outside run; a driver with no cost stops at the step count).
-- `research.ops.caps.the-pilot-is-five-and-twenty` — **[GAP]** (#2073 → #6994) the pilot's brief sets 5 USD a run and
-  20 USD a day, and the builder's project configuration for the pilot carries the same two figures, so the cap holds
+  the day cap holds across an inside and an outside run; the total cap holds across days; a driver with no cost stops at the step count).
+- `research.ops.caps.the-pilot-is-ten-in-total` — **[GAP]** (#2073 → #6994) the pilot's brief sets one cap of 10 USD in
+  total for the pilot, and the builder's project configuration for the pilot carries the same figure, so the cap holds
   on whichever side counts first. *Test (to write):* test_pilot_brief_caps.py (the pilot brief's lint refuses other
   figures until the person changes the ruling in the brief).
 - `research.ops.cloud.the-library-decides` — **[PARTIAL]** (#5368 → #6993) every model call a research step makes
@@ -490,12 +491,12 @@ steps it says so and waits for it; it does not file that work twice.
 
 ### Stage 0 — The pilot today, driven from outside by the builder (no product code)
 
-#### Step 0.1 — The pilot's brief, the builder's allowlist and the two caps
-- Behaviours: `research.ops.driver.the-pilot-is-driven-by-the-builder`, `research.ops.caps.the-pilot-is-five-and-twenty`
+#### Step 0.1 — The pilot's brief, the builder's allowlist and the cap
+- Behaviours: `research.ops.driver.the-pilot-is-driven-by-the-builder`, `research.ops.caps.the-pilot-is-ten-in-total`
 - Tests: test_pilot_policy_allowlist.py, test_pilot_brief_caps.py
 - Size: S
 
-The builder's project configuration for the pilot (policy allowlist, 5 USD a run and 20 a day, the scriptable
+The builder's project configuration for the pilot (policy allowlist, 10 USD in total, the scriptable
 catalogues as the brief lists them), the brief written by hand in this spec's shape and approved by the owner, a new
 pilot library. Configuration and a brief, in the builder's own tree; nothing in the app or the engine.
 
@@ -616,7 +617,7 @@ Waits for `kg/reconstruct-the-record.md` Step 0.2 (the one-in-ten hold-out).
 | A source that does not exist | a register row needs an adapter's hit and a URL that answered; a claim needs a span found on the page; a citation must resolve; the critic is not the worker |
 | Terms of use and rate limits | each adapter states its terms and rate; one polite fetcher; a block makes the lead requested; no login is scripted; rights travel with the import |
 | Private material in the cloud | the library's answer at the egress gate; an outside driver is served page content only as the token allows; the pilot library holds public catalogue material only |
-| Cost | three caps counted in the engine across both directions; a step count where no cost is reported; small models for mechanical steps; a result for the same input and model reused; IIIF by reference |
+| Cost | four caps (run, day, folder total, project month) counted in the engine across both directions; a step count where no cost is reported; small models for mechanical steps; a result for the same input and model reused; IIIF by reference |
 | A false "not found" | the outcome needs its search-log rows; the critic reads the terms tried |
 | Two drivers on one lead | the lease, in the engine, refused by name |
 | A harness with tools of its own | inside, the adapter turns them off and the policy hook refuses them; outside, the token's tool set and folder are the fence, and nothing an agent does elsewhere on the person's machine is Fichero's to promise |

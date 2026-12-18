@@ -239,3 +239,21 @@ def test_a_start_on_a_brief_that_already_carries_the_rebase_round_does_not_appen
     queue.real_procs(state).start(lane, {"step": "1.1", "brief": str(state / "brief"), "issues": [], "resume_brief": str(state / "brief")})
     assert (Path(lane["feed"]) / "brief.txt").read_text().count("did not pass") == 1
     assert not [e for e in journal.read() if e.get("state") == "conflict-told"]
+
+
+def test_a_rules_reread_keeps_the_watchdog_and_a_refused_one_changes_no_shared_setting(state):
+    """#7762: the reread leaves the running loop's own parts (the watchdog and its loop_start) in place, and a file whose load fails after
+    [train] and [queue] were read changes neither TRAIN nor CFG."""
+    procs = queue.real_procs(state)
+    dog, was_train, was_batch = procs.watchdog, queue.TRAIN[0], queue.CFG["batch_max"]
+    text = (state / "harness.toml").read_text()
+    (state / "harness.toml").write_text(text.replace("[land]", "[train]\nenabled = false\n[queue]\nbatch_max = 3\n[land]", 1))
+    queue.reread_rules(procs, state)
+    assert procs.watchdog is dog and queue.TRAIN[0] is not was_train and queue.TRAIN[0].enabled is False and queue.CFG["batch_max"] == 3
+    train_now = queue.TRAIN[0]
+    (state / "harness.toml").write_text(text.replace("[land]", "[train]\nenabled = true\n[queue]\nbatch_max = 2\n[land]", 1).replace(
+        'builder = { provider = "claude-code", model = "sonnet" }\n', ""))  # no builder role: refused after [train] and [queue] loaded
+    queue.reread_rules(procs, state)
+    assert queue.TRAIN[0] is train_now and queue.CFG["batch_max"] == 3
+    assert [r["state"] for r in journal.read() if r["event"] == "loop"][-1] == "rules-reread-refused"
+    queue.TRAIN[0], queue.CFG["batch_max"] = was_train, was_batch

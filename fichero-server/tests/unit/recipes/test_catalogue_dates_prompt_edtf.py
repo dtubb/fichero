@@ -2,8 +2,6 @@
 versions stay; the model's EDTF lands as a machine proposal citing the run, the model and the words; a described folder is not rerun."""
 from __future__ import annotations
 
-from pathlib import Path
-
 from fichero_server.llm.prompts import get_prompt, list_versions
 from fichero_server.models import Artifact, DocType, Document
 from fichero_server.recipes import catalogue_step as step
@@ -13,13 +11,14 @@ TEXT = ("Title: Cartas.\nDates: a los ocho días del mes de mayo de mil novecien
         "Dates EDTF: 1909-05-08 [a los ocho días del mes de mayo de mil novecientos nueve]\nScope and content: Cartas.")
 
 
-def test_v4_asks_for_edtf_and_the_stage_uses_it_and_v3_is_unchanged():
-    assert list_versions("catalogue", "folder_description")[-1] == 4
+def test_v4_asks_for_edtf_and_the_stage_uses_it_or_a_later_one_and_v3_is_unchanged():
+    assert list_versions("catalogue", "folder_description")[-1] >= 4
     v4 = get_prompt("catalogue", "folder_description", version=4).render(output_language="Spanish", max_words=500)
     assert "Dates EDTF:" in v4 and "the words of the records you read it from" in " ".join(v4.split())
     v3 = get_prompt("catalogue", "folder_description", version=3).render(output_language="Spanish", max_words=500)
     assert "EDTF" not in v3
-    assert 'version=4' in Path(step.__file__).read_text()
+    newest = step.description_prompt("Spanish", 500)  # the stage's own prompt (v5 since #6277) still asks for EDTF
+    assert "Dates EDTF:" in newest
 
 
 def test_the_edtf_line_ends_the_dates_field_and_is_no_attribute():

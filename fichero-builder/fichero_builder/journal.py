@@ -64,15 +64,28 @@ def _lines(chunk: bytes, end: int, markers: tuple):
         pos = b + 1
 
 
-def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None, markers: tuple = ()) -> list[dict]:
+NOISE = (b'"event": "runner"', b'"event": "slots"', b'"state": "tick"')  # 2026-12-14: 74% of the journal's bytes (the tick row names every lane)
+
+
+def rows() -> list[dict]:
+    """The journal without its `runner`, `slots` and loop `tick` rows, parsing only the bytes appended since the last call (#7762:
+    the loop parsed the whole 362 MB journal three to five times a tick, 2 to 4 s each, for an alert's number, the watchdog and a
+    lane's median). For a reader of alerts, queue, activity, train or landed rows; one that needs a runner or a tick row calls
+    read() or read_cached(markers=...). The rows are shared, not to be changed."""
+    return read_cached(skip=NOISE)
+
+
+def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None, markers: tuple = (), skip: tuple = ()) -> list[dict]:
     """The journal's rows, parsing only the bytes appended since the last call (2026-11-28: the console parsed a 102 MB journal,
     1.7 s, on every request, and its pages stayed on "loading"). A new file at the path (rotated, replaced) or a shorter one is read
     again from the start; a line not yet ended is left for the next call; a line that does not parse is skipped. `keep` filters the
     rows kept (one filter per path and `markers`). `markers`: byte strings; a line holding none of them is skipped before it is parsed
-    (the journal writes `"event": "alert"` with sorted keys), so a reader of a few events scans 120 MB without parsing it. A new list each
+    (the journal writes `"event": "alert"` with sorted keys), so a reader of a few events scans 120 MB without parsing it. `skip`: byte
+    strings; a line holding one of them is skipped before it is parsed (one cache per path, `markers` and `skip`). A new list each
     call; the rows are shared, not to be changed."""
     p = Path(p or path())
-    ck = str(p) + "".join("|" + m.decode() for m in markers)
+    ck = str(p) + "".join("|" + m.decode() for m in markers) + "".join("|!" + m.decode() for m in skip)
+    drop = re.compile(b"|".join(re.escape(m) for m in skip)) if skip else None
     with _CACHED_LOCK:
         try:
             st = p.stat()
@@ -89,7 +102,7 @@ def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = Non
                 chunk = f.read(st.st_size - c[1])
                 end = chunk.rfind(b"\n") + 1  # whole lines only
                 for ln in _lines(chunk, end, markers):
-                    if ln.strip():
+                    if ln.strip() and not (drop and drop.search(ln)):
                         try:
                             r = json.loads(ln)
                         except ValueError:

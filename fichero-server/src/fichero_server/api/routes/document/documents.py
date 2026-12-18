@@ -875,7 +875,7 @@ async def list_workspaces(
         document
         for document in _list_documents(db, is_workspace=True)
         if not isinstance(document.metadata, dict)
-        or document.metadata.get("workspace_kind") != "agent"
+        or document.metadata.get("workspace_kind") != "research"
     )
     items, withheld = readable(items)
     return DocumentListResponse(items=items, count=len(items), withheld=withheld)
@@ -3029,20 +3029,24 @@ def _reject_if_document_read_only(doc: Document, operation: str) -> None:
         )
 
 
-def _move_would_create_cycle(db: Database, doc_id: str, parent_id: str) -> bool:
+def _move_would_create_cycle(
+    db: Database, doc_id: str, parent_id: str, *, include_deleted: bool = False
+) -> bool:
     """True when re-parenting ``doc_id`` under ``parent_id`` forms a cycle.
 
     Walks the target parent's ancestor chain; if ``doc_id`` appears, the target
     sits inside the document being moved and the move would detach the subtree
     from the root — after which orphan cleanup would silently delete it. The
     walk is bounded so a pre-existing malformed (cyclic) chain terminates.
+    ``include_deleted`` walks through ancestors in the Trash too (Put Back: the
+    document being placed is itself in the Trash).
     """
     current: str | None = parent_id
     guard = 0
     while current is not None and guard <= 10_000:
         if current == doc_id:
             return True
-        row = _get_document_row(db, current)
+        row = _get_document_row(db, current, include_deleted=include_deleted)
         current = row.parent_id if row is not None else None
         guard += 1
     return False
@@ -3552,6 +3556,10 @@ class DocumentRestoreParams(BaseModel):
     doc_id: str | None = Field(
         default=None,
         description="Single document id to restore (restores its subtree).",
+    )
+    to_folder_id: str | None = Field(
+        default=None,
+        description="With doc_id: the folder the item was dragged onto; it is put back there, not where it came from.",
     )
     doc_ids: list[str] = Field(
         default_factory=list,
@@ -4347,8 +4355,10 @@ def _action_restore_documents(
     answer = None
     put_back_before: dict[str, Any] | None = None
     restored_ids: list[str] = []
+    if params.to_folder_id and not params.doc_id:
+        raise ValueError("to_folder_id names where doc_id is put back; it needs doc_id")
     if params.doc_id:
-        answer, put_back_before = put_back(db, params.doc_id)
+        answer, put_back_before = put_back(db, params.doc_id, params.to_folder_id)
         restored_ids.extend(answer.restored_document_ids)
     if params.doc_ids or params.documents or params.artifacts:
         for doc_id in restore_documents_impl(
@@ -4569,14 +4579,26 @@ def _action_import_upload_file(
                 status_code=400,
                 detail="Upload path must stay inside the library package",
             ) from exc
-    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl
+    from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl, import_parent_id
     from fichero_server.importers.derivatives import queue_derivatives
+    from fichero_server.importers.ingest import _file_checksum
 
+    checksum = None
+    if params.original_filename:
+        # An upload sent again (its answer was lost, so the sender retried) is the document it already made:
+        # same name, same bytes, same parent, with no new document, run or undo (#7685; a path's rule is #6225).
+        checksum = _file_checksum(file_path)
+        kept = db.unchanged_import(
+            params.original_filename, checksum, import_parent_id(db, params.parent_id), uploaded=True
+        )
+        if kept:
+            return db.get(Document, kept).model_dump(mode="json"), ChangeSpec(domains=["document"])
     package_path = Path(db.path).parent
     doc = import_file_impl(
         db,
         IngestFileRequest(path=str(file_path), parent_id=params.parent_id, mode="copy"),
         package_path,
+        known_checksum=checksum,
         original_filename=params.original_filename,
     )
     queue_derivatives([doc], library_path=package_path, db=db)

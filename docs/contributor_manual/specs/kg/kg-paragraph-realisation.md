@@ -343,6 +343,12 @@ Doubt is decided in this order, and the first rule that fits is the only one use
 | 5 | one document, and it is tentative or its measured band is low | ", al parecer," / ", apparently," and "(una sola fuente)" / "(one source only)" | `one_source_unsure` |
 | 6 | anything else | said plainly | `none` |
 
+> **Note, 2026-12-15 (the umbrella, `kg/entities-things-and-places.md`, `etp.para.attributed-by-default-and-on-confirmation`;
+> #7822).** "Said plainly" in rows 2, 4 and 6 means *said without a hedge*. It does not mean said without its
+> source: every clause is attributed to its source, and to its speaker where it has one, unless the project
+> lists its kind of statement as plain record. A person's confirmation removes the hedge and the mark
+> "proposed", never the attribution. No behaviour line below changes; the umbrella's Step 11.22 builds it.
+
 - `kg.para.doubt-is-attribution` — **[OK]** (#4751, → #6839) rule 5: a single-source statement
   that is tentative, or whose confidence has the source `measured` and falls in the engine's
   low band, is never said as plain fact; it takes the table's hedge and its one-source words.
@@ -375,6 +381,30 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   own clause with `doubt` `disputed`; a statement a person decided, or two in a language with no
   doubt words, makes no dispute. Tests: `fichero-server/tests/unit/knowledge/test_paragraph_doubt.py::test_a_dispute_is_one_sentence_with_both_readings`,
   `test_a_confirmed_statement_in_a_dispute_is_said_plainly`, `test_a_dispute_is_served_by_the_route`.
+- `kg.para.attributed-to-its-source` — **[PARTIAL]** (#7822 points 1, 2 and 6; `etp.para.attributed-by-default-and-on-confirmation`,
+  `ontology.agency.recorded-as-stated-never-asserted`) a sentence is opened with the table's "según {source}," /
+  "according to {source}," when a statement of it names its source or speaker (`claim_speaker`, `speaker_name`, else the
+  label of the first asserter, reporter or source-document step of its attribution chain), is reported by a source (a
+  reporter step), or has an agent that is not a person (its subject entity's kind is neither `person` nor `other`);
+  with no name the table's generic "una fuente" / "a source" stands. A person's confirmation changes none of it.
+  A group holding one such statement is attributed whole, never asserted. Built: the sentence opening, in a language with
+  doubt words; its words are `table:<language>:according` and its source is a `claim:<id>:<field>` segment. Not built: a
+  per-clause attribution in a joined sentence, a source's label from the document record (Step 11.12 of the umbrella),
+  the project's list of plain-record kinds, a "belief" or "miracle" modality as its own value (the reported step stands
+  for it), the hearsay and denial wording. Tests in `fichero-server/tests/unit/knowledge/test_paragraph_attributes_by_default.py`:
+  `test_what_an_image_is_said_to_do_is_attributed_to_its_source_never_asserted`,
+  `test_the_same_statement_of_a_person_is_said_plainly_and_a_confirmation_never_removes_the_attribution`,
+  `test_a_statement_the_source_reports_is_attributed_whoever_the_agent_is`,
+  `test_a_sentence_can_name_its_source_and_its_speaker`,
+  `test_an_undated_attributed_sentence_keeps_its_attribution_after_the_undated_words`.
+- `kg.para.dispute-names-its-sources` — **[PARTIAL]** (#7822 point 10) in a dispute each reading is attributed to its
+  statement's own source in short form where it names one ("… según el libro de bautismos y Nóvita según el censo"),
+  else with the table's "según una fuente" / "según otra". Only a stored `contradicts` link makes a dispute, so two
+  birthplaces or two birth years are shown as disagreeing once the link is stored; nothing infers it. Not built: a link
+  written for statements that cannot both hold (a one-valued verb such as a birth). Tests in the same file:
+  `test_two_birthplaces_that_disagree_each_name_their_source`,
+  `test_two_birth_years_that_disagree_say_so_in_english`,
+  `test_a_disputed_statement_of_a_non_person_agent_is_not_attributed_twice`.
 - `kg.para.person-decision-is-plain` — **[OK]** (#4751, → #6839) rule 2 outranks 3 to 5: a
   statement a person confirmed carries no hedge whatever its figure. Test (in `test_paragraph_doubt.py`):
   `test_a_confirmed_statement_is_never_hedged`.
@@ -446,6 +476,9 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   holds the joining, place and count words, the leading prepositions and the contractions, and
   `load_language_tables` refuses a file with a missing key or a name other than its language.
   The table format has `frames` (checked by `_check_frames`); no shipped table holds any. Test: `test_a_language_is_added_by_a_file_alone` in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
+  Notes for the tables of fr, pt, it, de, la, ar (#7822 point 17; owner ruling 2026-12-15: build on published grammar work, no hand tables, no model).
+  Looked at, with licences: Grammatical Framework's Resource Grammar Library (gf-rgl, commit de191df9dc, 2026-12) is LGPL-3 and BSD, and its README grants any licence for a grammar derived through its API; its large lexicons carry their own licences, read per file; so a build-time extraction of its `Construction<Lang>.gf` and `Structural<Lang>.gf` is allowed, and linking it is not needed. SimpleNLG is MPL-2.0 but Java and English-only in the official release (French, Spanish and German ports are separate projects); not used. Wikidata Lexemes are CC0 and carry gender and number of word forms; lookups would be cached locally and would never send a living or sensitive person's name; not needed yet.
+  What the RGL holds as plain text: `and_Conj` (fr et, pt e, it e/ed, de und, la et, ar وَ), the twelve month names (fr, pt, it, de, la; Arabic months are compound vowelled nouns and Latin's are `ss` strings), the year, month and day-month-year adverb patterns (fr "le 17 mai 2013", pt "o 17 maio 2013", it "il 17 maggio 2013", de "am 17. Mai 2013"); Arabic's day and month adverbs drop the year. What it does not hold: "undated", the hedge, "according to <source>", the twelve count words as a list, the word for "times", the leading prepositions and the contractions. Those words are the paragraph's frame, so extracting the RGL alone cannot fill a table that `load_language_tables` accepts.
 - `kg.para.no-table-is-verbatim` — **[OK]** (#4650, → #6842) a sentence in a language
   with no table is the statement's stored subject, verb and object and nothing else, with its
   year in digits in brackets; it joins nothing and takes no word from another language. Built:
@@ -726,6 +759,10 @@ the behaviour's words before the change. Stages 1 to 3 change the engine only.
 
 Needs Steps 9.1 and 9.2 of `kg-entities-and-statements.md` (the translation record and the
 Step that fills it). Engine only; the app draws both under `kg.lang.shown-together`.
+
+> **Note, 2026-12-15.** #7825 (a translation beside the paragraph) is merged into this design: there is one,
+> the record on the statement; #7825 adds the label, the gloss and the Reader's toggle
+> (`etp.lang.one-design-for-translation`, the umbrella's Steps 11.25 and 11.26). Nothing is cached by paragraph.
 
 ## Test matrix (legs this surface touches)
 

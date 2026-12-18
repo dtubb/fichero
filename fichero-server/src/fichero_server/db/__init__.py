@@ -1227,6 +1227,22 @@ class Database(DatabaseEmbeddingMixin):
             self._fold_activity_tables,
             self._apply_added_jobs_columns,
         ))
+        self._checkpoint_after_migrations()
+
+    def _checkpoint_after_migrations(self) -> None:
+        """One CHECKPOINT after the open-time migrations (and after a reconnect re-runs them), before the library is handed
+        out: an ALTER left in the WAL cannot be replayed by DuckDB on a table with a non-constant default, so a process
+        killed later would leave a library that never opens again (#8041). A write in flight on another connection
+        delays it for about 2 s and then lets the open succeed with a warning.
+
+        DuckDB 1.5.6 forgets the `nextval` values of a session that checkpointed and then logged no other write, so the
+        sequences (`segment_forwarding_seq`) restart at 1 after a close and reopen. A catalog write after the
+        checkpoint makes the WAL carry them again (test_segment_migration)."""
+        from fichero_server.core.duckdb_session import checkpoint_tolerating_writers
+
+        if checkpoint_tolerating_writers(self.conn, f"library {self.path}"):
+            self.conn.execute("CREATE VIEW _wal_marker AS SELECT 1")
+            self.conn.execute("DROP VIEW _wal_marker")
 
     #: An open-time step slower than this is logged as a warning, named (#5228).
     SLOW_OPEN_STEP_SECONDS = 0.5
@@ -1617,6 +1633,7 @@ class Database(DatabaseEmbeddingMixin):
                 exc,
             )
         self._materialize_schema()
+        self._checkpoint_after_migrations()
 
     def library_uuid(self) -> str | None:
         """The library's stable sync UUID, or ``None`` if not yet minted.
@@ -2118,15 +2135,23 @@ class Database(DatabaseEmbeddingMixin):
             if isinstance(source, str) and isinstance(checksum, str)
         }
 
-    def unchanged_import(self, source_path: str, checksum: str, parent_id: str | None) -> str | None:
+    def unchanged_import(
+        self, source_path: str, checksum: str, parent_id: str | None, *, uploaded: bool = False
+    ) -> str | None:
         """The live document already imported from ``source_path`` with these bytes under ``parent_id``, if any: a
         single file imported again unchanged is that page, not a second one read again (#6225). The folder import's
-        skip-set (``ingest_dedup_keys``) does the same for a folder."""
+        skip-set (``ingest_dedup_keys``) does the same for a folder. ``uploaded``: the bytes arrived as an upload,
+        which records the name they had and no path, so ``source_path`` is that name (#7685)."""
+        source = (
+            "json_extract_string(metadata, '$.source_filename')"
+            if uploaded
+            else "COALESCE(json_extract_string(metadata, '$.source_path'), path)"
+        )
         rows = self.execute_fetchall(
-            """
+            f"""
             SELECT id FROM documents
             WHERE status != 'failed' AND deleted_at IS NULL
-              AND COALESCE(json_extract_string(metadata, '$.source_path'), path) = ?
+              AND {source} = ?
               AND json_extract_string(metadata, '$.checksum') = ?
               AND parent_id IS NOT DISTINCT FROM ?
             LIMIT 1
@@ -2460,6 +2485,11 @@ class Database(DatabaseEmbeddingMixin):
         sql_table = self._sql_table_name(obj)
         self._ensure_table(type(obj))
 
+        if type(obj).__name__ == "ResearchProject":
+            # The research folder is the one record (#6962): no row in the old table.
+            self._save_research_workspace_document(obj)
+            return
+
         data = self._dump_row(obj)
 
         # Build a native DuckDB UPSERT (#1120).
@@ -2521,8 +2551,6 @@ class Database(DatabaseEmbeddingMixin):
             self._save_filed_entity_document(obj)
         if type(obj).__name__ == "SpatialRoom":
             self._save_spatial_room_document(obj)
-        if type(obj).__name__ == "ResearchProject":
-            self._save_research_workspace_document(obj)
         if type(obj).__name__ == "ResearchPlan":
             self._save_research_plan_document(obj)
         if type(obj).__name__ == "ResearchTask":
@@ -3387,7 +3415,9 @@ class Database(DatabaseEmbeddingMixin):
         from fichero_server.models import Document
 
         docs = self.query(Document, prototype_key=_RESEARCH_WORKSPACE_PROTOTYPE_KEY)
-        return [self._research_project_from_document(self, doc) for doc in docs]
+        return [
+            self._research_project_from_document(self, doc) for doc in docs if doc.deleted_at is None
+        ]
 
     @staticmethod
     def _research_plan_from_document(doc: Any) -> BaseModel:
@@ -3595,7 +3625,11 @@ class Database(DatabaseEmbeddingMixin):
             from fichero_server.models import Document
 
             doc = self.get(Document, id)
-            if doc is None or doc.prototype_key != _RESEARCH_WORKSPACE_PROTOTYPE_KEY:
+            if (
+                doc is None
+                or doc.deleted_at is not None
+                or doc.prototype_key != _RESEARCH_WORKSPACE_PROTOTYPE_KEY
+            ):
                 return None
             return cast(T, self._research_project_from_document(self, doc))
         if model.__name__ == "ResearchPlan":
@@ -3942,6 +3976,18 @@ class Database(DatabaseEmbeddingMixin):
             {k: getattr(v, "value", v) for k, v in filters.items() if v is not None},
         )
         return self._field_records(model, fields, rows, columns)
+
+    def pending_document_stubs(self) -> list[SimpleNamespace]:
+        """What the open's re-queue reads of every pending document: its id, file type, metadata, and in `page_content`
+        the first character of its text (empty or None when it has none), never the text whole."""
+        from fichero_server.models import Document
+
+        fields = ("id", "file_type", "metadata", "page_content")
+        rows, columns = self._fields_fetch(
+            "SELECT id, file_type, metadata, substr(page_content, 1, 1) AS page_content FROM documents WHERE status = $status",
+            {"status": "pending"},
+        )
+        return self._field_records(Document, fields, rows, columns)
 
     def query_fields_in(self, model: Type[BaseModel], fields: Sequence[str], column: str, values) -> list[SimpleNamespace]:
         """`query_fields` for the rows whose `column` is one of `values`, chunked as `query_in` is."""
@@ -4425,7 +4471,7 @@ class Database(DatabaseEmbeddingMixin):
         page break falls in the same place every time and two requests cannot show one
         row twice while never showing another — `created_at` cannot do that, because
         rows written in one transaction share a timestamp. And it is the same order
-        `_segment_order_key` uses for a page's reading order, so a scoped list reads
+        `segment_order_key` uses for a page's reading order, so a scoped list reads
         the way the page reads rather than in some third sequence.
 
         NOT `box_index`: a real row has no such column. The engine's index for a row
@@ -5730,8 +5776,21 @@ class Database(DatabaseEmbeddingMixin):
         if not table_exists or int(table_exists[0] or 0) == 0:
             return
 
+        table = self._sql_table_name(ResearchProject)
         for project in self._legacy_all_research_project_rows():
             self._save_research_workspace_document(project)
+        self._execute(f"DELETE FROM {table}")
+
+        # A folder made by saving a chat was marked `agent`: it is a research folder too.
+        from fichero_server.models import Document
+
+        for doc in self.query(Document, node_kind=_RESEARCH_WORKSPACE_NODE_KIND, is_workspace=True):
+            metadata = doc.metadata if isinstance(doc.metadata, dict) else {}
+            if metadata.get("workspace_kind") != "agent":
+                continue
+            doc.metadata = {**metadata, "workspace_kind": "research"}
+            doc.prototype_key = _RESEARCH_WORKSPACE_PROTOTYPE_KEY
+            self.save(doc)
 
     def _backfill_spatial_room_documents(self) -> None:
         """Backfill legacy mind-palace rooms into room document nodes."""

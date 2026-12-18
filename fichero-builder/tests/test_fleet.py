@@ -64,7 +64,7 @@ def _lane(i, states):
 
 
 def test_now_lane_and_why_waiting_read_the_queue_and_the_rows():
-    t = time.time()
+    t = time.mktime((2026, 11, 28, 12, 0, 0, 0, 0, -1))  # a fixed noon, never the real clock
     today = time.strftime("%Y-%m-%d", time.localtime(t))
     ts = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t - 120))
     rs = [{"event": "landed", "step": "done", "ts": ts, "issues": [5, 6], "left_open": [6]}, {"event": "landed", "step": "done", "ts": "2020-01-01T00:00:00"},
@@ -121,3 +121,14 @@ def test_the_runner_probe_script_has_balanced_double_quotes():
     """2026-12-03: a `"` right before the closing triple quote was eaten by Python; every runner read unreachable."""
     from fichero_builder import check_tool
     assert check_tool.PROBE.count('"') % 2 == 0
+
+
+def test_machines_judges_a_row_by_the_loops_measured_tick_from_its_slots_row():
+    """#7760: a row 120 s old after a 150 s tick counts in the panel as it does in the loop."""
+    now = time.time()
+    rs = [_row(now - 120, "imac:~/gate")]
+    cfg = _cfg(remotes=("imac:~/gate",))
+    assert fleet.machines(rs, cfg, now)["hosts"][0]["slots"][0]["withheld"] == "no row in three ticks", "no measured tick: the nominal 30 s"
+    rs.append({"event": "slots", "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now - 5)), "slots": 1, "tick_s": 150.0})
+    s = fleet.machines(rs, cfg, now)["hosts"][0]["slots"][0]
+    assert s["counted"] and s["withheld"] == ""

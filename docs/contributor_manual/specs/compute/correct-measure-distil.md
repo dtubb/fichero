@@ -198,16 +198,25 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
 
 ### B. Ground truth, kept apart
 
-- `correct.truth.apart-and-attributed` — **[GAP]** (#5404, #4947) for every step, a person's correction is a record of
+- `correct.truth.apart-and-attributed` — **[PARTIAL]** (#5404, #4947) for every step, a person's correction is a record of
   its own with the person, the time, the unit it corrects, the step and the model that was wrong (owner, 2026-12-08, the learning loop); the machine's output it corrects is left as it was; and
   no model call, check or run writes one (`truth.mark.never-by-a-model`). Built for a line's reading
-  (`source.reading.correct-a-line`) and for verdicts (`source.check.verdict-recorded`); not for link decisions,
-  concept marks or spelling groupings. *Test (to write):* test_corrections_are_apart.py (one correction per step: the
+  (`source.reading.correct-a-line`, fichero-server/tests/unit/api/test_correct_a_line.py), for verdicts
+  (`source.check.verdict-recorded`, fichero-server/tests/unit/check/test_check_to_spec.py
+  `test_source_check_verdict_recorded`), and for link decisions, read with who and when and with a machine actor's
+  decision left out (`check_set.py` `check_set`, `is_a_person`; fichero-server/tests/unit/knowledge/test_check_set_from_decisions.py
+  `test_a_machine_actors_accept_is_not_in_the_set`). Owed: concept marks and spelling groupings, and the one test across
+  steps. *Test (to write):* test_corrections_are_apart.py (one correction per step: the
   machine's row is byte-equal after it; a machine actor's write is refused).
-- `correct.truth.one-reader-per-step` — **[GAP]** (#5404, #5545) one function returns a step's ground truth for a
+- `correct.truth.one-reader-per-step` — **[PARTIAL]** (#5404, #5545) one function returns a step's ground truth for a
   project, cut by hand where the step has hands, with each unit's held-out half or none. Every scorer, every set
   builder, the queue and the progress line call it; it reads the states and audit rows a person's actions leave, and
-  no second store (`record.check.is-read-from-decisions`, `truth.rule.one-function`). *Test (to write):*
+  no second store (`record.check.is-read-from-decisions`, `truth.rule.one-function`). Built for one step, linking:
+  `knowledge/check_set.py` `check_set` reads the match-candidate states and merge audit rows, and `split_check_set`
+  cuts them into train, fit and report (fichero-server/tests/unit/knowledge/test_check_set_from_decisions.py,
+  fichero-server/tests/unit/knowledge/test_check_set_held_out.py); its other kinds (name, statement, event) are refused by
+  name. Owed: the same function for readings, names, statements, concept marks and spelling groupings, the cut by
+  hand, and the guard. *Test (to write):*
   test_step_ground_truth_reader.py (six steps, one function; a builder that reads another path fails a guard).
 - `correct.truth.unsure-teaches-nothing` — **[GAP]** (#5545, #4692) for every step, "cannot tell" and "unsure" are
   kept and counted, are in no training set and no fit, and are scored as neither right nor wrong. *Test (to write):*
@@ -230,18 +239,26 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   the person can change it. A unit's held-out status never changes its place, and an item resting on words read in
   the unsure band is held back and counted (`record.confidence.unsure-readings-seed-nothing`). *Test (to write):*
   test_correction_queue.py (planted confidences give the order; flipping held-out leaves it unchanged).
-- `correct.ui.progress-line` — **[GAP]** (#6283, #5441) every correction surface shows one line for the step and the
+- `correct.ui.progress-line` — **[PARTIAL]** (#6283, #5441) every correction surface shows one line for the step and the
   scope: "N corrected, error now X% (a to b)", where N is the count of ground-truth units, X the step's error on the
   report half and (a to b) its range. Below the minimum of held-out units (100 decisions, or 5 pages in each half) it reads "N corrected, not
-  enough checked yet" and shows no figure. The line updates as corrections land, and no response says which units were held out. *Test (to write):*
+  enough checked yet" and shows no figure. The line updates as corrections land, and no response says which units were held out.
+  Built: the engine's minimum for link decisions only (`knowledge/check_set.py` `held_out_figure`, 100 held-out
+  decisions, "not enough checked yet"; fichero-server/tests/unit/knowledge/test_check_set_held_out.py
+  `test_under_a_hundred_held_out_shows_no_figure`). Owed: the line itself with N, X and its range, the page minimum,
+  every other step, and every surface. *Test (to write):*
   test_progress_line.py; CorrectionProgressLineTests.swift (the wordings from a stub answer).
 
 ### D. The measure
 
-- `measure.heldout.unit-is-declared` — **[GAP]** (#5441, #5545) the held-out draw is made over the unit the step's
+- `measure.heldout.unit-is-declared` — **[PARTIAL]** (#5441, #5545) the held-out draw is made over the unit the step's
   contract declares, by the one hash and the one function: one in ten pages for a step that reads a page's pixels
   (`hands.heldout.one-in-ten-silently`), one in ten decisions for names, pairs, statements, marks and groupings
-  (`record.check.one-in-ten-held-out`). A page checked through for names is drawn whole. *Test (to write):*
+  (`record.check.one-in-ten-held-out`). A page checked through for names is drawn whole. Built: both draws on one hash
+  and the project's salt in `training/held_out.py` (`falls_held_out`; pages by `draw_on_correction`, decisions by
+  `decision_draw`), pinned by fichero-server/tests/unit/training/test_held_out_one_in_ten.py and
+  fichero-server/tests/unit/knowledge/test_check_set_held_out.py. Owed: the unit read from each step's contract (none exists,
+  `stepcontract.every-step-declares-six`), and the whole-page draw for names. *Test (to write):*
   test_held_out_unit_per_step.py (each step draws over its declared unit; the same unit draws the same way twice).
 - `measure.error.per-step-hand-project` — **[GAP]** (#5441, #5545) one engine answer gives, for a step, its error by
   the contract's scorer on the report half: for the project, and per hand where the step has hands, each with its

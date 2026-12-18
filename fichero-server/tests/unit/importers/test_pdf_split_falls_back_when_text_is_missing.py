@@ -13,6 +13,7 @@ every scan would train everyone to ignore the warning that matters.
 """
 from __future__ import annotations
 
+from _scan_files import scan_rglob
 from fichero_server.importers.ingest import _choose_pdf_page_records
 
 
@@ -97,3 +98,32 @@ def test_partial_fitz_recovery_is_reported_with_real_counts():
     assert len(records) == 5
     assert reason is not None
     assert "1/5" in reason, f"expected honest counts in: {reason!r}"
+
+
+#: The engine modules that still read a PDF through PyMuPDF (#4609). The list only shrinks: a module moved to
+#: pypdfium2 is taken off it, and no module is added.
+STILL_ON_PYMUPDF = {
+    "api/routes/document/segments.py",
+    "importers/ingest.py",
+    "importers/pdf_annotations.py",
+    "workflows/tools/vision_base.py",
+}
+
+
+def test_no_other_engine_module_imports_pymupdf():
+    """A module that imports `fitz` or `pymupdf` and is not on the list fails here, and so does a listed
+    module that no longer does (take it off the list)."""
+    import ast
+    from pathlib import Path
+
+    import fichero_server
+
+    root = Path(fichero_server.__file__).parent
+    found = set()
+    for source in scan_rglob(root, "*.py"):
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module or ""] if isinstance(node, ast.ImportFrom) else []
+            if any(name.split(".")[0] in ("fitz", "pymupdf") for name in names):
+                found.add(source.relative_to(root).as_posix())
+    assert found == STILL_ON_PYMUPDF

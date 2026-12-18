@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from fichero_server.api.main import get_library_database, whole_library_reader_only
 from fichero_server.db import Database, _fold_for_search
+from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_claims
 from fichero_server.models.knowledge import KnowledgeClaim
 from fichero_server.models import Document
 from fichero_server.core.off_loop import off_loop
@@ -405,14 +406,15 @@ def get_search_metrics(
     # In a real implementation, this would query a metrics store
     # For now, return placeholder metrics based on available data
 
-    documents = db.all(Document)
-    claims = db.all(KnowledgeClaim)
+    trashed = trashed_document_ids(db)
+    documents = [d for d in db.all(Document) if d.id not in trashed]
+    claims = visible_claims(db, db.all(KnowledgeClaim), trashed)
 
     # Estimate top sources (most frequently referenced)
     top_sources = []
     if claims:
         doc_refs = Counter(
-            c.source_document_id for c in claims if c.source_document_id
+            c.source_document_id for c in claims if c.source_document_id and c.source_document_id not in trashed
         )
         top_doc_ids = [doc_id for doc_id, _ in doc_refs.most_common(5)]
 

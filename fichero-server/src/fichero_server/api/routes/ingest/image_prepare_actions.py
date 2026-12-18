@@ -18,6 +18,7 @@ from fichero_server.api.library_header import require_library_path
 from fichero_server.api.routes.ingest.image_editing import (
     IMAGE_EDIT_EMIT_TYPE,
     RotateImageActionParams,
+    WhoField,
     _apply_operation,
     _append_operation,
     _chain_ops_snapshot,
@@ -85,7 +86,7 @@ class SquareImageActionParams(SquareOperationRequest):
 class MarkBlankImageActionParams(MarkBlankOperationRequest):
     document_id: str
     #: A run's own hide says so (`run <id>`), with its reason; a person's click is the default.
-    who: str = "person"
+    who: WhoField = "person"
     reason: str | None = None
 
 
@@ -487,7 +488,7 @@ def _action_rotate(
 ) -> tuple[dict, ChangeSpec]:
     state = _proposal_state(_get_or_404_document(db, params.document_id))
     before_ops = _chain_ops_snapshot(db, params.document_id)
-    chain = rotate_image_impl(db, params.document_id, params)
+    chain = rotate_image_impl(db, params.document_id, params, who=params.who)
     spec = _image_chain_spec(
         params.document_id, before_ops, [dict(op) for op in chain.operations], domains=["image", "document"])
     spec.before = {**(spec.before or {}), **state}

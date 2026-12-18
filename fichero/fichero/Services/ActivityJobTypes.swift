@@ -175,6 +175,8 @@ struct ActivityRecipeStage: Equatable, Identifiable {
     /// What each reader of a stage that reads with several says ("Also reads print pages with Apple Vision"), the engine's own
     /// words (`StageReader.sentence`); empty for a single reader (#6134).
     let readerSentences: [String]
+    /// The Prepare Images stage's "Pages to check" count as the engine counted it (#7328); nil for any other stage.
+    let pagesToCheck: Int?
 
     var id: String { steps.joined(separator: ",") }
 
@@ -188,6 +190,7 @@ struct ActivityRecipeStage: Equatable, Identifiable {
         note = step.note
         childId = step.childId
         account = step.account.map(ActivityRunAccount.init)
+        pagesToCheck = step.pagesToCheck
         let readers = step.readers ?? []
         readerSentences = readers.count > 1 ? readers.compactMap { $0.sentence }.filter { !$0.isEmpty } : []
     }

@@ -286,6 +286,9 @@ def release_idle_embedders(idle_seconds: float | None = None, reason: str = "idl
     ner = sys.modules.get("fichero_server.workflows.ner.providers")
     if ner is not None:
         released += ner.release_idle_transformers(idle_seconds=idle, reason=reason)
+    spacy_ner = sys.modules.get("fichero_server.knowledge.spacy_ner")
+    if spacy_ner is not None:
+        released += spacy_ner.release_idle_pipelines(idle_seconds=idle, reason=reason)
     return released
 
 
@@ -304,7 +307,8 @@ def _release_when_idle() -> None:
         time.sleep(max(0.05, min(EMBEDDER_IDLE_SECONDS / 4, 60.0)))
         release_idle_embedders()
         with _EMBEDDER_CACHE_LOCK:
-            if not _EMBEDDER_CACHE:
+            spacy_ner = sys.modules.get("fichero_server.knowledge.spacy_ner")
+            if not _EMBEDDER_CACHE and not (spacy_ner is not None and spacy_ner.loaded()):
                 return
 
 

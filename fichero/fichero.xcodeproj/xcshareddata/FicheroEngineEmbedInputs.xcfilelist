@@ -84,6 +84,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/inspector.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/letterforms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/notes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/organize.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/page_checked.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/page_export.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/reading_orders.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/renditions.py
@@ -106,6 +107,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/trash.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/trash_storage.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/typed_links.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/view.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/word_readings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/entity/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/entity/entities.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/entity/inspector.py
@@ -136,6 +138,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/pykeen.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/rebuild.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/render.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/review.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/review_precision.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/search.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/sparql.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/triangulation.py
@@ -159,6 +162,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/research/tools.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/core.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/explain.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/terms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/sync_folders.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/actions.py
@@ -243,6 +247,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/core/loop_lag.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/naturalsort.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/no_model_in_get.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/off_loop.py
+$(SRCROOT)/../fichero-server/src/fichero_server/core/pdfium_lock.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/perf.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/single_flight.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/timeutil.py
@@ -367,9 +372,14 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/graph_reasoning.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/implied_gaps.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/jsonld_context.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/linked_places.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/mentions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/merge_history.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/names_scorer.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/names_set.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/names_writers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/namespaces.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/ner.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/page_checked.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/pairs_and_clusters.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/paragraph.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/places.py
@@ -378,8 +388,10 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/pykeen_predictor.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/readable.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/rebuild.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/renderer.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/review_precision.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_ner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_svo.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/statements_scorer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_cleanup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_quality.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/trash_visibility.py
@@ -471,9 +483,11 @@ $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/contrast.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/denoise.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/deskew.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/page_crop.py
+$(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/params.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/rotate.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/ruled_lines.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/sharpen.py
+$(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/show_through_fit.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/split.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/stain_flatten.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/yellowing.py
@@ -726,6 +740,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/resources/prompts/catalogue/fold
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prompts/catalogue/folder_description_v2.md
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prompts/catalogue/folder_description_v3.md
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prompts/catalogue/folder_description_v4.md
+$(SRCROOT)/../fichero-server/src/fichero_server/resources/prompts/catalogue/folder_description_v5.md
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prompts/catalogue/folder_v1.md
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prompts/catalogue/narrative_v1.md
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prompts/catalogue/narrative_v2.md
@@ -744,6 +759,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/retrieval/graph_rag.py
 $(SRCROOT)/../fichero-server/src/fichero_server/retrieval/query_compiler.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/query_parser.py
+$(SRCROOT)/../fichero-server/src/fichero_server/search/terms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/accounts.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/authz.py
@@ -796,6 +812,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons_ab.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons_job.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/resumable.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/spacy_names_local.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/start_sheet.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/tune_places.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/vision_bases.py

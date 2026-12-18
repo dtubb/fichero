@@ -439,7 +439,7 @@ class TestLoadPresetFiles:
         and `resolve_model_alias`, bypassing both validators):
           1. the reference-search `text -> query` edge hit an undeclared port;
           2. the T5 translate node used the vision-tier `$vision_medium` alias.
-        This mirrors `_validate_workflow_for_execution`: load via
+        This mirrors `validate_workflow_for_execution`: load via
         `to_workflow_def` and run both validators, asserting zero errors.
         """
         from fichero_server.models import Workflow

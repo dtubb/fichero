@@ -35,7 +35,6 @@ from typing import Any
 from fichero_server.db.document_paths import package_file, stored_path_in_package
 from fichero_server.db.storage import resolve_source
 from fichero_server.media.region_crops import RegionCropUnavailable
-from fichero_server.media.upright import open_in_frame, pass_frame
 from fichero_server.models import Document, Rendition
 from fichero_server.models.anchors import (
     AnchorShapeKind,
@@ -279,6 +278,8 @@ def segment_picture(
 
     polygon = _mask_polygon(segment) if options.mask else None
     baseline = segment.baseline if options.straighten else None
+
+    from fichero_server.media.upright import open_in_frame, pass_frame  # lazy (#3950)
 
     try:
         # The page in the frame the segment was measured on (`media/upright.py`): raw pixels unless it is marked upright.

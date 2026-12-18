@@ -249,6 +249,20 @@ def test_watchdog_prints_a_progress_line_a_minute_naming_the_busy_child_and_the_
     )
 
 
+def test_watchdog_keeps_a_silent_child_that_is_sending_and_kills_one_that_is_silent_and_idle(
+    monkeypatch, capsys
+):
+    """#7755: altool prints nothing while it uploads; bytes the process tree sends are progress too."""
+    cmd = ["/bin/sh", "-c", "echo start; sleep 5; echo done"]
+    sent = iter(range(0, 10**9, 5_000_000))
+    monkeypatch.setattr(rg, "_sent_bytes", lambda pgid: next(sent))
+    assert rg.watchdog(cmd, idle_seconds=1.0, poll=0.1, sample_seconds=0.4, label="mac-upload",
+                       progress_seconds=1.0) == 0, "silent but sending: kept"
+    assert " MB sent" in capsys.readouterr().out, "the progress line names the bytes sent"
+    monkeypatch.setattr(rg, "_sent_bytes", lambda pgid: 7)
+    assert rg.watchdog(cmd, idle_seconds=1.0, poll=0.1, sample_seconds=0.4) == 124, "silent and idle: killed"
+
+
 def test_release_all_names_each_export_for_its_progress_lines():
     r = _script("release-all.sh")
     assert 'guard watchdog --log "$log" --label "$label" --watch "$dir" -- "$@"' in r

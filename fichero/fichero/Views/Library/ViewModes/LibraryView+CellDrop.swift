@@ -306,20 +306,8 @@ extension LibraryView {
         for failure in result.failures {
             cellDropLogger.error("drop into \(folder.id, privacy: .public) failed: \(failure, privacy: .public)")
         }
-        let (ids, failures, refusals) = (result.ids, result.failures, result.skips)
         await documentStore.refresh()
-
-        if refusals.total > 0 {
-            let failed = operation == .move && !failures.isEmpty ? ids.count : failures.count
-            windowState.dropErrorMessage = [
-                sidebarDropOutcomeMessage(applied: ids.count - failed, failed: failed, skips: refusals),
-                failures.first
-            ].compactMap { $0 }.joined(separator: " ")
-            return
-        }
-        if let message = libraryCellDropOutcomeMessage(
-            attempted: ids.count, failures: failures
-        ) {
+        if let message = libraryCellDropMessage(operation, result: result) {
             windowState.dropErrorMessage = message
         }
     }
@@ -364,6 +352,15 @@ struct DropAccessGrantButton: View {
         }
         #endif
     }
+}
+
+/// The words for a folder-cell drop: a copy that stopped partway or a refused row is counted by the shared
+/// drop wording (what was done, failed and not tried); a plain failure keeps the cell's own sentence.
+func libraryCellDropMessage(_ operation: SidebarDropOperation, result: LibraryDropResult) -> String? {
+    if result.skips.total > 0 || result.done != nil {
+        return libraryDropOutcomeMessage(operation, result: result)
+    }
+    return libraryCellDropOutcomeMessage(attempted: result.ids.count, failures: result.failures)
 }
 
 /// Pure outcome summary for a folder-cell drop. Nil = everything applied, so

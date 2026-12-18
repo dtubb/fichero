@@ -17,11 +17,18 @@ extension ContentView {
     /// Internal (not private): referenced from ContentView+SidebarLayout.swift's
     /// `centerContentRouting` — `private` is file-scoped.
     var usesCompactReaderFlow: Bool {
-        CompactShellPolicy.route(
+        let isResearchFolder = windowState.compactPath.currentFolderId
+            .flatMap { documentStore.resolveDocument($0) }?.prototypeKey == "research_workspace"
+        switch CompactShellPolicy.route(
             horizontalSizeClass: horizontalSizeClass,
             appViewMode: viewMode,
-            isEntitySelection: isEntityLibrarySelection
-        ) == .libraryReader
+            isEntitySelection: isEntityLibrarySelection,
+            isResearchFolder: isResearchFolder
+        ) {
+        // The research folder keeps the compact list stack; its Plan is the first row's push.
+        case .libraryReader, .researchPlan: return true
+        case .regular, .modeContent: return false
+        }
     }
 
     /// Resolves the current selection to a LEAF document for the compact reader

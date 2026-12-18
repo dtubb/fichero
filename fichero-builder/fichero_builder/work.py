@@ -19,7 +19,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, codemap, jail, journal, land_tool, models
+from fichero_builder import check_tool, client, codemap, jail, journal, land_tool, landed, models
 
 SCRIPTS = client.scripts_dir()  # the checkout's scripts; do_review takes [harness].scripts_dir from the pinned rules
 
@@ -611,6 +611,11 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     since = check_since(a, repo, branch, head)
     if not since:
         raise RuntimeError(f"{branch!r} is not a branch in {repo}")
+    if gone := landed.unresolved_issues(repo, since, head, getattr(a, "gh", "gh")):  # #7817: before any rung or train, not after the push
+        msg = f"the commits cite {', '.join('#' + str(n) for n in gone)}, which resolve to no issue: cite the issue the step is for"
+        journal.append("check", repo=str(repo), since=since, head=head, ok=False, failed="issues", detail=msg)
+        return {"ok": False, "failed": "issues", "rungs": [{"name": "issues", "argv": [], "exit_code": 1, "ok": False, "timed_out": False, "seconds": 0,
+                                                            "stdout_tail": "", "stderr_tail": msg}]}
     maintainer = bool(getattr(a, "maintainer", False))  # the manager approved a pinned-file change (dev-workflows.run.loop-needs-maintainer)
     approve = getattr(a, "approve_weakened", False)  # the manager approved weakened tests (an alert's approve); a tuple: only those files
     approve = approve if isinstance(approve, tuple) else bool(approve)
@@ -707,6 +712,14 @@ def ensure_pinned(root: str, brief: str, base: str) -> str:
                 if r.returncode:
                     raise RuntimeError(f"git {' '.join(args)}: {r.stderr.strip()}")
     return str(dest)
+
+
+def refusal_why(tail: str) -> str:
+    """The alert line of a red-on-base refusal: its START, which names the reason and the test file ("NOT RED ON BASE: <file> passes
+    at <base> ..."). The end is pytest's last lines (the KNOWN BROKEN banner), so a [-300:] cut showed the banner and hid the file
+    (manager 2026-12-14: research 1.4/2.1 and reader-views pane-menu read as passing runs)."""
+    t = tail.replace("needs-approval", "").strip()
+    return t if len(t) <= 300 else t[:297].rstrip() + "..."
 
 
 def _tail(r: dict) -> str:
@@ -1048,7 +1061,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                 journal.append("activity", kind="review", key=f"review {head[:9]}", state="end", ok=False, failed="cancelled: a later rung red")
             if not step("check", bool(r.get("ok")), f"failed: {r.get('failed') or '-'}"):
                 if r.get("failed") == "red-on-base" and "needs-approval" in _tail(r):  # a refusal, not a red test: the manager's call
-                    return {**no("red-on-base", f"red-on-base at {head[:9]}: {_tail(r).replace('needs-approval', '').strip()[-300:]}", _tail(r), ladder),
+                    return {**no("red-on-base", f"red-on-base at {head[:9]}: {refusal_why(_tail(r))}", _tail(r), ladder),
                             "approvals": ["approve_red"], "judged": head}
                 if r.get("failed") == "pinned-checks" and "needs-maintainer" in _tail(r):
                     # ONE alert for every reason the refusal lists, and one approve carries them all (manager 2026-11-02: an approve

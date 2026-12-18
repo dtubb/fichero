@@ -1,7 +1,7 @@
 # Settings, AI — providers, keys, local runtimes, compute targets and downloads — Design Spec (#TBD)
 
 > **Consolidating design:** `ai/where-models-run.md` (#5582) owns choosing a model together with where it runs and the one list of places; this spec keeps the Settings surface, keys and runtime status.
-> **Proposed 2026-11-18 (DRAFT, the owner to approve):** `ui/models-and-compute-window.md` takes the provider rows, the local models and runtimes, the downloads, the clusters and "Where work runs" OUT of Settings into one window in Activity's style; Settings › AI keeps the preferences (Allow cloud, the caps, the defaults, the download location). Until it is approved this spec stands as written; its table "What leaves Settings, what stays" names each section's new home.
+> **The window replaces this surface (owner 2026-11-24, 2026-12-08, 2026-12-09):** `ui/models-and-compute-window.md` is the one spec of the Models & Cluster window, where every provider, key, default, download and cluster now lives; its Steps 2.3 and 2.4 remove the Settings views this spec describes, and the `settings.*`, `keys.*` and `runtime.*` lines here are re-homed or retired with those steps. The proposal of 2026-11-18 read: `ui/models-and-compute-window.md` takes the provider rows, the local models and runtimes, the downloads, the clusters and "Where work runs" OUT of Settings into one window in Activity's style; Settings › AI keeps the preferences (Allow cloud, the caps, the defaults, the download location). Until it is approved this spec stands as written; its table "What leaves Settings, what stays" names each section's new home.
 
 > Milestone: ai-settings
 > **One home (ruled 2026-10-04).** Every behaviour of Settings' AI pane lives here: the provider rows, the keys (folded from `ai/provider-keys.md`, section K), the one model list and row used everywhere (folded from `ui/model-selector-consistency.md`, section M), each runtime's status and the keys a runtime needs (moved from `ai/local-runtimes.md`), where work runs (moved from `compute/targets-and-connection.md`) and model downloads. How a runtime ships and loads stays in `ai/local-runtimes.md`; how a target connects stays in `compute/targets-and-connection.md`; a download's progress is a job row (`ui/activity-pane.md`).
@@ -592,6 +592,8 @@ the value from the original migration, unaffected by anything Settings has done 
   (`guard !EngineConfig.engineProvisioningStrategy().connectsToRemoteHost else { return }`,
   `EngineLifecycleController+ProviderKeys.swift:28-31`) — real code, but no test asserts the
   guard actually short-circuits for a remote-configured engine.
+  Built: `ProviderAPIServiceKeyPersistenceTests.testSupplyProviderKeysToEngineGuardsBeforeReadingKeys` pins that the guard
+  returns and that it precedes the key read. This test supersedes the "no test" sentence above.
 
 #### Verification (#4816)
 
@@ -778,7 +780,7 @@ There is no shared picker. At least seven implementations render "choose a model
 | **Document island (REFERENCE)** | `Shell/Toolbar/ModelChipToolbarItem.swift` (`ModelChipToolbarItem` + `ModelFamilyMark` + `ModelPickerRow`) | compact chip → popover | selection-aware (vision vs text tier); loads its own provider cache on menu-open |
 | Workflow bar (per step) | `Shell/Toolbar/WorkflowBarModelPicker.swift` (+ `WorkflowBarModelTier`) | Menu | configured tiers first, then provider-grouped, deduped on **provider+model**, vision flag + cost |
 | Settings | `Settings/AI/AIProviders/AIModelSelectionView.swift` (+ `AIModelCatalog`, `ModelRowView`) | full filtered list | filter (capabilities/mode) + sort (cost/…) + search + add-model — a MANAGEMENT view |
-| Chat toolbar | `Chat/ChatModelPicker.swift` (`ChatModelPicker`) | Menu | its own |
+| Chat toolbar | none: the chat names the AI default's model (`research.models-come-from-the-models-system`) | quiet text | the text default |
 | Comparison | `Chat/ModelComparison/ModelPickerSheet.swift` | sheet | its own |
 | Workflow node | `Workflow/Nodes/ModelPicker.swift`, `NodeProviderModelSelector.swift` | inline | its own |
 

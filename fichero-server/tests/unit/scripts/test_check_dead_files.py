@@ -24,6 +24,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
 
 _SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "check_dead_files.py"
 sys.path.insert(0, str(_SCRIPT.parent))
@@ -145,6 +147,13 @@ class TestTheTwoLiveFilesAreNoLongerReported:
         workaround is measuring its own blind spot, not the codebase."""
         assert len(dead.KNOWN_VIOLATIONS) < 30
 
+    def test_main_refuses_a_waiver_with_no_reason(self, monkeypatch):
+        monkeypatch.setattr(dead, "KNOWN_VIOLATIONS", {"Views/A.swift": " "})
+        monkeypatch.setattr(sys, "argv", ["check_dead_files.py"])
+        with pytest.raises(SystemExit) as exc:
+            dead.main()
+        assert exc.value.code == 1
+
 
 def _scan_tree(tmp_path, monkeypatch, files: dict[str, str]) -> dict[str, list[str]]:
     for rel, text in files.items():
@@ -256,3 +265,23 @@ nonisolated enum ProviderKeyStore {
 }
 """
         assert dead.primary_types(Path("Services/ProviderKeyStore.swift"), source)[0] == "ProviderKeyStore"
+
+
+class TestTestOnlyReport:
+    """code-org.dead.test-only-code: a type reached only from its own test is reported apart from a dead one."""
+
+    def _types(self, prod: dict, tests: dict):
+        return dead.test_only_types(prod, tests)
+
+    def test_a_type_named_only_by_a_test_is_reported(self):
+        got = self._types({"Models/Cache.swift": "struct CacheModel {}", "Views/A.swift": "struct AView { }"},
+                          {"CacheTests.swift": "let m = CacheModel()"})
+        assert got == {"Models/Cache.swift": ["CacheModel"]}
+
+    def test_a_type_another_production_file_names_is_not(self):
+        got = self._types({"Models/Cache.swift": "struct CacheModel {}", "Views/A.swift": "struct AView { let c: CacheModel }"},
+                          {"CacheTests.swift": "let m = CacheModel()"})
+        assert "Models/Cache.swift" not in got
+
+    def test_a_type_nothing_names_is_dead_not_test_only(self):
+        assert self._types({"Models/Cache.swift": "struct CacheModel {}"}, {"T.swift": "let x = 1"}) == {}

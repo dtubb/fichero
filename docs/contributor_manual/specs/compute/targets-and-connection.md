@@ -426,4 +426,4 @@ switch; it is there or it is removed.
 5. **Answered** (design lead 2026-10-04, applying the spec's lean): Three hours, changeable when starting a session. **Default session length: three hours.** *Proposal: agreed; changeable when starting one.*
 
 ## Triaged from the backlog (2026-10-04)
-- `connection.cli-transport-fails-closed` — **[GAP]** (#4083) the CLI reaches the server over UDS or pinned HTTPS and never unverified HTTP; client.py:459-461 still defers SPKI pinning (#4468).
+- `connection.cli-transport-fails-closed` — **[PARTIAL]** (#4083) the CLI reaches the server over UDS or pinned HTTPS and never unverified HTTP; client.py:459-461 still defers SPKI pinning (#4468). Built 2026-12-15 for #7681: `FicheroClient` refuses an `http://` server address before any request, with the address and its `https://` form in the words; the Unix socket is still dialled. Pinned: `fichero-cli/tests/test_cli_refuses_plain_http_7681.py`. Not built: a pin for an `https://` host that was never paired; it is verified against the system certificates.

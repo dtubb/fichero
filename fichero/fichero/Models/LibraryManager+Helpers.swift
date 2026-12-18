@@ -636,7 +636,8 @@ extension LibraryManager {
         }
     }
 
-    /// Load all data for a library (documents, searches, conversations, workflows)
+    /// Load all data for a library (documents, searches, conversations).
+    /// Workflows load when a pane that shows them appears; comparisons load here for the current project only (#5228).
     func loadLibraryData(for library: LibraryReference) async {
         libraryManagerLogger.info("⏱ loadLibraryData entry — library: \(library.displayName)")
         guard !Task.isCancelled else { return }
@@ -666,17 +667,11 @@ extension LibraryManager {
         // be a cross-actor hop (implicitly async) instead of the plain
         // synchronous check it is; capturing the already-resolved Bool avoids
         // that hop entirely.
-        let showWorkflows = FeatureManager.shared.isVisible(.workflows)
         let showChat = FeatureManager.shared.isVisible(.chat)
-        let showModelComparison = FeatureManager.shared.isVisible(.modelComparison)
+        // The sidebar's comparison rows (#4335) read this history, so the current project loads it at launch;
+        // the other open projects load it when a comparison surface first appears (#5228).
+        let showComparisons = FeatureManager.shared.isVisible(.modelComparison) && library.id == currentLibraryId
         let libraryName = library.displayName
-        async let workflowsLoaded: Void = await {
-            if showWorkflows {
-                await library.workflowStore.loadWorkflows()
-                libraryManagerLogger.info("⏱ loadLibraryData workflows loaded")
-                LaunchProfile.milestone("library workflows loaded", detail: libraryName)
-            }
-        }()
         async let conversationsLoaded: Void = await {
             if showChat {
                 try? await library.conversationService.loadConversations()
@@ -684,14 +679,13 @@ extension LibraryManager {
                 LaunchProfile.milestone("library conversations loaded", detail: libraryName)
             }
         }()
+        // The Models node's models (#5439): shown only when the engine has some.
         async let comparisonsLoaded: Void = await {
-            if showModelComparison {
-                await library.modelComparisonStore.loadHistory()
-                libraryManagerLogger.info("⏱ loadLibraryData comparisons loaded")
+            if showComparisons {
+                await library.modelComparisonStore.loadHistoryIfNeeded()
                 LaunchProfile.milestone("library comparisons loaded", detail: libraryName)
             }
         }()
-        // The Models node's models (#5439): shown only when the engine has some.
         async let trainedModelsLoaded: Void = await {
             await library.trainedModelsStore.loadModels()
             LaunchProfile.milestone("library trained models loaded", detail: libraryName)
@@ -710,10 +704,19 @@ extension LibraryManager {
             await library.trashStore.load()
         }()
         _ = await (
-            workflowsLoaded, conversationsLoaded, comparisonsLoaded, savedSearchesLoaded, trainedModelsLoaded,
+            conversationsLoaded, comparisonsLoaded, savedSearchesLoaded, trainedModelsLoaded,
             knowledgeCountsLoaded, trashLoaded
         )
         libraryManagerLogger.info("⏱ loadLibraryData exit — library: \(library.displayName)")
+    }
+}
+
+extension LibraryManager {
+    /// Loads the current project's comparison history (#5228); a comparison surface calls it when it appears.
+    func loadComparisonHistoryForCurrentLibrary() async {
+        guard FeatureManager.shared.isVisible(.modelComparison),
+              let library = openLibraries.first(where: { $0.id == currentLibraryId }) else { return }
+        await library.modelComparisonStore.loadHistoryIfNeeded()
     }
 }
 

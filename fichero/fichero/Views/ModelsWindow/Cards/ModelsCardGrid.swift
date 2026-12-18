@@ -23,6 +23,8 @@ struct ModelsCardGrid: View {
                     ForEach(cards) { card in
                         ModelsCardTileView(card: card, isSelected: selection?.id == card.id)
                             .focusable()
+                            // The tile's own accent outline shows selection; the system focus ring on top would be a second one.
+                            .focusEffectDisabled()
                             .focused($focused, equals: card.id)
                             .onTapGesture {
                                 selection = card

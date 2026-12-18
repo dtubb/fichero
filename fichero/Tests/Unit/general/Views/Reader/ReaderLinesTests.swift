@@ -15,13 +15,14 @@ import Testing
 @MainActor
 struct ReaderLinesTests {
     /// Answers every request to the test host, recording the pictures asked for and the actions invoked.
-    private final class RecordedEngine: URLProtocol {
+    final class RecordedEngine: URLProtocol {
         nonisolated(unsafe) static var route = Data()
         nonisolated(unsafe) static var text = Data()
         nonisolated(unsafe) static var readings = Data()
         nonisolated(unsafe) static var picture = Data()
         nonisolated(unsafe) static var pictures: [String] = []
         nonisolated(unsafe) static var invoked: [Data] = []
+        nonisolated(unsafe) static var undone: [String] = []
 
         // swiftlint:disable:next static_over_final_class
         override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "127.0.0.1" }
@@ -44,6 +45,12 @@ struct ReaderLinesTests {
                 Self.invoked.append(Self.bodyOf(request))
                 let audit = "audit-\(Self.invoked.count)"
                 body = Data(#"{"ok":true,"result":{"id":"rep-0009"},"audit_id":"\#(audit)","changed_domains":["segment"]}"#.utf8)
+            } else if path == "/api/actions/audit/undo" {
+                let ids = (try? JSONSerialization.jsonObject(with: Self.bodyOf(request)) as? [String: Any])?["audit_ids"]
+                    as? [String] ?? []
+                Self.undone.append(contentsOf: ids)
+                let written = ids.map { "\"undo-of-\($0)\"" }.joined(separator: ",")
+                body = Data(#"{"ok":true,"audit_ids":[\#(written)],"results":[],"changed_domains":["segment"]}"#.utf8)
             }
             guard let response = HTTPURLResponse(
                 url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type]
@@ -70,7 +77,7 @@ struct ReaderLinesTests {
         }
     }
 
-    private let documentId = "doc-0001"
+    let documentId = "doc-0001"
     /// The recorded page's lines, in the engine's order: twelve lines in four regions.
     private let lineIds = (3...14).map { String(format: "seg-%04d", $0) }
 
@@ -98,19 +105,20 @@ struct ReaderLinesTests {
         return try #require(rep.representation(using: .png, properties: [:]))
     }
 
-    private struct Loaded {
+    struct Loaded {
         let store: SegmentStore
         let service: SegmentService
         let client: FicheroClient
     }
 
-    private func loaded() async throws -> Loaded {
+    func loaded() async throws -> Loaded {
         RecordedEngine.route = try fixture("syriac_onb-syr1-0001.route.json")
         RecordedEngine.text = try textAnswer()
         RecordedEngine.readings = try fixture("syriac_onb-syr1-0001.first-line-readings.json")
         RecordedEngine.picture = try png()
         RecordedEngine.pictures = []
         RecordedEngine.invoked = []
+        RecordedEngine.undone = []
         setenv("FICHERO_AUTH_TOKEN", "test-token", 1)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RecordedEngine.self]
@@ -125,7 +133,7 @@ struct ReaderLinesTests {
         return Loaded(store: store, service: service, client: client)
     }
 
-    private func line(_ id: String, in store: SegmentStore) throws -> Segment {
+    func line(_ id: String, in store: SegmentStore) throws -> Segment {
         try #require(store.segments(documentId: documentId).first { $0.id == id })
     }
 
@@ -191,7 +199,7 @@ struct ReaderLinesTests {
                 "the row's request IS the Inspector's")
 
         // Unchanged words write nothing.
-        editor.revert()
+        editor.escape()
         await editor.save(runner: runner, service: service)
         #expect(RecordedEngine.invoked.count == 2)
     }

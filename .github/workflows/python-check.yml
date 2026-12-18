@@ -1,0 +1,111 @@
+name: Python check
+
+# Spec: docs/contributor_manual/specs/harness/builder-throughput.md (local.throughput.python-rungs-on-hosted-linux).
+# The Python test rungs of a lane check, run here when harness.toml [ci].hosted_python is "report" or "rung". Only the builder's loop
+# starts it (gh workflow run from builder/guards, the pinned land-branch commit: never the batch's own copy of this file), with the
+# batch head, its base, the test paths to run green on the head, the owed files that must be red on the base, and a key that names
+# the run. Two jobs: "python (base)" runs each owed file, taken from the head over the base tree, and fails naming every one that
+# passes there (OWED-GREEN); "python (head)" runs the paths on the head and fails with pytest's FAILED lines. Read-only token, no
+# secrets, nothing cached (the batch's own code runs here).
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'The batch head (40-hex sha)'
+        required: true
+      base:
+        description: 'The lane base (40-hex sha) the owed files must be red on'
+        required: true
+      paths:
+        description: 'Space-separated test files or dirs under fichero-server/ or fichero-builder/, run green on the head'
+        default: ''
+      owed:
+        description: 'Space-separated test files that must be red on the base'
+        default: ''
+      key:
+        description: 'The builder key in the run name'
+        required: true
+
+run-name: python ${{ inputs.key }}
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: python (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [base, head]
+    env:
+      MODE: ${{ matrix.mode }}
+      SHA: ${{ inputs.sha }}
+      BASE: ${{ inputs.base }}
+      OWED: ${{ inputs.owed }}
+      PATHS: ${{ inputs.paths }}
+    steps:
+      - name: Choose the files of this leg
+        run: |
+          # no `a && b || c` in the expression language: an empty owed list would fall through to paths
+          if [[ "$MODE" == base ]]; then f="$OWED"; else f="$PATHS"; fi
+          echo "FILES=$(printf '%s' "$f" | tr -s '[:space:]' ' ')" >> "$GITHUB_ENV"  # one line, spaces only, no glob expansion
+      - name: Check the inputs
+        run: |
+          for v in "$SHA" "$BASE"; do
+            [[ "$v" =~ ^[0-9a-f]{40}$ ]] || { echo "not a 40-hex sha: $v"; exit 1; }
+          done
+          for f in $FILES; do
+            [[ "$f" =~ ^(fichero-server|fichero-builder)/[A-Za-z0-9_./-]+$ && "$f" != *..* ]] || { echo "not a path this workflow runs: $f"; exit 1; }
+          done
+      - uses: actions/checkout@v7
+        if: env.FILES != ''
+        with:
+          ref: ${{ matrix.mode == 'base' && inputs.base || inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The owed files from the head over the base
+        if: env.FILES != '' && matrix.mode == 'base'
+        run: git checkout -q "$SHA" -- $FILES
+      - uses: astral-sh/setup-uv@v7
+        if: env.FILES != ''
+        with:
+          enable-cache: false
+          python-version: '3.12'
+      - name: Install the engine
+        if: env.FILES != '' && contains(env.FILES, 'fichero-server/')
+        working-directory: fichero-server
+        run: |
+          uv sync --frozen --all-extras
+          uv export --frozen --all-extras --no-hashes --no-emit-project --no-emit-workspace \
+            --format requirements-txt -o "$RUNNER_TEMP/lock-constraints.txt" > /dev/null
+          uv run --frozen --no-sync python -c 'import tomllib; print("\n".join(tomllib.load(open("pyproject.toml", "rb"))["tool"]["briefcase"]["app"]["fichero_server"]["requires"]))' > "$RUNNER_TEMP/bundle-requires.txt"
+          uv pip install -c "$RUNNER_TEMP/lock-constraints.txt" -r "$RUNNER_TEMP/bundle-requires.txt"
+      - name: Run pytest
+        if: env.FILES != ''
+        run: |
+          # base: each owed file alone, red when pytest does not exit 0; head: one pytest per package over all its paths
+          pyt() { # package dir, then its files relative to it
+            local pkg="$1"; shift
+            if [[ "$pkg" == fichero-server ]]; then
+              (cd fichero-server && uv run --frozen pytest "$@" -q -rfE -p no:cacheprovider -m 'not macos_only' --timeout=300 --timeout-method=thread)
+            else
+              (cd fichero-builder && PYTHONPATH=. uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 --with 'duckdb>=1.4' python -m pytest "$@" -q -rfE -p no:cacheprovider)
+            fi
+          }
+          status=0
+          if [[ "$MODE" == base ]]; then
+            for f in $FILES; do
+              pkg="${f%%/*}"
+              if pyt "$pkg" "${f#*/}"; then echo "OWED-GREEN $f"; status=1; fi
+            done
+          else
+            for pkg in fichero-server fichero-builder; do
+              rel=()
+              for f in $FILES; do [[ "$f" == "$pkg/"* ]] && rel+=("${f#*/}"); done
+              if [[ ${#rel[@]} -gt 0 ]]; then pyt "$pkg" "${rel[@]}" || status=1; fi
+            done
+          fi
+          exit $status

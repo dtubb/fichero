@@ -14,6 +14,7 @@ the guardrail roadmap.
 Usage:
     python3 scripts/check_dead_files.py
     python3 scripts/check_dead_files.py --list
+    python3 scripts/check_dead_files.py --test-only   report production types named only by fichero/Tests (exit 0)
     python3 scripts/check_dead_files.py -h
 """
 from __future__ import annotations
@@ -21,13 +22,14 @@ from __future__ import annotations
 import re
 import sys
 
-from _check_floor import require_scan_floor
+from _check_floor import require_reasoned_allowlist, require_scan_floor
 from collections import Counter
 from pathlib import Path
 from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_ROOT = ROOT / "fichero" / "fichero"
+TEST_ROOT = ROOT / "fichero" / "Tests"
 RULE_DOC = "agents/ROADMAP.md"
 
 TYPE_DECL = re.compile(
@@ -170,11 +172,43 @@ def scan() -> dict[str, list[str]]:
     return found
 
 
+def test_only_types(prod: dict[str, str], tests: dict[str, str]) -> dict[str, list[str]]:
+    """Files whose primary types no other production file names but a test does (code-org.dead.test-only-code).
+
+    `prod` and `tests` map a path to its source. A type no file names at all is `scan`'s dead file, not this report's.
+    """
+    own = {rel: Counter(IDENTIFIER.findall(src)) for rel, src in prod.items()}
+    in_tests: Counter = Counter()
+    for src in tests.values():
+        in_tests.update(IDENTIFIER.findall(src))
+    total: Counter = Counter()
+    for counts in own.values():
+        total.update(counts)
+    found: dict[str, list[str]] = {}
+    for rel, src in prod.items():
+        names = [n for n in primary_types(Path(rel), src) if "Preview" not in n]
+        if not names or is_entry_or_generated(SWIFT_ROOT / rel, src, names):
+            continue
+        if all(total[n] == own[rel][n] for n in names) and any(in_tests[n] for n in names):
+            found[rel] = [n for n in names if in_tests[n]]
+    return found
+
+
 def main() -> int:
     if any(arg in ("-h", "--help") for arg in sys.argv[1:]):
         print(__doc__)
         return 0
 
+    if "--test-only" in sys.argv[1:]:
+        prod = {p.relative_to(SWIFT_ROOT).as_posix(): p.read_text(errors="ignore") for p in swift_files()}
+        tests = {p.relative_to(TEST_ROOT).as_posix(): p.read_text(errors="ignore") for p in scan_rglob(TEST_ROOT, "*.swift")}
+        found = test_only_types(prod, tests)
+        print(f"Production types named only by fichero/Tests ({len(found)} files):")
+        for rel, names in sorted(found.items()):
+            print(f"  {rel}  ←  {', '.join(names)}")
+        return 0
+
+    require_reasoned_allowlist(KNOWN_VIOLATIONS, "dead-file waivers")
     found = scan()
     known = set(KNOWN_VIOLATIONS)
 

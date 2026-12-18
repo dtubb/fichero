@@ -102,10 +102,10 @@ def test_two_hundred_thousand_rows_index_once_then_a_pass_and_a_history_query_ar
             day = 1 + i % 28
             f.write(json.dumps({"ts": f"2026-{10 + i % 2}-{day:02d}T10:{i % 60:02d}:00", "event": ("landed", "check", "alert", "cost")[i % 4],
                                 "lane": f"l{i % 9}", "step": "done", "ok": True, "seconds": i % 300, "usd": 0.5, "detail": "x" * 200}) + "\n")
-    unit = _calibration_seconds()
     t = time.time()
     assert history.update() == 200_000
     first = time.time() - t
+    unit = _calibration_seconds()  # timed after the build, under the load the build ran under
     put(journal.path(), {"ts": "2026-11-28T12:00:00", "event": "check", "ok": False})
     t = time.time()
     assert history.update() == 1
@@ -113,7 +113,7 @@ def test_two_hundred_thousand_rows_index_once_then_a_pass_and_a_history_query_ar
     t = time.time()
     per_day = history.query("SELECT day, count(*) n FROM landed WHERE step = 'done' GROUP BY day ORDER BY day")
     assert time.time() - t < 0.2 + 30 * unit and sum(r["n"] for r in per_day) == 50_000
-    assert first < 60, f"the first build took {first:.1f} s"
+    assert first < max(60, 6000 * unit), f"the first build took {first:.1f} s ({unit * 1000:.0f} ms a unit)"  # 6000 units: 60 s at 10 ms
 
 
 def _seventy_days(state):

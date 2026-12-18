@@ -191,7 +191,7 @@ struct KGTimelineView: View {
         if let entityId = hit.primaryEntityId {
             selectedEntityId = entityId
         }
-        if let request = ClaimSourceRequest.request(for: hit.claim, destination: .reader) {
+        if let request = ClaimSourceRequest.request(for: hit.claim, destination: .both) {
             claimSourceNavigationState?.request(request)
         }
     }

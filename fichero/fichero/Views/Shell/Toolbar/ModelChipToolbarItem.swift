@@ -43,22 +43,6 @@ struct ModelChipToolbarItem: View {
     /// selection, everything for text. From the same provider cache the Run
     /// Workflow menu uses, so the two lists can never disagree.
     @State private var isPresented = false
-    /// The provider list is fetched through a library's ChatService, but a
-    /// toolbar item is hosted by the WINDOW, outside the `LibraryWorkspaceRoot`
-    /// tree that injects `library.chatService` (#4448's boundary). Reading
-    /// a ChatService from the SwiftUI environment here was always nil, and
-    /// `ensureLoaded(chatService: nil)` is a silent no-op — so the popover
-    /// sat on "Loading models…" for good unless the workflow bar happened to
-    /// have warmed the shared cache first. `LibraryManager` IS app-level
-    /// (injected at the Scene), and providers are app-wide, so any open
-    /// library's service answers the same question the bar's does.
-    @Environment(LibraryManager.self) private var libraryManager: LibraryManager?
-
-    private var chatService: ChatService? {
-        libraryManager?.globalLibrary?.chatService
-            ?? libraryManager?.openLibraries.first?.chatService
-    }
-
     /// Every configured model, NEVER filtered — only marked (Daniel,
     /// 2026-09-01: "cannot select a model like Opus or Google — maybe it's
     /// not got the right vision toggle"). Hiding a model because a capability
@@ -176,7 +160,7 @@ struct ModelChipToolbarItem: View {
             // the popover's: the chip is on every window while the workflow
             // bar (the other warmer) is off by default, and a load-once cache
             // costs nothing on a re-open.
-            await WorkflowRunProviderCache.shared.ensureLoaded(chatService: chatService)
+            await WorkflowRunProviderCache.shared.ensureLoaded(providerService: appState.providerService)
         }
         .help("\(prefersVision ? "Vision" : "Text") model for this selection: \(displayModel)")
         .accessibilityLabel("Model: \(displayModel)")
@@ -244,7 +228,7 @@ struct ModelChipToolbarItem: View {
         }
         .frame(minWidth: 230)
         .task(id: appState.isBackendRunning) {
-            await WorkflowRunProviderCache.shared.ensureLoaded(chatService: chatService)
+            await WorkflowRunProviderCache.shared.ensureLoaded(providerService: appState.providerService)
             await reload()
             await loadPricing()
         }

@@ -18,7 +18,8 @@ def _workspace(db) -> Document:
         doc_type=DocType.folder,
         node_kind="workspace",
         is_workspace=True,
-        metadata={"workspace_kind": "agent", "message_history_ref": "conversation-1"},
+        prototype_key="research_workspace",
+        metadata={"workspace_kind": "research", "message_history_ref": "conversation-1"},
     )
     db.save(workspace)
     return workspace

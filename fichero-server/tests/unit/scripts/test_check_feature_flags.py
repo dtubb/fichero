@@ -62,3 +62,13 @@ def test_every_baseline_entry_names_the_flag_it_grandfathers():
         if claimed != actual:
             mislabelled.append(f"{key}: labelled {claimed!r}, but guards {actual!r}")
     assert not mislabelled, "KNOWN_VIOLATIONS entries must name their flag:\n  " + "\n  ".join(mislabelled)
+
+
+def test_main_refuses_a_waiver_with_no_reason(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(check_feature_flags, "KNOWN_VIOLATIONS", {"some::key": " "})
+    monkeypatch.setattr(sys, "argv", ["check_feature_flags.py"])
+    with pytest.raises(SystemExit) as exc:
+        check_feature_flags.main()
+    assert exc.value.code == 1

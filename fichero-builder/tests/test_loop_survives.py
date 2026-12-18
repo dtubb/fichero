@@ -176,25 +176,99 @@ def test_the_loop_records_its_own_checkout_as_the_live_root_when_it_starts(state
     assert (journal.STATE / "live-root").read_text().strip() == str(state.resolve())
 
 
-def test_a_rules_edit_changes_the_code_mark_so_the_loop_re_execs(state):
-    """#6466, narrowed by #6589: a rule the loop reads once (here `[check]`) is in the mark, so its edit re-execs the loop."""
+def test_a_rules_edit_changes_the_rules_mark_and_never_the_code_mark(state):
+    """#6466, narrowed by #6589, then #7762: a rule the loop reads once (here `[check]`) is in the rules mark, so its edit makes the
+    loop read the rules again in place; the code mark, the only one that re-execs, ignores harness.toml."""
     (state / "harness.toml").write_text("[check]\nauto = false\n")
-    before = queue.code_mark(state)
-    assert before == queue.code_mark(state), "a stable mark between ticks"
+    before, code = queue.rules_mark(state), queue.code_mark(state)
+    assert before == queue.rules_mark(state), "a stable mark between ticks"
     (state / "harness.toml").write_text("[check]\nauto = true\n")
-    assert queue.code_mark(state) != before
+    assert queue.rules_mark(state) != before
+    assert queue.code_mark(state) == code, "a rules edit alone is no code change"
     assert queue.code_mark() == queue.code_mark(), "no root: the package alone, as before"
 
 
-def test_an_edit_to_the_per_tick_loop_keys_leaves_the_code_mark_alone(state):
-    """#6589: `only`, `dispatch`, `rounds`, `blocked_hours`, `approved_pinned` are read at every tick, so editing them restarts nothing;
-    `[loop].tell` is read once, so it still does."""
+def test_an_edit_to_the_per_tick_loop_keys_leaves_the_rules_mark_alone(state):
+    """#6589: `only`, `dispatch`, `rounds`, `blocked_hours`, `approved_pinned` are read at every tick, so editing them re-reads nothing
+    more; `[loop].tell` is read once, so it changes the rules mark."""
     (state / "harness.toml").write_text("[loop]\nonly = []\ntell = 'a'\n")
-    before = queue.code_mark(state)
+    before = queue.rules_mark(state)
     (state / "harness.toml").write_text("[loop]\nonly = ['x']\ndispatch = ['y']\ntell = 'a'\n")
-    assert queue.code_mark(state) == before
+    assert queue.rules_mark(state) == before
     (state / "harness.toml").write_text("[loop]\nonly = ['x']\ntell = 'b'\n")
-    assert queue.code_mark(state) != before
+    assert queue.rules_mark(state) != before
+
+
+def test_a_rules_only_edit_starts_no_drain_and_no_re_exec_and_the_rules_are_read_again(state, monkeypatch):
+    """#7762 (2026-12-15: a harness.toml edit drained the loop for 793 s behind live sessions): the edit is read in place."""
+    (state / "harness.toml").write_text("[check]\nparallel = 1\n")
+    fake = Fake()
+    fake.procs.root = str(state)
+    execs, reread, drains = [], [], []
+    monkeypatch.setattr(queue, "reexec", lambda: execs.append(1))
+    monkeypatch.setattr(queue, "reread_rules", lambda procs, root: reread.append(root))
+    monkeypatch.setattr(queue, "follow_due", lambda: False)
+    n = []
+
+    def sleep(s):
+        n.append(1)
+        drains.append(queue.DRAIN[0])
+        if len(n) == 1:
+            (state / "harness.toml").write_text("[check]\nparallel = 2\n")
+        if len(n) > 3:
+            raise SystemExit
+    fake.procs.sleep = sleep
+    with pytest.raises(SystemExit):
+        queue.run(fake.procs, workers_n=1, push=False, forever=True, heartbeat=True, out=lambda s: None)
+    assert reread == [str(state)] and execs == [] and not any(drains), "read again once, no drain, no re-exec"
+
+
+def test_reread_rules_swaps_the_procs_fields_and_a_bad_file_keeps_them(state, monkeypatch):
+    fake = Fake()
+    old_start = fake.procs.start
+    new = Fake().procs
+    new.workroot = "/new/work"
+    monkeypatch.setattr(queue, "real_procs", lambda root: new)
+    queue.reread_rules(fake.procs, state)
+    assert fake.procs.workroot == "/new/work" and fake.procs.start is new.start and fake.procs.start is not old_start
+
+    def bad(root):
+        raise ValueError("[check] does not load")
+    monkeypatch.setattr(queue, "real_procs", bad)
+    queue.reread_rules(fake.procs, state)
+    assert fake.procs.workroot == "/new/work"
+    assert [r["state"] for r in journal.read() if r["event"] == "loop"] == ["rules-reread", "rules-reread-refused"]
+
+
+def test_a_code_change_with_a_live_session_re_execs_within_the_grace_not_after_it_ends(state, monkeypatch):
+    """#7762: with [loop].drain_grace_s the drain past the grace re-execs although a worker session and a running chain are live."""
+    import time
+    import types
+    busy = types.SimpleNamespace(done=lambda: False)
+    marks = iter([("a",), ("a",)])
+    monkeypatch.setattr(queue, "code_mark", lambda root="": next(marks, ("b",)))
+    monkeypatch.setattr(queue, "follow_due", lambda: False)
+    monkeypatch.setattr(queue, "DRAIN_GRACE_S", [0.0])
+    monkeypatch.setattr(queue, "DRAIN_SINCE", [0.0])
+    execs = []
+    monkeypatch.setattr(queue, "reexec", lambda: execs.append(1))
+    lane(state)
+    fake = Fake()
+    fake.procs.sleep = lambda s: (_ for _ in ()).throw(SystemExit) if execs else None
+    chains_seen = []
+    real_tick = queue.tick
+
+    def tick(procs, handles, **kw):
+        handles["m1"] = types.SimpleNamespace(poll=lambda: None)  # a live worker session
+        kw["chains"]["m1"] = busy  # and a chain that never ends
+        chains_seen.append(1)
+        return real_tick(procs, handles, **kw)
+    monkeypatch.setattr(queue, "tick", tick)
+    with pytest.raises(SystemExit):
+        queue.run(fake.procs, workers_n=1, push=False, forever=True, heartbeat=True, out=lambda s: None)
+    assert execs == [1] and time.time() - queue.DRAIN_SINCE[0] < 60
+    (r,) = [r for r in journal.read() if r["event"] == "loop" and r.get("state") == "restarted"]
+    assert r["cut"] == ["m1"]
 
 
 def test_ten_ticks_past_the_drain_limit_write_one_row_a_lane_and_head_and_the_loop_re_execs_after_the_running_chain(state):
@@ -305,3 +379,130 @@ def test_a_send_back_of_a_done_step_during_a_drain_still_goes_to_a_session(state
     monkeypatch.setattr(queue, "DRAIN", [True])
     assert queue.answer(aid, "send-back", text="change it")[0] == 0
     assert queue.load()[0]["steps"][0]["state"] == "queued", "only a retry stays done during a drain"
+
+
+NEWER = ("harness.toml [check]: unknown keys ['runner_hours', 'slots_min']: a NEWER builder knows them (the package beside these rules, "
+         "/p/fichero_builder, declares them), so this process runs older code than its pinned rules")
+
+
+def test_follow_before_refuse_a_chain_that_reads_newer_rules_follows_and_the_step_keeps_its_state(state, monkeypatch):
+    """local.safe.follow-before-refuse (#7762; 2026-12-14 20:3x: 15 lane-error rows, 8 steps blocked for a minute): with the key on,
+    a check that meets rules the landed code knows follows once and refuses nothing: no lane-error, no block, no alert; the step waits
+    in `done` for the new process, which checks it."""
+    lane(state)
+    fake = Fake()
+    fake.procs.root = str(state)
+    real, calls, follows = fake.procs.chain, [], []
+
+    def chain(lane_, step, stage):
+        calls.append(step["step"])
+        if len(calls) == 1:
+            stage("checking")
+            raise ValueError(NEWER)
+        return real(lane_, step, stage)
+    fake.procs.chain = chain
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+    monkeypatch.setattr(queue, "_follow_now", lambda root, why="": follows.append(why) or "followed abc1234")
+    monkeypatch.setattr(queue, "count_slots", lambda *a, **k: 0)
+    assert run(fake) == 0
+    assert follows == ["rules-newer"], "one follow, at once"
+    assert not _rows(state) and not [r for r in journal.read() if r["event"] == "alert"], "no lane-error, no alert"
+    assert "blocked" not in [r.get("state") for r in journal.read() if r["event"] == "queue"], "no blocked step"
+    assert calls[:2] == ["1.1", "1.1"], "the same step is checked again (here by the same process; live, by the re-exec'd one)"
+
+
+def test_follow_before_refuse_off_or_a_key_no_code_knows_refuses_as_today(state, monkeypatch):
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+    monkeypatch.setattr(queue, "_follow_now", lambda root, why="": "followed abc1234")
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [False])
+    assert not queue.rules_newer_follow(ValueError(NEWER), str(state)), "the key unset: today"
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    assert not queue.rules_newer_follow(ValueError("harness.toml [check]: unknown keys ['nobody_knows']"), str(state)), "a real error"
+    assert queue.rules_newer_follow(ValueError(NEWER), str(state))
+    monkeypatch.setattr(queue, "_follow_now", lambda root, why="": "")
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+    assert not queue.rules_newer_follow(ValueError(NEWER), str(state)), "no follow happened (follow_landed off, a dirty checkout): refuse as today"
+
+
+def test_follow_before_refuse_keeps_the_slot_count_and_writes_no_slots_row(state, monkeypatch):
+    from fichero_builder import check_tool, work
+
+    def load(root):
+        raise ValueError(NEWER)
+    monkeypatch.setattr(check_tool, "pinned_root", lambda r: r)
+    monkeypatch.setattr(check_tool, "load", load)
+    monkeypatch.setattr(work, "SLOTS", [3])
+    monkeypatch.setattr(queue, "SLOT_WHY", [None])
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    monkeypatch.setattr(queue, "FOLLOWED", [True])
+    assert queue.count_slots(str(state)) == 3
+    assert not [r for r in journal.read() if r["event"] == "slots"], "no slots-cfg-refused row"
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [False])
+    assert queue.count_slots(str(state)) == 3
+    assert [r["state"] for r in journal.read() if r["event"] == "slots"] == ["slots-cfg-refused"], "the key off: today's row"
+
+
+def test_drain_grace_the_re_exec_comes_at_the_grace_with_chains_that_never_all_end(state, monkeypatch):
+    """local.safe.drain-has-a-short-clock: with [loop].drain_grace_s, running chains hold the re-exec only until the grace; unset,
+    they hold it as today (the 900 s cap only stops new chains)."""
+    import time
+    import types
+    busy = types.SimpleNamespace(done=lambda: False)
+    chains = {"pool": object(), "a": busy, "b": busy}
+    mark = ("old",)
+    monkeypatch.setattr(queue, "DRAIN_SINCE", [time.time() - 121])
+    monkeypatch.setattr(queue, "DRAIN_GRACE_S", [None])
+    assert not queue.restart_due(mark, state, chains), "unset: today's wait for no chain running"
+    monkeypatch.setattr(queue, "DRAIN_GRACE_S", [120.0])
+    assert queue.restart_due(mark, state, chains), "past the grace: at once, two chains cut"
+    monkeypatch.setattr(queue, "DRAIN_SINCE", [time.time() - 30])
+    assert not queue.restart_due(mark, state, chains), "under the grace: the chains hold it"
+    apply = dict(drain_grace_s=120)
+    queue.apply_loop_cfg(apply)
+    assert queue.DRAIN_GRACE_S[0] == 120.0
+    queue.apply_loop_cfg({})
+    assert queue.DRAIN_GRACE_S[0] is None
+
+
+def test_drain_grace_under_the_grace_a_queued_check_still_starts(state, monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    queue.add("ext", "/w/ext", "1.1", str(state / "b1.1"), [7], kind="external")
+    fake = Fake()
+    from fichero_builder import __main__ as cli
+    assert cli.main(["done", "ext", "abc123", "--state", str(journal.STATE)]) == 0
+    pool = ThreadPoolExecutor(max_workers=2)
+    chains = {"pool": pool}
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    monkeypatch.setattr(queue, "DRAIN_GRACE_S", [120.0])
+    monkeypatch.setattr(queue, "DRAIN_SINCE", [time.time() - 10])
+    try:
+        queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None, chains=chains)
+        assert "ext" in chains, "under the grace the queued check starts"
+        assert not [r for r in journal.read() if r.get("state") in ("drain-held", "drain-expired")]
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def test_the_jail_window_nudge_retries_enter_while_a_collapsed_paste_is_unsent(state, monkeypatch):
+    """#8014: queue.nudge on the jail-window path used to send the text and one Enter with no check."""
+    import types
+    calls, boxes = [], iter(["❯ [Pasted text #2 +12 lines]", "❯ "])
+    j = types.SimpleNamespace(user="w", sudo="sudo")
+
+    def tmux(jail_, *a):
+        calls.append(a)
+        if a[0] == "list-windows":
+            return "@1\tlane-x\tclaude\n"
+        return next(boxes) if a[0] == "capture-pane" else ""
+    monkeypatch.setattr(queue.jail, "load", lambda root: j)
+    monkeypatch.setattr(queue, "tmux_as_worker", tmux)
+    monkeypatch.setattr(queue.time, "sleep", lambda s: None)
+    from fichero_builder import watchdog
+    got = {}
+    monkeypatch.setattr(watchdog, "check", lambda lanes, rows, now, **kw: got.update(kw) or [])
+    queue.real_watchdog(state, lambda lane: None, lambda lane, text: "")([])
+    assert got["nudge"]({"id": "lane-x"}, "go on") == ""
+    assert [c[-1] for c in calls if c[0] == "send-keys"] == ["go on", "Enter", "Enter"], "Enter again while the paste is unsent"

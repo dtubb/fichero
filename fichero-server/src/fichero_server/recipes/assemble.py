@@ -15,7 +15,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fichero_server.finddocs import AUTO_ACCEPT_ABOVE
-from fichero_server.recipes.names import script_name
 
 _TRANSCRIBE = ("find-lines", "read-a-line", "correct")
 
@@ -642,6 +641,8 @@ def measured_on(card: Card, a: Answers | None, material: str) -> Measurement | N
 
 
 def _measured_what(m: Measurement) -> str:
+    from fichero_server.recipes.names import script_name  # lazy (#3950)
+
     what = script_name(m.script)
     return f"{what} {m.material}" if m.material else what
 
@@ -763,6 +764,7 @@ def _choose(job: str, cards: list[Card], a: Answers, material: str | None = None
     if best.trainable:
         reasons.append("trainable on your corrections")
     train_first = ""
+    from fichero_server.recipes.names import script_name  # lazy (#3950)
     if measured is not None and best.cer_measured_here is None and measured.cer > NOT_USABLE_CER:
         train_first = (f"no reader reads this yet: {measured.cer * 100:.0f}% on "
                        f"{script_name(measured.script)}; correct some pages and train")

@@ -44,6 +44,10 @@ def test_a_restart_mid_chain_resumes_the_step_and_never_lands_it_twice(state):
     assert queue.run(fake.procs, workers_n=1, push=True, heartbeat=True, out=lambda s: None) == 0
     assert fake.landed_calls == [("h1.1", True), ("h1.2", True)], "each step landed once"
     assert [r for r in journal.read() if r["event"] == "loop" and r.get("state") == "tick"], "a heartbeat row a tick"
+    tick = [r for r in journal.read() if r["event"] == "loop" and r.get("state") == "tick"][-1]
+    assert isinstance(tick["took"], float) and isinstance(tick["phases"], dict), "#7762: the tick row says how long the tick took and where"
+    text = queue.path().read_text()
+    assert text.count("\n") == len(queue.load()) + 2 and json.loads(text)["lanes"], "#7762: queue.json is one lane a line, by the C encoder"
     assert (journal.STATE / "loop.pid").read_text().strip() == str(os.getpid()), "the loop names itself for the watchdog"
 
 
@@ -1913,6 +1917,22 @@ def test_a_worker_that_ends_with_waiting_is_one_ask_alert_with_the_question_and_
     assert len(_alerts()) == 1, "the waiting step raises no second alert"
 
 
+def test_a_worker_that_ends_with_blocked_is_set_aside_with_no_alert_and_its_lane_goes_on(state):
+    """local.speed.blocked-is-set-aside (#7762): `BLOCKED: <step or issue>: <what is missing>` names work that has not landed, not a
+    question: the step is parked as `_park` parks any step (behind the lane's steps that do not wait for it; the hourly parked sweep
+    takes it up) and no ask alert is raised."""
+    lane(state)
+    fake = Fake()
+    fake.procs.row = lambda ln: ({"moved": False, "waiting": "BLOCKED: m0/0.9: the route it extends has not landed"} if ln["seq"] in fake.seqs and len(fake.seqs) == 1 else None)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert _alerts() == [], "no question for a person"
+    st = steps()
+    assert st["1.1"]["state"] == "parked" and st["1.1"]["why"].startswith("BLOCKED: m0/0.9")
+    assert st["1.2"]["state"] == "queued" and fake.landed_calls == []
+    (row,) = [r for r in journal.read() if r.get("event") == "auto" and r.get("rule") == "blocked-parks"]
+    assert row["step"] == "1.1"
+
+
 def test_a_send_back_of_a_question_with_no_answer_is_refused_and_with_one_the_answer_reaches_the_session(state):
     _waiting(state)
     (a,) = _alerts()
@@ -3203,3 +3223,37 @@ def test_a_kill_run_leaves_no_window_of_the_lane_and_a_gone_session_is_reaped_be
     monkeypatch.setattr(queue, "kill_pids", lambda j, pids: None)
     queue.kill_run(J, {"id": "m1", "feed": ""})
     assert wins == {"@3": "other"}, "both windows of the lane are closed, another lane's is not"
+
+
+def test_with_max_rounds_2_round_3_is_not_sent_and_the_lanes_next_step_starts_in_the_same_tick(state, monkeypatch):
+    """local.rework.two-rounds-then-set-aside (#7762): the committed rules carry [loop].max_rounds = 2; past it the step is parked with
+    one alert and its lane goes on."""
+    queue.add("m1", "/w/m1", "1.1", str(state / "b1.1"), [7])
+    queue.add("m1", "/w/m1", "1.2", str(state / "b1.2"), [8])
+    monkeypatch.setattr(queue, "MAX_ROUNDS", [2])
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": f"red {n}", "findings": f"finding-{n} failed"} for n in range(1, 8)]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    s = steps()["1.1"]
+    assert s["state"] == "parked" and s["fix_rounds"] == 2, "two rounds, then parked: no third"
+    assert len([t for t in fake.sent if "finding-" in t]) <= 2
+    assert steps()["1.2"]["state"] == "landed", "the lane went on to its next step"
+
+
+def test_a_train_send_back_that_only_an_autofix_class_explains_is_one_commit_and_one_check_never_a_round(state):
+    """local.rework.mechanical-fix-is-not-a-round (#7762): a red a train sent back goes through the same autofix as a check's red: one
+    autofix commit, the check again, fix_rounds unchanged, no `sent` row."""
+    lane(state)
+    fake = Fake()
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        st = lanes[0]["steps"][0]
+        st.update(state="train", head="h0", train_back={"ok": False, "kind": "red", "why": "the merge train sent it back: guards",
+                                                        "findings": "FAIL: scripts/check_x.py\nstale entry: no longer occur"})
+        queue.save(lanes)
+    heads = ["h0", "h1"]
+    fake.procs.autofix = lambda lane_, step, findings, skip: {"rows": [{"class": "known-gaps-now-clean"}] if not skip else [], "ask": False}
+    fake.procs.head_of = lambda lane_: heads.pop(0) if len(heads) > 1 else heads[0]
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    s = steps()["1.1"]
+    assert s["state"] == "done" and not s.get("fix_rounds"), "back to its check, no round counted"
+    assert not [r for r in journal.read() if r.get("event") == "queue" and r.get("state") == "sent"], "nothing sent to the worker"

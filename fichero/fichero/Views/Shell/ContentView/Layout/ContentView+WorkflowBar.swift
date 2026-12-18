@@ -112,6 +112,8 @@ extension ContentView {
             // On BOTH bars: labels follow the toolbar when only one is shown.
             .background { ToolbarTextModeSync(showsLabels: $showWorkflowBarLabels) }
             .task(id: chainCostKey) { await refreshChainCostCeiling() }
+            // The launch no longer loads workflows (#5228); a restored bar loads them when it appears.
+            .task { await workflowStore.loadWorkflowsIfNeeded() }
             // Warm the folder subject's children so the "Everything inside" row
             // can state an accurate count (Daniel, 2026-09-06).
             .task(id: workflowBarFolderSubject?.id) { await prefetchFolderScopeChildren() }
@@ -127,12 +129,8 @@ extension ContentView {
                 // (the same lesson the library's run menu learned on
                 // 2026-08-24). The pin list is every configured model now,
                 // so this fetch is what makes it more than the tiers.
-                let chatService = libraryManager
-                    .getLibrary(id: windowState.libraryId)?
-                    .chatService
-                    ?? libraryManager.globalLibrary?.chatService
                 await WorkflowRunProviderCache.shared.ensureLoaded(
-                    chatService: chatService
+                    providerService: appState.providerService
                 )
             }
             .task(id: appState.isBackendRunning) {

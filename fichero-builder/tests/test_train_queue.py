@@ -965,6 +965,85 @@ def test_the_size_floor_is_capped_at_max_steps(world):
     assert queue._pick_train("")[2] == 6
 
 
+def test_with_size_min_the_size_never_falls_under_the_floor_after_any_result():
+    """local.train.size-has-a-floor (#7762): with [train].size_min 4 a red, unresolved, timed-out or error train leaves the size at 4,
+    not 2 and then 1; a green one still doubles up to max_steps; the floor is capped at max_steps."""
+    cfg = train.Cfg(max_steps=8, size_min=4)
+    assert [train.next_size(8, r, cfg) for r in ("red", "unresolved", "timeout", "error")] == [4, 4, 4, 4]
+    assert [train.next_size(4, r, cfg) for r in ("red", "unresolved", "timeout", "error")] == [4, 4, 4, 4], "halved again, it stays"
+    assert train.next_size(1, "red", cfg) == 4 and train.next_size(2, "red-landed", cfg) == 4, "a size set under the floor comes back to it"
+    assert train.next_size(4, "green", cfg) == 8 and train.next_size(8, "green", cfg) == 8 and train.next_size(6, "red-landed", cfg) == 6
+    assert train.next_size(6, "red", train.Cfg(max_steps=6, size_min=10)) == 6, "never over max_steps"
+    assert train.load({"train": {"size_min": 4}}).size_min == 4
+    with pytest.raises(ValueError):
+        train.load({"train": {"size_min": 0}})
+
+
+def test_size_min_unset_is_no_floor_the_size_halves_down_to_one():
+    """The default keeps what was built: 8, 4, 2, 1, 1 after red after red; `[train]` with no size_min loads 1."""
+    cfg = train.load({"train": {"max_steps": 8}})
+    assert cfg.size_min == 1 and train.Cfg().size_min == 1
+    size, seen = 8, []
+    for _ in range(5):
+        size = train.next_size(size, "red", cfg)
+        seen.append(size)
+    assert seen == [4, 2, 1, 1, 1]
+    assert train.next_size(2, "red-landed", cfg) == 2 and train.next_size(1, "green", cfg) == 2 and train.next_size(3, "unresolved", cfg) == 1
+
+
+def test_with_size_min_a_red_train_does_not_halve_the_next_ones_size(world):
+    """The same red as test_a_red_train_halves_the_next_ones_size (it landed nothing), with the floor at 4: the next train's size is 4,
+    and the state dir's memory holds it."""
+    t = Trained(*world, ["1"], bad={"h1"}, cfg=train.Cfg(max_steps=4, size_min=4))
+    t.go(4)
+    t.fake.sent.append("merge train")
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="queued", rounds=0)
+    queue.save(lanes)
+    t.go(4)
+    rows = [r for r in journal.read() if r["event"] == "train"]
+    assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 4
+    assert json.loads((journal.STATE / "train-memory.json").read_text())["size"] == 4
+
+
+def test_with_size_min_the_train_after_a_red_carries_four_and_its_search_still_names_the_culprit(world):
+    """A red train that landed nothing, then four steps wait, one of them bad. Without the floor the next train takes 2; with it the
+    train takes all four, its search names the one culprit and sends it back, and the other three land."""
+    tmp, clock = world
+    cfg = train.Cfg(max_steps=4, size_min=4)
+    queue.TRAIN_SIZE[0] = train.next_size(4, "red", cfg)
+    assert queue.TRAIN_SIZE[0] == 4 and train.next_size(4, "red", train.Cfg(max_steps=4)) == 2
+    queue.MEMORY_READ[0] = True  # the size above is the memory: no file to read over it
+    t = Trained(tmp, clock, ["1", "2", "3", "4"], bad={"h3"}, cfg=cfg)
+    t.go()
+    assert t.trains[0] == ["l1/1", "l2/2", "l3/3", "l4/4"]
+    (row,) = [r for r in journal.read() if r["event"] == "train" and r["result"] == "red"]
+    assert row["size"] == 4 and row["landed"] == ["l1/1", "l2/2", "l4/4"] and list(row["back"]) == ["l3/3"] and row["extra_runs"] <= 3 and row["bisect"]
+    assert [h for h, _p in t.fake.landed_calls[:3]] == ["h1", "h2", "h4"]
+    assert [m for m in t.fake.sent if "swift-tests failed" in m], "the culprit's lane got the failing output"
+
+
+def test_with_size_min_steps_left_unresolved_still_board_alone(world):
+    """local.train.unresolved-rides-alone is not the size's: with the floor at 3 the three steps an unresolved train left unjudged
+    board one a train, each alone, though the size memory stays 3."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=3, max_steps=3, size_min=3))
+
+    def run_train(spec, tid):
+        keys = [x["key"] for x in spec]
+        t.trains.append(keys)
+        return train.Result(id=tid, candidate="c", steps=keys, again=keys, result="unresolved", bisect=["no step alone fails it"],
+                            base_red=True, rungs=[{"name": "swift-tests", "ok": False, "tail": "3 issues"}])
+    t.fake.procs.train_run = run_train
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_steps=3, size_min=3)
+    for _ in range(6):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    assert t.trains[0] == ["l1/1", "l2/2", "l3/3"] and len(t.trains) >= 4 and all(len(tr) == 1 for tr in t.trains[1:]), f"together once, then alone: {t.trains}"
+    assert queue.TRAIN_SIZE[0] == 3
+
+
 def test_a_rules_error_in_the_loop_is_not_a_train_result_and_new_code_on_disk_starts_no_train(world, monkeypatch):
     """2026-12-02 21:53-22:43: the followed landing named a [check].auto rule the running loop did not know; every train failed
     "unknown rules" and the size fell 12 -> 1. That error is the loop's own: no result, no size change; and while new code waits
@@ -1759,3 +1838,83 @@ def test_the_forced_run_on_the_merged_base_keeps_the_projects_skipped_guards_ski
     monkeypatch.setattr(check_tool, "guards", lambda tree, c, *a, **k: seen.update(skip=c.guard_skip) or {"ok": True, "results": []})
     assert check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ("check_named",)) is None
     assert seen["skip"] == {"check_other", "check_nightly"}
+
+
+def test_a_due_train_with_room_waits_gather_min_for_the_steps_in_their_checks(world):
+    """local.train.gathers-what-is-near (#7762): with `[train].gather_min` a due train with room does not start while a step of
+    another lane is in its check and the oldest waiting step has waited under gather_min; it starts when nothing is near, when the
+    time is up, when it is full, or for a step marked due. Off (0): as before."""
+    tmp, clock = world
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t)
+    queue.save(lanes)
+    waiting = [(queue.load()[0], queue.load()[0]["steps"][0])]
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=15, max_steps=4, gather_min=5)
+    assert queue._is_due(waiting, [], ""), "nothing is in a check: the train starts at once"
+    lanes[1]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    assert not queue._is_due(waiting, [], ""), "a step of another lane is in its check: the train waits for it"
+    assert not queue._is_due(waiting, [], "")
+    rows = [r for r in journal.read() if r.get("state") == "train-gathering"]
+    assert len(rows) == 1 and rows[0]["near"] == ["l2/2"], "one row a spell"
+    clock.t += 5 * 60
+    assert queue._is_due(waiting, [], ""), "gather_min is up: it starts with what it has"
+    clock.t -= 5 * 60
+    assert queue._is_due([(waiting[0][0], {**waiting[0][1], "train_due": True})], [], ""), "a step marked due never waits"
+    assert queue._is_due(waiting * 4, [], ""), "a full train does not wait"
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=15, max_steps=4)
+    assert queue._is_due(waiting, [], ""), "gather_min unset: as before"
+    with pytest.raises(ValueError, match="gather_min"):
+        train.load({"train": {"gather_min": 99}})
+    assert train.load({"train": {"gather_min": 5}}).gather_min == 5
+
+
+def test_steps_with_no_swift_path_board_a_train_beside_the_running_probe_while_swift_is_down(world, monkeypatch):
+    """local.train.swift-down-probe-train (#7815: 9 steps that touch no Swift waited behind a probe train, the second train refused while
+    Swift was down): they ride a train of their own, on no base, while the probe runs."""
+    import threading
+    for k in ("FIRST_TID", "PROBE_TID", "TRAIN_THREAD"):
+        monkeypatch.setattr(queue, k, [None] if k == "TRAIN_THREAD" else [""], raising=False)
+    monkeypatch.setattr(queue, "SECOND", {})
+    t = _app_world(world, ["1", "2", "3"], {"1"}, train.Cfg(min_steps=1, swift_probe_min=20))
+    gate, ran = threading.Event(), []
+    inner = t.fake.procs.train_run
+
+    def run(spec, tid, base=""):
+        ran.append(([x["key"] for x in spec], base))
+        if [x["key"] for x in spec] == ["l1/1"]:
+            gate.wait(10)  # the probe train is still running
+        return inner(spec, tid)
+    t.fake.procs.train_run = run
+    check_tool.swift_down_set("imac:~/g", "hung", "train-0")
+    _down_since(25)
+    lanes = queue.load()
+    for x in lanes[1:]:
+        x["steps"][0]["state"] = "wait"  # only the app step waits for now
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, {})
+    for _ in range(100):
+        if ran:
+            break
+        time.sleep(0.05)
+    assert ran == [(["l1/1"], "")], "the probe boards alone"
+    lanes = queue.load()
+    for x in lanes[1:]:
+        x["steps"][0]["state"] = "train"
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, {})
+    queue.SECOND["thread"].join(10)
+    gate.set()
+    queue.TRAIN_THREAD[0].join(10)
+    assert [r[0] for r in ran[1:]] == [["l2/2", "l3/3"]] and ran[1][1] == "", "the steps with no Swift path ride beside the probe, on no base"
+
+
+def test_every_train_writes_a_started_row_with_its_id_steps_and_area(world):
+    """#7816: only a swift-probe train said it started; a plain train showed up in the journal only when it ended."""
+    t = Trained(*world, ["1", "2", "3", "4"])
+    t.go()
+    (row,) = [r for r in journal.read() if r["event"] == "train-start"]
+    assert row["steps"] == t.trains[0] and row["id"] and "area" in row

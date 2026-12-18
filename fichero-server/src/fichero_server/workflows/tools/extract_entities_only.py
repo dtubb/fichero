@@ -42,7 +42,7 @@ from fichero_server.workflows.tools.extract_all import (
     _entities_only_is_empty,
     _entity_schema_in_prompt,
 )
-from fichero_server.workflows.tools.extractors import _SECTIONS, name_spans, write_mentions
+from fichero_server.workflows.tools.extractors import _SECTIONS, name_spans, not_on_page_sentence, write_mentions
 from fichero_server.workflows.tools.import_artifacts import _coerce_documents
 from fichero_server.workflows.tools._together import ahead_of_run, extract_width
 from fichero_server.workflows.tools.progress import emit_progress_event
@@ -445,6 +445,7 @@ async def extract_entities_only(
                                   state.get("task_id"))
     mentions_processed = 0
     mentions_on_lines = 0
+    names_not_on_page = 0
     created = 0
     reused = 0
     suppressed = 0
@@ -602,9 +603,10 @@ async def extract_entities_only(
                     continue
                 written_entity_ids.append(entity_id)
                 # Each place the name is written is a mention, on its line when the page is tied (#5488).
+                where = written if written is not None else name_spans(text, [canonical_name, *aliases])
+                names_not_on_page += not where
                 mentions_on_lines += write_mentions(
-                    db, entity_id, record["doc_id"], text,
-                    written if written is not None else name_spans(text, [canonical_name, *aliases]),
+                    db, entity_id, record["doc_id"], text, where,
                     lines, name=canonical_name, page_label=None, score=score,
                 )
                 if entity_id in known_entity_ids:
@@ -646,6 +648,9 @@ async def extract_entities_only(
         "entity_mentions_processed": mentions_processed,
         # Names written on a line of a page tied to its lines (#5488).
         "mentions_on_lines": mentions_on_lines,
+        # The share the maker lost to names the page does not write (`kg.teach.teacher-names-must-stand-on-the-page`).
+        "names_not_on_page": names_not_on_page,
+        "names_not_on_page_said": not_on_page_sentence(names_not_on_page, mentions_processed - suppressed),
         "entities_created": created,
         "entities_reused": reused,
         "entities_suppressed": suppressed,

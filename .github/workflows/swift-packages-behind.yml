@@ -1,0 +1,47 @@
+name: Swift packages behind
+
+# Spec: docs/contributor_manual/specs/harness/github-ci.md (ci.swift-packages-behind).
+# Dependabot cannot read the Xcode project's Package.resolved, so this workflow does: weekly it resolves the project's packages,
+# compares each pin with the package's newest tag (scripts/swift_packages_behind.py) and opens or updates ONE issue
+# "Swift packages behind" with the table. It never commits, never edits the project, never opens a pull request:
+# the person with Xcode applies the list.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: swift-packages-behind
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: xcode-27  # the image named for its Xcode, as tests.yml's swift job: the project is in Xcode 27's format
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode
+        run: |
+          app="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$app" ] || { echo "::error title=Swift packages NOT READ::this runner has no Xcode 27, so the project's packages were not resolved"; exit 1; }
+          sudo xcode-select -s "$app/Contents/Developer"
+      - name: Resolve the project's packages
+        run: xcodebuild -resolvePackageDependencies -project fichero/fichero.xcodeproj -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
+      - name: Compare each pin with its package's newest tag
+        run: python3 scripts/swift_packages_behind.py fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved > "$RUNNER_TEMP/behind.md"
+      - name: Open, update or close the one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Swift packages behind"
+          n="$(gh issue list --state open --search "\"$title\" in:title" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")"
+          if [ -s "$RUNNER_TEMP/behind.md" ]; then
+            { echo "deps:swift-pins"; echo; echo "The Xcode app's Swift packages with a newer release than \`Package.resolved\` pins (read $(date -u +%F) by \`.github/workflows/swift-packages-behind.yml\`). Apply them in Xcode; nothing here edits the project."; echo; cat "$RUNNER_TEMP/behind.md"; } > "$RUNNER_TEMP/body.md"
+            if [ -n "$n" ]; then gh issue edit "$n" --body-file "$RUNNER_TEMP/body.md"; else gh issue create --title "$title" --label dependencies --body-file "$RUNNER_TEMP/body.md"; fi
+          elif [ -n "$n" ]; then
+            gh issue close "$n" --comment "Every pin is at its newest release as of $(date -u +%F)."
+          fi

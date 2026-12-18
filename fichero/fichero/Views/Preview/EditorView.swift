@@ -266,7 +266,6 @@ struct EditorView: View {
                 onNavigateToDocument: supportsFolderNav ? onNavigateToDocument : nil,
                 isEditing: isImageEditable ? editModeBinding : nil
             )
-            .sourcePaneImageControls(doc, enabled: isImageEditable)
         case .imageEditor:
             ImageEditorView(
                 document: doc,

@@ -1666,12 +1666,6 @@ def fichero_chat_extract_text(
     return _rt.call("POST", "/api/chat/extract-text", json=_rt.body({"document_ids": document_ids, "force": force}))
 
 
-def fichero_chat_list_providers(
-) -> Any:
-    'List Providers\n\nList available LLM providers and their models from user configuration.\n\nProviders are stored app-wide (not per-library), so we query the app database.\n\nRoute: GET /api/chat/providers (toolset `chat`; reads).'
-    return _rt.call("GET", "/api/chat/providers")
-
-
 def fichero_chat_list_agent_workspaces(
 ) -> Any:
     'List Agent Workspaces\n\nList explicit agent-session workspace nodes in the current library.\n\nRoute: GET /api/chat/workspaces (toolset `chat`; reads).'
@@ -4021,9 +4015,10 @@ def fichero_hpc_put_cluster_key(
 def fichero_hpc_make_cluster_key(
     *,
     cluster_id: Annotated[str, Field(description='Cluster Id')],
+    key_type: Annotated[Optional[str], Field(description="Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make.")] = None,
 ) -> Any:
     "Make Cluster Key\n\nFichero makes the cluster's key pair (`compute.secret.fichero-makes-the-key`): the private half stays in the\nengine's folder, the public half is returned to be added in CCDB. 409 if a key is already made.\n\nRoute: POST /api/hpc/clusters/{cluster_id}/key/make (toolset `hpc`; changes data, as the agent account when one exists)."
-    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/key/make")
+    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/key/make", json=_rt.body({"key_type": key_type}))
 
 
 def fichero_hpc_get_cluster_public_key(
@@ -4032,6 +4027,23 @@ def fichero_hpc_get_cluster_public_key(
 ) -> Any:
     'Get Cluster Public Key\n\nThe public half again, to copy into CCDB; never the private one.\n\nRoute: GET /api/hpc/clusters/{cluster_id}/key/public (toolset `hpc`; reads).'
     return _rt.call("GET", f"/api/hpc/clusters/{cluster_id}/key/public")
+
+
+def fichero_hpc_start_replace_cluster_key(
+    *,
+    cluster_id: Annotated[str, Field(description='Cluster Id')],
+    key_type: Annotated[Optional[str], Field(description="Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make.")] = None,
+) -> Any:
+    'Start Replace Cluster Key\n\nReplace Key, step 1 (`crypto.ssh.replace-key`): make a second pair beside the first and return its public\nhalf to add at the cluster. The old key stays in use.\n\nRoute: POST /api/hpc/clusters/{cluster_id}/key/replace (toolset `hpc`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/key/replace", json=_rt.body({"key_type": key_type}))
+
+
+def fichero_hpc_finish_replace_cluster_key(
+    *,
+    cluster_id: Annotated[str, Field(description='Cluster Id')],
+) -> Any:
+    'Finish Replace Cluster Key\n\nReplace Key, step 2: log in with the new key; only if that works is the old pair deleted. A failed login\nanswers 409 with the reason and leaves the old key in use.\n\nRoute: POST /api/hpc/clusters/{cluster_id}/key/replace/confirm (toolset `hpc`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/hpc/clusters/{cluster_id}/key/replace/confirm")
 
 
 def fichero_hpc_list_cluster_models(
@@ -5187,6 +5199,12 @@ def fichero_knowledge_graph_render_paragraph(
 ) -> Any:
     'Render a deterministic KG paragraph\n\nCompose KnowledgeClaim rows into deterministic prose with bidirectional citation metadata. Consecutive claims sharing the same subject and verb are folded into one sentence, while the response preserves marker offsets and source provenance for each citation.\n\nRoute: POST /api/kg/render/paragraph (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/kg/render/paragraph", json=_rt.body({"claim_ids": claim_ids, "style": style}))
+
+
+def fichero_knowledge_graph_get_review_precision(
+) -> Any:
+    'Get Review Precision\n\nPer maker (provider, model, prompt version) and per kind: how much of what a person reviewed they verified.\n\nRoute: GET /api/kg/review-precision (toolset `knowledge-graph`; reads).'
+    return _rt.call("GET", "/api/kg/review-precision")
 
 
 def fichero_knowledge_graph_candidates(
@@ -6782,6 +6800,14 @@ def fichero_reading_orders_list_document(
 ) -> Any:
     "List Document Orders\n\n`GET /api/reading-orders/document/{document_id}` — a source's orders.\n\nRoute: GET /api/reading-orders/document/{document_id} (toolset `reading-orders`; reads)."
     return _rt.call("GET", f"/api/reading-orders/document/{document_id}", params={"include_deleted": include_deleted})
+
+
+def fichero_reading_orders_flow_continuations(
+    *,
+    document_id: Annotated[str, Field(description='Document Id')],
+) -> Any:
+    'Flow Continuations\n\n`GET /api/reading-orders/flows/document/{document_id}` -- the crossings of live flows that leave this\npage or arrive on it.\n\nRoute: GET /api/reading-orders/flows/document/{document_id} (toolset `reading-orders`; reads).'
+    return _rt.call("GET", f"/api/reading-orders/flows/document/{document_id}")
 
 
 def fichero_reading_orders_flows_onto_page(
@@ -9173,6 +9199,36 @@ def fichero_tasks_get_result(
     return _rt.call("GET", f"/api/tasks/{task_id}/result")
 
 
+def fichero_terms_concordance(
+    *,
+    descending: Annotated[Optional[bool], Field(description='Descending')] = None,
+    folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
+    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    level: Annotated[Optional[str], Field(description='Level')] = None,
+    limit: Annotated[Optional[int], Field(description='rows returned; `count` stays the total')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+    sort: Annotated[Optional[str], Field(description='left, right, date or order')] = None,
+    term: Annotated[str, Field(description='Term')],
+    window: Annotated[Optional[int], Field(description='words kept each side of the term')] = None,
+) -> Any:
+    'Concordance\n\nEvery occurrence of a term in its line, the term centred; each row names its line and page.\n\nRoute: GET /api/terms/concordance (toolset `terms`; reads).'
+    return _rt.call("GET", "/api/terms/concordance", params={"descending": descending, "folder_id": folder_id, "kind": kind, "level": level, "limit": limit, "offset": offset, "sort": sort, "term": term, "window": window})
+
+
+def fichero_terms_vocabulary(
+    *,
+    descending: Annotated[Optional[bool], Field(description='Descending')] = None,
+    folder_id: Annotated[Optional[str], Field(description='the set: a folder and everything under it; empty is the whole project')] = None,
+    kind: Annotated[Optional[str], Field(description='which reading is counted')] = None,
+    level: Annotated[Optional[str], Field(description='at which level of that reading')] = None,
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    min_count: Annotated[Optional[int], Field(description='Min Count')] = None,
+    sort: Annotated[Optional[str], Field(description='count, rate, documents, first, last, unevenness or term')] = None,
+) -> Any:
+    "Vocabulary\n\nEvery term the set's sources use: count, rate per thousand words read, documents, first and last attestation.\n\nRoute: GET /api/terms/vocabulary (toolset `terms`; reads)."
+    return _rt.call("GET", "/api/terms/vocabulary", params={"descending": descending, "folder_id": folder_id, "kind": kind, "level": level, "limit": limit, "min_count": min_count, "sort": sort})
+
+
 def fichero_topics_list(
 ) -> Any:
     'List Topics\n\nEvery topic and every recipe job, each explained once.\n\nRoute: GET /api/topics (toolset `topics`; reads).'
@@ -9969,11 +10025,12 @@ def fichero_views_document(
     doc_id: Annotated[str, Field(description='Doc Id')],
     artifact_id: Annotated[Optional[str], Field(description='Artifact Id')] = None,
     compare_types: Annotated[Optional[str], Field(description='Compare Types')] = None,
+    order: Annotated[Optional[str], Field(description='Order')] = None,
     pages: Annotated[Optional[str], Field(description='Pages')] = None,
     representation: Annotated[Optional[str], Field(description='Representation')] = None,
 ) -> Any:
     'Document View\n\nRoute: GET /view/document/{doc_id} (toolset `views`; reads).'
-    return _rt.call("GET", f"/view/document/{doc_id}", params={"artifact_id": artifact_id, "compare_types": compare_types, "pages": pages, "representation": representation})
+    return _rt.call("GET", f"/view/document/{doc_id}", params={"artifact_id": artifact_id, "compare_types": compare_types, "order": order, "pages": pages, "representation": representation})
 
 
 def fichero_views_global_kg(
@@ -10160,7 +10217,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_chat_duplicate_conversation", "chat", "POST", "/api/chat/conversations/{conversation_id}/duplicate", fichero_chat_duplicate_conversation),
     GeneratedTool("fichero_chat_save_conversation_as_workspace", "chat", "POST", "/api/chat/conversations/{conversation_id}/workspace", fichero_chat_save_conversation_as_workspace),
     GeneratedTool("fichero_chat_extract_text", "chat", "POST", "/api/chat/extract-text", fichero_chat_extract_text),
-    GeneratedTool("fichero_chat_list_providers", "chat", "GET", "/api/chat/providers", fichero_chat_list_providers),
     GeneratedTool("fichero_chat_list_agent_workspaces", "chat", "GET", "/api/chat/workspaces", fichero_chat_list_agent_workspaces),
     GeneratedTool("fichero_chat_delete_agent_workspace", "chat", "DELETE", "/api/chat/workspaces/{workspace_id}", fichero_chat_delete_agent_workspace),
     GeneratedTool("fichero_chat_get_agent_workspace", "chat", "GET", "/api/chat/workspaces/{workspace_id}", fichero_chat_get_agent_workspace),
@@ -10388,6 +10444,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_hpc_put_cluster_key", "hpc", "PUT", "/api/hpc/clusters/{cluster_id}/key", fichero_hpc_put_cluster_key),
     GeneratedTool("fichero_hpc_make_cluster_key", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/key/make", fichero_hpc_make_cluster_key),
     GeneratedTool("fichero_hpc_get_cluster_public_key", "hpc", "GET", "/api/hpc/clusters/{cluster_id}/key/public", fichero_hpc_get_cluster_public_key),
+    GeneratedTool("fichero_hpc_start_replace_cluster_key", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/key/replace", fichero_hpc_start_replace_cluster_key),
+    GeneratedTool("fichero_hpc_finish_replace_cluster_key", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/key/replace/confirm", fichero_hpc_finish_replace_cluster_key),
     GeneratedTool("fichero_hpc_list_cluster_models", "hpc", "GET", "/api/hpc/clusters/{cluster_id}/models", fichero_hpc_list_cluster_models),
     GeneratedTool("fichero_hpc_add_cluster_model", "hpc", "POST", "/api/hpc/clusters/{cluster_id}/models", fichero_hpc_add_cluster_model),
     GeneratedTool("fichero_hpc_remove_cluster_model", "hpc", "DELETE", "/api/hpc/clusters/{cluster_id}/models/{card_id}", fichero_hpc_remove_cluster_model),
@@ -10510,6 +10568,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_sparql_query", "knowledge-graph", "POST", "/api/kg/query/sparql", fichero_knowledge_graph_sparql_query),
     GeneratedTool("fichero_knowledge_graph_rebuild_kg", "knowledge-graph", "POST", "/api/kg/rebuild", fichero_knowledge_graph_rebuild_kg),
     GeneratedTool("fichero_knowledge_graph_render_paragraph", "knowledge-graph", "POST", "/api/kg/render/paragraph", fichero_knowledge_graph_render_paragraph),
+    GeneratedTool("fichero_knowledge_graph_get_review_precision", "knowledge-graph", "GET", "/api/kg/review-precision", fichero_knowledge_graph_get_review_precision),
     GeneratedTool("fichero_knowledge_graph_candidates", "knowledge-graph", "GET", "/api/kg/review/graph-candidates", fichero_knowledge_graph_candidates),
     GeneratedTool("fichero_knowledge_graph_list_labels", "knowledge-graph", "GET", "/api/kg/review/labels", fichero_knowledge_graph_list_labels),
     GeneratedTool("fichero_knowledge_graph_list_pairs", "knowledge-graph", "GET", "/api/kg/review/pairs", fichero_knowledge_graph_list_pairs),
@@ -10683,6 +10742,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_reading_at_scale_resend_failed_shards", "reading-at-scale", "POST", "/api/reading-at-scale/jobs/{job_id}/resend-failed", fichero_reading_at_scale_resend_failed_shards),
     GeneratedTool("fichero_reading_orders_create", "reading-orders", "POST", "/api/reading-orders", fichero_reading_orders_create),
     GeneratedTool("fichero_reading_orders_list_document", "reading-orders", "GET", "/api/reading-orders/document/{document_id}", fichero_reading_orders_list_document),
+    GeneratedTool("fichero_reading_orders_flow_continuations", "reading-orders", "GET", "/api/reading-orders/flows/document/{document_id}", fichero_reading_orders_flow_continuations),
     GeneratedTool("fichero_reading_orders_flows_onto_page", "reading-orders", "GET", "/api/reading-orders/flows/onto/{document_id}", fichero_reading_orders_flows_onto_page),
     GeneratedTool("fichero_reading_orders_list_entries", "reading-orders", "GET", "/api/reading-orders/{order_id}/entries", fichero_reading_orders_list_entries),
     GeneratedTool("fichero_reading_orders_neighbours", "reading-orders", "GET", "/api/reading-orders/{order_id}/neighbours", fichero_reading_orders_neighbours),
@@ -10929,6 +10989,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_tasks_get", "tasks", "GET", "/api/tasks/{task_id}", fichero_tasks_get),
     GeneratedTool("fichero_tasks_cancel", "tasks", "POST", "/api/tasks/{task_id}/cancel", fichero_tasks_cancel),
     GeneratedTool("fichero_tasks_get_result", "tasks", "GET", "/api/tasks/{task_id}/result", fichero_tasks_get_result),
+    GeneratedTool("fichero_terms_concordance", "terms", "GET", "/api/terms/concordance", fichero_terms_concordance),
+    GeneratedTool("fichero_terms_vocabulary", "terms", "GET", "/api/terms/vocabulary", fichero_terms_vocabulary),
     GeneratedTool("fichero_topics_list", "topics", "GET", "/api/topics", fichero_topics_list),
     GeneratedTool("fichero_topics_get", "topics", "GET", "/api/topics/{topic_id}", fichero_topics_get),
     GeneratedTool("fichero_training_trained_model_cycle", "training", "GET", "/api/training/cycle", fichero_training_trained_model_cycle),
@@ -11009,4 +11071,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)

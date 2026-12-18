@@ -251,3 +251,19 @@ def test_stale_allowlist_entry_fails(tmp_path):
          "issue": 4831},
     ]), encoding="utf-8")
     assert _mod.check() == 1
+
+
+def test_the_real_allowlist_leaves_the_three_long_routes_and_the_prediction_verdict_as_violations():
+    """audit.every-mutating-route-uses-the-registry: the authority cache refresh and the model delete are
+    classed by-design with a reason; the debt left is the three long routes and `verify_prediction`,
+    which records a person's verdict and notes."""
+    repo = _SCRIPT.parents[1]
+    allowlist = json.loads((repo / "scripts" / "routes_action_layer_allowlist.json").read_text(encoding="utf-8"))
+    by_function = {entry["function"]: entry for entry in allowlist}
+
+    for function in ("refresh_external_authority", "delete_trained_model"):
+        assert by_function[function]["class"] == "by-design", function
+        assert by_function[function]["reason"].strip(), function
+    violations = {entry["function"] for entry in allowlist if entry["class"] == "violation"}
+    assert violations == {"rebuild_kg", "train", "apply_prediction_run", "verify_prediction"}
+    assert by_function["verify_prediction"]["issue"] == 4831

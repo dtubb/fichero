@@ -142,6 +142,12 @@ enum SegmentsPane {
         segment.text == nil && readingKinds.contains(segment.kind.lowercased())
     }
 
+    /// Why a word has no reading of its own, when the engine said ("the line's reading has 9 words, its boxes 10").
+    static func noReadingReason(_ segment: Segment) -> String? {
+        guard let reason = segment.metadata?["no_reading_reason"]?.value as? String, !reason.isEmpty else { return nil }
+        return reason
+    }
+
     /// A row's words: its kind and its place on the level, then its reading when it has one ("Line 6 · ܐܒܪܗܡ…"),
     /// so a read line keeps its number like an unread one (#5505). `numbered: false` for a list gathered across
     /// pages, where a row's index is no place. A cell is named by its place already, so it takes no count.
@@ -174,7 +180,9 @@ enum SegmentsPane {
         let name = OrderRename.name(of: segment)
         let named = name ?? (segment?.cell != nil ? kind : "\(kind) \(index + 1)")
         guard let text = segment?.text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else {
-            return segment.map(lacksReading) == true ? named + " · No reading" : named
+            guard let segment, lacksReading(segment) else { return named }
+            // A word the line's reading could not be tied to says why (`no_reading_reason`, #7332), not "No reading".
+            return named + " · " + (noReadingReason(segment) ?? "No reading")
         }
         let horizontal = direction == "ttb" || direction == "btt" ? nil : direction
         return "\(numbered ? named : name ?? kind) · \(SegmentLabel.layout(text, direction: horizontal).text)"

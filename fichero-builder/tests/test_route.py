@@ -6,6 +6,8 @@ from __future__ import annotations
 import os
 import plistlib
 import subprocess
+import time
+from dataclasses import replace
 
 
 import pytest
@@ -91,6 +93,61 @@ def test_the_runner_probe_reads_the_swap_in_use_and_a_row_without_it_is_unreacha
     assert row["reachable"] and row["swap_mb"] == 1024.0 and row["load"] == 2.5
     out["text"] = b"8\n2.5\n10.0\n50\n"
     assert _probe("imac:~/g")["reachable"] is False
+
+
+def test_a_runner_with_old_swap_and_normal_memory_pressure_fits_and_one_under_pressure_or_growing_does_not(monkeypatch):
+    """#7762: swap over SWAP_MB_MAX refuses a runner only with memory pressure, growth since its row before, or over SWAP_MB_HARD.
+    The probe reads the pressure level and the growth against the last row."""
+    over = budget.SWAP_MB_MAX + 307
+    assert check_tool.runner_unfit(_row("imac:~/g", swap_mb=over, pressure="normal", swap_grew_mb=0.0), THREE) == ""
+    assert "memory pressure warn" in check_tool.runner_unfit(_row("imac:~/g", swap_mb=over, pressure="warn", swap_grew_mb=0.0), THREE)
+    assert "grew" in check_tool.runner_unfit(_row("imac:~/g", swap_mb=over, pressure="normal", swap_grew_mb=600.0), THREE)
+    assert "hard bound" in check_tool.runner_unfit(_row("imac:~/g", swap_mb=budget.SWAP_MB_HARD + 1, pressure="normal", swap_grew_mb=0.0), THREE)
+    assert check_tool.runner_unfit(_row("imac:~/g", pressure="critical"), THREE) == "memory pressure critical"
+    out = {"text": b"8\n2.5\n10.0\n50\n2\n4.5\nwk wk 0 1\nsysfree 90\npressure 1\n"}
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 0, out["text"], b""))
+    row = _probe("imac:~/g", last={"swap_mb": 4096.0, "at": time.time()})
+    assert (row["pressure"], row["swap_grew_mb"]) == ("normal", 512.0) and "grew" in check_tool.runner_unfit(row, THREE)
+    row = _probe("imac:~/g", last={"swap_mb": 4608.0, "at": time.time()})
+    assert row["swap_grew_mb"] == 0.0 and check_tool.runner_unfit(row, THREE) == "", "steady swap, normal pressure: the runner fits"
+    assert _probe("imac:~/g")["swap_grew_mb"] is None, "no row before: no growth reading"
+    assert "pressure $(sysctl -n kern.memorystatus_vm_pressure_level)" in check_tool.PROBE
+
+
+def test_a_runner_outside_its_hours_gives_no_slot_takes_no_route_and_no_swift_run(monkeypatch):
+    """local.flow.runner-hours (#7762): `[check].runner_hours` names a host's window in local time (it may pass midnight); outside it
+    the runner counts no ladder slot, the router and the slot ring leave it out, and it is no build host. A host not named always fits."""
+    cfg = replace(THREE, runner_hours={"m4": "21:00-07:00"}, build_remotes=("imac:~/g", "m4:~/g"))
+    noon, night, early = (time.mktime((2026, 12, 14, h, 30, 0, 0, 0, -1)) for h in (12, 23, 6))
+    assert check_tool.out_of_hours(cfg, "m4:~/g", noon) == "outside its hours 21:00-07:00"
+    assert check_tool.out_of_hours(cfg, "m4:~/g", night) == "" and check_tool.out_of_hours(cfg, "m4", early) == ""
+    assert check_tool.out_of_hours(cfg, "imac:~/g", noon) == "", "a host with no hours is always in them"
+    rows = {n: _row(n, at=noon) for n in ("air:~/g", "imac:~/g", "m4:~/g")}
+    n, why = check_tool.runner_slots(rows, replace(cfg, parallel=8), noon + 1, 30.0)
+    assert n == 2 and why["m4:~/g"] == "outside its hours 21:00-07:00"
+    rows = {n: _row(n, at=night) for n in rows}
+    assert check_tool.runner_slots(rows, replace(cfg, parallel=8), night + 1, 30.0)[0] == 3
+    loaded = {n: _row(n, at=night, load=99.0) for n in rows}
+    assert check_tool.runner_slots(loaded, replace(cfg, parallel=8), night + 1, 30.0)[0] == 1, "every runner over its load: one ladder"
+    n, why = check_tool.runner_slots(loaded, replace(cfg, parallel=8, slots_min=3), night + 1, 30.0)
+    assert n == 3 and all("load 99" in w for w in why.values()), "#7762: `slots_min` is a floor under the count; the reasons still say why none counts"
+    assert check_tool.runner_slots(loaded, replace(cfg, parallel=2, slots_min=3), night + 1, 30.0)[0] == 2, "`parallel` stays the ceiling"
+    rows = {n: _row(n, at=noon, load=9.0 if n != "m4:~/g" else 0.1) for n in rows}
+    assert check_tool.where(["swift", "build"], cfg, rows, noon + 1)[0] != "m4:~/g", "the idlest runner, outside its hours, is not picked"
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {})
+    monkeypatch.setattr(check_tool.time, "time", lambda: noon)
+    assert check_tool._build_hosts(cfg) == ("imac:~/g",) and check_tool._ring(cfg) == ("air:~/g", "imac:~/g")
+    assert check_tool._build_hosts(replace(cfg, build_remotes=("m4:~/g",))) == ("m4:~/g",), "the only build host stays: never NOT RUN for the clock alone"
+    monkeypatch.setattr(check_tool.time, "time", lambda: night)
+    assert check_tool._build_hosts(cfg) == ("imac:~/g", "m4:~/g") and len(check_tool._ring(cfg)) == 3
+
+
+def test_runner_hours_that_do_not_read_refuse_the_rules(tmp_path):
+    (tmp_path / "harness.toml").write_text('[check]\nrunner_hours = { m4 = "9pm-7am" }\n')
+    with pytest.raises(ValueError, match="runner_hours"):
+        check_tool.load(tmp_path)
+    (tmp_path / "harness.toml").write_text('[check]\nrunner_hours = { m4 = "21:00-07:00" }\n')
+    assert check_tool.load(tmp_path).runner_hours == {"m4": "21:00-07:00"}
 
 
 def _ran(tmp_path):

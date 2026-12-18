@@ -745,6 +745,38 @@ def test_a_done_that_the_cheap_rungs_find_red_goes_back_to_the_session_twice_the
     assert len(asked) == 2 and len(told) == 2 and "FAIL: scripts/check_x.py" in told[0] and "red" in told[0]
 
 
+def test_a_done_red_only_for_a_pinned_diff_is_told_once_and_the_same_done_again_goes_to_the_check(root):
+    """#7762 (240 WAITING questions in 5 days, workers stopping to ask about pinned files): a prediction red only for pinned-checks tells
+    the worker once that the manager approves a pinned diff at the check; its next DONE with only that red stands, with no second round."""
+    done = {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}
+    fake = Fake([HEALTHY, done, {**done, "turns": 2, "last_text": "the step needs it\nDONE bbbb222"}, HEALTHY])
+    told, asked = [], []
+    fake.procs.tell = lambda pane, words: told.append(words)
+    fake.procs.predict = lambda head: asked.append(head) or "pinned-checks:\nscripts/check_x.py: a pinned check changed (needs a maintainer)"
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+    assert len(asked) == 2 and len(told) == 1, "told once; the second DONE is not sent back"
+    assert "the manager approves it at the check" in told[0] and "do not ask" in told[0] and "scripts/check_x.py" in told[0]
+
+
+def test_a_blocked_end_message_is_one_step_row_that_says_blocked(root):
+    """#7762: a turn that ends with `BLOCKED: <step>: <what>` is a step row whose `waiting` starts BLOCKED:, which the queue parks."""
+    feed = root / "inbox"
+    feed.mkdir()
+    ask = {**HEALTHY, "idle": True, "moved": False, "turns": 2, "last_text": "It needs the route.\nBLOCKED: kg/8.2: the page-check route has not landed"}
+    fake = Fake([HEALTHY, ask, ask, ask], heads=("aaaa111",))
+    reads, real_read = [], fake.read
+
+    def read():
+        reads.append(1)
+        if len(reads) == 4:
+            (feed / "stop").write_text("")
+        return real_read()
+    fake.procs.read = read
+    assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed) == "lane-done"
+    rows = [r for r in journal.read() if r["event"] == "step"]
+    assert len(rows) == 1 and rows[0]["waiting"] == "BLOCKED: kg/8.2: the page-check route has not landed"
+
+
 def test_a_green_prediction_ends_the_run_at_the_first_done(root):
     fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
     told = []

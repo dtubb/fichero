@@ -166,6 +166,16 @@ final class DropLogVisibilityTests: XCTestCase {
         }
     }
 
+    /// The row's ⌥-copy executor sits beside its alias executor, in the file the count above reads, so a move of
+    /// its refusal to another file is not mistaken for a lost refusal (#6543).
+    func testTheCopyExecutorAndItsRefusalLiveInTheDropOperationFile() throws {
+        let operation = try Self.appSource("Views/Sidebar/ItemRow/SidebarDropOperation.swift")
+        let handlers = try Self.appSource("Views/Sidebar/ItemRow/SidebarItemRow+DropHandlers.swift")
+        XCTAssertTrue(operation.contains("func copyDroppedItems("))
+        XCTAssertTrue(operation.contains("DragDropLog.refused(\"sidebar-row-copy\""))
+        XCTAssertFalse(handlers.contains("func copyDroppedItems("))
+    }
+
     /// Side effect that must NOT happen: a second logging seam. The codebase
     /// already learned this with classifiers — a copied one is how the section
     /// header grew a divergent routing rule (#4401). Refusals go through

@@ -167,6 +167,11 @@ def add_lane(root, milestone: str, *, gh: str = "gh", workroot: str, add=None, l
         out.mkdir(parents=True, exist_ok=True)
         (out / "spec-1.txt").write_text(spec_brief(lane_id=lane_id, milestone=milestone, spec=spec))
         add(lane_id, str(Path(workroot) / f"wt-{lane_id}"), first, str(out / "spec-1.txt"), [], milestone=milestone)
+    with journal.Lock("queue"):  # #7769: the lane always names its milestone, whatever `add` was
+        lanes = queue.load()
+        if (lane := next((x for x in lanes if x["id"] == lane_id), None)) is not None and lane.get("milestone") != milestone:
+            lane["milestone"] = milestone
+            queue.save(lanes)
     changed = add_only(root, lane_id)
     journal.append("burn", lane=lane_id, step=first, state="lane-added", detail=f"{milestone}; first step {first}" + ("; added to [loop].only" if changed else ""))
     return first
@@ -175,8 +180,11 @@ def add_lane(root, milestone: str, *, gh: str = "gh", workroot: str, add=None, l
 def continue_lane(lane: dict, step: str, *, root, gh: str = "gh", workroot: str, listing=None, add=None) -> str:
     """A burn step landed: queue burn-<N+1> while the milestone has open issues nobody holds. Returns the new step, or ''."""
     n = step_n(step)
-    milestone = lane.get("milestone") or ""
-    if n is None or not lane["id"].startswith(PREFIX) or not milestone:
+    if n is None or not lane["id"].startswith(PREFIX):
+        return ""
+    milestone = lane.get("milestone") or next((s["milestone"] for s in reversed(lane["steps"]) if s.get("milestone")), "")  # #7769
+    if not milestone:
+        journal.append("burn", lane=lane["id"], step=step, state="no-milestone", detail="the lane and its steps name no milestone: no next step is queued")
         return ""
     if any((step_n(s["step"]) or 0) > n for s in lane["steps"]):
         return ""  # the next step is already queued

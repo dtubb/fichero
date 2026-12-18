@@ -91,8 +91,8 @@ class SearchService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw SearchServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw SearchServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SearchServiceError.refused(statusCode, payload)
         }
     }
 
@@ -109,8 +109,8 @@ class SearchService {
                 indexedCount: payload.indexedCount,
                 tableExists: payload.tableExists
             )
-        case .undocumented(let statusCode, _):
-            throw SearchServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SearchServiceError.refused(statusCode, payload)
         }
     }
 
@@ -124,8 +124,8 @@ class SearchService {
         case .ok(let okResponse):
             let result = try okResponse.body.json
             return ReindexStatus(status: result.status, message: result.message)
-        case .undocumented(let statusCode, _):
-            throw SearchServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SearchServiceError.refused(statusCode, payload)
         }
     }
 
@@ -144,8 +144,8 @@ class SearchService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw SearchServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw SearchServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SearchServiceError.refused(statusCode, payload)
         }
     }
 
@@ -369,9 +369,19 @@ struct EmbedStatus: Codable {
 enum SearchServiceError: LocalizedError {
     case validationError(String)
     case unexpectedResponse(Int)
+    /// The engine refused and said why: its `detail`, shown as it is.
+    case refused(String)
+
+    /// The error for an undocumented status: the engine's `detail` when it gave one, else the status alone.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> SearchServiceError {
+        guard let words = await EngineErrorDetail.message(from: payload) else { return .unexpectedResponse(statusCode) }
+        return .refused(words)
+    }
 
     var errorDescription: String? {
         switch self {
+        case .refused(let words):
+            return words
         case .validationError(let message):
             return "Validation error: \(message)"
         case .unexpectedResponse(let statusCode):

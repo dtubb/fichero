@@ -34,6 +34,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
@@ -234,6 +235,18 @@ def _pipeline(language: str):
 _spacy_svo_lock = threading.Lock()
 
 
+@contextmanager
+def _parsing():
+    """Hold `_spacy_svo_lock` for one parse; the end of it counts as a use of the pipeline for the idle release."""
+    from fichero_server.knowledge import spacy_ner
+
+    try:
+        with _spacy_svo_lock:
+            yield
+    finally:
+        spacy_ner.mark_used()
+
+
 def _span_text(tokens: list[Any]) -> str:
     """A contiguous slice of the ORIGINAL text covering ``tokens``.
 
@@ -356,7 +369,7 @@ def propose_triples(
     # Serialise the actual parse call only (see `_spacy_svo_lock`'s
     # docstring) -- everything below reads the returned `Doc`, which is
     # this call's own, not shared with a concurrent caller.
-    with _spacy_svo_lock:
+    with _parsing():
         doc = nlp(text)
     out: list[ProposedTriple] = []
     skipped_no_subject = 0
@@ -647,7 +660,7 @@ def _page_morphology(text: str, language: str) -> dict[str, tuple[str, str]]:
     if nlp is None or not (text or "").strip():
         return {}
     out: dict[str, tuple[str, str]] = {}
-    with _spacy_svo_lock:
+    with _parsing():
         parsed = nlp(text)
     for token in parsed:
         key = token.text.casefold()

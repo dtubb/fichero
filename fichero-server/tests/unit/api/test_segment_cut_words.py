@@ -334,3 +334,83 @@ def test_cutting_a_page_reads_each_reading_order_once_not_once_per_word(db, clie
     _cut(db, [line])
     assert len(_words(db, line)) == 4
     assert not [kwargs for kwargs in asked if "segment_id" in kwargs], asked
+
+
+class TestWordsHaveReadings:
+    """#7332: a cut gives each word its own word of the line's reading; a line reading that comes later is tied to
+    the boxes by place where the counts agree, and says why where they do not."""
+
+    @staticmethod
+    def _counting(db, word_id):
+        rows = [r for r in db.all(ContentRepresentation) if r.segment_id == word_id and r.retracted_at is None]
+        return sorted(rows, key=lambda r: r.created_at)
+
+    def test_a_cut_writes_one_reading_per_word_with_its_text_and_the_lines_maker(self, db, client):
+        doc, pass_id = _page(db, client)
+        line = _line(client, doc, pass_id)
+        reading = _read(db, line, TEXT, POSITIONS)
+        stored = db.get(ContentRepresentation, reading)
+        stored.producer_model, stored.producer_run_id, stored.producer_tool = "kraken-mccatmus", "run-1", "kraken-htr"
+        db.save(stored)
+
+        _cut(db, [line])
+
+        words = _words(db, line)
+        texts = []
+        for word in words:
+            (made,) = self._counting(db, word.id)
+            texts.append(made.content)
+            assert (made.kind, made.producer_model, made.producer_run_id, made.producer_tool) == (
+                "transcription", "kraken-mccatmus", "run-1", "kraken-htr")
+            assert made.provenance_kind == stored.provenance_kind
+        assert texts == ["en", "el", "nombre"]
+
+    def test_undoing_the_cut_withdraws_the_word_readings(self, db, client):
+        doc, pass_id = _page(db, client)
+        line = _line(client, doc, pass_id)
+        _read(db, line, TEXT, POSITIONS)
+        result = _cut(db, [line])
+        ids = [w.id for w in _words(db, line)]
+
+        assert client.post(f"/api/actions/audit/{result.audit_id}/undo").status_code == 200
+
+        assert not [r for r in db.all(ContentRepresentation) if r.segment_id in ids and r.retracted_at is None]
+
+    def test_a_correction_with_as_many_words_re_ties_the_words(self, db, client):
+        doc, pass_id = _page(db, client)
+        line = _line(client, doc, pass_id)
+        _read(db, line, TEXT, POSITIONS)
+        _cut(db, [line])
+
+        registry.invoke(db, "representation.create", {
+            "document_id": doc.id, "segment_id": line, "kind": "transcription", "content": "en la hombre"}, _person())
+
+        words = _words(db, line)
+        assert [self._counting(db, w.id)[-1].content for w in words] == ["en", "la", "hombre"]
+        assert [w.metadata["reading_span"] for w in words] == [[0, 2], [3, 5], [6, 12]]
+
+    def test_a_correction_with_another_count_keeps_the_line_and_the_words_say_why(self, db, client):
+        doc, pass_id = _page(db, client)
+        line = _line(client, doc, pass_id)
+        _read(db, line, TEXT, POSITIONS)
+        _cut(db, [line])
+        before = {w.id: len(self._counting(db, w.id)) for w in _words(db, line)}
+
+        registry.invoke(db, "representation.create", {
+            "document_id": doc.id, "segment_id": line, "kind": "transcription", "content": "en el nom bre"}, _person())
+
+        words = _words(db, line)
+        assert {w.metadata["no_reading_reason"] for w in words} == {"the line's reading has 4 words, its boxes 3"}
+        assert {w.id: len(self._counting(db, w.id)) for w in words} == before
+
+    def test_undoing_the_correction_withdraws_the_re_tied_readings(self, db, client):
+        doc, pass_id = _page(db, client)
+        line = _line(client, doc, pass_id)
+        _read(db, line, TEXT, POSITIONS)
+        _cut(db, [line])
+        made = registry.invoke(db, "representation.create", {
+            "document_id": doc.id, "segment_id": line, "kind": "transcription", "content": "en la hombre"}, _person())
+
+        assert client.post(f"/api/actions/audit/{made.audit_id}/undo").status_code == 200
+
+        assert [self._counting(db, w.id)[-1].content for w in _words(db, line)] == ["en", "el", "nombre"]

@@ -19,6 +19,7 @@ from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
 from fichero_server.db import Database
 from fichero_server.db.embeddings import KG_CLAIM_EMBEDDINGS_TABLE
+from fichero_server.knowledge.trash_visibility import visible_claims
 from fichero_server.models import KGClaimSearchResponse, KGGraphListResponse
 from fichero_server.models.knowledge import (
     ClaimCurationState,
@@ -203,7 +204,7 @@ async def find_similar_claims(
         found = [r for r in db.search_vectors(KG_CLAIM_EMBEDDINGS_TABLE, query_vector, limit=limit + 1)
                  if r["id"] != claim_id]
         wanted = {r["id"] for r in found}
-        return found, {c.id: c for c in db.all(KnowledgeClaim) if c.id in wanted}
+        return found, {c.id: c for c in visible_claims(db, [c for c in db.all(KnowledgeClaim) if c.id in wanted])}
 
     results, claim_map = await asyncio.to_thread(search)
     ids = [r["id"] for r in results]

@@ -137,6 +137,21 @@ def test_a_page_with_nothing_to_restore_keeps_its_text_and_gets_the_flag(db):
     assert again["newly_flagged"] == [] and db.get(Document, page.id).page_content == CLASSIFICATION  # idempotent
 
 
+def test_the_repair_reads_the_pdf_text_layer_without_pymupdf(db, monkeypatch):
+    """With no transcription to restore from, the page gets its PDF's own text layer, read through pypdfium2
+    (#4609): PyMuPDF is not importable here."""
+    import sys
+
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+    page = _overwritten(db, transcript=False)
+    parent = db.get(Document, page.parent_id)
+    parent.path = str(Path(__file__).resolve().parents[4] / "test-fixtures" / "files" / "multipage.pdf")
+    db.save(parent)
+    done = page_text_repair.repair_on_open(db)
+    assert done["restored"] == [page.id] and db.get(Document, page.id).page_content == "Page 1 of 3"
+
+
 def test_a_real_text_that_mentions_script_type_is_not_a_classification():
     assert not page_text_repair.is_classification_json("the script_type of this hand is secretary")
     assert not page_text_repair.is_classification_json(json.dumps({"script_type": "x", "confidence": 1, "chapter": 2}))

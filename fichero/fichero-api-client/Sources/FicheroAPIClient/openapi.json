@@ -3,7 +3,7 @@
   "info": {
     "title": "Fichero API",
     "description": "Document processing and search API",
-    "version": "2026.12.14"
+    "version": "2026.12.17.2"
   },
   "paths": {
     "/api/clients": {
@@ -10105,6 +10105,59 @@
         }
       }
     },
+    "/api/reading-orders/flows/document/{document_id}": {
+      "get": {
+        "tags": [
+          "reading-orders"
+        ],
+        "summary": "Flow Continuations",
+        "description": "`GET /api/reading-orders/flows/document/{document_id}` -- the crossings of live flows that leave this\npage or arrive on it.",
+        "operationId": "flow_continuations_api_reading_orders_flows_document__document_id__get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlowContinuationsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No page with this id exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/organize/folders/{folder_id}/relations": {
       "get": {
         "tags": [
@@ -14201,6 +14254,258 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/vocabulary": {
+      "get": {
+        "tags": [
+          "terms",
+          "terms"
+        ],
+        "summary": "Vocabulary",
+        "description": "Every term the set's sources use: count, rate per thousand words read, documents, first and last attestation.",
+        "operationId": "terms_vocabulary",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "the set: a folder and everything under it; empty is the whole project",
+              "default": "",
+              "title": "Folder Id"
+            },
+            "description": "the set: a folder and everything under it; empty is the whole project"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "which reading is counted",
+              "default": "transcription",
+              "title": "Kind"
+            },
+            "description": "which reading is counted"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "at which level of that reading",
+              "title": "Level"
+            },
+            "description": "at which level of that reading"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "count, rate, documents, first, last, unevenness or term",
+              "default": "count",
+              "title": "Sort"
+            },
+            "description": "count, rate, documents, first, last, unevenness or term"
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Descending"
+            }
+          },
+          {
+            "name": "min_count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Min Count"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "nullable": true,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terms/concordance": {
+      "get": {
+        "tags": [
+          "terms",
+          "terms"
+        ],
+        "summary": "Concordance",
+        "description": "Every occurrence of a term in its line, the term centred; each row names its line and page.",
+        "operationId": "terms_concordance",
+        "parameters": [
+          {
+            "name": "term",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Term"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "transcription",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Level"
+            }
+          },
+          {
+            "name": "window",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 0,
+              "description": "words kept each side of the term",
+              "default": 6,
+              "title": "Window"
+            },
+            "description": "words kept each side of the term"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "left, right, date or order",
+              "default": "order",
+              "title": "Sort"
+            },
+            "description": "left, right, date or order"
+          },
+          {
+            "name": "descending",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Descending"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "nullable": true,
+              "description": "rows returned; `count` stays the total",
+              "title": "Limit"
+            },
+            "description": "rows returned; `count` stays the total"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConcordanceResponse"
                 }
               }
             }
@@ -21168,28 +21473,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/chat/providers": {
-      "get": {
-        "tags": [
-          "chat"
-        ],
-        "summary": "List Providers",
-        "description": "List available LLM providers and their models from user configuration.\n\nProviders are stored app-wide (not per-library), so we query the app database.",
-        "operationId": "list_providers_api_chat_providers_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChatProviderListResponse"
                 }
               }
             }
@@ -38787,6 +39070,17 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HpcMakeKey",
+                "nullable": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -38808,6 +39102,181 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hpc/clusters/{cluster_id}/key/replace": {
+      "post": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "Start Replace Cluster Key",
+        "description": "Replace Key, step 1 (`crypto.ssh.replace-key`): make a second pair beside the first and return its public\nhalf to add at the cluster. The old key stays in use.",
+        "operationId": "start_replace_cluster_key_api_hpc_clusters__cluster_id__key_replace_post",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HpcMakeKey",
+                "nullable": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcPublicKey"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The cluster id or the key type asked for is not one the engine accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cluster with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The cluster has no key to replace yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hpc/clusters/{cluster_id}/key/replace/confirm": {
+      "post": {
+        "tags": [
+          "hpc"
+        ],
+        "summary": "Finish Replace Cluster Key",
+        "description": "Replace Key, step 2: log in with the new key; only if that works is the old pair deleted. A failed login\nanswers 409 with the reason and leaves the old key in use.",
+        "operationId": "finish_replace_cluster_key_api_hpc_clusters__cluster_id__key_replace_confirm_post",
+        "parameters": [
+          {
+            "name": "cluster_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Cluster Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HpcPublicKey"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No cluster with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No new key is waiting, or it could not log in; the old key stays in use.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -47333,6 +47802,16 @@
               "nullable": true,
               "title": "Compare Types"
             }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Order"
+            }
           }
         ],
         "responses": {
@@ -49712,6 +50191,28 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kg/review-precision": {
+      "get": {
+        "tags": [
+          "knowledge-graph"
+        ],
+        "summary": "Get Review Precision",
+        "description": "Per maker (provider, model, prompt version) and per kind: how much of what a person reviewed they verified.",
+        "operationId": "get_review_precision_api_kg_review_precision_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewPrecision"
                 }
               }
             }
@@ -68447,12 +68948,14 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -68470,6 +68973,7 @@
           "files": {
             "items": {
               "type": "string",
+              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -70455,28 +70959,6 @@
         ],
         "title": "ChatMessage",
         "description": "A single chat message."
-      },
-      "ChatProviderListResponse": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ProviderInfo"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "count": {
-            "type": "integer",
-            "title": "Count"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "count"
-        ],
-        "title": "ChatProviderListResponse",
-        "description": "Envelope for a list of chat providers."
       },
       "ChatRequest": {
         "properties": {
@@ -74483,6 +74965,114 @@
         "type": "object",
         "title": "ComputePreferences",
         "description": "`priority`: balanced (default; the Mac stays usable), fast (no throttle, every core), or\nbackground (yields to everything). `device`: auto (Apple's GPU when available), cpu or gpu.\n`effective` is what applies now: an environment override (FICHERO_COMPUTE_PRIORITY /\nFICHERO_COMPUTE_DEVICE, for test runs) wins over the saved choice."
+      },
+      "ConcordanceResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "window": {
+            "type": "integer",
+            "title": "Window"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ConcordanceRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "waits_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Waits For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "term",
+          "window",
+          "count",
+          "rows",
+          "waits_for"
+        ],
+        "title": "ConcordanceResponse"
+      },
+      "ConcordanceRow": {
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "title": "Segment Id"
+          },
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "page_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Page Id"
+          },
+          "date_jdn": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Date Jdn"
+          },
+          "left": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left"
+          },
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "right": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Right"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment_id",
+          "document_id",
+          "left",
+          "term",
+          "right",
+          "position",
+          "order"
+        ],
+        "title": "ConcordanceRow"
       },
       "ConditionQuestion": {
         "properties": {
@@ -83527,6 +84117,115 @@
         ],
         "title": "FlowCandidatesResponse"
       },
+      "FlowContinuation": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "order_name": {
+            "type": "string",
+            "title": "Order Name"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "outgoing",
+              "incoming"
+            ],
+            "title": "Direction"
+          },
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id"
+          },
+          "from_segment_id": {
+            "type": "string",
+            "title": "From Segment Id"
+          },
+          "to_segment_id": {
+            "type": "string",
+            "title": "To Segment Id"
+          },
+          "from_page_id": {
+            "type": "string",
+            "title": "From Page Id"
+          },
+          "to_page_id": {
+            "type": "string",
+            "title": "To Page Id"
+          },
+          "from_page_name": {
+            "type": "string",
+            "title": "From Page Name"
+          },
+          "to_page_name": {
+            "type": "string",
+            "title": "To Page Name"
+          },
+          "from_kind": {
+            "type": "string",
+            "title": "From Kind"
+          },
+          "from_number": {
+            "type": "integer",
+            "title": "From Number"
+          },
+          "to_kind": {
+            "type": "string",
+            "title": "To Kind"
+          },
+          "to_number": {
+            "type": "integer",
+            "title": "To Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "order_name",
+          "direction",
+          "entry_id",
+          "from_segment_id",
+          "to_segment_id",
+          "from_page_id",
+          "to_page_id",
+          "from_page_name",
+          "to_page_name",
+          "from_kind",
+          "from_number",
+          "to_kind",
+          "to_number"
+        ],
+        "title": "FlowContinuation",
+        "description": "One crossing of a flow from a segment on one page to the next entry's segment on another."
+      },
+      "FlowContinuationsResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "continuations": {
+            "items": {
+              "$ref": "#/components/schemas/FlowContinuation"
+            },
+            "type": "array",
+            "title": "Continuations"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "continuations"
+        ],
+        "title": "FlowContinuationsResponse"
+      },
       "FolderDeleteResponse": {
         "properties": {
           "deleted_count": {
@@ -85191,6 +85890,18 @@
             },
             "type": "array",
             "title": "Steps"
+          },
+          "kex": {
+            "type": "string",
+            "title": "Kex",
+            "description": "The key exchange `ssh` negotiated with the cluster, from `ssh -v`.",
+            "default": ""
+          },
+          "post_quantum": {
+            "type": "boolean",
+            "title": "Post Quantum",
+            "description": "True when that exchange is a post-quantum hybrid.",
+            "default": false
           }
         },
         "type": "object",
@@ -85496,6 +86207,18 @@
         ],
         "title": "HpcKeyState"
       },
+      "HpcMakeKey": {
+        "properties": {
+          "key_type": {
+            "type": "string",
+            "nullable": true,
+            "title": "Key Type",
+            "description": "Force a type for a cluster that refuses the default; left out, the strongest type this machine's ssh can make."
+          }
+        },
+        "type": "object",
+        "title": "HpcMakeKey"
+      },
       "HpcPrompt": {
         "properties": {
           "id": {
@@ -85555,6 +86278,18 @@
             "type": "string",
             "title": "Public Key",
             "description": "To add to the person's own cluster account (CCDB on the Alliance)."
+          },
+          "key_type": {
+            "type": "string",
+            "title": "Key Type",
+            "description": "The type made: `mldsa`, `ecdsa-p384`, `rsa-3072` or `ed25519`.",
+            "default": ""
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "Said when the type is the weakest accepted choice (Ed25519).",
+            "default": ""
           }
         },
         "type": "object",
@@ -93197,6 +93932,90 @@
         ],
         "title": "MakeModelGlobalParams"
       },
+      "MakerPrecision": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prompt Version"
+          },
+          "run_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Run Id"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "verified": {
+            "type": "integer",
+            "title": "Verified",
+            "default": 0
+          },
+          "curated": {
+            "type": "integer",
+            "title": "Curated",
+            "default": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected",
+            "default": 0
+          },
+          "merged": {
+            "type": "integer",
+            "title": "Merged",
+            "default": 0
+          },
+          "unreviewed": {
+            "type": "integer",
+            "title": "Unreviewed",
+            "default": 0
+          },
+          "reviewed": {
+            "type": "integer",
+            "title": "Reviewed"
+          },
+          "precision": {
+            "type": "number",
+            "nullable": true,
+            "title": "Precision"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "category",
+          "reviewed",
+          "status",
+          "note"
+        ],
+        "title": "MakerPrecision",
+        "description": "One maker's decisions for one kind of name or statement: `precision` is None, and `status` says \"not\nreviewed\", when none of its work was reviewed; `note` is \"of the reviewed, not of all\"."
+      },
       "ManualPairRequest": {
         "properties": {
           "survivor_entity_id": {
@@ -100416,51 +101235,6 @@
         "title": "ProviderCreate",
         "description": "Create a new provider configuration."
       },
-      "ProviderInfo": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "models": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Models"
-          },
-          "available": {
-            "type": "boolean",
-            "title": "Available"
-          },
-          "supports_vision": {
-            "type": "boolean",
-            "title": "Supports Vision",
-            "default": false
-          },
-          "model_details": {
-            "items": {
-              "$ref": "#/components/schemas/ProviderModelInfo"
-            },
-            "type": "array",
-            "title": "Model Details",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "models",
-          "available"
-        ],
-        "title": "ProviderInfo",
-        "description": "Information about an LLM provider."
-      },
       "ProviderKeyState": {
         "type": "string",
         "enum": [
@@ -100493,33 +101267,6 @@
         ],
         "title": "ProviderListResponse",
         "description": "Envelope for a list of user-configured providers."
-      },
-      "ProviderModelInfo": {
-        "properties": {
-          "model_id": {
-            "type": "string",
-            "title": "Model Id"
-          },
-          "capabilities": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Capabilities",
-            "default": []
-          },
-          "supports_vision": {
-            "type": "boolean",
-            "title": "Supports Vision",
-            "default": false
-          }
-        },
-        "type": "object",
-        "required": [
-          "model_id"
-        ],
-        "title": "ProviderModelInfo",
-        "description": "Per-model capability for one configured model (#4187).\n\n``supports_vision`` is NOT ``\"vision\" in capabilities``. Capability\nenforcement (``_model_has_capability`` in ``fichero_server.llm``) is TRI-STATE:\na model with NO saved capabilities returns ``None``, meaning \"unknown \u2014\nfall back to the provider's capability\", and only an explicit mismatch\nrejects the run. Collapsing that to a membership test would hide every\nmodel whose capabilities were never populated \u2014 which is most of them on\nan existing install \u2014 so the fallback is resolved HERE, server-side, and\nclients consume the resulting bool."
       },
       "ProviderRefCreate": {
         "properties": {
@@ -102215,6 +102962,11 @@
           "entry_count": {
             "type": "integer",
             "title": "Entry Count"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default",
+            "default": false
           }
         },
         "type": "object",
@@ -103232,6 +103984,12 @@
             "$ref": "#/components/schemas/StagePrepared",
             "nullable": true,
             "description": "a stage that prepares faded pages before lines: how many it prepared and left alone (#5580)"
+          },
+          "pages_to_check": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Pages To Check",
+            "description": "the Prepare Images stage: Pages to check, the engine's count of pages with an open proposal plus the sample (`prep.check.worklist-of-proposals-and-a-sample`, #7328); null for any other stage or before the stage ran"
           },
           "regions_found": {
             "$ref": "#/components/schemas/StageRegions",
@@ -106475,6 +107233,22 @@
         ],
         "title": "ReviewPairResponse",
         "description": "One pending pair waiting for a reviewer decision."
+      },
+      "ReviewPrecision": {
+        "properties": {
+          "makers": {
+            "items": {
+              "$ref": "#/components/schemas/MakerPrecision"
+            },
+            "type": "array",
+            "title": "Makers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "makers"
+        ],
+        "title": "ReviewPrecision"
       },
       "ReviewSummaryResponse": {
         "properties": {
@@ -116930,6 +117704,20 @@
         ],
         "title": "TemplateColumn"
       },
+      "TermLines": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term"
+        ],
+        "title": "TermLines",
+        "description": "The query that returns the lines a count counts: the term's concordance."
+      },
       "TextBlock": {
         "properties": {
           "region_segment_id": {
@@ -117509,6 +118297,11 @@
             "type": "string",
             "nullable": true,
             "title": "Anchors At"
+          },
+          "model_kind": {
+            "type": "string",
+            "title": "Model Kind",
+            "default": "none"
           }
         },
         "type": "object",
@@ -121701,6 +122494,110 @@
         "type": "object",
         "title": "VisionCompareRequest",
         "description": "Request to compare vision models."
+      },
+      "VocabularyResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "words_read": {
+            "type": "integer",
+            "title": "Words Read"
+          },
+          "lines_read": {
+            "type": "integer",
+            "title": "Lines Read"
+          },
+          "term_count": {
+            "type": "integer",
+            "title": "Term Count"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/VocabularyTerm"
+            },
+            "type": "array",
+            "title": "Terms"
+          },
+          "waits_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Waits For"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "words_read",
+          "lines_read",
+          "term_count",
+          "terms",
+          "waits_for"
+        ],
+        "title": "VocabularyResponse"
+      },
+      "VocabularyTerm": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "rate_per_thousand": {
+            "type": "number",
+            "title": "Rate Per Thousand"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "first_jdn": {
+            "type": "integer",
+            "nullable": true,
+            "title": "First Jdn"
+          },
+          "last_jdn": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Last Jdn"
+          },
+          "unevenness": {
+            "type": "number",
+            "nullable": true,
+            "title": "Unevenness"
+          },
+          "forms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Forms"
+          },
+          "lines": {
+            "$ref": "#/components/schemas/TermLines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "count",
+          "rate_per_thousand",
+          "documents",
+          "forms",
+          "lines"
+        ],
+        "title": "VocabularyTerm"
       },
       "WebSearchRequest": {
         "properties": {

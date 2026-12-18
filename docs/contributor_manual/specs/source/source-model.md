@@ -1338,7 +1338,7 @@ that day). How to read it:
 
 #### Step 11.1 — Catalogue entries: concise, in their own language, priced before reading (#5968, #6169, #6277, #6275)
 - Behaviours: `catalogue.model-entry-is-concise`, `catalogue.folder-description-fields`, `catalogue.description-marker-is-in-its-own-language`, `source.recipe.catalogue-follows-new-material`, `catalogue.no-ai-analysis`
-- Tests: fichero-server/tests/unit/llm/test_catalogue_lint_5968.py, tests/unit/recipes/test_catalogue_stage_6087.py, tests/unit/recipes/test_catalogue_counts_its_folders_when_it_starts_6275.py, test_folder_description_marker_language.py
+- Tests: fichero-server/tests/unit/llm/test_catalogue_lint_5968.py, tests/unit/recipes/test_catalogue_stage_6087.py, tests/unit/recipes/test_catalogue_counts_its_folders_when_it_starts_6275.py, tests/unit/recipes/test_folder_description_marker_language.py
 - Lines in: `cataloguing.md`
 - Size: M
 

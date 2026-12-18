@@ -189,10 +189,12 @@ Out
   runs, and syncing is throttled background work.
 - `source.sync.paused-with-background-work` — **[PARTIAL]** (#4952) *Built for writing; intake is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`).* writing and intake stop under Pause
   Background Work and catch up when it is resumed.
+  Built (re-read 2026-11-30): intake exists now and runs as the folder's read job (`fichero-server/src/fichero_server/sync_folder.py`, `_queue_read`), queued like the write jobs; no test pins that nothing is taken in while background work is paused.
 
 In
-- `source.sync.intake-is-opt-in` — **[PARTIAL]** (#4952) *Built in the engine: intake is off for a made folder until `PUT /api/sync-folders/{id}/intake`, after `GET` of the same gives what it would bring in, by kind (images, and files by format); an adopted folder has it on. **Built 2026-10-05 (app), not yet seen** (#5480): the folder's Inspector and setup's Your material show what intake would bring in, by format, with Take In and Leave (`PUT .../intake` on and off; `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift`) (`fichero-server/tests/unit/jobs/test_synced_folder_intake.py`).* taking files in from the folder is switched on
+- `source.sync.intake-is-opt-in` — **[OK]** (#4952) *Built in the engine: intake is off for a made folder until `PUT /api/sync-folders/{id}/intake`, after `GET` of the same gives what it would bring in, by kind (images, and files by format); an adopted folder has it on. **Built 2026-10-05 (app), not yet seen** (#5480): the folder's Inspector and setup's Your material show what intake would bring in, by format, with Take In and Leave (`PUT .../intake` on and off; `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift`) (`fichero-server/tests/unit/jobs/test_synced_folder_intake.py`).* taking files in from the folder is switched on
   for each project and shows what it will bring in (counts by kind) before its first run.
+  Built: `fichero-server/src/fichero_server/sync_folder.py` (`would_bring_in`, `set_intake`), `fichero/fichero/Models/SyncFolderStore.swift`. Tests: `fichero-server/tests/unit/jobs/test_synced_folder_intake.py::test_source_sync_intake_is_opt_in__nothing_comes_in_until_switched_on_after_its_preview`, `fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py::test_source_sync_intake_is_opt_in__the_preview_counts_new_images_by_kind`, `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift::inspectorShowsSyncedAndIntake`, `::takeInAndLeave`.
 - `source.sync.one-import-path` — **[OK]** (#4952) *Built: files arriving in a folder with intake on are imported as one set through `import_file_set`, the path a drop of files takes (`POST /api/ingest/files`), so a layout file beside its image becomes its pass (`fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py`).* files arriving through the synced folder go
   through the same import path as any other import.
 - `source.sync.new-images-come-in` — **[PARTIAL]** (#4952, #5495) *Built: with intake on, the folder is watched while the engine runs, and an image put in it becomes a source, linked where it was put, with the project's automatic work as any import has it. Built 2026-10-07 (#5495): it lands in the project folder of the folder it was put in (the one importing the folder made, then its subfolders by name, made where missing), not at the project's root; a made folder, which no project folder came from, still lands its arrivals where any import does. The recipe of the subfolder it lands in is not built (`fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py`, `fichero-server/tests/unit/jobs/test_synced_folder_restart.py`).* images added to the folder become sources and
@@ -231,9 +233,70 @@ Ownership and layout
   the project with Rebuild Folder.
 - `source.sync.untie-leaves-files` — **[PARTIAL]** (#4952) *Built: untying stops writing and leaves the files; intake is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`). **Built 2026-10-05 (app), not yet seen** (#5480): Untie… in the folder's Inspector asks, then `DELETE /api/sync-folders/{id}`, saying the files stay (`fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift`).* untying a folder stops writing and intake and
   leaves its files on disk.
+  Built (re-read 2026-11-30): intake exists now, and `untie` stops the folder's watcher as well as its writes (`fichero-server/src/fichero_server/sync_folder.py`, `untie` calls `_unwatch`); no test pins that a file put in an untied folder is not taken in.
 - `source.sync.status-in-inspector` — **[PARTIAL]** (#4952) *Built: `GET /api/sync-folders` gives place, formats, last write, pending, and files written, in the way, changed and deleted outside, conflicts, and whether intake is on; the Inspector is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`). **Built 2026-10-05 (app), not yet seen** (#5480): a folder's Inspector (Source › Info) shows that it is synced (its own layout or Fichero's), its place, formats, files waiting to be written, conflicts, files changed or deleted outside, files in the way and files not read back, with Untie…; a folder that is not synced shows nothing (`SyncFolderStore`, `SyncedFolderSection`; `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift`). **Built 2026-10-05 (app), not yet seen** (#5480): the section shows how the folder is kept, Index or Keep arranged, and switches it; Keep arranged first shows the dry run (how many files would move, three of the new paths, or the engine's refusal) with Arrange and Cancel, and nothing moves until Arrange (`SyncFolderStore.choose`, `confirmKeepArranged`; `fichero/Tests/Unit/general/Models/KeepArrangedTests.swift`). *Not built: last write shown.* the Inspector shows each synced folder's
   place, formats, last write, pending files, conflicts, files changed or deleted outside, and files
   in the way that Fichero did not write.
+
+## Build order
+
+The engine's code is `fichero-server/src/fichero_server/sync_folder.py` and its routes; the app's is `SyncFolderStore`
+and the folder's Inspector section. Step 2.2 also needs the exporter's one filter for restricted material
+(`source.rights.exports-leave-out` in `rights-and-access.md`), which is that spec's step, not this one's.
+
+### Stage 1 — The built halves are finished and pinned
+
+#### Step 1.1 — Intake stops under Pause Background Work and after untying, and catches up on resume (#4952)
+- Behaviours: `source.sync.paused-with-background-work`, `source.sync.untie-leaves-files`
+- Tests: fichero-server/tests/unit/jobs/test_synced_folder_intake.py (extended), fichero-server/tests/unit/jobs/test_synced_folder.py (extended)
+- Size: S
+
+#### Step 1.2 — Rebuild Folder writes a deleted file, or the whole folder, again from the project (#4952)
+- Behaviours: `source.sync.folder-is-a-projection`, `source.sync.deleted-outside`
+- Tests: fichero-server/tests/unit/jobs/test_synced_folder.py (extended), fichero-server/tests/unit/jobs/test_synced_folder_intake.py (extended), fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift (extended)
+- Size: M
+
+#### Step 1.3 — A new read-back file comes in as a pass with its provenance, and a changed out-only file is asked about before it is rewritten (#4952)
+- Behaviours: `source.sync.outside-edits-are-passes`, `source.sync.read-back-formats`
+- Tests: fichero-server/tests/unit/jobs/test_synced_folder_intake.py (extended), fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py (extended)
+- Size: M
+
+### Stage 2 — A folder of part of a project, and what stays out
+
+#### Step 2.1 — A folder of the project has its own synced folder, and an image that lands in a subfolder runs that subfolder's recipe (#4952)
+- Behaviours: `source.sync.one-mechanism-many-folders`, `source.sync.new-images-come-in`
+- Tests: fichero-server/tests/unit/jobs/test_synced_folder.py (extended), fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py (extended)
+- Size: M
+
+#### Step 2.2 — Restricted material is left out of the folder unless deliberately included (#4952)
+- Behaviours: `source.sync.restricted-stays-out`
+- Tests: fichero-server/tests/unit/jobs/test_synced_folder.py (extended)
+- Depends on: 2.1
+- Size: S
+
+### Stage 3 — Adopted folders and conflicts
+
+#### Step 3.1 — Adopting shows each file's match for correction, and adopts a TEI file that spans several images (#4952)
+- Behaviours: `source.sync.adopt-existing-folder`
+- Tests: fichero-server/tests/unit/jobs/test_adopted_folder.py (extended), fichero/Tests/Unit/general/Models/ (to write: the match shown for correction)
+- Size: M
+
+#### Step 3.2 — A conflict is shown in the source's Inspector with both passes side by side, and a person settles it (#4952)
+- Behaviours: `source.sync.conflicts-kept-both`
+- Tests: fichero-server/tests/unit/jobs/test_synced_folder_intake.py (extended), fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift (extended)
+- Size: M
+
+### Stage 4 — The app's remaining pieces
+
+#### Step 4.1 — The folder's Inspector shows when the folder was last written (#4952)
+- Behaviours: `source.sync.status-in-inspector`
+- Tests: fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift (extended)
+- Size: S
+
+#### Step 4.2 — The import menus and drops offer Index and start from the project's saved way in (#4952)
+- Behaviours: `source.sync.four-ways-in`
+- Tests: fichero/Tests/Unit/general/Models/RecipeSetupFlowTests.swift (extended)
+- Size: S
 
 ## Test matrix
 

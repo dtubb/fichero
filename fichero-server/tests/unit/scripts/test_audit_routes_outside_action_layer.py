@@ -65,6 +65,8 @@ def routes(tmp_path, monkeypatch):
     monkeypatch.setattr(_mod, "AUDIT_ROOT", root)
     monkeypatch.setattr(_mod.check, "ALLOWLIST_PATH", tmp_path / "allowlist.json")
     monkeypatch.setattr(_mod, "BASELINE_PATH", tmp_path / "baseline.json")
+    monkeypatch.setattr(_mod, "CLASSES_PATH", tmp_path / "classes.json")
+    _mod.CLASSES_PATH.write_text("[]", encoding="utf-8")
     return root
 
 
@@ -159,3 +161,51 @@ def test_the_ratchet_holds_on_the_real_tree(monkeypatch, capsys):
     assert baseline, "the real baseline is empty: this case would prove nothing"
 
     assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 0, capsys.readouterr().out
+
+
+def _classed(path, function, cls="setting", reason="a per-machine setting in the app database, no library row"):
+    return {"file": str(path), "function": function, "class": cls, "reason": reason}
+
+
+def test_a_handler_with_a_recorded_class_and_reason_is_not_unreviewed(routes, capsys):
+    path = routes / "workflow" / "bare.py"
+    path.write_text(BARE, encoding="utf-8")
+    _mod.BASELINE_PATH.write_text("[]", encoding="utf-8")
+    _mod.CLASSES_PATH.write_text(json.dumps([_classed(path, "create_thing")]), encoding="utf-8")
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 0, capsys.readouterr().out
+    assert _mod.main(["audit_routes_outside_action_layer.py"]) == 0
+    out = capsys.readouterr().out
+    assert "[setting: a per-machine setting in the app database, no library row]" in out
+    assert "[unreviewed]" not in out
+
+
+@pytest.mark.parametrize("entry", [{"class": "by-design"}, {"class": "setting", "reason": " "}])
+def test_the_ratchet_refuses_a_class_outside_the_list_or_one_with_no_reason(routes, capsys, entry):
+    path = routes / "workflow" / "bare.py"
+    path.write_text(BARE, encoding="utf-8")
+    _mod.BASELINE_PATH.write_text("[]", encoding="utf-8")
+    _mod.CLASSES_PATH.write_text(json.dumps([{**_classed(path, "create_thing"), **entry}]), encoding="utf-8")
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 1
+    assert "create_thing" in capsys.readouterr().out
+
+
+def test_the_ratchet_fails_on_a_classed_handler_that_now_calls_the_registry(routes, capsys):
+    path = routes / "workflow" / "wrapped.py"
+    path.write_text(WRAPPED, encoding="utf-8")
+    _mod.BASELINE_PATH.write_text("[]", encoding="utf-8")
+    _mod.CLASSES_PATH.write_text(json.dumps([_classed(path, "create_wrapped")]), encoding="utf-8")
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 1
+    assert "remove its class" in capsys.readouterr().out
+
+
+def test_the_ratchet_fails_on_a_baseline_entry_that_now_has_a_class(routes, capsys):
+    path = routes / "workflow" / "bare.py"
+    path.write_text(BARE, encoding="utf-8")
+    _mod.BASELINE_PATH.write_text(json.dumps([_key(path, "create_thing")]), encoding="utf-8")
+    _mod.CLASSES_PATH.write_text(json.dumps([_classed(path, "create_thing")]), encoding="utf-8")
+
+    assert _mod.main(["audit_routes_outside_action_layer.py", "--check"]) == 1
+    assert "remove it from the baseline" in capsys.readouterr().out

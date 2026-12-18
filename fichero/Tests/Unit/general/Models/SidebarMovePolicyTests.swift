@@ -2,7 +2,7 @@
 import XCTest
 
 /// The shared move-eligibility decision behind the drag-drop handler and the
-/// compact "Move to Folder" menu (#3014) — a folder is a valid target unless it
+/// Move To menu (#3014) — a folder is a valid target unless it
 /// is the source itself or a descendant of it (no circular moves).
 final class SidebarMovePolicyTests: XCTestCase {
     // root ├ A ├ A1 ├ A1a

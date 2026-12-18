@@ -99,6 +99,12 @@ final class RenditionService {
         self.client = ficheroClient
     }
 
+    /// One whose caches `storage` clears with its own, so every door that refreshes a thumbnail refreshes the Preview.
+    convenience init(ficheroClient: FicheroClient, clearedWith storage: StorageService) {
+        self.init(ficheroClient: ficheroClient)
+        storage.renditionService = self
+    }
+
     convenience init(apiClient: APIClient) {
         // Share the library's own client (a reference type), never a new one on the app-wide host: a library pinned to
         // a paired Mac keeps dialling that Mac (`sharing.guest.library-pinned-to-its-host`, #6360).

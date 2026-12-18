@@ -199,7 +199,7 @@ struct PreviewSelectionDefaultsTests {
         // The storage endpoints generate a missing rendition on request but
         // shed a 404 when the generation semaphore is saturated — the normal
         // state right after an import (search-lane root cause, 2026-09-02).
-        let canvas = try appSource("Views/Preview/DocumentCanvas.swift")
+        let canvas = try appSource("Views/Preview/StorageCanvas/StorageDisplayImageCanvas.swift")
         #expect(canvas.contains("isTransientStorageMiss"))
         #expect(canvas.contains("for attempt in 0 ..< 3"),
                 "the retry must stay bounded")

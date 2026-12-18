@@ -32,7 +32,12 @@ struct SiblingSwipeGestureGuardTests {
     @Test("the axis is read from the totals, never from the first event")
     func axisReadLate() throws {
         let source = try swipeSource()
-        #expect(source.contains("let horizontalIntent = abs(accumulatedX) > abs(accumulatedY)"))
+        // #7037 moved the decision out of the scroll view into `SwipeDecision`, which takes the totals.
+        let decision = try String(
+            contentsOf: AppSource.root().appendingPathComponent("Views/Preview/ImageViewer/CursorTracking/SwipeDecision.swift"),
+            encoding: .utf8
+        )
+        #expect(decision.contains("let horizontalIntent = abs(accumulatedX) > abs(accumulatedY)"))
         #expect(
             !source.contains("horizontalIntent = abs(event.scrollingDeltaX)"),
             "classifying at .began reads the first event's often-zero deltas"

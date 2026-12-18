@@ -43,3 +43,25 @@ def test_never_spawns_past_the_cap():
 def test_machine_reads_this_mac():
     m = budget.machine()
     assert m["free_mb"] >= 0 and m["pressure"] in ("normal", "warn", "critical", "?") and m["load1"] >= 0
+
+
+def test_swap_is_tight_only_with_memory_pressure_or_growth_or_over_the_hard_bound():
+    """#7762: the iMac sat at 4403 MB of swap with 71% of its memory free and gave no check slot. The total in use refuses nothing
+    by itself: over SWAP_MB_MAX it takes memory pressure, or growth since the reading before; over SWAP_MB_HARD it always refuses.
+    A reading with neither a pressure nor a growth keeps the old rule."""
+    over = budget.SWAP_MB_MAX + 307
+    assert budget.swap_tight(over, "normal", 0.0) == "" and budget.swap_tight(over, "normal") == ""
+    assert budget.swap_tight(over, "?", 10.0) == "", "pressure unread, the swap steady: not tight"
+    assert "memory pressure warn" in budget.swap_tight(over, "warn", 0.0)
+    assert "grew" in budget.swap_tight(over, "normal", budget.SWAP_GROWTH_MB + 1)
+    assert "no memory pressure or growth reading" in budget.swap_tight(over)
+    assert budget.swap_tight(budget.SWAP_MB_MAX, "critical", 9999.0) == "", "under the bound the swap never refuses"
+    assert "hard bound" in budget.swap_tight(budget.SWAP_MB_HARD + 1, "normal", 0.0)
+    assert all("swap in use" in budget.swap_tight(budget.SWAP_MB_HARD + 1, p) for p in ("normal", "warn", "?"))
+
+
+def test_pressure_reads_the_kernel_level(monkeypatch):
+    monkeypatch.setattr(budget, "_out", lambda args: "2\n")
+    assert budget.pressure() == "warn"
+    monkeypatch.setattr(budget, "_out", lambda args: "")
+    assert budget.pressure() == "?"

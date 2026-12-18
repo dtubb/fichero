@@ -79,7 +79,7 @@ extension SidebarView {
                     alwaysThereProjectItems(top)
                 }
             }
-            if !byMac.local.isEmpty || !libraryManager.hostGoneRows.isEmpty {
+            if !byMac.local.isEmpty || !libraryManager.hostGoneRows.isEmpty || !MissingLibraryNotice.shared.paths.isEmpty {
                 Section {
                     ForEach(byMac.local) { libraryHeader in
                         unifiedLibrarySection(libraryHeader)
@@ -87,6 +87,7 @@ extension SidebarView {
                     ForEach(libraryManager.hostGoneRows) { row in
                         HostGoneRowView(row: row) { libraryManager.forgetHostGoneRow(id: row.id) }
                     }
+                    ForEach(MissingLibraryNotice.shared.paths, id: \.self) { MissingLibraryRow(path: $0) }
                 } header: {
                     Text(SidebarProjectSections.projectsHeading)
                         .accessibilityIdentifier(SidebarAccessibilityID.projectsHeading)

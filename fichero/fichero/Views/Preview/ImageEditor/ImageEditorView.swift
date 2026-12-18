@@ -57,6 +57,8 @@ struct ImageEditorView: View {
     /// True once Apply/Auto-Levels kicked off a commit, so dismissing the popover
     /// doesn't discard the live frame the server render is about to replace (#3673).
     @State var enhanceCommitted = false
+    /// The Enhance scope chosen from its menu while this editor is open; nil is the page in view (#6436).
+    @State var chosenEnhanceScope: EnhanceScope?
 
     // Rotate-angle popover state (#3673) — a fine straighten/rotate slider,
     // live-previewed client-side, committed via the server rotate op.

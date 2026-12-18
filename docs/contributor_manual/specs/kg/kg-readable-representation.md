@@ -14,6 +14,10 @@
 > the source reveal and the Reader pane.** Two hard constraints: (1) **NO LLM generation anywhere in the path** — rendering is
 > 100% deterministic from stored claims (the current `narrative_v1` LLM prompt "makes it up" and
 > is the thing being replaced); (2) **any language**, not just Spanish/English.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Why this spec exists
 
@@ -283,6 +287,11 @@ often the wrong subject; not multilingual.
   showing, and neither highlight changes the current selection. This is the concrete,
   dual-surface form the "one gesture" ruling takes once there are two source renditions
   (transcript text and page image) to keep in sync, not a new requirement beyond it.
+  Built: the entity digest's readable paragraph (#4852; untested, unseen, so the tag stays BROKEN) (Dev tier) opens the source on a click of a clause's own text as well as its numbered
+  citation; a citation whose statement the digest did not load is fetched by id (`getClaim`) and opened; both go
+  through `ClaimSourceRequest.request(for:destination: .both)`, the landing a biography sentence gets; an open
+  that fails says why under the paragraph. Code: `ReadableSourceOpener`, `ReadableEntry.Sentence.pieces`.
+  Test: `ReadableSourceOpenTests` (written, not yet run).
 - `kg.read.source-request-declares-intent` — **[BROKEN]** (#4834, retagged 2026-09-19 from the
   maintainer's own test session) clicking a claim in the Inspector goes to the page, the
   highlight is not precise, and he loses his place — the exact "reveal without losing your
@@ -578,6 +587,10 @@ and tested, reachable from no screen.
   behaviors are unchanged by this citation. Nothing in the APP calls this route yet — the
   Reader rendition (`kg.read.lives-in-reader`) is still the unbuilt other half; until it lands,
   the app's five renderers (`kg.read.one-renderer`) are unchanged by this route existing.
+  **Built (#4852), Dev tier:** the entity digest shows this paragraph, each sentence followed by a numbered
+  citation per statement behind it; a citation opens that statement's page. Pinned:
+  `fichero/Tests/Unit/general/Models/ReadableEntryTests.swift`. The life page is not wired: it is `[GAP]` under
+  #7007–#7009 and its view follows those steps.
 - `kg.read.genre.regest` [MISSING] (#4653) — one dated paragraph per document, in order (calendar of docs).
 - `kg.read.genre.gazetteer` [MISSING] (#4653) — a place's assertions gathered as an entry.
 - `kg.read.genre.index-concordance` [MISSING] (#4653) — name/term → its attestations, sorted.

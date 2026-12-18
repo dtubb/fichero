@@ -217,6 +217,12 @@ extension EntityService {
         try await endpointData(path: "/api/kg/rebuild", method: "POST", jsonBody: body)
     }
 
+    /// The entity's readable paragraph, composed by the engine from its statements (#4852).
+    func entityReadable(_ entityId: String) async throws -> ReadableEntry {
+        let data = try await endpointData(path: "/api/kg/entities/\(entityId)/readable")
+        return try ReadableEntry.decode(data)
+    }
+
     func renderKGParagraph(_ body: [String: Any]) async throws -> Data {
         try await endpointData(path: "/api/kg/render/paragraph", method: "POST", jsonBody: body)
     }
@@ -256,13 +262,14 @@ extension EntityService {
         try await endpointData(path: "/api/kg/review/pairs/\(pairId)/reject", method: "POST")
     }
 
-    func searchKnowledgeGraph(_ query: String, limit: Int = 25) async throws -> Data {
+    /// `types` narrows the hit kinds (`entity`, `claim`, `note`, `annotation`); empty asks for all four.
+    func searchKnowledgeGraph(_ query: String, limit: Int = 25, types: [String] = []) async throws -> Data {
         try await endpointData(
             path: "/api/kg/search",
             queryItems: [
                 URLQueryItem(name: "q", value: query),
                 URLQueryItem(name: "limit", value: "\(limit)")
-            ]
+            ] + types.map { URLQueryItem(name: "types", value: $0) }
         )
     }
 

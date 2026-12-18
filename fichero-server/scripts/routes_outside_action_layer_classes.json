@@ -1,0 +1,14 @@
+[
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "function": "add_cluster_model",
+    "class": "setting",
+    "reason": "appends a model card id to the cluster's list, one app-database setting (`_save_cluster_models` calls `app_db.set_setting`); no library row is written, and removing the card is its way back (models.cluster.add-a-model, #6588)."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "function": "remove_cluster_model",
+    "class": "setting",
+    "reason": "takes a model card id off the cluster's list, one app-database setting (`_save_cluster_models` calls `app_db.set_setting`); no library row is written, and adding the card again is its way back (models.cluster.add-a-model, #6588)."
+  }
+]

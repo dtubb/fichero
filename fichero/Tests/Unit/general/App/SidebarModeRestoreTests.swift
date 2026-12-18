@@ -14,14 +14,16 @@ import Testing
 /// whether the case still exists to compare against.
 struct SidebarModeRestoreTests {
 
-    /// #4705 increment 3: pins `.knowledgeGraph`'s deletion — 6 cases, not 7.
+    /// #4705 increment 3 pinned `.knowledgeGraph`'s deletion (6 cases, not 7);
+    /// #6952 deleted `.research` too (`research.lives-in-the-main-window`,
+    /// `docs/contributor_manual/specs/ui/research.md`; landing 032cae1a09), leaving 5.
     /// A future case addition/removal fails this FIRST, before any behaviour
     /// test, naming exactly what changed.
-    @Test("SidebarMode has exactly 6 cases — .knowledgeGraph retired in increment 3")
+    @Test("SidebarMode has exactly 5 cases — .knowledgeGraph and .research retired")
     func allCasesCountIsSix() {
-        #expect(SidebarMode.allCases.count == 6)
+        #expect(SidebarMode.allCases.count == 5)
         #expect(SidebarMode.allCases.map(\.rawValue).sorted() == [
-            "activity", "automation", "chat", "library", "research", "workflows",
+            "activity", "automation", "chat", "library", "workflows",
         ])
     }
 

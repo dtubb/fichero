@@ -3,6 +3,8 @@
 #if os(macOS)
 enum ActionVerbRows3 {
     static let rows: [String: String] = [
+        "provider create": "provider.create",
+        "provider delete": "provider.delete",
         "provider delete api key": "provider.delete_api_key",
         "provider delete ref": "provider.delete_ref",
         "provider list": "provider.list",
@@ -28,15 +30,24 @@ enum ActionVerbRows3 {
         "reading unchoose": "reading.unchoose",
         "reading order create": "reading_order.create",
         "reading order delete": "reading_order.delete",
+        "reading order discard": "reading_order.discard",
+        "reading order duplicate": "reading_order.duplicate",
+        "reading order flow remove": "reading_order.flow_remove",
+        "reading order flow restore": "reading_order.flow_restore",
+        "reading order flow update": "reading_order.flow_update",
         "reading order move": "reading_order.move",
         "reading order place": "reading_order.place",
         "reading order remove": "reading_order.remove",
+        "reading order rename": "reading_order.rename",
         "reading order renumber": "reading_order.renumber",
+        "reading order reorder": "reading_order.reorder",
         "reading order restore": "reading_order.restore",
+        "reading order restore default": "reading_order.restore_default",
         "reading order restore place": "reading_order.restore_place",
         "reading order restore places": "reading_order.restore_places",
         "reading order restore positions": "reading_order.restore_positions",
         "reading order sequence": "reading_order.sequence",
+        "reading order set default": "reading_order.set_default",
         "reference delete": "reference.delete",
         "reference patch": "reference.patch",
         "reference restore": "reference.restore",
@@ -141,18 +152,7 @@ enum ActionVerbRows3 {
         "segment undelete": "segment.undelete",
         "segment ungroup region": "segment.ungroup_region",
         "segment unmerge": "segment.unmerge",
-        "segment unmerge rows": "segment.unmerge_rows",
-        "segment unsplit": "segment.unsplit",
-        "segment unsplit many": "segment.unsplit_many",
-        "segment update": "segment.update",
-        "segment update many": "segment.update_many",
-        "set create": "set.create",
-        "set delete": "set.delete",
-        "set rename": "set.rename",
-        "sharing set multiuser": "sharing.set_multiuser",
-        "sign declare": "sign.declare",
-        "sign restore": "sign.restore",
-        "sign withdraw": "sign.withdraw"
+        "segment unmerge rows": "segment.unmerge_rows"
     ]
 }
 #endif

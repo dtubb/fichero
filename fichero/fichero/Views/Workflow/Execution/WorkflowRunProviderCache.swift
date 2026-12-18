@@ -35,9 +35,21 @@ final class WorkflowRunProviderCache {
     /// cycle on a fresh instance; the app always uses `shared`.
     init() {}
 
-    func ensureLoaded(chatService: ChatService?) async {
-        guard let chatService else { return }
-        await ensureLoaded { try await chatService.listProviders() }
+    /// Set once by `AppState` so a row can warm the cache without observing
+    /// AppState (every sidebar row observing it relaid out on each selection flip).
+    @ObservationIgnored var providerService: ProviderAPIService?
+
+    func ensureLoaded() async {
+        guard let providerService else {
+            lastLoadFailed = true
+            Self.logger.error("Run-menu provider load requested before AppState set the provider service")
+            return
+        }
+        await ensureLoaded(providerService: providerService)
+    }
+
+    func ensureLoaded(providerService: ProviderAPIService) async {
+        await ensureLoaded { try await providerService.listConfiguredLLMProviders() }
     }
 
     /// Same load-once guard with an injectable fetch (test seam).

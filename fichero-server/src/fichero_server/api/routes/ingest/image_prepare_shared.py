@@ -10,10 +10,10 @@ from pydantic import BaseModel, Field
 
 from fichero_server.actions.registry import ActionContext
 from fichero_server.db import Database
-from fichero_server.media.enhance import contrast
+from fichero_server.media.enhance.params import ContrastParams
 
 
-class ContrastOperationRequest(contrast.Params):
+class ContrastOperationRequest(ContrastParams):
     """`factor` is the old PIL contrast; any of the rest makes it the CLAHE step (`image.enhance.contrast-clahe`)."""
 
     page: int = Field(1, ge=1)

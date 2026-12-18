@@ -11,7 +11,7 @@ def _refuse_with(monkeypatch, error):
     def _raise(*args, **kwargs):
         raise error
 
-    monkeypatch.setattr(core, "_validate_workflow_for_execution", _raise)
+    monkeypatch.setattr(core, "validate_workflow_for_execution", _raise)
 
 
 def test_an_images_refusal_answers_the_typed_refusal_with_four_fixes(client, db, monkeypatch):

@@ -106,6 +106,7 @@ enum LibraryLayout: String, CaseIterable, Codable {
     case timeline = "Timeline"
     case calendar = "CalendarGrid"
     case geoMap = "GeoMap"
+    case words = "Words"
     case canvas = "Canvas"
     /// The RealityKit 3D "Space" view (#3088). Mirrors `ViewDisplayMode.space`
     /// so the View-menu ⌘5 ↔ toolbar picker bridge stays bijective — without
@@ -123,6 +124,7 @@ enum LibraryLayout: String, CaseIterable, Codable {
         case .timeline: "chart.bar.xaxis"
         case .calendar: "calendar"
         case .geoMap: "mappin.and.ellipse"
+        case .words: "textformat.abc"
         case .canvas: "rectangle.3.group"
         case .space: "cube.transparent"
         }
@@ -142,6 +144,7 @@ enum LibraryLayout: String, CaseIterable, Codable {
         case .timeline: .timeline
         case .calendar: .calendar
         case .geoMap: .geoMap
+        case .words: .words
         case .canvas: .canvas
         case .space: .space
         }

@@ -265,19 +265,22 @@ Inspector content, not as a rival top-level surface.
 
 ## Behaviors
 
-- `research.one-surface-named-research` — **[PARTIAL]** (implemented, unpinned; #4798) the
+- `research.one-surface-named-research` — **[OK]** (#4798) the
   surface is named Research; there is no separate "Researcher"/"Agent"/"Assistant" persona
   anywhere in the shipped UI (the `ChatSurfaceTab` doc comment states `chat = agent =
   workspace`, `ChatView.swift:5-6`). Kept open as the origin audit for this ruling: → #2571
   ("consolidate Researcher / Agent / Search surfaces… likely 3 endpoints → 1 model") first
   raised the question this behavior now answers on the UI side; Search staying a distinct
   retrieval primitive rather than folding into Research/chat is not itself decided here.
-- `research.chat-is-lightweight-end` — **[PARTIAL]** (implemented, unpinned; #4798) a plain
+  Tests: fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testChatSurfaceIsOneSurfaceWithConversationAndScope, ::testNoViewNamesASeparateResearcherOrAssistantPersona.
+- `research.chat-is-lightweight-end` — **[OK]** (#4798) a plain
   `ChatView` with no `researchProject` works standalone; the Plan tab's invitation is the
   only place the workspace concept surfaces (`ChatView.swift:210-231`).
-- `research.plan-promotes-to-workspace` — **[PARTIAL]** (implemented, unpinned; #4798)
+  Tests: fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testChatViewWorksStandaloneWithoutAResearchProject.
+- `research.plan-promotes-to-workspace` — **[OK]** (#4798)
   `saveAsWorkspace()` persists the current conversation as a workspace on demand
   (`ChatView.swift:239-245`), the one continuum seam.
+  Tests: fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testSaveAsWorkspacePersistsTheBackendConversation.
 - `research.workspace-is-folder-node` — **[OK]** `createWorkspace` marks an ordinary folder
   (`DocumentStore+CRUD.swift:43-48`); library items enter by alias
   (`Document.aliasTargetId`), never moved. Pinned: `SidebarWorkspaceNodeTests`.
@@ -292,7 +295,7 @@ Inspector content, not as a rival top-level surface.
   there. Backend-only ask; not independently re-traced against `fichero-server/` this pass (a
   concurrent engine lane is mid-task there) — cited at face value from the issue's own claim
   that the fields already exist (`models.py:209`) and only the CRUD surface is missing.
-- `research.sources-tab-is-chat-scope` — **[PARTIAL]** (implemented, unpinned; #4798)
+- `research.sources-tab-is-chat-scope` — **[PARTIAL]** (#4798)
   **updated for creative-director ruling 2026-09-18, point 3:** chat scope lives in BOTH the
   Inspector's Sources tab AND the chat dock's own Sources view — this supersedes an earlier
   review recommendation to collapse to "Inspector only." Today's code has `ChatInspector`
@@ -302,6 +305,7 @@ Inspector content, not as a rival top-level surface.
   mount call sites (tab content + attach sheet) a duplicate BUG to collapse to one — that
   needs re-reading against this newer "both places" ruling before its fix lands, since
   collapsing to Inspector-only would now be the wrong direction.
+  Tests: fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testScopeViewMountsInspectorAndCitedLedger (the Inspector mount only).
 - `research.project-is-sidebar-node` — **[GAP]** a line of research is a node of the sidebar tree
   (`modes-to-panes.md`'s `m2p.research-is-sidebar-node`), not the bespoke
   `ResearchProjectListView` sidebar-mode list that exists today. Tracked by → #4705 (the
@@ -321,7 +325,7 @@ Inspector content, not as a rival top-level surface.
 - `research.chat-scope-single-mount` — **[BROKEN]** `ChatInspector` mounts from two call
   sites (`ChatView.swift:196` tab content and `ChatView.swift:340` attach sheet); owned by
   `modes-to-panes.md`'s `m2p.chat-scope-inspector-only`. Tracked by → #4705.
-- `research.agent-audited-tools` — **[PARTIAL]** (implemented, unpinned; #4798) the
+- `research.agent-audited-tools` — **[PARTIAL]** (#4798) the
   chat-tools loop is default-on, read-parity + allowlisted-write, every call routed through
   `ActionRegistry.invoke` (`chat.py:561-588`, `chat_tools.py:70-93`, `registry.py:156-210`).
   The Fabel review that traced this subsystem end-to-end and filed most of this spec's other
@@ -349,7 +353,8 @@ Inspector content, not as a rival top-level surface.
   fix, and the maintainer's own call to make**: neither `entity.delete` nor `claim.delete` is on
   `CHAT_WRITE_ALLOWLIST` (`chat_tools.py:70-77`, re-verified at HEAD) — the in-app chat agent
   still cannot delete anything; only the MCP path (a different caller, already privileged) can.
-- `research.chat-context-aware` — **[PARTIAL]** (implemented, unpinned; #4798) the toolbar's
+  Tests: fichero-server/tests/unit/actions/test_chat_tools_loop.py::test_default_runs_agent_loop_and_dispatches_read_tool, ::test_allowlisted_write_is_dispatched_and_audited, ::test_off_allowlist_mutation_still_refused_when_reads_enabled.
+- `research.chat-context-aware` — **[OK]** (#4798) the toolbar's
   implicit-scope indicator (`ChatViewToolbar.swift:70-83`) shows what the chat is grounded on
   by default; the composer's pin menu (`ChatView.swift:296-330`) layers explicit pinned
   documents on top. #1828 ("enable chat + query the unified index" — RAG + KG graph + full-text
@@ -357,15 +362,17 @@ Inspector content, not as a rival top-level surface.
   this and looks substantially done — `ChatView` is already a RAG chat view per "What exists
   today" above — commented on the issue with this evidence and listed as verify-close rather
   than closed here.
+  Tests: fichero/Tests/Unit/general/Views/Chat/ChatAttachContextTests.swift::testImplicitScopeIsOpenDocumentWhenFocused, ::testImplicitScopeFallsBackToCurrentViewWhenNoOpenDocument.
 - `research.per-model-tool-grants` — **[GAP]** no settings pane exists for an owner to grant
   or deny individual tools per model identity; role is the only boundary. Tracked by #2887
   (pluggable agent harness, scoped tools) — no issue found specifically for a per-model
   grant/deny UI — (#4721).
   **Not built:** made concrete for research by the grant of `research.mcp.grant-per-folder` (`ui/research-agent.md`, owner 2026-11-28).
-- `research.browser-pane-trust-boundary` — **[PARTIAL]** (implemented, unpinned; #4798)
+- `research.browser-pane-trust-boundary` — **[OK]** (#4798)
   `ResearchBrowserPane`'s only library crossing is the audited `browser-save` action; no
   library/KG read tool is exposed to the embedded WebView (`ResearchBrowserPane.swift:6-13`).
   **Not built:** the boundary for an agent that drives the browser, which the owner's ruling of 2026-11-28 allows through five tools (`research.browser.agent-tools-over-mcp`, `research.risk.fetched-text-is-data`, `ui/research-agent.md`).
+  Tests: fichero/Tests/Unit/general/Views/Chat/ChatViewBoundaryTests.swift::testResearchBrowserPaneOnlyCrossingIsBrowserSave.
 - `research.embedded-browser-home-surface` — **[GAP]** (#4798) **ANSWERED (creative-director ruling,
   2026-09-18, third round, recorded in `modes-to-panes.md`'s Rulings): the embedded
   browser lives INSIDE the Source/Preview pane, no browser pane kind, no tab strip of its
@@ -470,7 +477,7 @@ itself is the issue filer's own design and should stay legible as one program if
 
 - `research.lives-in-the-main-window` — **[PARTIAL]** (#4705; → #6952) Research has no window and no mode of its own. The chat sits below the sidebar tree (or in any pane, `m2p.chat-single-mount`), and a research folder is a row of that tree. Selecting a research folder changes what the panes show and never what the Items pane is: Items lists the folder's children as it does for any folder, Source and Reader follow the selected child, the chat below the sidebar lists that folder's conversations and is grounded on the folder, the Inspector shows the chat's Scope while the chat has the focus, and a Plan pane that is open shows that folder's plan (`research.plan.is-a-pane-and-a-window`). Acceptance: with a research folder selected, the window's pane list is unchanged and the Items pane shows the folder's children; no selection or menu command replaces the content column with a Research screen; the View menu has no Research mode. *Built:* the chat below the sidebar with its divider (`Views/Shell/ContentView/Layout/ContentView+SidebarLayout.swift:53-78`); a folder marked as a workspace is selected as an ordinary folder (`m2p.research-workspaces-are-library-folders`). *Built:* the `.research` sidebar mode, its project list, its three-pane view and its View menu entry are deleted. *Not built:* the chat does not scope itself to a selected research folder. *Tests:* `fichero/Tests/Unit/general/Views/Shell/LibraryPaneNeverMountsModeSurfaceTests.swift` (the allowlist emptied of `ResearchWorkspaceView(`), `fichero/Tests/Unit/general/Views/Shell/ViewModeNormalizationTests.swift`, `ResearchFolderSelectionTests.swift` (to write: the pane list before and after the selection; the chat's folder). **Was** the 2026-11-21 ruling; the owner's ruling of 2026-11-28 replaces its first sentence: agentic research has a window of its own (`research.window.is-its-own-window`, `ui/research-agent.md`), research folders stay rows of this tree, and the chat stays below the sidebar as one of two views of one thread (`research.chat.one-thread-two-views`). The deletion of the mode, its list and its menu entry stands.
 - `research.runs-are-activity-jobs` — **[GAP]** (#2073; → #6953) anything the agent does that outlasts one chat reply (writing a plan, a search pass, an import pass, a read-and-tag pass) is a job in the one job model of `ui/activity-pane.md`: it has a row in Activity with its name, its research folder, its state, the model and the place it ran on and its cost; Pause, Continue and Stop are Activity's; it survives the pane, the window and the app closing as any job does; a spend cap that stops it says so in the row. Research draws no run list, no progress table and no log of its own: the lead or plan row that owns a run shows Activity's one state glyph and **Show in Activity**, and nothing more. Acceptance: starting a plan returns at once with a job id; the job is in `GET /api/activity` with its research folder; stopping it in Activity stops it; no view under `Views/Chat/` or `Views/Research/` declares a table of runs. *Today:* writing a plan is one blocking request behind a spinner in a sheet (`Models/ResearchStore.swift:83-102` `isGeneratingPlan`; `Views/Chat/Research/ResearchTasksPane+Views.swift:53-84`), and the chat's tool loop runs inside the chat request (`research.agent-audited-tools`); neither has an Activity row. *Tests:* `test_research_runs_are_activity_jobs.py` (to write: the job row, its folder, stop), `ResearchDrawsNoRunListTests.swift` (to write: a source check).
-- `research.models-come-from-the-models-system` — **[BROKEN]** (#6588; → #6954) neither chat nor Research has a model picker. The model that answers is the one the Models and Compute window gives the kind of work "Chat and research" (its **Use for…** verb; the default per kind of work, `models-and-compute-window.md` section E); the chat's bottom bar names it in quiet text, and clicking the name opens Models and Compute with that model selected. A model that cannot answer (not downloaded, no key, no credit) is said in the same words and with the same fix as there. Acceptance: no view under `Views/Chat/` constructs a model picker or loads the provider list; two chats in two windows name the same model; changing it in Models and Compute changes the name in both without a relaunch. *Today:* each `ChatView` keeps its own provider and model in view state and loads the providers itself (`Views/Chat/ChatView.swift:76-78`, `loadProviders`), and draws `ChatModelPicker` in its bottom bar (`Views/Chat/ChatView+PaneChrome.swift:110-117`, `ChatViewToolbar.swift (deleted):155-271`). Until `models.window.is-activitys-shape` is built the name opens Settings › AI. *Tests:* `ChatHasNoModelPickerTests.swift` (to write: a source check; the name follows the one default).
+- `research.models-come-from-the-models-system` — **[PARTIAL]** (#6588, #6954; built: `ChatModelPicker`, the chat view's provider loading and `ChatService.listProviders` are deleted, the chat sends no provider or model so the engine uses the text default, and the bottom bar names that default's model and opens Settings › AI; not built: saying that a model cannot answer, and opening Models and Compute with the model selected) neither chat nor Research has a model picker. The model that answers is the one the Models and Compute window gives the kind of work "Chat and research" (its **Use for…** verb; the default per kind of work, `models-and-compute-window.md` section E); the chat's bottom bar names it in quiet text, and clicking the name opens Models and Compute with that model selected. A model that cannot answer (not downloaded, no key, no credit) is said in the same words and with the same fix as there. Acceptance: no view under `Views/Chat/` constructs a model picker or loads the provider list; two chats in two windows name the same model; changing it in Models and Compute changes the name in both without a relaunch. *Today:* each `ChatView` keeps its own provider and model in view state and loads the providers itself (`Views/Chat/ChatView.swift:76-78`, `loadProviders`), and draws `ChatModelPicker` in its bottom bar (`Views/Chat/ChatView+PaneChrome.swift:110-117`, `ChatViewToolbar.swift (deleted):155-271`). Until `models.window.is-activitys-shape` is built the name opens Settings › AI. *Tests:* `ChatHasNoModelPickerTests.swift` (to write: a source check; the name follows the one default).
 
 ### G. The Plan: a pane, and a window if wanted (owner 2026-11-21)
 
@@ -514,7 +521,7 @@ The Plan is the project-management side of one research folder: its **brief** (t
 
 ### K. iPhone and iPad (owner 2026-11-21; `ui/iphone-ipad.md`)
 
-- `research.ios.drill-then-swipe` — **[GAP]** (#6493; → #6965) on the iPhone a research folder is a folder: Sidebar → the folder's Items, whose first row is **Plan**. Plan pushes the Leads list; a swipe left or right moves between Leads, Searches, Sources, Staged and Changes; a row pushes its detail, and a row that stands for a document pushes that document's Source, from which the usual swipe reaches Reader, Segments and Info. The chat opens from the Chat button as one screen; a swipe moves between Conversation and Scope. Accept, Reject and Undo work on the phone (the person's yes can come from anywhere); a run is started on the Mac and watched in Activity; the model is named, and chosen on the Mac. On the iPad the Mac's panes sit side by side and the Plan is a pane among them; a Plan window is not promised there. This replaces "Research is a list that pushes its detail" in `ios.nav.other-kinds` for Research. *Today:* the Research mode's compact stack (project list → the three panes stacked, `ContentView+Navigation.swift:240-259`, `ResearchWorkspaceView.swift (deleted):14-28`). *Tests:* `CompactPlanStepsTests.swift` (to write: the steps and the swipe order as a pure table, beside `CompactShellPolicyTests`).
+- `research.ios.drill-then-swipe` — **[PARTIAL]** (#6493; → #6965; built: `CompactPlanSteps`, the steps and the swipe order as a pure table; `CompactShellPolicy` routes a compact research folder to `.researchPlan(openPlan())`; not built: the push from the folder's first row and the swipe between views, which wait for the Plan pane of Step 2.1) on the iPhone a research folder is a folder: Sidebar → the folder's Items, whose first row is **Plan**. Plan pushes the Leads list; a swipe left or right moves between Leads, Searches, Sources, Staged and Changes; a row pushes its detail, and a row that stands for a document pushes that document's Source, from which the usual swipe reaches Reader, Segments and Info. The chat opens from the Chat button as one screen; a swipe moves between Conversation and Scope. Accept, Reject and Undo work on the phone (the person's yes can come from anywhere); a run is started on the Mac and watched in Activity; the model is named, and chosen on the Mac. On the iPad the Mac's panes sit side by side and the Plan is a pane among them; a Plan window is not promised there. This replaces "Research is a list that pushes its detail" in `ios.nav.other-kinds` for Research. *Today:* the Research mode's compact stack (project list → the three panes stacked, `ContentView+Navigation.swift:240-259`, `ResearchWorkspaceView.swift (deleted):14-28`). *Tests:* `CompactPlanStepsTests.swift` (the steps and the swipe order as a pure table, beside `CompactShellPolicyTests`).
 
 ## Test matrix
 

@@ -552,8 +552,9 @@ Nothing in the project changes.
 - `transfer.action.batched-and-gentle` — **[GAP]** (#5657) a large transfer writes in batches of
   top-level items, hashes and copies at background priority and yields to the person's work
   (the auto-throttle rule), with progress per batch.
-- `transfer.action.selection-is-one-transfer` — **[GAP]** (#5657) a multi-item selection is one
+- `transfer.action.selection-is-one-transfer` — **[PARTIAL]** (#5657) a multi-item selection is one
   transfer, one record, one undo, one result.
+  Built in `fichero-server/src/fichero_server/transfer/plan.py` (`items` is the selection; one call writes one `TransferRecord`); no test pins it (every transfer test sends one item).
 - `transfer.action.pending-visible-in-source` — **[PARTIAL]** (#5657) a move writes a mirror journal row in
   the source (same id, `sending` → `verified` → `done`) before it writes the target; opening the
   source while the move is `verified`-not-`done` shows the pending step in the source's Activity in
@@ -648,18 +649,20 @@ Nothing in the project changes.
 - `transfer.cut.canvas-links` — **[OK]** (#5657) a canvas link item (`CanvasItem.source_item_id` /
   `target_item_id`) travels with both ends mapped when both ends move; when one end stays, the
   link is cut in the source (a move) or not carried (a copy) and listed. Built (build orders 3-4): both ends moved, mapped; one end staying, not carried (copy) and cut in the source (move), listed; `test_transfer_a_page_whole.py`, `test_transfer_a_move.py`
-- `transfer.cut.spatial-nodes` — **[GAP]** (#5657) a spatial node whose `source_id` names a moved item
+- `transfer.cut.spatial-nodes` — **[PARTIAL]** (#5657) a spatial node whose `source_id` names a moved item
   travels mapped when its room (a moved folder) travels, else is cut and listed; a
   `SpatialConnection` is mapped when both its nodes travel and cut and listed when one stays.
+  Built: a node and a connection travel with their room and an end left behind is listed (`fichero-server/src/fichero_server/transfer/membership.py`, `JOINS`). Not built: a move does not cut, in the source, a node in a room that stays (`fichero-server/src/fichero_server/transfer/move.py` cuts canvas places, canvas links, workspace slots, aliases and synced-folder ties only); no test pins either half.
 - `transfer.cut.sync-folder-tie` — **[OK]** (#5657) a moved document's tie to a synced folder
   (`sync_files`) is severed in the source, its file left on disk untouched, and listed; the target
   does not inherit the tie. Built (build order 4): `sync_folder.sever`/`retie`; `test_transfer_a_move.py`
 
 ### Aliases
 
-- `transfer.alias.within-a-project` — **[PARTIAL]** (#5657) Make Alias and ⌘⌥-drag make an alias within
+- `transfer.alias.within-a-project` — **[OK]** (#5657) Make Alias and ⌘⌥-drag make an alias within
   a project. Built: `models/node_aliases.py`, the bookmarks route, `sidebarDropOperation`'s ⌘⌥ case and
   the Make Alias menu items. *Not built: the check that the drop's target is in the same project.*
+  Built since (build order 5): the drop compares the two projects before anything else (`fichero/fichero/Models/ProjectTransferStore.swift`), so ⌘⌥ makes an alias only inside one project. Tests: `fichero/Tests/Unit/general/Views/Sidebar/SidebarDropFeedbackTests.swift::modifierDragGrammarIsDocumentOnly`, `fichero/Tests/Unit/general/Models/ProjectTransferStoreTests.swift::anAliasIsRefused`, `::ownItemsAreNotATransfer`.
 - `transfer.alias.not-between-projects` — **[PARTIAL]** (#5657) a ⌘⌥-drop onto another project or another
   machine is refused in words, "Aliases stay within a project.", with a Copy button; the engine refuses
   an alias in a transfer's items the same way. Built (build orders 2-3): the engine refuses an alias in a transfer's items, "Aliases stay within a project."; `test_transfer_refusals.py`. Built (build order 5): the app refuses a ⌘⌥-drop onto another project in those words, before asking the engine, with Copy Instead; `ProjectTransferStoreTests`::anAliasIsRefused. *Not built: the same between machines.*
@@ -689,8 +692,9 @@ Nothing in the project changes.
   not in the target becomes the whole project, listed.
 - `transfer.recipe.use-setup-in` — **[GAP]** (#5657) Use This Project's Setup In… copies the recipe and
   setup into another project as a fork or a follow; folder overrides are not carried; never a move.
-- `transfer.canvas.with-its-folder` — **[GAP]** (#5657) a folder's canvas and its standalone items travel
+- `transfer.canvas.with-its-folder` — **[OK]** (#5657) a folder's canvas and its standalone items travel
   with the folder.
+  Built: `CanvasLayout` and `CanvasItem` rows keyed by a carried folder travel, ids mapped (`fichero-server/src/fichero_server/transfer/membership.py`, `JOINS`). Tests: `fichero-server/tests/unit/transfer/test_transfer_a_page_whole.py::test_a_copied_folder_arrives_whole` (a position and a link item on the folder's canvas arrive, both ends mapped).
 
 ### Between machines
 
@@ -785,9 +789,10 @@ Nothing in the project changes.
 
 ### Rights
 
-- `transfer.rights-travel` — **[GAP]** (#5657) an item's rights record and `not_for_release` travel with
+- `transfer.rights-travel` — **[PARTIAL]** (#5657) an item's rights record and `not_for_release` travel with
   it and cannot be loosened by a transfer; a copy into a shared project goes through the acting person's
   permission there (#4311).
+  Built: an item's `RightsRecord` rows travel with it (`fichero-server/src/fichero_server/transfer/membership.py`, `JOINS`; `RightsRecord.target_id` is `MAPPED` in `fichero-server/src/fichero_server/transfer/id_map_classification.py`), and a move checks the person may write the source (`fichero-server/src/fichero_server/api/routes/document/transfer.py`). Not built: `not_for_release`, a check that a transfer loosens nothing; no test pins the rows travelling.
 
 ### The app
 
@@ -833,6 +838,178 @@ Nothing in the project changes.
   transfer`), printing the result report; no hand-written client. Built (build orders 2-3): the route, its dry run and its result are generated into the MCP and the CLI (`fichero-mcp`/`fichero-cli` generated surfaces). *Not pinned by an MCP/CLI test.*
 - `transfer.mcp-cli.result-readable` — **[GAP]** (#5657) an agent can read a transfer's state and result
   by id and review its entity proposals with the existing knowledge-graph tools.
+
+## Build order
+
+Engine first, each slice pinned by its tests before the next. The stages keep the order this spec was
+built in; orders 2 to 5 and the engine half of 8 are built, so their steps hold what is left of each.
+
+### Stage 1 — The Trash in the app
+
+The engine routes exist; the app's Trash row, view and Put Back (`safety/undo-trash-rollback.md`) come early, because
+a move's safety is that its source lands somewhere a person can see. The engine's
+`safety.trash.dependants-go-with-their-source` (claims on trashed pages hidden) lands with it.
+
+#### Step 1.1 — After a move the source keeps an entity a live page still mentions and hides one whose every mention is in the Trash (#5657)
+- Behaviours: `transfer.entities.source-keeps-while-mentioned`
+- Tests: fichero-server/tests/unit/transfer/ (to write: test_transfer_knowledge)
+- Size: M
+
+### Stage 2 — The plan and the id map
+
+Walk a subtree, gather every row by kind, allocate ids, list cuts; no writes. Built; what is left is
+the rows the join table carries that no test pins, and the two kinds it does not carry yet.
+
+#### Step 2.1 — Matches, forwardings, carries, versions, line maps, legacy ids, attribute sources, notes and reading orders are pinned as carried (#5657)
+- Behaviours: `transfer.page.passes-and-lines`, `transfer.page.artifacts`, `transfer.page.attributes-and-sources`, `transfer.page.notes-and-marks`, `transfer.page.reading-orders`
+- Tests: fichero-server/tests/unit/transfer/test_transfer_a_page_whole.py (extended)
+- Size: M
+
+#### Step 2.2 — Audit pointers keep their original, letterform descriptions are pinned, and a selection of several items is one transfer (#5657)
+- Behaviours: `transfer.page.audit-pointers`, `transfer.page.hands-and-letterforms`, `transfer.action.selection-is-one-transfer`
+- Tests: fichero-server/tests/unit/transfer/test_transfer_a_page_whole.py (extended)
+- Depends on: 2.1
+- Size: S
+
+#### Step 2.3 — Declared signs and correction episodes travel with their segments (#5657)
+- Behaviours: `transfer.page.declared-signs`, `transfer.page.episodes`
+- Tests: fichero-server/tests/unit/transfer/test_transfer_a_page_whole.py (extended)
+- Depends on: 2.1
+- Size: M
+
+### Stage 3 — Copy within one engine
+
+Write the target, files, vocabulary, verify, the record, the journal and roll-back; undo of a copy.
+Knowledge: claims travel, entities matched and proposed. Built; these steps close what it left.
+
+#### Step 3.1 — An entity matched by name, one with no match, and a merge's history are pinned (#5657)
+- Behaviours: `transfer.entities.match-authority-then-name`, `transfer.entities.no-match-is-new`, `transfer.entities.person-marks-kept`
+- Tests: fichero-server/tests/unit/transfer/ (to write: test_transfer_knowledge)
+- Depends on: 1.1
+- Size: S
+
+#### Step 3.2 — Undoing a copy removes the vocabulary it made when nothing else uses it (#5657)
+- Behaviours: `transfer.action.undo-copy`
+- Tests: fichero-server/tests/unit/transfer/test_transfer_a_page_whole.py (extended)
+- Size: S
+
+#### Step 3.3 — A person who may not write the target or the source is refused in words, and rights travel and are never loosened (#5657)
+- Behaviours: `transfer.action.refusals-in-words`, `transfer.rights-travel`
+- Tests: fichero-server/tests/unit/transfer/test_transfer_refusals.py (extended)
+- Size: M
+
+#### Step 3.4 — A large transfer runs as one background job in batches, its state is read by id, and the target re-embeds the pages (#5657)
+- Behaviours: `transfer.action.one-route`, `transfer.action.batched-and-gentle`, `transfer.page.re-embedded`
+- Tests: fichero-server/tests/unit/transfer/test_transfer_a_page_whole.py (extended), fichero-server/tests/unit/transfer/test_transfer_is_never_half_done.py (extended)
+- Size: M
+
+#### Step 3.5 — The MCP and the CLI run a transfer and read its state and result by id (#5657)
+- Behaviours: `transfer.mcp-cli.generated`, `transfer.mcp-cli.result-readable`
+- Tests: fichero-mcp/tests/test_mcp_generated.py (extended)
+- Depends on: 3.4
+- Size: S
+
+### Stage 4 — Move within one engine
+
+The source's soft delete with "moved to", compensation, cuts in the source, undo of a move from either
+project. Built; these steps close what it left.
+
+#### Step 4.1 — Partial groups, research-workspace inclusions, recipe overrides and spatial nodes are cut in the source and listed (#5657)
+- Behaviours: `transfer.cut.listed-never-silent`, `transfer.cut.partial-group`, `transfer.cut.spatial-nodes`
+- Tests: fichero-server/tests/unit/transfer/ (to write: test_transfer_cuts)
+- Size: M
+
+#### Step 4.2 — Undo of a move survives an engine restart, says when the target's copy changed, and the record says "made permanent" once the Trash is emptied (#5657)
+- Behaviours: `transfer.action.undo-move`, `transfer.action.undo-durable`
+- Tests: fichero-server/tests/unit/transfer/test_transfer_a_move.py (extended)
+- Size: M
+
+### Stage 5 — The app's drag between projects
+
+Sidebar, Items, canvas: the project check, the badges, the ⌘⌥ refusal, the Activity row, the result
+sheet, ⌘Z. The drop, the check, the refusal and the sheet are built.
+
+#### Step 5.1 — The cursor badge is right across projects, and the canvas's own drops transfer (#5657)
+- Behaviours: `transfer.app.drag-sidebar`, `transfer.app.drag-items-and-canvas`
+- Tests: fichero/Tests/Unit/general/Views/Sidebar/ProjectTransferDropGrammarTests.swift (extended), fichero/Tests/Unit/general/Views/Library/CanvasDropResolverTests.swift (extended)
+- Size: M
+
+#### Step 5.2 — A transfer is one row in Activity with its phase and Stop, and a pending move shows there with Finish Now and Roll Back (#5657)
+- Behaviours: `transfer.app.progress-in-activity`, `transfer.action.pending-visible-in-source`
+- Tests: fichero/Tests/Unit/general/Models/ProjectTransferStoreTests.swift (extended), fichero-server/tests/unit/transfer/test_transfer_is_never_half_done.py (extended)
+- Depends on: 3.4
+- Size: M
+
+#### Step 5.3 — The result sheet offers Review on a proposal and lists the types made, and ⌘Z works from either project's window (#5657)
+- Behaviours: `transfer.app.result-sheet`, `transfer.app.undo-both-windows`
+- Tests: fichero/Tests/Unit/general/Models/ProjectTransferStoreTests.swift (extended)
+- Size: M
+
+### Stage 6 — Other items
+
+Models, workflows, document types, saved searches, Use This Project's Setup In….
+
+#### Step 6.1 — A trained model moves or copies with its card and weights, a model in use is refused, and the Models node takes the drag (#5657)
+- Behaviours: `transfer.model.project-model`, `transfer.model.in-use-refused`, `transfer.model.global-shared`
+- Tests: fichero-server/tests/unit/transfer/ (to write: test_transfer_other_items)
+- Depends on: 3.4
+- Size: M
+
+#### Step 6.2 — A workflow travels with its sub-workflows, a document type is always copied, a saved search's scope is cut and listed (#5657)
+- Behaviours: `transfer.workflow.with-its-parts`, `transfer.doctype.always-copy`, `transfer.search.scope-cut`
+- Tests: fichero-server/tests/unit/transfer/ (to write: test_transfer_other_items)
+- Size: M
+
+#### Step 6.3 — Use This Project's Setup In… copies the recipe and setup as a fork or a follow (#5657)
+- Behaviours: `transfer.recipe.use-setup-in`
+- Tests: fichero-server/tests/unit/transfer/ (to write: test_transfer_other_items)
+- Size: M
+
+### Stage 7 — Drag out to the Finder
+
+File promises streamed from the engine.
+
+#### Step 7.1 — Dragging items to the Finder writes their originals, folders as folders and notes as Markdown (#4311)
+- Behaviours: `transfer.app.drag-to-finder`
+- Tests: fichero/Tests/Unit/general/Views/Shell/ExternalDropPromiseTypeTests.swift (extended)
+- Size: M
+
+### Stage 8 — Between machines
+
+The HTTPS carrier's write half and the package/land split (with `compute/transfer-and-results.md`'s
+slices), then the sidebar's remote projects (#2573). The engine's send, landing and pairing are built.
+
+#### Step 8.1 — An object larger than memory is streamed, an abandoned copy is removed after a set time, a large send is a background job, and a cluster is refused by name (#5657)
+- Behaviours: `transfer.machine.carriers-reused`, `transfer.machine.drop-resumes-or-rolls-back`, `transfer.machine.one-code-path`, `transfer.machine.not-to-clusters`
+- Tests: fichero-server/tests/unit/transfer/test_transfer_between_machines.py (extended)
+- Depends on: 3.4
+- Size: M
+
+#### Step 8.2 — A copy off this machine passes the one egress gate, and what arrives is bounded per person and stamped by the far engine (#5657)
+- Behaviours: `transfer.machine.egress-gated`, `transfer.machine.incoming-bounded`, `transfer.machine.incoming-confined`
+- Tests: fichero-server/tests/unit/transfer/test_incoming_copy_security.py (extended)
+- Size: M
+
+#### Step 8.3 — Any device the owner owns may send to a paired machine; other roles may not (#5661)
+- Behaviours: `transfer.machine.owners-devices-send`
+- Tests: fichero-server/tests/unit/transfer/test_incoming_copy_security.py (extended)
+- Size: S
+
+#### Step 8.4 — The app pairs a machine from a sheet and forgets one with a button (#5661)
+- Behaviours: `transfer.machine.paired-only`, `transfer.machine.forget-machine`
+- Tests: fichero/Tests/Unit/general/Models/ (to write: PairedMachinesStoreTests), fichero-server/tests/unit/transfer/test_forget_machine.py (extended)
+- Size: M
+
+#### Step 8.5 — A linked original copied to another machine shows as linked elsewhere and can be relinked; a moved project asks for its originals once (#5535)
+- Behaviours: `transfer.machine.linked-files-said`, `transfer.machine.originals-relinked-from-one-grant`
+- Tests: fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift (extended), fichero-server/tests/unit/importers/test_locate_originals_5672.py (extended)
+- Size: M
+
+#### Step 8.6 — A project on another engine in the sidebar takes drops as copies, with no move badge and no alias (#2573)
+- Behaviours: `transfer.machine.copy-only`, `transfer.app.drag-to-another-mac`, `transfer.alias.not-between-projects`
+- Tests: fichero/Tests/Unit/general/Models/ProjectTransferStoreTests.swift (extended)
+- Depends on: 8.4
+- Size: M
 
 ## Test matrix
 
@@ -881,23 +1058,3 @@ Nothing in the project changes.
    restarts from the action history in both projects, while the source items are in its Trash
    (`transfer.action.undo-durable`); emptying the source's Trash makes the move permanent and says
    so first.
-
-## Build order
-
-Engine first, each slice pinned by its tests before the next:
-
-1. **The Trash in the app** (`safety/undo-trash-rollback.md`): the engine routes exist; the app's Trash row, view and
-   Put Back come early, because a move's safety is that its source lands somewhere a person can see.
-   The engine's `safety.trash.dependants-go-with-their-source` (claims on trashed pages hidden) lands with it.
-2. **The plan and the id map** (`transfer.action.dry-run`): walk a subtree, gather every row by kind,
-   allocate ids, list cuts; no writes. Pins the inventory against every model keyed by document id.
-3. **Copy within one engine** (`mode: copy`): write the target, files, vocabulary, verify, the record,
-   the journal and roll-back; undo of a copy. Knowledge: claims travel, entities matched and proposed.
-4. **Move within one engine**: the source's soft delete with "moved to", compensation, cuts in the
-   source, undo of a move from either project.
-5. **The app's drag between projects** (sidebar, Items, canvas): the project check, the badges, the
-   ⌘⌥ refusal, the Activity row, the result sheet, ⌘Z.
-6. **Other items**: models, workflows, document types, saved searches, Use This Project's Setup In….
-7. **Drag out to the Finder** (file promises).
-8. **Between machines**: the HTTPS carrier's write half and the package/land split (with
-   `compute/transfer-and-results.md`'s slices), then the sidebar's remote projects (#2573).

@@ -211,6 +211,7 @@ class AppState {
         LaunchProfile.milestone("AppState.init entry")
         // Initialize services with app-wide clients
         self.providerService = ProviderAPIService(ficheroClient: ficheroClient)
+        WorkflowRunProviderCache.shared.providerService = providerService
         self.hpcSignInService = HpcSignInService(ficheroClient: ficheroClient)
         self.remoteRunService = RemoteRunService(ficheroClient: ficheroClient)
         self.mcpService = MCPService(apiClient: apiClient)

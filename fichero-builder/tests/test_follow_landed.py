@@ -210,3 +210,70 @@ def test_a_follow_within_follow_min_s_of_the_last_waits_for_its_time_and_follow_
     assert queue.follow_landed(live, out=lambda s: None) == "", "the follow just now holds the next landing"
     (journal.STATE / "follow.now").touch()
     assert queue.follow_landed(live, out=lambda s: None).startswith("followed") and not (journal.STATE / "follow.now").exists(), "forced, once"
+
+
+def test_follow_before_refuse_one_followed_row_with_why_rules_newer_and_the_checkout_at_the_tip(repos, monkeypatch):
+    """local.safe.follow-before-refuse (#7762): a pinned [check] key only the landed code knows: one `followed` row with
+    why = "rules-newer", whatever [loop].follow_min_s says, and a second refusal follows nothing more."""
+    eng, live, rules = repos
+    (live / "harness.toml").write_text(rules + "[loop]\nfollow_landed = true\nfollow_min_s = 99999\n")
+    (journal.STATE / "follow.at").touch()  # a follow just happened: follow_min_s would hold an ordinary one
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+    monkeypatch.setattr(queue, "FOLLOWED_AT", [0.0])
+    e = ValueError("harness.toml [check]: unknown keys ['future_key']: a NEWER builder knows them (...)")
+    assert queue.rules_newer_follow(e, live)
+    assert queue.rules_newer_follow(e, live)
+    (row,) = [r for r in journal.read() if r["event"] == "loop"]
+    assert row["state"] == "followed" and row["why"] == "rules-newer" and not _alerts()
+    assert g(live, "rev-parse", "HEAD") == g(eng, "rev-parse", "integration")
+
+
+def test_a_rollback_pin_moves_the_checkout_holds_it_against_newer_tips_and_release_follows_the_tip(repos, monkeypatch):
+    """local.safe.known-good-sha: `builder rollback --to <sha>` writes follow.pin; the follow moves the checkout to it with one
+    `loop-rolled-back` alert, follows no newer tip while it stands, and `--release` follows the tip again."""
+    from fichero_builder import safety
+    eng, live, rules = repos
+    (live / "harness.toml").write_text(rules + "[loop]\nfollow_landed = true\n")
+    old = g(live, "rev-parse", "HEAD")
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed")
+    assert g(live, "rev-parse", "HEAD") == g(eng, "rev-parse", "integration")
+    rc, msg = safety.rollback(live, to=old)
+    assert rc == 0 and safety.pin()["sha"] == old
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed")
+    assert g(live, "rev-parse", "HEAD") == old
+    (a,) = [x for x in _alerts() if x["step"] == "loop-rolled-back"]
+    assert old[:9] in a["what"]
+    (eng / "fichero-builder" / "fichero_builder" / "x.py").write_text("newer = 3\n")
+    g(eng, "commit", "-qam", "c: newer still")
+    assert queue.follow_landed(live, out=lambda s: None) == "" and g(live, "rev-parse", "HEAD") == old, "held at the pin"
+    assert len([x for x in _alerts() if x["step"] == "loop-rolled-back"]) == 1
+    assert safety.rollback(live, release=True)[0] == 0 and not safety.pinned()
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed")
+    assert g(live, "rev-parse", "HEAD") == g(eng, "rev-parse", "integration")
+
+
+def test_while_rolled_back_an_unknown_check_key_is_one_rules_row_not_a_refusal(tmp_path, monkeypatch):
+    from fichero_builder import safety
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(check_tool, "_IGNORED_ROLLED_BACK", set())
+    (tmp_path / "harness.toml").write_text('[check]\nparallel = 3\nfuture_key = 1\n')
+    with pytest.raises(ValueError, match="unknown keys"):
+        check_tool.load(tmp_path)
+    (tmp_path / "s").mkdir()
+    safety._write(safety.PIN_FILE, {"sha": "abc"})
+    assert check_tool.load(tmp_path).parallel == 3
+    check_tool.load(tmp_path)
+    (row,) = [r for r in journal.read() if r["event"] == "rules"]
+    assert row["state"] == "ignored-while-rolled-back" and row["key"] == "future_key"
+
+
+def test_with_follow_before_refuse_a_running_train_does_not_hold_the_follow(monkeypatch):
+    """Live 2026-12-14: trains back to back kept follow_due false from 18:25; follow.now was never read."""
+    monkeypatch.setattr(queue, "FOLLOWED_AT", [0.0])
+    monkeypatch.setattr(queue, "train_running", lambda: True)
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [False])
+    assert not queue.follow_due(), "unset: today, the train holds it"
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    assert queue.follow_due()
+    assert not queue.restart_due(("old",), ".", {}, followed=True) or queue.check_tool.runner_waiting(), "the re-exec still waits for the train"

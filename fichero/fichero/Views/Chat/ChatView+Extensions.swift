@@ -55,25 +55,6 @@ extension ChatView {
             }
         }
     }
-
-    func loadProviders() async {
-        do {
-            let fetchedProviders = try await chatService.listProviders()
-            await MainActor.run {
-                providers = fetchedProviders
-
-                // Select first available provider/model if none selected or current is unavailable
-                let currentAvailable = fetchedProviders.first(where: { $0.id == selectedProvider && $0.available })
-                if currentAvailable == nil, let firstAvailable = fetchedProviders.first(where: { $0.available }) {
-                    selectedProvider = firstAvailable.id
-                    selectedModel = firstAvailable.models.first ?? ""
-                }
-            }
-        } catch {
-            logger.error("Failed to load providers: \(error.localizedDescription)")
-            // Keep whatever providers we have - don't override with hardcoded fallback
-        }
-    }
 }
 
 // MARK: - Document Scope
@@ -280,9 +261,7 @@ extension ChatView {
                     conversationId: backendConversationId,
                     documentIds: groundingIds.isEmpty ? nil : Array(groundingIds),
                     includeSources: true,
-                    maxSources: 5,
-                    provider: selectedProvider,
-                    model: selectedModel
+                    maxSources: 5
                 )
 
                 logger.info("Got response with \(response.sources.count) sources")

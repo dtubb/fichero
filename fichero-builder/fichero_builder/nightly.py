@@ -620,10 +620,14 @@ def run_detached(root, state, sha: str, night: str, alert: Callable[[str], None]
 
 def status(rows: list[dict], nights: int = 3) -> list[str]:
     """`builder nightly-status`: the last `nights` nights' part rows, a red part with the path of its whole log."""
+    from fichero_builder import console
     keys = sorted({r["night"] for r in rows if r.get("event") == "nightly" and r.get("night")})[-nights:]
     out = []
     for n in keys:
         out.append(f"night {n}")
+        pl = console.per_landing([r for r in rows if str(r.get("ts", "")).startswith(n)])  # the night's calendar day; target 0.5 (#6893)
+        out.append(f"  alerts per landing {pl['alerts_per_landing']} ({pl['alerts']} alerts, {pl['landings']} landings; {pl['auto']} answered by a rule)"
+                   if pl["landings"] else "  alerts per landing: none landed")
         for r in (r for r in rows if r.get("event") == "nightly" and r.get("night") == n):
             red = str(r.get("state", "")).endswith("-red")
             out.append(f"  {r['ts']} {r['state']}" + (f"  log: {r['log']}" if red and r.get("log") else ""))

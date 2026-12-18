@@ -40,7 +40,7 @@ def test_each_trainable_step_is_offered_its_ways_and_where_they_run():
         ("huggingface-jobs", "training.start_vision_lora")]
     assert [(t["place"], t["starts"]) for t in regions["yolo"]["targets"]] == [
         ("this-mac", "training.start_regions_here")]
-    # No spaCy trainer in the engine: listed, never offered as if it ran.
+    # The spaCy trainer is a job with no action that starts it yet: listed, never offered as if it ran.
     assert names["spacy-ner"]["available"] is False and "not available yet" in names["spacy-ner"]["why"]
     assert names["spacy-ner"]["targets"] == []
     # And so it asks for no count of corrections that nothing here would read (#5659 hands-on pass).

@@ -11,7 +11,7 @@ final class ViewSettingsEnumsTests: XCTestCase {
     // MARK: - LibraryLayout
 
     func testLibraryLayoutCasesRawValuesAndIcons() {
-        XCTAssertEqual(LibraryLayout.allCases.count, 11)
+        XCTAssertEqual(LibraryLayout.allCases.count, 12)
         // The spreadsheet (Daniel 2026-08-14). Raw value avoids the word
         // "Grid" (icon-grid ambiguity).
         XCTAssertEqual(LibraryLayout.grid.rawValue, "DataGrid")
@@ -20,6 +20,7 @@ final class ViewSettingsEnumsTests: XCTestCase {
         XCTAssertEqual(LibraryLayout.calendar.rawValue, "CalendarGrid")
         // NOT "Map": that legacy rawValue normalizes to .canvas.
         XCTAssertEqual(LibraryLayout.geoMap.rawValue, "GeoMap")
+        XCTAssertEqual(LibraryLayout.words.rawValue, "Words")
         XCTAssertEqual(LibraryLayout.icons.rawValue, "Icons")
         XCTAssertEqual(LibraryLayout.list.rawValue, "List")
         XCTAssertEqual(LibraryLayout.table.rawValue, "Table")

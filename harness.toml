@@ -20,7 +20,10 @@ guard_timeout_s = 60
 actions = ["unit"]
 actions_timeout_s = 1500
 min_guards = 20
-parallel = 16  # OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed (was 10; owner 2026-12-01: was 6)
+parallel = 8  # owner 2026-12-15 "you have iMac and pro… as fast as you can": iMac 3 gate dirs + the Pro (its hours) = 8. Was 6 (#7762 2026-12-14): the ceiling. With slots_per_runner = 2 the four gate dirs give up to 8; 6 is what the iMac (10 cores, 24 GB) and the Pro at night carry. Was 16: OWNER 2026-12-03 (never reached: the count sat at 1 to 3)
+slots_per_runner = 2  # #7762: two ladders a gate dir: a ladder is mostly light rungs (ready, guards, review) and each gate dir's heavy lock still runs one heavy command at a time. Dec 12-14 rows replayed: mean 5.0 slots (was 1 for 92% of Dec 14)
+slots_min = 3  # #7762: the floor. A loaded iMac (load over runner_max_load) no longer takes the count to 1; 3 is what Dec 10-13 ran at
+runner_hours = {}  # owner 2026-12-15 09:50: "the pro is at work, I am not. you can use it now too" (it stays on the office network all day). Was { "pro-tester" = "17:00-08:30" } (owner 2026-12-15 morning). Was { "pro-tester" = "21:00-07:00" } (owner 2026-12-14: at night only)
 slots_from_runners = true  # #6589 gains-auto (owner 2026-12-01 "be more dynamic"): ladder slots counted from the reachable runners each tick, `parallel` the ceiling
 # Guards the nightly gate runs instead (reasons: pipeline/projects/fichero.toml [ladder.skip]).
 guard_skip = [
@@ -50,7 +53,7 @@ spec_dir = "docs/contributor_manual/specs"
 test_globs = ["test_*.py", "*_test.py"]
 # speed batch 1 (manager 2026-11-03): rule classes the ladder decides by itself, each an `auto` journal row the manager audits
 auto = ["red-on-base-tests-only", "red-on-base-swift-tests-to-train", "red-on-base-pure-move", "red-on-base-trim-only", "red-on-base-timeout-only", "weakened-tests-of-a-deleted-module", "approval-carry-same-file-diffs", "guard-data-added-routes",
-        "allowlist-entries-only-removed"]
+        "allowlist-entries-only-removed", "baseline-ints-only-lowered"]
 routes_file = "fichero-server/tests/contracts/openapi.json"  # the engine's routes at head (guard-data-added-routes)
 # manager 2026-11-04: a rebase whose ONLY conflict is the generated contract identity takes upstream's and re-bakes it with the
 # project's own tool (#4705), never by hand
@@ -90,6 +93,11 @@ swift_smoke = ["FicheroTests/MacTargetCanaryTests", "FicheroTests/ContentViewRes
 build_remotes = ["imac:~/fichero-gate"]  # owner 2026-12-06 18:50: Swift on the iMac only; the Pro took 8+ min just to compile (Defender, media analysis) against the iMac's 11-min full run. Earlier: manager 2026-12-06 17:50: Swift on the iMac and the Pro only; the M4 Air (16 GB) dropped off the network twice under a Swift build, so it keeps 2 Python slots. Earlier: manager 2026-12-04 21:10: iMac fichero-tester is a second Swift runner (M4 load 11, 16 trains cancelled); earlier: manager 2026-12-04 17:20: Swift only on the M4 Air fichero-tester; the iMac gates run as the owner's account (Removable Volumes deny, then the test host crashed in ContentView reading the owner's app state) until they move to the iMac fichero-tester
 local_fallback = false  # OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed
 build_remote = "imac:~/fichero-gate"  # manager 2026-12-01 13:05: the M4 Air console is another user and locked, so xcodebuild tests NOT RUN (train-20261201-121144 stuck 50 min); the iMac is the owner's unlocked session. Was m4: manager 2026-11-30: iMac offline on Tailscale, owner: use the M4 Air (was imac; the Pro swapped 14 GB on Swift builds)
+# local.worker.measure / local.worker.swift-test (#7335): a worker's named Swift suites and its pages-a-minute figures run on the iMac's tester session,
+# in their own `worker-*` dirs under this one, under the runner's heavy lock. Unset, `builder worker-swift-test` and `builder worker-measure` refuse.
+worker_test_remote = "imac:~/fichero-gate"
+# local.worker.measure: a folder of public pages ON THAT RUNNER (the FicheroDev volume, not the repo) that scripts/soak_run.py reads; 30 pages or more. Unset, `builder worker-measure` refuses.
+measure_folder = "/Volumes/FicheroDev/measure/pages"
 runner_min_free_ram_gb = 1.5  # owner 2026-12-01: the M1 Air (8 GB) never met 4 and sat idle; free counts only free pages, not reclaimable; default 4
 runner_max_load = 2.5  # owner 2026-12-01: run the M4 Air flat out; Apple silicon stays responsive at 2-3 per core; default 1.0
 remote_min_free_gb = 1  # owner 2026-12-01 19:45: use the M4 Air (internal disk ~2 GB free; a check run puts ~20 MB in /tmp); was 2.5; manager 2026-12-01: the M4 internal disk sits at 3.5-4 GB (its owner's data); the work is on its external disk; was 4; manager 2026-11-22: checks need about 1-2 GB of /tmp; the M4 internal disk sits near 5 GB with the work on its external disk
@@ -134,6 +142,9 @@ engine_repo = "/Users/Shared/fichero-engine"
 # every _scan_files test, the functional ones too, once a day on the loop's checkout (`builder daily-builds`), red = an alert
 daily_tests = [
   "fichero-server/tests/unit/scripts/test_check_spec_no_archive_names.py",
+  "fichero-server/tests/unit/api/test_body_dropping_sites_3931.py",
+  "fichero-server/tests/unit/api/test_change_stream_segment_ids.py",
+  "fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py",
   "fichero-server/tests/unit/test_activity_service_says_the_engines_words_6109.py",
   "fichero-server/tests/unit/db/test_shared_connection_lock.py",
   "fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py",
@@ -152,6 +163,7 @@ daily_tests = [
   "fichero-server/tests/unit/formats/test_real_files_lose_no_text.py",
   "fichero-server/tests/unit/importers/test_folder_of_images_and_layout.py",
   "fichero-server/tests/unit/importers/test_pages_in_icloud_5669.py",
+  "fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py",
   "fichero-server/tests/unit/jobs/test_a_job_that_dies_with_the_engine.py",
   "fichero-server/tests/unit/jobs/test_adopted_folder.py",
   "fichero-server/tests/unit/jobs/test_one_throttle_rule_5819.py",
@@ -160,6 +172,7 @@ daily_tests = [
   "fichero-server/tests/unit/llm/test_egress_gate_every_call_site.py",
   "fichero-server/tests/unit/llm/test_kraken_runtime.py",
   "fichero-server/tests/unit/llm/test_kraken_two_pages_at_once.py",
+  "fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py",
   "fichero-server/tests/unit/llm/test_master_output_language.py",
   "fichero-server/tests/unit/llm/test_models_live_in_the_store.py",
   "fichero-server/tests/unit/llm/test_one_egress_gate_5368.py",
@@ -174,6 +187,7 @@ daily_tests = [
   "fichero-server/tests/unit/scripts/test_app_loggers_share_one_subsystem_6124.py",
   "fichero-server/tests/unit/scripts/test_check_capability_reference_current.py",
   "fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py",
+  "fichero-server/tests/unit/scripts/test_check_swift_source_guardrails.py",
   "fichero-server/tests/unit/scripts/test_db_access_guardrail.py",
   "fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py",
   "fichero-server/tests/unit/scripts/test_ios_never_links_ingest_3282.py",
@@ -202,12 +216,19 @@ daily_tests = [
   "fichero-server/tests/unit/workflows/test_a_new_result_is_a_pass_at_once.py",
   "fichero-server/tests/unit/workflows/test_routed_workflow_round_trip_3949.py",
   "fichero-server/tests/unit/workflows/test_spacy_never_blocks_the_loop.py",
+  "fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py",
 ]
 
 # 2026-11-08: the tree-scanning guardrail tests (they import scripts/_scan_files) each run when a batch touches what they scan
 # (the roots each passed to scan_rglob, recorded on a real run); five sat red on integration for hours because no batch edits them.
 [check.whole_tests]
-"fichero-builder/fichero_builder/" = "fichero-builder/tests"
+# velocity-fix/builder-suite-guard: any diff to the builder or to harness.toml runs the whole builder suite (five builder tests sat red on
+# integration for days because a harness.toml edit or a non-code builder file ran none of them)
+"fichero-builder/" = "fichero-builder/tests"
+"harness.toml" = "fichero-builder/tests"
+"docs/contributor_manual/specs/" = [
+  "fichero-server/tests/unit/workflows/test_tool_catalogue_contract.py",
+]
 "docs/reference_manual/tool_references/" = [
   "fichero-server/tests/unit/scripts/test_check_capability_reference_current.py",
 ]
@@ -236,7 +257,9 @@ daily_tests = [
 "fichero-server/src/fichero_server/" = [
   "fichero-server/tests/contracts/test_docs_coverage.py",  # both contract tests run in about 3 s, so every engine source change runs them (#6589)
   "fichero-server/tests/contracts/test_extensibility_guarantee.py",
+  "fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py",
   "fichero-server/tests/unit/db/test_shared_connection_lock.py",
+  "fichero-server/tests/unit/api/test_change_stream_segment_ids.py",
   "fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py",
   "fichero-server/tests/unit/api/test_no_alias_modules_in_routes.py",
   "fichero-server/tests/unit/api/test_routes_hpc.py",
@@ -250,6 +273,7 @@ daily_tests = [
   "fichero-server/tests/unit/jobs/test_one_throttle_rule_5819.py",
   "fichero-server/tests/unit/llm/test_egress_gate_every_call_site.py",
   "fichero-server/tests/unit/llm/test_kraken_two_pages_at_once.py",
+  "fichero-server/tests/unit/llm/test_language_detection_not_reliable_5572.py",
   "fichero-server/tests/unit/llm/test_master_output_language.py",
   "fichero-server/tests/unit/llm/test_models_live_in_the_store.py",
   "fichero-server/tests/unit/llm/test_one_egress_gate_5368.py",
@@ -278,6 +302,7 @@ daily_tests = [
   "fichero-server/tests/unit/api/test_routes_kg_reset_removed.py",
   "fichero-server/tests/unit/api/test_structured_refusals_declared_5094.py",
   "fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py",
+  "fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py",
   "fichero-server/tests/unit/scripts/test_route_write_authz_guardrail.py",
   "fichero-server/tests/unit/transport/test_remote_run_in_activity_to_spec.py",
   "fichero-server/tests/unit/transport/test_revoke_ends_every_stream_5913.py",
@@ -296,8 +321,10 @@ daily_tests = [
 ]
 "fichero/fichero/" = [
   "fichero-server/tests/unit/test_activity_service_says_the_engines_words_6109.py",
+  "fichero-server/tests/unit/api/test_body_dropping_sites_3931.py",
   "fichero-server/tests/unit/scripts/test_app_loggers_share_one_subsystem_6124.py",
   "fichero-server/tests/unit/scripts/test_ios_never_links_ingest_3282.py",
+  "fichero-server/tests/unit/scripts/test_check_swift_source_guardrails.py",
   "fichero-server/tests/unit/scripts/test_sf_symbol_names.py",
   "fichero-server/tests/unit/seams/test_focused_value_seam.py",
   "fichero-server/tests/unit/seams/test_optional_callback_seam.py",
@@ -305,6 +332,7 @@ daily_tests = [
 ]
 "scripts/" = [
   "fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py",
+  "fichero-server/tests/unit/scripts/test_check_swift_source_guardrails.py",
   "fichero-server/tests/unit/security/test_real_data_guard.py",
 ]
 
@@ -502,6 +530,12 @@ check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the
 [ci]
 xcode_cloud_hours_month = 24
 
+[deps]
+# Owner 2026-12-11: Dependabot PRs are handled automatically. The weekly job lands green bumps; the backlog part raises one alert a day
+# for a PR older than 7 days and one /review entry for a major. The other parts stay off until their keys are set.
+enabled = true
+backlog = true
+
 [loop]
 # manager 2026-11-04 (alerts 315, 316): the lanes the loop ticks, named; a lane not here (an old milestone lane in queue.json) never starts.
 # Build-order milestones are taken only with feed_milestones = true: a lane is queued on purpose.
@@ -524,6 +558,8 @@ disk_floor_gb = 30
 # manager 2026-11-27: the loop follows landed builder code at most once per this many seconds from its last follow (four follows in
 # 24 min reset every check queue); `touch ~/.local/state/fichero-builder/follow.now` forces the next follow at once
 follow_min_s = 1800
+# local.rework.two-rounds-then-set-aside (#7762): two fix rounds, then the step is parked with one alert and its lane goes on (code default 3)
+max_rounds = 2
 
 [loop.approved_pinned]
 # #6466: a maintainer lane's pinned-checks refusal naming ONLY these files at exactly these blobs is approved by itself
@@ -567,6 +603,9 @@ RULES (earlier clusters were sent back for these):
 - Test through the real route/action, not only the helper (a helper-only test passed once while the route 500'd).
 - A commit that builds a spec behaviour carries the trailer line `Behaviour: <id>`, so the landing marks that line [OK].
 - Find code with the jcodemunch tools (search_symbols, get_file_outline, get_symbol_source, find_references, search_text); Read only a file you edit.
+- Before DONE, `bash scripts/lane_ready_check.sh --no-guards HEAD` prints READY and the guards your diff touches (scripts/check_*.py) pass; the loop runs both on your DONE and sends a red one back.
+- Adding rows to a known-gaps allowlist or baseline the step needs is fine: commit it and say DONE; the manager approves that pinned diff at the check. Changing an existing test, a check script or harness.toml is not: say WAITING: <why the change is needed> and stop.
+- If the step cannot be done because another step or issue has not landed, end your turn with the exact line BLOCKED: <lane/step or #issue>: <what is missing>. The step is set aside and taken up again; no person is asked. WAITING: <question> is only for a question a person must answer.
 - When every item is committed, end your turn with the exact line DONE <short sha of the branch head>; the loop ends on that line and on nothing else.
 """
 
@@ -639,8 +678,9 @@ w1 = { side = "engine", corpus = "perf-trial-samples", budget_s = 900, outputs =
 w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = ["library", "cache", "log", "models"], driver = [
   "pytest fichero-server/tests/perf/test_dense_page_whole_read_perf.py fichero-server/tests/perf/test_segment_edit_undo_perf.py",
   "python fichero-server/scripts/bench_reading.py --pages 20"] }
-w3 = { side = "engine", corpus = "perf-trial-samples", budget_s = 300, outputs = ["library", "log"], driver = [
-  "pytest fichero-server/tests/perf/test_search_workload_perf.py"] }
+# w3's budget covers the 501,000-row vector index test (#6793): its own ceiling is 600 s for the background build alone
+w3 = { side = "engine", corpus = "perf-trial-samples", budget_s = 1200, outputs = ["library", "log"], driver = [
+  "pytest fichero-server/tests/perf/test_search_workload_perf.py fichero-server/tests/perf/test_vector_index_when_large.py"] }
 w4 = { side = "engine", corpus = "perf-trial-samples", budget_s = 3600, outputs = ["library", "log"], driver = [
   "pytest fichero-server/tests/perf/test_entity_list_perf.py fichero-server/tests/perf/test_entity_detail_perf.py fichero-server/tests/perf/test_kg_claims_list_perf.py fichero-server/tests/perf/test_kg_graph_build_perf.py fichero-server/tests/perf/test_kg_neighbourhood_perf.py"] }
 w5 = { side = "engine", corpus = "perf-trial-samples", budget_s = 300, outputs = ["library", "log"], driver = [

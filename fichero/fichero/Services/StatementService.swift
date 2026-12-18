@@ -35,8 +35,8 @@ struct StatementService {
             )
         case .unprocessableContent:
             return InspectorStatements.Answer()
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -53,8 +53,8 @@ struct StatementService {
         case .ok: return
         case .unprocessableContent(let error):
             throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The mark was refused")
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -74,8 +74,8 @@ struct StatementService {
         case .ok: return
         case .unprocessableContent(let error):
             throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The words were refused")
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -90,8 +90,8 @@ struct StatementService {
         case .ok: return
         case .unprocessableContent(let error):
             throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The date was refused")
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 
@@ -105,8 +105,8 @@ struct StatementService {
         case .ok: return
         case .unprocessableContent(let error):
             throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The rejection was refused")
-        case .undocumented(let statusCode, _):
-            throw SegmentServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
         }
     }
 }

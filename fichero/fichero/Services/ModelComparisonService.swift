@@ -34,8 +34,8 @@ final class ModelComparisonService {
     /// App-wide client (auth only, no library scope) — see type doc.
     let client: FicheroClient
 
-    init() {
-        self.client = FicheroClient(baseURL: EngineConfig.host, transportMode: EngineConfig.transportMode)
+    init(client: FicheroClient? = nil) {
+        self.client = client ?? FicheroClient(baseURL: EngineConfig.host, transportMode: EngineConfig.transportMode)
         hostChangeObservation = NotificationCenter.default.addObserver(
             forName: EngineConfig.engineHostDidChangeNotification,
             object: nil,
@@ -337,15 +337,19 @@ extension ModelComparisonService {
         }
     }
 
-    func loadHistory(limit: Int = 10) async {
+    /// Returns true when the history was read; false on a cancellation or an engine error.
+    @discardableResult
+    func loadHistory(limit: Int = 10) async -> Bool {
         do {
             let response = try await client.api.getComparisonHistoryApiModelComparisonHistoryGet(
                 query: .init(limit: limit)
             )
             history = try response.ok.body.json.history
+            return true
         } catch {
-            if error.isCancellationError { return }   // superseded — not a failure
+            if error.isCancellationError { return false }   // superseded — not a failure
             logger.error("Failed to load history: \(error.localizedDescription)")
+            return false
         }
     }
 

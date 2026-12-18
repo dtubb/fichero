@@ -175,3 +175,18 @@ def test_undo_puts_back_an_include_and_a_leave_out_with_the_lines_as_they_were(d
     undo_set(db, [left.audit_id], ctx)
     assert not any(left_out()), "undo of Leave Out brings them back"
     assert db.get(Document, page.id).metadata["show_through_included"] is True
+
+
+def test_the_prepare_step_reports_its_pages_to_check_in_the_run_status_7328(db, tmp_path):
+    """#7328: the step's account carries the engine's count of Pages to check, and the run status passes it on as
+    `pages_to_check` for Activity's summary; the app never counts it."""
+    from fichero_server.recipes.run_view import RecipeRunStep
+    from fichero_server.recipes.runner import _run_prepare
+
+    recto, verso = _docs(db, tmp_path)
+    step: dict = {}
+    _run_prepare(db, [recto.id, verso.id], "run-1", step, paper=["show-through"], operations=[])
+    assert step["pages_to_check"] == 1, "the show-through verso is the one page to check"
+    shown = RecipeRunStep(steps=["prepare-the-image"], card="prepare", state="done", pages_to_check=step["pages_to_check"])
+    assert shown.model_dump()["pages_to_check"] == 1
+    assert RecipeRunStep(steps=["read"], card="workflow", state="done").pages_to_check is None

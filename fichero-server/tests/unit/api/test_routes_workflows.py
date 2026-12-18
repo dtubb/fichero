@@ -852,6 +852,19 @@ class TestListWorkflowTools:
         assert response.json()["name"] == "transcribe"
         assert response.json()["tested"] is True
 
+    def test_tools_answers_name_the_kind_of_model(self, client):
+        """recipe-tools.card.kind-of-model: the answer names none, text, vision or speech, in both lists and per tool."""
+        flat = {t["name"]: t for t in client.get("/api/workflows/tools").json()["items"]}
+        grouped = {t["name"]: t for g in client.get("/api/workflows/tools/grouped").json()["items"] for t in g["tools"]}
+        assert flat["audio_transcribe"]["model_kind"] == "speech"
+        assert flat["ocr_cleanup"]["model_kind"] == "none"
+        assert flat["clean_text"]["model_kind"] == "text"
+        assert flat["describe"]["model_kind"] == "vision"
+        assert grouped["audio_transcribe"]["model_kind"] == "speech"
+        assert client.get("/api/workflows/tools/audio_transcribe").json()["model_kind"] == "speech"
+        assert all(t["model_kind"] in {"none", "text", "vision", "speech"} for t in flat.values())
+        assert all((t["model_kind"] == "none") == (not t["uses_llm"]) for t in flat.values())
+
     def test_get_single_tool_missing_returns_404(self, client):
         response = client.get("/api/workflows/tools/no-such-tool")
 

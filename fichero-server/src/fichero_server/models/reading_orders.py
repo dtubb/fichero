@@ -10,7 +10,7 @@ own provenance — and not a property of the segments.
 
 THE ORDERING RULE IS IMPORTED, NEVER RE-DERIVED. `as-written` is PAGE order
 (ruled 2026-09-26): down the page and across the line, which is
-``segment_readings._segment_order_key``. Creation order, which
+``segment_readings.segment_order_key``. Creation order, which
 ``segments._segment_row_sort_key`` uses for the app's index mapping, answers a
 different question and would report the order of the editing session rather than
 the order of the source. This module holds no sort of its own, and that is
@@ -84,6 +84,12 @@ class ReadingOrder(BaseModel):
     #: How sure its author is. `None` means nobody said -- NOT certainty 0.
     certainty: float | None = None
     created_at: datetime = Field(default_factory=utc_now)
+    #: The page's default order, chosen by a person (`reading_order.set_default`, #7109), which unmarks
+    #: every other order of the page in the same action. No order marked: the working pass's own order.
+    is_default: bool = False
+    #: Its place among the page's orders (`reading_order.reorder`, #7109). None until a person orders
+    #: them: such an order is listed after the placed ones, by the list route's own rule.
+    list_position: float | None = None
     #: Soft delete: an order is never removed, so a reading that cited it can
     #: still say what it read.
     deleted_at: datetime | None = None

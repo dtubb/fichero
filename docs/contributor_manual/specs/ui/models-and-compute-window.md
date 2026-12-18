@@ -2,7 +2,7 @@
 
 > Named Models and Providers by the owner (2026-11-19; it was Models and Compute). The file name and the `models.*` ids stay.
 
-> Milestone: ai-settings (until the hygiene in `reviews/2026-11-18-runner-reliability-plan.md` renames it; the window's
+> Milestone: ai-settings (until the hygiene in "Issue triage" in `../compute/runner-reliability.md` renames it; the window's
 > issues are filed there and in `activity`)
 > Manual: TBD — a "Models and Providers" section: what the window shows (every model and place, what is installed and
 > loaded, what each costs, what is running on it now), what you can do there (download, unload, delete, add a key, add a
@@ -1028,3 +1028,9 @@ Engine first. The comparison itself is built by `source/readers.md` Stage 0; Ste
 8. **Compare from this window, with which pages? (2026-12-13).** Recommended (written into
    `models.compare.selected-models`): the front project's sample pages, through the one comparison; the window
    never compares on pages of its own.
+9. **Ruled** (owner 2026-12-09): Allow cloud and the cloud spending caps live in the window, as a native section of the
+   Defaults page, shown read-only on each cloud provider's page; Settings › AI keeps only the link "Open Models &
+   Cluster…". This replaces the lines above that keep them in Settings (`models.settings.keeps-preferences`,
+   question 2); those lines change when the section is built, and until then it is pending.
+10. **Ruled** (owner 2026-12-09): the Shared Fichero Projects section is built now, with the rest of its stage, and its
+    window milestone is pulled forward beside tier 1 on the owner-polish lane (`build-order.md`, `models-and-compute-window`).

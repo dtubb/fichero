@@ -30,10 +30,10 @@ struct SidebarDropSkipSummary: Equatable {
 /// message names in words (`selfDrop`, `circular`): a drop that moves nothing
 /// and says nothing looks like a broken drag (#6543).
 func sidebarDropOutcomeMessage(
-    applied: Int, failed: Int, skips: SidebarDropSkipSummary
+    applied: Int, failed: Int, notTried: Int = 0, skips: SidebarDropSkipSummary, verb: SidebarDropVerb = .drop
 ) -> String? {
     let reportableSkips = skips.total
-    guard failed > 0 || reportableSkips > 0 else { return nil }
+    guard failed > 0 || notTried > 0 || reportableSkips > 0 else { return nil }
     var reasons: [String] = []
     if skips.crossSection > 0 {
         reasons.append("\(skips.crossSection) in a different section")
@@ -47,11 +47,57 @@ func sidebarDropOutcomeMessage(
     if failed > 0 {
         reasons.append("\(failed) failed")
     }
-    let detail = reasons.joined(separator: ", ")
-    let total = applied + failed + reportableSkips
-    if applied == 0 {
-        let noun = total == 1 ? "item" : "items"
-        return "Nothing was dropped (\(total) \(noun): \(detail))."
+    if notTried > 0 {
+        reasons.append("\(notTried) not tried")
     }
-    return "Dropped \(applied) of \(total) items (\(detail))."
+    let detail = reasons.joined(separator: ", ")
+    let total = applied + failed + notTried + reportableSkips
+    if applied == 0 { return nothingAppliedMessage(verb, total: total, detail: detail) }
+    return partialMessage(verb, applied: applied, total: total, detail: detail)
+}
+
+private func nothingAppliedMessage(_ verb: SidebarDropVerb, total: Int, detail: String) -> String {
+    switch (verb, total == 1) {
+    case (.drop, true): String(
+        localized: "Nothing was dropped (\(total) item: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.drop, false): String(
+        localized: "Nothing was dropped (\(total) items: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.move, true): String(
+        localized: "Nothing was moved (\(total) item: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.move, false): String(
+        localized: "Nothing was moved (\(total) items: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.copy, true): String(
+        localized: "Nothing was copied (\(total) item: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    case (.copy, false): String(
+        localized: "Nothing was copied (\(total) items: \(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did nothing: item count, then why."
+    )
+    }
+}
+
+private func partialMessage(_ verb: SidebarDropVerb, applied: Int, total: Int, detail: String) -> String {
+    switch verb {
+    case .drop: String(
+        localized: "Dropped \(applied) of \(total) items (\(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did part: done of total, then why."
+    )
+    case .move: String(
+        localized: "Moved \(applied) of \(total) items (\(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did part: done of total, then why."
+    )
+    case .copy: String(
+        localized: "Copied \(applied) of \(total) items (\(detail)).",
+        comment: "Banner when a drop or Move To/Copy To did part: done of total, then why."
+    )
+    }
 }

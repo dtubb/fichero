@@ -169,6 +169,8 @@ final class ReaderLineEditor {
     var draft: String
     /// Why the last save did not land.
     private(set) var note: String?
+    /// The debounced commit of what is typed (no Save button: typing autosaves).
+    let autosave = ReadingAutosave()
 
     init(segment: Segment) {
         self.segment = segment
@@ -205,6 +207,7 @@ final class ReaderLineEditor {
     /// Save the words as a person's reading -- the Inspector's own save -- then re-read what counts, so
     /// the next correction corrects this one.
     func save(runner: ReaderTextEditRunner, service: SegmentService) async {
+        autosave.cancel()
         guard isChanged else { return }
         if let problem = await InspectorReadingEdit.save(
             draft, documentId: segment.documentId, segmentId: segment.id, editing: reading, runner: runner
@@ -217,8 +220,9 @@ final class ReaderLineEditor {
         await reread(service)
     }
 
-    /// Put the words back as they were.
-    func revert() {
+    /// Escape: cancel the edit in progress and put the words back as they were before it began (the last saved ones).
+    func escape() {
+        autosave.cancel()
         draft = shownWords
         note = nil
     }

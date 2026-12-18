@@ -22,6 +22,67 @@ struct TestHostTransportGuardTests {
         #expect(TestHostTransportGuard.isTestHost)
     }
 
+    // MARK: - Every test runner is recognised (#8035)
+
+    /// Under `swift test` the runner is `swiftpm-testing-helper`, which sets no
+    /// XCTest environment variable. Without this case the guard reads false and
+    /// the chokepoint dials live (#8035).
+    @Test("the swiftpm testing helper is recognised without XCTest env markers")
+    func swiftpmHelperIsATestHost() {
+        #expect(TestHostTransportGuard.detectsTestHost(
+            environment: [:],
+            processName: "swiftpm-testing-helper",
+            loadedBundlePaths: []
+        ))
+    }
+
+    @Test("an xctest runner process is recognised by its process name")
+    func xctestRunnerIsATestHost() {
+        #expect(TestHostTransportGuard.detectsTestHost(
+            environment: [:],
+            processName: "xctest",
+            loadedBundlePaths: []
+        ))
+    }
+
+    @Test("a test bundle loaded into an app test host is recognised")
+    func loadedXCTestBundleIsATestHost() {
+        #expect(TestHostTransportGuard.detectsTestHost(
+            environment: [:],
+            processName: "Fichero",
+            loadedBundlePaths: ["/Applications/Fichero.app", "/tmp/FicheroTests.xctest"]
+        ))
+    }
+
+    @Test("the XCTestBundlePath environment marker still arms the guard")
+    func bundlePathMarkerStillArmsTheGuard() {
+        #expect(TestHostTransportGuard.detectsTestHost(
+            environment: ["XCTestBundlePath": "/tmp/FicheroTests.xctest"],
+            processName: "Fichero",
+            loadedBundlePaths: []
+        ))
+    }
+
+    @Test("the XCTestConfigurationFilePath environment marker still arms the guard")
+    func configurationFileMarkerStillArmsTheGuard() {
+        #expect(TestHostTransportGuard.detectsTestHost(
+            environment: ["XCTestConfigurationFilePath": "/tmp/FicheroTests-config.xctestconfiguration"],
+            processName: "Fichero",
+            loadedBundlePaths: []
+        ))
+    }
+
+    /// A plain app process is not a test host, and XCUITest's injected session
+    /// id must not arm the guard in the app under test (see TestHostTransportGuard).
+    @Test("an ordinary app process with no runner markers is not a test host")
+    func ordinaryProcessIsNotATestHost() {
+        #expect(!TestHostTransportGuard.detectsTestHost(
+            environment: ["XCTestSessionIdentifier": "abc"],
+            processName: "Fichero",
+            loadedBundlePaths: ["/Applications/Fichero.app"]
+        ))
+    }
+
     // MARK: - The chokepoint refuses
 
     @Test("makeTransport returns the fail-fast transport for every live mode")

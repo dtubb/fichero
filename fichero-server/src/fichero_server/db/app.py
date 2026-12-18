@@ -26,7 +26,7 @@ from pathlib import Path
 
 import duckdb
 
-from fichero_server.core.duckdb_session import connect_utc, rebuild_secondary_indexes
+from fichero_server.core.duckdb_session import checkpoint_tolerating_writers, connect_utc, rebuild_secondary_indexes
 from pydantic import BaseModel
 from fichero_server.db.storage import settings
 from fichero_server.models import (
@@ -446,6 +446,7 @@ class AppDatabase:
         _client_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(clients)").fetchall()}
         if "key_algorithm" not in _client_cols:
             self.conn.execute("ALTER TABLE clients ADD COLUMN key_algorithm VARCHAR")
+            checkpoint_tolerating_writers(self.conn, "app database")  # an ALTER must not sit in the WAL (see below, #8041)
         _device_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(devices)").fetchall()
         }
@@ -594,6 +595,9 @@ class AppDatabase:
             "ON library_acl_overrides(user_id, library_path)"
         )
 
+        # One CHECKPOINT after every migration, before the database is handed out: whatever an ALTER above did is in
+        # the file, not the WAL, so a process killed later never leaves DuckDB a WAL it cannot replay (#8041).
+        checkpoint_tolerating_writers(self.conn, "app database")
         logger.info("App database schema initialized")
 
     def save_provider(self, provider: Provider) -> Provider:

@@ -45,7 +45,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from fichero_server.api import client_presence, transport_diagnostics
+from fichero_server.api import client_presence
 from fichero_server.api.library_header import optional_library_path, require_library_path
 from fichero_server.api.feature_tiers_generated import CUMULATIVE_ROUTE_PREFIXES, ROUTE_PREFIX_TIERS
 from fichero_server.api.routes.ai.local_inference import shutdown_managed_local_inference_services
@@ -341,8 +341,38 @@ def _validate_model_sync() -> bool:
         return True  # Don't block startup on validation errors
 
 
+#: How long a failed app database keeps the engine up so health can say why before it exits (#8045).
+APP_DB_FAILURE_EXIT_DELAY = 3.0
+
+
+def _exit_engine(code: int) -> None:
+    os._exit(code)
+
+
+def _is_database_error(exc: BaseException) -> bool:
+    import duckdb
+
+    return isinstance(exc, (duckdb.Error, OSError))
+
+
+def _fail_for_the_app_database(app_: FastAPI, exc: BaseException) -> None:
+    """The app database would not open (#8045): say why on `/api/health` (not ready, the error), log it, and end the engine
+    with a non-zero exit shortly after, so the app's crash-loop guard and failure screen see it instead of a healthy engine
+    that answers nothing."""
+    # Health is unauthenticated and a DuckDB message names the database's path: health gets the class name only, the log
+    # keeps the message and the traceback.
+    app_.state.app_database_error = type(exc).__name__
+    logger.error("the app database could not be opened; the engine will exit: %s", exc, exc_info=exc)
+    timer = threading.Timer(APP_DB_FAILURE_EXIT_DELAY, _exit_engine, args=(1,))
+    timer.daemon = True
+    timer.start()
+
+
 def _seed_builtin_providers() -> None:
     """Ensure Apple Intelligence (on-device) provider exists — no API key, always available on macOS."""
+    from fichero_server.db.app import get_app_db
+
+    get_app_db()  # a database that will not open is not "could not seed": it propagates (#8045)
     try:
         from fichero_server.db.app import get_app_db
         from fichero_server.models import Model, Provider, ProviderType
@@ -825,6 +855,9 @@ async def _watch_parent_process() -> None:
                 "Parent PID %d gone — engine self-terminating to free port",
                 parent_pid,
             )
+            from fichero_server.core import engine_log
+
+            engine_log.note_exit_reason(f"parent pid {parent_pid} gone")
             os.kill(os.getpid(), signal.SIGTERM)
             # ESCALATE, mirroring the supervising app (SIGTERM, 2s, SIGKILL —
             # #4291). Self-SIGTERM starts a GRACEFUL shutdown, and a graceful
@@ -1059,7 +1092,13 @@ async def lifespan(app: FastAPI):
 
     def _open_app_db() -> None:
         _api_stamp("app db open + provider seed/collapse start")
-        _seed_builtin_providers()
+        try:
+            _seed_builtin_providers()
+        except Exception as exc:
+            if not _is_database_error(exc):
+                raise
+            _fail_for_the_app_database(app, exc)
+            return
         _collapse_duplicate_providers()
         _api_stamp("app db open + provider seed/collapse complete")
         _gate_multiuser_env()
@@ -1276,6 +1315,9 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     from fichero_server.api.change_stream import signal_sse_shutdown
 
     deadline = _arm_quit_deadline()
+    from fichero_server.core import engine_log
+
+    logger.warning("Engine exiting: %s", engine_log.exit_reason or "no signal seen")
     await _step("signal the SSE streams", signal_sse_shutdown)
     # #4553 follow-up: the WORKFLOW SSE stream never participated in shutdown.
     # Its generator loops forever emitting keepalives, so uvicorn's "Waiting for
@@ -1430,7 +1472,7 @@ async def _handle_library_not_found(
 ):
     """A request named a library that does not exist: 404, nothing created
     (#5136). Only ``POST /api/library`` creates a library."""
-    return JSONResponse({"detail": str(exc)}, status_code=404)
+    return JSONResponse(exc.body, status_code=404)
 
 
 @app.exception_handler(RealLibraryRefused)
@@ -1593,6 +1635,8 @@ app.add_middleware(
 @app.middleware("http")
 async def _note_first_request(request: Request, call_next):
     """One log line per transport, the first time a request arrives on it (#5868)."""
+    from fichero_server.api import transport_diagnostics  # lazy: loads on the first request (#3950)
+
     transport_diagnostics.note_first_request(request.scope)
     return await call_next(request)
 
@@ -1833,9 +1877,9 @@ def _get_library_database_for_access(
         db = db_manager.get_database(x_fichero_library_path)
         logger.debug(f"Using database for library: {x_fichero_library_path}")
         return db
-    except LibraryNotFoundError as e:
-        # #5136: a missing library is refused, never created.
-        raise HTTPException(status_code=404, detail=str(e)) from e
+    except LibraryNotFoundError:
+        # #5136: a missing library is refused, never created; the handler answers 404 with the case and drive.
+        raise
     except RealLibraryRefused as e:
         raise LibraryAccessDeniedError({"detail": str(e), "code": LIBRARY_OUTSIDE_DEV_ROOTS}) from e
     except Exception as e:
@@ -2347,6 +2391,11 @@ async def health_check(
     them (7-9 s measured), and the app's readiness waits on health. Everything here is cheap except
     reading an OPEN library's count, which goes to the thread pool.
     """
+    failed = getattr(request.app.state, "app_database_error", None)
+    if failed:  # not ready: the engine is about to exit, and says why (#8045)
+        return HealthResponse(
+            status="unhealthy", error=f"app database failed: {failed}", dependencies={"app_database": f"failed: {failed}"}
+        )
     if x_fichero_library_path and db_manager.is_open(x_fichero_library_path):
         from starlette.concurrency import run_in_threadpool
 
@@ -2723,6 +2772,7 @@ from fichero_server.api.routes import workers as workers_routes  # noqa: E402
 from fichero_server.api.routes import find_documents as find_documents_routes  # noqa: E402
 from fichero_server.api.routes import evaluation as evaluation_routes  # noqa: E402
 from fichero_server.api.routes import reading_at_scale as reading_at_scale_routes  # noqa: E402
+from fichero_server.api.routes.search import terms as terms_routes  # noqa: E402
 from fichero_server.api.routes import sync_folders as sync_folder_routes  # noqa: E402
 from fichero_server.api.routes import (  # noqa: E402
     ingest,
@@ -2745,6 +2795,7 @@ from fichero_server.api.routes.kg import (  # noqa: E402
     inclusion as kg_inclusion,
     nlp_draft_purge as kg_nlp_draft_purge,
     review as kg_review,
+    review_precision as kg_review_precision,
     sparql as kg_sparql,
     triangulation as kg_triangulation,
 )
@@ -2807,6 +2858,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     editorial as document_editorial,
     letterforms as document_letterforms,
     campaigns as document_campaigns,
+    page_checked as document_page_checked,
     view as document_view,
 )
 from fichero_server.api.routes.entity import (  # noqa: E402
@@ -2932,6 +2984,8 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # /api/evaluation — trained against out-of-the-box readers on held-out checked pages (#5441).
     (evaluation_routes.router, "/api", ["evaluation"]),
     (reading_at_scale_routes.router, "/api", ["reading-at-scale"]),
+    # /api/terms — the sources' own words: a set's vocabulary and a term's concordance (#7017).
+    (terms_routes.router, "/api", ["terms"]),
     # /api/sync-folders — a project tied to a folder on the engine's disk, kept current (#4952).
     (sync_folder_routes.router, "/api", ["sync-folders"]),
     # Source-model slice 10 (#4931): the ONE typed link. Segments are on it now;
@@ -2952,6 +3006,9 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (document_letterforms.router, "/api", ["letterforms"]),
     # Slice 14 (#4935): campaigns of writing -- what lies over what.
     (document_campaigns.router, "/api", ["campaigns"]),
+    # #5545: a page marked checked for names or statements -- the pages a names set may learn from.
+    # No endpoints of its own: included so importing it registers `page.mark_checked` / `page.restore_checked`.
+    (document_page_checked.router, "/api", ["pages"]),
     # Source-model (#4943): a file becomes a pass. The export half lives in
     # `page_export`; this is the way in, so `source.format.everywhere` has both
     # directions from the app rather than an export-only surface.
@@ -3070,6 +3127,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (kg_pykeen.router, "/api", ["knowledge-graph"]),
     (kg_predictions.router, "/api", ["knowledge-graph"]),
     (kg_review.router, "/api", ["knowledge-graph"]),
+    (kg_review_precision.router, "/api", ["knowledge-graph"]),
     # citation_rendering: APA / Chicago / MLA / BibTeX string formatting.
     # Renamed from kg_citations 2026-05-15 — it is a renderer, not the
     # citation graph (that lives in citations.py / DocumentCitation #906).

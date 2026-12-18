@@ -116,6 +116,7 @@ struct TriggerEditorView: View {
         .onAppear {
             populateFromExisting()
         }
+        .task { await workflowStore.loadWorkflowsIfNeeded() }
         .fileImporter(
             isPresented: $showFolderPicker,
             allowedContentTypes: [.folder],

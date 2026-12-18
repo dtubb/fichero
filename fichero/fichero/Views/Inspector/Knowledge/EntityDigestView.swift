@@ -287,6 +287,11 @@ struct EntityDigestContent: View {
     /// The claim being edited from a biography sentence's "[Edit]" run (#4833).
     /// Read/written only from the Biography extension file — internal.
     @State var editingBiographyClaimId: String?
+    /// The engine's readable paragraph, Dev tier only (#4852). Internal: read/written from the Readable extension.
+    @State var readable: ReadableEntry?
+    @State var readableFailure: String?
+    /// Why the last citation or clause click opened nothing; nil when it opened.
+    @State var readableOpenFailure: String?
 
     var body: some View {
         ScrollView {
@@ -297,16 +302,22 @@ struct EntityDigestContent: View {
                 // 2. Biography (Reconstructed prose)
                 biographySection
 
+                if Self.showsReadableParagraph { readableSection }
+
                 // 3. Where this entity appears — the actual files.
                 appearsInSection
 
                 // 4. Source Annotations (Detailed provenance)
                 provenanceSection
+
+                // 5. Suggested links (#7369): the link-suggestion model's guesses, dev tier.
+                SuggestedLinksSection(entity: entity, entityService: entityService)
             }
             .padding(32)
         }
         .task(id: entity.id) {
             await loadClaims()
+            await loadReadable()
             await loadAppearsIn()
             await loadStaleReason()
         }
@@ -316,6 +327,7 @@ struct EntityDigestContent: View {
             // (spec: kg-entity-inspector, kg.entity.statements.resyncs-on-change — F3)
             Task {
                 await loadClaims()
+                await loadReadable()
                 // A re-embed clears "Out of date" without reselecting.
                 await loadStaleReason()
             }

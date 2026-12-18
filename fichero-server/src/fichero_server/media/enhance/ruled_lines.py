@@ -4,9 +4,9 @@ px) and long (a run over `min_length` of the page's side, horizontal or vertical
 #6195). Grey ruling is not handled."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
-from pydantic import BaseModel, Field
+from fichero_server.media.enhance.params import RuledLinesParams
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -20,11 +20,7 @@ _MIN_SATURATION, _MIN_VALUE = 40, 90
 _MIN_PIXELS = 200
 
 
-class Params(BaseModel):
-    colour: Literal["auto", "green", "blue", "red", "none"] = Field("auto", description="Which ruling colour; auto takes the colour with most ruling.")
-    max_width: int = Field(3, ge=1, le=10, description="Ruling is thinner than this, in pixels.")
-    min_length: float = Field(0.3, ge=0.1, le=1.0, description="Ruling is longer than this fraction of the page's side.")
-    inpaint_radius: int = Field(3, ge=1, le=10)
+Params = RuledLinesParams
 
 
 def _ruling(hsv: Any, colour: str, params: Params) -> Any:

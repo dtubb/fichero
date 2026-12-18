@@ -18,6 +18,10 @@
 > `source/maps-and-georeference.md`'s and `kg/project-gazetteer-and-names.md`'s; an agent that searches for a goal is
 > the Research window's (`ui/research-operations.md`). The table "Retired ids" lists what left. A Build order was
 > added; no acceptance text of a kept line changed except the two lines that lost their prediction half.
+>
+> **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
+> things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
+> lines, ids, tests and steps; the umbrella points here and restates none of them.
 
 ## Intent (the design)
 

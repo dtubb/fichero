@@ -486,8 +486,39 @@ def test_publish_deploys_the_appcast_with_the_netlify_cli_after_writing_it_and_b
     r = subprocess.run(["bash", "-c", harness], capture_output=True, text=True,
                        env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "FICHERO_SITE_DIR": str(site)})
     assert r.returncode == 0, r.stdout + r.stderr
-    want = ["appcast-write", "docs-site", "eleventy-build", "netlify-deploy", "verify"]  # owner 2026-11-27: every release updates the Fichero page
+    want = ["appcast-write", "eleventy-build", "netlify-deploy", "verify"]  # #7754: the docs site is its own part after Publish
     assert log.read_text().split() == want
+
+
+def test_a_failing_site_deploy_with_a_green_publish_still_runs_update_main(tmp_path: Path) -> None:
+    """#7754: deploy-site.sh used to run inside publish_part, so its failure failed Publish and skipped update-main.sh. The site is
+    its own "Site" part after Publish: its failure is its own row, and main is still updated."""
+    text = (SCRIPTS_DIR / "release-all.sh").read_text()
+    assert "deploy-site.sh" not in _publish_part_body(), "a site failure must not fail Publish"
+    start = text.index("site_part() {")
+    end = text.index('mark "Main updated" FAILED', start)
+    block = text[start:text.index("\nfi\n", end) + 4]
+    log, root = tmp_path / "order.log", tmp_path / "root"
+    (root / "scripts").mkdir(parents=True)
+    for name, body in {"deploy-site.sh": f'echo site >> "{log}"; exit 1', "update-main.sh": f'echo main >> "{log}"'}.items():
+        (root / "scripts" / name).write_text("#!/usr/bin/env bash\n" + body + "\n")
+        (root / "scripts" / name).chmod(0o755)
+    summary = tmp_path / "summary.tsv"
+    harness = "\n".join([
+        "set -uo pipefail",
+        f'ROOT_DIR="{root}"; FICHERO_RELEASE_SUMMARY="{summary}"; RUN_GITHUB=true; RELEASE_TARGET=abc123; PART_REASON="{tmp_path}/reason"; CURRENT_PART=""',
+        f'printf "Publish\\tOK\\tdone\\n" > "{summary}"',
+        'mark() { printf "%s\\t%s\\t%s\\n" "$1" "$2" "$3" >> "$FICHERO_RELEASE_SUMMARY"; }',
+        'fail_part() { printf "%s" "$1" > "$PART_REASON"; exit 1; }',
+        "project_setting() { echo 1; }",
+        text[text.index("run_part() {"):text.index("# upload_with_watchdog")],
+        block,
+    ])
+    r = subprocess.run(["bash", "-c", harness], capture_output=True, text=True, env={**os.environ, "FICHERO_SKIP_SITE": "0"})
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert log.read_text().split() == ["site", "main"]
+    rows = summary.read_text()
+    assert "Site\tFAILED\tdeploy-site.sh failed" in rows and "Main updated\t" in rows
 
 
 def _run_update_main(tmp_path: Path, in_main: bool, there: str = "") -> tuple[subprocess.CompletedProcess, list[str]]:

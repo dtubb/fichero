@@ -49,7 +49,7 @@ from __future__ import annotations
 import re
 import sys
 
-from _check_floor import require_scan_floor
+from _check_floor import require_reasoned_allowlist, require_scan_floor
 from pathlib import Path
 from _scan_files import scan_rglob
 
@@ -144,6 +144,7 @@ def _assert_logic() -> None:
 
 
 def main(argv: list[str]) -> int:
+    require_reasoned_allowlist(REMOTE_ALLOWLIST, "check_no_hardcoded_engine_base waivers")
     if "--help" in argv or "-h" in argv:
         print(__doc__)
         return 0

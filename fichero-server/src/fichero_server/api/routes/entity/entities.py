@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.api.library_header import optional_library_path, require_library_path
 from fichero_server.api.change_stream import emit_change
+from fichero_server.knowledge.mentions import sync_source_documents
 from fichero_server.api.auth import action_context, request_actor
 from fichero_server.api.main import (
     document_reader,
@@ -1317,7 +1318,9 @@ async def get_entity_alias_map(
     """Return the full alias → entity mapping for reviewer decisions."""
     entries: list[EntityAliasMapEntry] = []
     seen: set[str] = set()
-    for entity in db.all(KnowledgeEntity):
+    from fichero_server.knowledge.trash_visibility import visible_entities
+
+    for entity in visible_entities(db, db.all(KnowledgeEntity)):
         # Skip tombstoned (merged-away) entities — their aliases now belong to
         # the absorber and must not resurface in the reviewer map (#1849).
         if entity.merged_into_id is not None:
@@ -1466,8 +1469,14 @@ def entity_digest(
     db: Database = Depends(_digest_library_database),
 ) -> Response:
     """Export the visible entity graph as markdown or plain text."""
-    all_entities = {entity.id: entity for entity in db.all(KnowledgeEntity)}
-    all_claims = db.query(KnowledgeClaim)
+    from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_claims, visible_entities
+
+    trashed = trashed_document_ids(db)
+    every_claim = db.query(KnowledgeClaim)
+    all_entities = {
+        entity.id: entity for entity in visible_entities(db, db.all(KnowledgeEntity), trashed, every_claim)
+    }
+    all_claims = visible_claims(db, every_claim, trashed)
     claims_by_entity: dict[str, list[KnowledgeClaim]] = defaultdict(list)
     for claim in all_claims:
         for entity_id in claim.entity_ids or []:
@@ -2769,8 +2778,8 @@ def _action_repoint_mention(
             (s.source_char_start, s.source_char_end) != (params.char_start, params.char_end)
             and not (s.model_extra or {}).get("mention_unanchored_reason"))
     ] + [corrected]
-    if params.document_id not in (target.source_document_ids or []):
-        target.source_document_ids = [*(target.source_document_ids or []), params.document_id]
+    sync_source_documents(source, removed_document_id=params.document_id)
+    sync_source_documents(target)
     for entity in (source, target):
         entity.updated_at = utc_now()
         db.save(entity)
@@ -2815,6 +2824,7 @@ def _action_respan_mention(
     supports = list(entity.source_supports)
     supports[index] = corrected
     entity.source_supports = supports
+    sync_source_documents(entity)
     if (start, end) != (params.char_start, params.char_end):
         _refuse_span(entity, params.document_id, params.char_start, params.char_end, ctx.actor)
     entity.updated_at = utc_now()

@@ -28,6 +28,8 @@ struct SegmentInspectorView: View {
     @State private var formRevision = 0
     /// Edit… (#5201): the words being edited, with the reading they correct; nil when not editing.
     @State private var editing: (reading: InspectorText.Reading, words: String)?
+    /// Typing autosaves (no Save button): the pending commit of the words being edited.
+    @State private var autosave = ReadingAutosave()
     /// Why the last Edit… did not land.
     @State private var editNote: String?
     /// Why the last Delete did not happen (`source.editor.delete-selected-lines`); nil after one did.
@@ -278,8 +280,10 @@ struct SegmentInspectorView: View {
     }
 
     /// Edit… saved (#5201): the Reader's typed-line message through the Reader's runner -- one
-    /// `representation.create` correcting the reading shown, refused when another counts now, ⌘Z.
-    private func saveEdit() async {
+    /// `representation.create` correcting the reading shown, refused when another counts now, ⌘Z. An autosave
+    /// keeps the editor open on the new reading (the next save corrects it); `closing` ends the edit.
+    private func saveEdit(closing: Bool) async {
+        autosave.cancel()
         guard let editing, let inspected, let segmentService, let actionsService = actionStore?.actionsService else { return }
         let runner = ReaderTextEditRunner(
             actionsService: actionsService, segmentService: segmentService, steps: windowSteps,
@@ -290,8 +294,13 @@ struct SegmentInspectorView: View {
         ) {
             editNote = InspectorReadingEdit.note(for: problem)
             if problem == ReaderTextEditRunner.staleProblem { await reloadText() }
-        } else {
+            return
+        }
+        editNote = nil
+        if closing {
             self.editing = nil
+        } else if let next = text?.countingReading(ofKind: editing.reading.kind) {
+            self.editing?.reading = next
         }
     }
 
@@ -338,8 +347,9 @@ extension SegmentInspectorView {
                 InspectorReadingEditor(
                     text: Binding(get: { editing.words }, set: { self.editing?.words = $0 }),
                     layout: InspectorReadingEdit.layout(direction: direction),
-                    save: { Task { await saveEdit() } },
-                    cancel: { self.editing = nil }
+                    typed: { autosave.typed { await saveEdit(closing: false) } },
+                    commit: { Task { await saveEdit(closing: true) } },
+                    cancel: { autosave.cancel(); self.editing = nil }
                 )
             }
             if let editNote {

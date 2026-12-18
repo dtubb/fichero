@@ -141,3 +141,46 @@ def test_health_never_walks_the_mlx_runtime(monkeypatch) -> None:
     monkeypatch.setattr(mlx_runtime.MLXRuntime, "_disk_usage_bytes", walked, raising=False)
     response = _client().get("/api/health")
     assert response.status_code == 200, response.text
+
+
+def test_library_on_an_unmounted_drive_says_the_drive_is_not_connected(tmp_path: Path) -> None:
+    """`image.ops.missing-library-says-so` (#6384): a path on a volume that is not mounted answers a typed refusal naming the drive."""
+    target = tmp_path / "Volumes" / "NoSuchDrive" / "Libraries" / "Box.fichero"
+    from fichero_server.db import manager
+
+    manager_root = manager._VOLUMES_ROOT
+    manager._VOLUMES_ROOT = tmp_path / "Volumes"
+    try:
+        (tmp_path / "Volumes").mkdir()
+        response = _client().get("/api/documents", headers={"X-Fichero-Library-Path": str(target)})
+    finally:
+        manager._VOLUMES_ROOT = manager_root
+
+    assert response.status_code == 404, response.text
+    body = response.json()
+    assert body["code"] == "volume_not_connected"
+    assert body["volume_name"] == "NoSuchDrive"
+    assert body["detail"] == (
+        "The drive “NoSuchDrive” is not connected. Connect it and Fichero will open this library."
+    )
+    assert not (tmp_path / "Volumes" / "NoSuchDrive").exists()
+
+
+def test_library_deleted_from_a_mounted_drive_says_moved_or_deleted(tmp_path: Path) -> None:
+    """The drive is mounted but the folder is gone: the refusal says moved or deleted, with no drive named."""
+    from fichero_server.db import manager
+
+    (tmp_path / "Volumes" / "Files").mkdir(parents=True)
+    target = tmp_path / "Volumes" / "Files" / "Gone.fichero"
+    manager_root = manager._VOLUMES_ROOT
+    manager._VOLUMES_ROOT = tmp_path / "Volumes"
+    try:
+        response = _client().get("/api/documents", headers={"X-Fichero-Library-Path": str(target)})
+    finally:
+        manager._VOLUMES_ROOT = manager_root
+
+    assert response.status_code == 404, response.text
+    body = response.json()
+    assert body["code"] == "library_moved_or_deleted"
+    assert body["volume_name"] is None
+    assert "does not exist" in body["detail"]

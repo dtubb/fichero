@@ -84,12 +84,13 @@ final class ChatWithDocsRoutingTests: XCTestCase {
         XCTAssertTrue(inspectorSource.contains("var mergedSuggestedDocuments: Set<String>"))
     }
 
-    func testCompactSidebarRowsExposeChatAndMoveToFolderActions() throws {
+    func testSidebarRowsExposeChatAndMoveToActions() throws {
         let source = try Self.appSource("Views/Sidebar/ItemRow/SidebarItemRow+Presentation.swift")
         let helpers = try Self.appSource("Views/Sidebar/ItemRow/SidebarItemRow+Helpers.swift")
 
         XCTAssertTrue(source.contains("AddToChatMenuItem(add:"))
-        XCTAssertTrue(source.contains("Menu(\"Move to Folder\")"))
+        XCTAssertTrue(source.contains("MoveCopyToMenu(target:"))
+        XCTAssertFalse(source.contains("Menu(\"Move to Folder\")"))
         XCTAssertTrue(helpers.contains("sidebarState.dropErrorMessage = error.localizedDescription"))
         XCTAssertTrue(source.contains("onOpenChatWithCurrentScope()"))
     }
