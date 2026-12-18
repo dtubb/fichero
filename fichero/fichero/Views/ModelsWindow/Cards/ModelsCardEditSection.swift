@@ -7,7 +7,9 @@ import SwiftUI
 struct ModelsCardEditSection: View {
     let cardId: String
     let store: ModelsCatalogStore
-    @Environment(\.undoManager) private var undoManager
+    /// The project's service and the window's steps: an edit or a revert is one ⌘Z step (`UndoableChange`).
+    var undo: (any UndoSetEngine)?
+    @Environment(WindowSteps.self) private var steps: WindowSteps?
     @State private var editing = false
 
     /// The editable fields, in the order the sheet shows them: engine field name, label, and whether it is a list or a number.
@@ -36,7 +38,7 @@ struct ModelsCardEditSection: View {
                 .accessibilityIdentifier("models.inspector.card.edit")
             if let view, !view.edit.isEmpty {
                 Text("Edited by you. The published card stays beside it.").font(.caption).foregroundStyle(.secondary)
-                Button("Revert to the Published Card") { Task { await store.revert(cardId, undoManager: undoManager) } }
+                Button("Revert to the Published Card") { Task { await store.revert(cardId, undo: undo, steps: steps) } }
                     .accessibilityIdentifier("models.inspector.card.revert")
             }
             if let message = store.errorMessage { Text(message).foregroundStyle(.red) }
@@ -53,7 +55,7 @@ struct ModelsCardEditSection: View {
             }
             editing = false
             guard !changes.isEmpty else { return }
-            Task { await store.save(cardId, fields: changes, undoManager: undoManager) }
+            Task { await store.save(cardId, fields: changes, undo: undo, steps: steps) }
         } cancel: { editing = false }
     }
 

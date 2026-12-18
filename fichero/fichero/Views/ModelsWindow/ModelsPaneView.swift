@@ -344,7 +344,9 @@ extension ModelsPaneView {
     /// result through the finder, which follows the download in Activity.
     @ViewBuilder private func cardAction(_ card: ModelsCard) -> some View {
         // A card Fichero ships can be corrected (`models.card.editable`): the engine keeps the edit beside the published card.
-        if let id = card.candidateId, let catalog { ModelsCardEditSection(cardId: id, store: catalog) }
+        if let id = card.candidateId, let catalog {
+            ModelsCardEditSection(cardId: id, store: catalog, undo: libraryManager.openLibraries.first?.actionsService)
+        }
         if case .download(let size) = card.state, let id = card.candidateId,
            let candidate = store?.finder.candidates.first(where: { $0.id == id }) {
             Button(size.isEmpty ? "Download" : "Download \(size)") { Task { await store?.finder.download(candidate) } }
