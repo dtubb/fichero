@@ -301,9 +301,13 @@ screen. This section restates none of them and says only where each lands here:
 
 Comparing a step's readers (Compare Readers… on the step) is that file's one flow and one table, opened from here;
 the Teach view's table is the same rows for the step's current model and its taught candidates, not a second
-design. Ruled by the owner, 2026-12-18 (paraphrased): Fine-tune… trains on the person's corrections; Distil… trains
-a small local student on a more powerful teacher's output, with the corrections as the held-out test; two buttons
-and two sources of data, and after them one score, one gate and one press, Use This, with Undo. So a taught
+design. Ruled by the owner, 2026-12-18 (paraphrased): Fine-tune… trains on the person's corrections and nothing
+else; Distil… trains a small local student on a teacher's output, with the corrections as the held-out test; two
+buttons and two sources of data, and after them one score, one gate and one press, Use This, with Undo. A Distil
+teacher is any model or step (the Paleographer, the Modernizer, the Translator, the Entities step, a cloud model),
+a chain of them, or several: with several, the student trains on the lines where the teachers agree, or on the
+best teacher for each line by its score on the corrections, and that score is the one scorer's, worded as every
+other score here. So a taught
 candidate and a comparison's row are scored, shown and taken the same way. The lines below that still say Switch…
 and Switch Back are rewritten by the step that carries that ruling (Recipes questions 3 and 4), not here.
 
