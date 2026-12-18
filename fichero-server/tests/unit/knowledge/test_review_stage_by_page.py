@@ -85,7 +85,7 @@ def test_a_model_that_comes_back_is_not_asked_again():
         calls.append(kwargs["config"].model)
         return sr.Verdicts(items=[])
 
-    other = CONFIG.model_copy(update={"model": "other-model"})
+    other = LLMConfig(provider="omlx", model="other-model")
     saved: dict = {}
     for config in (CONFIG, other, CONFIG):
         asyncio.run(sr.review_page(PAGE, CLAIMS, config, proposed_by="spacy:es", check=_check, ask=ask, store=saved))
