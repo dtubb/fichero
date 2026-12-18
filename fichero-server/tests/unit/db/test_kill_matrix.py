@@ -296,17 +296,21 @@ print(json.dumps(out))
 """.replace("ROWS", _ROWS_ENV)
 )
 
+# Not driven here: `devices` columns (the seed has no parent `users` row for its foreign key), `actionaudits` columns (an
+# index depends on the table, so DuckDB refuses the DROP COLUMN that sets up the old schema) and `saved_searches.folder_path`
+# (timed out under load, not run to a verdict). The workflows and spatialnode migrations only touch legacy tables.
 _APP = [
     ("clients", "key_algorithm"),
+    ("sessions", "client_id"),
     ("mcp_servers", "available_to_chat"),
     ("invites", "channel"),
-    ("sessions", "client_id"),
 ]
 _LIBRARY = [
     ("documents", "language"),
     ("documents", "language_meta"),
     ("jobs", "foreground_rank"),
     ("jobs", "watched"),
+    ("kept_exports", "keep_up_to_date"),
 ]
 
 
