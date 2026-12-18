@@ -315,6 +315,9 @@ final class RecipeSetupStore {
 
     /// The folder the shown plan covers (`source.recipe.folder-scoped-start`); nil: the whole project.
     private(set) var startPlanFolderId: String?
+    /// The last plan read failed or ran out of time: the plan is still being worked out and is read again by itself.
+    private(set) var startPlanStillWorking = false
+    private var startPlanRetry: Task<Void, Never>?
 
     /// The recipe run Start queued (`run-a-recipe`), once the engine has kept the first yes: setup
     /// closes onto it (#5576, `source.onboard.auto.lands-on-the-run`).
@@ -807,17 +810,32 @@ extension RecipeSetupStore {
     /// Read what Start would run: on the whole project, or with `folderId` on that folder alone (its
     /// live pages, its folders inside it included; `source.recipe.folder-scoped-start`).
     func loadStartPlan(folderId: String? = nil) async {
+        startPlanRetry?.cancel()
         do {
             if case .ok(let success) = try await client.api.getStartPlanApiRecipesProjectStartGet(
                 query: .init(folderId: folderId, firstPages: folderId == nil ? runFirstPages : nil)
             ) {
                 startPlan = try success.body.json
+                startPlanStillWorking = false
                 if startPlanFolderId != folderId { startPlanFolderId = folderId }
             }
         } catch {
             if error.isCancellationError { return }
-            errorMessage = "Could not read what Start would run: \(error.localizedDescription)"
+            startPlanStillWorking = true  // the plan on screen, if any, stays as it is
+            startPlanRetry = Task { [weak self] in
+                try? await Task.sleep(for: Self.startPlanRetryDelay)
+                guard !Task.isCancelled else { return }
+                await self?.loadStartPlan(folderId: folderId)
+            }
         }
+    }
+
+    static let startPlanRetryDelay: Duration = .seconds(5)
+
+    /// What the person reads while the plan is not yet there: never the client's error text.
+    static func startPlanWords(stillWorking: Bool) -> String {
+        stillWorking ? "Still working out what Start would run. This tries again by itself; you can carry on meanwhile."
+                     : "Planning what Start would run…"
     }
 
     /// A skipped step by its title in the recipe ("Find names"), else by its id.

@@ -127,8 +127,12 @@ extension RecipeSetupStore {
     }
 
     /// The pages already in the project, as the engine counts them for Start (every page, every file with no pages:
-    /// `start.count_pages`); nil before the plan is read (`source.onboard.project.about-material`).
-    var countedPages: Int? { startPlan.map { $0.estimate.pages } }
+    /// `start.count_pages`); nil before the plan is read (`source.onboard.project.about-material`), and nil while the plan
+    /// covers a folder or the first N pages alone: its estimate counts only those, not the project.
+    var countedPages: Int? {
+        guard startPlanFolderId == nil, runFirstPages == nil else { return nil }
+        return startPlan.map { $0.estimate.pages }
+    }
 
     /// Read the count again (after material was added) and keep it as the pages answer, so the estimate is the
     /// material's, not a guess typed earlier.

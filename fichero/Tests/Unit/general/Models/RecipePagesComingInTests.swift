@@ -39,4 +39,21 @@ final class RecipePagesComingInTests: XCTestCase {
         XCTAssertNil(RecipeSetupStore.materialAlreadyThere(pages: 0, counted: nil))
         XCTAssertNil(RecipeSetupStore.materialAlreadyThere(pages: nil, counted: nil))
     }
+
+    /// A slow or failed plan read says the plan is still being worked out, never a client's error text.
+    func testAPlanNotReadYetSaysItIsBeingWorkedOut() {
+        let words = RecipeSetupStore.startPlanWords(stillWorking: true)
+        XCTAssertTrue(words.hasPrefix("Still working out what Start would run"))
+        XCTAssertEqual(RecipeSetupStore.startPlanWords(stillWorking: false), "Planning what Start would run…")
+    }
+
+    /// The pages line counts the project, not the folder or the first N pages a plan was limited to.
+    func testALimitedPlanDoesNotCountTheProjectsPages() throws {
+        let json = #"{"runs":[],"skipped":[],"workflows":[],"offered":[],"refusals":[],"estimate":{"pages":10,"runs":[],"total_cost_usd":0}}"#
+        let store = store()
+        store.startPlan = try JSONDecoder().decode(Components.Schemas.StartPlan.self, from: Data(json.utf8))
+        XCTAssertEqual(store.countedPages, 10)
+        store.runFirstPages = 10
+        XCTAssertNil(store.countedPages)
+    }
 }

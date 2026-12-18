@@ -272,7 +272,7 @@ struct RecipeStartFields: View {
                 // Steps left off until turned on, each with what it would cost and Turn On (#5677).
                 if !FeatureManager.shared.isWideSetUpEnabled { RecipeLeftOffRows(store: store) }
             } else if store.recipe != nil, store.errorMessage == nil {
-                ProgressView("Planning what Start would run…").controlSize(.small)
+                ProgressView(RecipeSetupStore.startPlanWords(stillWorking: store.startPlanStillWorking)).controlSize(.small)
             }
         }
     }
