@@ -6,7 +6,7 @@ extension WorkflowExecutionService {
     /// one-tool recipe and starts it, so the run shows in Activity like any other.
     func runToolAlone(toolName: String, documentIds: [String]) async throws -> ExecuteAcceptedResponse {
         guard let selection = WorkflowRunScope.documents(documentIds) else {
-            throw WorkflowExecutionError.serverError(400, RunAToolAlone.nothingSelected)
+            throw WorkflowExecutionError.serverError(400, "Select a page")
         }
         let request = Components.Schemas.RunToolAloneRequest(toolName: toolName, selection: selection)
         let response = try await client.longRunningAPI.runToolAloneApiWorkflowExecutionRunToolPost(body: .json(request))
