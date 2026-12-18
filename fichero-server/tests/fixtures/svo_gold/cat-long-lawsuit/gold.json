@@ -1,0 +1,84 @@
+{
+ "language": "en",
+ "source": {
+  "title": "Fichero golden catalogue recording (synthetic, hand-written)",
+  "url": "fichero-server/tests/unit/llm/golden_catalogue/long-lawsuit.txt",
+  "licence": "Fichero project, own work"
+ },
+ "statements": [
+  {
+   "subject": "Juan de Mendoza",
+   "verb": "sues",
+   "object": "Pedro Salazar",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "for": "340 pesos owed on eleven mules delivered at Medina del Campo in March 1781"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "Salazar",
+   "verb": "paid",
+   "object": "100 pesos",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "on": "delivery"
+   },
+   "attributed_to": "the petition",
+   "subject_entity": "salazar"
+  },
+  {
+   "subject": "Salazar",
+   "verb": "refused",
+   "object": "the rest",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "the petition",
+   "subject_entity": "salazar"
+  },
+  {
+   "subject": "Salazar's answer",
+   "verb": "alleges",
+   "object": "three of the mules were lame",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "three of the mules",
+   "verb": "were",
+   "object": "lame",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "Salazar's answer"
+  },
+  {
+   "subject": "The alcalde's sentence",
+   "verb": "orders",
+   "object": "Salazar",
+   "time": "19 August 1782",
+   "place": "",
+   "qualifiers": {
+    "to pay": "250 pesos within thirty days"
+   },
+   "attributed_to": "",
+   "object_entity": "salazar"
+  },
+  {
+   "subject": "A valuation",
+   "verb": "names",
+   "object": "90 pesos",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "as": "the worth of the three mules"
+   },
+   "attributed_to": ""
+  }
+ ]
+}

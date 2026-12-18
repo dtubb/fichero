@@ -1,0 +1,43 @@
+{
+ "language": "en",
+ "source": {
+  "title": "The Diary of Samuel Pepys, 2 September 1666 (Project Gutenberg #4200)",
+  "url": "https://www.gutenberg.org/ebooks/4200",
+  "licence": "Public domain (Pepys d. 1703); line breaks joined"
+ },
+ "statements": [
+  {
+   "subject": "Everybody",
+   "verb": "remove",
+   "object": "their goods",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "poor people",
+   "verb": "staying",
+   "object": "",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "in": "their houses"
+   },
+   "attributed_to": "",
+   "subject_entity": "poor"
+  },
+  {
+   "subject": "poor people",
+   "verb": "running",
+   "object": "",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "into": "boats"
+   },
+   "attributed_to": "",
+   "subject_entity": "poor"
+  }
+ ]
+}
