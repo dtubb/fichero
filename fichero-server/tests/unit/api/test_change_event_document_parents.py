@@ -174,6 +174,10 @@ class TestImportPopulatesIt:
         # The folder the import made is looked up in the library (#5584); this test is about the event's parents.
         monkeypatch.setattr(core, "_made_folder_id", lambda *a, **k: None)
         monkeypatch.setattr(core, "import_parent_id", lambda db, parent_id: parent_id)
+        # The action writes its own import row unless one is already running (#7245); this test is about parents.
+        from fichero_server.execution import jobs
+
+        monkeypatch.setattr(jobs, "running_row_of", lambda *a, **k: object())
         from types import SimpleNamespace
 
         params = SimpleNamespace(parent_id=None, path=str(tmp_path))
