@@ -421,6 +421,7 @@ batch adds. Neither line's text or tag is changed here; the lines below carry wh
   378 lines; 11 of 12). The looser shape match (names blanked) is a report for the monthly review, never a gate: 8 of
   30 and 11 of 20 sampled were real. Not built (#7174; issue to file). Test (to write): guard
   `check_duplicate_functions_ratchet` with a `--self-test` planting two identical functions in two files.
+  Built: `check_duplicate_functions_ratchet` counts same-name copies of 8 or more lines per tree (20 in the engine, 36 in the app on 2026-12-18) with a `--self-test` and a pytest (#7531); the shape match and the name-blind report are not built.
 - `code-org.review.monthly-numbers` [GAP] — The duplicate and dead code review is rerun each month from one command
   that prints its numbers table (dead files, dead declarations, tests-only symbols, operations with no hand-written
   caller, duplicate clusters) for the commit it read, so one month is compared with the last. Today the scans were
@@ -553,6 +554,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   The two ratchets of `Models` and `Services` (355 and 220 loose files) fall with each move and never rise (#1944;
   issue to file). Test (to write): the placement guard's own pytest gains the two cases;
   `check_file_placement --self-test`.
+  Built: `check_file_placement --since` judges both cases (a new `Models/` or `Services/` file that imports no UI framework and names no Views/App type; a new file for a feature that has a folder in the package, unless it is `Type+SwiftUI.swift`), with the self-test and pytest cases (#7514); the two ratchets of 355 and 220 files are held by the folder guard.
 - `code-org.core.no-upward-names` [GAP] — A file under `Models/` or `Services/` names no type declared under `Views/`
   or `App/`. Today 58 files name 74 view-declared types and 22 name an app-declared one (`LaunchProfile` is one); most
   of those types are not views at all (`ActivityDetails`, `WorkflowStatus`, `SidebarDestination`, `WorkflowBarPolicy`),

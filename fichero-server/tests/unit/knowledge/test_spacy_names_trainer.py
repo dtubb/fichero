@@ -13,7 +13,7 @@ from fichero_server.knowledge import spacy_ner
 from fichero_server.llm import local_models
 from fichero_server.training import spacy_names_local as trainer
 from tests.unit.jobs.test_training_on_this_mac import mac  # noqa: F401  (fixture)
-from tests.unit.kg.test_names_set_from_corrections import _entity, _folder, _page
+from tests.unit.knowledge.test_names_set_from_corrections import _entity, _folder, _page
 from fichero_server.models.knowledge import EntityType
 
 PEOPLE = ["Pedro Ruiz", "Ana Lopez", "Juan Soto", "Luis Vega", "Rosa Mena", "Inés Rey"]
