@@ -140,7 +140,7 @@
   {
     "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
     "pattern": "SECP256R1",
-    "count": 5,
+    "count": 4,
     "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
   },
   {
