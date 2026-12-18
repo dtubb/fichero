@@ -24,13 +24,12 @@ A4 = (595, 842)
 class PdfPage:
     """One page. ``texts`` are (x, y, text) or (x, y, text, font size): x and y in points from the page's
     top-left corner, y at the first line's baseline; a ``\\n`` in the text starts a line below. ``fill`` paints
-    the whole page in one (r, g, b) of 0..1. ``annotations`` are PDF dictionaries as written in the file."""
+    the whole page in one (r, g, b) of 0..1."""
 
     texts: list[tuple] = field(default_factory=list)
     size: tuple[float, float] | None = None
     rotation: int = 0
     fill: tuple[float, float, float] | None = None
-    annotations: list[bytes] = field(default_factory=list)
 
 
 def _string(text: str) -> bytes:
@@ -81,11 +80,10 @@ def pdf_bytes(
         width, height = page.size or size
         stream = _content(page, width, height)
         content = add(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
-        annotations = [add(body) for body in page.annotations]
         page_numbers.append(add(
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %g %g] /Rotate %d /Contents %d 0 R"
-            b" /Resources << /Font << /F1 3 0 R >> >> /Annots [%s] >>"
-            % (width, height, page.rotation, content, b" ".join(b"%d 0 R" % number for number in annotations))
+            b" /Resources << /Font << /F1 3 0 R >> >> >>"
+            % (width, height, page.rotation, content)
         ))
     catalog = b"<< /Type /Catalog /Pages 2 0 R"
     if page_labels:
