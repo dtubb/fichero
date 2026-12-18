@@ -807,3 +807,18 @@ def test_import_folder_sends_more_files_than_the_process_may_hold_open(tmp_path)
     for file in files:
         assert f'filename="Letters/{file.name}"'.encode() in seen[0].content
         assert f"page {file.stem}".encode() in seen[0].content
+
+
+def test_import_folder_names_a_listed_file_that_cannot_be_read(tmp_path):
+    """#4579: a listed file that is gone is refused with its path, and no request is sent."""
+    top = tmp_path / "Letters"
+    top.mkdir()
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={})
+
+    with pytest.raises(FicheroError, match="for upload: .*gone.txt"):
+        _client(handler).import_folder(top, [top / "gone.txt"])
+    assert seen == []
