@@ -3077,6 +3077,14 @@ def resume(db: "Database") -> None:
         f"AND kind NOT IN ({', '.join('?' for _ in FAR_SIDE_KINDS)}){not_live}",
         [QUIT_REASON, *FAR_SIDE_KINDS, *live],
     )
+    # That watcher row, left running by the engine that is gone, waits again so this engine's scheduler follows it; it is
+    # never set aside however often that happens (`compute.job.another-engine-never-fails-what-it-cannot-reach`).
+    db.execute(
+        f"UPDATE jobs SET state = 'waiting'{_clear_waiting_on(db)} "
+        f"WHERE state = 'running' AND (COALESCE(target, '') = 'huggingface-jobs' "
+        f"OR kind IN ({', '.join('?' for _ in FAR_SIDE_KINDS)})){not_live}",
+        [*FAR_SIDE_KINDS, *live],
+    )
     # A page whose thumbnail is already there needs no job: one left queued, interrupted just now, or set aside after
     # its kills, would hold the heavy work queued after it for good (#5845). After the reset above, so a thumbnail job
     # that was running when the engine stopped is settled too.
