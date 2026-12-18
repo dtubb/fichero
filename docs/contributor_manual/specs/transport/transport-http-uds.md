@@ -217,7 +217,3 @@ Hard-gate: `transport.same-result` (the cross-transport invariant) + `transport.
   `sharing.listener`; (b) keep it and reword it to Sharing on alone. Pick (a): `sharing.listener` owns the listener.
 - The line `transport.event-delivery` (2026-12-03 audit): it cited #4511, which closed on 2026-11-29 for the test host, not for
   this test; a new issue is filed for Step 1.2.
-listener`). Options: (a) rule the line retired, with a `Spec-change:` trailer, and point at
-  `sharing.listener`; (b) keep it and reword it to Sharing on alone. Pick (a): `sharing.listener` owns the listener.
-- The line `transport.event-delivery` (2026-12-03 audit): it cited #4511, which closed on 2026-11-29 for the test host, not for
-  this test; a new issue is filed for Step 1.2.
