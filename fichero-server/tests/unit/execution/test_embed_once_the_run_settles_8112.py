@@ -2,12 +2,13 @@
 """
 from __future__ import annotations
 
-
 import pytest
 
 from fichero_server.execution import runner
-from fichero_server.importers.derivatives import EMBED_KIND, queue_embedding
+from fichero_server.importers.derivatives import queue_embedding
 from fichero_server.importers.embed_hold import release_held_embeds
+
+pytest_plugins = ["tests._embed_hold_8112"]  # the shared fixtures (a conftest is a pinned file)
 
 
 def test_a_multi_step_reading_run_over_n_documents_queues_n_embeds_after_its_last_step_and_none_during(db, live_run, embeds, save_page):
@@ -34,6 +35,7 @@ def test_a_save_outside_a_live_run_embeds_at_once(db, embeds):
 
 
 def test_a_twenty_page_run_queues_one_embed_per_document_after_it_ends_not_twenty(db, live_run, embeds, save_page):
+    """`search.embedding.once-per-settled-version` (#8112): a document is embedded once on its settled text, however many steps saved it."""
     docs = [f"doc{i}" for i in range(20)]
     for _step in range(2):  # two steps save each of the twenty pages
         for doc in docs:
