@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Callable
 
 from _check_floor import require_scan_floor
+import check_swift_layer_direction
 from check_swift_one_type_per_file import analyze, file_findings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,6 +39,8 @@ ROUTES = SERVER_PKG + "api/routes/"
 SERVER_TESTS = "fichero-server/tests/unit/"
 APP = "fichero/fichero/"
 SWIFT_TESTS = "fichero/Tests/Unit/"
+CORE_SOURCES = "fichero/fichero-core/Sources/FicheroCore/"
+UI_HALF = re.compile(r"\+(SwiftUI|AppKit|UIKit)\.swift$")  # `Type+SwiftUI.swift`: the UI half of a split type
 APP_LAYERS = ("App", "Models", "Services", "Intents", "Views", "Resources")
 MIRROR_LAYERS = ("Views", "Models", "Services", "App", "Intents")
 # Where a Python module name is judged: the four source trees.
@@ -175,6 +178,24 @@ def _judge_swift_name(path: str, tree: Tree) -> str | None:
     return None
 
 
+def _judge_swift_closed_once_moved(path: str, tree: Tree) -> str | None:
+    """`code-org.core.closed-once-moved`: new logic in Models/ or Services/ goes into the package, per batch (not whole-tree)."""
+    if tree.on_disk:
+        return None
+    rel = path[len(APP):]
+    parts = rel.split("/")
+    if len(parts) < 2 or parts[0] not in ("Models", "Services") or UI_HALF.search(parts[-1]):
+        return None
+    if len(parts) > 2 and tree.has_dir(CORE_SOURCES + parts[1]):
+        return f"{CORE_SOURCES}{parts[1]}/: the feature has a folder in the package; only the UI half (Type+SwiftUI.swift) stays in {parts[0]}/"
+    if "layer" not in tree._facts:
+        tree._facts["layer"] = check_swift_layer_direction.scan(tree.repo / "fichero" / "fichero")
+    upward, ui, _ = tree._facts["layer"]
+    if rel in ui or rel in check_swift_layer_direction.upward_files(upward):
+        return None
+    return f"{CORE_SOURCES}<Feature>/: a new file that imports no UI framework and names no type of Views/ or App/ goes into the package"
+
+
 def _judge_swift_test(path: str, tree: Tree) -> str | None:
     parts = path[len(SWIFT_TESTS):].split("/")
     name = parts[-1]
@@ -211,6 +232,7 @@ RULES: tuple[Rule, ...] = (
     Rule("swift layer", lambda p: p.startswith(APP) and p.endswith(".swift"), _judge_swift_layer),
     Rule("swift view place", lambda p: p.startswith(APP) and p.endswith(".swift"), _judge_swift_view_place),
     Rule("swift names", lambda p: p.startswith(APP) and p.endswith(".swift"), _judge_swift_name),
+    Rule("closed once moved", lambda p: p.startswith(APP) and p.endswith(".swift"), _judge_swift_closed_once_moved),
     Rule("swift tests", lambda p: p.startswith(SWIFT_TESTS) and p.endswith(".swift"), _judge_swift_test),
 )
 
@@ -406,14 +428,19 @@ _T = "fichero/Tests/Unit/"
 _RIGHT_ADDS.update({
     _A + "Views/Library/NewThingView.swift": "import SwiftUI\nstruct NewThingView: View {}\n",
     _A + "App/Menus/NewCommands.swift": "struct NewCommands: View {}\n",
-    _A + "Models/Library/NewThing.swift": "struct NewThing {}\n",
+    _A + "Models/Library/NewThing.swift": "import SwiftUI\nstruct NewThing {}\n",
+    _A + "Models/Library/NamesAView.swift": "struct NamesAView { let v: NewThingView }\n",  # names a Views/ type: stays
+    _A + "Models/Library/NewThing+SwiftUI.swift": "import SwiftUI\nextension NewThing {}\n",  # the UI half of a split
     _T + "general/Views/Library/NewThingViewTests.swift": "x\n",
     _T + "general/Engine/NewEngineTests.swift": "x\n",  # a test folder the base already had
     _T + "general/TestMoreFixtures.swift": "x\n",
 })
 _WRONG_ADDS.update({
     _A + "Loose.swift": "struct Loose {}\n",
-    _A + "Models/Library/WrongName.swift": "struct SomethingElse {}\n",
+    _A + "Models/Library/WrongName.swift": "import SwiftUI\nstruct SomethingElse {}\n",
+    _A + "Models/Library/PureLogic.swift": "struct PureLogic {}\n",  # no UI import, no view type: belongs in the package
+    _A + "Models/Packaged/MoreLogic.swift": "import SwiftUI\nstruct MoreLogic {}\n",  # its feature has a folder in the package
+    _A + "Services/Loose/Engine.swift": "struct Engine {}\n",
     _A + "Models/Library/Stray.swift": "struct StrayView: View {}\n",
     _A + "Views/Library/Odd.swift": "struct Odd: View {}\n",
     _A + "Views/Library/PaneiOS.swift": "struct PaneiOS {}\n",
@@ -423,6 +450,7 @@ _WRONG_ADDS.update({
 _BASE_FILES = {
     _A + "Views/Library/Old.swift": "struct Old {}\n",
     _A + "Models/Library/Old.swift": "struct Old {}\n",
+    CORE_SOURCES + "Packaged/Marker.swift": "public struct Marker {}\n",
     _T + "general/Engine/OldTests.swift": "x\n",
     **{_PKG + f"pkg{i}/__init__.py": "" for i in range(12)},
     _PKG + "core/__init__.py": "",
@@ -491,6 +519,9 @@ def _self_test() -> int:
             _A + "Loose.swift": "never at the app root",
             _A + "Models/Library/WrongName.swift": "named for its type",
             _A + "Models/Library/Stray.swift": "Views/<Feature>/",
+            _A + "Models/Library/PureLogic.swift": "imports no UI framework",
+            _A + "Models/Packaged/MoreLogic.swift": "the feature has a folder in the package",
+            _A + "Services/Loose/Engine.swift": "imports no UI framework",
             _A + "Views/Library/Odd.swift": "shape word",
             _A + "Views/Library/PaneiOS.swift": "IOS / MacOS",
             _T + "general/Views/Nowhere/ThingTests.swift": "no app folder",
