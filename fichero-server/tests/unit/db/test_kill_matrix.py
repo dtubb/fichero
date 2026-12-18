@@ -29,40 +29,51 @@ import pytest
 PYTHON = os.environ.get("FICHERO_KILL_MATRIX_PYTHON", sys.executable)
 ROWS = 20
 WAL_ROWS = 5
+#: The real-migration children read their row count from here, so the 100k load leg (tests/perf) reuses them.
+ROWS_ENV = "FICHERO_KILL_MATRIX_ROWS"
+_ROWS_ENV = f'int(os.environ.get("{ROWS_ENV}", "{ROWS}"))'
 
 _COMMON = r"""
 import json, os, signal, sys
 from pathlib import Path
 
 
-def seed(conn, table, n, start=0):
+def seed(conn, table, n):
+    # one row by hand, the other n - 1 copied from it with every unique or key column made distinct
     cols = conn.execute(f"PRAGMA table_info({table})").fetchall()
     uniques = {r[0] for r in conn.execute(
         "SELECT unnest(constraint_column_names) FROM duckdb_constraints() "
         "WHERE table_name = ? AND constraint_type IN ('PRIMARY KEY', 'UNIQUE')", [table]).fetchall()}
-    for i in range(start, start + n):
-        names, values = [], []
-        for _cid, name, typ, notnull, default, pk in cols:
-            if default is not None or not (notnull or pk or name in uniques):
-                continue
-            t = typ.upper()
-            if t.startswith(("VARCHAR", "TEXT")):
-                v = f"'{name}-{i}'"
-            elif t.startswith("TIMESTAMP"):
-                v = "TIMESTAMP '2026-01-01 00:00:00'"
-            elif t.startswith("BOOL"):
-                v = "FALSE"
-            elif t.startswith("JSON"):
-                v = "'{}'"
-            elif t.startswith(("INT", "BIGINT", "SMALLINT")):
-                v = str(i + 1)
-            elif t.startswith(("DOUBLE", "FLOAT")):
-                v = "0.5"
-            else:
-                raise SystemExit(f"cannot seed {table}.{name} of type {typ}")
-            names.append(name)
-            values.append(v)
-        conn.execute(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join(values)})")
+    names, values, distinct = [], [], {}
+    for _cid, name, typ, notnull, default, pk in cols:
+        if default is not None or not (notnull or pk or name in uniques):
+            continue
+        t = typ.upper()
+        if t.startswith(("VARCHAR", "TEXT")):
+            v = f"'{name}-0'"
+            distinct[name] = f"{name} || '-' || i"
+        elif t.startswith("TIMESTAMP"):
+            v = "TIMESTAMP '2026-01-01 00:00:00'"
+        elif t.startswith("BOOL"):
+            v = "FALSE"
+        elif t.startswith("JSON"):
+            v = "'{}'"
+        elif t.startswith(("INT", "BIGINT", "SMALLINT")):
+            v = "1"
+            distinct[name] = f"{name} + i"
+        elif t.startswith(("DOUBLE", "FLOAT")):
+            v = "0.5"
+        else:
+            raise SystemExit(f"cannot seed {table}.{name} of type {typ}")
+        names.append(name)
+        values.append(v)
+    listed = ", ".join(names)
+    conn.execute(f"INSERT INTO {table} ({listed}) VALUES ({', '.join(values)})")
+    if n > 1:
+        picked = ", ".join(distinct.get(c, c) for c in names)
+        conn.execute(
+            f"INSERT INTO {table} ({listed}) SELECT {picked} FROM (SELECT * FROM {table}) one, range(1, {n}) r(i)"
+        )
 
 
 def indexed_columns(conn, table):
@@ -251,7 +262,7 @@ real_pin = session.pin_utc_session
 session.pin_utc_session = lambda conn: Killer(real_pin(conn))
 open_database()
 kill()
-""".replace("ROWS", str(ROWS))
+""".replace("ROWS", _ROWS_ENV)
 )
 
 _REAL_CHECK = (
@@ -282,7 +293,7 @@ for cols in indexed_columns(conn, table):
         errors.append(f"{col}: {type(exc).__name__}: {str(exc).splitlines()[0]}")
 out["errors"] = errors
 print(json.dumps(out))
-""".replace("ROWS", str(ROWS))
+""".replace("ROWS", _ROWS_ENV)
 )
 
 _APP = [
