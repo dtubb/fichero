@@ -13,13 +13,6 @@ import pytest
 from fichero_server.media.pdf_render import PdfPages, PdfRenderError
 from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
 
-#: The test files that still import PyMuPDF (#4609). The list only shrinks: a file moved to `tests.pdf_writer`
-#: is taken off it, and no file is added.
-STILL_ON_PYMUPDF = {
-    "unit/media/test_pdf_text_layer_geometry.py",
-}
-
-
 def _imports_pymupdf(tree: ast.AST) -> bool:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -35,16 +28,15 @@ def _imports_pymupdf(tree: ast.AST) -> bool:
     return False
 
 
-def test_only_the_listed_test_files_import_pymupdf():
-    """A test file that imports `fitz` or `pymupdf` and is not on the list fails here, and so does a listed
-    file that no longer does (take it off the list)."""
+def test_no_test_file_imports_pymupdf():
+    """A test file that imports `fitz` or `pymupdf` fails here (#4609)."""
     root = Path(__file__).resolve().parents[2]
     found = {
         source.relative_to(root).as_posix()
         for source in root.rglob("*.py")
         if _imports_pymupdf(ast.parse(source.read_text(encoding="utf-8")))
     }
-    assert found == STILL_ON_PYMUPDF
+    assert found == set()
 
 
 def test_each_string_is_a_page_with_that_text(tmp_path):
