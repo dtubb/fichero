@@ -1602,6 +1602,23 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   Not built (2026-12-03, #6589): the rule counts per area once one train per area runs at the same time (4 of that
   area's last 5 green), and a depth past two is built only if an area holds 4 of 5 green and still queues. The gate is not
   lowered to raise the rate: at a 27% green share a second train is cancelled three times in four.
+- `local.train.swift-rung-also-on-github` [GAP] (#8091, owner 2026-12-18 "trains on GitHub"; step 1 of 3) — once `swift.yml` on
+  integration has 3 or more warm runs that restored its DerivedData cache, each train's Swift rung (build plus swift-tests: medians
+  508 s and 737 s on the iMac over 114 trains 12-16..12-18, max 1379 s and 2813 s) is also dispatched to `swift.yml` on GitHub's free
+  `xcode-27` runner at the train's candidate, report-only, beside the iMac's rung, which still decides. One `train-swift-hosted` row
+  per train records both results and wall times and `agree` (true, false, or none when GitHub did not run). A disagreement is an
+  alert, as a lying try is (`hosted.swift-try`). It holds the integration push's 1 running + 1 pending macOS job budget, never more.
+- `local.train.second-train-on-github` [GAP] (#8091, owner 2026-12-18; step 2 of 3) — after 10 trains in a row whose
+  `train-swift-hosted` row agrees (and no disagreement among the last 10), a second train (`local.train.second-train-on-the-first`)
+  runs all of its rungs on GitHub: the Python tiers on hosted Linux (`hosted_python`, `hosted_whole`) and the Swift rung on
+  `swift.yml`, so the iMac's build lock takes train A only. Its gate is unchanged: at least `[train].overlap_min_green` of the
+  area's last 5 green (today: 66 green, 26 red, 11 unresolved, 9 swift-held, 2 conflict of 114 trains since 12-16), never more than
+  two trains, and a second train's result still stands only when the first lands every step. A GitHub run that cannot start or
+  ends in an infrastructure conclusion is no result: the second train waits for the iMac, never lands on less.
+- `local.train.depth-three-per-area` [GAP] (#8091, owner 2026-12-18; step 3 of 3) — a third train (A > B > C) per area starts only
+  when that area holds 4 of its last 5 trains green (the rule in `local.train.second-train-on-the-first`) and still queues, and only
+  after `local.train.second-train-on-github` has run 10 second trains. The base reds (#8119, #8120, #8121, #8122) gate it: while any
+  is open, depth stays at two. No gate is lowered to reach a depth.
 - `local.train.speculative-cancel-is-no-result` [OK] (#6589; speed idea 4; built 2026-12-02) — a second train cancelled because its
   base did not land (`local.train.second-train-on-the-first`) is not a train result: it adds nothing to the last five results
   that `local.train.due-follows-the-green-share` reads and leaves the size of `local.train.size-follows-the-last-result`, so
