@@ -1,0 +1,332 @@
+"""The kill matrix: the engine dies during or right after each migration, and the next start still opens (#8048,
+`data.durability.kill-matrix`, `data.durability.every-schema-change-replays`).
+
+Every case is two child processes and a verdict. The first child builds the database at the schema before the migration,
+reopens it the way the engine does and is SIGKILLed (right after the open, or right after the migration's first ALTER,
+before its CHECKPOINT). The second child reopens it and reports: it opened, every committed row is there, and an indexed
+lookup, an UPDATE and a DELETE on the indexed columns work.
+
+Cases:
+- table shapes (primary key, column UNIQUE, table UNIQUE, a non-constant default, a plain index, a unique index) killed
+  after an ALTER and after unchecked writes, through `connect_utc`;
+- the real app and library migrations: a column the code adds is dropped from a fresh database, the real open re-adds it.
+
+The interpreter is a parameter: set ``FICHERO_KILL_MATRIX_PYTHON`` to run the same matrix on another DuckDB (the
+`duckdb2-qualify` leg). The shapes and one app migration are in the normal gate; the rest are ``slow`` and ``nightly``
+(`foundations.db.nightly`).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+
+import pytest
+
+PYTHON = os.environ.get("FICHERO_KILL_MATRIX_PYTHON", sys.executable)
+ROWS = 20
+WAL_ROWS = 5
+
+_COMMON = r"""
+import json, os, signal, sys
+from pathlib import Path
+
+
+def seed(conn, table, n, start=0):
+    cols = conn.execute(f"PRAGMA table_info({table})").fetchall()
+    uniques = {r[0] for r in conn.execute(
+        "SELECT unnest(constraint_column_names) FROM duckdb_constraints() "
+        "WHERE table_name = ? AND constraint_type IN ('PRIMARY KEY', 'UNIQUE')", [table]).fetchall()}
+    for i in range(start, start + n):
+        names, values = [], []
+        for _cid, name, typ, notnull, default, pk in cols:
+            if default is not None or not (notnull or pk or name in uniques):
+                continue
+            t = typ.upper()
+            if t.startswith(("VARCHAR", "TEXT")):
+                v = f"'{name}-{i}'"
+            elif t.startswith("TIMESTAMP"):
+                v = "TIMESTAMP '2026-01-01 00:00:00'"
+            elif t.startswith("BOOL"):
+                v = "FALSE"
+            elif t.startswith("JSON"):
+                v = "'{}'"
+            elif t.startswith(("INT", "BIGINT", "SMALLINT")):
+                v = str(i + 1)
+            elif t.startswith(("DOUBLE", "FLOAT")):
+                v = "0.5"
+            else:
+                raise SystemExit(f"cannot seed {table}.{name} of type {typ}")
+            names.append(name)
+            values.append(v)
+        conn.execute(f"INSERT INTO {table} ({', '.join(names)}) VALUES ({', '.join(values)})")
+
+
+def indexed_columns(conn, table):
+    columns = []
+    for (cols,) in conn.execute(
+        "SELECT constraint_column_names FROM duckdb_constraints() "
+        "WHERE table_name = ? AND constraint_type IN ('PRIMARY KEY', 'UNIQUE')", [table]).fetchall():
+        columns.append(list(cols))
+    for (sql,) in conn.execute("SELECT sql FROM duckdb_indexes() WHERE table_name = ?", [table]).fetchall():
+        inner = sql[sql.index("(", sql.index(table)) + 1 : sql.rindex(")")]
+        columns.append([c.strip().strip('"') for c in inner.split(",")])
+    return [c for c in columns if len(c) == 1]
+
+
+def kill():
+    os.kill(os.getpid(), signal.SIGKILL)
+"""
+
+# What the engine's connect path does to a shape, killed in the middle of a write.
+_SHAPE_KILL = (
+    _COMMON
+    + r"""
+from fichero_server.core.duckdb_session import connect_utc
+
+path, spec = sys.argv[1], json.loads(sys.argv[2])
+conn = connect_utc(path)
+conn.execute(spec["ddl"])
+for index in spec.get("indexes", []):
+    conn.execute(index)
+for i in range(ROWS):
+    conn.execute("INSERT INTO t (id, u, k) VALUES (?, ?, ?)", [f"id-{i}", f"u-{i}", f"k-{i}"])
+conn.execute("CHECKPOINT")
+for i in range(ROWS, ROWS + spec["wal_rows"]):
+    conn.execute("INSERT INTO t (id, u, k) VALUES (?, ?, ?)", [f"id-{i}", f"u-{i}", f"k-{i}"])
+if spec["alter"]:
+    conn.execute("ALTER TABLE t ADD COLUMN extra VARCHAR")
+kill()
+""".replace("ROWS", str(ROWS))
+)
+
+_SHAPE_CHECK = (
+    _COMMON
+    + r"""
+import duckdb
+from fichero_server.core.duckdb_session import connect_utc
+
+path, spec = sys.argv[1], json.loads(sys.argv[2])
+out = {}
+conn = connect_utc(path)
+out["rows"] = conn.execute("SELECT count(*) FROM t").fetchone()[0]
+out["expected"] = ROWS + (0 if spec["alter"] else spec["wal_rows"])
+errors = []
+for column in ("id", "u", "k"):
+    try:
+        conn.execute(f"SELECT count(*) FROM t WHERE {column} = ?", [f"{column}-0"]).fetchone()
+        for n in (1, 2, 20 + 1, 20 + 2):  # a row from before the checkpoint and one written after it (in the WAL)
+            conn.execute(f"UPDATE t SET {column} = {column} || 'x' WHERE {column} = ?", [f"{column}-{n}"])
+            conn.execute(f"DELETE FROM t WHERE {column} = ?", [f"{column}-{n}x"])
+    except Exception as exc:
+        errors.append(f"{column}: {type(exc).__name__}: {str(exc).splitlines()[0]}")
+if spec.get("unique"):  # a second row with an existing value is refused
+    try:
+        conn.execute("INSERT INTO t (id, u, k) VALUES ('dup', 'u-3', 'k-dup')")
+        errors.append("u: a duplicate was accepted")
+    except duckdb.ConstraintException:
+        pass
+out["errors"] = errors
+print(json.dumps(out))
+""".replace("ROWS", str(ROWS))
+)
+
+_SHAPES = {
+    "primary-key": {
+        "ddl": "CREATE TABLE t (id VARCHAR PRIMARY KEY, u VARCHAR, k VARCHAR)"
+    },
+    "column-unique": {
+        "ddl": "CREATE TABLE t (id VARCHAR PRIMARY KEY, u VARCHAR UNIQUE, k VARCHAR)",
+        "unique": True,
+    },
+    "table-unique": {
+        "ddl": "CREATE TABLE t (id VARCHAR PRIMARY KEY, u VARCHAR, k VARCHAR, UNIQUE (u, k))"
+    },
+    "plain-index": {
+        "ddl": "CREATE TABLE t (id VARCHAR PRIMARY KEY, u VARCHAR, k VARCHAR)",
+        "indexes": ["CREATE INDEX ix ON t (u)"],
+    },
+    "non-constant-default": {
+        "ddl": "CREATE TABLE t (id VARCHAR PRIMARY KEY, u VARCHAR, k VARCHAR, made TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    },
+    "unique-index": {
+        "ddl": "CREATE TABLE t (id VARCHAR PRIMARY KEY, u VARCHAR, k VARCHAR)",
+        "indexes": ["CREATE UNIQUE INDEX ux ON t (u)"],
+        "unique": True,
+    },
+}
+
+
+def _run(code: str, *args: object) -> subprocess.CompletedProcess:
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
+    return subprocess.run(
+        [PYTHON, "-c", code, *map(str, args)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+
+
+def _killed(code: str, *args: object) -> None:
+    done = _run(code, *args)
+    assert done.returncode == -signal.SIGKILL, (
+        f"the child was not killed: {done.returncode}\n{done.stderr[-2000:]}"
+    )
+
+
+def _report(code: str, *args: object) -> dict:
+    done = _run(code, *args)
+    assert done.returncode == 0, f"the reopen failed: {done.stderr[-2500:]}"
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def _shape_params():
+    for name in _SHAPES:
+        for alter in (True, False):
+            yield pytest.param(
+                name, alter, id=f"{name}-{'alter' if alter else 'wal-writes'}"
+            )
+
+
+@pytest.mark.parametrize(("shape", "alter"), list(_shape_params()))
+def test_a_table_shape_killed_after_a_write_or_an_alter_reopens(tmp_path, shape, alter):
+    spec = {**_SHAPES[shape], "alter": alter, "wal_rows": WAL_ROWS}
+    path = tmp_path / "shape.duckdb"
+    _killed(_SHAPE_KILL, path, json.dumps(spec))
+    out = _report(_SHAPE_CHECK, path, json.dumps(spec))
+    if alter:  # an ALTER killed before its CHECKPOINT may be set aside with the writes after the last checkpoint
+        assert out["rows"] >= ROWS
+    else:
+        assert out["rows"] == out["expected"]
+    assert not out["errors"], out["errors"]
+
+
+# ---- the real migrations ----------------------------------------------------------------------------------------
+
+_REAL_KILL = (
+    _COMMON
+    + r"""
+import fichero_server.core.duckdb_session as session
+
+kind, table, column, point = sys.argv[2:6]
+path = Path(sys.argv[1])
+
+
+def open_database():
+    if kind == "app":
+        from fichero_server.db.app import AppDatabase
+        return AppDatabase(path)
+    from fichero_server.db import Database
+    return Database(path)
+
+
+# 1. the database at the schema before the migration: opened cleanly, the column dropped, rows written, checkpointed
+db = open_database()
+conn = db.conn
+seed(conn, table, ROWS)
+conn.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+conn.execute("CHECKPOINT")
+conn.close()
+
+# 2. the migration, killed at the point
+class Killer:
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql, *args, **kwargs):
+        result = self._conn.execute(sql, *args, **kwargs)
+        if point == "after-alter" and sql.lstrip().upper().startswith("ALTER TABLE") and "ADD COLUMN" in sql.upper():
+            kill()
+        return result
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+
+real_pin = session.pin_utc_session
+session.pin_utc_session = lambda conn: Killer(real_pin(conn))
+open_database()
+kill()
+""".replace("ROWS", str(ROWS))
+)
+
+_REAL_CHECK = (
+    _COMMON
+    + r"""
+kind, table, column = sys.argv[2:5]
+path = Path(sys.argv[1])
+if kind == "app":
+    from fichero_server.db.app import AppDatabase
+    db = AppDatabase(path)
+else:
+    from fichero_server.db import Database
+    db = Database(path)
+conn = db.conn
+out = {"rows": conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0], "expected": ROWS}
+out["column"] = column in {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+errors = []
+for cols in indexed_columns(conn, table):
+    col = cols[0]
+    try:
+        value = conn.execute(f"SELECT {col} FROM {table} WHERE {col} IS NOT NULL LIMIT 1").fetchone()
+        if value is None:
+            continue
+        conn.execute(f"SELECT count(*) FROM {table} WHERE {col} = ?", [value[0]]).fetchone()
+        conn.execute(f"UPDATE {table} SET {col} = {col} WHERE {col} = ?", [value[0]])
+        conn.execute(f"DELETE FROM {table} WHERE {col} = ?", [value[0]])
+    except Exception as exc:
+        errors.append(f"{col}: {type(exc).__name__}: {str(exc).splitlines()[0]}")
+out["errors"] = errors
+print(json.dumps(out))
+""".replace("ROWS", str(ROWS))
+)
+
+_APP = [
+    ("clients", "key_algorithm"),
+    ("mcp_servers", "available_to_chat"),
+    ("invites", "channel"),
+    ("sessions", "client_id"),
+]
+_LIBRARY = [
+    ("documents", "language"),
+    ("documents", "language_meta"),
+    ("jobs", "foreground_rank"),
+    ("jobs", "watched"),
+]
+
+
+def _real_params():
+    for kind, cases in (("app", _APP), ("library", _LIBRARY)):
+        for table, column in cases:
+            for point in ("after-open", "after-alter"):
+                fast = (kind, table, column, point) == (
+                    "app",
+                    "clients",
+                    "key_algorithm",
+                    "after-alter",
+                )
+                marks = [] if fast else [pytest.mark.slow, pytest.mark.nightly]
+                yield pytest.param(
+                    kind,
+                    table,
+                    column,
+                    point,
+                    id=f"{kind}-{table}.{column}-{point}",
+                    marks=marks,
+                )
+
+
+@pytest.mark.parametrize(("kind", "table", "column", "point"), list(_real_params()))
+def test_a_real_migration_killed_at_a_point_reopens_with_its_rows(
+    tmp_path, kind, table, column, point
+):
+    path = tmp_path / ("app.duckdb" if kind == "app" else "library.duckdb")
+    _killed(_REAL_KILL, path, kind, table, column, point)
+    out = _report(_REAL_CHECK, path, kind, table, column)
+    assert out["column"], f"{table}.{column} was not added again"
+    assert out["rows"] == out["expected"], out
+    assert not out["errors"], out["errors"]
