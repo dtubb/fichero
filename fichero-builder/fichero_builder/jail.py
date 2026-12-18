@@ -150,3 +150,15 @@ def note_unjailed(j: Jail | None, what: str, **fields) -> None:
     if j is not None and not j.enabled:
         from fichero_builder import journal
         journal.append("unjailed", what=what, user=j.user, **fields)
+
+
+def readable_copy(feed: str | None, path: str) -> str:
+    """#8105: a file a message points a jailed worker at lives in the lane's inbox (`feed`, world-readable), never in the builder's
+    state dir, which the worker cannot read. Copies `path` there as `ref-<name>` (mode 0644) and returns the copy's path; with no
+    inbox (a lane that is not jailed) the path itself."""
+    if not feed or not Path(feed).is_dir():
+        return path
+    dest = Path(feed) / f"ref-{Path(path).name}"
+    dest.write_text(Path(path).read_text())
+    dest.chmod(0o644)
+    return str(dest)

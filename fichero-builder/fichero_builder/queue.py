@@ -3305,7 +3305,7 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
             tmux_as_worker(j, "send-keys", "-t", wins[0], "Enter")
 
     def redeliver(lane, step):
-        return nudge(lane, f"Read {brief_of(step)} and do what it says; end your turn with the DONE line it names.")
+        return nudge(lane, f"Read {jail.readable_copy(lane.get('feed'), brief_of(step))} and do what it says; end your turn with the DONE line it names.")
 
     def stop_retry(lane_id, step, aid):
         lane = next((x for x in load() if x["id"] == lane_id), None)
