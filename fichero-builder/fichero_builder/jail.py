@@ -78,6 +78,8 @@ class Jail:
     def argv(self, argv: list[str], cwd=None, env: dict | None = None) -> list[str]:
         """`argv` as the jailed user: clean environment (only `env`), HOME the user's own, optional cwd."""
         env = {**(env or {}), "PATH": _path_with_git((env or {}).get("PATH", ""))}  # a real git first, never the xcrun shim
+        if self.workroot:  # pyc of pinned code go under the workroot, never into a pin the loop's user must be able to prune (12-18)
+            env.setdefault("PYTHONPYCACHEPREFIX", f"{self.workroot.rstrip('/')}/.pycache")
         e = [f"{k}={v}" for k, v in env.items() if k != "HOME"]
         home = env.get("HOME", "")
         if not (self.workroot and home.startswith(self.workroot.rstrip("/") + "/")):

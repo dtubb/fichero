@@ -63,3 +63,31 @@ def test_a_name_in_a_recent_ladder_json_or_a_running_command_is_kept_and_a_stale
     gone, _b = pin_prune.prune(str(repo), pins, keep, newest=0)
     assert sorted(gone) == sorted([names[1], names[3]])
     assert sorted(p.name for p in pins.iterdir()) == sorted([names[0], names[2]])
+
+
+def test_pyc_of_another_user_go_as_the_jail_user_and_a_copy_still_there_is_named_not_counted(world, monkeypatch):
+    """12-18: in 5 pins the loop's user could not delete fichero_builder/__pycache__/*.pyc a worker wrote ("Permission denied")."""
+    repo, pins, names, root = world
+    old = names[0]
+    (pins / old / "pkg" / "__pycache__").mkdir(parents=True)
+    (pins / old / "pkg" / "__pycache__" / "x.pyc").write_text("pyc")
+    ran = []
+    gone, _b = pin_prune.prune(str(repo), pins, set(), newest=3, as_jail=lambda script: ran.append(script) or subprocess.run(["sh", "-c", script]))
+    assert gone == [old] and not (pins / old).exists() and "__pycache__" in ran[0] and str(pins / old) in ran[0]
+    # a copy the jail user cannot clear either stays on disk: named in `stuck`, its branch kept, not counted
+    nxt = names[1]
+    real_rmtree, real_run, stuck = pin_prune.shutil.rmtree, subprocess.run, []
+    monkeypatch.setattr(pin_prune.shutil, "rmtree", lambda p, ignore_errors=False: None)
+    monkeypatch.setattr(pin_prune.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(argv, 0, "", "")
+                        if argv[3:5] == ["worktree", "remove"] else real_run(argv, **k))
+    gone, _b = pin_prune.prune(str(repo), pins, set(), newest=2, stuck=stuck)
+    monkeypatch.setattr(pin_prune.shutil, "rmtree", real_rmtree)
+    monkeypatch.setattr(pin_prune.subprocess, "run", real_run)
+    assert gone == [] and stuck == [nxt] and (pins / nxt).is_dir() and nxt in g(repo, "branch", "--list", "pinned-*")
+
+
+def test_a_jailed_command_writes_its_pyc_under_the_workroot_never_into_a_pin():
+    from fichero_builder import jail
+    j = jail.Jail(user="w", workroot="/wr")
+    argv = j.argv(["python", "-c", "1"], env={"PATH": "/usr/bin"})
+    assert "PYTHONPYCACHEPREFIX=/wr/.pycache" in argv

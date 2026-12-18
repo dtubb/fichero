@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import time
@@ -43,8 +44,10 @@ def referenced(workroot: str = "", now: float | None = None, ps: str | None = No
     return out
 
 
-def prune(repo: str, pinned_dir: Path, keep: set[str], newest: int | None = None) -> tuple[list[str], int]:
-    """Remove every pinned-* copy (worktree, branch, bare dir) under `pinned_dir` not in `keep` and not among the `newest`; (names, bytes)."""
+def prune(repo: str, pinned_dir: Path, keep: set[str], newest: int | None = None, as_jail=None, stuck: list | None = None) -> tuple[list[str], int]:
+    """Remove every pinned-* copy (worktree, branch, bare dir) under `pinned_dir` not in `keep` and not among the `newest`; (names, bytes).
+    A worker running pinned code wrote `__pycache__/*.pyc` the loop's user cannot delete (12-18: 5 pins, "Permission denied"): those
+    go first as the jail user (`as_jail(script)`); a copy still on disk after that is named in `stuck`, never counted as removed."""
     from fichero_builder import landed
     git = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)  # noqa: E731
     refs = git("for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads/pinned-*").stdout.split()
@@ -56,10 +59,15 @@ def prune(repo: str, pinned_dir: Path, keep: set[str], newest: int | None = None
         for name in sorted((set(dirs) | set(refs)) - held):
             path = Path(trees.get(name) or dirs.get(name) or "")
             size = _size(path) if path.name and path.is_dir() else 0
+            if as_jail is not None and path.name and path.is_dir():
+                as_jail(f"find {shlex.quote(str(path))} -name __pycache__ -type d -user \"$(id -un)\" -prune -exec rm -rf {{}} +")
             if name in trees:
                 git("worktree", "remove", "--force", trees[name])
             if path.name and path.is_dir() and path.parent == pinned_dir and path.name.startswith("pinned-"):
                 shutil.rmtree(path, ignore_errors=True)
+            if path.name and path.exists():  # something in it the loop's user cannot delete: kept, named, the branch with it
+                (stuck if stuck is not None else []).append(name)
+                continue
             if name in refs:
                 git("branch", "-D", name)
             gone.append(name)
@@ -94,8 +102,12 @@ def when_due(root, now: float | None = None) -> str:
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.write_text(time.strftime("%Y-%m-%dT%H:%M:%S"))
     keep = referenced(str((rules.get("jail") or {}).get("workroot", "")), now)
-    gone, freed = prune(repo, pinned_dir, keep)
+    from fichero_builder import jail, landed
+    j, stuck = jail.load(root), []
+    as_jail = (lambda script: landed.as_worker(j, script)) if j is not None and j.enabled and j.workroot else None
+    gone, freed = prune(repo, pinned_dir, keep, as_jail=as_jail, stuck=stuck)
     left = sum(1 for p in pinned_dir.glob("pinned-*") if p.is_dir())
-    journal.append("pin-prune", removed=len(gone), freed_mb=round(freed / 1e6), left=left, kept_referenced=len(keep), names=gone[:20],
-                   detail=f"{len(gone)} pinned copies removed ({freed / 1e9:.1f} GB), {left} left: the newest {KEEP} and every one in use")
+    journal.append("pin-prune", removed=len(gone), freed_mb=round(freed / 1e6), left=left, kept_referenced=len(keep), names=gone[:20], stuck=stuck[:20],
+                   detail=f"{len(gone)} pinned copies removed ({freed / 1e9:.1f} GB), {left} left: the newest {KEEP} and every one in use"
+                   + (f"; {len(stuck)} could not be removed (files of another user): {', '.join(stuck[:5])}" if stuck else ""))
     return f"{len(gone)} removed"
