@@ -2445,11 +2445,11 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         return {"ok": False, "skipped": False, "crashed": True, "remote_env_red": True, "remote": host, "results": [r]}
     if not r["ok"] and name != "perf" and not SOURCE_ERROR.search((r.get("errors") or "") + (r.get("stdout_tail") or "")) \
             and not (name in ("test", "ui", "swift-core", WORKER_TEST) and TEST_FAILED.search((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or ""))):
-        # 2026-12-06: Xcode 27 marks a failed Swift Testing run with an SF Symbol, not ✘, and prints `Failing tests:` on stderr;
-        # both were missed, so five real failures read as "the runner could not run the tests" and held every train
         # a red that names no Swift source error is that Mac's (a missing component, a package fetch, a timeout), never the code's
-        journal.append("check", state="build-remote-env-red", rung=name, runner=host, detail=(r.get("stderr_tail") or "")[-200:])
-        _build_env_red(host, name, (r.get("stderr_tail") or "")[-200:])
+        why = ((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or "")).rpartition("Build complete!")[2].strip()[-300:] if name == "swift-core" else (r.get("stderr_tail") or "")[-200:]
+        journal.append("check", state="build-remote-env-red", rung=name, runner=host, detail=why)  # #8117: a swift-core row says what the test run printed after its build
+        _build_env_red(host, name, why)
+        r = {**r, "stderr_tail": why} if name == "swift-core" else r
         return {"ok": False, "skipped": False, "remote_env_red": True, "remote": host, "results": [r]}  # the row stays: its stderr says why
     r["remote"] = host
     if shared:
