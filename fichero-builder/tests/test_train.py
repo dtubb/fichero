@@ -1904,3 +1904,10 @@ def test_an_entry_at_121_min_has_one_fix_step_and_a_second_pass_files_none(one_l
     assert train.reds_entries()["tests/test_q.py::test_r"]["fix"] == filed[0]
     queue.reds_tick(str(one_list), now=now + 73 * 3600)
     assert any(r.get("step") == "reds-expired" for r in journal.read() if r["event"] == "alert"), "an entry over 72 h is one alert"
+
+
+def test_the_committed_harness_sets_the_train_size_floor():
+    import tomllib
+    from pathlib import Path
+    cfg = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
+    assert cfg["train"]["size_min"] == 3
