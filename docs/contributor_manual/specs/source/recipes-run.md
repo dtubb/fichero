@@ -1364,6 +1364,36 @@ After `processing-model.md` Step 1.1 (the names) for 7.1, and `recipe-designer.m
 - Depends on: 7.1
 - Size: M
 
+### Stage 8 — Speed, measured (the issues of 2026-12-08 and after)
+
+Each step builds the behaviour lines its issues cite in section 15; where a line names no test, the step writes the test first.
+
+#### Step 8.1 — Kraken reads several pages at once, built where it runs (#7335, #7329)
+- Behaviours: `recipes-run.speed.kraken-built-where-kraken-runs`, `recipes-run.speed.kraken-pages-at-once`, `recipes-run.speed.threads-for-cpu-work`, `recipes-run.speed.processes-only-if-threads-short`, `recipes-run.speed.same-as-serial`
+- Tests: to write, with the tests those lines name
+- Size: M
+
+#### Step 8.2 — Every size comes from the measure (#7335, #7329)
+- Behaviours: `recipes-run.speed.gpu-first`, `recipes-run.speed.scales-to-the-machine`, `recipes-run.speed.calibrated-per-place`, `recipes-run.speed.kraken-knobs-measured`, `recipes-run.speed.yolo-knobs-measured`
+- Tests: to write, with the tests those lines name
+- Depends on: 8.1
+- Size: M
+
+#### Step 8.3 — The Mac stays responsive; pages flow between stages (#7329)
+- Behaviours: `recipes-run.speed.mac-stays-responsive`, `recipes-run.speed.pages-flow-between-stages`, `recipes-run.speed.model-loaded-once-per-run`, `recipes-run.speed.activity-window-cheap`, `recipes-run.speed.perf-record`
+- Tests: to write, with the tests those lines name
+- Size: M
+
+#### Step 8.4 — A cloud run is fast and pays once (#7336, #7329)
+- Behaviours: `recipes-run.speed.cloud-in-flight`, `recipes-run.speed.cloud-prompt-cached`, `recipes-run.speed.one-call-many-outputs`, `recipes-run.speed.cloud-batch-api`, `recipes-run.speed.reruns-only-what-changed`
+- Tests: to write, with the tests those lines name
+- Size: M
+
+#### Step 8.5 — Progress counts done work; a failed page stops only that page; a dense page is cut first (#7334, #6752)
+- Behaviours: `recipes-run.speed.progress-counts-done-work`, `recipes-run.steps.a-failed-page-stops-only-that-page`, `recipes-run.kraken.dense-pages-cut-first`
+- Tests: to write, with the tests those lines name
+- Size: M
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
