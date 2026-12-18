@@ -38,7 +38,7 @@ final class TrainedModelsStore {
     var startSheetModelId: String?
     var startSheets: [String: TrainingStartSheetFacts] = [:]
     var startSheetNotes: [String: String] = [:]
-    /// The run started from each model's start sheet (`TrainedModelsStore+Run`), and why one could not start, be read
+    /// The run started from each model's start sheet (`TrainedModelsStore+Cycle`), and why one could not start, be read
     /// or be stopped, by model id.
     var trainingRuns: [String: TrainingRunFacts] = [:]
     var trainingNotes: [String: String] = [:]
