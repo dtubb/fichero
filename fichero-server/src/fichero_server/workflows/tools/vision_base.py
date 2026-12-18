@@ -57,6 +57,9 @@ from fichero_server.llm.read_guard import (
     page_line_count,
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
+from fichero_server.workflows.tools.vision_call_guards import (  # noqa: F401 -- the tests import the first two from here
+    _is_call_signature_error, _is_non_retriable_provider_error, is_key_refusal, refuse_empty_image,
+)
 from fichero_server.workflows.types import PortDef, DataType
 
 # Pre-import macOS Vision/Quartz framework symbols at module load on the
@@ -162,76 +165,6 @@ def _vision_backoff_settings() -> dict:
 def _vision_breaker_threshold() -> int:
     """Consecutive-quota-failure count that OPENS a provider's breaker (#2543)."""
     return int(os.getenv("FICHERO_VISION_BREAKER_THRESHOLD", "5"))
-
-
-#: Python's own wording for "you called this function wrong". Narrow on
-#: purpose: a TypeError raised INSIDE a provider call (bad payload, wrong type
-#: in a response) is a data problem that should still degrade to an empty page,
-#: exactly as before. Only a mismatch in how WE invoked the callable is a bug
-#: worth failing the file for — there is no fallback that makes a wrong call
-#: right, and swallowing it produces a green run over zero transcriptions.
-_CALL_SIGNATURE_ERROR_MARKERS = (
-    "unexpected keyword argument",
-    "required positional argument",
-    "positional arguments but",
-    "missing 1 required",
-    "takes no arguments",
-)
-
-
-def _is_call_signature_error(message: str) -> bool:
-    """True when a TypeError says the CALL was malformed, not the data."""
-    lowered = (message or "").lower()
-    return any(marker in lowered for marker in _CALL_SIGNATURE_ERROR_MARKERS)
-
-
-def _is_non_retriable_provider_error(message: str) -> bool:
-    """Provider errors that should fail immediately without retries."""
-    msg = (message or "").lower()
-    return any(
-        token in msg
-        for token in (
-            "key limit exceeded",
-            "insufficient_quota",
-            "insufficient quota",
-            "quota",
-            "invalid api key",
-            "unauthorized",
-            "authentication",
-            "401",
-            "402",
-            "403",
-        )
-    )
-
-
-def _auth_failure_text(err: str) -> str | None:
-    """The key-named sentence when a provider error says the key was refused (401/403), else None."""
-    msg = (err or "").lower()
-    if any(t in msg for t in ("invalid api key", "unauthorized", "authentication", "401", "403")):
-        return describe_vision_failure(VISION_ERROR_KEY_REFUSED, detail=err)
-    return None
-
-
-def _refuse_empty_image(image_uri: str | None, config: Any, file_path: str) -> None:
-    """Log what one vision call sends (model, provider, key seen, image bytes) and refuse an empty image before calling.
-
-    An empty image on every page looks like "the model answered with nothing"; the cause is ours, so say it (#8113)."""
-    payload = (image_uri or "").partition(",")[2]
-    try:
-        size = len(base64.b64decode(payload, validate=False)) if payload else 0
-    except Exception:
-        size = 0
-    logger.info(
-        "Vision call for %s: model=%s provider=%s key_found=%s image_bytes=%d",
-        Path(file_path).name, getattr(config, "model", None), getattr(config, "provider", None),
-        bool(getattr(config, "api_key", None)), size,
-    )
-    if size == 0:
-        raise ValueError(
-            f"The image for {Path(file_path).name} is empty (0 bytes), so nothing was sent to the model "
-            f"(model {getattr(config, 'model', None)})"
-        )
 
 
 def _log_vision_warning(message: str, file_path: str = None):
@@ -5402,7 +5335,7 @@ async def process_vision(
                             max_dimension=max_image_dimension,
                         )
 
-                    _refuse_empty_image(image_uri, effective_config, file_path)
+                    refuse_empty_image(image_uri, effective_config, file_path)
 
                     if is_thinking_model(effective_config.model):
                         # Use Inference API for thinking models
@@ -5668,8 +5601,7 @@ async def process_vision(
                     f"{Path(file_path).name} after retries [{error_kind}]: "
                     f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}"
                     f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. "
-                    f"Model {getattr(effective_config, 'model', None)}, provider {getattr(effective_config, 'provider', None)}. "
-                    f"No transcription artifact saved."
+                    f"Model {effective_config.model}, provider {effective_config.provider}. No transcription artifact saved."
                 )
                 logger.warning(msg)
                 _log_vision_warning(msg, file_path)
@@ -6216,7 +6148,9 @@ async def process_vision(
             # for the lane must end the run as cancelled or paused, not as this file's error.
             raise
         except Exception as e:
-            err = _auth_failure_text(failure_text(e)) or failure_text(e)
+            err = failure_text(e)
+            if is_key_refusal(err):
+                err = describe_vision_failure(VISION_ERROR_KEY_REFUSED, detail=err)
             if _is_non_retriable_provider_error(err):
                 msg = f"Vision processing failed for {Path(file_path).name} with non-retriable provider/auth/quota error: {err}"
                 logger.error(msg)
