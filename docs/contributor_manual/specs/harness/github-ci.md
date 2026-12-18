@@ -159,7 +159,7 @@ it. Spec-change: owner 2026-11-20.
   (the cache step keeps its name, its package key and both paths).
 
 - `hosted.swift-on-integration` [PARTIAL] (#8091, manager 2026-12-18; no run of it read yet) — `swift.yml` builds and unit-tests
-  the macOS app on every integration push that touches `fichero/`, report-only (`continue-on-error: true`) until five green runs
+  the macOS app on every integration push that touches `fichero/`, report-only (`continue-on-error` on a push) until five green runs
   are read, beside the iMac and Pro gates, never instead of them. The repo is public, so the standard `xcode-27` runner is free
   (5 macOS jobs at once); an `-xlarge` runner is billed and never used. Its pushes share one concurrency group that is never
   cancelled, so integration holds at most 1 running + 1 pending macOS job (the newest pending push replaces an older pending
@@ -167,9 +167,20 @@ it. Spec-change: owner 2026-11-20.
   `tests` (build-for-testing, then all of `FicheroTests` or the given test ids, each checked against
   `FicheroTests(/Name){0,2}` before it reaches xcodebuild) or `ios-sim` (a generic iOS Simulator build); each mode has its own
   DerivedData cache (the steps and the warm-build manifest of `hosted.swift-job-builds-warm`). No secrets, no deploy, read-only
-  contents. The job summary names the cache state (cold or warm) and the build and job minutes.
+  contents. The job summary names the cache state (cold or warm) and the build and job minutes. A dispatch is never
+  `continue-on-error`: a try's red build is a red run.
   Acceptance: the shape test. Test:
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_swift_yml_runs_integration_pushes_report_only_on_free_xcode_27_one_group_never_cancelled_and_three_modes`.
+
+- `hosted.swift-try` [PARTIAL] (#8091, owner design 2026-12-18; route (b) built, (a) and (c) next) — a worker proves a Swift change
+  with `builder try --compile` (build-for-testing) or `--swift-tests [FicheroTests/Suite[/test] ...]`; it never runs Xcode's tools
+  itself. The loop takes the request as it takes every try (bundle, the public-boundary check and gitleaks, fail closed) and
+  routes it: (a) a free Swift gate slot on the iMac or the Pro (next), (b) `swift.yml` on GitHub's free `xcode-27` runner,
+  dispatched from the land branch so integration's warm DerivedData cache is read, (c) Xcode Cloud only when
+  `[ci].xcode_cloud_hours_month` > 0 (0 today). Swift tries hold at most 2 of GitHub's 5 macOS jobs, inside `[ci].try_share`. The
+  result file gains `where` (imac | pro | github | xcode-cloud) and keeps the head sha; a red lists the compiler errors and failed
+  test cases. A Swift try that cannot start says NOT RUN, never a local fallback. A try is advice, never a landing pass: the review
+  and the train still run the real Swift rung. Test: `fichero-builder/tests/test_try_run.py::test_a_swift_try_dispatches_swift_yml_from_the_land_branch_says_where_and_never_falls_back_to_the_workers_tree`.
 
 ## Xcode Cloud
 

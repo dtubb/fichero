@@ -424,7 +424,7 @@ def test_swift_yml_runs_integration_pushes_report_only_on_free_xcode_27_one_grou
     assert doc["permissions"] == {"contents": "read"}
     job = doc["jobs"]["swift"]
     assert job["runs-on"] == "xcode-27" and not re.search(r"runs-on:.*xlarge", text.replace("# the standard image, free on a public repo; NEVER an -xlarge runner (billed)", "")), "the free standard runner only"
-    assert job["continue-on-error"] is True, "report-only until five green runs are read"
+    assert job["continue-on-error"] == "${{ github.event_name == 'push' }}", "a push is report-only; a try's dispatch must say red when red"
     assert "secrets." not in text and "deploy" not in " ".join(s.get("run", "") for s in job["steps"])
     steps = _steps(job)
     assert "Swift NOT RUN" in steps["Select Xcode"]["run"] and "exit 0" in steps["Select Xcode"]["run"]

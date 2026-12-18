@@ -49,10 +49,14 @@ up; when it cites a heading, read that heading before touching the area.
 Run your own cheap rungs in the foreground (never background a check and wait: the turn ends and nothing is committed):
 lint on the changed files, a quick single test file here, and the guards for the areas you touched.
 By default the wider runs go to GitHub's runners, not this Mac: commit, then
-- every scripts/check_*.py before DONE: `builder-try --guards $(grep -L -E 'swiftlint|xcodebuild|xcrun' scripts/check_*.py | xargs -n1 basename | sed 's/[.]py$//')`
-  (the few that name swiftlint, xcodebuild or xcrun need the Mac: run those here);
-- any test run wider than a few files (a whole directory or tier): `builder-try --tests <dir>`.
-It waits, prints the run's URL and its verdict, and says FELL BACK when it ran them here instead: that is fine. A try never lands anything.
+- every scripts/check_*.py before DONE: `builder-try --guards $(grep -L -E 'swiftlint|xcode[b]uild|xcrun' scripts/check_*.py | xargs -n1 basename | sed 's/[.]py$//')`
+  (the few that need the Mac's Swift tools are left to the ladder);
+- any test run wider than a few files (a whole directory or tier): `builder-try --tests <dir>`;
+- a Swift change: prove it builds with `builder-try --compile`, and its unit tests with `builder-try --swift-tests`
+  (all of FicheroTests) or `builder-try --swift-tests FicheroTests/Suite[/test]`. You never run Xcode's tools yourself.
+It waits, prints the run's URL and its verdict (a red names the failing guards, tests or compiler errors), and says FELL BACK
+when it ran them here instead: that is fine. A Swift try that cannot start says NOT RUN. A try never lands anything: the
+ladder still runs the real build after you.
 
 The builder's ladder runs after you, elsewhere, and you cannot run it: the project's full checks, your tests red on the
 base and green on your head, the build, then a reviewer who reads the whole diff. A red there comes back as a new brief.

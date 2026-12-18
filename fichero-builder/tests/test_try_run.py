@@ -64,7 +64,7 @@ class Hosted:
         self.key = inputs["key"]
 
     def runs(self, workflow):
-        word = "python" if workflow == actions.PYTHON_WORKFLOW else "guards"
+        word = {actions.PYTHON_WORKFLOW: "python", actions.SWIFT_WORKFLOW: "swift"}.get(workflow, "guards")
         return [{"id": 77, "title": f"{word} {self.key}", "status": "completed", "conclusion": self.conclusion}]
 
 
@@ -102,7 +102,9 @@ def test_tries_are_off_until_a_share_is_set_and_only_tests_and_guards_run(world)
     h = Hosted()
     got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean)
     assert got["state"] == "refused" and "try_share" in got["why"] and h.calls == []
-    assert "not 'compile'" in try_run.refusal("lane-x", "compile", [])
+    assert "not 'xcodebuild'" in try_run.refusal("lane-x", "xcodebuild", []) and "no arguments" in try_run.refusal("lane-x", "compile", ["x"])
+    assert try_run.refusal("lane-x", "swift-tests", ["-only-testing:x"]) and try_run.refusal("lane-x", "swift-tests", ["FicheroTests/A;rm"])
+    assert not try_run.refusal("lane-x", "swift-tests", ["FicheroTests/Suite/test_a"]) and not try_run.refusal("lane-x", "compile", [])
     assert try_run.refusal("lane-x", "tests", ["--upload-pack=x"]) and try_run.refusal("lane-x", "tests", ["fichero-server/../x"])
     assert try_run.refusal("lane-x", "guards", ["rm -rf"]) and try_run.refusal("-x", "guards", ["check_a"])
     with pytest.raises(ValueError, match="try_share"):
@@ -221,3 +223,31 @@ def test_a_red_tests_try_lists_the_failing_ids_with_their_errors(world):
     got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean)
     assert got["failed"] == [{"test": "fichero-server/test_x.py::test_x", "error": "AssertionError: assert 1 == 2", "job": "guards"}]
     assert "FAILED fichero-server/test_x.py::test_x - AssertionError: assert 1 == 2" in try_run.report(got)
+
+
+def test_a_swift_try_dispatches_swift_yml_from_the_land_branch_says_where_and_never_falls_back_to_the_workers_tree(world):
+    """hosted.swift-try (owner 12-18): a worker never runs xcodebuild; `builder try --compile` / `--swift-tests` go to xcode-27."""
+    h = Hosted()
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "swift-tests", ("FicheroTests/Suite",)), h=h, scan=_clean)
+    assert got["state"] == "green" and got["where"] == "github" and got["head"] == world["head"]
+    assert ("push", world["head"], "builder/try-lane-x") in h.calls and ("dispatch", "swift.yml", "integration") in h.calls, "its cache is integration's"
+    try_run.LEGS.update({"a": 1, "b": 1}), try_run.RUNNING.update({"a": threading.current_thread(), "b": threading.current_thread()})
+    try_run.SWIFT_LANES.update({"a", "b"})
+    try:
+        got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "compile", ()), h=Hosted(), scan=_clean,
+                              clock=iter(range(0, 10_000, 10)).__next__)
+        assert got["state"] == "none" and "Swift tries' share is full" in got["why"] and not got["fell_back"], "no local xcodebuild"
+    finally:
+        try_run.SWIFT_LANES.clear()
+
+
+def test_a_red_swift_try_lists_the_compiler_errors_and_failed_cases():
+    class H:
+        def jobs(self, run_id):
+            return [{"id": 1, "name": "Swift (tests)", "conclusion": "failure"}]
+
+        def failed_log(self, run_id, job_id):
+            return ("swift\tBuild\t2026-12-18T18:00:00.0Z /w/fichero/A.swift:3:1: error: cannot find 'x' in scope\n"
+                    "swift\tBuild\t2026-12-18T18:00:01.0Z ** BUILD FAILED **\n")
+    got = try_run.details(H(), 5, "compile")
+    assert [f["test"] for f in got] == ["/w/fichero/A.swift:3:1: error: cannot find 'x' in scope", "** BUILD FAILED **"]

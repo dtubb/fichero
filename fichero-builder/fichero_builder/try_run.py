@@ -20,14 +20,18 @@ from pathlib import Path
 
 from fichero_builder import client
 
-ALLOWED = ("python-check.yml", "guards.yml")  # the only workflows a try may start: no secrets, no deploy (test_try_run checks both files)
-KINDS = ("tests", "guards")  # `--compile` (the macOS Swift job) comes later, once the minutes and the concurrency are seen (manager 12-18)
+ALLOWED = ("python-check.yml", "guards.yml", "swift.yml")  # the only workflows a try may start: no secrets, no deploy (test_try_run checks each file)
+KINDS = ("tests", "guards", "compile", "swift-tests")  # compile / swift-tests: swift.yml on the free xcode-27 runner (owner 12-18, hosted.swift-try)
+SWIFT = {"compile": "compile", "swift-tests": "tests"}  # a Swift kind -> swift.yml's mode
+SWIFT_ID = re.compile(r"^FicheroTests(/[A-Za-z_][A-Za-z0-9_]*){0,2}$")
+SWIFT_SHARE = 2  # the most of GitHub's 5 macOS jobs the Swift tries hold at once (integration's swift.yml holds at most 2 more)
 LANE = re.compile(r"^[A-Za-z0-9][\w.-]{0,63}$")
 TEST_PATH = re.compile(r"^fichero-(server|builder)/[\w./-]+$")
 GUARD = re.compile(r"^check_\w+$")
 POLL_S = 15.0
 RUNNING: dict[str, threading.Thread] = {}  # lane -> its try's thread; one try per lane
 LEGS: dict[str, int] = {}  # lane -> the jobs its running try may hold on GitHub (the share counts these)
+SWIFT_LANES: set[str] = set()  # lanes whose running try is a Swift one (a macOS job)
 _LOCK = threading.Lock()
 
 
@@ -38,7 +42,7 @@ def paths(state: Path, lane: str) -> tuple[Path, Path, Path]:
 
 def legs(kind: str, args: list[str]) -> int:
     """The most jobs the try can hold at once: guards.yml one; python-check.yml its plan job and up to 12 legs of about 600 tests."""
-    return 1 if kind == "guards" else 1 + min(12, max(1, math.ceil(len(args) / 4)))
+    return 1 if kind in ("guards", *SWIFT) else 1 + min(12, max(1, math.ceil(len(args) / 4)))
 
 
 def refusal(lane: str, kind: str, args: list[str]) -> str:
@@ -47,9 +51,12 @@ def refusal(lane: str, kind: str, args: list[str]) -> str:
         return f"not a lane name: {lane!r}"
     if kind not in KINDS:
         return f"a try runs {' or '.join('--' + k for k in KINDS)}, not {kind!r}"
-    bad = [a for a in args if not (TEST_PATH if kind == "tests" else GUARD).match(a) or ".." in a]
+    if kind == "compile" and args:
+        return "--compile takes no arguments: it builds the app and its tests (build-for-testing)"
+    pat = {"tests": TEST_PATH, "guards": GUARD, "swift-tests": SWIFT_ID}.get(kind, GUARD)
+    bad = [a for a in args if not pat.match(a) or ".." in a]
     if bad:
-        return f"not a {'test path under fichero-server/ or fichero-builder/' if kind == 'tests' else 'guard name (check_*)'}: {bad[:3]}"
+        return f"not a {dict(tests='test path under fichero-server/ or fichero-builder/', guards='guard name (check_*)').get(kind, 'FicheroTests id (FicheroTests/Suite[/test])')}: {bad[:3]}"
     if kind == "tests" and not args:
         return "--tests needs at least one path"
     return ""
@@ -104,8 +111,11 @@ def share_free(h, ccfg, lane: str) -> str:
     jobs plus its legs over `try_share`."""
     with _LOCK:
         mine, others = LEGS.get(lane, 0), sum(n for k, n in LEGS.items() if k != lane and k in RUNNING)
+        swift = sum(1 for k in SWIFT_LANES if k != lane and k in RUNNING)
     if others + mine > ccfg.try_share:
         return f"the tries' share is full: {others} of {ccfg.try_share:g} jobs held by other tries, this one needs {mine}"
+    if lane in SWIFT_LANES and swift + 1 > SWIFT_SHARE:
+        return f"the Swift tries' share is full: {swift} of {SWIFT_SHARE} macOS jobs held by other tries"
     busy = 0
     for status in ("in_progress", "queued"):
         for r in h._api(f"actions/runs?status={status}&per_page=100").get("workflow_runs", []):
@@ -153,13 +163,19 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         h = h or ci.Hosted(ci.Cfg(wait_min=ccfg.wait_min, start_min=ccfg.start_min, repo=ccfg.repo), repo)
         with _LOCK:
             LEGS[lane] = legs(kind, args)
+            if kind in SWIFT:
+                SWIFT_LANES.add(lane)
         while why := share_free(h, ccfg, lane):
             if clock() - t0 >= ccfg.try_wait_s:
-                out.update(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why} for {ccfg.try_wait_s:g} s")
+                out.update(**(dict(state="none", why=f"not run: {why} for {ccfg.try_wait_s:g} s (a worker never runs xcodebuild itself)") if kind in SWIFT
+                              else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why} for {ccfg.try_wait_s:g} s")))
                 return out
             sleep(POLL_S)
         pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
-        if kind == "tests":
+        if kind in SWIFT:  # route (b) of the owner's order; (a) a free iMac/Pro gate slot and (c) Xcode Cloud come next (hosted.swift-try)
+            got = actions.fetch_swift(repo, head, f"try-{lane}", land, SWIFT[kind], args, max(ccfg.wait_min, 90) * 60, h=h)
+            out["where"] = "github"
+        elif kind == "tests":
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
             got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h)
@@ -167,7 +183,8 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=got.get("why", ""),
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
         if got["state"] not in ("green", "red"):
-            out.update(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {got.get('why', '')}")
+            out.update(**(dict(state="none", why=f"not run: {got.get('why', '')}") if kind in SWIFT
+                          else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {got.get('why', '')}")))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
             out["failed"] = details(h, got["run"], kind)
             if kind == "guards" and (names := [f["guard"] for f in out["failed"]]):
@@ -179,6 +196,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
     finally:
         with _LOCK:
             LEGS.pop(lane, None)
+            SWIFT_LANES.discard(lane)
         out["seconds"] = round(clock() - t0, 1)
         tmp = res_path.with_suffix(".tmp")
         tmp.write_text(json.dumps(out))
@@ -210,6 +228,9 @@ def details(h, run_id, kind: str) -> list[dict]:
                 if m := re.match(r"GUARD (check_\w+) red", ln):
                     start = max((k for k in range(i) if lines[k] == f"== {m.group(1)}"), default=i)
                     out.append({"guard": m.group(1), "tail": "\n".join(lines[start + 1:i][-TAIL_LINES:] or [ln])})
+        elif kind in SWIFT:  # xcodebuild: each compiler error and each failed test case, as written
+            hits = [ln.strip() for ln in lines if re.search(r"(?:^|\s)error: |Test Case .* failed|✘ Test .* failed|\*\* (?:BUILD|TEST) FAILED", ln)]
+            out += [{"test": h_[:300], "error": "", "job": j.get("name", "")} for h_ in dict.fromkeys(hits)][:TAIL_LINES]
         else:
             for ln in lines:
                 if m := re.match(r"(?:FAILED|ERROR) (\S+)(?: - (.*))?$", ln):

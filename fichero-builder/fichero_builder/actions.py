@@ -139,3 +139,32 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
         return {"state": "red", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']} ended failure"}
     except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
         return {"state": "none", "why": f"Actions not usable: {e}"}
+
+
+SWIFT_WORKFLOW = "swift.yml"
+
+
+def fetch_swift(root, head: str, branch: str, land: str, mode: str, only, timeout_s: float, h=None, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """#8091 hosted.swift-try: swift.yml's `mode` (compile | tests | ios-sim) of `head` on GitHub's free xcode-27 runner. The head is pushed
+    to HEAD_PREFIX + `branch` so the run can check it out; the workflow is dispatched from the land branch `land` (its own swift.yml, and
+    the DerivedData cache integration's pushes keep warm: a cache is read only from the run's own ref and the default branch).
+    {"state": "green"|"red"|"none", "run", "why"}; none: no finished run within `timeout_s`, or an end other than success or failure."""
+    h = h or ci.Hosted(ci.Cfg(wait_min=timeout_s / 60, start_min=timeout_s / 60), str(root))
+    only = sorted(only)
+    key = guards_key(head, land, [mode, *only])
+    try:
+        if err := h.push(head, HEAD_PREFIX + branch):
+            raise RuntimeError(f"push to origin {HEAD_PREFIX + branch} failed: {err}")
+        h.dispatch(land, {"head": head, "mode": mode, "only": " ".join(only), "key": key}, workflow=SWIFT_WORKFLOW)
+        t0 = clock()
+        while True:
+            run = next((r for r in h.runs(SWIFT_WORKFLOW) if r["title"] == f"swift {key}"), None)
+            if run and run["status"] == "completed":
+                if run["conclusion"] in ("success", "failure"):
+                    return {"state": "green" if run["conclusion"] == "success" else "red", "run": run["id"]}
+                return {"state": "none", "why": f"{SWIFT_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
+            if clock() - t0 > timeout_s:
+                return {"state": "none", "why": f"no finished {SWIFT_WORKFLOW} run 'swift {key}' within {timeout_s:g} s"}
+            sleep(POLL_S)
+    except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+        return {"state": "none", "why": f"Actions not usable: {e}"}

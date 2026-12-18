@@ -45,7 +45,7 @@ jobs:
     name: Swift (${{ inputs.mode || 'tests' }})
     runs-on: xcode-27  # the standard image, free on a public repo; NEVER an -xlarge runner (billed)
     timeout-minutes: 90
-    continue-on-error: true  # report-only until five green runs are read (hosted.swift-on-integration)
+    continue-on-error: ${{ github.event_name == 'push' }}  # an integration push is report-only until five green runs are read; a dispatch (a try) says red when red
     env:
       XCODE_MAJOR: '27'
       DERIVED: ${{ github.workspace }}/.ci/DerivedData

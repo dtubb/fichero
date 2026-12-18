@@ -211,6 +211,8 @@ def main(argv=None) -> int:
     tr_ = sub.add_parser("try", description=(_TRY_HELP := "run this worktree's committed tests (--tests PATH...) or guards (--guards check_x...) on GitHub's hosted runners, through the loop: "
                          "no credential here, a push scan first, one try per lane. A try NEVER lands anything: it only reports. When GitHub's share is full it runs here instead and says so (FELL BACK); exit 0 green, 1 red, 2 refused or no result"), help=_TRY_HELP)
     tr_.add_argument("--tests", nargs="+", default=[]), tr_.add_argument("--guards", nargs="+", default=[]), tr_.add_argument("--lane", default=""), tr_.add_argument("--root", default=".")
+    tr_.add_argument("--compile", action="store_true", help="build the macOS app and its tests on GitHub's xcode-27 runner (you never run xcodebuild yourself)")
+    tr_.add_argument("--swift-tests", nargs="*", default=None, help="the Swift unit tests (FicheroTests, or the given FicheroTests/Suite[/test] ids) on xcode-27")
     tr_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), tr_.add_argument("--wait-min", type=float, default=60.0)
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
     hv.add_argument("--state", help="where the journal and the lock live"), hv.add_argument("argv", nargs=argparse.REMAINDER)
@@ -940,10 +942,11 @@ def _try(a) -> int:
     import tomllib
     from fichero_builder import try_run
     root = Path(a.root).resolve()
-    if bool(a.tests) == bool(a.guards):
-        print("REFUSED: builder try --tests PATH... | --guards check_x...")
+    asked = [(k, list(v)) for k, v in (("tests", a.tests or None), ("guards", a.guards or None), ("compile", [] if a.compile else None), ("swift-tests", a.swift_tests)) if v is not None]
+    if len(asked) != 1:
+        print("REFUSED: builder try --tests PATH... | --guards check_x... | --compile | --swift-tests [FicheroTests/Suite...]")
         return 2
-    kind, args = ("tests", a.tests) if a.tests else ("guards", a.guards)
+    kind, args = asked[0]
     lane = a.lane or (root.name[3:] if root.name.startswith("wt-") else "")
     rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
     state = Path(a.state or Path(rules.get("jail", {}).get("workroot", "")) / "state")
