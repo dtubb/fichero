@@ -4697,11 +4697,16 @@ def register_generated_openapi_commands(
     def claims_list_revisions_get(
         ctx: typer.Context,
         claim_id: str = typer.Argument(..., help='Claim Id'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
     ) -> None:
         """List Claim Revisions (GET /api/claims/{claim_id}/revisions)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/claims/{claim_id}/revisions"
-            params = None
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 

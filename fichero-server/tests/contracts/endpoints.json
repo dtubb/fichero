@@ -3201,7 +3201,18 @@
         "path_params": [
           "claim_id"
         ],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          }
+        ],
         "request_model": null,
         "response_model": "StatementRevisionList"
       },
