@@ -37,7 +37,8 @@ class FakeHub:
         return "historian"
 
     def price_per_hour(self, flavor):
-        return {NOTEBOOK_FLAVOR: 0.4, "l4x1": 0.8}.get(flavor)
+        # a10g-large: $0.025 a minute, as test_hf_jobs_target's listing has it
+        return {NOTEBOOK_FLAVOR: 0.4, "l4x1": 0.8, "a10g-large": 1.5}.get(flavor)
 
     def cheapest(self, flavors):
         return "l4x1"
