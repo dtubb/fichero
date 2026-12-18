@@ -44,18 +44,10 @@ import pytest
 # ---------------------------------------------------------------------------
 
 def _make_pdf(path: Path, n_pages: int, *, with_text: bool = False) -> None:
-    """Write a real ``n_pages``-page PDF using fitz (PyMuPDF)."""
-    import fitz
+    """Write a real ``n_pages``-page PDF."""
+    from tests.pdf_writer import write_pdf
 
-    doc = fitz.open()
-    try:
-        for i in range(n_pages):
-            page = doc.new_page()
-            if with_text:
-                page.insert_text((72, 72), f"Page {i + 1} body text.")
-        doc.save(str(path))
-    finally:
-        doc.close()
+    write_pdf(path, [f"Page {i + 1} body text." if with_text else "" for i in range(n_pages)])
 
 
 def _make_png(path: Path) -> None:

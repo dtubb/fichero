@@ -4,8 +4,6 @@ import asyncio
 import sys
 from pathlib import Path
 
-import fitz
-
 from fichero_server.db import db_manager
 from fichero_server.models.knowledge import BookStructureNode
 from fichero_server.llm import LLMConfig
@@ -262,20 +260,9 @@ def _write_pdf_with_toc(
     page_count: int,
     page_label_prefix: str | None = None,
 ) -> None:
-    doc = fitz.open()
-    for _ in range(page_count):
-        doc.new_page()
+    from tests.pdf_writer import write_pdf
+
+    labels = None
     if page_label_prefix is not None:
-        doc.set_page_labels(
-            [
-                {
-                    "startpage": 0,
-                    "prefix": page_label_prefix,
-                    "style": "D",
-                    "firstpagenum": 1,
-                }
-            ]
-        )
-    doc.set_toc(toc)
-    doc.save(path)
-    doc.close()
+        labels = [{"startpage": 0, "prefix": page_label_prefix, "style": "D", "firstpagenum": 1}]
+    write_pdf(path, [""] * page_count, page_labels=labels, toc=toc)

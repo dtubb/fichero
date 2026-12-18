@@ -17,9 +17,9 @@ def test_extract_from_pdf_metadata_non_pdf_or_missing_path_returns_empty(tmp_pat
 
 
 def test_extract_from_pdf_metadata_parses_the_info_dictionary_and_authors(tmp_path):
-    from tests.unit.bibliography.test_bibliography_extractor import pdf_with_info
+    from tests.pdf_writer import write_pdf
 
-    path = pdf_with_info(tmp_path / "paper.pdf", {
+    path = write_pdf(tmp_path / "paper.pdf", [""], info={
         "Title": "  Sample Title ",
         "Author": "Alice;Bob, Carl",
         "Subject": "A historical dataset",

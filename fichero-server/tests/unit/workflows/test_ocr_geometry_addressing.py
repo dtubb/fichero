@@ -383,19 +383,11 @@ def test_geometry_unavailable_refuses_to_describe_a_captured_result():
 
 def _text_layer_of(tmp_path, text):
     """The text-layer geometry of a one-page PDF written here, holding `text` or nothing."""
-    import fitz
-
     from fichero_server.media.ocr_geometry import from_pdf_text_layer
     from fichero_server.media.pdf_render import PdfPages
+    from tests.pdf_writer import write_pdf
 
-    path = tmp_path / "page.pdf"
-    doc = fitz.open()
-    page = doc.new_page()
-    if text:
-        page.insert_text((72, 72), text)
-    doc.save(str(path))
-    doc.close()
-    with PdfPages(path) as pdf:
+    with PdfPages(write_pdf(tmp_path / "page.pdf", [text or ""])) as pdf:
         return from_pdf_text_layer(pdf, 0)
 
 
