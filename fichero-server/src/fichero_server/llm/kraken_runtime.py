@@ -1095,7 +1095,6 @@ def _kraken_call_once(op: Callable[[], _T]) -> _T:
 
     forbid_in_get("a Kraken read")
     require_installed()
-    _shim_cross_for_2d()
     outcome: list[object] = []
     # Read here, on the job's own thread: the thread below is new and has no job. A page of a run the person started
     # goes flat out; the Mac on battery slows it (#5819, `activity.throttle.use-means-slower`).
@@ -1288,6 +1287,7 @@ from fichero_server.media.upright import FRAME_UPRIGHT, mark, open_in_frame, upr
 
 
 def _segment_raw(image_path: str | Path, direction: str | None = None) -> dict[str, object]:
+    _shim_cross_for_2d()
     from PIL import Image
     from kraken import blla
 
@@ -1641,6 +1641,7 @@ def _own_reader(model_path: str, load: Callable[[], object]):
 
 
 def _recognize_raw(image_path: str | Path, model_path: str, direction: str | None = None) -> dict[str, object]:
+    _shim_cross_for_2d()
     from PIL import Image
     from kraken import blla
     from kraken.configs import RecognitionInferenceConfig
@@ -1735,6 +1736,7 @@ def _usable(lines: list[dict[str, object]]) -> list[dict[str, object]]:
 
 def _read_given_raw(image_path: str | Path, model_path: str, lines: list[dict[str, object]],
                     frame: str | None = None) -> list[str]:
+    _shim_cross_for_2d()
     from kraken.configs import RecognitionInferenceConfig
     from kraken.containers import BaselineLine, Segmentation
     from kraken.tasks import RecognitionTaskModel
