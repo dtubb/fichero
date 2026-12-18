@@ -15,8 +15,9 @@ extension WorkflowStore {
             return try okResponse.body.json.pythonCode
         case .unprocessableContent:
             throw WorkflowStoreError.executionFailed("Validation error")
-        case .undocumented(let statusCode, _):
-            throw WorkflowStoreError.executionFailed("Failed to load code (HTTP \(statusCode))")
+        case .undocumented(let statusCode, let payload):
+            throw WorkflowStoreError.executionFailed(
+                await EngineErrorDetail.message(from: payload) ?? "Failed to load code (HTTP \(statusCode))")
         }
     }
 
