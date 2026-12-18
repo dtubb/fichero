@@ -37,3 +37,12 @@ def test_a_step_waiting_on_the_throttle_says_waiting_and_counts_pages(monkeypatc
 def test_a_step_not_waiting_still_says_what_it_reads(monkeypatch):
     status = _with(RunAccount(state="running", pages_total=10, pages_done=3), monkeypatch)
     assert status["reason"].startswith("Finding regions: ") and "3 of 10 pages" in status["reason"]
+
+
+def test_a_step_reading_eight_pages_at_once_says_8_pages_at_a_time(monkeypatch):
+    # #7335: the run's line carries the gate's number in words
+    from fichero_server.llm import kraken_runtime
+
+    monkeypatch.setattr(kraken_runtime, "pages_at_once_and_why", lambda person: (8, None))
+    status = _with(RunAccount(state="running", pages_total=20, pages_done=3), monkeypatch)
+    assert status["reason"] == "Finding regions: 3 of 20 pages, 8 pages at a time"
