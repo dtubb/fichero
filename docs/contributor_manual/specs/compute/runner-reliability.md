@@ -68,7 +68,7 @@ while the Mac pages, half the cores while the person works.
 
 ### 1. One table of failure kinds, with three more columns
 
-The kinds are those `llm/failure.py` serves today (the sixteen below); the section "The words, fixes and actions of each
+The kinds are those `llm/failure.py` serves today (the seventeen below); the section "The words, fixes and actions of each
 kind" below keeps the words and the fixes. This spec adds, per kind, **pause-or-fail**, **retryable by the engine**, and **which runners can raise it**. The
 engine owns all three; the app shows only what the row says.
 
@@ -84,6 +84,7 @@ engine owns all three; the app shows only what the row says.
 | `model-broken` | **blocked** under its blocker, fix "Download again" | no | embedder (bge-m3 #6591), Kraken, MLX |
 | `runtime-unavailable` | **fails the step** before it runs, fix "Choose a model that runs another way" | no | MLX/Whisper in a sandboxed build, Apple on an unsupported Mac, Kraken without its runtime |
 | `memory` | **holds** (the throttle), then **pauses** if the hold gives up; never kills the engine | yes (the hold) | Kraken, MLX, embedder, YOLO, a thumbnail |
+| `gpu-memory` | **fails the job** with "Too big for this GPU (<hardware>) at batch N" (`compute.tune.kraken-batch-fits-the-gpu`); a far GPU is not this Mac's memory to wait for (#8121, manager ruling 2026-12-18) | no | a Hugging Face training Job |
 | `model-error` | **fails the page**, the run goes on; the step's summary names it | one page retry (`page_retry`) | cloud, MLX, Apple (a refused page, an empty answer) |
 | `files-unavailable` | **fails the page**, the run goes on; "Reconnect" when a volume or grant is the cause (#6306) | no | every runner that reads an original |
 | `library-closed` | **pauses** ("the project closed") | no | every job of that project |
@@ -91,7 +92,7 @@ engine owns all three; the app shows only what the row says.
 | `interrupted` | **is held at open** and offered in the launch alert (owner 2026-11-13, #6584; ruled again 2026-11-21); Continue there resumes it, gently (`recipes-run.restart.resumes-at-once-gently`); never counted as an attempt | yes | every job (the engine stopped) |
 | `unexpected` | **fails the item**; the run goes on with the others; a bug report is offered | no | anything (a slip in Fichero) |
 
-A remote runner's own states map onto these and never add a kind: Slurm `TIMEOUT`/`OUT_OF_MEMORY` → `memory` with a
+A remote runner's own states map onto these and add no kind but `gpu-memory` (a training Job's GPU ran out): Slurm `TIMEOUT`/`OUT_OF_MEMORY` → `memory` with a
 smaller slice on Retry, `NODE_FAIL`/`PREEMPTED` → `interrupted`, `CANCELLED` → stopped; a Hugging Face Job that cannot
 start for want of a token → `key-refused`; a Job the account cannot pay for → `no-credit`; a provider batch line
 `errored`/`expired` → `model-error` for that page.
@@ -179,7 +180,7 @@ never ids or internals; `N`/`M` are the run's pages done and total.
 Row words (≤ 8 tokens, for the table; the review's column): `no-credit` "Out of credit at <Provider>" · `key-refused` "<Provider>
 refused the key" · `rate-limited` "<Provider> is limiting how fast you send" (the run PAUSES) · `cap-refused` "Paused at the
 spend cap" · `images-refused` "Pages stay on this Mac" · `model-error` "<Model> could not do this step" · `model-missing`
-"<Model> is not downloaded" · `runtime-unavailable` "No runtime for this step" · `memory` "Not enough memory for <Model>" ·
+"<Model> is not downloaded" · `runtime-unavailable` "No runtime for this step" · `memory` "Not enough memory for <Model>" · `gpu-memory` "Too big for this GPU" ·
 `network` "Could not reach <Provider>" · `files-unavailable` "Some pages' files could not be opened" · `unexpected`
 "Something went wrong in Fichero".
 
@@ -194,6 +195,7 @@ spend cap" · `images-refused` "Pages stay on this Mac" · `model-error` "<Model
 | `model-missing` | `LocalModelNotInstalledError` | "<Model> is not downloaded to this Mac." | "Download it in Settings › AI › Local models, or choose another model." | `open-settings` (`settings.ai.localModels`), `choose-model` |
 | `runtime-unavailable` | `LocalInferenceRuntimeMissingError`, `AppleUnavailableError`, `KrakenRuntimeMissingError` | "<the runtime> is not available in this build or on this Mac." | "Choose a model that runs another way." | `choose-model` |
 | `memory` | `MemoryShortError`, `LocalModelMemoryUnavailableError` | "This Mac did not have the memory for <Model> while this ran, so it stopped at page N of M." | "Close other work, or choose a smaller model, then run it again." | `choose-model`, `retry` |
+| `gpu-memory` | a far training Job that failed with an out-of-memory line in its log (`training/job.py`, `ran_out_of_gpu_memory`) | "The GPU this training ran on did not have the memory for it." (the job's reason keeps "Too big for this GPU (<hardware>) at batch N") | "Try a smaller batch or a larger GPU, then train it again." | `retry` |
 | `network` | `transient` after the retries; DNS, connection, timeout words; 5xx (today's `network` and `server`) | "Fichero could not reach <Provider> (<the one-line cause>), so the run stopped at page N of M." | "Check the connection and <Provider>'s status, then run it again." | `retry` |
 | `files-unavailable` | today's `file_unavailable` (iCloud eviction, a missing original) | "N pages' files could not be opened (<the one-line cause>)." | "Reconnect the folder, or download the pages from iCloud, then run it again." | `reconnect`, `retry` |
 | `unexpected` | everything else, including today's `unknown` | "Something went wrong inside Fichero while it ran <step> (<ExceptionType>), so the run stopped at page N of M." | "This is a bug in Fichero, not something you did. Send a bug report so it can be fixed; you can also try the run again." | `report-bug`, `retry` |
@@ -206,7 +208,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 
 - `runner.kinds.one-table` — **[OK]** (#6354, #6597) every runner's failure is classified by `llm/failure.classify`
   and nothing else: the recipe runner, the workflow runner, the lane (`execution/jobs.failed_reason`), the remote-read loop
-  (`remote_read/job.py`), the cloud-batch loop, the training job and the download job. Built: `failure.py` with sixteen
+  (`remote_read/job.py`), the cloud-batch loop, the training job and the download job. Built: `failure.py` with seventeen
   kinds; `jobs.failed_reason` writes the kind's row words; the workflow run row carries `failure`. the per-page `error_category`, hint and action are
   its kind's row (`llm/failure.page_reason`). The remote-read, cloud-batch, training and download paths classify through `failure.classify`. *Test:* `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py`, `fichero-server/tests/unit/llm/test_runner_failure_paths_6354.py`
   (extend: each runner's failure path through a stub yields a `RunFailure`, never a bare string).
@@ -724,7 +726,7 @@ open question 3). No test cited any of the twelve ids.
 
 1. The former Activity spec §J's table of thirteen kinds (`out-of-credit`, `cap-reached`, `provider-down`,
    `model-not-found`, `disk-full`, `engine-crashed`, `input-unreadable`, `refused-by-a-rule`, `unknown`, …) is superseded by
-   the sixteen kinds of section F (`run.fail.kinds-table`, carried from the former failure-alerts spec) and `llm/failure.py`; §J's three
+   the seventeen kinds of section F (`run.fail.kinds-table`, carried from the former failure-alerts spec) and `llm/failure.py`; §J's three
    live behaviours (`activity.failure.credit-exhausted-pauses`, `activity.failure.partial-results-kept`,
    `activity.failure.cancelled-is-not-a-failure`) are section K here since 2026-11-18, the rest deleted as superseded (section K says
    by which id). `disk-full` is a wanted kind the code lacks (listed under "New issues to file" in "Issue triage").
