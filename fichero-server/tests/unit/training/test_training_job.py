@@ -440,7 +440,9 @@ def test_a_stop_pressed_where_the_token_is_missing_is_carried_out_where_it_is(db
 
 def test_a_job_that_failed_on_hugging_face_still_fails(db, notebook, engine):
     """WHY: only an unreachable Job is kept running; a Job the service itself reports failed must
-    still end the row failed, with its reason (`compute.job.fails-with-a-reason`)."""
+    still end the row failed, with its reason (`compute.job.fails-with-a-reason`). A GPU that ran out is
+    `gpu-memory`, which fails (`compute.tune.kraken-batch-fits-the-gpu`); the row says the kind's words and the
+    service's own text is the detail's (`activity.failure.no-raw-text-ever`)."""
     engine.db = db
     engine.token = "hf_test_not_a_real_token"
     engine.api.inspect_job = lambda job_id, token: SimpleNamespace(
@@ -448,5 +450,6 @@ def test_a_job_that_failed_on_hugging_face_still_fails(db, notebook, engine):
     engine.api.fetch_job_logs = lambda job_id, tail, token: ["CUDA out of memory"]
     job_id = _left_running_by_another_engine(db, notebook)
     _adopt(db, job_id)
-    state, reason = db.execute_fetchone("SELECT state, reason FROM jobs WHERE id = ?", [job_id])
-    assert state == "failed" and "exited with code 1" in reason
+    state, reason, detail = db.execute_fetchone("SELECT state, reason, detail FROM jobs WHERE id = ?", [job_id])
+    assert state == "failed" and reason == "Too big for this GPU"
+    assert "exited with code 1" in json.loads(detail)["error"]

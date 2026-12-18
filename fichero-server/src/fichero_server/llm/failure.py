@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from fichero_server.llm.refusal import CloudRefusal
 
 Kind = Literal["no-credit", "key-refused", "rate-limited", "cap-refused", "images-refused", "model-error", "model-missing",
-               "runtime-unavailable", "memory", "network", "files-unavailable", "model-broken", "library-closed",
+               "runtime-unavailable", "memory", "gpu-memory", "network", "files-unavailable", "model-broken", "library-closed",
                "export-folder-gone", "interrupted", "unexpected"]
 KINDS: tuple[str, ...] = get_args(Kind)
 #: The kinds that PAUSE the run instead of failing it (`runner.kinds.pause-or-fail-is-the-tables`, #6675, runner-reliability section 1):
@@ -341,6 +341,7 @@ _ROW_WORDS: dict[str, str] = {
     "model-missing": "{model} is not downloaded",
     "runtime-unavailable": "No runtime for this step",
     "memory": "Not enough memory for {model}",
+    "gpu-memory": "Too big for this GPU",
     "network": "Could not reach {name}",
     "files-unavailable": "Some pages' files could not be opened",
     "model-broken": "{model} could not be loaded",
@@ -473,6 +474,11 @@ _WORDS: dict[str, Any] = {
     "memory": lambda *, model, stopped, **_: _row(
         f"This Mac did not have the memory for {model} while this ran{stopped}.",
         "Close other work, or choose a smaller model, then run it again.", _a("choose-model"), _a("retry")),
+    # A far Job (Hugging Face) whose GPU ran out: it FAILS, the far GPU is not this Mac's memory to wait for
+    # (`compute.tune.kraken-batch-fits-the-gpu`).
+    "gpu-memory": lambda **_: _row(
+        "The GPU this training ran on did not have the memory for it.",
+        "Try a smaller batch or a larger GPU, then train it again.", _a("retry")),
     "network": lambda *, name, stopped, detail, **_: _row(
         f"Fichero could not reach {name}" + (f" ({detail})" if detail else "") + f"{stopped}.",
         f"Check the connection and {name}'s status, then run it again.", _a("retry")),
