@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the test paths of one CI shard (ci.python-tiers): `ci_shard_tests.py TESTS_DIR SHARD TOTAL [--by-count]`.
+"""Print the test paths of one CI shard (ci.python-tiers): `ci_shard_tests.py TESTS_DIR SHARD TOTAL [--by-count]`; `--plan` is python-check.yml's matrix.
 
 Every test_*.py file under TESTS_DIR is an entry, weighed in milliseconds by the stored timings: the perf ratchet's `test::`
 rows in TESTS_DIR's parent's perf_baseline.json (each test's best time on the Macs, kept for every test at or above the
@@ -49,7 +49,30 @@ def shards(items: list[tuple[str, float]], total: int) -> list[list[str]]:
     return [sorted(s) for s in out]
 
 
+PER_SHARD, MAX_SHARDS = 600, 12  # python-check.yml: about 600 tests a job keeps a head leg near 5 minutes; never more than 12 jobs
+
+
+def plan(root: Path, paths: list[str], owed: list[str], per_shard: int = PER_SHARD, max_shards: int = MAX_SHARDS) -> dict:
+    """python-check.yml's matrix (#8091): the head's `paths` (files, or dirs taken file by file) dealt by test count to as few head
+    legs as keep each near `per_shard` tests, at most `max_shards`; one base leg when `owed` is not empty. `root` is a checkout of the
+    head. A path that is not there stays as given, alone in its leg's list, so pytest names it rather than the plan dropping it."""
+    items: list[tuple[str, float]] = []
+    for rel in paths:
+        p = root / rel
+        found = [f for f in sorted(scan_rglob(p, "test_*.py")) if "__pycache__" not in f.parts] if p.is_dir() else [p]
+        for f in found:
+            text = f.read_text(encoding="utf-8", errors="replace") if f.is_file() else ""
+            items.append((f.relative_to(root).as_posix() if f.is_file() else rel, float(max(1, len(_TEST.findall(text))))))
+    total = max(1, min(max_shards, -(-int(sum(n for _, n in items)) // per_shard)))
+    legs = [{"mode": "head", "shard": i + 1, "of": total, "files": " ".join(s)} for i, s in enumerate(shards(items, total)) if s]
+    base = [{"mode": "base", "shard": 0, "of": 0, "files": " ".join(owed)}] if owed else []
+    return {"include": base + (legs or [{"mode": "head", "shard": 1, "of": 1, "files": ""}])}
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["--plan"]:  # --plan HEAD_ROOT "PATHS" "OWED": python-check.yml's matrix, one JSON line
+        print(json.dumps(plan(Path(argv[1]), argv[2].split(), argv[3].split() if len(argv) > 3 else [])))
+        return 0
     by_count = argv[3:] == ["--by-count"]
     if len(argv) != 3 + by_count:
         print(__doc__.splitlines()[0], file=sys.stderr)

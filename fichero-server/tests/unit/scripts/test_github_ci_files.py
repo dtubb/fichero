@@ -366,3 +366,42 @@ def test_no_workflow_runs_on_pull_request_with_a_secret_dependabot_cannot_read()
         text = wf.read_text()
         triggers = yaml.safe_load(text).get(True, {})
         assert not ("pull_request" in triggers and "secrets.CLAUDE_CODE_OAUTH_TOKEN" in text), wf.name
+
+
+def test_python_check_deals_the_head_paths_to_as_few_legs_as_its_size_needs(tmp_path):
+    """#8091 (the checks' Python rung on hosted Linux): the plan job deals the head's paths, dirs file by file, by test count to
+    legs of about PER_SHARD tests (at most MAX_SHARDS), every file once; a base leg only when files are owed; an absent path is kept."""
+    import importlib.util
+    import json
+    spec = importlib.util.spec_from_file_location("ci_shard_tests", ROOT / "scripts" / "ci_shard_tests.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    pkg = tmp_path / "fichero-builder" / "tests"
+    pkg.mkdir(parents=True)
+    for i in range(10):
+        (pkg / f"test_{i}.py").write_text("def test_a():\n    pass\n" * (i + 1))
+    (pkg / "helper.py").write_text("def test_not_a_test_file(): pass\n")
+    one = mod.plan(tmp_path, ["fichero-builder/tests"], [], per_shard=100)
+    assert one == {"include": [{"mode": "head", "shard": 1, "of": 1, "files": " ".join(f"fichero-builder/tests/test_{i}.py" for i in range(10))}]}
+    many = mod.plan(tmp_path, ["fichero-builder/tests", "fichero-server/tests/gone/test_gone.py"], ["fichero-server/tests/x/test_new.py"], per_shard=20, max_shards=3)
+    base, *heads = many["include"]
+    assert base == {"mode": "base", "shard": 0, "of": 0, "files": "fichero-server/tests/x/test_new.py"}
+    files = [f for h in heads for f in h["files"].split()]
+    assert len(heads) == 3 and all(h["of"] == 3 for h in heads), "56 tests at 20 a leg is capped at 3 legs"
+    assert sorted(files) == sorted([*(f"fichero-builder/tests/test_{i}.py" for i in range(10)), "fichero-server/tests/gone/test_gone.py"]), "every file once"
+    assert mod.plan(tmp_path, [], [])["include"] == [{"mode": "head", "shard": 1, "of": 1, "files": ""}], "never an empty matrix"
+    assert json.loads(json.dumps(many)) == many
+
+
+def test_python_check_plans_with_its_own_script_and_runs_one_job_per_planned_leg():
+    """The plan job reads scripts/ from this workflow's own commit (the pinned land branch), never the batch's; the legs come from it."""
+    doc = _workflow("python-check.yml")
+    plan, py = doc["jobs"]["plan"], doc["jobs"]["python"]
+    own, head = [s for s in plan["steps"] if s.get("uses", "").startswith("actions/checkout")]
+    assert "ref" not in own.get("with", {}) and "/scripts/" in own["with"]["sparse-checkout"], "the workflow's commit"
+    assert head["with"]["ref"] == "${{ inputs.sha }}" and head["with"]["path"] == "head"
+    assert all(s["with"].get("persist-credentials") is False for s in (own, head))
+    assert "ci_shard_tests.py --plan head \"$PATHS\" \"$OWED\"" in _steps(plan)["Deal the paths to head legs by test count"]["run"]
+    assert "Check the inputs" in _steps(plan), "the inputs are checked before any path is listed"
+    assert py["needs"] == "plan" and py["strategy"]["matrix"] == "${{ fromJSON(needs.plan.outputs.matrix) }}" and py["strategy"]["fail-fast"] is False
+    assert py["env"]["LEG"] == "${{ matrix.files }}" and doc["permissions"] == {"contents": "read"}
