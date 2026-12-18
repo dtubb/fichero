@@ -95,7 +95,7 @@ except ImportError:
     pass
 
 # Import from llm_base - the parent layer
-from fichero_server.llm import cloud_pages  # noqa: E402
+from fichero_server.llm import _extract_exc_status_code, cloud_pages  # noqa: E402
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
     # Port and config definitions
     BASE_INPUT_PORTS,
@@ -128,13 +128,11 @@ from fichero_server.workflows.circuit_breaker import (  # noqa: E402
     ProviderCircuitBreaker,
     RUN_PAUSING_ERRORS,
     ProviderRateLimitedError,
-    call_with_breaker,
-    KEY_REFUSED_WORDS,
+    call_with_breaker, KEY_REFUSED_WORDS,
 )
 from fichero_server.media.image_flatten import flatten_for_opaque_format  # noqa: E402
 from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused  # noqa: E402
 from fichero_server.execution.jobs import JobCancelled  # noqa: E402
-from fichero_server.llm import _extract_exc_status_code  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
