@@ -2085,10 +2085,14 @@ def _project_setup_view(db: Database) -> ProjectSetupView:
     setup = read_project_setup(library)
     redo = []
     started = read_start(library)
-    if started and setup["recipe"]:  # the steps run so far, most recent first, then the recipe's own, planned without the pages (cheap)
+    if started and setup["recipe"]:  # the recipe's own steps, planned without the pages (cheap), and the steps run so far
         planned = plan_start(setup["recipe"], stays_local=not places.may_leave_to(setup["answers"], "cloud"))
-        every = [*(started.get("ran") or []),
-                 *({"steps": w["steps"], "name": w.get("workflow") or ", ".join(w["steps"])} for w in planned["workflows"])]
+        own = [{"steps": w["steps"], "name": w.get("workflow") or ", ".join(w["steps"])} for w in planned["workflows"]]
+        # Every menu lists them in the order the recipe runs them (#8116): by where the item's first step sits in the
+        # recipe's run order; a step the recipe does not have goes last, the most recent run first. One list for every menu.
+        order = [step for item in own for step in item["steps"]]
+        every = sorted([*own, *(started.get("ran") or [])],
+                       key=lambda i: order.index(i["steps"][0]) if i["steps"][0] in order else len(order))
         seen: set[tuple[str, ...]] = set()
         for item in every:
             if (key := tuple(item["steps"])) not in seen:
