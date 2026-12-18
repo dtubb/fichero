@@ -916,7 +916,7 @@ needs them.
 - `compute.run.where` — **[GAP]** (#5240) the target chooser where a workflow is run; `compute.run.where.<id>`
 - `compute.jobs.list` — **[GAP]** (#5240) `compute.job.row.<id>`, `compute.job.<id>.state`
 - `compute.job.<id>.cancel`, `.resend-failed`, `.show-output`, `.undo`
-- `compute.tune.start` — **[PARTIAL]** (#5240) `compute.tune.recipe`, `compute.tune.base-model` Built: `start_sheet.start` takes the recipe, base model and place; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. Not built: a route that starts the run from the sheet's three choices; `start_sheet.start` has no caller yet.
+- `compute.tune.start` — **[OK]** (#5240) `compute.tune.recipe`, `compute.tune.base-model` Built: `start_sheet.start` takes the recipe, base model and place; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. Built: on the dev tier the Fine-tune… sheet's Start button posts the engine's training action (`training.start`, `training.start_here`, `training.start_vision_lora`) with the model card's taught and held-out pages; Activity shows the job, Stop cancels it, and the Held-Out Score is read from the new model's card; tested by `fichero/Tests/Unit/general/Models/TrainingRunFromTheSheetTests.swift` and `fichero-server/tests/unit/training/test_teach_from_the_start_sheet.py` (#5941).
 - `compute.publish.start` — **[GAP]** (#5240) `compute.publish.visibility.<private|gated|public>`
 
 ## Build order (written 2026-11-07 for milestone 5, HF: the fine-tune half; Jobs, Engines and Publishing are placed in later stages when their milestone is cut)
