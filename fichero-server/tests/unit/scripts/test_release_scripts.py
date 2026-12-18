@@ -480,6 +480,7 @@ def test_publish_deploys_the_appcast_with_the_netlify_cli_after_writing_it_and_b
         f'guard() {{ [ "$1" = verify-appcast ] && echo verify >> "{log}"; return 0; }}',
         "fail_part() { echo \"FAIL: $*\"; exit 1; }",
         "project_setting() { echo 1; }",
+        "dmgs_were_gated() { return 0; }",
         _publish_part_body(),
         "publish_part",
     ])
