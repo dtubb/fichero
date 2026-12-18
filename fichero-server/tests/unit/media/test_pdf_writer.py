@@ -14,7 +14,6 @@ from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
 #: The test files that still import PyMuPDF (#4609). The list only shrinks: a file moved to `tests.pdf_writer`
 #: is taken off it, and no file is added.
 STILL_ON_PYMUPDF = {
-    "unit/importers/test_pdf_annotations_import.py",
     "unit/media/test_pdf_text_layer_geometry.py",
     "unit/workflows/test_pdf_batch_render.py",
 }
