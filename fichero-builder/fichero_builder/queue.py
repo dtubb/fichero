@@ -3804,13 +3804,6 @@ ABANDONED: set = set()  # tids the loop timed out while their thread still ran: 
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
 
-def _keep_finding(st: dict, back: dict) -> None:
-    """local.train.sent-back-keeps-its-finding: what a train said about a step it sent back stays on the step, with the guards it names,
-    until the step's head changes or the manager retries it."""
-    st["train_finding"] = (back.get("findings") or back.get("why") or "")[-3000:]
-    st["train_finding_guards"] = sorted(set(re.findall(r"\bcheck_[a-z0-9_]+\b", st["train_finding"])))
-
-
 def _waiting_for_train() -> list[tuple[dict, dict]]:
     """[(lane, step)] of every step in state `train` of the lanes in [loop].only, wherever the lane's cursor stands, oldest first (the
     train's queue order; local.train.steps-off-cursor-still-board); a stacked step comes right behind the step under it, and not at all
@@ -4436,8 +4429,10 @@ def apply_train(res: train.Result, spec: list) -> None:
                     st["train_rides"] = st.get("train_rides", 0) + 1
                 if key in res.landed and (short := _owed_short(st, res)):  # local.train.whole-tests-against-base
                     st.pop("train_id", None)
-                    # a train that ran none of what a step owes proved nothing: it waits [train].max_wait_min, the second time one alert
-                    st["owed_not_run"], st["owed_wait_until"] = st.get("owed_not_run", 0) + 1, _now() + TRAIN[0].max_wait_min * 60
+                    # a train that ran none of what a step owes proved nothing: the step waits [train].max_wait_min before it boards again,
+                    # and the second time raises one alert instead of looping every minute
+                    st["owed_not_run"] = st.get("owed_not_run", 0) + 1
+                    st["owed_wait_until"] = _now() + TRAIN[0].max_wait_min * 60
                     journal.append("queue", lane=lane["id"], step=st["step"], state="owed-not-run",
                                    detail=f"{res.id} did not run the whole-tests dirs it owes ({', '.join(short)}): it waits "
                                           f"{TRAIN[0].max_wait_min:g} min for the next train")
@@ -4449,7 +4444,8 @@ def apply_train(res: train.Result, spec: list) -> None:
                     st.update(state="done", why=f"cleared by {res.id}: lands next", entered_at=_now(), train_cleared=res.id)
                 elif key in res.back and res.back[key].get("kind") == "conflict" and (earlier := [
                         x["key"] for x in spec[:[y["key"] for y in spec].index(key)] if x["key"] not in res.back]):
-                    # it conflicts only with steps of this train, not origin: no worker round; it waits for them to land, then its chain rebases it (cycle-safe as mark_conflicts)
+                    # it conflicts only with steps of this train, not with origin: no worker round. It waits for them to land, then its
+                    # chain rebases it onto origin (a conflict THERE is the worker's round); cycle-safe as mark_conflicts
                     st.pop("train_id", None)
                     st["train_after"] = sorted(set(st.get("train_after") or ()) | set(earlier))
                     st["train_wait_land"], st["train_wait_since"] = res.id, _now()
@@ -4457,13 +4453,12 @@ def apply_train(res: train.Result, spec: list) -> None:
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-conflict-held", other=", ".join(earlier),
                                    detail=f"{res.id}: conflicts with {', '.join(earlier)} in the train: it waits for them to land, then is rebased onto origin")
                     continue
-                elif key in res.back and (again := ci.same_red_again(st, res.back[key])):
-                    st.pop("train_id"); _park(lane, st, f"{key} turned {res.id} red a second time on {', '.join(again)}: parked, not sent into the next train")  # noqa: E702
-                    alerts.append((lane["id"], st["step"], st["why"])); continue  # noqa: E702
+                elif key in res.back and ci.park_if_same_red(lane, st, res.back[key], res.id, _park, alerts):
+                    continue
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
-                    _keep_finding(st, res.back[key])
+                    ci.keep_finding(st, res.back[key])
                 elif res.result == "unresolved" and not res.base_red and not res.tooling and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
                     # local.train.unresolved-rides-alone: unresolved with others, then alone, on a base that judged: the red is its own
                     red = next((r for r in reversed(res.rungs) if not r.get("ok") and r.get("tail")), {})

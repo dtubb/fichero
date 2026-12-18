@@ -495,14 +495,35 @@ def failing(out: str) -> list[str]:
     return sorted(set(check_tool.failing_cases(out)) | set(re.findall(r"\b(?:FAILED|ERROR) (\S+::\S+)", out)))
 
 
+CHECK_NAME = re.compile(r"\bcheck_[a-z0-9_]+\b")  # a guard's name in a finding
+
+
+def keep_finding(st: dict, back: dict) -> None:
+    """local.train.sent-back-keeps-its-finding: what a train said about a step it sent back stays on the step, with the guards it names,
+    until the step's head changes or the manager retries it."""
+    st["train_finding"] = (back.get("findings") or back.get("why") or "")[-3000:]
+    st["train_finding_guards"] = sorted(set(CHECK_NAME.findall(st["train_finding"])))
+
+
 def same_red_again(st: dict, back: dict) -> list[str]:
     """#8091: the checks and test cases a train named red for this step, when an earlier train named any of them too (else []): a step that
     turns trains red twice on the same failing check or test is parked, not sent into a third. The names are kept on the step."""
     text = back.get("findings") or back.get("why") or ""
-    names = sorted(set(re.findall(r"\bcheck_[a-z0-9_]+\b", text)) | set(failing(text)))
+    names = sorted(set(CHECK_NAME.findall(text)) | set(failing(text)))
     again = sorted(set(names) & set(st.get("train_red_names") or ()))
     st["train_red_names"] = sorted({*(st.get("train_red_names") or ()), *names})
     return again
+
+
+def park_if_same_red(lane: dict, st: dict, back: dict, train_id: str, park: Callable, alerts: list) -> bool:
+    """#8091: when the train named this step red on a check or test an earlier train named too, the step leaves the train, is parked
+    (`park(lane, st, why)`) and one alert is queued in `alerts`; True when it did."""
+    if not (again := same_red_again(st, back)):
+        return False
+    st.pop("train_id", None)
+    park(lane, st, f"{st['step']} turned {train_id} red a second time on {', '.join(again)}: parked, not sent into the next train")
+    alerts.append((lane["id"], st["step"], st["why"]))
+    return True
 
 
 def local_rungs(cfg: Cfg, names: list[str]) -> list[str]:

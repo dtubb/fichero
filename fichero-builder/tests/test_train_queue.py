@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import check_tool, journal, queue, train
+from fichero_builder import check_tool, ci, journal, queue, train
 from test_queue_verb import Fake
 
 
@@ -1821,7 +1821,7 @@ def test_a_step_a_train_sent_back_does_not_board_again_at_the_same_head_but_does
 def test_a_train_red_at_a_guard_names_it_to_the_lane_check(world):
     """The guards a train was red at (named in its finding) are the lane check's `train_guards`."""
     st: dict = {}
-    queue._keep_finding(st, {"findings": "red at guards\nfailing: check_requirements_matches_pyproject\nx"})
+    ci.keep_finding(st, {"findings": "red at guards\nfailing: check_requirements_matches_pyproject\nx"})
     assert st["train_finding_guards"] == ["check_requirements_matches_pyproject"] and "failing" in st["train_finding"]
 
 
