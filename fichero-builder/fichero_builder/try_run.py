@@ -125,7 +125,7 @@ def share_free(h, ccfg, lane: str) -> str:
     return ""
 
 
-def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "") -> dict:
+def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "", gate: bool = True) -> dict:
     """One try, start to result (the result file written; also returned). `pin(base)` is the pinned copy of the land-branch commit the
     head stands on: its harness.toml gives the check settings, its scripts judge; [ci] comes from pin(<the land tip>). Never raises."""
     import tomllib
@@ -165,16 +165,20 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             LEGS[lane] = legs(kind, args)
             if kind in SWIFT:
                 SWIFT_LANES.add(lane)
-        while why := share_free(h, ccfg, lane):
+        got = None  # the owner's order for a Swift try (hosted.swift-try): (a) a free iMac/Pro gate slot, (b) GitHub's xcode-27, (c) Xcode Cloud (0 h: off)
+        if kind in SWIFT and gate:
+            got, out["where"] = gate_route(repo, head, pinned, kind, args, cfg)
+        while got is None and (why := share_free(h, ccfg, lane)):
             if clock() - t0 >= ccfg.try_wait_s:
                 out.update(**(dict(state="none", why=f"not run: {why} for {ccfg.try_wait_s:g} s (a worker never runs xcodebuild itself)") if kind in SWIFT
                               else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why} for {ccfg.try_wait_s:g} s")))
                 return out
             sleep(POLL_S)
         pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
-        if kind in SWIFT:  # route (b) of the owner's order; (a) a free iMac/Pro gate slot and (c) Xcode Cloud come next (hosted.swift-try)
-            got = actions.fetch_swift(repo, head, f"try-{lane}", land, SWIFT[kind], args, max(ccfg.wait_min, 90) * 60, h=h)
-            out["where"] = "github"
+        if got is not None:
+            pass  # a gate built it
+        elif kind in SWIFT:
+            got, out["where"] = actions.fetch_swift(repo, head, f"try-{lane}", land, SWIFT[kind], args, max(ccfg.wait_min, 90) * 60, h=h), "github"
         elif kind == "tests":
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
@@ -186,7 +190,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             out.update(**(dict(state="none", why=f"not run: {got.get('why', '')}") if kind in SWIFT
                           else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {got.get('why', '')}")))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
-            out["failed"] = details(h, got["run"], kind)
+            out["failed"] = got["failed"] if "failed" in got else details(h, got["run"], kind)
             if kind == "guards" and (names := [f["guard"] for f in out["failed"]]):
                 at_tip = base_red_guards(repo, tip, pin, names, lane, ccfg, h)
                 for f in out["failed"]:
@@ -204,6 +208,45 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         tmp.replace(res_path)
         journal.append("try", **{k: v for k, v in out.items()})
     return out
+
+
+GATE_WAIT_S = 10.0  # a gate slot is free when its locks come within this; else the try goes to GitHub
+
+
+def gate_route(repo: str, head: str, pinned: str, kind: str, ids: list[str], cfg) -> tuple[dict | None, str]:
+    """Route (a) of a Swift try: the first gate (`[check].worker_test_remote`, then each of `build_remotes`) whose locks are free within
+    GATE_WAIT_S builds the head's tree in its own `worker-tree` / `derived-worker-test` (as `builder worker-swift-test` does), never a
+    train's tree. (result as fetch_swift gives it, where) or (None, "") when no gate is free or reachable (an offline Pro is not free)."""
+    from dataclasses import replace
+    from fichero_builder import check_tool
+    hosts = [x for x in dict.fromkeys([cfg.worker_test_remote, *cfg.build_remotes]) if x and x != "local"]
+    if not hosts or not cfg.swift_tests:
+        return None, ""
+    base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
+    cmd = (*base, "build-for-testing") if kind == "compile" else (*base, *(f"-only-testing:{x}" for x in ids or ["FicheroTests"]), "test")
+    for host in hosts:
+        tree = check_tool._scratch_tree(repo, head, pinned, cfg, overlay=False)
+        try:
+            r = check_tool._remote_build(tree, replace(cfg, build_remote=host, build_tree=""), cmd, check_tool.WORKER_TEST, reuse=False,
+                                         timeout_s=cfg.build_timeout_s, lock_wait_s=GATE_WAIT_S)
+        except TimeoutError:  # this Mac's build lock is held (a train or a check builds): not free
+            r = None
+        finally:
+            check_tool.drop_tree(repo, tree)
+        if not r or r.get("lock_busy") or r.get("remote_env_red"):
+            continue
+        row = (r.get("results") or [{}])[0]
+        where = next((w for w in ("imac", "pro") if w in host.split(":")[0].lower()), host.split(":")[0])
+        if r["ok"]:
+            return {"state": "green"}, where
+        try:
+            full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else ""
+        except OSError:
+            full = ""
+        full = full or (row.get("stdout_tail") or "") + "\n" + (row.get("stderr_tail") or "")
+        lines = list(dict.fromkeys([*check_tool.failing_cases(full), *(ln.strip() for ln in full.splitlines() if check_tool.ISSUE_LINE.search(ln))]))
+        return {"state": "red", "failed": [{"test": x[:300], "error": "", "job": where} for x in lines[:TAIL_LINES]]}, where
+    return None, ""
 
 
 _LOG_PREFIX = re.compile(r"^(?:[^\t]*\t){2}")  # `gh run view --log-failed`: "<job>\t<step>\t<time> <text>"
@@ -271,6 +314,44 @@ def report(res: dict) -> str:
     return "\n".join(lines)
 
 
+SWIFT_RUNGS = {"build", "build-ios", "swift-core", "test", "ui"}  # a check row's `failed` that is a Swift build or test rung
+LIES = "try-lies.json"  # the (head, kind) pairs already alerted
+
+
+def disagreements(rows):
+    """A green Swift try whose head the ladder then failed on a Swift rung (owner 12-18: "that is how we find a route that lies"):
+    one entry per (head, kind) with the try's `where`, the check's failed rung and when."""
+    tries = {}
+    for r in rows:
+        if r.get("event") == "try" and r.get("kind") in SWIFT and r.get("state") == "green" and r.get("head"):
+            tries[r["head"]] = r
+        elif r.get("event") == "check" and r.get("ok") is False and r.get("failed") in SWIFT_RUNGS and (t := tries.get(r.get("head", ""))):
+            yield_ = {"head": r["head"], "kind": t["kind"], "where": t.get("where", ""), "rung": r["failed"], "lane": t.get("lane", ""), "ts": r.get("ts", "")}
+            tries.pop(r["head"])
+            yield yield_
+
+
+def lies_when_due() -> list[str]:
+    """One alert per green Swift try the ladder contradicted on the same sha (never twice for one head and kind)."""
+    from fichero_builder import journal, queue
+    seen_p = journal.STATE / LIES
+    try:
+        seen = set(json.loads(seen_p.read_text()))
+    except (OSError, ValueError):
+        seen = set()
+    out = []
+    for d in disagreements(journal.read_cached(keep=lambda r: r.get("event") in ("try", "check"), markers=(b'"event": "try"', b'"event": "check"'))):
+        if (k := f"{d['head']}:{d['kind']}") in seen:
+            continue
+        seen.add(k)
+        queue.alert(d["lane"] or "-", "try-lies", f"a green Swift try ({d['kind']} on {d['where'] or '?'}) of {d['head'][:9]} was red on the ladder's {d['rung']} rung "
+                    "for the same sha: that route may be lying", str(journal.STATE / "journal.jsonl"), ["dismiss"])
+        out.append(k)
+    if out:
+        seen_p.write_text(json.dumps(sorted(seen)))
+    return out
+
+
 def when_due(procs) -> list[str]:
     """The loop's hook: the tries asked in `<[jail].workroot>/state`, for the engine repo of the loop's harness.toml."""
     import tomllib
@@ -278,6 +359,7 @@ def when_due(procs) -> list[str]:
     if not getattr(procs, "workroot", "") or not getattr(procs, "root", ""):
         return []
     rules = tomllib.loads((Path(procs.root) / "harness.toml").read_text())
+    lies_when_due()
     return tick(rules["check"]["engine_repo"], lambda base: work.ensure_pinned(procs.root, "", base), Path(procs.workroot) / "state")
 
 

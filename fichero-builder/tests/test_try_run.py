@@ -251,3 +251,39 @@ def test_a_red_swift_try_lists_the_compiler_errors_and_failed_cases():
                     "swift\tBuild\t2026-12-18T18:00:01.0Z ** BUILD FAILED **\n")
     got = try_run.details(H(), 5, "compile")
     assert [f["test"] for f in got] == ["/w/fichero/A.swift:3:1: error: cannot find 'x' in scope", "** BUILD FAILED **"]
+
+
+def test_a_swift_try_takes_a_free_gate_slot_first_skips_a_busy_or_offline_one_and_never_dispatches_then(world, monkeypatch):
+    """The owner's order: (a) a free iMac/Pro gate slot, (b) GitHub. The Pro offline (ssh fails: None) is not free; a held lock is not."""
+    cfg = check_tool.Config(worker_test_remote="pro-tester:~/g", build_remotes=("imac:~/fichero-gate", "m4:~/g"), swift_tests=("xcodebuild", "-scheme", "S"))
+    seen = []
+
+    def remote(tree, c, cmd, name, **k):
+        seen.append((c.build_remote, cmd[-1], name, k["lock_wait_s"]))
+        if c.build_remote.startswith("pro"):
+            return None  # offline
+        if c.build_remote.startswith("imac"):
+            raise TimeoutError  # a train builds there
+        return {"ok": False, "results": [{"stdout_tail": "/w/A.swift:1:1: error: nope\n** BUILD FAILED **", "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", remote)
+    got, where = try_run.gate_route(str(world["engine"]), world["head"], str(world["pinned"]), "compile", [], cfg)
+    assert [s[0] for s in seen] == ["pro-tester:~/g", "imac:~/fichero-gate", "m4:~/g"] and seen[0][1] == "build-for-testing"
+    assert seen[0][2] == check_tool.WORKER_TEST and seen[0][3] == try_run.GATE_WAIT_S, "the worker's own tree and derived dir, never a train's"
+    assert where == "m4" and got["state"] == "red" and "/w/A.swift:1:1: error: nope" in [f["test"] for f in got["failed"]]
+    monkeypatch.setattr(try_run, "gate_route", lambda *a: ({"state": "green"}, "imac"))
+    h = Hosted()
+    out = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "compile", ()), h=h, scan=_clean)
+    assert out["state"] == "green" and out["where"] == "imac" and not [c for c in h.calls if c[0] == "dispatch"], "a gate built it: no GitHub run"
+
+
+def test_a_green_swift_try_the_ladder_fails_on_a_swift_rung_for_the_same_sha_is_one_alert(world):
+    """Owner 12-18: a try is advice; when the real Swift rung disagrees with a green try on the same sha, a route may be lying."""
+    journal.append("try", lane="lane-x", kind="compile", state="green", head="a" * 40, where="github")
+    journal.append("try", lane="lane-x", kind="compile", state="green", head="b" * 40, where="imac")
+    journal.append("check", head="a" * 40, ok=False, failed="build")
+    journal.append("check", head="b" * 40, ok=False, failed="guards")  # not a Swift rung: no word
+    journal.append("check", head="c" * 40, ok=False, failed="build")  # no try of it
+    assert try_run.lies_when_due() == ["a" * 40 + ":compile"]
+    alerts = [r for r in journal.read() if r["event"] == "alert"]
+    assert len(alerts) == 1 and "github" in alerts[0]["what"] and "aaaaaaaaa" in alerts[0]["what"] and alerts[0]["step"] == "try-lies"
+    assert try_run.lies_when_due() == [], "never twice"
