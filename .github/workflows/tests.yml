@@ -2,9 +2,10 @@ name: Tests
 
 # Spec: docs/contributor_manual/specs/harness/github-ci.md (ci.test-workflow, ci.python-tiers, ci.swift-on-actions).
 # REPORT-ONLY: every job is continue-on-error, so a red run is read (by people and by `builder check`, ci.builder-reads-actions)
-# but blocks nothing. One job per tier (the unit tier one per shard), so a red names its tier. A push to a lane-* branch or to
-# integration runs the Python tiers only: the Macs own Swift for lane checks; the Swift and engine-macos jobs run on pull
-# requests, train pushes, the nightly schedule and by hand.
+# but blocks nothing. One job per tier (the unit tier one per shard), so a red names its tier. A push to a lane-* branch runs the
+# Python tiers only: the Macs own Swift for lane checks; the Swift and engine-macos jobs run on pull requests, train pushes, the
+# nightly schedule and by hand. Integration is not run per push (#8091, 12-18: it moved every 10-20 min, so cancel-in-progress
+# killed all 22 runs that day): its Python tiers run hourly, each run to the end (`python_only` dispatch, or the hourly cron).
 # A merge train's candidate (local.ci.train-candidate-on-a-branch) is pushed to train/<id>: there each tier runs only when the
 # candidate's diff from the land branch touches its paths (the changes job), a red is red (no continue-on-error), and the one
 # train-gate job, which the builder reads, is green when every tier was green or skipped. The hosted track's candidate
@@ -13,12 +14,13 @@ on:
   pull_request:
     branches: ['integration']
   push:
-    branches: ['lane-*', 'integration', 'train/**']
+    branches: ['lane-*', 'train/**']
   # #8091: a push to integration runs the Python tiers only; Swift and engine-macos run on train/**, on dispatch and here, nightly
   # against integration's tip (06:00 UTC, 02:00 Atlantic), so drift in those legs is caught daily. GitHub runs a schedule from
   # the default branch's copy of this file: it starts once main carries it (until then, `gh workflow run tests.yml --ref integration`).
   schedule:
     - cron: '0 6 * * *'
+    - cron: '17 * * * *'  # hourly: integration's Python tiers only (the Swift and engine-macos jobs skip this cron)
   workflow_dispatch:
     inputs:
       head:
@@ -27,6 +29,10 @@ on:
       key:
         description: 'The builder key in the run name; empty = GitHub names the run'
         default: ''
+      python_only:
+        description: 'Run the Python tiers only (the hourly integration run): no Swift, no engine-macos'
+        type: boolean
+        default: false
       floor:
         description: 'Floor probe: the deployment target to compile at; none = no probe'
         type: choice
@@ -149,7 +155,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     needs: changes
-    if: needs.changes.outputs.engine == 'true' && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/'))  # never on a lane or integration push (#8091)
+    if: needs.changes.outputs.engine == 'true' && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/')) && !inputs.python_only && github.event.schedule != '17 * * * *'  # never on a lane or integration push (#8091)
     continue-on-error: ${{ matrix.os != 'macos-26' || !(startsWith(github.ref, 'refs/heads/train/') || startsWith(github.ref, 'refs/heads/builder/train-hosted-')) }}  # a train's red is red for macos-26 only: train-gate reads it
     strategy:
       fail-fast: false
@@ -274,7 +280,7 @@ jobs:
   swift:
     name: Swift build and unit tests
     needs: changes
-    if: needs.changes.outputs.swift == 'true' && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/'))  # never on a lane or integration push (#8091)
+    if: needs.changes.outputs.swift == 'true' && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/')) && !inputs.python_only && github.event.schedule != '17 * * * *'  # never on a lane or integration push (#8091)
     runs-on: xcode-27  # the image named for its Xcode: macOS 27, Xcode 27.x, arm64, 7 GB (hosted.swift-job-on-xcode-27)
     timeout-minutes: 90
     continue-on-error: true  # report-only until its first runs are read (hosted.swift-job-on-xcode-27); never a train's red

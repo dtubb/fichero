@@ -43,7 +43,7 @@ def test_security_workflow_runs_on_prs_and_nightly_reuses_the_rungs_scanner_and_
 def test_test_workflow_runs_on_prs_to_integration_report_only_with_a_cached_uv_engine_job_and_a_swift_job():
     doc = _workflow("tests.yml")
     assert doc["on"]["pull_request"]["branches"] == ["integration"]
-    assert set(doc["on"]["push"]["branches"]) == {"lane-*", "integration", "train/**"}, "lane, integration and merge-train pushes run it"
+    assert set(doc["on"]["push"]["branches"]) == {"lane-*", "train/**"}, "lane and merge-train pushes run it; integration runs hourly (#8091)"
     jobs = doc["jobs"]
     assert set(jobs) == {"changes", "engine", "engine-macos", "contracts", "cli-mcp", "builder", "swift", "floor-probe", "train-gate"}
     tiers = ("engine", "engine-macos", "contracts", "cli-mcp", "builder")
@@ -75,7 +75,8 @@ def test_each_python_tier_is_its_own_job_with_cached_uv_and_the_engine_job_keeps
         uv = next(s for s in jobs[name]["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
         assert uv["with"]["enable-cache"] is True, name
         tier = {"builder": "builder", "cli-mcp": "cli"}.get(name, "engine")
-        mac = " && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/'))" if name == "engine-macos" else ""  # never on an integration or lane push
+        mac = (" && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/')) && !inputs.python_only"
+               " && github.event.schedule != '17 * * * *'") if name == "engine-macos" else ""  # never on a lane push or the hourly Python run
         assert jobs[name]["if"] == f"needs.changes.outputs.{tier} == 'true'{mac}", f"{name} runs on every trigger, a train branch only when its diff touches the tier"
 
 
@@ -263,7 +264,12 @@ def test_integration_pushes_run_the_python_tiers_and_swift_and_engine_macos_run_
     """#8091: a push to integration (or a lane) runs only the Python tiers; Swift and engine-macos run on train/**, pull requests,
     dispatch and a nightly schedule that checks out integration's tip, so their drift is caught daily."""
     doc = _workflow("tests.yml")
-    assert doc["on"]["schedule"] == [{"cron": "0 6 * * *"}], "nightly, 02:00 Atlantic"
+    assert doc["on"]["schedule"] == [{"cron": "0 6 * * *"}, {"cron": "17 * * * *"}], "nightly, 02:00 Atlantic; hourly Python on integration"
+    assert "integration" not in doc["on"]["push"]["branches"], "integration moves faster than a run: hourly, never per push (#8091)"
+    assert doc["on"]["workflow_dispatch"]["inputs"]["python_only"] == {"description": doc["on"]["workflow_dispatch"]["inputs"]["python_only"]["description"],
+                                                                        "type": "boolean", "default": False}
+    for name in ("swift", "engine-macos"):
+        assert "!inputs.python_only && github.event.schedule != '17 * * * *'" in doc["jobs"][name]["if"], f"{name}: never on the hourly Python run"
     jobs = doc["jobs"]
     mac_gate = "(github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/'))"
     assert jobs["swift"]["if"].startswith("needs.changes.outputs.swift == 'true' && " + mac_gate)

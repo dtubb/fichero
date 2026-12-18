@@ -70,12 +70,13 @@ it. Spec-change: owner 2026-11-20.
 
 ## Test workflow
 
-- `ci.test-workflow` [PARTIAL] (#6600; the file and its shape test are in the tree, no run of it on GitHub has been read yet) — `.github/workflows/tests.yml` runs on pull requests to `integration`, on pushes to `lane-*` branches and to
-  `integration`, and by hand; report-only (every job is `continue-on-error`, so a red run blocks nothing until the maintainer
+- `ci.test-workflow` [PARTIAL] (#6600; the file and its shape test are in the tree, no run of it on GitHub has been read yet) — `.github/workflows/tests.yml` runs on pull requests to `integration`, on pushes to `lane-*` branches, hourly against
+  `integration`'s tip (Python tiers only; #8091, 2026-12-18: integration moved every 10-20 minutes, so per-push runs were all
+  cancelled), and by hand; report-only (every job is `continue-on-error`, so a red run blocks nothing until the maintainer
   has read a few weeks of results). The Python tiers (`ci.python-tiers`) run on every trigger; the Swift job
   (`ci.swift-on-actions`) does not run on a lane push, because the Macs own Swift for lane checks. Public repositories pay
-  nothing for these minutes. Acceptance: the workflow triggers on `pull_request` to `integration` and on `push` to `lane-*`
-  and `integration`, has exactly the jobs `engine`, `engine-macos`, `contracts`, `cli-mcp`, `builder` and `swift`, all `continue-on-error`, and the
+  nothing for these minutes. Acceptance: the workflow triggers on `pull_request` to `integration`, on `push` to `lane-*`
+  (never to `integration`) and on an hourly schedule whose run skips the Swift and engine-macos jobs, has exactly the jobs `engine`, `engine-macos`, `contracts`, `cli-mcp`, `builder` and `swift`, all `continue-on-error`, and the
   Python jobs enable the uv cache. Built (2026-11-25): the triggers and jobs above. Test:
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_test_workflow_runs_on_prs_to_integration_report_only_with_a_cached_uv_engine_job_and_a_swift_job` in fichero-server/tests/unit/scripts/.
 
