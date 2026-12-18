@@ -581,6 +581,10 @@ workers = 4  # owner 2026-11-30: four sessions at once, steady
 # The merge train (local.train.*): a step green on the cheap rungs waits; the build, Swift tests, UI pass and unit tier run once
 # on the merge of all waiting steps. enabled = false keeps per-step landing. Owner 2026-11-25: more things can land.
 enabled = true
+by_area = true  # manager 2026-12-18 OWNER 'start implementing' (merge-queue plan): a train carries one area (docs, app, other), so docs/Python steps stop waiting behind a Swift build
+infra_is_not_red = true  # manager 2026-12-18 OWNER "switch them on": a rung that proved nothing (runner trouble) makes the train infra and reruns, never red
+size_min = 3  # OWNER merge-queue plan: the size memory never falls under 3 steps after a red
+gather_min = 5.0  # a due train with room waits up to 5 min for steps now finishing their checks
 min_steps = 4        # a train starts when this many steps wait
 max_wait_min = 45    # or when the oldest has waited this long
 whole_tests = true   # manager 2026-12-01: a step runs only its changed tests on base and head; the train runs the whole suite once (speed review 2026-11-30, sink 3)

@@ -140,6 +140,37 @@ Questions 31 to 52 in `questions.yaml`, each answered on 2026-12-01. The ruling 
 
 ## 1. The roadmap on one page
 
+### 1.0a Builder speed comes first: the merge-queue track (owner, 2026-12-18)
+
+The owner ruled on 2026-12-18 that builder speed is no longer work that runs "alongside": it goes first, because
+every milestone below is remaining work divided by the landing rate, and the rate is held down by the builder, not by
+the workers. Measured that morning: one train at a time carrying one step, about 1 in 2 trains red, a one-step train
+taking 55 minutes of which about 50 were spent waiting for the iMac's build lock behind checks' Swift builds (#8107),
+and the iMac starved by worker sessions and checks together. The way out is the one large repositories use (a merge
+queue fed by checks that already ran everything, on many hosted machines), and GitHub's hosted runners, free for a
+public repository, are far cheaper than more Macs.
+
+The track, in order. Each item lands by itself and is watched for a train cycle before the next; any lane error,
+refused slot configuration or loop tick over 60 seconds reverts it.
+
+| # | What | How | State on 2026-12-18 |
+|---|---|---|---|
+| 1 | Trains split by area | `[train].by_area`: docs, app and other areas each have their own trains | switched on |
+| 2 | Runner trouble never makes a red train | `[train].infra_is_not_red` | switched on |
+| 3 | Bigger batches | `[train].size_min = 3`, `gather_min = 5` | switched on |
+| 4 | The train keeps the build lock across its Swift rungs | #8107 | queued (`builder-stalls`) |
+| 5 | Checks judge the tree the train will judge | #8091 | in flight (`builder-stalls`) |
+| 6 | Guards on GitHub Actions | `[check].actions` guards, pushed only after a clean gitleaks scan | landed (0190aa6c0d, 105df00ddd) |
+| 7 | The Python suites on GitHub, sharded | about 16,800 cases in about 40 parallel Linux jobs, under 10 minutes; `macos_only` and `requires_apple_intelligence` cases stay on the Macs | in flight (manager's agent) |
+| 8 | A second train on GitHub's runners | `[train].hosted_track` report, then on, with a lean Python-only report path and the candidate pushed only after a clean gitleaks scan | next (manager's agent) |
+| 9 | Flaky cases quarantined, never skipped | `[train].reds_list`, with `reds_never` for contract, security and migration cases | next |
+| 10 | Overlapping (speculative) trains | `[train].overlap = 2` once 4 of an area's last 5 trains are green | after 9 |
+| 11 | Whole tests back in the checks | once checks run on GitHub, `whole_tests` and `security_perf` move back to the step, so a train rarely goes red and carries 5 to 10 steps | after 7 |
+| 12 | Fast Swift tests | FicheroCore (`code-organization.md`, #7513): code moved into the package is tested hostless with `swift test` in seconds, on the Macs and on GitHub's macOS runners (Xcode 27.2 is on the `xcode-27` image) | lane resumed |
+| 13 | More hosted capacity | a larger GitHub plan (more concurrent jobs, more macOS runners) only when the free plan's concurrency is the measured limit | later |
+
+The measure is landings per hour and the share of green trains, reported to the owner as the plan's velocity.
+
 ### 1.0 The milestones in order (2026-12-01)
 
 Historical: the order is `specs/build-order.md`'s, which names each milestone's specs on its line. This section is the
@@ -216,7 +247,7 @@ steps of `reviews/2026-11-30-things.md`, section 4.
 (the Recipe Designer and the words recipe › step › tool), then the milestones of `build-order.md` from
 `image-enhancement` down, and the phases 2 to 5 below for the 1.0 dates.
 
-**Alongside.** `Builder` (`reviews/2026-11-30-builder-speed.md`) and `one-path` (`architecture/one-path.md`, DRAFT
+**Alongside.** `Builder` (now first: 1.0a; `reviews/2026-11-30-builder-speed.md`) and `one-path` (`architecture/one-path.md`, DRAFT
 awaiting the owner, 69 steps in Stages 1 to 5, 2 / 87; next: Step 1.1, the unused log set-up and unreached engine
 modules). The builder's checks (0.1, question 51): slow tests nightly, a fast tier per step, GitHub Actions and
 Xcode Cloud taking checks within the `[ci]` caps, and runners run flat out, limited by swap.
