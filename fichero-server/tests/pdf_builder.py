@@ -1,8 +1,8 @@
 """Write small real PDFs for tests, with pypdf (no PyMuPDF).
 
 ``make_pdf(path, pages)`` writes one page per entry of ``pages``. A page is a ``Page``: its size, its text runs
-(``Run``: ``x``/``y`` of the baseline measured from the TOP-left of the page, as a reader draws it, plus the string and
-the size), its ``/Rotate`` and its annotations (``Annot``, rectangle measured from the top-left too). ``outline`` rows are
+(``Run``: ``x``/``y`` of the baseline measured from the TOP-left of the page, as a reader draws it, plus the string, the
+size and ``upward``, which draws the text a quarter turn counterclockwise so it runs up the unrotated page), its ``/Rotate`` and its annotations (``Annot``, rectangle measured from the top-left too). ``outline`` rows are
 ``(level, title, 1-based page)``; ``labels`` is ``(first page index, style, prefix, start)``; ``metadata`` keys are the
 info-dictionary names without the slash (``Title``, ``Author``, ...).
 """
@@ -30,6 +30,7 @@ class Run:
     y: float
     text: str
     size: float = 11.0
+    upward: bool = False
 
 
 @dataclass
@@ -80,7 +81,8 @@ def make_pdf(
         page = writer.add_blank_page(spec.width, spec.height)
         if spec.runs:
             content = b"".join(
-                b"BT /F1 %f Tf %f %f Td (%s) Tj ET\n" % (run.size, run.x, spec.height - run.y, _escape(run.text))
+                (b"BT /F1 %f Tf 0 1 -1 0 %f %f Tm (%s) Tj ET\n" if run.upward else b"BT /F1 %f Tf %f %f Td (%s) Tj ET\n")
+                % (run.size, run.x, spec.height - run.y, _escape(run.text))
                 for run in spec.runs
             )
             stream = StreamObject()
