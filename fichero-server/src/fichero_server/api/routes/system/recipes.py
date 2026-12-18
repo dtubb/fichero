@@ -1725,9 +1725,8 @@ async def model_candidates(
     too, the person's to choose with no rule rank: a line step reads Kraken's lines with them, as the bake-off
     counts them. With none, `period` is the open project's saved one (#7085). A card whose script, language, material and
     period all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and
-    `q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those
-    bookmark keys, each as it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown
-    script, language, material or job."""
+    `q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those bookmark keys, each
+    as it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown script, language, material or job."""
     from starlette.concurrency import run_in_threadpool
 
     from fichero_server.recipes.assemble import (
@@ -1886,11 +1885,8 @@ async def model_candidates(
     ) for c in sorted(cards, key=lambda c: (c.id != pick, _offered_order(c)[0] != 0, rank.get(c.id, len(rank) + 1), _offered_order(c), c.id))]
     if worth_only:  # the finder's list (owner 2026-10-23); without it every candidate, as Compare and the tests read it
         items = worth_listing(items, languages=tags)
-    if q and q.strip():
-        needle = q.strip().lower()
-        items = [i for i in items if needle in " ".join((i.name, i.id, i.short_name or "")).lower()]
-    if bookmark_keys is not None:
-        items = [i for i in items if i.bookmark_key in bookmark_keys]
+    needle = (q or "").strip().lower()  # an empty needle is in every name
+    items = [i for i in items if needle in " ".join((i.name, i.id, i.short_name or "")).lower() and (bookmark_keys is None or i.bookmark_key in bookmark_keys)]
     why, fix = _nothing_here_yet(items)
     return ModelCandidateList(
         job=job, items=items, count=len(items), sources=[CandidateSource(**s) for s in sources], why=why, fix=fix,
