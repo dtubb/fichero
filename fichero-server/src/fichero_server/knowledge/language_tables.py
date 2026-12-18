@@ -16,7 +16,7 @@ def _fold(text: str) -> str:
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).casefold()
 
 
-_TABLE_STRINGS = ("and", "at", "times")
+_TABLE_STRINGS = ("and", "at")
 
 
 _DATE_PATTERNS = ("day", "month", "year", "span", "about", "after", "before")

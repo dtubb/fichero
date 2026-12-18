@@ -3,7 +3,6 @@
   "and": "y",
   "at": "en",
   "repeats_preposition": true,
-  "times": "veces",
   "subject_may_drop": true,
   "articles": {"f": "la", "m": "el"},
   "dating_verbs": ["fechado en", "fechada en", "se fecha en", "data de"],

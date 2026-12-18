@@ -92,12 +92,12 @@ def test_the_same_object_said_twice_is_joined_with_its_dates():
         _claim("c1", NAME, "compró", "una mina", start="1724-01-01", end="1724-12-31"),
         _claim("c2", NAME, "compró", "una mina", start="1726-01-01", end="1726-12-31"),
     ], NAME)
-    assert texts == [f"{NAME} compró una mina (dos veces, en 1724 y 1726) (dos fuentes)."]
+    assert texts == [f"{NAME} compró una mina en 1724 y en 1726 (dos fuentes)."]
     texts = _texts([
         _claim("c1", "Ines", "bought", "a mine", lang="en", start="1724-01-01", end="1724-12-31"),
         _claim("c2", "Ines", "bought", "a mine", lang="en", start="1726-01-01", end="1726-12-31"),
     ], "Ines")
-    assert texts == ["Ines bought a mine (two times, in 1724 and 1726) (two sources)."]
+    assert texts == ["Ines bought a mine in 1724 and in 1726 (two sources)."]
 
 
 def test_a_documents_date_is_said_as_of_never_as_the_date_of_the_event():
@@ -120,3 +120,12 @@ def test_a_year_before_year_one_is_printed_with_its_era_and_sorts_first():
     assert [t.split(",")[0] for t in texts] == ["En 500 a. C.", "En 43 a. C.", "En 33"]
     english = _texts([_claim("c1", "Ines", "bought", "a mine", lang="en", start="-43-01-01", end="-43-12-31")], "Ines")
     assert english == ["In 43 BC, Ines bought a mine."]
+
+
+def test_the_same_object_twice_keeps_the_source_script_in_arabic_and_greek():
+    for name, verb, obj in (("إينيس", "اشترت", "منجما"), ("Ινές", "αγόρασε", "ένα ορυχείο")):
+        texts = _texts([
+            _claim("c1", name, verb, obj, lang="en", start="875-01-01", end="875-12-31"),
+            _claim("c2", name, verb, obj, lang="en", start="1726-01-01", end="1726-12-31"),
+        ], name)
+        assert texts[0].startswith(f"{name} {verb} {obj} in 875 and in 1726")
