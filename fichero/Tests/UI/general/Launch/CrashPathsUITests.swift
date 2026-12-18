@@ -117,9 +117,14 @@ final class CrashPathsUITests: XCTestCase {
 
     /// Only the engine this test's app launched: a child of the app process, never another engine of the user.
     private func engineChildPIDs() -> [pid_t] {
+        // XCUIApplication exposes no public pid; its `processID` key is the one XCTest itself reads.
+        guard let appPID = app.value(forKey: "processID") as? Int, appPID > 0 else {
+            XCTFail("Cannot read the app's process id, so the engine child cannot be told from another engine.")
+            return []
+        }
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
-        proc.arguments = ["-x", "-P", String(app.processIdentifier), "Fichero Server"]
+        proc.arguments = ["-x", "-P", String(appPID), "Fichero Server"]
         let out = Pipe()
         proc.standardOutput = out
         try? proc.run()
