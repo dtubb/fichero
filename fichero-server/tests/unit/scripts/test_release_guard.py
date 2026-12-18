@@ -1125,3 +1125,27 @@ def test_stamp_refuses_when_the_app_or_the_engine_differs(tmp_path):
     assert "engine version is 2026.11.29, not 2026.11.30" in rg.stamp_problem(
         "2026.11.30", x, p
     )
+
+
+def test_a_withdrawn_build_in_the_ledger_is_never_reused_8095(tmp_path):
+    """2026-12-17: build 52 was pulled from the appcast (tops at 51) and its tag subject carried no build."""
+    ledger = tmp_path / "withdrawn-builds.txt"
+    rg.withdraw_build(52, ledger)
+    rg.withdraw_build(52, ledger)  # idempotent
+    assert ledger.read_text() == "52\n"
+    feed = "<sparkle:version>51</sparkle:version>"
+    pub = rg.published(
+        feed=lambda: feed, tags=lambda: ["release: Fichero 2026.12.17"], releases=lambda: [],
+        withdrawn=lambda: rg.withdrawn_builds(ledger),
+    )
+    assert rg.next_build(51, pub) == 53
+
+
+def test_a_draft_release_or_tag_body_build_counts_8095():
+    pub = rg.published(
+        feed=lambda: "<sparkle:version>51</sparkle:version>",
+        tags=lambda: ["Fichero 2026.12.17", "", "Sparkle build number (build 52)"],
+        releases=lambda: ["Fichero 2026.12.18", "draft body (build 54)"],
+        withdrawn=lambda: [],
+    )
+    assert rg.next_build(51, pub) == 55
