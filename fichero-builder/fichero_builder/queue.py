@@ -5431,10 +5431,10 @@ def table() -> list[list[str]]:
 TRAIN_CONFLICT = "TRAIN MERGE CONFLICT\n"  # `builder landed --train`: the cleared head no longer merges onto the land branch
 
 
-def landed_argv(root, lane_id: str, head: str, push: bool) -> list[str]:
+def landed_argv(root, lane_id: str, head: str, push: bool, step: str = "") -> list[str]:
     """`builder landed` for a lane: the verdict store `builder work`'s chain wrote under the lane's name."""
     return [sys.executable, "-m", "fichero_builder", "landed", head, "--root", str(root), "--state", str(journal.STATE),
-            "--verdicts", str(journal.STATE / f"verdicts-{lane_id}.json"), "--keep-worktree", "--lane", lane_id] + (["--push"] if push else [])
+            "--verdicts", str(journal.STATE / f"verdicts-{lane_id}.json"), "--keep-worktree", "--lane", lane_id] + (["--step", f"{lane_id}/{step}"] if step else []) + (["--push"] if push else [])
 
 
 def check_head(root, lane_id: str, w=None) -> tuple[int, str]:
@@ -6226,7 +6226,7 @@ def real_procs(root) -> Procs:
         return r.returncode != 0 or not step.get("head") or train.swift_changed(r.stdout.split(), tuple(rules.get("check", {}).get("build_paths", ())))
 
     def landed(lane, head, push):
-        r = subprocess.run(landed_argv(root, lane["id"], head, push), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
+        r = subprocess.run(landed_argv(root, lane["id"], head, push, next((x["step"] for x in lane["steps"] if x.get("head") == head and x["state"] not in ("landed", "closed-out")), "")), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
         return r.returncode, (r.stdout + r.stderr)[-2000:]
 
     def land_cleared(lane, head, push, tid, key):

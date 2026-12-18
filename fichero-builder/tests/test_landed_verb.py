@@ -795,3 +795,23 @@ def test_a_landing_that_leaves_an_owed_issue_open_with_no_step_queued_is_a_row_a
     row = [r for r in journal.read() if r["event"] == "left-open"]
     assert row and row[0]["issues"] == [6116], "#6116 is cited only by Part of and no queue lane is known"
     assert any(r["event"] == "alert" and "#6116" in r["what"] for r in journal.read())
+
+
+def test_a_landing_does_not_close_the_issues_of_the_parts_the_worker_left_and_reads_the_step_it_lands_not_the_cursors(tmp_path, monkeypatch):
+    """#8091 review: PART 2 left owns #22; the landing of step s1 (cursor on another step) must not close #22, and #21 (part 1) closes."""
+    brief = tmp_path / "brief.txt"
+    brief.write_text("## PART 1 (#21)\nFix it.\n\n## PART 2 (#22)\nFix it.\n")
+    other = tmp_path / "other.txt"
+    other.write_text("x\n")
+
+    def step(name, b, issues, **kw):
+        return {"step": name, "brief": str(b), "issues": issues, "state": "sent", **kw}
+    lane = {"id": "L", "cursor": 0, "steps": [step("cur", other, [99]), step("s1", brief, [21, 22], left=[{"part": 2, "why": "no time"}])]}
+    from fichero_builder import queue
+    monkeypatch.setattr(queue, "load", lambda: [lane])
+    owed, held, partial = landed.queue_view("L", "L/s1")
+    assert owed == {21, 22} and 22 in held and 21 not in held and not partial, "the left part's issue is held"
+    assert landed.closes_on_landing([], (owed, held, partial), [])[0] == {21}, "#22 is not closed, #21 is"
+    assert landed.queue_view("L", "")[0] == {99}, "without a step key the cursor step is read"
+    argv = queue.landed_argv(tmp_path, "L", "abc", False, "s1")
+    assert argv[argv.index("--step") + 1] == "L/s1"

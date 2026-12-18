@@ -261,9 +261,13 @@ def queue_view(lane_id: str, step_key: str = "") -> tuple[set[int], set[int], bo
         return None
     held = {n for x in lanes for s in x["steps"] if s is not cur and s["state"] not in DONE_STATES for n in s.get("issues", [])}
     try:
-        part = PART_OF.search(Path(cur.get("brief", "")).read_text())
+        text = Path(cur.get("brief", "")).read_text()
     except OSError:
-        part = None
+        text = ""
+    part = PART_OF.search(text)
+    if cur.get("left"):  # the parts the worker reported `PART x left`: their issues are the `-left` step's, never closed by this landing
+        have = queue.parts_of(text)
+        held |= {n for x in cur["left"] for n in have.get(x["part"], ([], ""))[0]}
     return {int(n) for n in cur.get("issues", [])}, held, bool(part and int(part.group(1)) < int(part.group(2)))
 
 
@@ -574,7 +578,7 @@ def main(a) -> int:
         if a.no_issues:
             return "skipped (--no-issues)"
         commits = commits_of(repo, base, sha)
-        view = queue_view(getattr(a, "lane", "") or "", getattr(a, "train_step", "") or "")
+        view = queue_view(getattr(a, "lane", "") or "", getattr(a, "step", "") or getattr(a, "train_step", "") or "")
         closes, owed = closes_on_landing(cited, view, commits)
         fate.update(view=view, closes=closes, visible=visible_issues(a.gh, sorted(closes), [f for c in commits for f in c["files"]]))
         cited.extend(owed)
