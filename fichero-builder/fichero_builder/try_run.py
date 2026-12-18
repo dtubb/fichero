@@ -1,0 +1,213 @@
+"""`builder try` (#8091, owner-approved 2026-12-18): a worker runs its tests or guards on GitHub's hosted runners, through the loop.
+
+A try never lands anything, and the worker never holds a credential. The worker (`request`) bundles its committed work (origin/<land
+branch>..HEAD) into the shared state dir and writes `try-<lane>.req.json`; the loop (`tick`, one thread per lane) fetches the bundle
+into `refs/heads/try-<lane>`, refuses it unless the public-boundary check and a gitleaks scan pass (`check_tool.push_blocker`, fail
+closed), pushes it to `builder/try-<lane>` (a ref no push trigger names) and dispatches python-check.yml (`--tests`) or guards.yml
+(`--guards`) from the pinned land-branch commit: only workflows in ALLOWED, none of which reads a secret or deploys (a test checks).
+Its tries hold at most `[ci].try_share` of GitHub's `[ci].max_concurrent` jobs; when the share or the cap stays full for
+`[ci].try_wait_s` the result says `fell_back: "local"` and the verb runs the same tests or guards in the worker's own tree.
+The result is `try-<lane>.result.json` beside the request: {ok, state, kind, head, run_url, why, seconds, fell_back}."""
+from __future__ import annotations
+
+import json
+import math
+import re
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from fichero_builder import client
+
+ALLOWED = ("python-check.yml", "guards.yml")  # the only workflows a try may start: no secrets, no deploy (test_try_run checks both files)
+KINDS = ("tests", "guards")  # `--compile` (the macOS Swift job) comes later, once the minutes and the concurrency are seen (manager 12-18)
+LANE = re.compile(r"^[A-Za-z0-9][\w.-]{0,63}$")
+TEST_PATH = re.compile(r"^fichero-(server|builder)/[\w./-]+$")
+GUARD = re.compile(r"^check_\w+$")
+POLL_S = 15.0
+RUNNING: dict[str, threading.Thread] = {}  # lane -> its try's thread; one try per lane
+LEGS: dict[str, int] = {}  # lane -> the jobs its running try may hold on GitHub (the share counts these)
+_LOCK = threading.Lock()
+
+
+def paths(state: Path, lane: str) -> tuple[Path, Path, Path]:
+    """(request, result, bundle) of `lane` in the shared state dir."""
+    return state / f"try-{lane}.req.json", state / f"try-{lane}.result.json", state / f"try-{lane}.bundle"
+
+
+def legs(kind: str, args: list[str]) -> int:
+    """The most jobs the try can hold at once: guards.yml one; python-check.yml its plan job and up to 12 legs of about 600 tests."""
+    return 1 if kind == "guards" else 1 + min(12, max(1, math.ceil(len(args) / 4)))
+
+
+def refusal(lane: str, kind: str, args: list[str]) -> str:
+    """Why the request may not run, or ''. Every string a worker gives is checked here before git or gh sees it."""
+    if not LANE.match(lane or ""):
+        return f"not a lane name: {lane!r}"
+    if kind not in KINDS:
+        return f"a try runs {' or '.join('--' + k for k in KINDS)}, not {kind!r}"
+    bad = [a for a in args if not (TEST_PATH if kind == "tests" else GUARD).match(a) or ".." in a]
+    if bad:
+        return f"not a {'test path under fichero-server/ or fichero-builder/' if kind == 'tests' else 'guard name (check_*)'}: {bad[:3]}"
+    if kind == "tests" and not args:
+        return "--tests needs at least one path"
+    return ""
+
+
+# ---- the worker's side (no credential: git in its own tree and two files in the shared state dir) ----------------------------------
+
+def request(worktree: Path, state: Path, lane: str, kind: str, args: list[str], land: str = "") -> str:
+    """Bundle the committed work and write the request; '' or why not. Uncommitted changes are not sent (a try runs a commit)."""
+    if why := refusal(lane, kind, args):
+        return why
+    req, res, bundle = paths(state, lane)
+    head = subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    r = subprocess.run(["git", "-C", str(worktree), "bundle", "create", str(bundle), f"origin/{land or client.land_branch()}..HEAD"], capture_output=True, text=True)
+    if r.returncode or not head:
+        return f"could not bundle the worktree's commits: {(r.stderr or '').strip()[-200:]}"
+    bundle.chmod(0o644)
+    res.unlink(missing_ok=True)
+    tmp = req.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"lane": lane, "kind": kind, "args": args, "head": head, "asked_at": time.time()}))
+    tmp.chmod(0o644)
+    tmp.replace(req)
+    return ""
+
+
+def wait_result(state: Path, lane: str, head: str, timeout_s: float, sleep=time.sleep, clock=time.monotonic) -> dict | None:
+    """The result of this head's try, or None when none came within `timeout_s`."""
+    _req, res, _b = paths(state, lane)
+    t0 = clock()
+    while clock() - t0 < timeout_s:
+        try:
+            got = json.loads(res.read_text())
+            if got.get("head") == head:
+                return got
+        except (OSError, ValueError):
+            pass
+        sleep(POLL_S)
+    return None
+
+
+def run_local(worktree: Path, kind: str, args: list[str], python: str) -> int:
+    """The fallback: the same tests or guards in the worker's own tree."""
+    if kind == "tests":
+        return subprocess.run([python, "-m", "pytest", "-q", "-p", "no:cacheprovider", *args], cwd=str(worktree)).returncode
+    return max([subprocess.run([python, f"scripts/{g}.py"], cwd=str(worktree)).returncode for g in args] or [0])
+
+
+# ---- the loop's side ------------------------------------------------------------------------------------------------------------
+
+def share_free(h, ccfg, lane: str) -> str:
+    """'' when the try may dispatch now, else why it waits: GitHub's running jobs plus its legs over `max_concurrent`, or the tries'
+    jobs plus its legs over `try_share`."""
+    with _LOCK:
+        mine, others = LEGS.get(lane, 0), sum(n for k, n in LEGS.items() if k != lane and k in RUNNING)
+    if others + mine > ccfg.try_share:
+        return f"the tries' share is full: {others} of {ccfg.try_share:g} jobs held by other tries, this one needs {mine}"
+    busy = 0
+    for status in ("in_progress", "queued"):
+        for r in h._api(f"actions/runs?status={status}&per_page=100").get("workflow_runs", []):
+            busy += sum(1 for j in h.jobs(r["id"]) if j.get("status") != "completed")
+    if busy + mine > ccfg.max_concurrent:
+        return f"GitHub's concurrency cap is full: {busy} of {ccfg.max_concurrent:g} jobs running, this try needs {mine}"
+    return ""
+
+
+def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "") -> dict:
+    """One try, start to result (the result file written; also returned). `pin(base)` is the pinned copy of the land-branch commit the
+    head stands on: its harness.toml gives the check and [ci] settings, its scripts judge. Never raises."""
+    import tomllib
+    from fichero_builder import actions, ci, check_tool, journal, push_gate
+    lane, kind, args, t0 = req.get("lane", ""), req.get("kind", ""), list(req.get("args") or []), clock()
+    _r, res_path, bundle = paths(state, lane)
+    out = {"lane": lane, "kind": kind, "head": req.get("head", ""), "ok": None, "state": "refused", "run_url": "", "fell_back": "", "why": ""}
+    try:
+        if why := refusal(lane, kind, args):
+            raise ValueError(why)
+        ref = f"refs/heads/try-{lane}"
+        g = lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True)  # noqa: E731
+        if g("fetch", "-q", "--no-tags", "--", str(bundle), f"+HEAD:{ref}").returncode:
+            raise ValueError("the try's bundle could not be fetched")
+        head = g("rev-parse", "--verify", f"{ref}^{{commit}}").stdout.strip()
+        if head != out["head"]:
+            raise ValueError(f"the bundle's head {head[:9]} is not the requested {out['head'][:9]}")
+        land = land or client.land_branch()
+        base = g("merge-base", head, f"origin/{land}").stdout.strip()
+        if not base:
+            raise ValueError(f"the head {head[:9]} shares no commit with origin/{land}")
+        pinned = pin(base)
+        cfg, ccfg = check_tool.load(Path(pinned)), ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
+        if ccfg.try_share <= 0:
+            raise ValueError("tries are off: [ci].try_share is 0")
+        tree = check_tool._scratch_tree(repo, head, pinned, cfg, overlay=False)
+        try:
+            row = scan(tree, base, head) if scan else push_gate.gitleaks_scan(tree, base, head, cfg)
+            if blocked := check_tool.push_blocker(tree, pinned, base, head, row):  # fail closed: no clean scan, no push
+                raise ValueError(f"not pushed: {blocked}")
+        finally:
+            check_tool.drop_tree(repo, tree)
+        h = h or ci.Hosted(ci.Cfg(wait_min=ccfg.wait_min, start_min=ccfg.start_min, repo=ccfg.repo), repo)
+        with _LOCK:
+            LEGS[lane] = legs(kind, args)
+        while why := share_free(h, ccfg, lane):
+            if clock() - t0 >= ccfg.try_wait_s:
+                out.update(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why} for {ccfg.try_wait_s:g} s")
+                return out
+            sleep(POLL_S)
+        pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
+        if kind == "tests":
+            got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
+        else:
+            got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h)
+        repo_name = ccfg.repo or "dtubb/fichero"
+        out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=got.get("why", ""),
+                   run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
+        if got["state"] not in ("green", "red"):
+            out.update(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {got.get('why', '')}")
+    except (ValueError, OSError, subprocess.SubprocessError, RuntimeError, KeyError, TypeError, ci.Down) as e:
+        out.update(why=str(e)[:300])
+    finally:
+        with _LOCK:
+            LEGS.pop(lane, None)
+        out["seconds"] = round(clock() - t0, 1)
+        tmp = res_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(out))
+        tmp.chmod(0o644)
+        tmp.replace(res_path)
+        journal.append("try", **{k: v for k, v in out.items()})
+    return out
+
+
+def when_due(procs) -> list[str]:
+    """The loop's hook: the tries asked in `<[jail].workroot>/state`, for the engine repo of the loop's harness.toml."""
+    import tomllib
+    from fichero_builder import work
+    if not getattr(procs, "workroot", "") or not getattr(procs, "root", ""):
+        return []
+    rules = tomllib.loads((Path(procs.root) / "harness.toml").read_text())
+    return tick(rules["check"]["engine_repo"], lambda base: work.ensure_pinned(procs.root, "", base), Path(procs.workroot) / "state")
+
+
+def tick(repo: str, pin, state: Path) -> list[str]:
+    """Start a thread for each new request whose lane runs no try; the lanes started. A request is taken (renamed) when it starts."""
+    started = []
+    for req_path in sorted(Path(state).glob("try-*.req.json")):
+        lane = req_path.name[len("try-"):-len(".req.json")]
+        with _LOCK:
+            if lane in RUNNING and RUNNING[lane].is_alive():
+                continue  # one try per lane: the next request waits for this one's result
+        try:
+            req = json.loads(req_path.read_text())
+            taken = req_path.with_suffix(".taken")
+            req_path.replace(taken)
+        except (OSError, ValueError):
+            continue
+        req["lane"] = lane  # the file's name, never the body's, says whose try it is
+        t = threading.Thread(target=run_one, args=(repo, pin, Path(state), req), name=f"try-{lane}", daemon=True)
+        with _LOCK:
+            RUNNING[lane] = t
+        t.start()
+        started.append(lane)
+    return started

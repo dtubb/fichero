@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, safety, tip_watch, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, safety, tip_watch, train, try_run, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -3120,7 +3120,6 @@ WORKER_CLI_AT = [0.0]  # in memory: so the first tick after a start checks
 
 def worker_cli_when_due(procs: Procs, chains: dict | None) -> None:
     """local.run.worker-cli-current: at start and hourly, the worker's claude matches the manager's and takes every lane's model."""
-    from fichero_builder import worker_cli
     every = WORKER_CLI_HELD_S if worker_cli.HELD[0] else WORKER_CLI_S  # held: probed every few minutes, so a new sign-in frees it soon
     if procs.worker_cli is None or any(t.name == "worker-cli" and t.is_alive() for t in BUILDS) or time.time() - WORKER_CLI_AT[0] < every:
         return
@@ -4644,6 +4643,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(reconcile_when_due, procs, chains)
     _safe(uv_prune_when_due, procs, chains)
     _safe(worker_cli_when_due, procs, chains)
+    _safe(try_run.when_due, procs)  # #8091: the workers' tries on GitHub ([ci].try_share; 0 = off)
     _safe(deps_when_due, procs, chains)
     _safe(gh_watch_when_due, procs, chains)
     if getattr(procs, "root", ""):

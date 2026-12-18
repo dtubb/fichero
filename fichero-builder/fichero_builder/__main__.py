@@ -207,6 +207,10 @@ def main(argv=None) -> int:
     wm = sub.add_parser("worker-measure", help="pages a minute of a worker's tree against the land branch's, on the runner ([check].worker_test_remote, [check].measure_folder) under its heavy lock: --steps regions,segment,read [--pages 30] [--base REF] [--wait-min N]; exit 0 measured, 2 could not run (no figure)")
     wm.add_argument("--steps", default="regions,segment,read"), wm.add_argument("--pages", type=int, default=30), wm.add_argument("--base", default=None, help="the land branch's tree; default origin/<[land].branch>"), wm.add_argument("--root", default="."), wm.add_argument("--state", help="where the journal lives")
     wm.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
+    tr_ = sub.add_parser("try", description=(_TRY_HELP := "run this worktree's committed tests (--tests PATH...) or guards (--guards check_x...) on GitHub's hosted runners, through the loop: "
+                         "no credential here, a push scan first, one try per lane. A try NEVER lands anything: it only reports. When GitHub's share is full it runs here instead and says so (FELL BACK); exit 0 green, 1 red, 2 refused or no result"), help=_TRY_HELP)
+    tr_.add_argument("--tests", nargs="+", default=[]), tr_.add_argument("--guards", nargs="+", default=[]), tr_.add_argument("--lane", default=""), tr_.add_argument("--root", default=".")
+    tr_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), tr_.add_argument("--wait-min", type=float, default=60.0)
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
     hv.add_argument("--state", help="where the journal and the lock live"), hv.add_argument("argv", nargs=argparse.REMAINDER)
     hb = sub.add_parser("heartbeat", help="the loop's watchdog: an alert row when the journal has no `loop` tick for more than --ticks ticks (once per silence); exit 1 while stale")
@@ -431,6 +435,8 @@ def main(argv=None) -> int:
             return 2
         with journal.heavy("heavy: " + " ".join(argv)[:80]):
             return subprocess.run(argv, env={**os.environ, journal.HEAVY_ENV: "1"}).returncode
+    if a.cmd == "try":
+        return _try(a)
     if a.cmd == "worker-swift-test":
         journal.STATE = Path(a.state) if a.state else journal.STATE
         rc, msg = check_tool.worker_swift_test(a.root, check_tool.load(Path(a.root)), a.suite, a.wait_min)
@@ -926,3 +932,32 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def _try(a) -> int:
+    """`builder try` (try_run.py): the worker's side. Prints the run's URL and verdict, or FELL BACK and the local run's."""
+    import subprocess
+    import tomllib
+    from fichero_builder import try_run
+    root = Path(a.root).resolve()
+    if bool(a.tests) == bool(a.guards):
+        print("REFUSED: builder try --tests PATH... | --guards check_x...")
+        return 2
+    kind, args = ("tests", a.tests) if a.tests else ("guards", a.guards)
+    lane = a.lane or (root.name[3:] if root.name.startswith("wt-") else "")
+    rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
+    state = Path(a.state or Path(rules.get("jail", {}).get("workroot", "")) / "state")
+    if why := try_run.request(root, state, lane, kind, args, client.land_branch(root)):
+        print(f"REFUSED: {why}")
+        return 2
+    head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    print(f"try {kind} of {head[:9]} sent for lane {lane}; waiting up to {a.wait_min:g} min (a try never lands anything)", flush=True)
+    res = try_run.wait_result(state, lane, head, a.wait_min * 60)
+    if res is None:
+        print(f"NO RESULT within {a.wait_min:g} min: the loop has not answered")
+        return 2
+    if res.get("fell_back") == "local":
+        print(f"FELL BACK: not run on GitHub ({res.get('why')}); running locally in {root}", flush=True)
+        return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1
+    print(f"{res.get('state', '?').upper()}: {res.get('run_url') or ''} {res.get('why') or ''}".rstrip())
+    return 0 if res.get("ok") is True else 1 if res.get("ok") is False else 2

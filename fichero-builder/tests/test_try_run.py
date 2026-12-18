@@ -1,0 +1,153 @@
+"""#8091 `builder try`: a worker's tests or guards on GitHub through the loop; no credential, a push scan first, no secrets, a share."""
+from __future__ import annotations
+
+import fnmatch
+import json
+import re
+import subprocess
+import threading
+from pathlib import Path
+
+import pytest
+
+from fichero_builder import actions, check_tool, ci, journal, try_run
+
+WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+
+
+def _git(cwd, *a):
+    return subprocess.run(["git", "-C", str(cwd), *a], capture_output=True, text=True, check=True).stdout.strip()
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """origin (integration), the engine repo (a clone), a worker's worktree with one commit, a pinned copy, the shared state dir."""
+    origin = tmp_path / "origin"
+    _git(tmp_path, "init", "-q", "-b", "integration", str(origin))
+    (origin / "a.txt").write_text("a\n")
+    _git(origin, "add", "."), _git(origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+    engine, wt = tmp_path / "engine", tmp_path / "wt-lane-x"
+    _git(tmp_path, "clone", "-q", str(origin), str(engine)), _git(tmp_path, "clone", "-q", str(origin), str(wt))
+    (wt / "fichero-server").mkdir()
+    (wt / "fichero-server" / "test_x.py").write_text("def test_x():\n    pass\n")
+    _git(wt, "add", "."), _git(wt, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "work")
+    pinned = tmp_path / "pinned"
+    pinned.mkdir()
+    (pinned / "harness.toml").write_text("[ci]\nmax_concurrent = 20\ntry_share = 8\ntry_wait_s = 30\n")
+    state = tmp_path / "state"
+    state.mkdir()
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda repo, head, pinned, cfg, overlay=False: str(engine))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda repo, tree: None)
+    monkeypatch.setattr(check_tool, "_lines", lambda root, *a: ["f" * 40])
+    monkeypatch.setattr(try_run, "POLL_S", 0)
+    try_run.LEGS.clear(), try_run.RUNNING.clear()
+    return {"engine": engine, "wt": wt, "pinned": pinned, "state": state, "head": _git(wt, "rev-parse", "HEAD")}
+
+
+class Hosted:
+    """GitHub as the loop sees it: `busy` jobs running elsewhere; pushes and dispatches recorded; every run ends `conclusion`."""
+    def __init__(self, busy=0, conclusion="success"):
+        self.busy, self.conclusion, self.calls, self.key = busy, conclusion, [], ""
+
+    def _api(self, path):
+        return {"workflow_runs": [{"id": n} for n in range(self.busy)] if "in_progress" in path else []}
+
+    def jobs(self, run_id):
+        return [{"status": "in_progress"}]
+
+    def push(self, sha, branch):
+        self.calls.append(("push", sha, branch))
+        return ""
+
+    def dispatch(self, ref, inputs=None, workflow=None):
+        self.calls.append(("dispatch", workflow, ref))
+        self.key = inputs["key"]
+
+    def runs(self, workflow):
+        word = "python" if workflow == actions.PYTHON_WORKFLOW else "guards"
+        return [{"id": 77, "title": f"{word} {self.key}", "status": "completed", "conclusion": self.conclusion}]
+
+
+def _ask(world, kind="tests", args=("fichero-server/test_x.py",)):
+    assert try_run.request(world["wt"], world["state"], "lane-x", kind, list(args)) == ""
+    return json.loads(try_run.paths(world["state"], "lane-x")[0].read_text())
+
+
+def _clean(tree, base, head):
+    return {"ok": True, "gitleaks_clean": True, "results": []}
+
+
+def test_a_try_pushes_the_workers_commit_to_a_try_ref_and_dispatches_from_the_pinned_ref(world):
+    h = Hosted()
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean)
+    assert got["ok"] is True and got["state"] == "green" and got["run_url"].endswith("/actions/runs/77") and not got["fell_back"]
+    assert ("push", world["head"], "builder/try-lane-x") in h.calls and ("dispatch", "python-check.yml", actions.GUARDS_REF) in h.calls
+    assert json.loads(try_run.paths(world["state"], "lane-x")[1].read_text())["head"] == world["head"], "the result file is the worker's to read"
+    assert [r for r in journal.read() if r["event"] == "try"][-1]["state"] == "green"
+
+
+def test_without_a_clean_push_scan_nothing_is_pushed(world):
+    h = Hosted()
+    dirty = lambda tree, base, head: {"ok": False, "gitleaks_clean": False, "results": []}  # noqa: E731
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=dirty)
+    assert got["state"] == "refused" and got["ok"] is None and "not pushed" in got["why"]
+    assert h.calls == [], "fail closed: no push, no dispatch"
+    not_run = lambda tree, base, head: {"ok": True, "not_run": True, "results": []}  # noqa: E731
+    assert try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=not_run)["state"] == "refused"
+    assert h.calls == []
+
+
+def test_tries_are_off_until_a_share_is_set_and_only_tests_and_guards_run(world):
+    (world["pinned"] / "harness.toml").write_text("[ci]\n")
+    h = Hosted()
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean)
+    assert got["state"] == "refused" and "try_share" in got["why"] and h.calls == []
+    assert "not 'compile'" in try_run.refusal("lane-x", "compile", [])
+    assert try_run.refusal("lane-x", "tests", ["--upload-pack=x"]) and try_run.refusal("lane-x", "tests", ["fichero-server/../x"])
+    assert try_run.refusal("lane-x", "guards", ["rm -rf"]) and try_run.refusal("-x", "guards", ["check_a"])
+    with pytest.raises(ValueError, match="try_share"):
+        ci.load({"ci": {"max_concurrent": 20, "try_share": 21}})
+
+
+def test_the_share_holds_and_a_full_share_falls_back_to_the_workers_tree_saying_so(world):
+    try_run.LEGS.update({"other": 8}), try_run.RUNNING.update({"other": threading.current_thread()})
+    t = iter(range(0, 10_000, 10))
+    h = Hosted()
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean, clock=lambda: next(t), sleep=lambda s: None)
+    assert got["fell_back"] == "local" and got["state"] == "fell-back" and "share is full" in got["why"] and "worker's tree" in got["why"]
+    assert not [c for c in h.calls if c[0] == "dispatch"], "nothing dispatched past the share"
+    try_run.LEGS.clear(), try_run.RUNNING.clear()
+    ccfg = ci.load({"ci": {"max_concurrent": 20, "try_share": 8}})
+    try_run.LEGS["lane-x"] = 2
+    assert "cap is full" in try_run.share_free(Hosted(busy=19), ccfg, "lane-x")
+    assert try_run.share_free(Hosted(busy=18), ccfg, "lane-x") == ""
+
+
+def test_one_try_per_lane(world, monkeypatch):
+    gate = threading.Event()
+    monkeypatch.setattr(try_run, "run_one", lambda *a, **k: gate.wait(5))
+    _ask(world)
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == ["lane-x"]
+    _ask(world)
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == [], "the second waits for the first"
+    gate.set()
+    try_run.RUNNING["lane-x"].join(5)
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == ["lane-x"]
+
+
+def test_no_workflow_runs_on_a_try_ref_and_the_allowed_ones_read_no_secret_and_deploy_nothing():
+    for p in WORKFLOWS.glob("*.y*ml"):
+        on = p.read_text().split("\non:\n", 1)[-1]
+        on = on[:next((m.start() for m in re.finditer(r"^\S", on, re.M)), len(on))]
+        assert not re.search(r"^  create:", on, re.M), f"{p.name} runs when a branch is created"
+        if "\n  push:" in "\n" + on:
+            push = on.split("  push:\n", 1)[1]
+            push = push[:next((m.start() for m in re.finditer(r"^  \S", push, re.M)), len(push))]
+            m = re.search(r"^    branches:\s*\[([^\]]*)\]", push, re.M)
+            assert m, f"{p.name}: a push trigger with no branch list runs on a try ref"
+            assert not [x for x in (y.strip().strip("'\"") for y in m.group(1).split(",")) if fnmatch.fnmatch(actions.HEAD_PREFIX + "try-x", x)], p.name
+    for name in try_run.ALLOWED:
+        text = (WORKFLOWS / name).read_text()
+        assert not re.search(r"secrets\.(?!GITHUB_TOKEN)", text), f"{name} reads a secret"
+        assert not re.search(r"^\s+environment:", text, re.M), f"{name} uses a deployment environment"
+        assert "contents: read" in text and not re.search(r"(contents|packages|deployments|id-token): write", text), f"{name} can write"
