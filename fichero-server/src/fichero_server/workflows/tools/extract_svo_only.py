@@ -555,8 +555,9 @@ async def extract_svo_only(
                     proposed_by=f"{getattr(llm_config, 'provider', '')}:{getattr(llm_config, 'model', '')}",
                     check=refused)
                 if verdict_store != (saved or {}):  # a new verdict is kept on the page, so a rerun does not ask again
-                    page_doc.metadata = {**(page_doc.metadata or {}), "statement_review": verdict_store}
-                    db.save(page_doc)
+                    fresh = db.get(type(page_doc), page_doc.id) or page_doc  # the row as it is now, not as the run found it
+                    fresh.metadata = {**(fresh.metadata or {}), "statement_review": verdict_store}
+                    db.save(fresh)
                 for claim in [*page_claims, *review_rejected]:
                     review_counts[claim["review"]["verdict"]] += 1
             claims_by_entity: dict[str, list[dict]] = defaultdict(list)
