@@ -123,7 +123,7 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
     "sign_id": (LIBRARY, "a sign of the project's sign list (slice 14): a sign's INSTANCES are segments, resolved as segments"),
     # --- accounts and configuration --------------------------------------------------------------
     **{name: (LIBRARY, _ACCOUNT) for name in ("user_id", "session_id", "device_id", "invite_id", "request_id", "actor_id", "agent_id", "initiator_id", "machine_id", "prompt_id")},
-    **{name: (LIBRARY, _CONFIG) for name in ("provider_id", "model_id", "profile_id", "ref_id", "rule_id", "rule_ids", "cluster_id", "port_id")},
+    **{name: (LIBRARY, _CONFIG) for name in ("provider_id", "model_id", "profile_id", "ref_id", "rule_id", "rule_ids", "cluster_id", "port_id", "card_id")},
     **{name: (LIBRARY, _WORKFLOW) for name in (
         "workflow_id", "workflow_ids", "batch_id", "run_id", "job_id", "parent_job_id", "thread_id", "thread_ids", "action_id",
         "activity_id", "audit_id", "chain_id", "execution_id", "schedule_id", "trigger_id", "comparison_id",

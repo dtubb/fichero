@@ -104,6 +104,7 @@ FILTERED_LISTS = {
 APP_LEVEL = {
     **{path: "the engine's own jobs and settings" for path in (
         "/api/ingest/status/{task_id}", "/api/hpc/clusters/{cluster_id}", "/api/hpc/clusters/{cluster_id}/key/public",
+        "/api/hpc/clusters/{cluster_id}/models",
         "/api/settings/model-profiles/{profile_id}",
         "/api/storage/snapshots/{snapshot_id}", "/api/tasks/{task_id}", "/api/tasks/{task_id}/result",
         "/api/tasks/reindex/{task_id}/progress", "/api/tasks/metrics/{task_id}/data",
