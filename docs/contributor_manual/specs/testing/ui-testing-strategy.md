@@ -126,8 +126,10 @@ Each XCUITest cites a spec behavior id; the identifier in the SwiftUI view is th
   kill -9 engine test on its own, and `scripts/ux_smoke.py` over the built app. It writes the xcresults, screenshots,
   `engine.log`, new crash reports and `verdict.txt` to a results dir, and is red on a failed leg, a new Fichero / Fichero Server
   crash report, or an engine auto-restart outside the kill -9 leg. The nightly runs it as the `ux` stage (after `verify`, before any
-  build); `release-all.sh --github` runs it before Publish and does not publish on red (`FICHERO_UX_GATE_CMD` names the command
-  that reaches the fichero-ux session). Not yet run on the iMac. *Test:*
+  build); `release-all.sh --github` runs it before Publish (`FICHERO_UX_GATE_CMD` names the command
+  that reaches the fichero-ux session). Both go through `scripts/ux_gate_soft.sh`: report-only for now, so an unset command or exit 2
+  prints `UX gate: SKIPPED (no fichero-ux session)` and a real red (exit 1) is reported without blocking. It turns blocking once it has
+  run green on the iMac (a follow-up). Not yet run on the iMac. *Test:*
   `fichero-server/tests/unit/scripts/test_ux_gate_8044.py`, `fichero-builder/tests/test_release_run.py`.
 - `ui-testing.crash-path-fixture` [PARTIAL] (#8044) — `test-fixtures/build_unembedded_pdf_library.py` builds a synthetic library of
   many PDFs that name a font and embed none (stdlib only; never user data). `CrashPathsUITests` opens it with the real embedded

@@ -34,3 +34,35 @@ def test_release_runs_the_gate_before_publish_and_publish_does_not_run_after_a_r
     assert gate_at < publish_at
     assert 'grep -q "^UX gate\tOK\t"' in RELEASE
     assert "not published: the UX gate is red" in RELEASE
+
+
+SOFT = REPO / "scripts" / "ux_gate_soft.sh"
+
+
+def _soft(cmd):
+    env = {"PATH": "/usr/bin:/bin"}
+    if cmd is not None:
+        env["FICHERO_UX_GATE_CMD"] = cmd
+    return subprocess.run([str(SOFT)], capture_output=True, text=True, env=env)
+
+
+def test_soft_gate_unset_command_is_skipped_and_exits_zero():
+    done = _soft(None)
+    assert done.returncode == 0 and "UX gate: SKIPPED (no fichero-ux session)" in done.stdout
+
+
+def test_soft_gate_exit_two_is_skipped(tmp_path):
+    exit2 = tmp_path / "exit2.sh"
+    exit2.write_text("#!/bin/sh\nexit 2\n")
+    exit2.chmod(0o755)
+    done = _soft(str(exit2))
+    assert done.returncode == 0 and "UX gate: SKIPPED (no fichero-ux session)" in done.stdout
+
+
+def test_soft_gate_exit_one_is_reported_and_the_release_continues():
+    done = _soft("/usr/bin/false")
+    assert done.returncode == 0 and "UX gate: RED (exit 1)" in done.stderr
+
+
+def test_release_uses_the_soft_wrapper():
+    assert "scripts/ux_gate_soft.sh" in RELEASE
