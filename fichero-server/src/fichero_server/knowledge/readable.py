@@ -846,18 +846,13 @@ def _same_object_units(
 def _repeated_object_pieces(
     pieces: list[tuple[str, str, list[str]]], at: int, units: list[list[KnowledgeClaim]], lang: str
 ) -> list[tuple[int, list[KnowledgeClaim], int]]:
-    """The pieces after an object said once for several dated units, appended to `pieces`: "(dos veces, en 1724 y
-    1726)", the count in the table's number words, a first word every date shares said once. Returns one mark
-    per unit: the object and the first date for the first unit, a joining word and its date for each next."""
+    """The pieces after an object said once for several dated units, appended to `pieces`: "en 1724 y en
+    1726", each date in full with its own preposition, never a count. Returns one mark per unit: the object
+    and the first date for the first unit, a joining word and its date for each next."""
     table = _TABLES[lang]
     count = len(units)
-    numbers = (table.get("doubt") or {}).get("numbers") or []
-    number = numbers[count - 1] if count <= len(numbers) else str(count)
     dates = [_claim_date(u[0], lang)["text"] for u in units]
-    lead = dates[0].split()[0]
-    shared = all(d.split()[0] == lead and len(d.split()) > 1 for d in dates)
     all_ids = [m.id for u in units for m in u]
-    pieces.append((f"({number} {table['times']},", f"table:{lang}:times", all_ids))
     marks = []
     for k, (unit, text) in enumerate(zip(units, dates)):
         first = len(pieces)
@@ -865,8 +860,7 @@ def _repeated_object_pieces(
             pieces.append((table["and"], f"table:{lang}:and", all_ids))
         elif k:
             pieces.append((",", "punctuation", all_ids))
-        shown = text.split(" ", 1)[1] if k and shared else text
-        pieces.append((shown + (")" if k == count - 1 else ""), _date_origin(unit[0]), [m.id for m in unit]))
+        pieces.append((text, _date_origin(unit[0]), [m.id for m in unit]))
         marks.append((at if k == 0 else first, unit, len(pieces) - 1))
     return marks
 

@@ -3,7 +3,6 @@
   "and": "and",
   "at": "at",
   "repeats_preposition": false,
-  "times": "times",
   "articles": {"any": "the"},
   "dating_verbs": ["dated to", "dated"],
   "prepositions": ["to", "from", "in", "at", "on", "by", "with", "for", "of", "into", "before", "after"],
