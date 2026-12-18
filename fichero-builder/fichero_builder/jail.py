@@ -163,3 +163,8 @@ def readable_copy(feed: str | None, path: str) -> str:
     shutil.copyfile(path, dest)
     dest.chmod(0o644)
     return str(dest)
+
+
+def redelivery_text(feed: str | None, brief: str) -> str:
+    """The message that points a worker at its step's brief again; it names the inbox copy (`readable_copy`), never a state path."""
+    return f"Read {readable_copy(feed, brief)} and do what it says; end your turn with the DONE line it names."

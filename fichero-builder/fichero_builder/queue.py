@@ -157,11 +157,6 @@ RETRY_NOTE = "Retried by the manager:"
 QUOTED_ALERT = (RETRY_NOTE, "Sent back by the manager:", "QUESTION")  # lines that quote an alert's text, never the brief's ask
 
 
-def redeliver_text(lane: dict, step: dict) -> str:
-    """#8105: the message that points a worker at its step's brief again; it names a copy in the lane's inbox, never a builder-state path."""
-    return f"Read {jail.readable_copy(lane.get('feed'), brief_of(step))} and do what it says; end your turn with the DONE line it names."
-
-
 def brief_of(s: dict) -> str:
     """The brief a step's session gets: its resume brief (a fix round, a retry, a send-back, a stop) or its brief. A resume brief is
     the brief's text then an addendum; when the brief was rewritten after it was made (2026-11-26: a retry re-sent a stale
@@ -3310,7 +3305,7 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
             tmux_as_worker(j, "send-keys", "-t", wins[0], "Enter")
 
     def redeliver(lane, step):
-        return nudge(lane, redeliver_text(lane, step))
+        return nudge(lane, jail.redelivery_text(lane.get("feed"), brief_of(step)))
 
     def stop_retry(lane_id, step, aid):
         lane = next((x for x in load() if x["id"] == lane_id), None)

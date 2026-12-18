@@ -946,6 +946,7 @@ def test_redeliver_text_names_the_inbox_copy_of_a_sendback_never_the_state_path(
     brief, fix = state / "brief.txt", state / "sendback-3.txt"
     brief.write_text("brief\n")
     fix.write_text("brief\n\nSent back: fix it\n")
-    text = queue.redeliver_text({"feed": str(feed)}, {"brief": str(brief), "resume_brief": str(fix)})
+    from fichero_builder import jail
+    text = jail.redelivery_text(str(feed), queue.brief_of({"brief": str(brief), "resume_brief": str(fix)}))
     assert str(feed / "ref-sendback-3.txt") in text and str(state) not in text
     assert (feed / "ref-sendback-3.txt").read_text() == fix.read_text()
