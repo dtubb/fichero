@@ -100,6 +100,28 @@ def _action_change_run_cap(db: Database, params: RunCapParams, ctx: ActionContex
     return after, ChangeSpec(domains=["project"], target_ids=[], before=before, after=after, emit_type="project.run_cap_changed")
 
 
+class CardEditParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(description="the card's id")
+    edit: dict = Field(description="the person's corrections as they are to be kept; empty lets them all go")
+
+
+def _invert_card_edit(before: dict | None, after: dict | None, ctx: ActionContext):
+    return ("card.set_edit", {"id": (after or {})["id"], "edit": (before or {}).get("edit", {})})
+
+
+@registry_action("card.set_edit", CardEditParams, domains=["project"], undoable=True, invert=_invert_card_edit)
+def _action_set_card_edit(db: Database, params: CardEditParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Keep or revert the person's corrections to a published card (`models.card.editable`): audited, and Undo puts the
+    corrections as they were."""
+    from fichero_server.recipes import cards
+
+    before = {"id": params.id, "edit": dict(cards.card_edits().get(params.id, {}))}
+    cards.replace_card_edit(params.id, params.edit)
+    after = {"id": params.id, "edit": dict(params.edit)}
+    return after, ChangeSpec(domains=["project"], target_ids=[], before=before, after=after, emit_type="project.card_edited")
+
+
 # =============================================================================
 # The bake-off, slice 1: the readers (#4951, `source.try.bakeoff-is-the-same-tool`). The evaluation job run on
 # the project's corrected sample pages; one comparison code path (`recipes/bakeoff.py`).

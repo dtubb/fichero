@@ -1629,6 +1629,7 @@ class CardEditView(BaseModel):
     published: dict[str, Any] = Field(description="the card's editable fields as published")
     edit: dict[str, Any] = Field(description="the person's corrections, empty when none")
     card: dict[str, Any] = Field(description="the card as the runner and the recipe designer read it, edits applied")
+    audit_id: Optional[str] = Field(default=None, description="the audit row of an edit or revert just made; Undo reverses it")
 
 
 def _card_edit_view(card_id: str) -> CardEditView:
@@ -1653,28 +1654,29 @@ async def get_card_edit(id: str) -> CardEditView:
 
 
 @router.put("/cards/edit", response_model=CardEditView, dependencies=[Depends(editor_or_owner_only)])
-async def put_card_edit(request: CardEditRequest) -> CardEditView:
-    """Keep the person's corrections to a card; the published card stays. 404 for a card Fichero does not ship, 422 in words
-    for a field that cannot be edited or a value of the wrong kind."""
+async def put_card_edit(request: CardEditRequest, db: Database = Depends(get_library_database_for_write),
+                        ctx: ActionContext = Depends(action_context)) -> CardEditView:
+    """Keep the person's corrections to a card; the published card stays (`card.set_edit`, audited and undoable). 404 for a card
+    Fichero does not ship, 422 in words for a field that cannot be edited or a value of the wrong kind."""
     from fichero_server.recipes import cards
 
     try:
-        cards.set_card_edit(request.id, request.fields)
+        kept = {**cards.card_edits().get(request.id, {}), **cards.checked_edit(request.id, request.fields)}
+        done = registry.invoke(db, "card.set_edit", {"id": request.id, "edit": kept}, ctx)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=f"{request.id} is not a card Fichero ships") from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return _card_edit_view(request.id)
+    return _card_edit_view(request.id).model_copy(update={"audit_id": done.audit_id})
 
 
 @router.delete("/cards/edit", response_model=CardEditView, dependencies=[Depends(editor_or_owner_only)])
-async def revert_card_edit(id: str) -> CardEditView:
-    """Revert: let the corrections go, so the published card is the one read again."""
-    from fichero_server.recipes import cards
-
+async def revert_card_edit(id: str, db: Database = Depends(get_library_database_for_write),
+                           ctx: ActionContext = Depends(action_context)) -> CardEditView:
+    """Revert: let the corrections go, so the published card is the one read again (`card.set_edit` with none kept)."""
     _card_edit_view(id)  # 404 for a card Fichero does not ship
-    cards.revert_card_edit(id)
-    return _card_edit_view(id)
+    done = registry.invoke(db, "card.set_edit", {"id": id, "edit": {}}, ctx)
+    return _card_edit_view(id).model_copy(update={"audit_id": done.audit_id})
 
 
 class ProviderModelSearch(BaseModel):
