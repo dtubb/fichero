@@ -651,12 +651,21 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   the person's side of the mark to `kg.teach.page-is-marked-by-a-person`.
   *Test:* `fichero-server/tests/unit/knowledge/test_page_checked_for_names.py` (a marked page is in, per kind of work,
   and undo takes the mark away; correcting its reading clears the mark and says so). 
-- `kg.teach.page-is-marked-by-a-person` — **[GAP]** (#5545) app. A person marks a page's names (and, apart, its
+- `kg.teach.page-is-marked-by-a-person` — **[OK]** (#5545) app. A person marks a page's names (and, apart, its
   statements) checked from the page's menu ("Mark names checked", and "Clear the mark" while it holds), sees who marked
   it and when, and sees in words when a correction of the reading cleared it. The opener calls `page.mark_checked`
   and its undo; the mark is read through a read route that this opener is the one caller of (a route no app code
   calls is a gap in the endpoint coverage matrix). *What the person sees:* the page menu entry, and on the page a
-  line "Names checked by <who>, <when>" or the cleared words. Test: not yet written.
+  line "Names checked by <who>, <when>" or the cleared words. Built: in the Page menu, after the doubtful-words
+  section, a toggle item "Names Checked on This Page" (enabled when a page is open, a checkmark while the mark
+  stands; one undo step, "Undo Mark Names Checked" or "Undo Clear Names Checked Mark"); in the reader the line
+  "Names checked by <who>, <when>", or "Names check cleared: the text changed" once a reading correction cleared
+  it; statements get the same control later, separately. The app calls `page.mark_checked` and `page.unmark_checked` (taking the mark away, which its undo
+  puts back) and reads the mark through `GET /api/pages/{document_id}/checked`, whose caller is the reader and the menu
+  (`api/routes/document/page_checked.py`), tested by `fichero-server/tests/unit/knowledge/test_page_checked_for_names.py`;
+  the app's `PageNamesChecked`, `PageNamesCheckedMenuSection` and the reader line, tested by
+  `fichero/Tests/Unit/general/Models/PageNamesCheckedTests.swift` (the item invokes the two actions as one undo step named
+  "Mark Names Checked"; the reader line reads the engine's answer).
 - `kg.teach.names-set-from-corrections` — **[OK]** (#5536) engine. One builder writes the names set from the
   checked pages: for each page its standing text (`actions/page_text_cache.standing_text`) and its mentions as spans
   (start, end, kind, entity) from the one mention reader (`export_service.record_mentions`), leaving out names a

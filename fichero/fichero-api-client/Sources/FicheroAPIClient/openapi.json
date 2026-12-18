@@ -17070,6 +17070,63 @@
         }
       }
     },
+    "/api/pages/{document_id}/checked": {
+      "get": {
+        "tags": [
+          "pages"
+        ],
+        "summary": "Read Page Checked",
+        "description": "Whether this page's names (or statements) are checked now, who marked it and when, and, once a correction of the\nreading changed the text under the mark, the words saying so (`kg.teach.page-is-marked-by-a-person`, #5545).",
+        "operationId": "read_page_checked_api_pages__document_id__checked_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "work",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "names",
+                "statements"
+              ],
+              "type": "string",
+              "default": "names",
+              "title": "Work"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageCheckedState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/{doc_id}/import": {
       "post": {
         "tags": [
@@ -98085,6 +98142,35 @@
           "password"
         ],
         "title": "OwnerPasswordRequest"
+      },
+      "PageCheckedState": {
+        "properties": {
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "by": {
+            "type": "string",
+            "nullable": true,
+            "title": "By"
+          },
+          "at": {
+            "type": "string",
+            "nullable": true,
+            "title": "At"
+          },
+          "cleared": {
+            "type": "string",
+            "nullable": true,
+            "title": "Cleared"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked"
+        ],
+        "title": "PageCheckedState",
+        "description": "What `checked_state` answers: checked only while the page's text is the one the mark was made on."
       },
       "PageExportResponse": {
         "properties": {

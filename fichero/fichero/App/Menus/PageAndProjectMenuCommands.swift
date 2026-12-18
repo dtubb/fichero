@@ -28,6 +28,10 @@ struct PageAndProjectMenuCommands: Commands {
             // Where the readers disagree (#5665): the doubtful words, one by one.
             DoubtfulWordMenuSection()
 
+            // A person's check of the names on this page (#5545): the page then counts as ground truth for names.
+            Divider()
+            PageNamesCheckedMenuSection()
+
             // ImagePreviewMenuCommands is itself a "Zoom" flyout carrying the
             // magnifier + loupe controls — reused unchanged (keeps its ⌘0/⌘9/
             // ⌘±/⌘⇧M/⌘⌥L shortcuts on the leaf items).

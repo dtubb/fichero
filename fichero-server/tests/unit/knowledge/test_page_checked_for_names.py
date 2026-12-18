@@ -2,7 +2,8 @@
 (docs/contributor_manual/specs/kg/kg-confidence-and-provenance.md): `kg.teach.page-is-checked-for-names`.
 
 Through the public routes: the mark as the audited action `page.mark_checked` through `POST /api/actions/invoke`,
-its undo through `POST /api/actions/audit/{id}/undo`; the state read with `knowledge/page_checked.checked_state`.
+its undo through `POST /api/actions/audit/{id}/undo`; the state read with `knowledge/page_checked.checked_state` and `GET /api/pages/{id}/checked`; the mark taken away
+as `page.unmark_checked`.
 """
 from __future__ import annotations
 
@@ -73,10 +74,35 @@ def test_kg_teach_page_is_checked_for_names__an_unknown_page_or_work_is_refused(
                        ).status_code == 422
 
 
-def test_kg_teach_page_is_checked_for_names__no_read_route_without_an_app_caller(db, client):
-    """No app code reads the mark yet, and the endpoint coverage matrix counts a route nothing in the app calls as a
-    gap: the state is read in the engine (`checked_state`) until the app's mark comes with its route."""
-    assert client.get(f"/api/pages/{_page(db)}/checked").status_code == 404
+def test_kg_teach_page_is_marked_by_a_person__the_read_route_answers_the_state_in_words(db, client):
+    """kg.teach.page-is-marked-by-a-person: the app reads who marked the page and when, and the words saying a
+    correction of the reading cleared it, through `GET /api/pages/{id}/checked`."""
+    doc_id = _page(db)
+    assert _ok(client.get(f"/api/pages/{doc_id}/checked")) == {"checked": False, "by": None, "at": None, "cleared": None}
+    _mark(client, doc_id)
+    state = _ok(client.get(f"/api/pages/{doc_id}/checked?work=names"))
+    assert state["checked"] is True and state["by"] and state["at"] and state["cleared"] is None
+    assert _ok(client.get(f"/api/pages/{doc_id}/checked?work=statements"))["checked"] is False
+    page = db.get(Document, doc_id)
+    page.page_content = "Ysabel de Rojas fue a Popayán."
+    db.save(page)
+    cleared = _ok(client.get(f"/api/pages/{doc_id}/checked"))
+    assert cleared["checked"] is False and cleared["cleared"].startswith("the page's text changed after the mark")
+    assert client.get("/api/pages/nope/checked").status_code == 404
+    assert client.get(f"/api/pages/{doc_id}/checked?work=dates").status_code == 422
+
+
+def test_kg_teach_page_is_marked_by_a_person__taking_the_mark_away_is_one_undoable_step(db, client):
+    """The Page menu's item clears the mark as `page.unmark_checked`; undoing it puts the person's mark back."""
+    doc_id = _page(db)
+    _mark(client, doc_id)
+    before = stored_mark(db.get(Document, doc_id), "names")
+    cleared = _ok(client.post("/api/actions/invoke", json={"name": "page.unmark_checked",
+                                                           "params": {"document_id": doc_id, "work": "names"}}))
+    assert _checked(db, doc_id)["names"]["checked"] is False
+    _ok(client.post(f"/api/actions/audit/{cleared['audit_id']}/undo"))
+    assert stored_mark(db.get(Document, doc_id), "names") == before
+    assert _checked(db, doc_id)["names"]["checked"] is True
 
 
 def _restore(client, doc_id, previous, audit_id, work="names"):

@@ -919,3 +919,17 @@ extension DocumentService {
         }
     }
 }
+
+// MARK: - Checked for names
+
+extension DocumentService {
+    /// Whether a page's names are checked now, who marked it and when, and the words saying a correction cleared the
+    /// mark (`kg.teach.page-is-marked-by-a-person`, #5545). nil when the engine cannot answer.
+    func checkedState(_ documentId: String) async -> PageNamesChecked.State? {
+        guard case .ok(let done)? = try? await client.api.readPageCheckedApiPagesDocumentIdCheckedGet(
+                path: .init(documentId: documentId)),
+              let answer = try? done.body.json else { return nil }
+        return PageNamesChecked.State(
+            checked: answer.checked, markedBy: answer.by, markedAt: answer.at, cleared: answer.cleared)
+    }
+}

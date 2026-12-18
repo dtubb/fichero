@@ -144,6 +144,7 @@ enum ActionVerbRows2 {
         "note update": "note.update",
         "page mark checked": "page.mark_checked",
         "page restore checked": "page.restore_checked",
+        "page unmark checked": "page.unmark_checked",
         "pass choose working": "pass.choose_working",
         "pass clear working": "pass.clear_working",
         "pattern add claim": "pattern.add_claim",
@@ -151,8 +152,7 @@ enum ActionVerbRows2 {
         "pattern update": "pattern.update",
         "project add layer": "project.add_layer",
         "project allow cloud": "project.allow_cloud",
-        "project save setup": "project.save_setup",
-        "project start": "project.start"
+        "project save setup": "project.save_setup"
     ]
 }
 #endif

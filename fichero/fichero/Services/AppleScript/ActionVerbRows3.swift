@@ -3,6 +3,7 @@
 #if os(macOS)
 enum ActionVerbRows3 {
     static let rows: [String: String] = [
+        "project start": "project.start",
         "provider create": "provider.create",
         "provider delete": "provider.delete",
         "provider delete api key": "provider.delete_api_key",
@@ -151,8 +152,7 @@ enum ActionVerbRows3 {
         "segment uncut words": "segment.uncut_words",
         "segment undelete": "segment.undelete",
         "segment ungroup region": "segment.ungroup_region",
-        "segment unmerge": "segment.unmerge",
-        "segment unmerge rows": "segment.unmerge_rows"
+        "segment unmerge": "segment.unmerge"
     ]
 }
 #endif
