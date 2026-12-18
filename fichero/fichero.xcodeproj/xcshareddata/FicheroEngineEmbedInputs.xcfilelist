@@ -333,6 +333,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/importers/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/cloud_link_import.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/dataless.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/derivatives.py
+$(SRCROOT)/../fichero-server/src/fichero_server/importers/embed_hold.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/http_client.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/iiif_import.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/iiif_source.py
