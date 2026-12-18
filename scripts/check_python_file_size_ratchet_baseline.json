@@ -28,7 +28,7 @@
     "fichero-server/src/fichero_server/api/routes/workflow/workflows.py": 2144,
     "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py": 1590,
     "fichero-server/src/fichero_server/db/__init__.py": 9327,
-    "fichero-server/src/fichero_server/db/app.py": 2631,
+    "fichero-server/src/fichero_server/db/app.py": 2629,
     "fichero-server/src/fichero_server/db/embeddings.py": 2086,
     "fichero-server/src/fichero_server/db/migrations/runner.py": 1684,
     "fichero-server/src/fichero_server/db/storage.py": 1757,
@@ -38,7 +38,7 @@
     "fichero-server/src/fichero_server/importers/ingest.py": 2582,
     "fichero-server/src/fichero_server/llm/__init__.py": 5155,
     "fichero-server/src/fichero_server/llm/kraken_runtime.py": 2355,
-    "fichero-server/src/fichero_server/models/__init__.py": 3183,
+    "fichero-server/src/fichero_server/models/__init__.py": 3182,
     "fichero-server/src/fichero_server/models/knowledge.py": 2382,
     "fichero-server/src/fichero_server/models/segments.py": 1946,
     "fichero-server/src/fichero_server/recipes/discovery.py": 2467,
@@ -57,7 +57,7 @@
     "fichero-server/src/fichero_server/db/__init__.py": 9327,
     "fichero-server/src/fichero_server/formats/__init__.py": 284,
     "fichero-server/src/fichero_server/llm/__init__.py": 5155,
-    "fichero-server/src/fichero_server/models/__init__.py": 3183,
+    "fichero-server/src/fichero_server/models/__init__.py": 3182,
     "fichero-server/src/fichero_server/workflows/tools/__init__.py": 242
   }
 }
