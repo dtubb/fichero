@@ -4,13 +4,26 @@ The repo is public, so a push publishes the batch: push_blocker lets it through 
 batch and found nothing new. With `[train].security_perf` the scanners are owed to the train (`check_tool.SCANS_OWED`) and the
 check's security row never shows gitleaks, so no check could push at all. `push_scan` then runs gitleaks alone over since..head on a
 runner, the way the security rung runs its full scan (`scripts/security_scan_run.py --only gitleaks`). It fails closed: gitleaks
-missing or unpinned, no report written, a timeout, a busy lock, no reachable runner or any finding leaves no `gitleaks_clean`, so
+missing or unpinned, no report written, a timeout, its own lock busy, no reachable runner or any finding leaves no `gitleaks_clean`, so
 nothing is pushed and the rung runs on the Macs with an `actions-local` row saying why."""
 from __future__ import annotations
 
 from dataclasses import replace
 
-PUSH_SCAN_LOCK_S = 120.0  # how long the scan waits for a runner's build lock; past it the head is not pushed and the rung runs here
+PUSH_SCAN_LOCK_S = 120.0  # how long the scan waits for the push scans' own lock; past it the head is not pushed and the rung runs here
+PUSH_DIR = "push-scan"  # under each runner's gate dir: the push scan's own security.git, security-tree and heavy lock
+
+
+def own_runner(cfg, runner: str):
+    """`cfg` for a push scan on `runner`: a gate dir of its own (`<gate>/push-scan`) and a build lock of its own, so gitleaks over a few
+    commits never queues behind a Swift build, and never shares the security rung's `scan` ref or tree (two scans of one folder could
+    scan the other's head). Its venv is the gate's (a symlink) and its bare repo borrows the gate's objects, so a push sends the batch."""
+    from fichero_builder import check_tool as ct
+    host, _, base = runner.partition(":")
+    gate, own = ct._remote_arg(base or "."), ct._remote_arg(f"{base or '.'}/{PUSH_DIR}")
+    ct._ssh(host, f"mkdir -p {own} && ln -sfn ../venv {own}/venv && {{ test -d {own}/security.git || {{ git init --bare -q {own}/security.git"
+                  f" && test -d {gate}/security.git/objects && (cd {gate}/security.git/objects && pwd -P) > {own}/security.git/objects/info/alternates; }}; }}", 60)
+    return replace(cfg, build_remote=f"{host}:{base or '.'}/{PUSH_DIR}", build_lock=f"{cfg.build_lock}.{PUSH_DIR}" if cfg.build_lock else "")
 
 
 def push_scan(root, since: str, head: str, cfg, row: dict | None) -> dict | None:
@@ -32,9 +45,9 @@ def gitleaks_scan(root, since: str, head: str, cfg) -> dict:
             continue  # the same Mac in another folder has the same tools
         tried.add(runner.partition(":")[0])
         try:
-            r = ct._security_on(root, since, head, replace(cfg, build_remote=runner), [], pins, False, only="gitleaks", lock_wait_s=PUSH_SCAN_LOCK_S)
+            r = ct._security_on(root, since, head, own_runner(cfg, runner), [], pins, False, only="gitleaks", lock_wait_s=PUSH_SCAN_LOCK_S)
         except TimeoutError as e:
-            why.append(f"{runner}: build lock busy ({e})")
+            why.append(f"{runner}: push-scan lock busy ({e})")
             continue
         if "_runner_refused" not in r:
             return {**r, "push_scan": "gitleaks"}

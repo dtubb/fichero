@@ -490,14 +490,20 @@ def test_with_the_scanners_owed_a_gitleaks_only_scan_gates_the_hosted_guards_pus
     tree, pinned = _guard_tree(tmp_path), tmp_path / "pinned"
     pinned.mkdir()
     (pinned / "harness.toml").write_text("[land]\nboundary = []\n")
-    cfg = check_tool.Config(actions=("guards",), guard_glob="scripts/check_*.py", min_guards=3, build_remote="imac:~/g",
+    cfg = check_tool.Config(actions=("guards",), guard_glob="scripts/check_*.py", min_guards=3, build_remote="imac:~/g", build_lock="~/b.lock",
                             security={"enforce": True, "dirs": ["src"], "pins": {"gitleaks": "8.30.1"}})
     since, head = "s" * 40, "h" * 40
     scripts = []
 
+    preps = []
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t: preps.append((host, script)))
+
     def remote(root, c, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
         scripts.append(cmd[-1])
-        assert lock_wait_s == push_gate.PUSH_SCAN_LOCK_S, "the push scan never waits out a long build for the lock"
+        assert lock_wait_s == push_gate.PUSH_SCAN_LOCK_S
+        assert c.build_remote == "imac:~/g/push-scan" and c.build_lock == "~/b.lock.push-scan", (
+            "its own gate dir and build lock: never behind a Swift build, never the security rung's scan ref or tree")
+        assert "ln -sfn ../venv ~/g/push-scan/venv" in preps[-1][1] and "objects/info/alternates" in preps[-1][1]
         if gitleaks == "lock-busy":
             raise TimeoutError("held by a build")
         if gitleaks == "unreachable":
