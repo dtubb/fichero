@@ -78,6 +78,20 @@ def test_the_same_page_and_statements_are_not_asked_twice():
     assert not hasattr(sr, "_ASKED")
 
 
+def test_a_model_that_comes_back_is_not_asked_again():
+    calls = []
+
+    async def ask(**kwargs):
+        calls.append(kwargs["config"].model)
+        return sr.Verdicts(items=[])
+
+    other = CONFIG.model_copy(update={"model": "other-model"})
+    saved: dict = {}
+    for config in (CONFIG, other, CONFIG):
+        asyncio.run(sr.review_page(PAGE, CLAIMS, config, proposed_by="spacy:es", check=_check, ask=ask, store=saved))
+    assert len(calls) == 2 and len(saved) == 2
+
+
 def test_an_unreachable_reviewer_leaves_every_statement_standing():
     async def ask(**kwargs):
         raise RuntimeError("no server")

@@ -106,18 +106,20 @@ async def review_page(
     proposed_by: str,
     check: Callable[[dict[str, Any]], str | None],
     ask: Callable[..., Any] | None = None,
-    store: dict[str, list[dict[str, Any]]] | None = None,
+    store: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Review one page's statements in one call; see the module doc. ``ask`` is the model call (tests pass one).
 
     ``store`` is the page's own saved verdicts (the caller keeps it on the page's document, so it survives a restart and
     has no life of its own): a verdict found there for the same page text, statements, model and version is reused and
-    the model is not called; a new verdict replaces whatever was there (one key at most), and the caller saves it. None asks every time."""
+    the model is not called; it holds one entry per reviewer model (``{"key", "verdicts"}``), a new verdict replaces
+    that model's entry only, and the caller saves it. None asks every time."""
     if not claims or not (text or "").strip():
         return list(claims), []
     reviewed_by = f"{config.provider}:{config.model}"
     key = _ask_key(text, claims, reviewed_by)
-    verdicts = store.get(key) if store is not None else None
+    entry = store.get(reviewed_by) if store is not None else None
+    verdicts = entry["verdicts"] if isinstance(entry, dict) and entry.get("key") == key else None
     if verdicts is None:
         if ask is None:
             from fichero_server.llm import chat_structured_with_fallback as ask
@@ -135,6 +137,5 @@ async def review_page(
                                      "verdict": "unreviewed", "reason": why}} for c in claims], []
         verdicts = [v.model_dump() for v in (getattr(result, "items", None) or [])]
         if store is not None:
-            store.clear()  # only the current reading is kept, so the page's row does not grow with every rerun
-            store[key] = verdicts
+            store[reviewed_by] = {"key": key, "verdicts": verdicts}  # one entry per model: the row never outgrows the models
     return apply_verdicts(claims, verdicts, proposed_by=proposed_by, reviewed_by=reviewed_by, check=check)
