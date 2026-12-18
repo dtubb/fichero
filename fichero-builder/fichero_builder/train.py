@@ -346,15 +346,15 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             if infra and ok is False and row.get("infra_final"):  # its retry on another runner was spent inside the rung
                 res.rungs.append(row)
                 raise Infra(res, t_start, f"{name}: {row['infra']}", row.get("runner") or "")
-            if infra and ok is False and row.get("infra"):  # proved nothing: once more, on the next runner
+            if infra and (ok is False and row.get("infra") or ok is None and row.get("base_not_run")):  # proved nothing (#8091: or its base did not run): once more
                 res.rungs.append({**row, "retried": True})
                 _stop(res, t_start, deadline, clock)
                 t0 = clock()
                 ok, out = rung(name, on, retry=True)
                 row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
-                if ok is False and row.get("infra"):
+                if ok is False and row.get("infra") or ok is None and row.get("base_not_run"):
                     res.rungs.append(row)
-                    raise Infra(res, t_start, f"{name}: {row['infra']}", row.get("runner") or "")
+                    raise Infra(res, t_start, f"{name}: {row.get('infra') or 'the base did not run: ' + out[:200]}", row.get("runner") or "")
             res.rungs.append(row)
             if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
                 raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red")
@@ -1597,23 +1597,23 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             try:
                 btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
                 bonly = {d: tuple(x for x in fs if (Path(btree) / Path(d).parent / x).exists()) for d, fs in (only or {}).items()}  # a test the diff adds is not on the base
-                bdirs = tuple(d for d in dirs if not only or d.endswith(".py") or bonly.get(d))
+                held = {c.split("::")[0] for c in failing} | {h for c in failing for h, _f in check_tool.case_homes(btree, [d for d in dirs if not d.endswith(".py")], c.split("::")[0])}
+                bdirs = tuple(d for d in dirs if (not only or d.endswith(".py") or bonly.get(d)) and (d in held or not held & set(dirs)))  # #8091: only the reds' packages
                 b = check_tool.green_runs(btree, [], bdirs, cfg, 1800, only=bonly or None)
                 bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
                 if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
                     # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative
-                    pyfiles = [d for d in dirs if d.endswith(".py")]
-                    groups, nran = check_tool._by_package(pyfiles), len(b.get("runs") or [])
+                    groups, nran = check_tool._by_package(pyfiles := [d for d in bdirs if d.endswith(".py")]), len(b.get("runs") or [])
                     unrun_files = {x for g in groups[nran:] for x in g}  # the file groups after the last one that ran
-                    unrun_dirs = [d for d in dirs if not d.endswith(".py")][max(0, nran - len(groups)):]
+                    unrun_dirs = [d for d in bdirs if not d.endswith(".py")][max(0, nran - len(groups)):]
 
                     def unjudged(f: str) -> bool:
                         if f in unrun_files:
                             return True
-                        homes = [d for d, _f in check_tool.case_homes(btree, [d for d in dirs if not d.endswith(".py")], f)]
+                        homes = [d for d, _f in check_tool.case_homes(btree, [d for d in bdirs if not d.endswith(".py")], f)]
                         return not homes and f not in pyfiles or any(d in unrun_dirs for d in homes)
                     if any(unjudged(c.split("::")[0]) for c in failing):
-                        return {"ok": False, "failing": []}  # a candidate red may lie in a package the base never reached: unjudged
+                        return {"ok": False, "failing": [], "stdout_tail": f"the base stopped after {nran} package(s): " + ((b.get("stdout_tail") or "").strip().splitlines() or ["no output"])[-1]}
                 return {"ok": bool(b.get("ok")), "failing": bfail}
             finally:
                 if btree:

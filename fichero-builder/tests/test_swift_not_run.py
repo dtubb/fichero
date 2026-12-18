@@ -621,15 +621,41 @@ def _stopped_base_world(tmp_path, monkeypatch, cand_fail: str, whole=("a/tests",
     monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
     monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
     monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: whole)
-    tails = iter([cand_fail, base_fail + "\n1 failed in 0.1s"])
-    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: {"ok": False, "complete": False, "runs": [{"stdout_tail": next(tails)}]})
+    tails, asked = iter([cand_fail, base_fail + "\n1 failed in 0.1s"]), []
+    monkeypatch.setattr(check_tool, "green_runs", lambda root, files, dirs, *a, **k: asked.append(tuple(dirs)) or {"ok": False, "complete": False, "runs": [{"stdout_tail": next(tails)}]})
     _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
-    return rung("whole-tests", cand)
+    ok, said = rung("whole-tests", cand)
+    _stopped_base_world.asked = asked
+    return ok, said
 
 
-def test_a_base_run_that_stopped_at_its_first_red_package_judges_nothing_in_a_package_it_never_reached(tmp_path, monkeypatch):
+def test_the_base_runs_only_the_packages_holding_the_candidates_reds_so_an_earlier_base_red_never_hides_them(tmp_path, monkeypatch):
+    """#8091 (trains 061414, 063216, 065600: one step's 6 builder reds were never judged, the base stopped at a red file group first,
+    and the step rode alone three times): the base run is asked for b/tests alone, so its red there is judged."""
     ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED tests/test_y.py::u - assert\n1 failed in 0.1s")
-    assert ok is None and "did not run" in said, "a candidate red in b/tests, which the base never ran, is held, not judged"
+    assert _stopped_base_world.asked[1] == ("b/tests",), "the base runs the red's package only, not a/tests before it"
+    assert ok is False and "test_y.py::u" in said, "a red the base did not share is the step's"
+
+
+def test_a_base_that_ran_none_of_the_reds_packages_is_held_and_says_where_it_stopped(tmp_path, monkeypatch):
+    """The base-not-run row and the rung's text carry the base run's own stop reason (it was empty)."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    cand = _commit_file(r, "a.txt")
+    tree = tmp_path / "tree"
+    (tree / "b" / "tests").mkdir(parents=True)
+    (tree / "b" / "tests" / "test_y.py").write_text("")
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tree))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool, "_whole_tests", lambda files, cfg: ("b/tests",))
+    rows = iter([{"ok": False, "complete": False, "runs": [{"stdout_tail": "FAILED tests/test_y.py::u - assert\n1 failed"}]},
+                 {"ok": False, "complete": False, "runs": [], "stdout_tail": "Timeout: the base run passed 1800 s"}])
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: next(rows))
+    _merge, rung, _for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    ok, said = rung("whole-tests", cand)
+    assert ok is None and "did not run" in said and "the base stopped after 0 package(s): Timeout: the base run passed 1800 s" in said
+    (row,) = [x for x in journal.read() if x.get("state") == "base-not-run"]
+    assert "Timeout: the base run passed 1800 s" in row["detail"]
 
 
 def test_a_base_red_in_the_same_package_the_candidate_is_red_in_is_a_known_red_though_a_later_package_did_not_run(tmp_path, monkeypatch):
@@ -643,14 +669,14 @@ def test_a_base_red_named_bare_in_a_package_it_ran_is_a_known_red_not_held(tmp_p
     assert ok is not None and "did not run" not in said, said
 
 
-def test_a_base_red_in_a_whole_file_group_that_ran_is_a_known_red_and_one_in_a_group_it_never_reached_is_held(tmp_path, monkeypatch):
+def test_a_base_red_in_a_whole_file_group_that_ran_is_a_known_red_and_the_base_runs_only_the_reds_groups(tmp_path, monkeypatch):
     """Whole FILES run engine-shaped (root-relative ids), one pytest per top-level package, before the whole dirs."""
     files = ("a/tests/test_g.py", "b/tests/test_h.py")
     ok, said = _stopped_base_world(tmp_path, monkeypatch, "FAILED a/tests/test_g.py::t - assert\n1 failed", files, "FAILED a/tests/test_g.py::t - assert")
     assert ok is not None and "did not run" not in said, "the same file red on the base, in the group that ran, is a known base red"
     (tmp_path / "w2").mkdir()
     ok, said = _stopped_base_world(tmp_path / "w2", monkeypatch, "FAILED b/tests/test_h.py::t - assert\n1 failed", files, "FAILED a/tests/test_g.py::t - assert")
-    assert ok is None and "did not run" in said, "a red in the file group the base never reached is held"
+    assert _stopped_base_world.asked[1] == ("b/tests/test_h.py",) and ok is False, "#8091: the base runs the red's own file group, so the red is judged"
 
 
 def _rerun_world(tmp_path, monkeypatch, row):

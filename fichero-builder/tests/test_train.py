@@ -1337,6 +1337,33 @@ def test_an_unreachable_check_remote_on_the_whole_tests_rung_is_infra_with_one_r
     assert r.result in train.NO_VERDICT, "the queue leaves the recent list and the second-train gate's input alone"
 
 
+@pytest.mark.parametrize("second", ["not-run", "red", "green"])
+def test_with_infra_is_not_red_a_base_that_did_not_run_gets_one_retry_and_then_is_infra(second):
+    """#8091 (trains 061414, 063216: "unresolved" twice, no retry): a whole-tests rung held because its base did not run is retried once
+    with infra_is_not_red; a second base-not-run ends the train `infra` (never unresolved), a verdict on the retry stands."""
+    calls = []
+
+    def rung(name, cand, only=(), retry=False):
+        calls.append((name, retry))
+        rung.facts.last = {}
+        if name != "whole-tests":
+            return True, "ok"
+        if not retry or second == "not-run":
+            rung.facts.last = {"base_not_run": True}
+            return None, "whole-tests: the base b did not run: it judges nothing (the base stopped after 0 package(s): Timeout)"
+        return (second == "green"), "FAILED p/tests/test_a.py::t"
+    rung.facts = type("F", (), {"last": {}})()
+    go = lambda infra: train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,  # noqa: E731
+                                       rungs_for=lambda hs: ["whole-tests", "unit"], tid="t", infra=infra)
+    r = go(True)
+    assert [c for c in calls if c[0] == "whole-tests"][:2] == [("whole-tests", False), ("whole-tests", True)] and calls.count(("whole-tests", True)) == 1, "one retry"
+    assert r.result == "infra" if second == "not-run" else r.result != "infra" and (second != "green" or r.result == "green")
+    if second == "not-run":
+        assert "the base did not run" in r.why and r.again == ["l/a"] and not r.back
+    calls.clear()
+    assert go(False).result == "unresolved" and calls.count(("whole-tests", True)) == 0, "off: as before, held and unresolved"
+
+
 def test_a_retry_on_the_second_runner_that_answers_is_a_normal_green():
     w = InfraWorld(infra_runners=())
     assert w.go(["a", "b"]).result == "green"
