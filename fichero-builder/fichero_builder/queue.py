@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, hosted_track, jail, journal, land_tool, models, nightly, remote_lane, safety, tip_watch, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, safety, tip_watch, train, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -5115,7 +5115,7 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
     After a follow (`followed`) only a dev build holds it: the chains' steps go again from queue.json, and the old process meanwhile
     read the landed rules with older code (2026-11-25 21:2x-21:39, alerts 1938-1948: every check refused "unknown rules" while
     nine busy lanes kept the quiet tick from coming)."""
-    chain_runs = not followed and not drain_grace_over() and any(not f.done() for k, f in (chains or {}).items() if k != "pool")
+    chain_runs = reexec_wait.holds(chains, DRAIN_SINCE[0]) if followed else not drain_grace_over() and any(not f.done() for k, f in (chains or {}).items() if k != "pool")  # #8091
     return code_mark(root) != mark and not chain_runs and not any(t.is_alive() for t in builds) and (not train_running() or check_tool.runner_waiting())
 
 
