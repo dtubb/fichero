@@ -472,7 +472,7 @@ def test_publish_deploys_the_appcast_with_the_netlify_cli_after_writing_it_and_b
     stub(root / "scripts" / "create-github-release.sh", f'echo "<rss/>" > "{site}/apps/fichero/appcast.xml"; echo appcast-write >> "{log}"')
     stub(root / "scripts" / "deploy-site.sh", f'echo docs-site >> "{log}"')
     stub(bin_ / "npx", f'[ "$1" = "@11ty/eleventy" ] && [ "$PWD" = "{site}" ] && echo eleventy-build >> "{log}"')
-    stub(bin_ / "netlify", f'[ "$*" = "deploy --prod --dir _site" ] && echo netlify-deploy >> "{log}"')
+    stub(bin_ / "netlify", f'case "$*" in "deploy --prod --dir _site --site "*) echo netlify-deploy >> "{log}" ;; esac')
     harness = "\n".join([
         "set -uo pipefail",
         f'ROOT_DIR="{root}"; DMG_PATH="{tmp_path}/x.dmg"; DEV_DMG_PATH="{tmp_path}/none.dmg"; GITHUB_ARGS=()',
