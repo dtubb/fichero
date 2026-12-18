@@ -208,6 +208,8 @@ def test_a_rules_only_edit_starts_no_drain_and_no_re_exec_and_the_rules_are_read
     monkeypatch.setattr(queue, "reexec", lambda: execs.append(1))
     monkeypatch.setattr(queue, "reread_rules", lambda procs, root: reread.append(root))
     monkeypatch.setattr(queue, "follow_due", lambda: False)
+    from fichero_builder import builder_suite  # its threads ran the real suite on this tmp root and journaled after the teardown
+    monkeypatch.setattr(builder_suite, "tick", lambda root: None)
     n = []
 
     def sleep(s):
@@ -221,6 +223,7 @@ def test_a_rules_only_edit_starts_no_drain_and_no_re_exec_and_the_rules_are_read
     with pytest.raises(SystemExit):
         queue.run(fake.procs, workers_n=1, push=False, forever=True, heartbeat=True, out=lambda s: None)
     assert reread == [str(state)] and execs == [] and not any(drains), "read again once, no drain, no re-exec"
+    assert [r["helper"] for r in journal.read() if r.get("state") == "helper-error"] == [], "no helper ran the real suite on this tmp root"
 
 
 def test_reread_rules_swaps_the_procs_fields_and_a_bad_file_keeps_them(state, monkeypatch):
