@@ -3,13 +3,15 @@ import SwiftUI
 // MARK: - Rotate Left ⌘L / Rotate Right ⌘R (#5304, library.rotate.command-r-and-l)
 
 /// The images a rotate acts on: the selected ones, or the card chosen on a folder's canvas in the
-/// Preview. Only images: the engine's rotate is an image edit (`/api/images/{id}/operations/rotate`,
-/// the image editor's own Rotate buttons), and a PDF page or a folder has no image chain to edit.
+/// Preview. Images and PDF pages: the engine's rotate is an image edit (`/api/images/{id}/operations/rotate`,
+/// the image editor's own Rotate buttons) and it renders a PDF page from its parent PDF (#8109); a folder
+/// or a whole PDF has no image chain to edit.
 ///
 /// File scope so Swift Testing can call it off-main.
 func rotatableImageIds(selection: Set<String>, canvasFocus: Document?, lookUp: (String) -> Document?) -> [String] {
-    if let canvasFocus, canvasFocus.fileType == .image { return [canvasFocus.id] }
-    return selection.sorted().filter { lookUp($0)?.fileType == .image }
+    func rotatable(_ document: Document?) -> Bool { document?.fileType == .image || document?.docType == .page }
+    if let canvasFocus, rotatable(canvasFocus) { return [canvasFocus.id] }
+    return selection.sorted().filter { rotatable(lookUp($0)) }
 }
 
 extension FocusedValues {

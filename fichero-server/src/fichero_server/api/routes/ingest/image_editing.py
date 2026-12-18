@@ -677,9 +677,10 @@ def _create_segment_documents(
 
 
 def _split_children(db: Database, source_id: str) -> list[Document]:
+    parent_id = page.parent_id if (page := db.get(Document, source_id)) and page.doc_type == DocType.page and page.parent_id else source_id  # #8109
     return [
         document
-        for document in db.query(Document, parent_id=source_id)
+        for document in db.query(Document, parent_id=parent_id)
         if document.deleted_at is None
         and isinstance(document.metadata, dict)
         and document.metadata.get("split_source_id") == source_id
@@ -755,20 +756,19 @@ def split_image_impl(
 
     # The source image is loaded even when bboxes were supplied, because the
     # region can only be normalized against dimensions we actually know.
-    source_image = _load_source_image(_resolve_source_or_404(db, source))
-    bboxes = request.bboxes
-    if bboxes is None:
-        bboxes = _archive_split_bboxes(source_image)
+    source_image = _load_source_image(*_resolve_source_and_page(db, source, 1))  # a PDF page: its parent PDF's page (#8109)
+    is_pdf_page = source.doc_type == DocType.page  # its halves are page children of the PDF, at its number
+    bboxes = request.bboxes if request.bboxes is not None else _archive_split_bboxes(source_image)
 
     children: list[Document] = []
     for index, bbox in enumerate(bboxes, start=1):
         child = Document(
-            parent_id=source.id,
-            doc_type=DocType.chunk,
+            parent_id=source.parent_id if is_pdf_page else source.id,
+            doc_type=DocType.page if is_pdf_page else DocType.chunk,
             file_type=source.file_type,
             name=f"{source.name} region {index}",
             path=source.path,
-            sequence=index,
+            sequence=source.sequence if is_pdf_page else index,
             region_in_parent=_region_in_parent(
                 bbox, source_image.width, source_image.height, "user-split"
             ),

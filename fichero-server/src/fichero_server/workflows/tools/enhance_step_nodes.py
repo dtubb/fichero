@@ -24,6 +24,7 @@ from fichero_server.workflows.tools.image_edit_chains import (
     persist_workflow_renditions,
 )
 from fichero_server.workflows.tools.run_scratch import run_scratch_dir
+from fichero_server.workflows.tools.image_edit_chains import pdf_pages_as_images
 from fichero_server.workflows.types import DataType, PortDef, State
 
 logger = logging.getLogger(__name__)
@@ -119,6 +120,7 @@ def _register(tool: str, step: str, op: Any, display: str, description: str, ico
         files = inputs.get("files") or state.get("input_files", [])
         if isinstance(files, str):
             files = [files]
+        files = pdf_pages_as_images(files, inputs, state)  # a PDF page is read as its picture (#8109)
         output_dir = inputs.get("output_dir") or str(run_scratch_dir(state, tool.replace("_", "-")))
         given = {k: inputs.get(k) for k in fields}
         verso_files = inputs.get("versos") or []
