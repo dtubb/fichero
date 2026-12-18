@@ -184,7 +184,7 @@ enum SegmentsPane {
             // A word the line's reading could not be tied to says why (`no_reading_reason`, #7332), not "No reading".
             return named + " · " + (noReadingReason(segment) ?? "No reading")
         }
-        let horizontal = direction == "ttb" || direction == "btt" ? nil : direction
+        let horizontal = SegmentLabel.isVertical(direction) ? nil : direction
         return "\(numbered ? named : name ?? kind) · \(SegmentLabel.layout(text, direction: horizontal).text)"
     }
 

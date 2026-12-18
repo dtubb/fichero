@@ -58,3 +58,16 @@ def test_a_rewritten_or_deleted_acceptance_line_fails_and_a_spec_change_trailer_
 def test_a_spec_change_trailer_with_no_ruling_named_is_not_enough(tmp_path):
     root = _repo(tmp_path)
     assert _batch(root, BASE.replace("one step back", "two steps back"), "edit\n\nSpec-change: two steps now") != []
+
+
+def test_a_line_that_ends_in_a_parenthesis_keeps_its_acceptance_text(tmp_path):
+    """The tag's parenthetical ends at its own bracket: a line closed by "(Ruled …)" is not read as all metadata (#5173)."""
+    ruled = "- `x.ruled` [GAP] (#3) the vocabulary has a seventh value. (Ruled 2026-10-04.)\n"
+    (tmp_path / SPECS).mkdir(parents=True)
+    (tmp_path / SPECS / "x.md").write_text(ruled)
+    _git(tmp_path, "init", "-q", "-b", "main"), _git(tmp_path, "add", "."), _git(tmp_path, "commit", "-qm", "base")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/integration", "HEAD")
+    noted = ruled.replace("[GAP]", "[PARTIAL]").replace("\n", "\n  **Built 2026-12-15:** the engine holds it.\n")
+    assert _batch(tmp_path, noted) == [], "a note appended after the ruling is free"
+    fails = _batch(tmp_path, ruled.replace("a seventh value", "an eighth value"))
+    assert any("`x.ruled`'s acceptance text changed" in f for f in fails), fails

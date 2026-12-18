@@ -25,6 +25,8 @@ struct InspectorEditReadingTests {
     @Test("the field lays out in the segment's resolved direction")
     func layoutFollowsDirection() {
         #expect(InspectorReadingEdit.layout(direction: "ttb") == .vertical)
+        #expect(InspectorReadingEdit.layout(direction: "ttb-lr") == .vertical, "a Mongolian line is a column too (#5173)")
+        #expect(ReaderLines.arrangement(direction: "ttb-lr") == .beside)
         #expect(InspectorReadingEdit.layout(direction: "rtl") == .horizontal(rightToLeft: true))
         #expect(InspectorReadingEdit.layout(direction: "ltr") == .horizontal(rightToLeft: false))
         #expect(InspectorReadingEdit.layout(direction: nil) == .horizontal(rightToLeft: false), "no direction: as written")

@@ -102,6 +102,7 @@ struct PreviewVerticalPageTests {
     func stripFollowsTheLines() {
         #expect(MagnifierStrip.axis(forLineDirections: ["ttb", "ttb", "ltr"]) == .vertical)
         #expect(MagnifierStrip.axis(forLineDirections: ["btt"]) == .vertical)
+        #expect(MagnifierStrip.axis(forLineDirections: ["ttb-lr", "ttb-lr", "ltr"]) == .vertical, "Mongolian columns (#5173)")
         #expect(MagnifierStrip.axis(forLineDirections: ["ltr", "rtl"]) == .horizontal)
         #expect(MagnifierStrip.axis(forLineDirections: ["ttb", "ltr"]) == .horizontal, "a tie stays as it was")
         #expect(MagnifierStrip.axis(forLineDirections: []) == .horizontal, "no direction known")

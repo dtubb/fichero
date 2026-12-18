@@ -13,7 +13,7 @@ enum InspectorReadingEdit {
 
     static func layout(direction: String?) -> Layout {
         switch direction {
-        case "ttb", "btt": .vertical
+        case _ where SegmentLabel.isVertical(direction): .vertical
         case "rtl": .horizontal(rightToLeft: true)
         default: .horizontal(rightToLeft: false)
         }

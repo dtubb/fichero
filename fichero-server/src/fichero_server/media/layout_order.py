@@ -34,6 +34,14 @@ _MAX_PAD = 0.02
 Box = tuple[float, float, float, float]  # x0, y0, x1, y1
 
 
+def line_axis(direction: str | None) -> str | None:
+    """The direction one LINE's text runs in: a `ttb-lr` line runs top to bottom as a `ttb` line does.
+
+    The two differ only in the order the columns succeed, which a caller placing a baseline or a cut
+    inside one line has no use for."""
+    return "ttb" if direction == "ttb-lr" else direction
+
+
 def columns_run_right_to_left(direction: str | None) -> bool:
     """Whether the page's columns are read right to left: right-to-left scripts, and vertical text whose
     columns advance leftward (Chinese, Japanese: `ttb`). `ttb-lr` (Mongolian) and the rest run left to right."""

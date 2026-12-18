@@ -60,6 +60,9 @@ struct SegmentsPaneTests {
         // The words are an isolate (#5199): FSI...PDI with no direction resolved, RLI...PDI for an rtl line.
         #expect(SegmentsPane.rowLabel(segment("l1", kind: "line", text: " ܐܒ "), at: 0) == "Line 1 · \u{2068}ܐܒ\u{2069}")
         #expect(SegmentsPane.rowLabel(segment("l1", kind: "line", text: "ܐܒ"), at: 0, direction: "rtl") == "Line 1 · \u{2067}ܐܒ\u{2069}")
+        let column = SegmentsPane.rowLabel(segment("l1", kind: "line", text: "ᠮᠣᠩ"), at: 0, direction: "ttb-lr")
+        #expect(column == "Line 1 · \u{2068}ᠮᠣᠩ\u{2069}",
+                "a column's words stay on the row's one line, never one character per row (#5173)")
         #expect(SegmentsPane.rowLabel(segment("r1", kind: "region"), at: 2) == "Region 3")
         #expect(SegmentsPane.rowLabel(nil, at: 0) == "Segment 1")
         #expect(SegmentsPane.rowLabel(segment("l2", kind: "line"), at: 1) == "Line 2 · No reading", "a line with no reading says so")

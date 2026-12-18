@@ -26,7 +26,7 @@ BULLET = re.compile(r"^- `([a-z0-9][\w.-]+)`")
 NOTE = re.compile(r"\*\*(?:Built|Not built|Was|Not yet)\b|\b(?:Built|Not built|Was|Not yet)\b\**:|\b(?:Built|Not built)\**\s+\d{4}-\d\d-\d\d|\bTests?(?: \(to write\))?:", re.I)
 TAG = re.compile(r"\*{0,2}\[(?:GAP|PARTIAL|OK|BROKEN|MISSING|PROPOSED)(?:/[A-Z]+)?\]\*{0,2}")
 ISSUE = re.compile(r"#\d{2,6}")
-LEAD = re.compile(r"^\s*(?:—\s*)?(?:\*{0,2}\[[^\]]*\]\*{0,2}\s*)?(?:\(.*?\)\s*(?=—|:|$))?")
+LEAD = re.compile(r"^\s*(?:—\s*)?(?:\*{0,2}\[[^\]]*\]\*{0,2}\s*)?(?:\([^)]*\)\s*(?=—|:|$))?")
 CITED = re.compile(r"`[^`]*(?:/|::)[^`]*`")
 TRAILER = re.compile(r"^Spec-change: .*\b(?:owner|manager)\b", re.M | re.I)
 

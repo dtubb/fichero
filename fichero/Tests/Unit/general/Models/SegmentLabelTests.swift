@@ -21,6 +21,16 @@ final class SegmentLabelTests: XCTestCase {
         XCTAssertEqual(label.text, "登\n庸\n九", "one character per row, read down")
     }
 
+    /// `ttb-lr` (#5173) is what the engine now answers for a Mongolian line. Without this the column's label is
+    /// laid across it again.
+    func testAColumnWhoseColumnsAdvanceLeftToRightIsStillAColumn() {
+        let label = SegmentLabel.layout("ᠮᠣᠩ", direction: "ttb-lr")
+        XCTAssertTrue(label.vertical)
+        XCTAssertEqual(label.text, "ᠮ\nᠣ\nᠩ", "one character per row, read down")
+        XCTAssertTrue(SegmentLabel.isVertical("ttb-lr") && SegmentLabel.isVertical("ttb") && SegmentLabel.isVertical("btt"))
+        XCTAssertFalse(SegmentLabel.isVertical("ltr") || SegmentLabel.isVertical("rtl") || SegmentLabel.isVertical(nil))
+    }
+
     func testTheSyriacPagesLinesAreRightToLeftEachAnIsolate() throws {
         let directions = SegmentLabel.directions(from: try pageText("syriac_onb-syr1-0001"))
         XCTAssertEqual(Set(directions.values), ["rtl", "ltr"], "Syriac lines, and the Latin folio number")
