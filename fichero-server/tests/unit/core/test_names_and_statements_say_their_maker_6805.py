@@ -30,7 +30,7 @@ def _seed(db):
     )
     claim = KnowledgeClaim(
         id="c1", text="Pedro signed.", source_document_id=page.id, entity_ids=[entity.id],
-        confidence=0.8, curation_state=ClaimCurationState.curated,
+        confidence=0.8, confidence_source="measured", curation_state=ClaimCurationState.curated,
         attribution_chain=[AttributionStep(role=AttributionRole.editor, name="Ana")],
     )
     for row in (page, entity, claim):
