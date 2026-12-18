@@ -2,6 +2,7 @@
   "language": "es",
   "and": "y",
   "at": "en",
+  "repeats_preposition": true,
   "times": "veces",
   "subject_may_drop": true,
   "articles": {"f": "la", "m": "el"},
@@ -33,6 +34,7 @@
     "after": "en {year} o después",
     "before": "en {year} o antes",
     "as_of": "a fecha de {year}",
+    "before_year_one": "{year} a. C.",
     "inferred": "{date} (fecha inferida)",
     "undated": "Sin fecha conocida:",
     "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]

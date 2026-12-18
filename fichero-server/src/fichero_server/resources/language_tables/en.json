@@ -2,6 +2,7 @@
   "language": "en",
   "and": "and",
   "at": "at",
+  "repeats_preposition": false,
   "times": "times",
   "articles": {"any": "the"},
   "dating_verbs": ["dated to", "dated"],
@@ -32,6 +33,7 @@
     "after": "in or after {year}",
     "before": "in or before {year}",
     "as_of": "as of {year}",
+    "before_year_one": "{year} BC",
     "inferred": "{date} (date inferred)",
     "undated": "Undated:",
     "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]

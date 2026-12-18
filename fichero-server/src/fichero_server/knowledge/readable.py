@@ -26,15 +26,14 @@ See docs/contributor_manual/specs/kg-readable-representation.md for the pipeline
 """
 from __future__ import annotations
 
-import json
 import re
-import unicodedata
 
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Sequence
 
+from fichero_server.knowledge.language_tables import _check_frames, _fold, load_language_tables  # noqa: F401
 from fichero_server.knowledge._common import STATEMENT_ROLE_ORDER, order_statement_parts
 from fichero_server.knowledge.paragraph import (
     _claim_object,
@@ -142,13 +141,6 @@ def _claim_language(claim: KnowledgeClaim) -> str | None:
     return claim.source_languages[0] if claim.source_languages else None
 
 
-def _fold(text: str) -> str:
-    """Case- and accent-fold, the same normalization `svo_quality.py`/
-    `spacy_svo.py` already use for closed-list matching in this codebase."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).casefold()
-
-
 def _is_prepositional_object(obj: str | None, language: str | None) -> bool:
     """True when `obj`'s first word is a leading preposition in ITS OWN
     declared language (#4836).
@@ -209,7 +201,9 @@ def _is_solo_claim(claim: KnowledgeClaim) -> bool:
     if _claim_language(claim) not in _TABLES:
         return True
     if _is_prepositional_object(_claim_object(claim), _claim_language(claim)):
-        return True
+        # a table that repeats the preposition before each object joins objects of one preposition
+        # (`_subject_identity_key` keeps them apart from every other object)
+        return not _TABLES[_claim_language(claim)].get("repeats_preposition", False)
     return False
 
 
@@ -223,6 +217,9 @@ def _subject_identity_key(claim: KnowledgeClaim) -> str:
     """
     if _is_solo_claim(claim):
         return f"solo:{claim.id}"
+    language = _claim_language(claim)
+    if _is_prepositional_object(_claim_object(claim), language):
+        return f"id:{claim.subject_entity_id}|{_fold(_claim_object(claim).split()[0])}"
     return f"id:{claim.subject_entity_id}"
 
 
@@ -286,135 +283,32 @@ def aggregate_claims(claims: Sequence[KnowledgeClaim]) -> list[Aggregation]:
 # in the source's language — we never translate). Add a language by adding a file; a language with
 # no file is never joined (`_is_solo_claim`) and takes no word from another language.
 LANGUAGE_TABLES_DIR = Path(__file__).resolve().parent.parent / "resources" / "language_tables"
-_TABLE_STRINGS = ("and", "at", "times")
-
-
-_DATE_PATTERNS = ("day", "month", "year", "span", "about", "after", "before")
-
-
-def _check_date_words(name: str, dates: object) -> None:
-    """A table's `dates` is the seven level patterns, `inferred` (holding `{date}`), `undated` and twelve month names."""
-    if not isinstance(dates, dict):
-        raise ValueError(f"{name}: dates must be an object")
-    for key in (*_DATE_PATTERNS, "inferred", "undated"):
-        if not isinstance(dates.get(key), str) or not dates[key]:
-            raise ValueError(f"{name}: dates.{key} must be a non-empty string")
-    if "as_of" in dates and (not isinstance(dates["as_of"], str) or "{year}" not in dates["as_of"]):
-        raise ValueError(f"{name}: dates.as_of must hold {{year}}")
-    if "{date}" not in dates["inferred"]:
-        raise ValueError(f"{name}: dates.inferred must hold {{date}}")
-    months = dates.get("months")
-    if not isinstance(months, list) or len(months) != 12 or not all(isinstance(m, str) and m for m in months):
-        raise ValueError(f"{name}: dates.months must be twelve names")
-
-
-_PLACE_WORDS = ("at", "document", "inferred", "relative")
-
-
-def _check_place_words(name: str, places: object) -> None:
-    """A table's `places` is four patterns, each holding `{place}`."""
-    if not isinstance(places, dict):
-        raise ValueError(f"{name}: places must be an object")
-    for key in _PLACE_WORDS:
-        if not isinstance(places.get(key), str) or "{place}" not in places[key]:
-            raise ValueError(f"{name}: places.{key} must be a string holding {{place}}")
-
-
-def _check_doubt_words(name: str, doubt: object) -> None:
-    """A table's `doubt` is the hedge, the one-source words, `sources` holding `{count}`, twelve number words and
-    the two attributions of a dispute."""
-    if not isinstance(doubt, dict):
-        raise ValueError(f"{name}: doubt must be an object")
-    for key in ("hedge", "one_source", "sources", "according_one", "according_other", "according", "a_source"):
-        if not isinstance(doubt.get(key), str) or not doubt[key]:
-            raise ValueError(f"{name}: doubt.{key} must be a non-empty string")
-    if doubt["according"].count("{source}") != 1:
-        raise ValueError(f"{name}: doubt.according must hold {{source}} once")
-    if "{count}" not in doubt["sources"]:
-        raise ValueError(f"{name}: doubt.sources must hold {{count}}")
-    numbers = doubt.get("numbers")
-    if not isinstance(numbers, list) or len(numbers) != 12 or not all(isinstance(n, str) and n for n in numbers):
-        raise ValueError(f"{name}: doubt.numbers must be twelve words")
-
-
-_FRAME_GENDERS = ("any", "f", "m")
-
-
-def _check_frames(name: str, frames: object) -> dict[str, dict]:
-    """A table's `frames` maps a verb to `{"rest": bool, "forms": {"any"|"f"|"m": {"verb": words, "by": word}}}`;
-    returned with the verbs folded."""
-    if not isinstance(frames, dict):
-        raise ValueError(f"{name}: frames must be an object")
-    folded: dict[str, dict] = {}
-    for verb, frame in frames.items():
-        forms = frame.get("forms") if isinstance(frame, dict) else None
-        if not isinstance(forms, dict) or not forms or not set(forms) <= set(_FRAME_GENDERS):
-            raise ValueError(f"{name}: frames.{verb}.forms must have forms for any, f or m")
-        if not isinstance(frame.get("rest", False), bool):
-            raise ValueError(f"{name}: frames.{verb}.rest must be true or false")
-        for key, form in forms.items():
-            if not isinstance(form, dict) or not all(isinstance(form.get(k), str) and form[k] for k in ("verb", "by")):
-                raise ValueError(f"{name}: frames.{verb}.forms.{key} must hold `verb` and `by` words")
-        folded[_fold(verb)] = frame
-    return folded
-
-
-def load_language_tables(directory: Path) -> dict[str, dict]:
-    """Every `<language>.json` in `directory`, keyed by language; a file with a missing or mistyped
-    key, or named for a language other than its own `language` field, raises ValueError."""
-    tables: dict[str, dict] = {}
-    for path in sorted(Path(directory).glob("*.json")):
-        table = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(table, dict) or table.get("language") != path.stem:
-            raise ValueError(f"{path.name}: `language` must be {path.stem!r}")
-        if not all(isinstance(table.get(k), str) and table[k] for k in _TABLE_STRINGS):
-            raise ValueError(f"{path.name}: {', '.join(_TABLE_STRINGS)} must be non-empty strings")
-        prepositions = table.get("prepositions")
-        if not isinstance(prepositions, list) or not all(isinstance(w, str) and w for w in prepositions):
-            raise ValueError(f"{path.name}: prepositions must be a list of words")
-        contractions = table.get("contractions")
-        if not isinstance(contractions, dict) or not all(
-            isinstance(k, str) and len(k.split()) == 2 and isinstance(v, str) and v for k, v in contractions.items()
-        ):
-            raise ValueError(f"{path.name}: contractions must map two words to one")
-        if not isinstance(table.get("subject_may_drop", False), bool):
-            raise ValueError(f"{path.name}: subject_may_drop must be true or false")
-        articles = table.get("articles", {})
-        if not isinstance(articles, dict) or not all(k in ("any", "f", "m") and isinstance(v, str) and v for k, v in articles.items()):
-            raise ValueError(f"{path.name}: articles must map any, f or m to a word")
-        dating = table.get("dating_verbs", [])
-        if not isinstance(dating, list) or not all(isinstance(w, str) and w for w in dating):
-            raise ValueError(f"{path.name}: dating_verbs must be a list of verbs")
-        places = table.get("places")
-        if places is not None:
-            _check_place_words(path.name, places)
-        dates = table.get("dates")
-        if dates is not None:
-            _check_date_words(path.name, dates)
-        doubt = table.get("doubt")
-        if doubt is not None:
-            _check_doubt_words(path.name, doubt)
-        frames = _check_frames(path.name, table["frames"]) if "frames" in table else {}
-        tables[path.stem] = {
-            **table,
-            "frames": frames,
-            "articles": articles,
-            "dating_verbs": {_fold(v) for v in dating},
-            "prepositions": {_fold(w) for w in prepositions},
-            "contractions": {_fold(k): v for k, v in contractions.items()},
-        }
-    return tables
 
 
 _TABLES = load_language_tables(LANGUAGE_TABLES_DIR)
 
-_DATE_PARTS = re.compile(r"^(\d{1,4})(?:-(\d{2}))?(?:-(\d{2}))?")
+_DATE_PARTS = re.compile(r"^(-?\d{1,4})(?:-(\d{2}))?(?:-(\d{2}))?")
 
 
 def _sortable(start: str) -> str:
-    """`start` with its year padded to four digits, so that 875 sorts before 1200 as text."""
-    year, sep, rest = start.partition("-")
-    return year.zfill(4) + sep + rest if year.isdigit() else start
+    """`start` with its year padded to four digits, so that 875 sorts before 1200 as text; a year
+    before year 1 (`-43`) sorts before every later year, the more negative first."""
+    parts = _DATE_PARTS.match(start)
+    if not parts:
+        return start
+    year = int(parts.group(1))
+    rest = start[len(parts.group(1)):]
+    return f"-{9999 + year:04d}{rest}" if year < 0 else f"{year:04d}{rest}"
+
+
+def _year_text(year: str, words: dict) -> str | None:
+    """`year` as printed: its number, or for a year before year 1 the table's `before_year_one` pattern
+    holding `{year}`; None when the table has no such pattern."""
+    number = int(year)
+    if number >= 0:
+        return str(number)
+    pattern = words.get("before_year_one")
+    return pattern.format(year=-number) if pattern else None
 
 
 def _claim_date(claim: KnowledgeClaim, language: str | None) -> dict | None:
@@ -439,7 +333,9 @@ def _claim_date(claim: KnowledgeClaim, language: str | None) -> dict | None:
         start, end, precision = value.start, value.end, value.precision
     elif claim.claim_recorded_at and "as_of" in words and _DATE_PARTS.match(claim.claim_recorded_at):
         # the document's own date: said as of that year, never as the date of the event
-        year = str(int(_DATE_PARTS.match(claim.claim_recorded_at).group(1)))
+        year = _year_text(_DATE_PARTS.match(claim.claim_recorded_at).group(1), words)
+        if year is None:
+            return None
         return {"text": words["as_of"].format(year=year), "level": "as_of", "basis": None, "as_written": None}
     else:
         return None
@@ -462,10 +358,13 @@ def _claim_date(claim: KnowledgeClaim, language: str | None) -> dict | None:
         level = "month"
     else:
         level = "year"
+    printed_year, printed_end = _year_text(year, words), _year_text(end_year, words)
+    if printed_year is None or printed_end is None:
+        return None
     month_name = words["months"][int(month) - 1] if month and 1 <= int(month) <= 12 else ""
     if level in ("day", "month") and not month_name:
         level = "year"
-    text = words[level].format(year=str(int(year)), end_year=str(int(end_year)), month=month_name, day=str(int(day or 0)))
+    text = words[level].format(year=printed_year, end_year=printed_end, month=month_name, day=str(int(day or 0)))
     inferred = value is not None and value.basis == EvidenceBasis.inferred
     if inferred:
         text = words["inferred"].format(date=text)
@@ -683,6 +582,17 @@ def _seam(verb: str, obj: str, language: str | None, *, contract: bool) -> tuple
     if last in table["prepositions"] and first == last:
         return verb, None, " ".join(obj_words[1:]), ""
     return verb, None, obj, ""
+
+
+def _own_contraction(obj: str, language: str | None) -> tuple[str, str] | None:
+    """(contraction, key) when `obj` opens with a preposition and an article the table contracts and the table
+    repeats the preposition before each object ("de el rey" -> "del"); None otherwise."""
+    table = _TABLES.get(language or "")
+    words = obj.split()
+    if table is None or not table.get("repeats_preposition", False) or len(words) < 3:
+        return None
+    key = f"{_fold(words[0])} {_fold(words[1])}"
+    return (table["contractions"][key], key) if key in table["contractions"] else None
 
 
 def render_aggregation(agg: "Aggregation", language: str) -> str:
@@ -996,10 +906,15 @@ def _merged_pieces(
                 pieces.append((contraction, f"table:{lang}:{key}", ids))
         else:
             shown = obj
+        own = _own_contraction(obj, lang) if _is_prepositional_object(obj, lang) else None
+        if own:
+            shown = " ".join(obj.split()[2:])
         if i == len(entries) - 1 and i:
             pieces.append((_TABLES[lang]["and"], f"table:{lang}:and", ids))
         elif i:
             pieces.append((",", "punctuation", ids))
+        if own:
+            pieces.append((own[0], f"table:{lang}:{own[1]}", ids))
         pieces.append((shown, f"claim:{members[0].id}:{_role_field(members[0], 'object')}", [m.id for m in members]))
         at = len(pieces) - 1
         if not one_place:

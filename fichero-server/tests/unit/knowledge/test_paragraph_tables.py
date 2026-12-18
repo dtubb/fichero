@@ -125,3 +125,53 @@ def test_the_route_prints_the_seam_fixed(client, db):
             svo_object="el rey", subject_entity_id=page.id, entity_ids=[page.id], source_languages=["es"]))
     body = client.get(f"/api/kg/entities/{page.id}/readable").json()
     assert body["paragraph"] == "Inés Valcárcel habló del rey."
+
+
+def test_a_joined_spanish_sentence_repeats_the_preposition_and_contracts_at_each_seam():
+    claims = [_claim("c1", "habló", "de el rey", time_start="1731-01-01"),
+              _claim("c2", "habló", "de el mercado", time_start="1732-01-01")]
+    texts, sentences = _read(claims)
+    assert texts == ["Inés Valcárcel habló del rey (en 1731) y del mercado (en 1732)."]
+    origins = [g["origin"] for g in sentences[0]["segments"]]
+    assert origins.count("table:es:de el") == 2
+    assert origins[:4] == ["claim:c1:svo_subject", "claim:c1:svo_verb", "table:es:de el", "claim:c1:svo_object"]
+
+
+def test_a_joined_spanish_sentence_repeats_a_preposition_that_does_not_contract():
+    claims = [_claim("c1", "habló", "de la reina", time_start="1731-01-01"),
+              _claim("c2", "habló", "de la plaza", time_start="1732-01-01")]
+    texts, _ = _read(claims)
+    assert texts == ["Inés Valcárcel habló de la reina (en 1731) y de la plaza (en 1732)."]
+
+
+def test_a_plain_object_and_a_prepositional_one_are_never_joined():
+    claims = [_claim("c1", "vendió", "la mina"), _claim("c2", "vendió", "a Pedro Mosquera")]
+    texts, _ = _read(claims)
+    assert texts == ["Inés Valcárcel vendió la mina.", "Vendió a Pedro Mosquera."]
+
+
+def test_an_english_join_follows_the_english_table_and_keeps_prepositional_objects_apart():
+    claims = [_claim("c1", "spoke", "at the fair", "en"), _claim("c2", "spoke", "at the market", "en")]
+    texts, _ = _read(claims)
+    assert texts == ["Inés Valcárcel spoke at the fair.", "Inés Valcárcel spoke at the market."]
+
+
+def test_a_table_may_say_whether_it_repeats_the_preposition_and_must_say_it_as_a_boolean(tmp_path):
+    _french_table(tmp_path)
+    table = json.loads((tmp_path / "fr.json").read_text(encoding="utf-8"))
+    (tmp_path / "fr.json").write_text(json.dumps({**table, "repeats_preposition": "oui"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="repeats_preposition"):
+        readable.load_language_tables(tmp_path)
+    assert readable._TABLES["es"]["repeats_preposition"] is True
+    assert readable._TABLES["en"]["repeats_preposition"] is False
+
+
+@pytest.mark.parametrize("language,verb,first,second", [
+    ("ar", "تحدث", "عن الملك", "عن السوق"),
+    ("el", "μίλησε", "για τον βασιλιά", "για την αγορά"),
+])
+def test_a_language_with_no_table_stays_verbatim_and_unmerged(language, verb, first, second):
+    claims = [_claim("c1", verb, first, language, time_start="1731-01-01"),
+              _claim("c2", verb, second, language, time_start="1732-01-01")]
+    texts, _ = _read(claims)
+    assert texts == [f"Inés Valcárcel {verb} {first} (1731).", f"Inés Valcárcel {verb} {second} (1732)."]
