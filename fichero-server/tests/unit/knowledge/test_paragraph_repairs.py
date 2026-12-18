@@ -109,3 +109,14 @@ def test_a_statement_that_dates_the_thing_shows_the_dates_after_its_object():
     texts = _texts([_claim("c1", "The codex", "dated to", "the 9th century", lang="en", start="800-01-01", end="899-12-31")],
                    "The codex")
     assert texts == ["The codex dated to the 9th century (from 800 to 899)."]
+
+
+def test_a_year_before_year_one_is_printed_with_its_era_and_sorts_first():
+    texts = _texts([
+        _claim("c1", NAME, "compró", "una mina", start="33-01-01", end="33-12-31"),
+        _claim("c2", NAME, "vendió", "una casa", start="-43-01-01", end="-43-12-31"),
+        _claim("c3", NAME, "heredó", "un campo", start="-500-01-01", end="-500-12-31"),
+    ], NAME)
+    assert [t.split(",")[0] for t in texts] == ["En 500 a. C.", "En 43 a. C.", "En 33"]
+    english = _texts([_claim("c1", "Ines", "bought", "a mine", lang="en", start="-43-01-01", end="-43-12-31")], "Ines")
+    assert english == ["In 43 BC, Ines bought a mine."]

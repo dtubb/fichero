@@ -303,6 +303,8 @@ def _check_date_words(name: str, dates: object) -> None:
         raise ValueError(f"{name}: dates.as_of must hold {{year}}")
     if "{date}" not in dates["inferred"]:
         raise ValueError(f"{name}: dates.inferred must hold {{date}}")
+    if "before_year_one" in dates and (not isinstance(dates["before_year_one"], str) or "{year}" not in dates["before_year_one"]):
+        raise ValueError(f"{name}: dates.before_year_one must hold {{year}}")
     months = dates.get("months")
     if not isinstance(months, list) or len(months) != 12 or not all(isinstance(m, str) and m for m in months):
         raise ValueError(f"{name}: dates.months must be twelve names")
@@ -408,13 +410,28 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
 
 _TABLES = load_language_tables(LANGUAGE_TABLES_DIR)
 
-_DATE_PARTS = re.compile(r"^(\d{1,4})(?:-(\d{2}))?(?:-(\d{2}))?")
+_DATE_PARTS = re.compile(r"^(-?\d{1,4})(?:-(\d{2}))?(?:-(\d{2}))?")
 
 
 def _sortable(start: str) -> str:
-    """`start` with its year padded to four digits, so that 875 sorts before 1200 as text."""
-    year, sep, rest = start.partition("-")
-    return year.zfill(4) + sep + rest if year.isdigit() else start
+    """`start` with its year padded to four digits, so that 875 sorts before 1200 as text; a year
+    before year 1 (`-43`) sorts before every later year, the more negative first."""
+    parts = _DATE_PARTS.match(start)
+    if not parts:
+        return start
+    year = int(parts.group(1))
+    rest = start[len(parts.group(1)):]
+    return f"-{9999 + year:04d}{rest}" if year < 0 else f"{year:04d}{rest}"
+
+
+def _year_text(year: str, words: dict) -> str | None:
+    """`year` as printed: its number, or for a year before year 1 the table's `before_year_one` pattern
+    holding `{year}`; None when the table has no such pattern."""
+    number = int(year)
+    if number >= 0:
+        return str(number)
+    pattern = words.get("before_year_one")
+    return pattern.format(year=-number) if pattern else None
 
 
 def _claim_date(claim: KnowledgeClaim, language: str | None) -> dict | None:
@@ -439,7 +456,9 @@ def _claim_date(claim: KnowledgeClaim, language: str | None) -> dict | None:
         start, end, precision = value.start, value.end, value.precision
     elif claim.claim_recorded_at and "as_of" in words and _DATE_PARTS.match(claim.claim_recorded_at):
         # the document's own date: said as of that year, never as the date of the event
-        year = str(int(_DATE_PARTS.match(claim.claim_recorded_at).group(1)))
+        year = _year_text(_DATE_PARTS.match(claim.claim_recorded_at).group(1), words)
+        if year is None:
+            return None
         return {"text": words["as_of"].format(year=year), "level": "as_of", "basis": None, "as_written": None}
     else:
         return None
@@ -462,10 +481,13 @@ def _claim_date(claim: KnowledgeClaim, language: str | None) -> dict | None:
         level = "month"
     else:
         level = "year"
+    printed_year, printed_end = _year_text(year, words), _year_text(end_year, words)
+    if printed_year is None or printed_end is None:
+        return None
     month_name = words["months"][int(month) - 1] if month and 1 <= int(month) <= 12 else ""
     if level in ("day", "month") and not month_name:
         level = "year"
-    text = words[level].format(year=str(int(year)), end_year=str(int(end_year)), month=month_name, day=str(int(day or 0)))
+    text = words[level].format(year=printed_year, end_year=printed_end, month=month_name, day=str(int(day or 0)))
     inferred = value is not None and value.basis == EvidenceBasis.inferred
     if inferred:
         text = words["inferred"].format(date=text)
