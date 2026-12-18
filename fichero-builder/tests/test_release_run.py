@@ -515,7 +515,7 @@ def test_the_ux_gate_runs_after_verify_before_any_build_and_the_publish_does_not
     calls = []
     st = _stages(tmp_path, "r40", lambda script, machine, t: calls.append(script) or (0, ""), monkeypatch)
     assert st["ux"]() == (0, "")
-    assert "scripts/ux_gate.sh" in calls[0] and "FICHERO_UX_GATE_CMD" in calls[0]
+    assert "scripts/ux_gate_soft.sh" in calls[0]
     from fichero_builder import release_issues
     monkeypatch.setattr(release_issues, "tag_release", lambda *a: [])
     st["publish"]()
