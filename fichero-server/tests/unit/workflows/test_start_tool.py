@@ -118,8 +118,9 @@ def test_prepare_allows_the_workers_git_to_open_owner_made_trees(tmp_path, monke
     subprocess.run(["git", "init", "-q", str(wt)], check=True)
     (tmp_path / "brief.txt").write_text("go")
     start_tool.prepare(tmp_path, wt, "go", tmp_path / "scratch")
-    got = subprocess.run(["git", "config", "--global", "--get-all", "safe.directory"], capture_output=True, text=True).stdout.split()
-    assert "*" in got and "safe" in (tmp_path / "gitconfig").read_text()
+    # #6854: nothing is written to the global config; the worker's own environment carries safe.directory=* (_READ_PROMPT).
+    assert not (tmp_path / "gitconfig").exists()
+    assert "GIT_CONFIG_KEY_0=safe.directory" in S._READ_PROMPT and 'GIT_CONFIG_VALUE_0="*"' in S._READ_PROMPT
 
 
 def test_a_brief_over_100_kb_reaches_the_worker_as_a_short_prompt_naming_its_file(tmp_path):
