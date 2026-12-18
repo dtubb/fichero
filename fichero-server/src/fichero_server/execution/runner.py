@@ -2841,12 +2841,8 @@ async def _run_workflow_body(
     finally:
         peak_memory.stop()
         # The run stopped, however: the pages it saved are embedded once, on their final text (#8112).
-        try:
-            from fichero_server.importers.derivatives import release_held_embeds
-
-            release_held_embeds(thread_id)
-        except Exception:
-            logger.exception("Run %s: queueing its held embeds failed", thread_id)
+        from fichero_server.importers.embed_hold import release_held_embeds
+        release_held_embeds(thread_id)
         # Stop the usage collector with the run. Guarded because the collector
         # only exists once streaming has begun — an early failure reaches this
         # block without it, and accounting bookkeeping must never be the thing
@@ -2856,7 +2852,6 @@ async def _run_workflow_body(
             end_fallback_collection(fallback_token)
             if run_choice_token is not None:
                 from fichero_server.llm import clear_run_model_choice
-
                 clear_run_model_choice(run_choice_token)
         except (NameError, UnboundLocalError):
             pass
@@ -2867,13 +2862,11 @@ async def _run_workflow_body(
             clear_cancellation(thread_id)
             # The run's image scratch files go with it; a paused run keeps them (#5386).
             from fichero_server.workflows.tools.run_scratch import remove_run_scratch
-
             remove_run_scratch(thread_id)
         # The pause signal never outlives the worker: whether the run paused
         # (signal already consumed in _finish_as_paused) or ended some other
         # way, a stale pause event must not ambush the next resume (#4402).
         clear_pause(thread_id)
-
         # Signal end of stream
         event_queue.put(None)  # Sentinel to signal stream end
 

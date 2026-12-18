@@ -1,0 +1,51 @@
+"""Embeds a live run collects and queues once, when it settles (`runner.local.embed-once-the-run-settles`, #8112)."""
+from __future__ import annotations
+
+import threading
+from typing import Any
+
+#: Per live run: the pages it saved, whose embed waits for the run to settle (`runner.local.embed-once-the-run-settles`, #8112).
+#: In memory, like the run: `release_held_embeds` settles it however the run ends.
+_held_lock = threading.Lock()
+_held_embeds: dict[str, dict[str, Any]] = {}
+
+
+def hold_for_run(run_id: str, doc_id: str, db: Any, library: str) -> bool:
+    """True, and noted, when `run_id` is a live run: the page's embed is collected, once per page, not queued."""
+    from fichero_server.execution.runner import LIVE_RUN_STATUSES, _running_workflows
+
+    if (_running_workflows.get(run_id) or {}).get("status") not in LIVE_RUN_STATUSES:
+        return False
+    with _held_lock:
+        held = _held_embeds.setdefault(run_id, {"docs": {}, "db": db, "library": library})
+        held["docs"][doc_id] = None  # a dict keeps the order the pages were saved in
+    return True
+
+
+def release_held_embeds(run_id: str) -> int:
+    """The run stopped, however (completed, failed, cancelled, paused): queue one embed per page it saved, on the text
+    it left. Returns how many."""
+    with _held_lock:
+        held = _held_embeds.pop(run_id, None)
+    if not held or not held["docs"]:
+        return 0
+    from fichero_server.importers.derivatives import _enqueue_embeds
+
+    _enqueue_embeds(held["db"], held["library"], list(held["docs"]))
+    return len(held["docs"])
+
+
+def held_embed_reason(lane_name: str, kind: str) -> str | None:
+    """Why a background embed waits while a run a person started reads with a heavy model: it names the run
+    (`activity.lane.held-embed-says-why`, #8112). None for any other row."""
+    from fichero_server.execution import jobs
+
+    if lane_name != "embed" or not jobs.is_light(jobs.KINDS[kind].model if kind in jobs.KINDS else None):
+        return None
+    if not jobs._kraken_pages_in_flight():
+        return None
+    from fichero_server.execution.runner import LIVE_RUN_STATUSES, _running_workflows
+
+    names = sorted({s.get("workflow_name") or "the run" for s in list(_running_workflows.values())
+                    if s.get("status") in LIVE_RUN_STATUSES})
+    return f"Waiting for {', '.join(names) if names else 'the Kraken run'} to finish"

@@ -6,7 +6,8 @@ from __future__ import annotations
 import pytest
 
 from fichero_server.execution import jobs, runner
-from fichero_server.importers.derivatives import EMBED_KIND, queue_embedding, release_held_embeds
+from fichero_server.importers.derivatives import EMBED_KIND, queue_embedding
+from fichero_server.importers.embed_hold import release_held_embeds
 
 
 @pytest.fixture
