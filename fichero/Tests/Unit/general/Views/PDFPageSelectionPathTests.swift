@@ -15,8 +15,8 @@ struct PDFPageSelectionPathTests {
 
     private let pdf = Document(id: "book", docType: .file, fileType: .pdf, name: "book")
 
-    private func page(_ n: Int) -> Document {
-        Document(id: "p\(n)", parentId: "book", docType: .page, name: "p\(n)", sequence: n)
+    private func page(_ number: Int) -> Document {
+        Document(id: "p\(number)", parentId: "book", docType: .page, name: "p\(number)", sequence: number)
     }
 
     @Test("sidebar selection of page 5 moves the cursor only: the detail is not rewritten, the view shows page 5")

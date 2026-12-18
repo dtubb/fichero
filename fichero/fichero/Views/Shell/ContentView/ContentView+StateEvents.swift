@@ -93,6 +93,11 @@ extension ContentView {
         let applyDoc: (Document) -> Void = { doc in
             applySidebarSelectedDocument(doc)
         }
+        applySidebarFolderDetail(docId: docId, prefixedId: prefixedId, applyDoc: applyDoc)
+    }
+
+    /// What a sidebar click does to the detail document (`SidebarFolderDetail`, #4228, #8108).
+    private func applySidebarFolderDetail(docId: String, prefixedId: String, applyDoc: @escaping (Document) -> Void) {
         // Every cache the store holds, not only the listing shown: a source in another folder is in the sidebar's
         // children cache, and clearing the detail to fetch it was a step between the folder and the source (#6657).
         let inHand = documentStore.resolveDocument(docId)
