@@ -49,7 +49,8 @@ final class RecipePagesComingInTests: XCTestCase {
 
     /// The pages line counts the project, not the folder or the first N pages a plan was limited to.
     func testALimitedPlanDoesNotCountTheProjectsPages() throws {
-        let json = #"{"runs":[],"skipped":[],"workflows":[],"offered":[],"refusals":[],"estimate":{"pages":10,"runs":[],"total_cost_usd":0}}"#
+        let json = #"{"runs":[],"skipped":[],"workflows":[],"offered":[],"refusals":[],"#
+            + #""estimate":{"pages":10,"runs":[],"total_cost_usd":0}}"#
         let store = store()
         store.startPlan = try JSONDecoder().decode(Components.Schemas.StartPlan.self, from: Data(json.utf8))
         XCTAssertEqual(store.countedPages, 10)
