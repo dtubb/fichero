@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fichero_server.db.document_paths import package_file
 from fichero_server.models import Document, Rendition
 from fichero_server.workflows.tools.image_edit_chains import (
     describe_no_effect,
@@ -62,7 +63,8 @@ class TestPersistence:
             results=[{"source": str(source), "outputs": [str(out)]}],
         )
 
-        stored = Path(db.query(Rendition, document_id=doc.id)[0].path)
+        # A package-relative stored path (#7093) is resolved the one way: under the package.
+        stored = package_file(test_package, db.query(Rendition, document_id=doc.id)[0].path)
         assert stored != out
         assert stored.is_file()
         assert stored.read_bytes() == b"\x89PNGderived"

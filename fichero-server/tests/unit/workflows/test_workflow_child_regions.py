@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fichero_server.db.document_paths import package_file
 from fichero_server.models import Document, Rendition
 from fichero_server.models.anchors import RegionConfidence
 from fichero_server.workflows.tools.image_edit_chains import (
@@ -138,8 +139,10 @@ class TestChildCreation:
         )
 
         child = db.query(Document, parent_id=parent.id)[0]
-        assert Path(child.path) != Path(parts[0]["output_file"])
-        assert Path(child.path).is_file()
+        # A package-relative stored path (#7093) is resolved the one way: under the package.
+        stored = package_file(test_package, child.path)
+        assert stored != Path(parts[0]["output_file"])
+        assert stored.is_file()
 
     def test_children_are_discoverable_by_the_unsplit_key(self, db, tmp_path, test_package):
         """Same `split_source_id` the in-app split uses, so `_split_children`
