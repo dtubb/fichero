@@ -187,17 +187,16 @@ the other deleted; Stage 1 does that before anything else is built on the import
   boxes, page count) read there (`from_pdf_text_layer` in `media/ocr_geometry.py`;
   `fichero-server/tests/unit/media/test_pdf_text_layer_geometry.py`,
   `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`,
-  `fichero-server/tests/unit/workflows/test_ocr_geometry_first_pass.py`); the one module
-  that still imports PyMuPDF is a written list a test holds to, which fails for a module added or a listed module
-  that stops (`test_no_other_engine_module_imports_pymupdf` in
-  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* that
-  module, PDF annotations (`importers/pdf_annotations.py`), because pypdfium2 gives an annotation's kind, rectangle,
-  quads, text and author but not its colour once the annotation has an appearance stream, which the ones
-  PyMuPDF writes do (`FPDFAnnot_GetColor` answers false for them), so the colour needs pypdf or a read of the
-  appearance stream's own paint; and the
-  dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
-  bundle lists it), so a read moved to pypdf needs it added there first; tests also build their PDFs with PyMuPDF.
-  A text-layer artifact still records its provider as `pymupdf`, the value saved rows and the app's menu read.
+  `fichero-server/tests/unit/workflows/test_ocr_geometry_first_pass.py`); a PDF's annotations
+  (kind, rectangle, quads, text, author and colour) are read through pypdfium2 (`PdfPages.annotations`, which reads
+  the colour `/C` after dropping the annotation's appearance stream in memory, because pdfium answers no colour
+  while one is there; `fichero-server/tests/unit/importers/test_pdf_annotations_import.py`); no engine module
+  imports `fitz` or `pymupdf`, held by `test_no_engine_module_imports_pymupdf` in
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`. *Not built:* the
+  dependency's removal: PyMuPDF is still in the engine's `pyproject.toml` and its lock, and 21 test files build
+  their PDFs with it. Nothing reads through pypdf, which is in neither the engine's dependencies nor its lock (only
+  the app bundle lists it). A text-layer artifact still records its provider as `pymupdf`, the value saved rows and
+  the app's menu read.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
@@ -232,8 +231,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero import <folder>` sends the folder in one such request, each file under its path inside the folder, and
   prints the documents made and the folder's id (`FicheroClient.import_folder`;
   `fichero-server/tests/unit/cli/test_cli_client.py`, `fichero-server/tests/unit/cli/test_cli_commands.py`).
+  The command line opens each file only while it is read into the request, so the open-file limit does not bound
+  the folder (`test_import_folder_sends_more_files_than_the_process_may_hold_open` in
+  `fichero-server/tests/unit/cli/test_cli_client.py`).
   *Not built:* the Mac app connected to an engine on another machine sends no folder; the route answers when the
-  import ends, so neither client shows progress; the command line holds every file open for the one request.
+  import ends, so neither client shows progress; the command line sends the folder in one request, bounded by the
+  engine's upload limit.
 
 ### After a page lands
 
