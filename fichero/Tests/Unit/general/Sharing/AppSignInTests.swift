@@ -23,7 +23,7 @@ struct AppSignInTests {
 
     @Test("sign-in answers the challenge with a signature the registered public key verifies")
     func signsTheChallenge() async throws {
-        let key = MLDSA65.PrivateKey()
+        let key = try MLDSA65.PrivateKey()
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n1", expiresAt: 99, engineID: "engine-a"))
         let service = AppSignInService(transport: transport, keys: FixedOwner(key), clients: MemoryClientID("client-1"))
         let token = try await service.signIn()
@@ -36,16 +36,16 @@ struct AppSignInTests {
     }
 
     @Test("with no registered client, sign-in says so instead of calling the engine")
-    func notRegistered() async {
+    func notRegistered() async throws {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 1, engineID: "e"))
-        let service = AppSignInService(transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: MemoryClientID(nil))
+        let service = AppSignInService(transport: transport, keys: FixedOwner(try MLDSA65.PrivateKey()), clients: MemoryClientID(nil))
         await #expect(throws: AppSignInService.Failure.notRegistered) { try await service.signIn() }
         #expect(transport.challengeCalls == 0)
     }
 
     @Test("first launch registers the public key through first-run, remembers the client, then signs in")
     func bootstrap() async throws {
-        let key = MLDSA65.PrivateKey()
+        let key = try MLDSA65.PrivateKey()
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         let clients = MemoryClientID(nil)
         let service = AppSignInService(transport: transport, keys: FixedOwner(key), clients: clients)
@@ -62,35 +62,35 @@ extension AppSignInTests {
     func secondLaunchSignsInOnly() async throws {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         let service = AppSignInService(
-            transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: MemoryClientID("client-1"))
+            transport: transport, keys: FixedOwner(try MLDSA65.PrivateKey()), clients: MemoryClientID("client-1"))
         _ = try await service.signIn()
         _ = try await service.signIn()  // an engine restart signs in again
         #expect(transport.firstRuns.isEmpty && transport.migrations.isEmpty && transport.signIns.count == 2)
     }
 
     @Test("a client the engine no longer knows is forgotten, so the launch registers afresh")
-    func staleClientIsForgotten() async {
+    func staleClientIsForgotten() async throws {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.challengeRefusal = 401
         let clients = MemoryClientID("gone")
-        let service = AppSignInService(transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: clients)
+        let service = AppSignInService(transport: transport, keys: FixedOwner(try MLDSA65.PrivateKey()), clients: clients)
         await #expect(throws: AppSignInService.Failure.notRegistered) { try await service.signIn() }
         #expect(clients.clientID() == nil)
     }
 
     @Test("a transient engine failure does not forget the client")
-    func transientFailureKeepsClient() async {
+    func transientFailureKeepsClient() async throws {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.challengeRefusal = 503
         let clients = MemoryClientID("client-1")
-        let service = AppSignInService(transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: clients)
+        let service = AppSignInService(transport: transport, keys: FixedOwner(try MLDSA65.PrivateKey()), clients: clients)
         await #expect(throws: SignInRefusal.refused(statusCode: 503)) { try await service.signIn() }
         #expect(clients.clientID() == "client-1")
     }
 
     @Test("when first-run says an owner exists, the key goes onto that owner through migrate-owner")
     func bootstrapFallsBackToMigrateOwner() async throws {
-        let key = MLDSA65.PrivateKey()
+        let key = try MLDSA65.PrivateKey()
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.firstRunRefusal = 409
         let clients = MemoryClientID(nil)
@@ -102,10 +102,10 @@ extension AppSignInTests {
     }
 
     @Test("any other first-run refusal is not retried as a migration")
-    func otherRefusalsStop() async {
+    func otherRefusalsStop() async throws {
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.firstRunRefusal = 401
-        let service = AppSignInService(transport: transport, keys: FixedOwner(MLDSA65.PrivateKey()), clients: MemoryClientID(nil))
+        let service = AppSignInService(transport: transport, keys: FixedOwner(try MLDSA65.PrivateKey()), clients: MemoryClientID(nil))
         await #expect(throws: SignInRefusal.refused(statusCode: 401)) {
             try await service.bootstrapOwner(launchSecret: "ab", displayName: "D", clientName: "F", host: "M")
         }
@@ -116,7 +116,7 @@ extension AppSignInTests {
 extension AppSignInTests {
     @Test("a re-key signs with the old and the new key, and only the engine's acceptance moves the new key in")
     func rekeyReplacesTheKeyAfterTheEngineConfirms() async throws {
-        let old = MLDSA65.PrivateKey()
+        let old = try MLDSA65.PrivateKey()
         let keys = FixedOwner(old)
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         let service = AppSignInService(transport: transport, keys: keys, clients: MemoryClientID("client-1"))
@@ -132,7 +132,7 @@ extension AppSignInTests {
 
     @Test("a failed re-key leaves the old key in place and drops the staged one")
     func failedRekeyKeepsTheOldKey() async throws {
-        let old = MLDSA65.PrivateKey()
+        let old = try MLDSA65.PrivateKey()
         let keys = FixedOwner(old)
         let transport = FakeTransport(challenge: SignInChallenge(nonce: "n", expiresAt: 5, engineID: "e"))
         transport.rekeyRefusal = 401
@@ -144,7 +144,7 @@ extension AppSignInTests {
 
     @Test("a public key goes to the engine as a PEM SubjectPublicKeyInfo for ML-DSA-65")
     func publicKeyPEMShape() throws {
-        let pem = MLDSA65.PrivateKey().publicKey.pemRepresentation
+        let pem = try MLDSA65.PrivateKey().publicKey.pemRepresentation
         #expect(pem.hasPrefix("-----BEGIN PUBLIC KEY-----\n") && pem.hasSuffix("-----END PUBLIC KEY-----\n"))
         let body = pem.split(separator: "\n").dropFirst().dropLast().joined()
         let der = try #require(Data(base64Encoded: body))
@@ -206,7 +206,7 @@ private final class FixedOwner: OwnerKeyProviding, @unchecked Sendable {
     init(_ initial: MLDSA65.PrivateKey) { self.current = initial }
     func loadOrCreate() throws -> MLDSA65.PrivateKey { current }
     func stageReplacement() throws -> MLDSA65.PrivateKey {
-        let next = MLDSA65.PrivateKey()
+        let next = try MLDSA65.PrivateKey()
         staged = next
         return next
     }

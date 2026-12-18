@@ -24,7 +24,7 @@ struct SyncedKeySignInTests {
     }
 
     @Test func theSignatureNamesTheKeyAndVerifiesWithIt() async throws {
-        let key = MLDSA65.PrivateKey()
+        let key = try MLDSA65.PrivateKey()
         let transport = Transport()
         let token = try await SyncedKeySignIn(transport: transport, identity: key)
             .signIn(deviceName: "Daniel's iPhone", host: "air.tail1234.ts.net")

@@ -67,7 +67,7 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
         } catch KeychainError.outdatedAlgorithm {
             // The engine no longer accepts that key, so it is worth nothing: replace it in place, never beside it.
             Self.logger.warning("The stored owner key is not ML-DSA-65: replacing it")
-            let identity = MLDSA65.PrivateKey()
+            let identity = try MLDSA65.PrivateKey()
             try overwrite(with: identity)
             return identity
         }
@@ -89,7 +89,7 @@ nonisolated struct OwnerKeyStore: OwnerKeyProviding {
     /// Makes the replacement key and keeps it in its own item; the current key is untouched.
     func stageReplacement() throws -> MLDSA65.PrivateKey {
         discardReplacement()
-        let identity = MLDSA65.PrivateKey()
+        let identity = try MLDSA65.PrivateKey()
         try staged.add(identity)
         return identity
     }
