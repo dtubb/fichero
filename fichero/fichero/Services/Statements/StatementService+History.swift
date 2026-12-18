@@ -8,7 +8,7 @@ extension StatementService {
         let listed = try await client.api.listClaimRevisionsApiClaimsClaimIdRevisionsGet(path: .init(claimId: claimId))
         let revisions: Components.Schemas.StatementRevisionList
         switch listed {
-        case .ok(let ok): revisions = try ok.body.json
+        case .ok(let okResponse): revisions = try okResponse.body.json
         case .unprocessableContent(let error):
             throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The history was refused")
         case .undocumented(let statusCode, let payload):
@@ -17,7 +17,7 @@ extension StatementService {
         let read = try await client.api.getClaimApiClaimsClaimIdGet(path: .init(claimId: claimId))
         let claim: Components.Schemas.KnowledgeClaim
         switch read {
-        case .ok(let ok): claim = try ok.body.json
+        case .ok(let okResponse): claim = try okResponse.body.json
         case .unprocessableContent(let error):
             throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The statement was refused")
         case .undocumented(let statusCode, let payload):
@@ -36,7 +36,7 @@ extension StatementService {
             path: .init(claimId: claimId), query: .init(revisionId: revisionId)
         )
         switch response {
-        case .ok(let ok): return try ok.body.json.auditId
+        case .ok(let okResponse): return try okResponse.body.json.auditId
         case .unprocessableContent(let error):
             throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The statement was not reverted")
         case .undocumented(let statusCode, let payload):
