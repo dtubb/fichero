@@ -41829,7 +41829,7 @@
           "sources"
         ],
         "summary": "List Sources",
-        "description": "List all source documents.",
+        "description": "List the source documents; one in the Trash is left out (#5406).",
         "operationId": "list_sources_api_sources_get",
         "responses": {
           "200": {
