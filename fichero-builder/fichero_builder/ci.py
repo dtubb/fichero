@@ -495,6 +495,16 @@ def failing(out: str) -> list[str]:
     return sorted(set(check_tool.failing_cases(out)) | set(re.findall(r"\b(?:FAILED|ERROR) (\S+::\S+)", out)))
 
 
+def same_red_again(st: dict, back: dict) -> list[str]:
+    """#8091: the checks and test cases a train named red for this step, when an earlier train named any of them too (else []): a step that
+    turns trains red twice on the same failing check or test is parked, not sent into a third. The names are kept on the step."""
+    text = back.get("findings") or back.get("why") or ""
+    names = sorted(set(re.findall(r"\bcheck_[a-z0-9_]+\b", text)) | set(failing(text)))
+    again = sorted(set(names) & set(st.get("train_red_names") or ()))
+    st["train_red_names"] = sorted({*(st.get("train_red_names") or ()), *names})
+    return again
+
+
 def local_rungs(cfg: Cfg, names: list[str]) -> list[str]:
     """In `required` mode the whole Python suites (`unit`) are CI's; the train runs them here only on a fallback."""
     return [n for n in names if n != "unit"] if cfg.train == "required" else names
