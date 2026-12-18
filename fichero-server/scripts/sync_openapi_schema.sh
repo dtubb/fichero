@@ -50,7 +50,7 @@ NEW_ENDPOINTS="$API_ROOT/tests/contracts/endpoints.json"
 PREV_SCHEMA=""
 PREV_ENDPOINTS=""
 if [ -f "$NEW_SCHEMA" ]; then
-  PREV_SCHEMA="$(mktemp -t openapi-prev)"
+  PREV_SCHEMA="$(mktemp "${TMPDIR:-/tmp}/openapi-prev.XXXXXX")"  # a template with X's: GNU mktemp refuses `-t openapi-prev`
   cp "$NEW_SCHEMA" "$PREV_SCHEMA"
   # The export writes a SECOND artifact beside the schema: `endpoints.json`,
   # the simplified list Swift validates against. The abort path restored the
@@ -58,7 +58,7 @@ if [ -f "$NEW_SCHEMA" ]; then
   # export -- so "nothing was copied downstream" was still not quite true, one
   # file over. Same #5047 shape, one artifact later.
   if [ -f "$NEW_ENDPOINTS" ]; then
-    PREV_ENDPOINTS="$(mktemp -t endpoints-prev)"
+    PREV_ENDPOINTS="$(mktemp "${TMPDIR:-/tmp}/endpoints-prev.XXXXXX")"
     cp "$NEW_ENDPOINTS" "$PREV_ENDPOINTS"
   fi
   trap 'rm -f "$PREV_SCHEMA" "$PREV_ENDPOINTS"' EXIT

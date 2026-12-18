@@ -289,8 +289,12 @@ if grep -qE '^[[:space:]]*(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = ' "$PBX"
   echo "       Version.xcconfig is the single source (#3234); remove the pbxproj values." >&2
   exit 1
 fi
-sed -i '' -E "s/^MARKETING_VERSION = .*/MARKETING_VERSION = $APP_VERSION/" "$XCCONFIG"
-sed -i '' -E "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $BUILD_INT/" "$XCCONFIG"
+# in place on BSD and GNU sed alike (`sed -i ''` is BSD only: GNU reads '' as the script and the script as a file)
+sed_in_place() {  # $1 = the sed script, $2 = the file
+  sed -E "$1" "$2" > "$2.sed-tmp" && mv "$2.sed-tmp" "$2"
+}
+sed_in_place "s/^MARKETING_VERSION = .*/MARKETING_VERSION = $APP_VERSION/" "$XCCONFIG"
+sed_in_place "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $BUILD_INT/" "$XCCONFIG"
 grep -q "^MARKETING_VERSION = $APP_VERSION\$" "$XCCONFIG" \
   && grep -q "^CURRENT_PROJECT_VERSION = $BUILD_INT\$" "$XCCONFIG" \
   || { echo "error: Version.xcconfig stamp did not land (missing setting lines?)" >&2; exit 1; }
@@ -303,7 +307,7 @@ grep -q "^MARKETING_VERSION = $APP_VERSION\$" "$XCCONFIG" \
 # engine would have shipped without Kraken. Any new table carrying its own
 # version is safe here; `scripts/../tests/unit/scripts` has the fixture.
 stamp_table_version() {  # $1 = table header, e.g. '[project]'
-  sed -i '' -E "/^\\$1\$/,/^\\[/ s/^version = \"[0-9].*\"/version = \"$ENGINE_VERSION\"/" "$PY"
+  sed_in_place "/^\\$1\$/,/^\\[/ s/^version = \"[0-9].*\"/version = \"$ENGINE_VERSION\"/" "$PY"
 }
 stamp_table_version '[project]'
 stamp_table_version '[tool.briefcase]'

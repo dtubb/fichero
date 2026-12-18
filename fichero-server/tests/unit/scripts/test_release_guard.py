@@ -184,14 +184,21 @@ def test_watchdog_passes_through_a_chatty_command():
     assert rc == 3
 
 
+def _sleeper(path: Path) -> str:
+    """A shell word that runs a process named `path.name` sleeping for the seconds after it. A symlink to this Python, not to
+    /bin/sleep: where sleep is a multi-call binary that picks its tool by its own name (uutils coreutils, Ubuntu 26.04), a sleep
+    named productbuild runs no sleep at all and exits at once."""
+    os.symlink(sys.executable, path)
+    return f"{path} -c 'import sys, time; time.sleep(float(sys.argv[1]))'"
+
+
 def test_watchdog_counts_a_silent_busy_child_as_activity_until_the_hard_ceiling(
     tmp_path,
 ):
     """2026-11-27: the Mac App Store export's productbuild worked ~36 min with no output and the 30-min idle watchdog killed it."""
-    import os
 
     child = tmp_path / "productbuild"
-    os.symlink("/bin/sleep", child)  # a silent child whose name is the export's work
+    child = _sleeper(child)  # a silent child whose name is the export's work
     cmd = ["/bin/sh", "-c", f"echo exporting; {child} 4; echo done"]
     start = time.monotonic()
     assert (
@@ -202,7 +209,7 @@ def test_watchdog_counts_a_silent_busy_child_as_activity_until_the_hard_ceiling(
         "the hard ceiling ends it whatever it does"
     )
     other = tmp_path / "napper"
-    os.symlink("/bin/sleep", other)
+    other = _sleeper(other)
     assert (
         rg.watchdog(
             ["/bin/sh", "-c", f"echo x; {other} 30"], idle_seconds=1.0, poll=0.2
@@ -216,10 +223,9 @@ def test_watchdog_prints_a_progress_line_a_minute_naming_the_busy_child_and_the_
 ):
     """Owner 2026-11-27: the Mac App Store export should print progress, not sit silent: `mac-export 14m: productbuild running,
     Fichero.pkg 640 MB so far`, to the console and the log."""
-    import os
 
     child = tmp_path / "productbuild"
-    os.symlink("/bin/sleep", child)
+    child = _sleeper(child)
     export = tmp_path / "export"
     export.mkdir()
     pkg = export / "Fichero.pkg"
