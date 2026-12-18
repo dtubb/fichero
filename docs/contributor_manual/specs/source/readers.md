@@ -448,6 +448,12 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   on My Pages opens the comparison with the card's readers.
 - **The comparison** is `compute/training-and-evaluation.md`'s ("The bake-off, end to end"): its sheet, its table
   and Use This are described there once.
+- **A score, wherever this file shows one** (a reader's row on a script's card, the comparison's table), is drawn by
+  `compute/training-and-evaluation.md`'s "How a score is shown" (#8124; DRAFT 2026-12-18, awaits the owner): the
+  result in one sentence, the figure in words ("about 4 wrong characters in 100") with CER as its detail, the worst
+  lines beside the corrected text, the lines it rests on and whether they are enough, time and cost a page, Use
+  This, a wait that says why, and a sentence where there is no corrected text ("No corrected lines yet. Correct 20
+  lines to score."). This file restates none of it; Not Measured on a card is that file's "Not scored".
 
 ## Build order
 
@@ -458,10 +464,16 @@ does not work today, whose rows each step names). Engine first (0.1 to 0.3), the
 acceptance (0.6). Step 2.2 of this file (every kind of reader takes part, a trained one too) closes row 10 and comes
 before `source/read-any-hand.md` Step 2.12.
 
-#### Step 0.1 — One comparison: one start, one record, with and without truth; one figure (#5727)
-- Behaviours: `training.ab.one-compare`
+**Scoring a historian can read (#8124; DRAFT 2026-12-18, awaits the owner).** How a score is shown is that file's
+eight rules ("How a score is shown"), with what a historian meets today beside them. No step is added for them:
+the engine's halves are built in Steps 0.1 (the five sentences of the result, the worst lines kept, the reason a
+comparison waits, and no figure under 20 corrected lines, whose sentence the app draws from the same step) and 0.3 (the lines and pages a figure rests on, and whether
+they are enough), the app's in Step 0.5.
+
+#### Step 0.1 — One comparison: one start, one record, with and without truth; one figure, and none under 20 corrected lines (#5727, #8124)
+- Behaviours: `training.ab.one-compare`, `training.eval.no-figure-without-truth`
 - Tests: test_one_compare_with_and_without_truth.py (to write), fichero-server/tests/unit/recipes/test_compare_in_setup_works_5727.py, fichero-server/tests/unit/recipes/test_stage_compares_candidates_5668.py
-- Lines in: `compute/training-and-evaluation.md` (rows 1, 3, 6 and 12 of its table)
+- Lines in: `compute/training-and-evaluation.md` (rows 1, 3, 6 and 12 of its table; the engine's halves of rules 1, 3, 7 and 8 of "How a score is shown", #8124)
 - Size: M
 
 #### Step 0.2 — Who takes part and what it costs, before the start; the routes leave the event loop (#5718, #5779)
@@ -473,7 +485,7 @@ before `source/read-any-hand.md` Step 2.12.
 #### Step 0.3 — One distance, chrF, a range on every figure; each page's own language told to the reader (#5441, #5545, #5533)
 - Behaviours: `training.eval.one-distance`, `training.eval.chrf`, `training.eval.every-figure-has-its-range`, `readers.offered.every-chosen-language-reaches-the-reader`
 - Tests: test_one_distance_everywhere.py, test_chrf.py, test_error_figures_carry_a_range.py (to write)
-- Lines in: `compute/training-and-evaluation.md` (row 14 and the two faults of measurement under its table)
+- Lines in: `compute/training-and-evaluation.md` (row 14 and the two faults of measurement under its table; rule 4 of "How a score is shown", #8124)
 - Size: M
 
 #### Step 0.4 — App: the comparison offered on the step, with its sheet of who, which pages and the cost (#6048, #6051)
@@ -483,11 +495,11 @@ before `source/read-any-hand.md` Step 2.12.
 - Depends on: 0.1, 0.2
 - Size: M
 
-#### Step 0.5 — App: the result names its winner in plain words; every compare view shows the figures; Use This where the engine takes it (#5922, #5900)
-- Behaviours: `training.ab.result-names-the-winner`, `training.eval.figures-in-plain-words`, `training.eval.compare-views-show-the-figures`
-- Tests: CompareResultTests, MeasureWordsTests (fichero/Tests/Unit/general/Models/, to write)
-- Lines in: `compute/training-and-evaluation.md` (rows 9 and 15)
-- Depends on: 0.3, 0.4
+#### Step 0.5 — App: the result in one plain sentence; every figure in words, the one way; the worst lines beside the truth; Use This where the engine takes it; a wait that says why (#5922, #5900, #8124)
+- Behaviours: `training.ab.result-names-the-winner`, `training.eval.figures-in-plain-words`, `training.eval.compare-views-show-the-figures`, `training.errors.worst-lines`, `training.ab.waiting-says-why`
+- Tests: CompareResultTests, MeasureWordsTests, CompareViewFiguresTests, WorstLinesTests, CompareWaitingTests (fichero/Tests/Unit/general/Models/, to write)
+- Lines in: `compute/training-and-evaluation.md` (rows 9 and 15; "How a score is shown", rules 1 to 8, and the thirteen rows of "What a historian meets on the scoring screens today")
+- Depends on: 0.1, 0.3, 0.4
 - Size: M
 
 #### Step 0.6 — Acceptance: the comparison end to end, with real readers and in the app (#5727)
