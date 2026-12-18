@@ -112,14 +112,29 @@ Each XCUITest cites a spec behavior id; the identifier in the SwiftUI view is th
 2. **XCUITest layer is capped THIN** — a small, fixed set of identifier-driven full-app flows (order
    ~a dozen, not per-feature). Everything else is pushed down to the snapshot layer. No
    poll-until-deadline; `waitForExistence`/`wait(for:)` only.
-3. **Mac runner uses the interactive (logged-in Aqua) session** — current reality; no separate CI
-   runner for now. This bounds the XCUITest leg to interactive/manager runs, which is acceptable
-   because the bulk of coverage lives in the snapshot layer (sim, gateable).
+3. **Mac runner uses the interactive (logged-in Aqua) session** — the `fichero-ux` user on the iMac; no separate CI
+   runner. The XCUITest leg therefore stays out of the per-push gate, and runs in the UX gate (`scripts/ux_gate.sh`) nightly and
+   before a release publishes (#8044).
 4. **The snapshot layer gates every push.** It's cheap and cross-platform; baseline churn on macOS 26
-   is the accepted cost. The XCUITest leg stays out of the per-push gate (interactive session).
+   is the accepted cost. The XCUITest leg gates the nightly and the release instead (the UX gate, below).
 
 ## Behaviors
 
+- `ui-testing.ux-gate` [PARTIAL] (#8044) — the 2026.12.17 crashes (#8041, #8042, #8043) passed every test because nothing ran
+  the real app over a realistic library. `scripts/ux_gate.sh`, run as `fichero-ux` in its Aqua session, runs the shared-session
+  XCUITests (`fichero-ui-general`), the embedded-engine XCUITests (`fichero-embedded`, including `CrashPathsUITests`), the
+  kill -9 engine test on its own, and `scripts/ux_smoke.py` over the built app. It writes the xcresults, screenshots,
+  `engine.log`, new crash reports and `verdict.txt` to a results dir, and is red on a failed leg, a new Fichero / Fichero Server
+  crash report, or an engine auto-restart outside the kill -9 leg. The nightly runs it as the `ux` stage (after `verify`, before any
+  build); `release-all.sh --github` runs it before Publish (`FICHERO_UX_GATE_CMD` names the command
+  that reaches the fichero-ux session). Both go through `scripts/ux_gate_soft.sh`: report-only for now, so an unset command or exit 2
+  prints `UX gate: SKIPPED (no fichero-ux session)` and a real red (exit 1) is reported without blocking. It turns blocking once it has
+  run green on the iMac (a follow-up). Not yet run on the iMac. *Test:*
+  `fichero-server/tests/unit/scripts/test_ux_gate_8044.py`, `fichero-builder/tests/test_release_run.py`.
+- `ui-testing.crash-path-fixture` [PARTIAL] (#8044) — `test-fixtures/build_unembedded_pdf_library.py` builds a synthetic library of
+  many PDFs that name a font and embed none (the PDFs are stdlib-only; never user data). `CrashPathsUITests` opens it with the real embedded
+  engine: scroll the grid, open several PDFs quickly, three minutes of derivative backlog, quit and relaunch, kill -9 the engine
+  and relaunch; each must keep or reach `library.content.ready`. Not [OK] until the gate has run green on the iMac. *Test:* `test_unembedded_pdf_library_8044.py`.
 - `ui-testing.preview-render` [PARTIAL] (#4769) — the key surfaces' `#Preview`s render via `RenderPreview`
   per platform/size trait without crashing or blanking (catches the iOS stack-overflow class cheaply,
   no app launch). Grow the `*PreviewCatalog.swift` pattern beyond today's ~11% preview coverage.

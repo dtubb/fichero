@@ -20,6 +20,7 @@
       },
       "skippedTests" : [
         "ColdLaunchReachesLibraryUITests",
+        "CrashPathsUITests",
         "LaunchPerformanceUITests",
         "LibraryLoadingIsNotAnOutageUITests",
         "LibrarySmokeUITests"
