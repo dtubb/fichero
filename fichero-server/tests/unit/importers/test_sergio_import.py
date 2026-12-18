@@ -203,7 +203,7 @@ def test_cli_import_sergio_corpus_invokes_http_importer(monkeypatch, tmp_path):
         cli.app,
         [
             "--base-url",
-            "http://remote-engine.test",
+            "https://remote-engine.test",
             "import-sergio-corpus",
             "--library-path",
             str(tmp_path / "Sergio.fichero"),
@@ -217,6 +217,6 @@ def test_cli_import_sergio_corpus_invokes_http_importer(monkeypatch, tmp_path):
 
     assert result.exit_code == 0
     assert calls[0]["reset"] is True
-    assert calls[0]["client"].base_url == "http://remote-engine.test"
+    assert calls[0]["client"].base_url == "https://remote-engine.test"
     assert "imported_files: 2" in result.output
     assert "unmatched_rows: 1" in result.output

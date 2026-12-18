@@ -39,7 +39,7 @@ def test_import_tinderbox_links_cli_invokes_importer(monkeypatch, tmp_path):
         cli.app,
         [
             "--base-url",
-            "http://remote-engine.test",
+            "https://remote-engine.test",
             "import-tinderbox-links",
             "--library-path",
             str(tmp_path / "tbx.fichero"),
@@ -51,7 +51,7 @@ def test_import_tinderbox_links_cli_invokes_importer(monkeypatch, tmp_path):
 
     assert result.exit_code == 0
     assert captured["reset"] is True
-    assert captured["client"].base_url == "http://remote-engine.test"
+    assert captured["client"].base_url == "https://remote-engine.test"
     assert "imported_notes: 2" in result.output
     assert "updated_notes: 1" in result.output
     assert "deleted_notes: 1" in result.output

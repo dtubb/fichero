@@ -66,7 +66,7 @@ def test_cli_import_newton_marshall_invokes_importer(monkeypatch, tmp_path):
         cli.app,
         [
             "--base-url",
-            "http://remote-engine.test",
+            "https://remote-engine.test",
             "import-newton-marshall-diary",
             "--library-path",
             str(tmp_path / "N.fichero"),
@@ -76,7 +76,7 @@ def test_cli_import_newton_marshall_invokes_importer(monkeypatch, tmp_path):
     )
     assert result.exit_code == 0
     assert Path(called["library_path"]) == tmp_path / "N.fichero"
-    assert called["client"].base_url == "http://remote-engine.test"
+    assert called["client"].base_url == "https://remote-engine.test"
 
 
 class FakeDoc:
@@ -160,7 +160,7 @@ def test_cli_import_istmina_mineria_invokes_http_importer(monkeypatch, tmp_path)
         cli.app,
         [
             "--base-url",
-            "http://remote-engine.test",
+            "https://remote-engine.test",
             "import-istmina-mineria",
             "--library-path",
             str(tmp_path / "I.fichero"),
@@ -174,7 +174,7 @@ def test_cli_import_istmina_mineria_invokes_http_importer(monkeypatch, tmp_path)
     )
     assert result.exit_code == 0
     assert Path(called["library_path"]) == tmp_path / "I.fichero"
-    assert called["client"].base_url == "http://remote-engine.test"
+    assert called["client"].base_url == "https://remote-engine.test"
 
 
 def test_cli_import_archivo_judicial_invokes_importer(monkeypatch, tmp_path):
@@ -202,7 +202,7 @@ def test_cli_import_archivo_judicial_invokes_importer(monkeypatch, tmp_path):
         cli.app,
         [
             "--base-url",
-            "http://remote-engine.test",
+            "https://remote-engine.test",
             "import-archivo-judicial-medellin",
             "--library-path",
             str(tmp_path / "AJM.fichero"),
@@ -212,7 +212,7 @@ def test_cli_import_archivo_judicial_invokes_importer(monkeypatch, tmp_path):
     )
     assert result.exit_code == 0
     assert Path(called["library_path"]) == tmp_path / "AJM.fichero"
-    assert called["client"].base_url == "http://remote-engine.test"
+    assert called["client"].base_url == "https://remote-engine.test"
 
 
 def test_import_archivo_judicial_medellin_via_http_ingests_catalogue(tmp_path):
@@ -284,7 +284,7 @@ def test_cli_import_ghc_catalogued_materials_invokes_importer(monkeypatch, tmp_p
         cli.app,
         [
             "--base-url",
-            "http://remote-engine.test",
+            "https://remote-engine.test",
             "import-ghc-catalogued-materials",
             "--library-path",
             str(tmp_path / "GHC.fichero"),
@@ -296,7 +296,7 @@ def test_cli_import_ghc_catalogued_materials_invokes_importer(monkeypatch, tmp_p
     )
     assert result.exit_code == 0
     assert Path(called["library_path"]) == tmp_path / "GHC.fichero"
-    assert called["client"].base_url == "http://remote-engine.test"
+    assert called["client"].base_url == "https://remote-engine.test"
 
 
 def test_import_chota_colombian_pacific_maps_via_http_ingests_source_tree(tmp_path):
@@ -345,7 +345,7 @@ def test_cli_import_chota_colombian_pacific_maps_invokes_importer(monkeypatch, t
         cli.app,
         [
             "--base-url",
-            "http://remote-engine.test",
+            "https://remote-engine.test",
             "import-chota-colombian-pacific-maps",
             "--library-path",
             str(tmp_path / "Maps.fichero"),
@@ -355,4 +355,4 @@ def test_cli_import_chota_colombian_pacific_maps_invokes_importer(monkeypatch, t
     )
     assert result.exit_code == 0
     assert Path(called["library_path"]) == tmp_path / "Maps.fichero"
-    assert called["client"].base_url == "http://remote-engine.test"
+    assert called["client"].base_url == "https://remote-engine.test"
