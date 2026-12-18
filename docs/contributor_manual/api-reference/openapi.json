@@ -68248,7 +68248,8 @@
             "enum": [
               "kraken",
               "vision",
-              "tesseract"
+              "tesseract",
+              "trocr"
             ],
             "nullable": true,
             "title": "Reader"
