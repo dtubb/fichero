@@ -250,8 +250,11 @@ row names a field the model no longer has.
 | `Segment.direction` | Direction | the row's arrow; the Inspector; the Reader's layout | the Inspector; Direction ▸ |
 | `Segment.direction_meta` | Where the direction came from | [GAP] `source.editor.facts-say-where-they-come-from` | engine-only: written when the direction is set; the API refuses it |
 | `Segment.line_progression` | Line progression | the Inspector (regions) | the Inspector (regions) |
+| `Segment.orientation` | Text orientation | the Inspector's Orientation row (lines and regions; a line not stating one shows its region's) | the Inspector's Orientation row; Edit › Segments ▸ Rotate 90° (`source.segment.text-orientation`) |
 | `Segment.is_furniture` | Part of the text or not | the Inspector's "Page furniture"; row and shape [GAP] `source.metadata.part-of-the-text-is-shown-and-toggled` | the Inspector; Mark as Text, Not Part of the Text |
 | `Segment.mark_state` | Check mark | [GAP] `source.metadata.check-mark-is-shown-or-retired` | [GAP] `source.metadata.check-mark-is-shown-or-retired`; today the API, MCP and CLI only |
+| `Segment.ground_truth_by` | Marked ground truth by | [GAP] `truth.mark.on-a-region` | engine-only: set by `segment.ground_truth` (API, MCP, CLI, AppleScript); the app's control [GAP] `truth.mark.on-a-region` |
+| `Segment.ground_truth_at` | Marked ground truth | [GAP] `truth.mark.on-a-region` | engine-only: set by `segment.ground_truth` (API, MCP, CLI, AppleScript); the app's control [GAP] `truth.mark.on-a-region` |
 | `Segment.provenance_kind` | Made by | [GAP] `source.metadata.made-by-and-dates-are-shown` | engine-only: set by the engine, never by a client |
 | `Segment.created_by` | Made by | [GAP] `source.metadata.made-by-and-dates-are-shown` | engine-only: set by the engine |
 | `Segment.version` | Version | the Inspector's History ("Version 3, now") | the Inspector's History: Restore |
