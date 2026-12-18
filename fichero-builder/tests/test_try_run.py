@@ -174,3 +174,50 @@ def test_the_verb_runs_as_a_module(tmp_path):
     r = subprocess.run([sys.executable, "-m", "fichero_builder", "try", "--tests", "x", "--lane", "lane-x", "--root", str(tmp_path)],
                        cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True)
     assert r.returncode == 2 and "REFUSED: not a test path" in r.stdout, r.stderr[-500:]
+
+
+class RedHosted(Hosted):
+    """Every run red; the worker's run has check_a and check_b red, the land tip's run only check_a (red on integration too)."""
+    def __init__(self, logs):
+        super().__init__(conclusion="failure")
+        self.logs, self.n = logs, 0
+
+    def dispatch(self, ref, inputs=None, workflow=None):
+        super().dispatch(ref, inputs, workflow)
+        self.n += 1
+
+    def runs(self, workflow):
+        return [{"id": 76 + self.n, "title": f"{'python' if workflow == actions.PYTHON_WORKFLOW else 'guards'} {self.key}", "status": "completed", "conclusion": "failure"}]
+
+    def jobs(self, run_id):
+        return [{"id": 5, "name": "guards", "conclusion": "failure"}]
+
+    def failed_log(self, run_id, job_id):
+        return self.logs[run_id]
+
+
+def _log(*lines):
+    return "\n".join(f"guards\tGuards\t2026-12-18T16:00:00.0000000Z {ln}" for ln in lines)
+
+
+def test_a_red_try_lists_each_red_guard_with_its_output_and_marks_the_ones_red_on_integration_too(world):
+    """#8118's worker (12-18, run 50347153967) got RED and a URL it could not open (no gh): the result names the reds themselves."""
+    h = RedHosted({77: _log("== check_a", "a is wrong", "GUARD check_a red", "== check_b", *[f"b line {i}" for i in range(60)], "GUARD check_b red",
+                            "== check_c", "GUARD check_c green"),
+                   78: _log("== check_a", "a is wrong", "GUARD check_a red", "== check_b", "GUARD check_b green")})
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"],
+                          _ask(world, "guards", ("check_a", "check_b", "check_c")), h=h, scan=_clean)
+    assert got["state"] == "red" and [f["guard"] for f in got["failed"]] == ["check_a", "check_b"]
+    a, b = got["failed"]
+    assert a["red_on_integration"] is True and b["red_on_integration"] is False
+    assert a["tail"] == "a is wrong" and b["tail"].splitlines() == [f"b line {i}" for i in range(20, 60)], "the last 40 lines, no timestamps"
+    text = try_run.report(got)
+    assert "GUARD check_a red (red on integration too" in text and "GUARD check_b red\nb line 20" in text and "check_c" not in text
+    assert json.loads(try_run.paths(world["state"], "lane-x")[1].read_text())["failed"] == got["failed"], "the worker's result file has them"
+
+
+def test_a_red_tests_try_lists_the_failing_ids_with_their_errors(world):
+    h = RedHosted({77: _log("....F", "FAILED fichero-server/test_x.py::test_x - AssertionError: assert 1 == 2", "1 failed, 4 passed")})
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean)
+    assert got["failed"] == [{"test": "fichero-server/test_x.py::test_x", "error": "AssertionError: assert 1 == 2", "job": "guards"}]
+    assert "FAILED fichero-server/test_x.py::test_x - AssertionError: assert 1 == 2" in try_run.report(got)

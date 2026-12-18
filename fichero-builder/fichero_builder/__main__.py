@@ -955,7 +955,7 @@ def _try(a) -> int:
     if res.get("fell_back") == "local":
         print(f"FELL BACK: not run on GitHub ({res.get('why')}); running locally in {root}", flush=True)
         return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1
-    print(f"{res.get('state', '?').upper()}: {res.get('run_url') or ''} {res.get('why') or ''}".rstrip())
+    print(try_run.report(res))  # the reds themselves: a worker has no gh to open the run
     return 0 if res.get("ok") is True else 1 if res.get("ok") is False else 2
 
 

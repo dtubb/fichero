@@ -168,6 +168,12 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
         if got["state"] not in ("green", "red"):
             out.update(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {got.get('why', '')}")
+        elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
+            out["failed"] = details(h, got["run"], kind)
+            if kind == "guards" and (names := [f["guard"] for f in out["failed"]]):
+                at_tip = base_red_guards(repo, tip, pin, names, lane, ccfg, h)
+                for f in out["failed"]:
+                    f["red_on_integration"] = f["guard"] in at_tip
     except (ValueError, OSError, subprocess.SubprocessError, RuntimeError, KeyError, TypeError, ci.Down) as e:
         out.update(why=str(e)[:300])
     finally:
@@ -180,6 +186,68 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         tmp.replace(res_path)
         journal.append("try", **{k: v for k, v in out.items()})
     return out
+
+
+_LOG_PREFIX = re.compile(r"^(?:[^\t]*\t){2}")  # `gh run view --log-failed`: "<job>\t<step>\t<time> <text>"
+_STAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ?")
+TAIL_LINES = 40
+
+
+def _clean(log: str) -> list[str]:
+    return [_STAMP.sub("", _LOG_PREFIX.sub("", ln)) for ln in log.splitlines()]
+
+
+def details(h, run_id, kind: str) -> list[dict]:
+    """What a red run says, for a worker with no gh: each red guard with the last TAIL_LINES lines of its own output (guards.yml prints
+    `== <name>` before a guard and `GUARD <name> red` after it), or each failing test id with its error line (pytest -rfE)."""
+    out: list[dict] = []
+    for j in h.jobs(run_id):
+        if j.get("conclusion") != "failure":
+            continue
+        lines = _clean(h.failed_log(run_id, j["id"]))
+        if kind == "guards":
+            for i, ln in enumerate(lines):
+                if m := re.match(r"GUARD (check_\w+) red", ln):
+                    start = max((k for k in range(i) if lines[k] == f"== {m.group(1)}"), default=i)
+                    out.append({"guard": m.group(1), "tail": "\n".join(lines[start + 1:i][-TAIL_LINES:] or [ln])})
+        else:
+            for ln in lines:
+                if m := re.match(r"(?:FAILED|ERROR) (\S+)(?: - (.*))?$", ln):
+                    out.append({"test": m.group(1), "error": (m.group(2) or "")[:300], "job": j.get("name", "")})
+    return out
+
+
+def base_red_guards(repo: str, tip: str, pin: str, names: list[str], lane: str, ccfg, h) -> set[str]:
+    """Of `names`, the guards red on the land branch's tip too (one guards.yml run of the tip per tip, cached in try-tip-guards.json);
+    empty when the tip's run could not be had (the worker then reads every red as its own)."""
+    from fichero_builder import actions, journal
+    cache = journal.STATE / "try-tip-guards.json"
+    try:
+        seen = json.loads(cache.read_text())
+    except (OSError, ValueError):
+        seen = {}
+    have = seen.get(tip, {})
+    if missing := [n for n in names if n not in have]:
+        got = actions.fetch_guards(repo, tip, f"try-{lane}", pin, missing, ccfg.wait_min * 60, h=h)
+        if got["state"] not in ("green", "red"):
+            return {n for n in names if have.get(n) is False}
+        red = {f["guard"] for f in details(h, got["run"], "guards")} if got["state"] == "red" else set()
+        have.update({n: n not in red for n in missing})
+        seen = {tip: have}  # one tip at a time: the land branch moves on
+        cache.write_text(json.dumps(seen))
+    return {n for n in names if have.get(n) is False}
+
+
+def report(res: dict) -> str:
+    """The worker's printout of a result: the verdict and URL, then each red guard (its tail) or failing test (its error)."""
+    lines = [f"{res.get('state', '?').upper()}: {res.get('run_url') or ''} {res.get('why') or ''}".rstrip()]
+    for f in res.get("failed") or []:
+        if "guard" in f:
+            also = " (red on integration too: not yours)" if f.get("red_on_integration") else ""
+            lines += [f"--- GUARD {f['guard']} red{also}", f.get("tail", "")]
+        else:
+            lines.append(f"FAILED {f['test']}" + (f" - {f['error']}" if f.get("error") else ""))
+    return "\n".join(lines)
 
 
 def when_due(procs) -> list[str]:
