@@ -1,4 +1,3 @@
-# ruff: noqa: F811
 """crypto.signin.algorithm-per-key and crypto.signin.rekey-over-a-session (#7214).
 
 Spec: docs/contributor_manual/specs/transport/cryptography-policy.md. Each registered key records its algorithm; the
@@ -36,7 +35,7 @@ def _sign(key, message: bytes) -> str:
     return base64.b64encode(key.sign(message)).decode()
 
 
-def _sign_in(harness, client_id, key, *, signed_as=MLDSA):
+def _sign_in(harness, client_id, key, *, signed_as=MLDSA):  # noqa: F811
     http = harness.client()
     issued = http.post("/api/auth/challenge", json={"client_id": client_id}).json()
     message = routes._sign_in_message(issued["engine_id"], client_id, issued["nonce"], issued["expires_at"], signed_as)
@@ -45,7 +44,7 @@ def _sign_in(harness, client_id, key, *, signed_as=MLDSA):
     )
 
 
-def _register(harness, user):
+def _register(harness, user):  # noqa: F811
     key = mldsa.MLDSA65PrivateKey.generate()
     client = harness.app_db.create_client(user_id=user.id, kind="device", name="c-ml", public_key_pem=_pem(key))
     return client, key
@@ -56,19 +55,13 @@ def owner(harness, monkeypatch):  # noqa: F811
     return _multiuser_on(harness, monkeypatch)["owner"]
 
 
-def test_each_algorithm_signs_in(harness, owner):  # noqa: F811
-    client, key = _register(harness, owner)
-    assert harness.app_db.get_client(client.id).key_algorithm == MLDSA
-    assert _sign_in(harness, client.id, key).status_code == 200
-
-
 def test_the_challenge_lists_the_accepted_algorithms(harness, owner):  # noqa: F811
     client, _ = _register(harness, owner)
     issued = harness.client().post("/api/auth/challenge", json={"client_id": client.id}).json()
     assert issued["algorithms"] == [MLDSA]
 
 
-def test_a_p384_signature_offered_as_p256_fails(harness, owner):  # noqa: F811
+def test_an_ml_dsa_signature_labelled_p256_fails(harness, owner):  # noqa: F811
     client, key = _register(harness, owner)
     assert _sign_in(harness, client.id, key, signed_as=P256).status_code == 401
 
@@ -122,16 +115,6 @@ def test_a_v1_message_with_a_non_p256_key_fails(harness, owner):  # noqa: F811
     assert bad.status_code == 401
 
 
-def test_a_v1_message_still_signs_in_a_p256_key(harness, owner):  # noqa: F811
-    """Not any more: a P-256 client is refused at the challenge in words that say to sign in again."""
-    key = ec.generate_private_key(ec.SECP256R1())
-    client = harness.app_db.create_client(
-        user_id=owner.id, kind="device", name="old", public_key_pem=_pem(key), key_algorithm=P256
-    )
-    refused = harness.client().post("/api/auth/challenge", json={"client_id": client.id})
-    assert refused.status_code == 401 and "sign in again" in refused.json()["detail"]
-
-
 @pytest.mark.parametrize("algorithm", [MLDSA])
 def test_each_algorithm_signs_in(harness, owner, algorithm):  # noqa: F811
     """The accepted algorithms are ML-DSA-65 only, and each signs in."""
@@ -157,12 +140,12 @@ def test_a_v1_message_still_signs_in_a_p256_key(harness, owner):  # noqa: F811
         user_id=owner.id, kind="device", name="old", public_key_pem=_pem(key), key_algorithm=P256
     )
     refused = harness.client().post(
-        "/api/auth/sign-in", json={"client_id": client.id, "nonce": "n", "message_version": 1, "signature": "AAAA"}
+        "/api/auth/sign-in", json={"client_id": client.id, "nonce": "n", "signature": "AAAA"}
     )
     assert refused.status_code == 401 and "sign in again" in refused.json()["detail"]
 
 
-def _rekey_body(harness, session, new_pem, new_key, *, old_signs=True, new_signs=True):
+def _rekey_body(harness, session, new_pem, new_key, *, old_signs=True, new_signs=True):  # noqa: F811
     client = session.client
     http = harness.client()
     issued = http.post("/api/auth/challenge", json={"client_id": client.id}).json()
