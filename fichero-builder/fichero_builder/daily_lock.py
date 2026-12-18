@@ -120,3 +120,31 @@ def drop_derived(cfg, names) -> int:
         return int(r.stdout.decode().split()[0]) // 1024 if r.returncode == 0 else 0
     except (IndexError, ValueError):
         return 0
+
+
+def hosted(root, cfg, name: str) -> dict | None:
+    """#8091: a daily build `[ci].daily_hosted` names runs as swift.yml (its mode for the name) on GitHub's free xcode-27 runner, at the
+    land branch's tip, instead of costing the iMac (ios-sim: about 70 min there). A result shaped as `_remote_build`'s, or None when it is
+    not hosted or GitHub could not run it (the Mac builds it as before)."""
+    import subprocess
+    import tomllib
+    from fichero_builder import actions, ci, client, journal
+    try:
+        ccfg = ci.load(tomllib.loads((Path(root) / "harness.toml").read_text()))
+    except (OSError, ValueError):
+        return None
+    if name not in ccfg.daily_hosted:
+        return None
+    land = client.land_branch(root)
+    head = subprocess.run(["git", "-C", cfg.engine_repo, "rev-parse", "--verify", "-q", f"origin/{land}^{{commit}}"], capture_output=True, text=True).stdout.strip()
+    if not head:
+        return None
+    t0 = time.time()
+    got = actions.fetch_swift(cfg.engine_repo, head, "daily", land, ci.HOSTED_DAILY[name], [], 100 * 60)
+    url = f"https://github.com/{ccfg.repo or 'dtubb/fichero'}/actions/runs/{got['run']}" if got.get("run") else ""
+    journal.append("daily-builds", state="hosted", build=name, result=got["state"], head=head, run_url=url, detail=got.get("why", "") or url)
+    if got["state"] not in ("green", "red"):
+        return None
+    ok = got["state"] == "green"
+    return {"ok": ok, "skipped": False, "where": "github", "results": [{"name": name, "ok": ok, "exit_code": 0 if ok else 1, "timed_out": False,
+            "seconds": round(time.time() - t0), "stdout_tail": f"built on GitHub xcode-27: {url}", "stderr_tail": "", "log": ""}]}

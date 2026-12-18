@@ -104,3 +104,32 @@ def test_after_the_daily_builds_their_intermediates_and_index_go_and_the_product
     assert host == "imac" and "rm -rf" in script and "'derived-ios/Build/Intermediates.noindex'" in script and "'derived-ios-sim/Index.noindex'" in script
     assert "Products" not in script and "SourcePackages" not in script and "derived-test/" not in script, "the shared derived of checks is never touched"
     assert daily_lock.drop_derived(check_tool.Config(build_remote=""), ["ios"]) == 0
+
+
+def test_a_daily_build_named_in_ci_daily_hosted_is_built_by_swift_yml_on_github_and_the_mac_builds_the_rest(tmp_path, monkeypatch):
+    """#8091 (manager 12-18): the daily iOS Simulator build stops costing the iMac ~70 min; GitHub unable to run it = the Mac builds it."""
+    from fichero_builder import actions
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    repo = tmp_path / "engine"
+    subprocess.run(["git", "init", "-q", "-b", "integration", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    tip = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "-C", str(repo), "update-ref", "refs/remotes/origin/integration", tip], check=True)
+    (tmp_path / "harness.toml").write_text('[land]\nbranch = "integration"\n[ci]\ndaily_hosted = ["ios-sim"]\n')
+    asked = []
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: asked.append(a) or {"state": "green", "run": 9})
+    cfg = check_tool.Config(engine_repo=str(repo), build_remote="imac:~/g", daily_builds={"ios-sim": ("x",), "tests": ("y",)})
+    built = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, cmd, name, **k: built.append(name) or {"ok": True, "results": []})
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 0, b"0\n", b""))
+    out = dict(check_tool.daily_builds(str(tmp_path), cfg))
+    assert out["ios-sim"]["ok"] is True and out["ios-sim"]["where"] == "github" and built == ["tests"], "the Mac builds only what is not hosted"
+    assert asked[0][1] == tip and asked[0][3] == "integration" and asked[0][4] == "ios-sim"
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: {"state": "none", "why": "Actions not usable"})
+    built.clear()
+    out = dict(check_tool.daily_builds(str(tmp_path), cfg))
+    assert built == ["ios-sim", "tests"], "GitHub could not run it: the Mac builds it as before"
+    with pytest.raises(ValueError, match="daily_hosted"):
+        from fichero_builder import ci
+        ci.load({"ci": {"daily_hosted": ["ios"]}})

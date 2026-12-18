@@ -2602,7 +2602,7 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     journal.append("daily-builds", state="start", builds=list(builds), detail=f"the daily builds start: {', '.join(builds)}")
     try:
         for name, argv in builds.items():
-            out.append((name, _remote_build(root, cfg, tuple(argv), name)))  # an env red (could not run there) is kept, so the verb says why
+            out.append((name, daily_lock.hosted(root, cfg, name) or _remote_build(root, cfg, tuple(argv), name)))  # an env red is kept; [ci].daily_hosted: GitHub
     finally:
         _KEY[0] = was
         journal.append("daily-builds", state="end", took_s=round(time.time() - t0), builds=[n for n, _ in out], freed_mb=daily_lock.drop_derived(cfg, [n for n, _ in out]))
