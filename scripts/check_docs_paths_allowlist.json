@@ -35,12 +35,10 @@
     "fichero-server/scripts/bench_measured_defaults.py": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. recipe-designer.md benchmark table script.",
     "fichero-server/tests/integration/slurm": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. hpc-runner-acenet.md Slurm-in-Docker rehearsal.",
     "fichero-server/tests/unit/importers/fixtures/iiif": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. iiif.md saved manifests.",
-    "fichero-server/tests/unit/training/test_cancel_before_submit_5412.py": "Test the 2026-11-18 runner-reliability plan names for a step not built yet (#5412); the step writes it.",
     "fichero/Tests/Unit/general/App/RunBugReportTests": "Test runner-reliability.md names for the bug-report step (#6354) not built yet; the step writes it.",
     "fichero/Tests/Unit/general/Models/ActivityRowFailureWordsTests": "Test runner-reliability.md names for the activity-row failure words (#6354) not built yet; the step writes it.",
     "fichero/Tests/Unit/general/Models/RunFailureLedgerTests": "Test runner-reliability.md names for the run-failure ledger (#6354) not built yet; the step writes it.",
     "fichero/Tests/Unit/general/Models/RunFailureNotificationTests": "Test runner-reliability.md names for the run-failure notification (#6354) not built yet; the step writes it.",
-    "fichero/Tests/Unit/general/Models/WorkflowScopeTests.swift": "Test the 2026-11-18 runner-reliability plan names for a step not built yet (#4961, #4963); the step writes it.",
     "fichero/Tests/plans/fichero-diagnostics.xctestplan": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the runtime-checkers test plan (#6600).",
     "fichero/choices.json": "A path inside the exported bundle (open-standards-profile.md), not a repo path.",
     "fichero/ids.json": "A path inside the exported bundle (open-standards-profile.md), not a repo path.",
@@ -52,7 +50,9 @@
     "fichero/Tests/Unit/general/Views/Training": "Folder the training-window spec says its Swift tests go in; the step that builds the window creates it.",
     "scripts/ruff_baseline.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the ruff ratchet baseline (#6391).",
     "scripts/slow_path_baseline.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the slow-path ratchet baseline (#6391).",
-    "fichero/fichero-logic/": "a trial branch's folder (wip/host-less-logic-tests), cited as evidence in specs/harness/code-organization.md; never on integration"
+    "fichero/fichero-logic/": "a trial branch's folder (wip/host-less-logic-tests), cited as evidence in specs/harness/code-organization.md; never on integration",
+    "build/releases/ios-launch-crash": "A build output directory, gitignored: release-and-versioning.md names it as where the iOS launch-crash check copies a crash log; it exists only after that check has failed on this checkout.",
+    "fichero-server/tests/unit/arch": "A test folder data-layer.md names for the native-seam guard it specifies and the step has not built yet; the step creates it."
   },
   "known_absent_paths": [
     "build/verify_all_needs_fixing.json",
