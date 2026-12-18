@@ -1,13 +1,17 @@
 """Read a PDF's text, metadata, outline, page labels and word boxes (#4609).
 
 pypdf reads text, metadata, outline and page labels; pypdfium2 reads word boxes (its text page gives one box per
-character). Page pictures come from ``media/pdf_render.py``. PyMuPDF is not used anywhere in the engine.
+character) through ``media/pdf_render.py``, which also draws the page pictures. PyMuPDF is not used anywhere in the engine.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+
+from fichero_server.media.pdf_render import LockedPage, PdfPages, page_words
+
+__all__ = ["PdfFile", "page_words"]
 
 
 class PdfFile:
@@ -77,13 +81,11 @@ class PdfFile:
         walk(list(self._reader.outline or []), 1)
         return rows
 
-    def pdfium_page(self, index: int) -> Any:
-        """Page ``index`` (0-based) as a pypdfium2 page; the caller closes it."""
+    def pdfium_page(self, index: int) -> LockedPage:
+        """Page ``index`` (0-based) as a pypdfium2 page whose calls hold ``PDFIUM_LOCK``; the caller closes it."""
         if self._pdfium is None:
-            import pypdfium2 as pdfium
-
-            self._pdfium = pdfium.PdfDocument(str(self.path), password="")
-        return self._pdfium[index]
+            self._pdfium = PdfPages(self.path)
+        return self._pdfium.page(index)
 
     def close(self) -> None:
         if self._pdfium is not None:
@@ -95,41 +97,3 @@ class PdfFile:
 
     def __exit__(self, *exc: object) -> None:
         self.close()
-
-
-def page_words(page: Any) -> tuple[float, float, int, list[tuple[float, float, float, float, str]]]:
-    """``(display width, display height, /Rotate, words)`` of a pypdfium2 page.
-
-    The size is the page as displayed (rotation applied). Each word is ``(x0, y0, x1, y1, text)`` in the UNROTATED
-    page frame, in points, origin at the top-left of the crop box, which is what ``pdf_rect_to_display`` takes.
-    Words are the runs of non-space characters of the page's text layer, in text-layer order."""
-    width, height = page.get_size()
-    rotation = int(page.get_rotation())
-    left, _bottom, _right, top = page.get_cropbox()
-    textpage = page.get_textpage()
-    try:
-        words: list[tuple[float, float, float, float, str]] = []
-        current: list[tuple[float, float, float, float]] = []
-        letters: list[str] = []
-
-        def flush() -> None:
-            if letters:
-                words.append((
-                    min(c[0] for c in current), min(c[1] for c in current),
-                    max(c[2] for c in current), max(c[3] for c in current), "".join(letters),
-                ))
-            current.clear()
-            letters.clear()
-
-        for i in range(textpage.count_chars()):
-            char = textpage.get_text_range(i, 1)
-            if not char or char.isspace():
-                flush()
-                continue
-            c_left, c_bottom, c_right, c_top = textpage.get_charbox(i)
-            current.append((c_left - left, top - c_top, c_right - left, top - c_bottom))
-            letters.append(char)
-        flush()
-    finally:
-        textpage.close()
-    return width, height, rotation, words
