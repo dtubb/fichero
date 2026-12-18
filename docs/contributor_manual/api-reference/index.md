@@ -278,6 +278,13 @@ Between machines a transfer is always a copy. The sending engine pushes; the far
   Mac should read on it (a read run's `place: cluster`, `target` the cluster's id) and Start sends that read there
   as a read-at-scale run under its step; for a caller who is not the owner nothing binds.
 
+`GET /api/recipes/candidates/provider-models` · `GET`/`PUT`/`DELETE /api/recipes/cards/edit` (#6588)
+
+- The Models window's search over the model lists of the cloud providers that are set up (OpenRouter first): a card per
+  model with its provider, price per page and Usable, and a line for each provider that did not answer. A card's edit
+  (`PUT`) keeps the user's corrections beside the published card, `DELETE` lets them go; each answers `audit_id`, so an
+  edit or a revert is one undo step (`card.set_edit`).
+
 `GET /api/recipes/hands` · `GET`/`PUT /api/recipes/samples` · `POST`/`GET /api/recipes/stages/{stage}/try`
 
 - Which hand: the curated hands for a script, those of the period's centuries, each with its Hugging Face tags

@@ -6955,7 +6955,7 @@ def fichero_recipes_revert_card_edit(
     *,
     id: Annotated[str, Field(description='Id')],
 ) -> Any:
-    'Revert Card Edit\n\nRevert: let the corrections go, so the published card is the one read again.\n\nRoute: DELETE /api/recipes/cards/edit (toolset `recipes`; changes data, as the agent account when one exists).'
+    'Revert Card Edit\n\nRevert: let the corrections go, so the published card is the one read again (`card.set_edit` with none kept).\n\nRoute: DELETE /api/recipes/cards/edit (toolset `recipes`; changes data, as the agent account when one exists).'
     return _rt.call("DELETE", "/api/recipes/cards/edit", params={"id": id})
 
 
@@ -6972,7 +6972,7 @@ def fichero_recipes_put_card_edit(
     fields: Annotated[dict[str, Any], Field(description='name (short_name), note, languages, scripts, handwriting_scripts, material, licence, cer_published, memory_gb; a list field set to null means any.')],
     id: Annotated[str, Field(description="the card's id.")],
 ) -> Any:
-    "Put Card Edit\n\nKeep the person's corrections to a card; the published card stays. 404 for a card Fichero does not ship, 422 in words\nfor a field that cannot be edited or a value of the wrong kind.\n\nRoute: PUT /api/recipes/cards/edit (toolset `recipes`; changes data, as the agent account when one exists)."
+    "Put Card Edit\n\nKeep the person's corrections to a card; the published card stays (`card.set_edit`, audited and undoable). 404 for a card\nFichero does not ship, 422 in words for a field that cannot be edited or a value of the wrong kind.\n\nRoute: PUT /api/recipes/cards/edit (toolset `recipes`; changes data, as the agent account when one exists)."
     return _rt.call("PUT", "/api/recipes/cards/edit", json=_rt.body({"fields": fields, "id": id}))
 
 

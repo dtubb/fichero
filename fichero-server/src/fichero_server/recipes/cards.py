@@ -144,9 +144,9 @@ def _check_size(name: str, value) -> None:
         raise ValueError(f"{name!r} is too long: at most {MAX_TEXT} characters, and {MAX_WORDS} words in a list")
 
 
-def set_card_edit(card_id: str, fields: dict) -> dict:
-    """Keep the person's corrections to a published card, beside it. KeyError for a card the seed does not hold,
-    ValueError (in words) for a field that is not editable or a value of the wrong kind."""
+def checked_edit(card_id: str, fields: dict) -> dict:
+    """The corrections `fields` as they are kept. KeyError for a card the seed does not hold, ValueError (in words) for a
+    field that is not editable or a value of the wrong kind."""
     if all(c.id != card_id for c in published_seed_cards()):
         raise KeyError(card_id)
     clean: dict = {}
@@ -163,10 +163,26 @@ def set_card_edit(card_id: str, fields: dict) -> dict:
             clean[name] = value
         else:
             raise ValueError(f"{name!r} takes {'a list of words' if kind == 'set' else 'a number' if kind == 'number' else 'text'}")
+    return clean
+
+
+def set_card_edit(card_id: str, fields: dict) -> dict:
+    """Keep the person's corrections to a published card, beside it, over the ones already kept."""
+    clean = checked_edit(card_id, fields)
     edits = card_edits()
     edits[card_id] = {**edits.get(card_id, {}), **clean}
     _write_edits(edits)
     return edits[card_id]
+
+
+def replace_card_edit(card_id: str, edit: dict) -> None:
+    """Keep exactly `edit` as the person's corrections to the card; an empty one lets them all go."""
+    if edit:
+        edits = card_edits()
+        edits[card_id] = checked_edit(card_id, edit)
+        _write_edits(edits)
+    else:
+        revert_card_edit(card_id)
 
 
 def revert_card_edit(card_id: str) -> None:
