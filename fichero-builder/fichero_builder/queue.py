@@ -1573,7 +1573,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s.pop("train_cleared", None)
             back = {"ok": False, "kind": "conflict", "why": f"cleared by {tid}, but it no longer merges onto the land branch", "findings": output.split(TRAIN_CONFLICT, 1)[-1]}
         elif rc:
-            s.pop("train_cleared", None)  # blocked, it no longer holds the train's later steps (train_waits)
+            s["was_cleared"] = s.pop("train_cleared", None)  # blocked, it no longer holds the train's later steps (train_waits); "already-landed" now means landed
             return block(s, f"cleared by {tid}; the landing refused: {output}")
         else:
             r = {"ok": True, "head": s["head"], "landed_by_train": tid, "review": s.get("review") or ""}
@@ -1651,9 +1651,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         s.pop("settling", None)
         store(lane, expect=(s["step"], h0))
         return True
-    # the ONE claim of the chain's outcome: a compare-and-set of (step, head) under the queue lock. Every write a chain makes to the step
-    # is `store(expect=...)` (the stage callbacks above, this claim); after it the step is `settling`, which `builder done` refuses, so no
-    # outcome below (landed, blocked, a fix brief) can overwrite a newer head, and no unlocked read decides anything (review -92/-94/-96).
+    if r.get("kind") == "already-landed" and s.get("was_cleared"):  # 12-18 15:55: a cleared step's landing errored (RPC failed), yet origin has every commit: it LANDED
+        r = {"ok": True, "head": s.get("head", ""), "landed_by_train": s.setdefault("train_cleared", s.pop("was_cleared")), "review": s.get("review") or ""}
+    # the ONE claim of the chain's outcome: a compare-and-set of (step, head) under the queue lock. Every write a chain makes to the step is `store(expect=...)`
+    # (the stage callbacks above, this claim); after it the step is `settling`, which `builder done` refuses, so no outcome below (landed, blocked, a fix brief) can overwrite a newer head, and no unlocked read decides anything (review -92/-94/-96).
     if not r["ok"] or not r.get("head"):
         s["settling"] = True
         if r.get("head"):
@@ -1744,8 +1745,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         burn_landed(procs, lane, s, r["head"], chains)
         issue_actions_landed(procs, lane, r["head"])
         return True
-    if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed): every commit is on origin already; the step IS landed
-        # a worker lane's step with no commits over origin is never landed (#6589 2026-11-20: catalogue-1): it falls to the block below
+    if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed); a worker lane's step with no commits over origin is never landed (#6589, catalogue-1): it falls to the block below
         close_alerts(lane["id"], s["step"], "already on origin")
         fresh_stop()
         lane["cursor"] += 1

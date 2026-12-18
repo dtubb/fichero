@@ -520,7 +520,12 @@ def main(a) -> int:
         nonlocal pushed
         if not a.push:
             return "not pushed (no --push)"
-        _ok(_git(repo, "push", "-q", "origin", f"{sha}:refs/heads/{branch}"), "push")
+        r = _git(repo, "push", "-q", "origin", f"{sha}:refs/heads/{branch}")
+        if r.returncode and _git(repo, "fetch", "-q", "origin").returncode == 0 and \
+                _git(repo, "merge-base", "--is-ancestor", sha, f"refs/remotes/origin/{branch}").returncode == 0:
+            pushed = True  # 12-18 15:55: "RPC failed; curl 16 ... HTTP2 framing", yet the push had gone through: origin has it, it landed
+            return f"pushed {sha[:9]} to origin/{branch} (the push errored, but origin has it: {(r.stderr or r.stdout).strip()[-120:]})"
+        _ok(r, "push")
         pushed = True
         return f"pushed {sha[:9]} to origin/{branch}"
 

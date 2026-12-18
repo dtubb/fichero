@@ -1956,3 +1956,25 @@ def test_a_step_that_turns_a_train_red_twice_on_the_same_check_is_parked_with_an
     assert len(alerts) == 1
     other = red("t3", "h3", "check_other_guard: a different red")
     assert other["state"] == "train", "a different failing check is not the same red"
+
+
+def test_a_cleared_step_whose_landing_errored_but_whose_commits_are_on_origin_lands_on_its_next_check(world):
+    """12-18 15:55: the landing push said "RPC failed; HTTP2 framing" yet went through; the step was blocked ("landing refused"), and
+    its retry's "no commits over origin/integration" blocked it again. A step a train cleared that has no commits over origin LANDED."""
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="done", head="h1", train_cleared="train-X")
+    queue.save(lanes)
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (1, "REFUSED (push): push: error: RPC failed; curl 16 Error in the HTTP2 framing layer")
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
+    s = {x["id"]: x for x in queue.load()}["l1"]["steps"][0]
+    assert s["state"] == "blocked" and s["was_cleared"] == "train-X" and "train_cleared" not in s
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "done"  # a retry: the check runs again and finds every commit on origin
+    queue.save(lanes)
+    t.fake.procs.chain = lambda lane, s, cb: {"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}
+    t.fake.procs.landed = lambda *a: pytest.fail("a landed step is never pushed again")
+    t.fake.procs.on_branch = lambda lane, head: False  # the lane's tree has not fetched yet: only the check's own fetch saw origin
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
+    lane = {x["id"]: x for x in queue.load()}["l1"]
+    assert lane["steps"][0]["state"] == "landed" and lane["cursor"] >= 1 and "was_cleared" not in lane["steps"][0]

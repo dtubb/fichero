@@ -815,3 +815,26 @@ def test_a_landing_does_not_close_the_issues_of_the_parts_the_worker_left_and_re
     assert landed.queue_view("L", "")[0] == {99}, "without a step key the cursor step is read"
     argv = queue.landed_argv(tmp_path, "L", "abc", False, "s1")
     assert argv[argv.index("--step") + 1] == "L/s1"
+
+
+def test_a_push_that_errors_but_went_through_is_landed_and_one_that_did_not_is_refused(world, monkeypatch, capsys):
+    """12-18 15:55: "RPC failed; curl 16 Error in the HTTP2 framing layer", yet origin had the sha: the landing refused a landed step."""
+    world.ready(), world.green()
+    real = landed._git
+
+    def flaky(repo, *a):
+        r = real(repo, *a)
+        return subprocess.CompletedProcess(r.args, 1, "", "error: RPC failed; curl 16 Error in the HTTP2 framing layer") if a[:1] == ("push",) else r
+    monkeypatch.setattr(landed, "_git", flaky)
+    assert world.go("--push") == 0
+    assert _g(world.origin, "rev-parse", "integration") == world.sha and rows()[-1]["pushed"] is True
+    assert "the push errored, but origin has it" in next(r["detail"] for r in rows() if r["step"] == "push")
+
+
+def test_a_push_that_errors_and_did_not_go_through_is_still_refused(world, monkeypatch, capsys):
+    world.ready(), world.green()
+    real = landed._git
+    monkeypatch.setattr(landed, "_git", lambda repo, *a: subprocess.CompletedProcess(a, 1, "", "error: RPC failed") if a[:1] == ("push",) else real(repo, *a))
+    assert world.go("--push") == 1
+    assert "RPC failed" in capsys.readouterr().err and rows()[-1]["step"] == "push" and rows()[-1]["ok"] is False
+    assert _g(world.origin, "rev-parse", "integration") != world.sha
