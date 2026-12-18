@@ -295,15 +295,17 @@ screen. This section restates none of them and says only where each lands here:
 | 3, the worst lines beside the truth | Show Errors | `training-window.stage.worst-first` |
 | 4, how many lines and whether that is enough | under every figure of the Teach tab and view, and in the end score's sentence | `training-window.stage.measure-fits-the-stage`, `training-window.recipe.end-score` |
 | 5, time and cost a unit | the table's speed and cost columns | `training-window.stage.teacher-and-students` |
-| 6, the one press that changes the step | Switch… on a candidate that passed | `training-window.switch.offered-within-the-margin` |
+| 6, the one press that changes the step | Use This on a candidate that passed the gate, with Undo (owner 2026-12-18; the line and the wireframe still say Switch… until the step that carries that ruling rewrites them) | `training-window.switch.offered-within-the-margin` |
 | 7, a wait says why | the Teach tab's state and a running step | `recipes-window.teach.tab`, `training-window.actions.runs-are-activitys` |
 | 8, no figure without truth | the Teach tab's measure and the Score cell | `recipes-window.teach.tab`, `training-window.recipe.pane` |
 
 Comparing a step's readers (Compare Readers… on the step) is that file's one flow and one table, opened from here;
 the Teach view's table is the same rows for the step's current model and its taught candidates, not a second
-design. One difference stands until the owner rules: the press that changes a step's model is Use This on a
-comparison's row and Switch… on a taught candidate (Recipes question 3). Both say what changed in the one line of
-rule 6, with Undo.
+design. Ruled by the owner, 2026-12-18 (paraphrased): Fine-tune… trains on the person's corrections; Distil… trains
+a small local student on a more powerful teacher's output, with the corrections as the held-out test; two buttons
+and two sources of data, and after them one score, one gate and one press, Use This, with Undo. So a taught
+candidate and a comparison's row are scored, shown and taken the same way. The lines below that still say Switch…
+and Switch Back are rewritten by the step that carries that ruling (Recipes questions 3 and 4), not here.
 
 **Where.** The step's Inspector, tab Teach, when the step is selected under This Project. Teaching uses a project's
 corrections, so a step under My Recipes, Built-in or Steps shows the one line given under "Empty" above.

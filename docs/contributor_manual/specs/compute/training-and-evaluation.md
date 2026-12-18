@@ -324,7 +324,9 @@ of it. The sentences are the engine's; a figure's words are made from the engine
    row reads In Use in place of the button; and the step shows the reader and why, in the words of rule 2 ("chosen
    in the comparison on your pages: about 4 wrong characters in 100, on 119 lines"; for a row with no figure,
    "chosen by you from the readings; not scored"). Where the engine refuses, the button is dimmed with the engine's
-   reason as its help. The words Use This mean this and nothing else: the button that takes one line's reading in a
+   reason as its help. A candidate taught by Fine-tune… or Distil… that passed the gate is taken by the same Use
+   This, with the same line and Undo (owner 2026-12-18: two buttons, two sources of data, one score, one gate, one
+   Use This and Undo). The words Use This mean this and nothing else: the button that takes one line's reading in a
    compare view is Use This Reading, and no view says Use This One.
 7. **Waiting always says why** (`training.ab.waiting-says-why`). No spinner or bar is drawn without a sentence
    naming what is waited for, and Stop or Cancel beside it: "Asking which readers can take part…", "Waiting behind 2
