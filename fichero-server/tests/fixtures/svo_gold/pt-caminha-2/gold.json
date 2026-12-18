@@ -1,0 +1,30 @@
+{
+ "language": "pt",
+ "source": {
+  "title": "Pero Vaz de Caminha, Carta a El Rei D. Manuel (1500), ortografia atualizada",
+  "url": "https://pt.wikisource.org/wiki/Carta_a_El_Rei_D._Manuel_(ortografia_atualizada)",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "Vasco de Ataíde",
+   "verb": "se perdeu",
+   "object": "",
+   "time": "Na noite seguinte à segunda-feira",
+   "place": "",
+   "qualifiers": {
+    "da": "frota"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "o capitão",
+   "verb": "Fez",
+   "object": "suas diligências",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  }
+ ]
+}

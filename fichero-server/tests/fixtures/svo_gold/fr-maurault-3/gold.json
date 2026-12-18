@@ -1,0 +1,51 @@
+{
+ "language": "fr",
+ "source": {
+  "title": "Joseph-Anselme Maurault, Histoire des Abénakis depuis 1605 jusqu'à nos jours (1866), ch. 10, narrating the Jesuit Relations",
+  "url": "https://fr.wikisource.org/wiki/Histoire_des_Abénakis/1/10",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "ils",
+   "verb": "revinrent",
+   "object": "",
+   "time": "",
+   "place": "Québec",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "chretiens"
+  },
+  {
+   "subject": "ils",
+   "verb": "arrivèrent",
+   "object": "",
+   "time": "le 14 Août de la même année",
+   "place": "Québec",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "chretiens"
+  },
+  {
+   "subject": "ils",
+   "verb": "se présentèrent",
+   "object": "",
+   "time": "Le lendemain",
+   "place": "",
+   "qualifiers": {
+    "chez": "les P. P. Jésuites"
+   },
+   "attributed_to": "",
+   "subject_entity": "chretiens"
+  },
+  {
+   "subject": "l’un d’eux",
+   "verb": "adressa",
+   "object": "la harangue suivante",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+{
+ "language": "es",
+ "source": {
+  "title": "Hernán Cortés, Carta primera (Veracruz, 1519), in Cartas del famoso conquistador Hernán Cortés",
+  "url": "https://es.wikisource.org/wiki/Cartas_del_famoso_conquistador_Hernán_Cortés/Carta_primera",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "los susodichos",
+   "verb": "enviaron",
+   "object": "dos navios y ua bergantín",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "el dicho Diego Velazquez",
+   "verb": "tenia",
+   "object": "la cuarta parte de la dicha armada",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "creemos",
+   "subject_entity": "velazquez"
+  }
+ ]
+}
