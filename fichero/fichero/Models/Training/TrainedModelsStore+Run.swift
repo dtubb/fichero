@@ -78,13 +78,15 @@ extension TrainedModelsStore {
                 trainingNotes[modelId] = nil
                 await refreshTraining(modelId)
             case .unprocessableContent(let error):
-                trainingNotes[modelId] = "Could not train: \((try? error.body.json)?.detail?.description ?? "the engine refused it")."
+                let why = (try? error.body.json)?.detail?.description ?? String(localized: "the engine refused it")
+                trainingNotes[modelId] = String(localized: "Could not train: \(why)")
             case .undocumented(let code, let payload):
-                trainingNotes[modelId] = "Could not train: " + (await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)")
+                let why = await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)"
+                trainingNotes[modelId] = String(localized: "Could not train: \(why)")
             }
         } catch {
             if error.isCancellationError { return }
-            trainingNotes[modelId] = "Could not train: \(error.localizedDescription)"
+            trainingNotes[modelId] = String(localized: "Could not train: \(error.localizedDescription)")
         }
     }
 
@@ -100,11 +102,11 @@ extension TrainedModelsStore {
                 trainingNotes[modelId] = "The engine did not accept this run's id."
             case .undocumented(let code, let payload):
                 trainingNotes[modelId] = await EngineErrorDetail.message(from: payload)
-                    ?? "Could not read this run (HTTP \(code))."
+                    ?? String(localized: "Could not read this run (HTTP \(code)).")
             }
         } catch {
             if error.isCancellationError { return }
-            trainingNotes[modelId] = "Could not read this run: \(error.localizedDescription)"
+            trainingNotes[modelId] = String(localized: "Could not read this run: \(error.localizedDescription)")
         }
     }
 
@@ -134,11 +136,12 @@ extension TrainedModelsStore {
             case .unprocessableContent:
                 trainingNotes[modelId] = "The engine did not accept this run's id."
             case .undocumented(let code, let payload):
-                trainingNotes[modelId] = await EngineErrorDetail.message(from: payload) ?? "Could not stop this run (HTTP \(code))."
+                trainingNotes[modelId] = await EngineErrorDetail.message(from: payload)
+                    ?? String(localized: "Could not stop this run (HTTP \(code)).")
             }
         } catch {
             if error.isCancellationError { return }
-            trainingNotes[modelId] = "Could not stop this run: \(error.localizedDescription)"
+            trainingNotes[modelId] = String(localized: "Could not stop this run: \(error.localizedDescription)")
         }
     }
 
