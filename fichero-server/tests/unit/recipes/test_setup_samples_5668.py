@@ -136,6 +136,7 @@ def test_names_is_tried_on_a_copy_of_the_samples_and_the_project_is_untouched(cl
         copy.save(KnowledgeEntity(canonical_name="Juan de la Cruz", entity_type="person"))
         return "thread-x", "done", None
 
+    monkeypatch.setattr(samples, "_await_downloads", lambda *a, **k: None)  # the workflow is faked: no spaCy model is needed
     monkeypatch.setattr(runner, "_run_workflow", fake_names_run)
     started = client.post("/api/recipes/stages/names/try", json={})
     assert started.status_code == 200, started.text
@@ -153,7 +154,7 @@ def test_names_is_tried_on_a_copy_of_the_samples_and_the_project_is_untouched(cl
     (where, documents, steps), = ran_in
     assert where.name == "names.fichero" and where.parent == library / "recipe" / "samples"
     assert set(documents).isdisjoint(p.id for p in pages)  # copies, never the project's pages
-    assert not where.exists()  # the scratch copy is removed; the result is kept
+    assert where.exists()  # a done try keeps its copy for Start to adopt from, until it expires (`wide.try.start-reuses-a-matching-try`)
     assert _counts(db) == before  # nothing written as the project's work
 
 
