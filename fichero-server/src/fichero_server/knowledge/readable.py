@@ -1419,6 +1419,8 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
             if entity and words is None and entity.canonical_name[:1].islower():
                 articles = (_TABLES.get(language or "") or {}).get("articles", {})
                 common = articles.get(gender) or articles.get("any") or ""
+                if entity.canonical_name.split()[0].lower() in {a.lower() for a in articles.values()}:
+                    common = ""  # the name already opens with its article
             text, clauses, segments = _trace_group_sentence(
                 group, group_claims, entity_id, entity_names, words, frame, entity.canonical_name if entity else "", common)
             after_page = bool(frame) or group_claims[0].subject_entity_id == entity_id
