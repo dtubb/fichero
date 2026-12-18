@@ -295,7 +295,8 @@ of it. The sentences are the engine's; a figure's words are made from the engine
    wrong characters in 100": the rate times 100, rounded to a whole number; "fewer than 1 wrong character in 100"
    below 1; "no wrong characters" when there is no edit. Its range follows in the same unit: "(between 3 and 6)". A
    column whose title names the measure ("Wrong characters in 100", "Wrong words in 100") holds "about 4 (3 to 6)";
-   a column of mixed measures (the Recipes window's Score) keeps the noun in the cell. The name CER or WER, the
+   a column of mixed measures (the Recipes window's Score) holds each measure's short form ("about 4 in 100",
+   "found 57 of 61") with the full words as the cell's help. The name CER or WER, the
    percentage, the policy, the lines, the pages and the date are the figure's detail (its help and the row's
    Inspector): "CER 4.2% (3.1 to 5.6), layout-insensitive, 119 lines on 4 pages, 12 December 2026". No percentage
    and no abbreviation stands in a cell, a sentence or a title. The other measures use the "Shown as" words of the
