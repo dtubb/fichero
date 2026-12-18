@@ -1,0 +1,30 @@
+{
+ "language": "fr",
+ "source": {
+  "title": "Joseph-Anselme Maurault, Histoire des Abénakis depuis 1605 jusqu'à nos jours (1866), ch. 10, narrating the Jesuit Relations",
+  "url": "https://fr.wikisource.org/wiki/Histoire_des_Abénakis/1/10",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "quelques uns des nouveaux chrétiens abénakis",
+   "verb": "résolurent",
+   "object": "de faire un voyage dans leur pays",
+   "time": "printemps de 1646",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "chretiens"
+  },
+  {
+   "subject": "Les P. P. Jésuites",
+   "verb": "encouragèrent",
+   "object": "les",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "object_entity": "chretiens"
+  }
+ ]
+}

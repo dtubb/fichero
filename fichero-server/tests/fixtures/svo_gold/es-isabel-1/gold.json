@@ -1,0 +1,21 @@
+{
+ "language": "es",
+ "source": {
+  "title": "Testamento de la Señora Reina Católica Doña Isabel, 1504",
+  "url": "https://es.wikisource.org/wiki/Testamento_de_Isabel_la_Católica",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "mi cuerpo",
+   "verb": "sea sepultado",
+   "object": "",
+   "time": "",
+   "place": "el Monasterio de San Francisco, que es en la Alhambra de la Cibdad de Granada",
+   "qualifiers": {
+    "en": "una sepultura baxa que no tenga bulto aguno"
+   },
+   "attributed_to": ""
+  }
+ ]
+}

@@ -1,0 +1,72 @@
+{
+ "language": "en",
+ "source": {
+  "title": "Fichero golden catalogue recording (synthetic, hand-written)",
+  "url": "fichero-server/tests/unit/llm/golden_catalogue/long-letterbook.txt",
+  "licence": "Fichero project, own work"
+ },
+ "statements": [
+  {
+   "subject": "The volume",
+   "verb": "contains",
+   "object": "the manager's letters",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "to": "wool suppliers in Bradford and Halifax"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "It",
+   "verb": "states",
+   "object": "the dye house closed from 9 to 23 July for repair of a boiler",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "the dye house",
+   "verb": "closed",
+   "object": "",
+   "time": "from 9 to 23 July",
+   "place": "",
+   "qualifiers": {
+    "for": "repair of a boiler"
+   },
+   "attributed_to": "Letter book of the Hartley Mill Company"
+  },
+  {
+   "subject": "Letters of 15 and 28 November",
+   "verb": "name",
+   "object": "22 workers",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "after": "a fire in the carding room"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "The last letter",
+   "verb": "thanks",
+   "object": "the Bradford Banking Company",
+   "time": "30 December 1874",
+   "place": "",
+   "qualifiers": {
+    "for": "an extension of credit of 1,200 pounds"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "A letter of 3 October 1874",
+   "verb": "describes",
+   "object": "a dispute with a neighbour, Samuel Ogden, over a drain",
+   "time": "3 October 1874",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  }
+ ]
+}

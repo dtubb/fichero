@@ -1,0 +1,50 @@
+{
+ "language": "en",
+ "source": {
+  "title": "The Diary of Samuel Pepys, 2 September 1666 (Project Gutenberg #4200)",
+  "url": "https://www.gutenberg.org/ebooks/4200",
+  "licence": "Public domain (Pepys d. 1703); line breaks joined"
+ },
+ "statements": [
+  {
+   "subject": "Jane",
+   "verb": "called",
+   "object": "us",
+   "time": "about three in the morning",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "jane"
+  },
+  {
+   "subject": "they",
+   "verb": "saw",
+   "object": "a great fire",
+   "time": "",
+   "place": "the City",
+   "qualifiers": {},
+   "attributed_to": "",
+   "object_entity": "fire"
+  },
+  {
+   "subject": "I",
+   "verb": "went",
+   "object": "",
+   "time": "",
+   "place": "her window",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "pepys"
+  },
+  {
+   "subject": "I",
+   "verb": "thought",
+   "object": "it to be on the backside of Marke-lane at the farthest",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "pepys"
+  }
+ ]
+}
