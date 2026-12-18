@@ -4,7 +4,7 @@ from datetime import datetime
 from fichero_server.core.timeutil import utc_now
 # anchors.py imports nothing from the project, so this cannot cycle.
 from fichero_server.models.anchors import SourceAnchor
-from fichero_server.models.statement_shape import SourceOffsets, StatementRevision, StatementShape  # noqa: F401
+from fichero_server.models.statement_shape import StatementRevision, StatementShape  # noqa: F401
 from enum import Enum
 from uuid import uuid4
 import re
@@ -647,7 +647,7 @@ class EvidentialPlace(BaseModel):
         return data
 
 
-class AttributionStep(SourceOffsets):
+class AttributionStep(BaseModel):
     """One actor in a claim attribution chain."""
 
     model_config = ConfigDict(from_attributes=True, extra="allow")
@@ -662,6 +662,8 @@ class AttributionStep(SourceOffsets):
     source_excerpt: str | None = None
     source_field: str | None = None
     order: int = 0
+    source_char_start: int | None = Field(default=None, ge=0)
+    source_char_end: int | None = Field(default=None, ge=0)
 
 
 class SourceSupport(BaseModel):
