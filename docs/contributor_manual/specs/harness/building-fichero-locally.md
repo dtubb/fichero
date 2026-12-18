@@ -829,7 +829,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
 - `local.check.stale-base-guards` [OK] (#6589) — when every red guard is a shrink-only allowlist's "no longer occurs" and the lane's
   base is older than the pinned copy's commit (integration now), the guards run again over head merged with that commit (a throwaway
   merge commit, never a branch); green there is green with the reason said and one `stale-base-guards` row. A lane already on the
-  tip, a conflict, or any other kind of red keeps its red. Tests: `fichero-builder/tests/test_stale_base_guards.py`.
+  tip, a conflict, or any other kind of red keeps its red. Tests: `fichero-builder/tests/test_stale_base_guards.py`. #8091: the guards also run on head merged with the current base when the first run is green, so a guard that passes on the lane's own base and fails on the train candidate is red at check (`guards_on_current_base`). Test `fichero-builder/tests/test_stale_base_guards.py::test_a_guard_green_on_the_lanes_own_base_but_red_on_head_merged_with_the_current_base_is_red_at_check`.
 - `local.pin.prune-keeps-live-pins` [OK] (#6589) — a landing's re-pin never removes a `pinned-<sha>` copy that a step not landed or
   parked names (the copy its session started from, recorded as the step's `pinned`, or its brief's `(base <sha>)`), nor the newest
   three by commit date. Tests: `fichero-builder/tests/test_landed_verb.py::test_a_pin_prune_keeps_the_newest_three_and_every_pin_a_live_or_queued_step_names`
@@ -888,7 +888,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   would approve the tool call. `idle-prompt`: a `sent` step whose pane shows an empty prompt, no spinner and no output change for
   10 minutes after the send is told again once (a `watchdog` row); still idle 10 minutes after that, one alert at once. The jail
   window nudge confirms delivery and presses Enter again, up to 3 times, while the paste is unsent. Tests:
-  `fichero-builder/tests/test_watchdog_panes.py`, `tests/test_tell.py`, `tests/test_loop_survives.py`.
+  `fichero-builder/tests/test_watchdog_panes.py`, `tests/test_tell.py`, `tests/test_loop_survives.py`. #8092: typed text left in the input line of an idle pane (no `esc to interrupt`, not a numbered menu) counts as an unsent draft too; one Enter is pressed after DRAFT_S, and a `sent` step still showing it after that Enter raises one alert carrying the pane text. Test `fichero-builder/tests/test_watchdog_panes.py::test_messages_typed_after_a_turn_ended_and_never_submitted_get_an_enter_then_an_alert_with_the_pane`.
 - `local.nightly.notarize-own-timeout` [OK] (#6589) — `[nightly].notarize_timeout_min` (default 90) is each notarization's own
   budget: `scripts/notarize.sh` submits and polls (never `--wait`) that many minutes, and the DMG part's timeout is the build's two
   hours plus two such budgets (the bundle inside, then the disk image). Tests: `fichero-builder/tests/test_nightly.py::test_notarization_has_its_own_budget_and_polls_never_waits`.
@@ -5621,7 +5621,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   red names it). (#6589, #7196) Built 2026-12-06 (#7272; worker journal: 193 guards-lock waits over 30 s this week, the
   longest 9,312 s): the prediction waits at most 120 s for any lock (the guards lock another lane holds), then writes a `lock`
   row `gave-up` naming the holder, and the ladder judges the step; the ladder's own waits are not limited. Test:
-  fichero-builder/tests/test_dry_run.py (test_the_prediction_gives_up_on_a_held_guards_lock_with_a_row_and_the_ladder_judges).
+  fichero-builder/tests/test_dry_run.py (test_the_prediction_gives_up_on_a_held_guards_lock_with_a_row_and_the_ladder_judges). #8091: the prediction also runs every guard and every test of each touched tests/unit directory on the head merged with the current base (`run._on_current_base`), and the red output goes back to the session. Test `fichero-builder/tests/test_done_gate.py::test_a_done_is_refused_while_a_touched_directory_test_or_a_guard_is_red_on_the_branch_merged_with_the_current_base`.
 - `local.speed.big-steps-are-split-before-they-are-sent` [OK] — a step whose milestone names more than five issues is
   queued as parts `<step>.p1`, `.p2`, ... of near-equal size in issue order; each part's brief carries only its issues and
   the spec map of the whole step, part k waits for part k-1, and a step that waited for the whole waits for the last part.
@@ -6030,7 +6030,8 @@ Running at once:
   names why the whole suite ran; a diff that reaches no test of the owed dirs is green with nothing run, and only the tip watch (when built) would catch a miss. Key off: whole dirs as before. Replay before the key goes on:
   `python -m fichero_builder.affected replay <rows.json> --repo <dir>` (rows `{step, parent, sha, red_alone}` of the last 100
   landed steps; exits 1 on a step whose selection lacks a test that was red on it alone; the replay itself is tested with
-  fixture rows, the CLI has not been run on real rows). Tests: `fichero-builder/tests/test_tests_by_reach.py`. Serves: fast.
+  fixture rows, the CLI has not been run on real rows). Tests: `fichero-builder/tests/test_tests_by_reach.py`. Serves: fast. #8091: the unit rung also runs every test file under the tests/unit directory named like each src directory the diff touches, reached by import or not (`affected.touched_dir_tests`). Test `fichero-builder/tests/test_speed_tests.py::test_every_test_of_a_touched_engine_directory_runs_though_it_imports_nothing_changed`.
+- `local.check.same-red-twice-parks` [OK] (#8091) — a step that turns two trains red on the same check or test is parked with an alert, not sent back into the next train (`ci.same_red_again`, applied in `queue.apply_train`). Test `fichero-builder/tests/test_train_queue.py::test_a_step_that_turns_a_train_red_twice_on_the_same_check_is_parked_with_an_alert`.
 - `local.check.tests-by-reach-step-proof` [GAP] (#6589) — the step proof (brief 4b) runs the same selection and its row names
   how many test files ran and were left out. Waits for the step proof runner of brief 4b, which is not built.
 - `local.check.tests-by-reach-escapes` [GAP] (#6589) — every test the tip watch finds red that the selection left out is
