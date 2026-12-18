@@ -152,7 +152,9 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   an event that names its rows. The last two, `ActionStore.apply` and `ResearchStore.apply`, splice, and the
   allowlist holds no `apply` entry. *Built:* research events splice by `row_kind` (project, plan, task, step, source,
   note, checklist); `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_real_allowlist_holds_no_apply_entry`
-  holds the allowlist. *Not built:* no Swift test covers the action or research splice.
+  holds the allowlist. *Tests:* `fichero/Tests/Unit/general/Models/ActionStoreSpliceTests.swift`,
+  `fichero/Tests/Unit/general/Models/ResearchStoreSpliceTests.swift` (written; the Swift tests were not built or
+  run).
 
 ### A mutator splices
 
