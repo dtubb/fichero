@@ -22,3 +22,6 @@ close #7506 duplicate #7543 : same step 6.3
 close #7515 done : check_swift_hostless_share and check_swift_layer_direction each have --self-test and a pytest
 close #7321 done : check_swift_hostless_share and check_swift_layer_direction each have --self-test and a pytest
 close #7320 duplicate #7514 : same step 0.3
+close #7531 done : check_duplicate_functions_ratchet and check_feature_flags_have_readers each have --self-test and a pytest
+close #7504 done : check_engine_package_layout and check_python_file_size_ratchet exist with self-tests and baselines
+close #7319 duplicate #7513 : same step 0.2
