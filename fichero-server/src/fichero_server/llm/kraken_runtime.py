@@ -2315,10 +2315,8 @@ class _NumpyWith2dCross:
 
 def _shim_cross_for_2d() -> None:
     """Install the 2-D cross product in kraken's segmentation module, once."""
-    import numpy
     from kraken.lib import segmentation
-
-    if segmentation.np is numpy:
+    if segmentation.np is sys.modules.get("numpy"):  # kraken's import loaded numpy
         segmentation.np = _NumpyWith2dCross()
 
 
