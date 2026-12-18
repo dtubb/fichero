@@ -28,7 +28,7 @@
 # fail-closed default (127.0.0.1) is unchanged — this image opts in explicitly,
 # exactly as bind_host.py requires.
 
-FROM python:3.12-slim AS base
+FROM python:3.15-slim AS base
 
 # libgl/glib: pillow + pypdfium2 rendering pull these at runtime on slim.
 RUN apt-get update \
