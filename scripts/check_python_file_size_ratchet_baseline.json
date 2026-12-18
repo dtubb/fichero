@@ -24,7 +24,7 @@
     "fichero-server/src/fichero_server/api/routes/search/core.py": 2877,
     "fichero-server/src/fichero_server/api/routes/system/activity.py": 2981,
     "fichero-server/src/fichero_server/api/routes/system/chat.py": 1923,
-    "fichero-server/src/fichero_server/api/routes/system/recipes.py": 3481,
+    "fichero-server/src/fichero_server/api/routes/system/recipes.py": 3473,
     "fichero-server/src/fichero_server/api/routes/workflow/workflows.py": 2144,
     "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py": 1590,
     "fichero-server/src/fichero_server/db/__init__.py": 9327,

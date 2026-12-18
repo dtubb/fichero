@@ -249,7 +249,7 @@ def test_the_spending_check_is_asked_again_inside_the_transaction(client, db, fo
 def test_two_callers_of_the_plan_share_one_plan(db, monkeypatch):
     import asyncio
 
-    from fichero_server.api.routes.system import recipes as routes
+    from fichero_server.api.routes.system import recipe_plan_flight as flight, recipes as routes
 
     built = []
 
@@ -263,7 +263,7 @@ def test_two_callers_of_the_plan_share_one_plan(db, monkeypatch):
     monkeypatch.setattr(routes, "_start_plan", plan)
 
     async def both():
-        return await asyncio.gather(*[routes._plan_once(db=db, folder_id=None, clusters=(), first_pages=None) for _ in range(2)])
+        return await asyncio.gather(*[flight.plan_once(start_plan=routes._start_plan, db=db, folder_id=None, clusters=(), first_pages=None) for _ in range(2)])
 
     asyncio.run(both())
     assert len(built) == 1
@@ -338,8 +338,11 @@ def test_a_reload_after_a_save_does_not_join_the_plan_from_before_it(db, tmp_pat
     monkeypatch.setattr(routes, "_start_plan", plan)
     monkeypatch.setattr(routes, "StartPlan", lambda **kw: kw)
 
-    def reload():
-        return routes.get_start_plan(http=SimpleNamespace(), folder_id=None, summary=False, first_pages=None, steps=None, db=db)
+    async def reload():
+        import json
+
+        answer = await routes.get_start_plan(http=SimpleNamespace(headers={}), folder_id=None, summary=False, first_pages=None, steps=None, db=db)
+        return json.loads(answer.body)
 
     async def in_flight_then_saved():
         first = asyncio.ensure_future(reload())

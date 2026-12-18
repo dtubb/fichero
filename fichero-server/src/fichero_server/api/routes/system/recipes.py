@@ -45,6 +45,7 @@ from fichero_server.recipes.cloud_cap import (
 )
 from fichero_server.recipes.assemble import PURPOSE_PARENT, PURPOSE_STEPS, PURPOSES, READING_JOBS, Answers, assemble
 from fichero_server.recipes.run_view import RecipeRunStep, RecipeRunSummary, SkippedStep
+from fichero_server.api.routes.system.recipe_plan_flight import plan_or_earlier
 from fichero_server.api.routes.system.recipe_start_models import (
     TryCost,
     PlaceOption,
@@ -2556,14 +2557,6 @@ def _compute_bakeoff_offer(db: Database, setup: dict, volume: int) -> dict | Non
             "ready": ready["ready"], "readiness_sentence": ready.get("sentence")}
 
 
-@single_flight
-async def _plan_once(*, db: Database, folder_id: Optional[str], clusters: tuple[str, ...], first_pages: Optional[int], setup_saved: Any = None,
-                     steps: tuple[str, ...] = ()) -> dict[str, Any]:
-    """`setup_saved` only keys the flight: a load after a save gets a plan of its own. A plan a caller is already waiting for is shared: past the app's deadline, asking again stacked plans, each from the start.
-    Off the loop: the plan reads every page's lines (variant A's price) and waits on the database's gate."""
-    return await asyncio.to_thread(lambda: _start_plan(db, folder_id, clusters=clusters, **only_if_set(first_pages=first_pages, steps=steps or None)))
-
-
 @router.get("/project/start", response_model=StartPlan,
             openapi_extra={"x-fichero-agent-defaults": {"summary": True}})
 async def get_start_plan(
@@ -2586,7 +2579,6 @@ async def get_start_plan(
     (`source.onboard.estimate-before-start`). 422 for a folder not in the project."""
     from fichero_server.recipes.project import setup_stamp
 
-    from fichero_server.api.change_stream import library_generation
     from fichero_server.core import change_cache
 
     library = str(db.path.parent)
@@ -2600,18 +2592,18 @@ async def get_start_plan(
         return Response(status_code=304, headers={"ETag": tag})  # type: ignore[return-value]
     plan = change_cache.get(library, key)
     if plan is None:
-        generation = library_generation(library)
         try:
-            plan = await _plan_once(db=db, folder_id=folder_id, clusters=key[2], first_pages=first_pages, setup_saved=key[4], steps=wanted)
+            plan, current = await plan_or_earlier(start_plan=_start_plan, library=library, db=db, folder_id=folder_id, clusters=key[2],
+                                                  first_pages=first_pages, setup_saved=key[4], steps=wanted, key=key)
+            tag = tag if current else ""  # an earlier plan is not current: the new one is on a later poll, the caller keeps no ETag for it
         except LookupError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        change_cache.put(library, key, generation, plan)
     if summary:
         plan = copy.deepcopy(plan)  # another caller may share this plan
         for step in plan.get("step_choices") or []:
             cands = step.get("candidates") or []
             step["candidates"] = [c for c in cands if c.get("picked") or c.get("recommended")] or cands[:1]
-    return JSONResponse(content=jsonable_encoder(StartPlan(**plan)), headers={"ETag": tag})  # type: ignore[return-value]
+    return JSONResponse(content=jsonable_encoder(StartPlan(**plan)), headers={"ETag": tag} if tag else {})  # type: ignore[return-value]
 
 
 class StartParams(BaseModel):
