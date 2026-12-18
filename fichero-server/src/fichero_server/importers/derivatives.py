@@ -219,8 +219,10 @@ def queue_embedding(
     *,
     library_path: str | Path,
     db: "Database | None" = None,
+    run_id: str | None = None,
 ) -> None:
-    """Embed ONE saved document as a job, queued with its save (#5264).
+    """Embed ONE saved document as a job, queued with its save (#5264); a save by a live run (`run_id`) is collected and
+    queued once, when the run settles (#8112).
 
     A workflow's save used to embed inline, in the thread that saves the page: ~45 ms of ONNX
     per page, serialized behind every other page's save (48 pages: 5.3 s of runner time with an
@@ -232,16 +234,51 @@ def queue_embedding(
     if not library:
         logger.warning("Not queueing an embedding for %s: no library path given", doc_id)
         return
-    from fichero_server.execution import jobs
-
-    register_job_kinds()
-    db = db if db is not None else _library_db(library)
     from fichero_server.recipes.runner import leave_embed_to_search
 
     if leave_embed_to_search(doc_id):  # the run's Search stage embeds this page once, from its text then (#6126)
         return
-    jobs.enqueue_many(db, EMBED_KIND, [doc_id], started_by="automatic")  # the top-level re-embed: nobody waits (#5819)
-    db.add_after_commit_hook(lambda: _progress_add(library, 1, db_path=str(db.path)))
+    db = db if db is not None else _library_db(library)
+    if run_id and _hold_for_run(run_id, doc_id, db, library):
+        return  # a live run is writing this page: its embed is queued once, when the run settles (#8112)
+    _enqueue_embeds(db, library, [doc_id])
+
+
+def _enqueue_embeds(db: "Database", library: str, doc_ids: list[str]) -> None:
+    from fichero_server.execution import jobs
+
+    register_job_kinds()
+    jobs.enqueue_many(db, EMBED_KIND, doc_ids, started_by="automatic")  # the top-level re-embed: nobody waits (#5819)
+    db.add_after_commit_hook(lambda: _progress_add(library, len(doc_ids), db_path=str(db.path)))
+
+
+#: Per live run: the pages it saved, whose embed waits for the run to settle (`runner.local.embed-once-the-run-settles`, #8112).
+#: In memory, like the run: `release_held_embeds` settles it however the run ends.
+_held_lock = threading.Lock()
+_held_embeds: dict[str, dict[str, Any]] = {}
+
+
+def _hold_for_run(run_id: str, doc_id: str, db: "Database", library: str) -> bool:
+    """True, and noted, when `run_id` is a live run: the page's embed is collected, once per page, not queued."""
+    from fichero_server.execution.runner import LIVE_RUN_STATUSES, _running_workflows
+
+    if (_running_workflows.get(run_id) or {}).get("status") not in LIVE_RUN_STATUSES:
+        return False
+    with _held_lock:
+        held = _held_embeds.setdefault(run_id, {"docs": {}, "db": db, "library": library})
+        held["docs"][doc_id] = None  # a dict keeps the order the pages were saved in
+    return True
+
+
+def release_held_embeds(run_id: str) -> int:
+    """The run stopped, however (completed, failed, cancelled, paused): queue one embed per page it saved, on the text
+    it left. Returns how many."""
+    with _held_lock:
+        held = _held_embeds.pop(run_id, None)
+    if not held or not held["docs"]:
+        return 0
+    _enqueue_embeds(held["db"], held["library"], list(held["docs"]))
+    return len(held["docs"])
 
 
 # ---------------------------------------------------------------------------

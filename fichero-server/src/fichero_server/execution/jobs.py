@@ -4697,6 +4697,8 @@ def waiting_reason(
             ):
                 return pages_at_cap_reason(len(running))
         return f"Waiting for {words}: {_holder_words(db, running[0])}"
+    if lane_name == "embed" and is_light(KINDS[kind].model if kind in KINDS else None) and _kraken_pages_in_flight():
+        return held_for_run_reason()  # `activity.lane.held-embed-says-why` (#8112)
     if lane_name in HEAVY_LANES:
         from fichero_server.execution.throttle import memory_is_busy
 
@@ -5071,6 +5073,22 @@ def _kraken_pages_in_flight() -> bool:
     return runner is not None and any(
         state.get("status") in ("accepted", "running") for state in list(runner._running_workflows.values())
     )
+
+
+def held_for_run_reason() -> str:
+    """Why a background embed waits while a run a person started reads with a heavy model: it names the run
+    (`activity.lane.held-embed-says-why`, #8112)."""
+    runner = sys.modules.get("fichero_server.execution.runner")
+    names = sorted(
+        {
+            s.get("workflow_name") or "the run"
+            for s in list(runner._running_workflows.values())
+            if s.get("status") in ("accepted", "running")
+        }
+        if runner is not None
+        else ()
+    )
+    return f"Waiting for {', '.join(names) if names else 'the Kraken run'} to finish"
 
 
 def _heavy_switch(loaded: str | None, model: str | None) -> bool:

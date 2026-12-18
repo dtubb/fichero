@@ -2840,6 +2840,13 @@ async def _run_workflow_body(
 
     finally:
         peak_memory.stop()
+        # The run stopped, however: the pages it saved are embedded once, on their final text (#8112).
+        try:
+            from fichero_server.importers.derivatives import release_held_embeds
+
+            release_held_embeds(thread_id)
+        except Exception:
+            logger.exception("Run %s: queueing its held embeds failed", thread_id)
         # Stop the usage collector with the run. Guarded because the collector
         # only exists once streaming has begun — an early failure reaches this
         # block without it, and accounting bookkeeping must never be the thing
