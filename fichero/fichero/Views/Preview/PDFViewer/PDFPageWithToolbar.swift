@@ -129,6 +129,8 @@ struct PDFPageWithToolbar: View {
     /// Show Regions and Show Lines, the image's same switches (`SegmentHierarchy.shows`).
     @PaneStorage("preview.regionsEnabled") var regionsEnabled = true
     @PaneStorage("preview.linesEnabled") var linesEnabled = true
+    /// "Show Bounding Box", the image's same switch (`DocumentOverlay.drawsRectangle`); on by default, per pane.
+    @PaneOnlyStorage("pdfPreview.showSegmentRectangles") var showBoundingBoxes = true
     /// Annotation overlays show/hide (what-to-show menu, 2026-08-30).
     @PaneStorage("preview.annotationsEnabled") var annotationsEnabled = true
     @State var ocrGeometry: OCRGeometry?
@@ -500,6 +502,7 @@ extension PDFPageWithToolbar {
                 onCursorMoved: { pos in loupePosition = pos },
                 regionMarks: annotationsEnabled ? pageRegionMarks : [],
                 ocrBoxes: drawableOCRBoxes,
+                showsBoundingBoxes: showBoundingBoxes,
                 isDrawingRegion: isDrawingRegion,
                 onCreateRegion: { box in persistRegion(box, tool: pendingTool) },
                 displayMode: pageLayout.pdfDisplayMode ?? .singlePage,
@@ -597,6 +600,7 @@ extension PDFPageWithToolbar {
             annotationsEnabled: $annotationsEnabled,
             regionsEnabled: $regionsEnabled,
             linesEnabled: $linesEnabled,
+            boundingBoxesEnabled: $showBoundingBoxes,
             isPinned: $isPinned,
             onTogglePin: togglePin
         )

@@ -89,6 +89,8 @@ struct PDFPageView: NSViewRepresentable {
     /// Recognised text regions for the current page (#4418). Rendered as
     /// outline annotations by `applyOCRBoxes`; empty means draw none.
     var ocrBoxes: [OCRGeometryBox] = []
+    /// "Show Bounding Box": off, a box with no shape of its own is not drawn (`Coordinator.draws`).
+    var showsBoundingBoxes = true
     /// When true, a drag draws a new region instead of turning the page.
     var isDrawingRegion = false
     /// Fires with a normalized `[x,y,w,h]` when a region drag completes.
@@ -272,6 +274,8 @@ struct PDFPageView: UIViewRepresentable {
     /// API parity for the shared call site (#4418); the iOS remote client does
     /// not render text-region annotations.
     var ocrBoxes: [OCRGeometryBox] = []
+    /// API parity for the shared call site: no boxes are drawn here.
+    var showsBoundingBoxes = true
     var isDrawingRegion = false
     var onCreateRegion: (([Double]) -> Void)?
     /// PDF page-arrangement mode (#2090). Default preserves the single-page

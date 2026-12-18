@@ -64,6 +64,8 @@ extension PDFPageView.Coordinator {
         // of true, sideways across the text it describes.
         let rotation = page.rotation
         for box in owner.ocrBoxes {
+            // A box without shapes IS its rectangle: Show Bounding Box off draws nothing for it, as on an image.
+            if !Self.draws(box, showsBoundingBoxes: owner.showsBoundingBoxes) { continue }
             // A segment with its own shapes is drawn AS them -- outline, baseline, points -- as on an image.
             let shown = box.segmentId.flatMap { emphasis[$0] } ?? .rest
             if let shaped = PDFShapeAnnotations.make(
@@ -126,6 +128,11 @@ extension PDFPageView.Coordinator {
     }
 
     static let ocrBoxAnnotationName = "fichero.ocr-box"
+
+    /// Whether a box is drawn on the page under Show Bounding Box (`DocumentOverlay.drawsRectangle`, the image's rule).
+    static func draws(_ box: OCRGeometryBox, showsBoundingBoxes: Bool) -> Bool {
+        DocumentOverlay.drawsRectangle(hasShapes: !box.shapes.isEmpty, showsBoundingBoxes: showsBoundingBoxes)
+    }
 
     /// The drawn boxes that come from segments, placed in page space by the squares' own rule
     /// (unrotated, flipped, offset by the crop), for the PDF view's accessibility elements (#5192).
