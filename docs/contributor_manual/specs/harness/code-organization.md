@@ -421,6 +421,7 @@ batch adds. Neither line's text or tag is changed here; the lines below carry wh
   378 lines; 11 of 12). The looser shape match (names blanked) is a report for the monthly review, never a gate: 8 of
   30 and 11 of 20 sampled were real. Not built (#7174; issue to file). Test (to write): guard
   `check_duplicate_functions_ratchet` with a `--self-test` planting two identical functions in two files.
+  Built: `check_duplicate_functions_ratchet` counts same-name copies of 8 or more lines per tree (20 in the engine, 36 in the app on 2026-12-18) with a `--self-test` and a pytest (#7531); the shape match and the name-blind report are not built.
 - `code-org.review.monthly-numbers` [GAP] — The duplicate and dead code review is rerun each month from one command
   that prints its numbers table (dead files, dead declarations, tests-only symbols, operations with no hand-written
   caller, duplicate clusters) for the commit it read, so one month is compared with the last. Today the scans were
