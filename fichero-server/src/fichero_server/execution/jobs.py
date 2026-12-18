@@ -1566,6 +1566,8 @@ def _ensure(db: "Database") -> None:
     if getattr(db, "_jobs_columns_on", None) is not db.conn:
         if apply_added_columns(db.execute, str(db.path)):
             db._jobs_columns_on = db.conn
+            # The ALTERs must not stay in the WAL: DuckDB cannot replay one on a non-constant default (#8041).
+            db._checkpoint_after_migrations()
 
 
 def _has_column(db: "Database", name: str) -> bool:
