@@ -205,6 +205,35 @@ def _is_non_retriable_provider_error(message: str) -> bool:
     )
 
 
+def _auth_failure_text(err: str) -> str | None:
+    """The key-named sentence when a provider error says the key was refused (401/403), else None."""
+    msg = (err or "").lower()
+    if any(t in msg for t in ("invalid api key", "unauthorized", "authentication", "401", "403")):
+        return describe_vision_failure(VISION_ERROR_KEY_REFUSED, detail=err)
+    return None
+
+
+def _refuse_empty_image(image_uri: str | None, config: Any, file_path: str) -> None:
+    """Log what one vision call sends (model, provider, key seen, image bytes) and refuse an empty image before calling.
+
+    An empty image on every page looks like "the model answered with nothing"; the cause is ours, so say it (#8113)."""
+    payload = (image_uri or "").partition(",")[2]
+    try:
+        size = len(base64.b64decode(payload, validate=False)) if payload else 0
+    except Exception:
+        size = 0
+    logger.info(
+        "Vision call for %s: model=%s provider=%s key_found=%s image_bytes=%d",
+        Path(file_path).name, getattr(config, "model", None), getattr(config, "provider", None),
+        bool(getattr(config, "api_key", None)), size,
+    )
+    if size == 0:
+        raise ValueError(
+            f"The image for {Path(file_path).name} is empty (0 bytes), so nothing was sent to the model "
+            f"(model {getattr(config, 'model', None)})"
+        )
+
+
 def _log_vision_warning(message: str, file_path: str = None):
     """Log vision processing warnings to the activity log."""
     scoped = _vision_activity_db_path.get()
@@ -5373,6 +5402,8 @@ async def process_vision(
                             max_dimension=max_image_dimension,
                         )
 
+                    _refuse_empty_image(image_uri, effective_config, file_path)
+
                     if is_thinking_model(effective_config.model):
                         # Use Inference API for thinking models
                         logger.info(
@@ -5635,7 +5666,9 @@ async def process_vision(
                 msg = (
                     f"Vision LLM returned no transcription for "
                     f"{Path(file_path).name} after retries [{error_kind}]: "
-                    f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}. "
+                    f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}"
+                    f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. "
+                    f"Model {getattr(effective_config, 'model', None)}, provider {getattr(effective_config, 'provider', None)}. "
                     f"No transcription artifact saved."
                 )
                 logger.warning(msg)
@@ -6183,7 +6216,7 @@ async def process_vision(
             # for the lane must end the run as cancelled or paused, not as this file's error.
             raise
         except Exception as e:
-            err = failure_text(e)
+            err = _auth_failure_text(failure_text(e)) or failure_text(e)
             if _is_non_retriable_provider_error(err):
                 msg = f"Vision processing failed for {Path(file_path).name} with non-retriable provider/auth/quota error: {err}"
                 logger.error(msg)

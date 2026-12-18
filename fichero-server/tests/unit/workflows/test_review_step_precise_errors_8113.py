@@ -1,0 +1,57 @@
+"""#8113: a review step's vision call gets a real answer or a precise error, never "the model answered with nothing"
+when the cause is ours (no key / empty image), and an empty answer carries the model's raw finish reason."""
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from fichero_server.llm import LLMConfig
+from fichero_server.llm.read_guard import ModelText
+from fichero_server.models import DocType, Document, FileType
+from fichero_server.workflows.tools.vision_base import VisionToolConfig, process_vision
+from tests.unit.workflows.test_parallel_fanout_no_semaphore_deadlock import _fresh_vision_semaphore  # noqa: F401 -- autouse
+
+MODULE = "fichero_server.workflows.tools.vision_base"
+
+
+async def _read(tmp_path, vision, test_package, db, image_uri="data:image/png;base64,AAAA"):
+    image = tmp_path / "page.png"
+    image.write_bytes(b"\x89PNG stub")
+    page = Document(name="page.png", doc_type=DocType.file, file_type=FileType.image, path=str(image))
+    db.save(page)
+    with (
+        patch(f"{MODULE}.file_to_data_uri", return_value=image_uri),
+        patch("fichero_server.llm.vision", new=vision),
+    ):
+        outcome = await process_vision(
+            files=[str(image)], documents=[page.model_dump(mode="json")], prompt="Review.",
+            llm_config=LLMConfig(provider="openrouter", model="vendor/model", api_key="k"), library_path=test_package,
+            task_id=None,
+            tool_config=VisionToolConfig(artifact_type="transcription", update_page_content=True,
+                                         trigger_embedding=False, supports_apple_vision=True),
+            vision_mode="llm")
+    return outcome["results"][0]
+
+
+@pytest.mark.asyncio
+async def test_an_auth_error_names_the_key(tmp_path, test_package, db):
+    vision = AsyncMock(side_effect=RuntimeError("401 Unauthorized"))
+    result = await _read(tmp_path, vision, test_package, db)
+    assert "API key" in result["error"] and "401" in result["error"], result["error"]
+
+
+@pytest.mark.asyncio
+async def test_an_empty_image_is_refused_before_any_call(tmp_path, test_package, db):
+    vision = AsyncMock(return_value="never")
+    result = await _read(tmp_path, vision, test_package, db, image_uri="data:image/jpeg;base64,")
+    assert vision.await_count == 0
+    assert "empty (0 bytes)" in result["error"], result["error"]
+
+
+@pytest.mark.asyncio
+async def test_an_empty_answer_carries_the_raw_finish_reason(tmp_path, test_package, db):
+    vision = AsyncMock(return_value=ModelText("", "content_filter"))
+    result = await _read(tmp_path, vision, test_package, db)
+    assert "finish reason: content_filter" in result["error"], result["error"]
+    assert "vendor/model" in result["error"] and "openrouter" in result["error"]
