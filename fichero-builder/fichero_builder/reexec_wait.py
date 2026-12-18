@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import time
 
+FIRST = [0.0]  # when this process first held a re-exec, for a drain whose own clock never started
 WAIT_S = 900.0  # the longest a follow's re-exec waits for checks past their guards; past it they are cut, as before
 
 
@@ -31,6 +32,8 @@ def past_guards(lanes) -> list[str]:
 def holds(chains, since: float, now: float | None = None) -> bool:
     """True while the re-exec should wait: a running chain's check is past its guards and the drain (`since`) is under WAIT_S old."""
     running = {k.split("#")[0] for k, f in (chains or {}).items() if k != "pool" and not f.done()}  # a stage chain is "<lane>#stage"
-    if not running or (since and (time.time() if now is None else now) - since >= WAIT_S):
+    now = time.time() if now is None else now
+    since = FIRST[0] = since or FIRST[0] or now  # no drain clock yet (no lane asked to start): the wait's own, never an endless hold
+    if not running or now - since >= WAIT_S:
         return False
     return bool(past_guards(running))

@@ -3,9 +3,16 @@ from __future__ import annotations
 
 import types
 
+import pytest
+
 from fichero_builder import journal, queue, reexec_wait
 
 RUNNING = types.SimpleNamespace(done=lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def fresh_wait(monkeypatch):
+    monkeypatch.setattr(reexec_wait, "FIRST", [0.0])
 
 
 def _check(lane, *states):
@@ -36,3 +43,13 @@ def test_a_stage_chain_counts_by_its_lane_and_a_finished_chain_holds_nothing(mon
     _check("s", "start", "guards")
     assert not queue.restart_due(("old",), "/r", {"pool": object(), "s#stage": RUNNING}, followed=True)
     assert queue.restart_due(("old",), "/r", {"pool": object(), "s#stage": types.SimpleNamespace(done=lambda: True)}, followed=True)
+
+
+def test_with_no_drain_clock_the_wait_keeps_its_own_and_still_ends(monkeypatch):
+    """No lane asked to start a chain, so DRAIN_SINCE stayed 0: the hold must still end WAIT_S after it began."""
+    monkeypatch.setattr(reexec_wait, "FIRST", [0.0])
+    _check("a", "start", "guards")
+    chains = {"pool": object(), "a": RUNNING}
+    assert reexec_wait.holds(chains, 0.0, now=5000.0)
+    assert reexec_wait.holds(chains, 0.0, now=5000.0 + reexec_wait.WAIT_S - 1)
+    assert not reexec_wait.holds(chains, 0.0, now=5000.0 + reexec_wait.WAIT_S)
