@@ -91,13 +91,6 @@ class Amount(BaseModel):
     total_smallest_unit: float | None = None
 
 
-class SourceOffsets(BaseModel):
-    """Where in its source a thing was read: the character offsets (an attribution step names its words this way)."""
-
-    source_char_start: int | None = Field(default=None, ge=0)
-    source_char_end: int | None = Field(default=None, ge=0)
-
-
 class StatementShape(BaseModel):
     """The fields a statement carries beside its triple."""
 
