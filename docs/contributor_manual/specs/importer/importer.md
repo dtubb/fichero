@@ -183,7 +183,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `test_no_engine_module_imports_pymupdf_and_the_lock_does_not_carry_it` in
   `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`;
   `test_a_real_pdf_split_without_kreuzberg_has_the_page_count_and_each_pages_own_text` and
-  `test_no_other_engine_module_imports_pymupdf` (its list of modules still on PyMuPDF is empty) in
+  `test_no_engine_module_imports_pymupdf` in
   `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`;
   `fichero-server/tests/unit/media/test_pdf_text.py` for the reader (`media/pdf_text.py`).
   *Built:* a PDF's info dictionary is read through pypdf (`PdfFile.metadata`;
