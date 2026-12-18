@@ -33,3 +33,16 @@ def test_a_missing_engine_is_refused():
         assert "no engine executable" in str(e)
     else:
         raise AssertionError("a missing engine must fail the gate")
+
+
+def test_a_packaged_engine_that_traps_in_the_sandbox_is_refused_with_a_clear_message(tmp_path):
+    binary = tmp_path / "Fichero Server.app" / "Contents" / "MacOS" / "Fichero Server"
+    binary.parent.mkdir(parents=True)
+    binary.write_text("#!/bin/bash\nexit 133\n")
+    binary.chmod(0o755)
+    try:
+        gate.launch_check(str(binary.parents[2]), "none", budget=30)
+    except SystemExit as e:
+        assert "exited 133" in str(e) and "app-sandbox" in str(e) and "staged engine" in str(e)
+    else:
+        raise AssertionError("an engine that exits 133 at once must be refused, not reported as a launch failure")
