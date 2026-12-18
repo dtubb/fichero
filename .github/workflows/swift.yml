@@ -1,0 +1,142 @@
+name: swift
+# Spec: docs/contributor_manual/specs/harness/github-ci.md (hosted.swift-on-integration, hosted.swift-try).
+# #8091 (manager 2026-12-18): free hosted Swift capacity beside the iMac and Pro gates, never instead of them. The repo is
+# public, so the standard `xcode-27` runner costs nothing (5 macOS jobs at once); the `-xlarge` runners cost money and are
+# never used. No secrets, no deploy: a worker's try may start it (fichero_builder/try_run.py ALLOWED).
+# - A push to integration builds and unit-tests the macOS app, report-only. One group per ref and never cancelled, so
+#   integration holds at most 1 running + 1 pending macOS job (the newest pending push replaces an older pending one),
+#   leaving 4 of the 5 for tries and trains.
+# - A dispatch (the builder: a worker's `builder try --compile` / `--swift-tests`, or the daily iOS Simulator build) runs one
+#   mode on the given head: compile (build-for-testing), tests (build-for-testing + test-without-building, all of
+#   FicheroTests or the given ids), ios-sim (a generic iOS Simulator build).
+# The steps are tests.yml's swift job's: Xcode 27 selected or NOT RUN, DerivedData + SourcePackages cached under a new key
+# on every run (the restore takes the newest), file mtimes restored so a warm build is incremental.
+run-name: ${{ inputs.key && format('swift {0}', inputs.key) || '' }}
+on:
+  push:
+    branches: ['integration']
+    paths: ['fichero/**', '.github/workflows/swift.yml']
+  workflow_dispatch:
+    inputs:
+      head:
+        description: 'The 40-hex sha to build; empty = the dispatched ref'
+        default: ''
+      key:
+        description: 'The builder key in the run name; empty = GitHub names the run'
+        default: ''
+      mode:
+        description: 'compile | tests | ios-sim'
+        type: choice
+        options: [compile, tests, ios-sim]
+        default: tests
+      only:
+        description: 'tests mode: space-separated test ids (FicheroTests/Suite[/test]); empty = all of FicheroTests'
+        default: ''
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('swift-sha-{0}-{1}', inputs.head || github.sha, inputs.mode) || format('swift-{0}', github.ref) }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  swift:
+    name: Swift (${{ inputs.mode || 'tests' }})
+    runs-on: xcode-27  # the standard image, free on a public repo; NEVER an -xlarge runner (billed)
+    timeout-minutes: 90
+    continue-on-error: true  # report-only until five green runs are read (hosted.swift-on-integration)
+    env:
+      XCODE_MAJOR: '27'
+      DERIVED: ${{ github.workspace }}/.ci/DerivedData
+      PACKAGES: ${{ github.workspace }}/.ci/SourcePackages
+      MODE: ${{ inputs.mode || 'tests' }}
+      ONLY: ${{ inputs.only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head || '' }}
+      - name: Start the clock
+        run: echo "SWIFT_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Select Xcode
+        id: xcode
+        run: |
+          app="$(ls -d /Applications/Xcode_${XCODE_MAJOR}*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$app" ]; then
+            have="$(ls -d /Applications/Xcode*.app 2>/dev/null | xargs -n1 basename | tr '\n' ' ')"
+            echo "::notice title=Swift NOT RUN::this hosted runner has no Xcode ${XCODE_MAJOR} (it has: ${have:-none}); nothing was built, which is not a green"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sudo xcode-select -s "$app/Contents/Developer"
+          xcodebuild -version
+          echo "available=true" >> "$GITHUB_OUTPUT"
+      - name: DerivedData and SwiftPM cache
+        if: steps.xcode.outputs.available == 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            .ci/DerivedData
+            .ci/SourcePackages
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          restore-keys: |
+            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-
+      - name: Restore source mtimes for unchanged files
+        if: steps.xcode.outputs.available == 'true'
+        run: |
+          if [ -d .ci/DerivedData/Build ]; then echo "WARM=restored (warm)" >> "$GITHUB_ENV"; else echo "WARM=none (cold)" >> "$GITHUB_ENV"; fi
+          python3 scripts/ci_mtimes.py restore .ci/DerivedData/mtimes.txt
+      - name: Write the mtime manifest
+        if: steps.xcode.outputs.available == 'true'
+        run: |
+          mkdir -p .ci/DerivedData
+          python3 scripts/ci_mtimes.py save .ci/DerivedData/mtimes.txt
+      - name: Build
+        if: steps.xcode.outputs.available == 'true'
+        run: |
+          set -o pipefail
+          echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+          if [ "$MODE" = "ios-sim" ]; then
+            xcodebuild build -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" -skipPackagePluginValidation -skipMacroValidation \
+              CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES | tail -n 200
+          else
+            xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
+              -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
+              -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
+              COMPILATION_CACHE_ENABLE_CACHING=YES | tail -n 200
+          fi
+          echo "BUILD_END=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Swift unit tests
+        if: steps.xcode.outputs.available == 'true' && env.MODE == 'tests'
+        run: |
+          set -o pipefail
+          args=()
+          for id in $ONLY; do
+            # a test id only: never an option or a shell word (the input is a worker's text)
+            [[ "$id" =~ ^FicheroTests(/[A-Za-z_][A-Za-z0-9_]*){0,2}(\(\))?$ ]] || { echo "::error::not a FicheroTests id: $id"; exit 2; }
+            args+=("-only-testing:$id")
+          done
+          [ ${#args[@]} -gt 0 ] || args=("-only-testing:FicheroTests")
+          xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
+            "${args[@]}" -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
+            -clonedSourcePackagesDirPath "$PACKAGES" CODE_SIGNING_ALLOWED=NO | tail -n 200
+      - name: Minutes
+        if: always()
+        run: |
+          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex"  # not worth caching
+          now=$(date +%s)
+          {
+            echo "### Swift ${MODE} on macOS $(sw_vers -productVersion)"
+            echo "- cache: ${WARM:-not reached}"
+            echo "- build minutes: $(( (${BUILD_END:-$now} - ${BUILD_START:-$now}) / 60 ))"
+            echo "- job minutes: $(( (now - ${SWIFT_JOB_START:-$now}) / 60 ))"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: always() && steps.xcode.outputs.available == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .ci/DerivedData
+            .ci/SourcePackages
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}

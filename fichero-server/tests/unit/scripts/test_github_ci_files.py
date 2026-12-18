@@ -411,3 +411,27 @@ def test_python_check_plans_with_its_own_script_and_runs_one_job_per_planned_leg
     assert "Check the inputs" in _steps(plan), "the inputs are checked before any path is listed"
     assert py["needs"] == "plan" and py["strategy"]["matrix"] == "${{ fromJSON(needs.plan.outputs.matrix) }}" and py["strategy"]["fail-fast"] is False
     assert py["env"]["LEG"] == "${{ matrix.files }}" and doc["permissions"] == {"contents": "read"}
+
+
+def test_swift_yml_runs_integration_pushes_report_only_on_free_xcode_27_one_group_never_cancelled_and_three_modes():
+    """hosted.swift-on-integration (#8091): free hosted Swift beside the Macs; at most 1 running + 1 pending job for integration."""
+    doc = _workflow("swift.yml")
+    text = (ROOT / ".github/workflows/swift.yml").read_text()
+    assert doc["on"]["push"] == {"branches": ["integration"], "paths": ["fichero/**", ".github/workflows/swift.yml"]}
+    inputs = doc["on"]["workflow_dispatch"]["inputs"]
+    assert inputs["mode"]["options"] == ["compile", "tests", "ios-sim"] and inputs["mode"]["type"] == "choice"
+    assert doc["concurrency"]["cancel-in-progress"] is False and "format('swift-{0}', github.ref)" in doc["concurrency"]["group"]
+    assert doc["permissions"] == {"contents": "read"}
+    job = doc["jobs"]["swift"]
+    assert job["runs-on"] == "xcode-27" and not re.search(r"runs-on:.*xlarge", text.replace("# the standard image, free on a public repo; NEVER an -xlarge runner (billed)", "")), "the free standard runner only"
+    assert job["continue-on-error"] is True, "report-only until five green runs are read"
+    assert "secrets." not in text and "deploy" not in " ".join(s.get("run", "") for s in job["steps"])
+    steps = _steps(job)
+    assert "Swift NOT RUN" in steps["Select Xcode"]["run"] and "exit 0" in steps["Select Xcode"]["run"]
+    assert steps["DerivedData and SwiftPM cache"]["with"]["path"].split() == [".ci/DerivedData", ".ci/SourcePackages"]
+    assert "env.MODE" in steps["DerivedData and SwiftPM cache"]["with"]["key"], "one cache per mode"
+    assert "generic/platform=iOS Simulator" in steps["Build"]["run"] and "build-for-testing" in steps["Build"]["run"]
+    tests = steps["Swift unit tests"]
+    assert tests["if"].endswith("env.MODE == 'tests'") and "^FicheroTests(/[A-Za-z_][A-Za-z0-9_]*){0,2}" in tests["run"], "a worker's ids are checked"
+    assert "${{ inputs.only }}" not in tests["run"], "the input reaches the shell through env only, never inlined"
+    assert any(s.get("uses", "").startswith("actions/cache/save") and s["if"].startswith("always()") for s in job["steps"])

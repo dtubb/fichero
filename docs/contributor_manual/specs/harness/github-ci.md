@@ -158,6 +158,19 @@ it. Spec-change: owner 2026-11-20.
   and runs the same test plan. Test: `test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`
   (the cache step keeps its name, its package key and both paths).
 
+- `hosted.swift-on-integration` [PARTIAL] (#8091, manager 2026-12-18; no run of it read yet) — `swift.yml` builds and unit-tests
+  the macOS app on every integration push that touches `fichero/`, report-only (`continue-on-error: true`) until five green runs
+  are read, beside the iMac and Pro gates, never instead of them. The repo is public, so the standard `xcode-27` runner is free
+  (5 macOS jobs at once); an `-xlarge` runner is billed and never used. Its pushes share one concurrency group that is never
+  cancelled, so integration holds at most 1 running + 1 pending macOS job (the newest pending push replaces an older pending
+  one), leaving 4 of the 5 for tries and trains. A dispatch runs one mode on a given head: `compile` (build-for-testing),
+  `tests` (build-for-testing, then all of `FicheroTests` or the given test ids, each checked against
+  `FicheroTests(/Name){0,2}` before it reaches xcodebuild) or `ios-sim` (a generic iOS Simulator build); each mode has its own
+  DerivedData cache (the steps and the warm-build manifest of `hosted.swift-job-builds-warm`). No secrets, no deploy, read-only
+  contents. The job summary names the cache state (cold or warm) and the build and job minutes.
+  Acceptance: the shape test. Test:
+  `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_swift_yml_runs_integration_pushes_report_only_on_free_xcode_27_one_group_never_cancelled_and_three_modes`.
+
 ## Xcode Cloud
 
 - `ci.xcode-cloud-swift-only` [PARTIAL] (#6600; the repository side is in the tree, the App Store Connect side is the owner's
