@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, journal, machines as machines_, push_gate, runner_prep, steps
+from fichero_builder import actions, budget, client, daily_lock, journal, machines as machines_, push_gate, runner_prep, steps
 
 
 @dataclass(frozen=True)
@@ -2593,19 +2593,19 @@ def worker_measure(root, cfg: Config, steps: list[str], pages: int = 30, wait_mi
 
 def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     """#6390 (owner 2026-11-07): what the build rung does not compile (the iOS Simulator app, the Swift test target; the device iOS app is `build_ios`, #7183), built once a day on
-    `[check].build_remote` from the stable tree at the loop's checkout, each with its own derived data there, under the same
-    locks; a green key is reused. None for a name = it could not run there (down, or a red that names no Swift source).
-    Never on this Mac (the owner's): no remote = nothing runs."""
+    `[check].build_remote` from the stable tree at the loop's checkout, each with its own derived data there, under the same locks (each build
+    takes the build lock anew, after any waiting train: #8091); a green key is reused. None for a name = it could not run there. Start/end rows."""
     if not cfg.build_remote:
         return []
-    out, was = [], _KEY[0]
+    out, was, t0, builds = [], _KEY[0], time.time(), {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}
     _KEY[0] = was or "daily-builds"  # #7816: the build lock file names its holder
+    journal.append("daily-builds", state="start", builds=list(builds), detail=f"the daily builds start: {', '.join(builds)}")
     try:
-        for name, argv in {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}.items():
-            r = _remote_build(root, cfg, tuple(argv), name)
-            out.append((name, r))  # an env red (could not run there) is kept, so the verb says why
+        for name, argv in builds.items():
+            out.append((name, _remote_build(root, cfg, tuple(argv), name)))  # an env red (could not run there) is kept, so the verb says why
     finally:
         _KEY[0] = was
+        journal.append("daily-builds", state="end", took_s=round(time.time() - t0), builds=[n for n, _ in out])
     return out
 
 BUILD_YIELD_S, TRAIN_LINGER_S = 2.0, 180.0  # a lane's build rung that took the build lock while a train waits (or ran a rung under it TRAIN_LINGER_S ago, #8107) lets go and tries again BUILD_YIELD_S later
@@ -2680,7 +2680,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
             while True:
                 try:
                     fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    if train or not _train_waiting(lp):  # #8107: a check's timed wait (its Swift tests) never jumps a waiting train either
+                    if train or not (_train_waiting(lp) or daily_lock.due(lp)):  # #8107/#8091: nor a train, nor daily builds waiting FIRST_S
                         break
                     fcntl.flock(f, fcntl.LOCK_UN)
                     raise BlockingIOError
@@ -2705,10 +2705,10 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                 want.unlink(missing_ok=True)
             journal.append("check", state="build-lock-got", rung=str(_KEY[0]), waited_s=round(time.time() - t0, 1), holder=lp.read_text().strip()[:80])
         else:
-            said = False
+            said, daily = False, str(_KEY[0]) == "daily-builds"
             while True:
-                fcntl.flock(f, fcntl.LOCK_EX)
-                if not _train_waiting(lp):
+                daily_lock.take(f, lp, _train_waiting) if daily else fcntl.flock(f, fcntl.LOCK_EX)  # #8091: the daily builds poll, in line
+                if not _train_waiting(lp) and (daily or not daily_lock.due(lp)):
                     break
                 fcntl.flock(f, fcntl.LOCK_UN)
                 if not said:

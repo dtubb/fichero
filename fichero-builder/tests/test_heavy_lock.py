@@ -229,6 +229,7 @@ def test_a_train_waiting_for_the_build_lock_builds_before_a_lane_that_waited_lon
     import threading
     import time
     monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.5)  # the train's linger (#8107) holds the next daily step a little longer
     monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.3)
     cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
     order = []
@@ -261,6 +262,7 @@ def test_after_a_trains_rung_its_next_swift_rung_goes_before_a_checks_build_for_
     import threading
     import time
     monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.5)  # the train's linger (#8107) holds the next daily step a little longer
     monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.6)
     cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
     with check_tool.build_lock(cfg, train=True):
@@ -551,3 +553,41 @@ def test_a_checks_timed_wait_never_jumps_a_waiting_train_and_the_train_says_how_
         pass
     got = [r for r in journal.read() if r.get("state") == "build-lock-got"]
     assert len(got) == 1 and got[0]["waited_s"] >= 0
+
+
+def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_builds_next_step(state, tmp_path, monkeypatch):
+    """#8091 (12-18 13:23-13:32: train 132251's build waited 535 s on daily-builds): each daily build takes the build lock anew and
+    yields to a waiting train, so the train builds between daily steps; the daily builds log a start and an end row."""
+    import threading
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"), build_remote="air:fg", daily_builds={"sim": ("x",), "tests": ("y",)})
+    order, first_in, let_first_go = [], threading.Event(), threading.Event()
+    monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.5)  # the train's linger (#8107) holds the next daily step a little longer
+
+    def remote(root, cfg_, cmd, name, *a, **k):
+        with check_tool.build_lock(cfg_, train=False):
+            order.append(f"daily {name}")
+            if name == "sim":
+                first_in.set()
+                let_first_go.wait(5)
+        return {"state": "green"}
+    monkeypatch.setattr(check_tool, "_remote_build", remote)
+    d = threading.Thread(target=check_tool.daily_builds, args=(str(tmp_path), cfg))
+    d.start()
+    assert first_in.wait(5)
+
+    def train():
+        with check_tool.build_lock(cfg, train=True):
+            order.append("train")
+            time.sleep(0.3)  # the daily builds' next step must not slip in while the train builds
+    tr = threading.Thread(target=train)
+    tr.start()
+    for _ in range(100):  # the train's want file is down before the first daily step lets go
+        if list(tmp_path.glob("build.lock.train-*")):
+            break
+        time.sleep(0.02)
+    let_first_go.set()
+    d.join(10), tr.join(10)
+    assert order == ["daily sim", "train", "daily tests"]
+    rows = [r for r in journal.read() if r.get("event") == "daily-builds"]
+    assert [r["state"] for r in rows] == ["start", "end"] and rows[0]["builds"] == ["sim", "tests"] and rows[1]["took_s"] >= 0
