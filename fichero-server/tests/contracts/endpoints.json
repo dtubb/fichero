@@ -3191,7 +3191,7 @@
           }
         ],
         "request_model": null,
-        "response_model": "KnowledgeClaim"
+        "response_model": "RevertedClaim"
       },
       {
         "method": "GET",
