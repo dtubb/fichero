@@ -930,10 +930,6 @@ def main(argv=None) -> int:
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
 
 
-if __name__ == "__main__":
-    sys.exit(main())
-
-
 def _try(a) -> int:
     """`builder try` (try_run.py): the worker's side. Prints the run's URL and verdict, or FELL BACK and the local run's."""
     import subprocess
@@ -961,3 +957,7 @@ def _try(a) -> int:
         return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1
     print(f"{res.get('state', '?').upper()}: {res.get('run_url') or ''} {res.get('why') or ''}".rstrip())
     return 0 if res.get("ok") is True else 1 if res.get("ok") is False else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

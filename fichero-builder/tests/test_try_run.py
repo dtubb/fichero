@@ -151,3 +151,11 @@ def test_no_workflow_runs_on_a_try_ref_and_the_allowed_ones_read_no_secret_and_d
         assert not re.search(r"secrets\.(?!GITHUB_TOKEN)", text), f"{name} reads a secret"
         assert not re.search(r"^\s+environment:", text, re.M), f"{name} uses a deployment environment"
         assert "contents: read" in text and not re.search(r"(contents|packages|deployments|id-token): write", text), f"{name} can write"
+
+
+def test_the_verb_runs_as_a_module(tmp_path):
+    """2026-12-18: `_try` stood after `if __name__ == "__main__"`, so `python -m fichero_builder try` died with a NameError."""
+    import sys
+    r = subprocess.run([sys.executable, "-m", "fichero_builder", "try", "--tests", "x", "--lane", "lane-x", "--root", str(tmp_path)],
+                       cwd=str(Path(__file__).resolve().parents[1]), capture_output=True, text=True)
+    assert r.returncode == 2 and "REFUSED: not a test path" in r.stdout, r.stderr[-500:]
