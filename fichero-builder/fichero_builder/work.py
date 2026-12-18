@@ -1114,7 +1114,9 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                 red = no("red", f"the check is red at {head[:9]} (failed: {', '.join([r.get('failed') or '?', *also])}); ladder in {ladder}{fix}",
                          f"failed rung{'s' if also else ''}: {', '.join([r.get('failed') or '?', *also])}\n{_tail(r)}{fix}", ladder)
                 return red_and_not_ready(red, *red_review) if red_review else red
-            if moved < MOVES and since_now and not stacked and _base_moved(a, branch, head):  # never review a range that cannot land
+            # never review a range that cannot land; with a train (local.train.no-rebase-before-review, 12-18: 10 of 11 passed checks were
+            # rebased and checked again before any review) the train merges the step onto the tip and judges the merge: it goes on as it is
+            if moved < MOVES and since_now and not stacked and not train_enabled(a.pinned) and _base_moved(a, branch, head):
                 moved += 1
                 if early.get("proc"):
                     early["proc"].kill()
@@ -1130,7 +1132,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
             stage("reviewing")
             if early.get("fut"):  # started beside the ladder: its result
                 ok, text = early["fut"].result()
-            elif land_tool.unreviewed(repo, branch, head, verdicts):
+            elif land_tool.unreviewed(repo, branch, head, verdicts, "", train_enabled(a.pinned)):
                 model = pick_reviewer(a, repo, branch, head, reviewer)
                 ok, text = do_review(a, repo, head, ladder, verdicts, model)
                 for wait in REVIEW_RETRY_WAITS_S:  # 2026-11-07: an SSL error after wake spent a batch's 3 send-backs on no review at all

@@ -3205,6 +3205,38 @@ def test_the_land_gate_reads_the_range_its_review_read_when_the_local_land_branc
     assert land_tool.unreviewed(r, "landbr", head, store) == []
 
 
+def test_with_a_train_a_head_the_tip_moved_past_is_reviewed_and_gated_from_its_merge_base_never_not_an_ancestor(tmp_path):
+    """local.train.no-rebase-before-review (12-18: research 3.1 and app-bugs were refused "integration is not an ancestor"): with
+    [train].enabled the review and the land gate read merge-base..head; with it off the refusal stays."""
+    import subprocess as sp
+    from fichero_builder import land_tool
+    r = tmp_path / "r"
+    r.mkdir()
+
+    def g(*a):
+        return sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    g("init", "-q", "-b", "landbr")
+    (r / "a").write_text("a\n"), g("add", "."), g("commit", "-q", "-m", "base")
+    fork = g("rev-parse", "HEAD")
+    g("checkout", "-q", "-b", "step")
+    (r / "c").write_text("c\n"), g("add", "."), g("commit", "-q", "-m", "own")
+    head = g("rev-parse", "HEAD")
+    g("checkout", "-q", "landbr")
+    (r / "b").write_text("b\n"), g("add", "."), g("commit", "-q", "-m", "landed after the step left")  # the tip moved past the step's base
+    store = tmp_path / "verdicts.json"
+    store.write_text("{}")
+    assert "is not an ancestor" in land_tool.unreviewed(r, "landbr", head, store)[0], "no train: the refusal stays"
+    assert land_tool.review_base(r, "landbr", head, trained=True) == fork
+    land_tool.write_verdict(store, r, land_tool.review_base(r, "landbr", head, trained=True), head)
+    assert land_tool.unreviewed(r, "landbr", head, store, "", True) == [], "the trained step's own range has its READY"
+    pin = tmp_path / "pin"
+    pin.mkdir()
+    (pin / "harness.toml").write_text('[land]\nbranch = "landbr"\n[train]\nenabled = true\n')
+    assert land_tool.train_on(pin) is True
+    (pin / "harness.toml").write_text('[land]\nbranch = "landbr"\n[train]\nenabled = false\n')
+    assert land_tool.train_on(pin) is False and land_tool.train_on(tmp_path / "none") is False
+
+
 def test_a_kill_run_leaves_no_window_of_the_lane_and_a_gone_session_is_reaped_before_its_restart(monkeypatch):
     """local.run.one-pane-per-lane: a restart leaves exactly one window for the lane (2026-12-09: 51 windows for ~14 lanes)."""
     class J:

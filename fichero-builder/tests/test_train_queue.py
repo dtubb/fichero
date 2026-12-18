@@ -121,6 +121,18 @@ def test_a_merge_conflict_drops_one_step_and_the_train_goes_on(world):
     assert "conflict in h2" in brief and "branch head is h2" in brief, "the lane got the conflict and the head"
 
 
+def test_a_step_reviewed_on_an_old_base_that_no_longer_merges_onto_the_tip_goes_back_to_rebase_as_a_conflict_not_a_red(world):
+    """local.train.no-rebase-before-review: a passed check goes to review and the train at its own head; one the tip moved past and
+    that no longer merges is sent back to rebase (a conflict round), never counted as a red round, and the rest of the train lands."""
+    t = Trained(*world, ["1", "2"], conflict={"h2"})
+    t.go(2)
+    first = [r for r in journal.read() if r["event"] == "train"][0]
+    assert first["back"]["l2/2"]["kind"] == "conflict" and first["landed"] == ["l1/1"]
+    st = queue.load()[1]["steps"][0]
+    assert st.get("conflict_rounds") == 1 and not st.get("rounds"), "a conflict round, not a red round"
+    assert any(r.get("rule") == "rebase-conflict-to-worker" and r.get("lane") == "l2" for r in journal.read() if r["event"] == "auto")
+
+
 def test_max_wait_triggers_a_train_of_two(world):
     t = Trained(*world, ["1", "2"])
     t.go(2)
