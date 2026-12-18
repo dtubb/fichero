@@ -100,16 +100,8 @@ def test_partial_fitz_recovery_is_reported_with_real_counts():
     assert "1/5" in reason, f"expected honest counts in: {reason!r}"
 
 
-#: The engine modules that still read a PDF through PyMuPDF (#4609). The list only shrinks: a module moved to
-#: pypdfium2 is taken off it, and no module is added.
-STILL_ON_PYMUPDF = {
-    "importers/pdf_annotations.py",
-}
-
-
-def test_no_other_engine_module_imports_pymupdf():
-    """A module that imports `fitz` or `pymupdf` and is not on the list fails here, and so does a listed
-    module that no longer does (take it off the list)."""
+def test_no_engine_module_imports_pymupdf():
+    """#4609: no module of the engine imports `fitz` or `pymupdf`."""
     import ast
     from pathlib import Path
 
@@ -123,7 +115,7 @@ def test_no_other_engine_module_imports_pymupdf():
                 [node.module or ""] if isinstance(node, ast.ImportFrom) else []
             if any(name.split(".")[0] in ("fitz", "pymupdf") for name in names):
                 found.add(source.relative_to(root).as_posix())
-    assert found == STILL_ON_PYMUPDF
+    assert found == set()
 
 
 def test_a_pdf_imports_its_pages_text_labels_and_word_boxes_without_pymupdf(tmp_path, monkeypatch):

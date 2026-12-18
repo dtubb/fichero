@@ -39,6 +39,8 @@ from collections.abc import Iterator
 
 import httpx
 
+from fichero_cli.upload_part import OpenedWhileRead
+
 if TYPE_CHECKING:
     from fichero_server.api.routes.document.segments import (
         SegmentDetailResponse,
@@ -1176,15 +1178,13 @@ class FicheroClient:
         """Upload the files of one folder in one request (#4579): `POST /api/documents/import-batch`, each
         `files` part named by its path inside the folder (`Letters/sub/a.jpg`), so the engine rebuilds the
         folder and imports it as a local folder drop. Returns the engine's answer (`documents`, `folder_id`)."""
-        from contextlib import ExitStack
-
         top = Path(folder).expanduser()
         # The folder's own name, also when it was given as `.` or ends in `..`.
         top_name = top.resolve().name
         parts = []
-        # ponytail: every file is open for the one request, so a folder is bounded by the open-file limit and the
-        # engine's upload limit; a larger folder needs an upload session the engine does not have yet.
-        with ExitStack() as opened:
+        # ponytail: one request carries the whole folder, so it is bounded by the engine's upload limit; a larger
+        # folder needs an upload session the engine does not have yet.
+        try:
             for file_path in files:
                 try:
                     # As listed, symlinks not followed: a link in the folder to a file elsewhere is uploaded
@@ -1192,15 +1192,14 @@ class FicheroClient:
                     inside = Path(file_path).expanduser().relative_to(top)
                 except ValueError as exc:
                     raise FicheroError(f"{file_path} is not inside {top}") from exc
-                try:
-                    handle = opened.enter_context(Path(file_path).open("rb"))
-                except OSError as exc:
-                    raise FicheroError(f"cannot open {file_path} for upload: {exc}") from exc
                 name = "/".join((top_name, *inside.parts))
-                parts.append(("files", (name, handle, "application/octet-stream")))
-            return self.request(
-                "POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=parts
-            )
+                parts.append(("files", (name, OpenedWhileRead(Path(file_path)), "application/octet-stream")))
+            return self.request("POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=parts)
+        except OSError as exc:
+            raise FicheroError(f"cannot read a file of {top} for upload: {exc}") from exc
+        finally:
+            for _field, (_name, part, _type) in parts:
+                part.close()
 
     # -- workflows ---------------------------------------------------------
     def list_workflows(self) -> list[WorkflowResponse]:

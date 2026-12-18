@@ -102,3 +102,43 @@ def test_an_underline_and_a_strike_keep_their_own_kinds(tmp_path):
     db.save.side_effect = saved.append
     import_pdf_annotations(db, MagicMock(id="parent-1"), str(path))
     assert sorted(a.kind.value for a in saved) == ["strikethrough", "underline", "underline"]
+
+
+def test_the_annotation_layer_is_read_without_pymupdf(tmp_path, monkeypatch):
+    """#4609: kind, rectangle, quads, text, author and colour come through pypdfium2, on an upright page and on
+    one turned a quarter; the colour is the annotation's own /C although it has an appearance stream."""
+    import sys
+
+    path = tmp_path / "coloured.pdf"
+    pdf = fitz.open()
+    for turn in (0, 90):
+        page = pdf.new_page(width=500, height=1000)
+        page.insert_text((50, 100), "una linea de texto para resaltar")
+        highlight = page.add_highlight_annot(fitz.Rect(50, 90, 250, 110))
+        highlight.set_info(content="key passage", title="Daniel")
+        highlight.set_colors(stroke=(0, 1, 0))
+        highlight.update()
+        page.add_text_annot(fitz.Point(400, 500), "check this date").update()
+        page.add_freetext_annot(fitz.Rect(100, 600, 300, 650), "typed on the page").update()
+        page.set_rotation(turn)
+    pdf.save(path)
+    pdf.close()
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+    annots = extract_pdf_annotations(str(path))
+
+    assert [(a["page_index"], a["subtype"], a["kind"]) for a in annots] == [
+        (0, "Highlight", "highlight"), (0, "Text", "note"), (0, "FreeText", "note"),
+        (1, "Highlight", "highlight"), (1, "Text", "note"), (1, "FreeText", "note"),
+    ]
+    upright, turned = annots[0], annots[3]
+    assert (upright["text"], upright["author"], upright["color"]) == ("key passage", "Daniel", "#00ff00")
+    assert annots[1]["text"] == "check this date" and annots[1]["author"] is None
+    assert annots[2]["color"] is None, "a free text without /C has no colour, not pdfium's default black"
+    # 500x1000 page, marked (50,90)-(250,110) from the top-left; PyMuPDF pads the rectangle by up to five points a side.
+    assert upright["rect"] == pytest.approx([0.1, 0.09, 0.4, 0.02], abs=0.02)
+    assert upright["quads"] == [pytest.approx([0.1, 0.09, 0.4, 0.02], abs=1e-6)]
+    # Turned a quarter the page shows 1000x500, and the mark runs down its right-hand side.
+    assert turned["rect"] == pytest.approx([0.89, 0.1, 0.02, 0.4], abs=0.02)
+    assert turned["quads"] == [pytest.approx([0.89, 0.1, 0.02, 0.4], abs=1e-6)]
