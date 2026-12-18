@@ -175,16 +175,19 @@ it. Spec-change: owner 2026-11-20.
 - `hosted.swift-try` [PARTIAL] (#8091, owner design 2026-12-18; routes (a) and (b) built, (c) off at 0 hours) — a worker proves a
   Swift change with `builder try --compile` (build-for-testing) or `--swift-tests [FicheroTests/Suite[/test] ...]`; it never runs
   Xcode's tools itself. The loop takes the request as it takes every try (bundle, the public-boundary check and gitleaks, fail
-  closed) and routes it: (a) the first gate (`[check].worker_test_remote`, then `build_remotes`) whose locks come free within 10 s
-  builds the head in its own `worker-tree` and `derived-worker-test`, never a train's tree (an offline or busy Mac is not free);
-  (b) else `swift.yml` on GitHub's free `xcode-27` runner, dispatched from the land branch so integration's warm DerivedData cache is
-  read; (c) Xcode Cloud only when `[ci].xcode_cloud_hours_month` > 0 (0 today). Swift tries hold at most 2 of GitHub's 5 macOS
+  closed) and routes it: (b) first, `swift.yml` on GitHub's free `xcode-27` runner, dispatched from the land branch so
+  integration's warm DerivedData cache is read; (a) only while GitHub's Swift share is full or GitHub cannot run it, the first gate
+  (`[check].worker_test_remote`, then `build_remotes`) whose locks come free within 10 s builds the head in its own `worker-tree`
+  and `derived-worker-test`, never a train's tree (an offline or busy Mac is not free); (c) Xcode Cloud only when
+  `[ci].xcode_cloud_hours_month` > 0 (0 today). The order is a manager ruling on velocity (2026-12-18, replacing the owner's
+  a-before-b): the iMac's check slots are the bottleneck, so a try never takes one while a free GitHub Mac exists. Swift tries hold at most 2 of GitHub's 5 macOS
   jobs, inside `[ci].try_share`. The result file gains `where` (imac | pro | github | xcode-cloud) and keeps the head sha; a red
   lists the compiler errors and failed test cases. A Swift try that cannot start says NOT RUN, never a local fallback. A try is
   advice, never a landing pass: the review and the train still run the real Swift rung, and when that rung is red on the sha of a
   green Swift try, the loop raises one `try-lies` alert naming the try's route. Tests:
   `fichero-builder/tests/test_try_run.py::test_a_swift_try_dispatches_swift_yml_from_the_land_branch_says_where_and_never_falls_back_to_the_workers_tree`,
-  `::test_a_swift_try_takes_a_free_gate_slot_first_skips_a_busy_or_offline_one_and_never_dispatches_then`,
+  `::test_a_gate_try_takes_the_first_free_gate_and_skips_a_busy_or_offline_one`,
+  `::test_a_swift_try_goes_to_github_first_and_takes_a_gate_only_while_githubs_share_is_full_or_github_cannot_run_it`,
   `::test_a_green_swift_try_the_ladder_fails_on_a_swift_rung_for_the_same_sha_is_one_alert`.
 - `hosted.daily-on-github` [PARTIAL] (#8091, manager 2026-12-18; built, off until `[ci].daily_hosted` is set) — a daily build named in `[ci].daily_hosted` (`ios-sim`, `tests`)
   runs as `swift.yml` (mode `ios-sim`, or `compile` for `tests`) on `xcode-27` at the land branch's tip instead of on the iMac; when

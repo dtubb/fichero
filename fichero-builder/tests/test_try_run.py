@@ -253,8 +253,8 @@ def test_a_red_swift_try_lists_the_compiler_errors_and_failed_cases():
     assert [f["test"] for f in got] == ["/w/fichero/A.swift:3:1: error: cannot find 'x' in scope", "** BUILD FAILED **"]
 
 
-def test_a_swift_try_takes_a_free_gate_slot_first_skips_a_busy_or_offline_one_and_never_dispatches_then(world, monkeypatch):
-    """The owner's order: (a) a free iMac/Pro gate slot, (b) GitHub. The Pro offline (ssh fails: None) is not free; a held lock is not."""
+def test_a_gate_try_takes_the_first_free_gate_and_skips_a_busy_or_offline_one(world, monkeypatch):
+    """Route (a): the gates in order; the Pro offline (ssh fails: None) is not free; a held lock is not."""
     cfg = check_tool.Config(worker_test_remote="pro-tester:~/g", build_remotes=("imac:~/fichero-gate", "m4:~/g"), swift_tests=("xcodebuild", "-scheme", "S"))
     seen = []
 
@@ -270,10 +270,28 @@ def test_a_swift_try_takes_a_free_gate_slot_first_skips_a_busy_or_offline_one_an
     assert [s[0] for s in seen] == ["pro-tester:~/g", "imac:~/fichero-gate", "m4:~/g"] and seen[0][1] == "build-for-testing"
     assert seen[0][2] == check_tool.WORKER_TEST and seen[0][3] == try_run.GATE_WAIT_S, "the worker's own tree and derived dir, never a train's"
     assert where == "m4" and got["state"] == "red" and "/w/A.swift:1:1: error: nope" in [f["test"] for f in got["failed"]]
-    monkeypatch.setattr(try_run, "gate_route", lambda *a: ({"state": "green"}, "imac"))
-    h = Hosted()
-    out = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "compile", ()), h=h, scan=_clean)
-    assert out["state"] == "green" and out["where"] == "imac" and not [c for c in h.calls if c[0] == "dispatch"], "a gate built it: no GitHub run"
+
+
+def test_a_swift_try_goes_to_github_first_and_takes_a_gate_only_while_githubs_share_is_full_or_github_cannot_run_it(world, monkeypatch):
+    """Manager ruling 2026-12-18 on velocity: the iMac's slots are the bottleneck, so a try never takes one while a free GitHub Mac exists."""
+    from fichero_builder import actions
+    gated, sent = [], []
+    monkeypatch.setattr(try_run, "gate_route", lambda *a: gated.append(1) or ({"state": "green"}, "imac"))
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: sent.append(1) or {"state": "green", "run": 7})
+
+    def run():
+        return try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "compile", ()), h=Hosted(),
+                               scan=_clean, sleep=lambda s: None)
+    out = run()
+    assert out["where"] == "github" and sent and not gated, "GitHub free: no gate slot taken"
+    gated.clear(), sent.clear()
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: sent.append(1) or {"state": "none", "why": "Actions not usable"})
+    out = run()
+    assert out["where"] == "imac" and out["state"] == "green" and sent and gated, "GitHub could not run it: a gate"
+    gated.clear(), sent.clear()
+    monkeypatch.setattr(try_run, "share_free", lambda *a: "the Swift share (2) is full")
+    out = run()
+    assert out["where"] == "imac" and gated and not sent, "the share is full: a gate builds it, no GitHub run"
 
 
 def test_a_green_swift_try_the_ladder_fails_on_a_swift_rung_for_the_same_sha_is_one_alert(world):

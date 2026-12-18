@@ -165,10 +165,15 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             LEGS[lane] = legs(kind, args)
             if kind in SWIFT:
                 SWIFT_LANES.add(lane)
-        got = None  # the owner's order for a Swift try (hosted.swift-try): (a) a free iMac/Pro gate slot, (b) GitHub's xcode-27, (c) Xcode Cloud (0 h: off)
-        if kind in SWIFT and gate:
-            got, out["where"] = gate_route(repo, head, pinned, kind, args, cfg)
-        while got is None and (why := share_free(h, ccfg, lane)):
+        # hosted.swift-try's order, manager ruling 2026-12-18 on velocity: (b) GitHub's xcode-27 first; (a) a free iMac/Pro gate only while
+        # the GitHub share is full or GitHub cannot run it (the iMac's slots are the bottleneck); (c) Xcode Cloud off at 0 hours
+        got, gated = None, not (kind in SWIFT and gate)
+        while why := share_free(h, ccfg, lane):
+            if not gated:
+                gated = True
+                got, out["where"] = gate_route(repo, head, pinned, kind, args, cfg)
+                if got is not None:
+                    break
             if clock() - t0 >= ccfg.try_wait_s:
                 out.update(**(dict(state="none", why=f"not run: {why} for {ccfg.try_wait_s:g} s (a worker never runs xcodebuild itself)") if kind in SWIFT
                               else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why} for {ccfg.try_wait_s:g} s")))
@@ -176,9 +181,11 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             sleep(POLL_S)
         pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
         if got is not None:
-            pass  # a gate built it
+            pass  # a gate built it while GitHub's share was full
         elif kind in SWIFT:
             got, out["where"] = actions.fetch_swift(repo, head, f"try-{lane}", land, SWIFT[kind], args, max(ccfg.wait_min, 90) * 60, h=h), "github"
+            if got["state"] not in ("green", "red") and not gated and (g := gate_route(repo, head, pinned, kind, args, cfg))[0] is not None:
+                got, out["where"] = g  # GitHub could not run it
         elif kind == "tests":
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
@@ -214,7 +221,7 @@ GATE_WAIT_S = 10.0  # a gate slot is free when its locks come within this; else 
 
 
 def gate_route(repo: str, head: str, pinned: str, kind: str, ids: list[str], cfg) -> tuple[dict | None, str]:
-    """Route (a) of a Swift try: the first gate (`[check].worker_test_remote`, then each of `build_remotes`) whose locks are free within
+    """Route (a) of a Swift try, taken only while GitHub's share is full or GitHub cannot run it: the first gate (`[check].worker_test_remote`, then each of `build_remotes`) whose locks are free within
     GATE_WAIT_S builds the head's tree in its own `worker-tree` / `derived-worker-test` (as `builder worker-swift-test` does), never a
     train's tree. (result as fetch_swift gives it, where) or (None, "") when no gate is free or reachable (an offline Pro is not free)."""
     from dataclasses import replace
