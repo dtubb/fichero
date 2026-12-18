@@ -136,12 +136,14 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   (`core/duckdb_session.py:540`), measured. Guard: the same test with a unique index, an update and a delete.
   Step 1.4, #8046.
 - `data.durability.every-schema-change-replays` [GAP] — no statement Fichero issues can leave a WAL that the
-  bundled DuckDB cannot replay. Measured on DuckDB 1.5.6: any `ALTER` on a table that has a column with a
-  non-constant default fails to replay. The condition is the table's defaults, not the new column's. The
-  `clients` ALTER in `db/app.py` now checkpoints right after it (#8049); the other app-db ALTERs already did.
-  Held for `clients` by `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8049.py`, which kills the
-  engine at three points of the migration and reopens. Still open: a test over every ALTER in the code, not
-  only that one. Guard: the kill matrix below. Step 1.5, #8048.
+  bundled DuckDB cannot replay. Today `db/app.py:448` can (an ALTER on a table with `DEFAULT CURRENT_TIMESTAMP`,
+  no checkpoint). Measured on DuckDB 1.5.6: any `ALTER` on a table that has a column with a non-constant default
+  fails to replay. The condition is the table's defaults, not the new column's. The test's fixture is the real
+  `clients` table without `key_algorithm`; the test first shows the reopen failing with no checkpoint. Guard: the
+  kill matrix below. Step 1.5, #8048. Built: (#8049) the `clients` ALTER in `db/app.py` now checkpoints right
+  after it, so the `:448` case above is closed; held by
+  `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8049.py`, which kills the engine at three points of
+  the migration and reopens. Not built: a test over every ALTER in the code.
 - `data.durability.kill-matrix` [GAP] — for each database kind and each migration: build the database at the
   schema before it, run the migration in a child process, kill the child with `-9` at once, reopen; it opens and
   the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Test: `test_kill_matrix.py`,
@@ -151,26 +153,26 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
   the derivative queue empties and no new crash report exists. P6 and the kill matrix cover the bundled DuckDB
   only; this is the one gate that would have caught both crashes of 2026-12-17, and the crash review ranks it
-  first because `/api/health` answered 74 s before the segfault. Covered now (#8041, #8049):
+  first because `/api/health` answered 74 s before the segfault. Step 1.5, #8049 (and #8044). Built: (#8041, #8049)
   `fichero-server/scripts/upgrade_launch_gate.py`, run by `scripts/release-all.sh` before Publish and by the
   daily checks, starts the staged engine on a fixture app-support folder with an older `app.duckdb`, answers
   `/api/health` within the budget, is killed with `-9` at three points of the migration and must reopen with the
   seeded row; the output names the database, the migration and the log's last error. A WAL that will not replay
   is set aside and the engine starts (the log and `/api/health` name it); a corrupt `app.duckdb` fails the gate.
-  Tests: `test_upgrade_launch_gate_8041.py`, `test_upgrade_launch_gate_8049.py`,
-  `test_release_all_runs_the_upgrade_launch_gate_8041.py` (all under `fichero-server/tests/unit/scripts/`). The
-  packaged mode refuses with a message when the engine exits 133 within 2 s, because the sandbox-signed engine
-  cannot run standalone. Still missing: the PDF backlog, concurrent thumbnail and display requests, and the
-  same-pid check. Step 1.5, #8049 (and #8044).
+  The packaged mode refuses with a message when the engine exits 133 within 2 s, because the sandbox-signed engine
+  cannot run standalone. Tests: `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8041.py`,
+  `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8049.py`,
+  `fichero-server/tests/unit/scripts/test_release_all_runs_the_upgrade_launch_gate_8041.py`. Not built: the PDF
+  backlog, concurrent thumbnail and display requests, and the same-pid check.
 - `release.upgrade-launch` [OK] — `release-all.sh` does not reach Publish unless the gate above is green.
-  Test: `test_release_all_runs_the_upgrade_launch_gate_8041.py`. #8041.
-- `release.build-products-path` [OK] — the build command fixes where the app lands, and every script that
-  reads the built app uses that same path. Test: `fichero-server/tests/unit/scripts/test_build_products_path_8038.py`. #8038.
+  Test: `fichero-server/tests/unit/scripts/test_release_all_runs_the_upgrade_launch_gate_8041.py`. #8041.
+- `release.build-products-path` [OK] — the build command fixes where the built bundle lands, and every script that
+  reads it uses that same path (release tooling, no UI half). Test: `fichero-server/tests/unit/scripts/test_build_products_path_8038.py`. #8038.
 - `release.signing-never-waits` [OK] — `create-github-release.sh` passes the Sparkle key to `sign_update`
   with `--ed-key-file <(security ...)` (no key file on disk) under a timeout whose error names the Keychain
   prompt; `deploy-appcast.sh` deploys to the tubb.ca site id declared in one place; the appcast is written only
   from a site checkout that was fast-forwarded, and the release refuses when it cannot be. Test:
-  `test_release_signing_and_appcast_deploy_8040.py`. #8040.
+  `fichero-server/tests/unit/scripts/test_release_signing_and_appcast_deploy_8040.py`. #8040.
 - `data.durability.alter-through-one-door` [GAP] — every `ALTER TABLE` goes through one helper, which checkpoints
   when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites
   today: `db/app.py:448-499`,
