@@ -87,3 +87,55 @@ def test_an_answer_naming_a_string_not_on_the_page_is_dropped_before_scoring():
 def test_an_answer_that_is_not_the_names_list_names_nothing():
     assert trainer.ground_answer("Lima", "no names here") == ([], ["no names here"])
     assert trainer.ground_answer("Lima", '[{"text": "Lima"}]') == ([], ['[{"text": "Lima"}]'])
+
+
+@pytest.mark.parametrize("field,value", [("base", "--help/x"), ("base", "-x"), ("base", "no-slash"),
+                                         ("language", "-x"), ("language", "english")])
+def test_a_base_or_language_that_could_be_read_as_an_option_is_refused(field, value):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        trainer.TrainExtractorHereRequest(**{**REQUEST, field: value})
+
+
+def test_a_child_that_ignores_the_stop_signal_is_killed(tmp_path, monkeypatch):
+    import subprocess
+
+    from fichero_server.llm import mlx_runtime
+
+    calls = []
+
+    class Child:
+        returncode = None
+
+        def poll(self):
+            return None
+
+        def terminate(self):
+            calls.append("terminate")
+
+        def kill(self):
+            calls.append("kill")
+
+        def wait(self, timeout=None):
+            calls.append("wait")
+            if timeout is not None:
+                raise subprocess.TimeoutExpired("mlx_lm", timeout)
+
+    class Runtime:
+        def require_python_path(self):
+            return "python"
+
+    class Stop(Exception):
+        pass
+
+    class Gentle:
+        def on_batch(self):
+            raise Stop
+
+    monkeypatch.setattr(mlx_runtime, "get_mlx_runtime", lambda: Runtime())
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: Child())
+    (tmp_path / "adapter").mkdir()
+    with pytest.raises(Stop):
+        trainer.train(tmp_path / "set", tmp_path / "adapter", trainer.TrainExtractorHereRequest(**REQUEST), Gentle())
+    assert calls == ["terminate", "wait", "kill", "wait"]
