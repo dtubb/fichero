@@ -1149,3 +1149,15 @@ def test_a_draft_release_or_tag_body_build_counts_8095():
         withdrawn=lambda: [],
     )
     assert rg.next_build(51, pub) == 55
+
+
+def test_an_unreadable_release_list_is_blind_not_green_8095():
+    def boom():
+        raise RuntimeError("error: cannot list GitHub releases")
+
+    try:
+        rg.published(feed=lambda: "", tags=lambda: [], releases=boom, withdrawn=lambda: [])
+    except RuntimeError as exc:
+        assert "cannot list GitHub releases" in str(exc)
+    else:
+        raise AssertionError("an unreadable release list must refuse")

@@ -109,9 +109,13 @@ The logic lives in `scripts/release_guard.py` (one subcommand per point) so it i
 - `release.update.build-number-bumped-and-above-published` — **[OK]** a run that builds a DMG
   always stamps a new build number, pinned `FICHERO_RELEASE_VERSION` or not: one above both the
   local `CURRENT_PROJECT_VERSION` and every published build (the live appcast's
-  `sparkle:version` values and the `(build N)` in each release tag's annotation). Before
-  anything is built it refuses a build number not above every published one, and refuses when
-  the live appcast cannot be read (blind is not green). A TestFlight-only or publish-only run
+  `sparkle:version` values, the `(build N)` anywhere in each release tag's whole annotation, the
+  name and body of every GitHub release, drafts included, and the builds in the withdrawn-builds
+  ledger `fichero/Configs/withdrawn-builds.txt`). A build pulled from the appcast stays counted:
+  `release_guard.py withdraw-build N` appends N to the ledger (commit that file), so a withdrawn
+  build N with an appcast topping at N-1 gives N+1 (#8095). Before anything is built it refuses a
+  build number not above every published one, and refuses when the live appcast or the GitHub
+  release list cannot be read (blind is not green). A TestFlight-only or publish-only run
   keeps the build number of the DMG it goes with. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
 - `release.lane.ios-compile-preflight` — **[OK]** when iOS TestFlight is in the run, the
   preflight builds the iOS scheme for `generic/platform=iOS` with signing off, and refuses with
