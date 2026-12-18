@@ -2,9 +2,11 @@
 landings stopped going through `builder landed` (169 copies at ~146 MB, ~24 GB; the disk hit its 12 GB floor on 12-18). At most once
 an hour the loop keeps the newest KEEP copies and every copy something may still read, and removes the rest, with one `pin-prune` row.
 
-Kept: the newest KEEP by commit date; `landed.pins_in_use()` (a step not landed or parked: its `pinned`, its brief's base, a running
-train's record); a lane's `session_pin`; a name in a running process's command line; a name in a state json (ladder-*, run-train-*)
-or a worker settings.json under [jail].workroot written in the last RECENT_H hours."""
+Kept: the newest KEEP by commit date, and the copies in use NOW (12-18 16:23: "every name in any state json of the last 24 h"
+kept 338 names and 112 copies, the disk hit its floor): a name in a running process's command line; a running train's record
+(run-train-*.json); a check's ladder json written in the last ACTIVE_H hours; the current step's `pinned` and the `session_pin` of a
+lane with steps left (its session may be re-attached from it). Anything else is made again when it is next needed
+(work.ensure_pinned, landed.pin)."""
 from __future__ import annotations
 
 import os
@@ -18,7 +20,7 @@ from pathlib import Path
 
 from fichero_builder import journal
 
-KEEP, EVERY_S, RECENT_H = 30, 3600.0, 24.0
+KEEP, EVERY_S, ACTIVE_H = 30, 3600.0, 2.0
 NAME = re.compile(r"pinned-[0-9a-f]{7}\b")
 
 
@@ -26,18 +28,20 @@ def _names(text: str) -> set[str]:
     return set(NAME.findall(text))
 
 
-def referenced(workroot: str = "", now: float | None = None, ps: str | None = None) -> set[str]:
-    """Every pin name something may still read (the docstring's list but the newest KEEP)."""
-    from fichero_builder import landed, queue
-    now, lanes = now or time.time(), queue.load()
-    out = set(landed.pins_in_use(lanes)) | {Path(x["session_pin"]).name for x in lanes if x.get("session_pin")}
+def referenced(now: float | None = None, ps: str | None = None) -> set[str]:
+    """Every pin name in use now (the docstring's list but the newest KEEP)."""
+    from fichero_builder import queue
+    now, out = now or time.time(), set()
+    for lane in queue.load():
+        steps, cur = lane.get("steps", []), lane.get("cursor", 0)
+        if cur < len(steps):
+            out |= {Path(x).name for x in (steps[cur].get("pinned"), lane.get("session_pin")) if x}
     if ps is None:
         ps = subprocess.run(["ps", "-axww", "-o", "command="], capture_output=True, text=True).stdout
     out |= _names(ps)
-    files = [*journal.STATE.glob("*.json"), *(Path(workroot).glob("*/settings.json") if workroot else [])]
-    for f in files:
+    for f in [*journal.STATE.glob("run-train-*.json"), *journal.STATE.glob("ladder-*.json*")]:
         try:
-            if now - f.stat().st_mtime < RECENT_H * 3600:
+            if f.name.startswith("run-train-") or now - f.stat().st_mtime < ACTIVE_H * 3600:
                 out |= _names(f.read_text(errors="replace"))
         except OSError:
             continue
@@ -101,7 +105,7 @@ def when_due(root, now: float | None = None) -> str:
         return ""
     mark.parent.mkdir(parents=True, exist_ok=True)
     mark.write_text(time.strftime("%Y-%m-%dT%H:%M:%S"))
-    keep = referenced(str((rules.get("jail") or {}).get("workroot", "")), now)
+    keep = referenced(now)
     from fichero_builder import jail, landed
     j, stuck = jail.load(root), []
     as_jail = (lambda script: landed.as_worker(j, script)) if j is not None and j.enabled and j.workroot else None

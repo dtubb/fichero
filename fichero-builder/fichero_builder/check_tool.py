@@ -2605,7 +2605,7 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
             out.append((name, _remote_build(root, cfg, tuple(argv), name)))  # an env red (could not run there) is kept, so the verb says why
     finally:
         _KEY[0] = was
-        journal.append("daily-builds", state="end", took_s=round(time.time() - t0), builds=[n for n, _ in out])
+        journal.append("daily-builds", state="end", took_s=round(time.time() - t0), builds=[n for n, _ in out], freed_mb=daily_lock.drop_derived(cfg, [n for n, _ in out]))
     return out
 
 BUILD_YIELD_S, TRAIN_LINGER_S = 2.0, 180.0  # a lane's build rung that took the build lock while a train waits (or ran a rung under it TRAIN_LINGER_S ago, #8107) lets go and tries again BUILD_YIELD_S later

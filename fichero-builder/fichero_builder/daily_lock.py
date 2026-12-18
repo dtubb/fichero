@@ -100,3 +100,23 @@ def exec_self(argv: list[str], daily_mark: Path) -> None:
         daily_mark.unlink(missing_ok=True)
         os.kill(pid, signal.SIGTERM)  # last before the exec: the old thread has no time to call the cut verb a failure
     os.execv(argv[0], argv)
+
+
+SPENT = ("Build/Intermediates.noindex", "Index.noindex")  # what a daily build leaves that only a next incremental build would read
+
+
+def drop_derived(cfg, names) -> int:
+    """After the daily builds (manager 12-18: ~7 GB a day of iOS DerivedData on a disk near its floor): each one's own derived dir on
+    the build remote keeps its Products (the builds the owner uses) and SourcePackages, and loses its intermediates and index.
+    The MB freed (0 when the remote could not be reached); the next daily build compiles those again."""
+    from fichero_builder import check_tool
+    host, _, base = cfg.build_remote.partition(":")
+    dirs = [f"derived-{n}/{s}" for n in names if n not in check_tool.SHARED_DERIVED for s in SPENT]
+    if not host or host == "local" or not dirs:
+        return 0
+    q = " ".join(f"'{d}'" for d in dirs)
+    r = check_tool._ssh(host, f"cd {check_tool._remote_arg(base or '.')} && du -sk {q} 2>/dev/null | awk '{{s+=$1}} END {{print s+0}}'; rm -rf {q}", 600)
+    try:
+        return int(r.stdout.decode().split()[0]) // 1024 if r.returncode == 0 else 0
+    except (IndexError, ValueError):
+        return 0

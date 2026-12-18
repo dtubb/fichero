@@ -39,11 +39,12 @@ def world(tmp_path, monkeypatch):
 def test_a_referenced_pin_survives_and_an_old_unreferenced_one_goes(world, monkeypatch):
     repo, pins, names, root = world
     oldest, used, *_ = names
-    monkeypatch.setattr(queue, "load", lambda: [{"id": "x", "session_pin": str(pins / used), "steps": []}])
+    monkeypatch.setattr(queue, "load", lambda: [{"id": "x", "session_pin": str(pins / used), "cursor": 0, "steps": [{"state": "sent"}]},
+                                                {"id": "done", "session_pin": str(pins / oldest), "cursor": 1, "steps": [{"state": "landed"}]}])
     monkeypatch.setattr(pin_prune, "KEEP", 2)
     assert pin_prune.when_due(root) == "1 removed"
     left = sorted(p.name for p in pins.iterdir())
-    assert used in left, "a lane's session pin stays"
+    assert used in left, "the session pin of a lane with steps left stays; a finished lane's does not hold its copy"
     assert oldest not in left and f"pinned-{oldest[7:]}" not in g(repo, "branch", "--list", "pinned-*"), "an old copy no one names goes, branch too"
     assert set(names[2:]) <= set(left), "the newest KEEP stay"
     row = [r for r in journal.read() if r["event"] == "pin-prune"][-1]
@@ -56,7 +57,7 @@ def test_a_name_in_a_recent_ladder_json_or_a_running_command_is_kept_and_a_stale
     (journal.STATE / "ladder-x.json").write_text(json.dumps({"pinned": str(pins / names[0])}))
     stale = journal.STATE / "ladder-old.json"
     stale.write_text(json.dumps({"pinned": str(pins / names[1])}))
-    old = time.time() - 30 * 3600
+    old = time.time() - 3 * 3600  # an active check's ladder is written each rung: one 3 h old names nothing in use
     os.utime(stale, (old, old))
     keep = pin_prune.referenced(ps=f"python -m x --pinned {pins / names[2]}\n")
     assert names[0] in keep and names[2] in keep and names[1] not in keep
@@ -91,3 +92,14 @@ def test_a_jailed_command_writes_its_pyc_under_the_workroot_never_into_a_pin():
     j = jail.Jail(user="w", workroot="/wr")
     argv = j.argv(["python", "-c", "1"], env={"PATH": "/usr/bin"})
     assert "PYTHONPYCACHEPREFIX=/wr/.pycache" in argv
+
+
+def test_names_in_old_state_files_and_worker_settings_hold_nothing_but_a_running_trains_record_does(world, monkeypatch):
+    """12-18 16:23: kept_referenced=338 (every name in any state or workroot json of 24 h) held 112 copies; the disk hit its floor."""
+    repo, pins, names, root = world
+    (journal.STATE / "verdicts-x.json").write_text(json.dumps({"pinned": str(pins / names[0])}))
+    (journal.STATE / "run-train-1.json").write_text(json.dumps({"pinned": names[1]}))
+    old = time.time() - 5 * 3600
+    os.utime(journal.STATE / "run-train-1.json", (old, old))
+    monkeypatch.setattr(queue, "load", lambda: [{"id": "q", "cursor": 0, "steps": [{"state": "queued", "pinned": str(pins / names[2])}, {"pinned": str(pins / names[3])}]}])
+    assert pin_prune.referenced(ps="") == {names[1], names[2]}

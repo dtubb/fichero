@@ -6170,7 +6170,7 @@ def real_procs(root) -> Procs:
         if not pane.startswith("%"):
             return None
         a = ns(lane, step)
-        a.pinned = step.get("pinned") or work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))
+        a.pinned = step["pinned"] if Path(step.get("pinned") or "/-").is_dir() else work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))
         a.root, a.brief = a.pinned, str(feed / "brief.txt")
         lane["session_pin"] = a.pinned
         role = lane.get("role", "")

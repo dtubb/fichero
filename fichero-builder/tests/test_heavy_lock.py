@@ -572,6 +572,7 @@ def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_
                 let_first_go.wait(5)
         return {"state": "green"}
     monkeypatch.setattr(check_tool, "_remote_build", remote)
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, **k: subprocess.CompletedProcess([], 0, b"2048\n", b""))
     d = threading.Thread(target=check_tool.daily_builds, args=(str(tmp_path), cfg))
     d.start()
     assert first_in.wait(5)
@@ -590,4 +591,4 @@ def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_
     d.join(10), tr.join(10)
     assert order == ["daily sim", "train", "daily tests"]
     rows = [r for r in journal.read() if r.get("event") == "daily-builds"]
-    assert [r["state"] for r in rows] == ["start", "end"] and rows[0]["builds"] == ["sim", "tests"] and rows[1]["took_s"] >= 0
+    assert [r["state"] for r in rows] == ["start", "end"] and rows[0]["builds"] == ["sim", "tests"] and rows[1]["took_s"] >= 0 and rows[1]["freed_mb"] == 2

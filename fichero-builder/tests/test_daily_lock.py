@@ -92,3 +92,15 @@ def test_a_reexec_does_not_wait_on_a_daily_build_that_only_waits_for_the_lock_an
         assert [r["state"] for r in journal.read() if r.get("event") == "daily-builds"] == ["cut"]
     finally:
         verb.kill()
+
+
+def test_after_the_daily_builds_their_intermediates_and_index_go_and_the_products_stay(monkeypatch):
+    """12-18 16:23: ~7 GB of iOS DerivedData a day on the builder's volume, the disk under its floor."""
+    seen = []
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, **k: seen.append((host, script)) or subprocess.CompletedProcess([], 0, b"7340032\n", b""))
+    cfg = check_tool.Config(build_remote="imac:~/fichero-gate")
+    assert daily_lock.drop_derived(cfg, ["ios", "ios-sim", "test"]) == 7168
+    host, script = seen[0]
+    assert host == "imac" and "rm -rf" in script and "'derived-ios/Build/Intermediates.noindex'" in script and "'derived-ios-sim/Index.noindex'" in script
+    assert "Products" not in script and "SourcePackages" not in script and "derived-test/" not in script, "the shared derived of checks is never touched"
+    assert daily_lock.drop_derived(check_tool.Config(build_remote=""), ["ios"]) == 0
