@@ -1066,7 +1066,7 @@ def fichero_auth_migrate_owner(
     client: Annotated[dict[str, Any], Field(description='FirstRunClient.')],
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
 ) -> Any:
-    'Migrate Owner\n\nGive an existing owner row its first key, once (multiuser.migrate-owner).\n\nSame guards as first-run. The key goes to the owner row only, never to another person.\n\nRoute: POST /api/auth/migrate-owner (toolset `auth`; changes data, as the agent account when one exists).'
+    "Migrate Owner\n\nGive an existing owner row its first key, once (multiuser.migrate-owner).\n\nAn owner whose only clients are P-256 counts as keyless (only live ML-DSA-65 clients count), so the app's new key is registered.\n\nSame guards as first-run. The key goes to the owner row only, never to another person.\n\nRoute: POST /api/auth/migrate-owner (toolset `auth`; changes data, as the agent account when one exists)."
     return _rt.call("POST", "/api/auth/migrate-owner", json=_rt.body({"client": client, "public_key_pem": public_key_pem}))
 
 
@@ -1106,24 +1106,22 @@ def fichero_auth_revoke_session(
 def fichero_auth_sign_in(
     *,
     client_id: Annotated[str, Field(description='Client Id.')],
-    message_version: Annotated[Optional[int], Field(description='Message Version. One of: 1, 2. Default: 1.')] = None,
     nonce: Annotated[str, Field(description='Nonce.')],
     signature: Annotated[str, Field(description='Signature.')],
 ) -> Any:
     'Sign In\n\nRoute: POST /api/auth/sign-in (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/sign-in", json=_rt.body({"client_id": client_id, "message_version": message_version, "nonce": nonce, "signature": signature}))
+    return _rt.call("POST", "/api/auth/sign-in", json=_rt.body({"client_id": client_id, "nonce": nonce, "signature": signature}))
 
 
 def fichero_auth_sign_in_by_key(
     *,
     client: Annotated[dict[str, Any], Field(description='DeviceClientBody.')],
-    message_version: Annotated[Optional[int], Field(description='Message Version. One of: 1, 2. Default: 1.')] = None,
     nonce: Annotated[str, Field(description='Nonce.')],
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
     signature: Annotated[str, Field(description='Signature.')],
 ) -> Any:
     'Sign In By Key\n\nSign in with a trusted key from a device the engine has not seen: on the first success the engine registers a new\n`device` client (named by the device, same key, same person); a repeat from the same device reuses that row.\n\nRoute: POST /api/auth/sign-in-by-key (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/sign-in-by-key", json=_rt.body({"client": client, "message_version": message_version, "nonce": nonce, "public_key_pem": public_key_pem, "signature": signature}))
+    return _rt.call("POST", "/api/auth/sign-in-by-key", json=_rt.body({"client": client, "nonce": nonce, "public_key_pem": public_key_pem, "signature": signature}))
 
 
 def fichero_authz_access_matrix(

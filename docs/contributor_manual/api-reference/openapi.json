@@ -4153,7 +4153,7 @@
           "auth"
         ],
         "summary": "Migrate Owner",
-        "description": "Give an existing owner row its first key, once (multiuser.migrate-owner).\n\nSame guards as first-run. The key goes to the owner row only, never to another person.",
+        "description": "Give an existing owner row its first key, once (multiuser.migrate-owner).\n\nAn owner whose only clients are P-256 counts as keyless (only live ML-DSA-65 clients count), so the app's new key is registered.\n\nSame guards as first-run. The key goes to the owner row only, never to another person.",
         "operationId": "migrate_owner_api_auth_migrate_owner_post",
         "parameters": [
           {
@@ -70997,8 +70997,6 @@
             "type": "array",
             "title": "Algorithms",
             "default": [
-              "ecdsa-p256-sha256",
-              "ecdsa-p384-sha384",
               "ml-dsa-65"
             ]
           }
@@ -89866,15 +89864,6 @@
           },
           "client": {
             "$ref": "#/components/schemas/DeviceClientBody"
-          },
-          "message_version": {
-            "type": "integer",
-            "enum": [
-              1,
-              2
-            ],
-            "title": "Message Version",
-            "default": 1
           }
         },
         "type": "object",
@@ -113420,15 +113409,6 @@
           "nonce": {
             "type": "string",
             "title": "Nonce"
-          },
-          "message_version": {
-            "type": "integer",
-            "enum": [
-              1,
-              2
-            ],
-            "title": "Message Version",
-            "default": 1
           },
           "signature": {
             "type": "string",

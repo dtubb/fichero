@@ -2403,7 +2403,6 @@ def register_generated_openapi_commands(
     def auth_sign_in_post(
         ctx: typer.Context,
         client_id: str = typer.Option(..., '--client-id', help='Client Id.'),
-        message_version: Optional[int] = typer.Option(None, '--message-version', help='Message Version. One of: 1, 2. Default: 1.'),
         nonce: str = typer.Option(..., '--nonce', help='Nonce.'),
         signature: str = typer.Option(..., '--signature', help='Signature.'),
     ) -> None:
@@ -2413,12 +2412,10 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "client_id": client_id,
-                "message_version": message_version,
                 "nonce": nonce,
                 "signature": signature,
             }, {
                 "client_id": {'type': 'string', 'title': 'Client Id', 'x-cli-required': True},
-                "message_version": {'type': 'integer', 'enum': [1, 2], 'title': 'Message Version', 'default': 1, 'x-cli-required': False},
                 "nonce": {'type': 'string', 'title': 'Nonce', 'x-cli-required': True},
                 "signature": {'type': 'string', 'title': 'Signature', 'x-cli-required': True},
             }, required=True)
@@ -2429,7 +2426,6 @@ def register_generated_openapi_commands(
     def auth_sign_in_by_key_post(
         ctx: typer.Context,
         client: str = typer.Option(..., '--client', help='DeviceClientBody. JSON.'),
-        message_version: Optional[int] = typer.Option(None, '--message-version', help='Message Version. One of: 1, 2. Default: 1.'),
         nonce: str = typer.Option(..., '--nonce', help='Nonce.'),
         public_key_pem: str = typer.Option(..., '--public-key-pem', help='Public Key Pem.'),
         signature: str = typer.Option(..., '--signature', help='Signature.'),
@@ -2440,13 +2436,11 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "client": client,
-                "message_version": message_version,
                 "nonce": nonce,
                 "public_key_pem": public_key_pem,
                 "signature": signature,
             }, {
                 "client": {'properties': {'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'DeviceClientBody', 'x-cli-required': True},
-                "message_version": {'type': 'integer', 'enum': [1, 2], 'title': 'Message Version', 'default': 1, 'x-cli-required': False},
                 "nonce": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Nonce', 'x-cli-required': True},
                 "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
                 "signature": {'type': 'string', 'maxLength': 8000, 'minLength': 1, 'title': 'Signature', 'x-cli-required': True},
