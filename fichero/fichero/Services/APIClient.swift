@@ -94,8 +94,9 @@ class APIClient {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json
-        case .undocumented(let statusCode, _):
-            throw APIError.httpError(statusCode: statusCode, message: "Unexpected health response")
+        case .undocumented(let statusCode, let payload):
+            let words = await EngineErrorDetail.message(from: payload)
+            throw APIError.httpError(statusCode: statusCode, message: words ?? "Unexpected health response")
         default:
             throw APIError.invalidResponse
         }

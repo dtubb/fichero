@@ -251,7 +251,10 @@ extension ModelComparisonService {
             return try okResponse.body.json
         case .unprocessableContent:
             throw ComparisonError.validation("Validation error")
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
+            if let words = await EngineErrorDetail.message(from: payload) {
+                throw ComparisonError.validation(words)
+            }
             throw ComparisonError.serverError(statusCode)
         }
     }
