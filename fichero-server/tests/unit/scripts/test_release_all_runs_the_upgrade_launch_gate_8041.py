@@ -32,3 +32,37 @@ def test_the_gate_only_runs_where_the_staged_engine_variable_is_assigned():
     assign = text.index('ENGINE_APP_STAGE="$ROOT_DIR/fichero-server/build')
     rebuild = text.index('if [ "$SKIP_DMG" = false ] || [ "$RUN_MAC_TESTFLIGHT" = true ]')
     assert rebuild < assign < gate_comment
+
+
+def _gate_functions(tmp_path):
+    text = (ROOT / "scripts" / "release-all.sh").read_text()
+    body = text.split("# >>> gated-dmgs\n", 1)[1].split("# <<< gated-dmgs", 1)[0]
+    rel = tmp_path / "releases"
+    rel.mkdir()
+    return rel, f'RELEASE_DIR="{rel}"; DMG_PATH="{rel}/Fichero.dmg"; DEV_DMG_PATH="{rel}/Fichero-dev.dmg"\n{body}\n'
+
+
+def _run(script):
+    import subprocess
+
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+
+
+def test_a_publish_only_run_refuses_a_dmg_the_gate_did_not_record(tmp_path):
+    rel, funcs = _gate_functions(tmp_path)
+    (rel / "Fichero-dev.dmg").write_bytes(b"built by an older run")
+    refused = _run(funcs + "dmgs_were_gated")  # no record at all
+    assert refused.returncode == 1 and "no upgrade-launch gate record" in refused.stderr
+    assert _run(funcs + "record_gated_dmgs; dmgs_were_gated").returncode == 0
+    (rel / "Fichero-dev.dmg").write_bytes(b"rebuilt after the gate")
+    stale = _run(funcs + "dmgs_were_gated")
+    assert stale.returncode == 1 and "Fichero-dev.dmg was not built and gated" in stale.stderr
+
+
+def test_the_gate_clears_the_record_and_publish_checks_it():
+    text = (ROOT / "scripts" / "release-all.sh").read_text()
+    gate = text.index("# ── Upgrade-launch gate")
+    block = text[gate : text.index("# fail_part REASON")]
+    assert block.index('rm -f "$GATED_DMGS"') < block.index("upgrade_launch_gate.py") < block.index("record_gated_dmgs\n")
+    publish = text.index("publish_part() {")
+    assert "dmgs_were_gated ||" in text[publish : publish + 200]
