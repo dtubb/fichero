@@ -11,25 +11,7 @@ from fichero_server.importers.derivatives import EMBED_KIND, queue_embedding
 from fichero_server.importers.embed_hold import release_held_embeds
 
 
-@pytest.fixture
-def live_run():
-    runner._running_workflows["run-8112"] = {"status": "running", "workflow_name": "Transcribe (Kraken)"}
-    yield "run-8112"
-    runner._running_workflows.pop("run-8112", None)
-    release_held_embeds("run-8112")
-
-
-def _embeds(db):
-    return db.execute_fetchone("SELECT count(*) FROM jobs WHERE kind = ?", [EMBED_KIND])[0]
-
-
-def _save(db, doc, run):
-    queue_embedding(doc, library_path=str(db.path), db=db, run_id=run)
-
-
-def test_with_a_fake_kraken_and_a_fake_embedder_under_a_small_budget_kraken_loads_once_and_the_embeds_run_after(
-    db, app_db, monkeypatch
-):
+def test_with_a_fake_kraken_and_a_fake_embedder_under_a_small_budget_kraken_loads_once_and_the_embeds_run_after(db, app_db, monkeypatch, save_page):
     monkeypatch.setattr(jobs, "_scheduler", jobs._Scheduler())
     jobs.set_mode("automatic")
     monkeypatch.setenv("FICHERO_JOB_THROTTLE", "0")
@@ -45,7 +27,7 @@ def test_with_a_fake_kraken_and_a_fake_embedder_under_a_small_budget_kraken_load
             if not loads:
                 loads.append("kraken")
             events.append(f"kraken:{doc}")
-            _save(db, doc, run)
+            save_page(db, doc, run)
             time.sleep(0.4)  # the gap between two pages, when an embed used to get in
         assert [e for e in events if e.startswith("embed")] == []
         runner._running_workflows[run]["status"] = "completed"
