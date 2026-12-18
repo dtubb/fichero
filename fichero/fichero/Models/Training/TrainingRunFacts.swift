@@ -62,9 +62,12 @@ struct TrainingRunFacts: Equatable {
     static func heldOutScore(cer: [String: Double?]?, pages: Int?) -> String {
         guard let cer, let pages else { return TrainingStartSheetFacts.notMeasured }
         let figures = cer.keys.sorted().compactMap { policy in
-            (cer[policy] ?? nil).map { "\(policy) \(ModelNodeFacts.percent($0))" }
+            (cer[policy] ?? nil).map { String(localized: "\(policy) \(ModelNodeFacts.percent($0))") }
         }
         guard !figures.isEmpty else { return TrainingStartSheetFacts.notMeasured }
-        return "Error on \(pages) held-out page\(pages == 1 ? "" : "s"): " + figures.joined(separator: ", ")
+        let list = figures.formatted(.list(type: .and, width: .narrow))
+        return pages == 1
+            ? String(localized: "Error on 1 held-out page: \(list)")
+            : String(localized: "Error on \(pages) held-out pages: \(list)")
     }
 }
