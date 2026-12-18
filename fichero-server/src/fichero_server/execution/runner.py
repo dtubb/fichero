@@ -2842,7 +2842,7 @@ async def _run_workflow_body(
         peak_memory.stop()
         # The run stopped, however: the pages it saved are embedded once, on their final text (#8112).
         from fichero_server.importers.embed_hold import release_held_embeds
-        release_held_embeds(thread_id)
+        release_held_embeds(thread_id)  # logs its own failure: the cleanup below and the stream end still run
         # Stop the usage collector with the run. Guarded because the collector
         # only exists once streaming has begun — an early failure reaches this
         # block without it, and accounting bookkeeping must never be the thing

@@ -1,8 +1,11 @@
 """Embeds a live run collects and queues once, when it settles (`runner.local.embed-once-the-run-settles`, #8112)."""
 from __future__ import annotations
 
+import logging
 import threading
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 #: Per live run: the pages it saved, whose embed waits for the run to settle (`runner.local.embed-once-the-run-settles`, #8112).
 #: In memory, like the run: `release_held_embeds` settles it however the run ends.
@@ -14,8 +17,10 @@ def hold_for_run(run_id: str, doc_id: str, db: Any, library: str) -> bool:
     """True, and noted, when `run_id` is a live run: the page's embed is collected, once per page, not queued."""
     from fichero_server.execution.runner import LIVE_RUN_STATUSES, _running_workflows
 
-    if (_running_workflows.get(run_id) or {}).get("status") not in LIVE_RUN_STATUSES:
+    state = _running_workflows.get(run_id) or {}
+    if state.get("status") not in LIVE_RUN_STATUSES:
         return False
+    run_id = state.get("recipe_run") or run_id  # a recipe step's pages wait for the recipe's last step, not the step's end
     with _held_lock:
         held = _held_embeds.setdefault(run_id, {"docs": {}, "db": db, "library": library})
         held["docs"][doc_id] = None  # a dict keeps the order the pages were saved in
@@ -31,7 +36,11 @@ def release_held_embeds(run_id: str) -> int:
         return 0
     from fichero_server.importers.derivatives import _enqueue_embeds
 
-    _enqueue_embeds(held["db"], held["library"], list(held["docs"]))
+    try:
+        _enqueue_embeds(held["db"], held["library"], list(held["docs"]))
+    except Exception:  # noqa: BLE001 -- the run's own cleanup and its stream end come after this call
+        logger.exception("run %s: the held embeds could not be queued", run_id)
+        return 0
     return len(held["docs"])
 
 
