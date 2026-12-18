@@ -21,6 +21,15 @@ final class APIErrorTests: XCTestCase {
         XCTAssertEqual(bare, "HTTP 503: Share failed")
     }
 
+    /// A local-models refusal says the engine's words; a bare status keeps its code (#3931).
+    func testLocalModelsRefusalSaysTheEnginesWords() async {
+        let body = UndocumentedPayload(body: HTTPBody(#"{"detail":"The models folder is not readable."}"#))
+        let said = await LocalModelsError.refused(500, body).errorDescription
+        XCTAssertEqual(said, "The models folder is not readable.")
+        let bare = await LocalModelsError.refused(503, UndocumentedPayload()).errorDescription
+        XCTAssertEqual(bare, "Unexpected response: HTTP 503")
+    }
+
     /// A search or model refusal says the engine's words; a bare status keeps its code (#3931).
     func testSearchAndModelRefusalsSayTheEnginesWords() async {
         func body() -> UndocumentedPayload {

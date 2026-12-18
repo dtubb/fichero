@@ -111,8 +111,8 @@ extension ModelComparisonService {
                 logger.info("Comparison complete: \(result.comparisonId)")
             case .unprocessableContent:
                 self.error = "Validation error"
-            case .undocumented(let statusCode, _):
-                self.error = "Server error: \(statusCode)"
+            case .undocumented(let statusCode, let payload):
+                self.error = await EngineErrorDetail.message(from: payload) ?? "Server error: \(statusCode)"
             }
         } catch {
             // Superseded/cancelled comparison is not a failure — skip logging and
@@ -153,8 +153,8 @@ extension ModelComparisonService {
                 logger.info("Vision comparison complete: \(result.comparisonId)")
             case .unprocessableContent:
                 self.error = "Validation error"
-            case .undocumented(let statusCode, _):
-                self.error = "Server error: \(statusCode)"
+            case .undocumented(let statusCode, let payload):
+                self.error = await EngineErrorDetail.message(from: payload) ?? "Server error: \(statusCode)"
             }
         } catch {
             if !error.isCancellationError {
@@ -206,8 +206,8 @@ extension ModelComparisonService {
                 logger.info("Tool comparison complete: \(result.comparisonId)")
             case .unprocessableContent:
                 self.error = "Validation error"
-            case .undocumented(let statusCode, _):
-                self.error = "Server error: \(statusCode)"
+            case .undocumented(let statusCode, let payload):
+                self.error = await EngineErrorDetail.message(from: payload) ?? "Server error: \(statusCode)"
             }
         } catch {
             if !error.isCancellationError {

@@ -82,8 +82,8 @@ final class BackupStore {
             case .unprocessableContent(let error):
                 let detail = try? error.body.json
                 loadError = detail?.detail?.description ?? "Validation error"
-            case .undocumented(let statusCode, _):
-                loadError = "Unexpected response (\(statusCode))"
+            case .undocumented(let statusCode, let payload):
+                loadError = await EngineErrorDetail.message(from: payload) ?? "Unexpected response (\(statusCode))"
             }
         } catch {
             if error.isCancellationError { return }   // superseded — not a failure
@@ -119,8 +119,8 @@ final class BackupStore {
                 let detail = try? error.body.json
                 statusMessage = detail?.detail?.description ?? "Create failed"
                 return false
-            case .undocumented(let statusCode, _):
-                statusMessage = "Create failed (\(statusCode))"
+            case .undocumented(let statusCode, let payload):
+                statusMessage = await EngineErrorDetail.message(from: payload) ?? "Create failed (\(statusCode))"
                 return false
             }
         } catch {
@@ -154,8 +154,8 @@ final class BackupStore {
                 let detail = try? error.body.json
                 statusMessage = detail?.detail?.description ?? "Restore failed"
                 return false
-            case .undocumented(let statusCode, _):
-                statusMessage = "Restore failed (\(statusCode))"
+            case .undocumented(let statusCode, let payload):
+                statusMessage = await EngineErrorDetail.message(from: payload) ?? "Restore failed (\(statusCode))"
                 return false
             }
         } catch {
@@ -188,8 +188,8 @@ final class BackupStore {
                 let detail = try? error.body.json
                 statusMessage = detail?.detail?.description ?? "Delete failed"
                 return false
-            case .undocumented(let statusCode, _):
-                statusMessage = "Delete failed (\(statusCode))"
+            case .undocumented(let statusCode, let payload):
+                statusMessage = await EngineErrorDetail.message(from: payload) ?? "Delete failed (\(statusCode))"
                 return false
             }
         } catch {
