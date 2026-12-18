@@ -260,8 +260,8 @@ these, computed by one function each, named with its policy and its range, and s
 
 | Measure | What it counts | Shown as | For | State |
 | --- | --- | --- | --- | --- |
-| CER | character edits over the reference's characters, under a named policy | "errors per 100 characters" | readers, correctors, any text against checked text | built (`transcription_accuracy.character_error_rate`) |
-| WER | word edits over the reference's words, same policy; none for a script that does not space its words | "errors per 100 words" | readers | built twice, under no policy |
+| CER | character edits over the reference's characters, under a named policy | "about 4 wrong characters in 100" | readers, correctors, any text against checked text | built (`transcription_accuracy.character_error_rate`) |
+| WER | word edits over the reference's words, same policy; none for a script that does not space its words | "about 9 wrong words in 100" | readers | built twice, under no policy |
 | chrF | character n-gram F-score (Popović 2015; n up to 6, β = 2), no tokeniser | "match with the checked translation, 0 to 100" | translation (`designer.translate.measured-with-chrf`), and a reading in a script with no word spaces, beside CER | not built |
 | Lines found | precision and recall of lines at a stated overlap, and the CER of reading the lines found | "found 57 of 61 lines, 3 extra" | line finders | part built (`bakeoff.score_lines`) |
 | mAP50, precision and recall per kind | Ultralytics' validation at IoU 0.5 | "found 9 of 10 regions" | layout | not built |
@@ -269,10 +269,95 @@ these, computed by one function each, named with its policy and its range, and s
 | Exact match per field | a field right or wrong, and the CER of its text | "7 of 9 fields right" | structured fields | not built |
 | Agreement | 1 less the CER between two readings, each way | "the two readers agree on 93 of 100 characters" | readers with no checked text | built (`samples._similar`) |
 | Seconds a page, peak memory | measured in the run | "12 s a page, 2.2 GB" | every candidate | built (`readers.bakeoff.time-and-memory-beside-error`) |
-| The range | the interval a figure would fall in on other pages of the same hand (bootstrap over pages), and the project's noise band | "4.2% (3.1 to 5.6)" | every error figure | band built, range not |
+| The range | the interval a figure would fall in on other pages of the same hand (bootstrap over pages), and the project's noise band | "(between 3 and 6)" after the figure's words; "CER 4.2% (3.1 to 5.6)" in its detail | every error figure | band built, range not |
 
 A figure with no checked text behind it is never called an error. BLEU and other word n-gram scores are not used:
 they need a tokeniser per language, and the pages are in any language.
+
+**How a score is shown: one way, on every screen (#8124; DRAFT 2026-12-18, awaits the owner's approval).** The owner's
+finding, paraphrased: the scoring screens are hard to use. Scoring is comparing readers and models on a person's own
+pages and choosing one. The eight rules below are the ONE home of how a score looks. They hold wherever a score is
+drawn: the comparison's table and the compare views (`training.ab.*`, Stage 0 of `source/readers.md`), a step's row,
+its Teach tab and the Score column of the Recipes window (`ui/recipes-window.md`, section D), a model's row and card
+(`ui/models-and-compute-window.md`, section A6) and the Reader's Inspector. Those specs point here and restate none
+of it. The sentences are the engine's; a figure's words are made from the engine's numbers by one Swift type
+(`training.eval.figures-in-plain-words`). The app works out no figure, no winner and no verdict.
+
+1. **The result first, in one sentence** (`training.ab.result-names-the-winner`). Above the table, one of five forms,
+   and nothing else in that place: a winner ("CATMuS Medieval reads your pages best: about 4 wrong characters in 100,
+   on 119 lines of 4 pages. The step uses McCATMuS now: about 6."); equals, where the cheaper is named
+   (`readers.bakeoff.cheapest-among-equals-on-a-mac`: "CATMuS Medieval and McCATMuS read your pages equally well.
+   CATMuS Medieval is faster: 9 s a page against 40 s."); too close to the reader in use ("Too close to call. The step
+   keeps McCATMuS."); too few lines ("Too few corrected lines to call: 40 lines on 1 page. Correct 60 more lines on 1
+   more page."); no winner, with why ("Only one reader could be scored: the other two are not downloaded."). The
+   winning row carries a mark that does not rest on colour.
+2. **Figures in words; CER is a detail** (`training.eval.figures-in-plain-words`). An error figure reads "about 4
+   wrong characters in 100": the rate times 100, rounded to a whole number; "fewer than 1 wrong character in 100"
+   below 1; "no wrong characters" when there is no edit. Its range follows in the same unit: "(between 3 and 6)". A
+   column whose title names the measure ("Wrong characters in 100", "Wrong words in 100") holds "about 4 (3 to 6)";
+   a column of mixed measures (the Recipes window's Score) keeps the noun in the cell. The name CER or WER, the
+   percentage, the policy, the lines, the pages and the date are the figure's detail (its help and the row's
+   Inspector): "CER 4.2% (3.1 to 5.6), layout-insensitive, 119 lines on 4 pages, 12 December 2026". No percentage
+   and no abbreviation stands in a cell, a sentence or a title. The other measures use the "Shown as" words of the
+   table above the same way.
+3. **The worst lines beside the truth** (`training.errors.worst-lines`). A scored row opens its ten lines with the
+   most edits, worst first: the line's picture, and under it the person's corrected text and the reader's text one
+   above the other, aligned, with every character that differs marked in both (a missing character shown as a gap
+   mark, never by colour alone). A line opens where it is corrected. With no corrected text there are no worst
+   lines: the view shows the lines the readers disagree on most and calls them that.
+4. **How many lines, and whether that is enough** (`training.eval.every-figure-has-its-range`). Every figure says
+   what it rests on, in one of three states counted on the pages compared: fewer than 20 corrected lines, no figure
+   (rule 8); from 20 lines up to the comparison's minimum (100 lines on 2 pages, `source.onboard.bakeoff-minimum`),
+   "Scored on 40 lines of 1 page: too few to trust", the figure marked provisional and no winner named; at the
+   minimum and above, "Scored on 119 lines of 4 pages: enough to trust." "Enough to trust" means the minimum is met
+   and the range is shown; it promises nothing more.
+5. **Time and cost for each reader** (`training.ab.cost-and-time-beside`, `readers.bakeoff.time-and-memory-beside-error`).
+   Each row says how long a page takes ("12 s a page", "3 min a page") and what a page costs: "No cost" for a reader
+   on this Mac, "$0.02 a page", or for less than one cent a page "about $4 for 1,000 pages". A figure not measured
+   in this run is marked estimated with its basis. What the whole comparison will cost is said once, before it
+   starts (`training.ab.says-who-and-the-cost-first`). Peak memory is in the row's detail, and in the row itself
+   only as the reason a reader cannot run on this Mac.
+6. **Use This changes the step** (`training.ab.use-this-audited`). Every row that read the pages has Use This. One
+   press sets the step's reader for the project (for the folder, when the comparison was started on a folder) by
+   the one audited action; the place it was pressed says "Read Each Line now uses CATMuS Medieval." with Undo; the
+   row reads In Use in place of the button; and the step shows the reader and why, in the words of rule 2 ("chosen
+   in the comparison on your pages: about 4 wrong characters in 100, on 119 lines"; for a row with no figure,
+   "chosen by you from the readings; not scored"). Where the engine refuses, the button is dimmed with the engine's
+   reason as its help. The words Use This mean this and nothing else: the button that takes one line's reading in a
+   compare view is Use This Reading, and no view says Use This One.
+7. **Waiting always says why** (`training.ab.waiting-says-why`). No spinner or bar is drawn without a sentence
+   naming what is waited for, and Stop or Cancel beside it: "Asking which readers can take part…", "Waiting behind 2
+   other jobs", "Waiting for memory: Qwen needs 6 GB and 4 GB is free", "Downloading CATMuS Medieval, 120 of 340
+   MB", "Reading page 3 of 5 with CATMuS Medieval", "Scoring 119 lines". A wait with no change for 10 seconds says
+   since when ("No progress for 40 s").
+8. **No figure without truth** (`training.eval.no-figure-without-truth`). Where a figure would stand and the pages
+   compared hold fewer than 20 corrected lines, a sentence stands, never a dash, a zero or an empty cell: "No
+   corrected lines yet. Correct 20 lines to score." or "12 corrected lines. Correct 8 more to score.", with Correct
+   Lines… (`training.ab.offered-on-the-step`). The readings are still shown side by side, with the agreement
+   between the readers named as agreement.
+
+**What a historian meets on the scoring screens today (read from the code 2026-12-18, #8124).**
+`scripts/ux_walkthrough.py` has no journey for the comparison (its ten steps open the library, documents, a workflow
+and Settings), so nothing below was photographed; each row is read from the view's source.
+
+| # | What a historian sees | Where it fails | Evidence | Rule |
+|---|---|---|---|---|
+| 1 | A page from Compare on These Pages: a column a model, with its name, the page's picture with boxes, a reading and Use This One | No figure, no truth and no word about which reads better; the choice rests on reading boxes | `fichero/fichero/Views/Onboarding/Stages/StageCompareWindow.swift:85-99` | 1, 2, 8 |
+| 2 | The reading under each picture | Cut at eight lines with nothing saying there is more; the columns are not aligned line to line | `fichero/fichero/Views/Onboarding/Stages/StageCompareWindow.swift:93` | 3 |
+| 3 | The same window when no model has lines on the page | A title, a menu and Done; no sentence | `fichero/fichero/Views/Onboarding/Stages/StageCompareWindow.swift:19-21`, `:36` | 8 |
+| 4 | The readers line by line, while the engine answers | A small spinner with no word and no way to stop | `fichero/fichero/Views/Onboarding/Stages/CompareReadersView.swift:25-27` | 7 |
+| 5 | The readers' texts in columns, lines that differ tinted orange | The person's corrected text is not a column; a difference is a tint on the whole line, by colour alone, and the characters that differ are not marked | `fichero/fichero/Views/Onboarding/Stages/CompareReadersView.swift:111-131` | 3 |
+| 6 | Use This under a reading in that view | It takes that one line's reading; the same two words in the table change the step's reader, and a third wording (Use This One) does so in Set Up | `fichero/fichero/Views/Onboarding/Stages/CompareReadersView.swift:123`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:204`; `fichero/fichero/Views/Onboarding/Stages/StageCompareWindow.swift:97` | 6 |
+| 7 | Wipe | Each line is the start of one reader's text joined to the end of the other's, cut by a count of characters: a text neither reader wrote | `fichero/fichero/Views/Onboarding/Stages/CompareReadersView.swift:195-198` | 3 |
+| 8 | The table's figures | "4.2%" under "Errors per 100 letters" (a percentage under a title that asks for a count; "letters" where this spec says characters), a dash when there is none, no range, and the minimum width of the two error columns is 44 points, narrower than their titles | `fichero/fichero/Views/Onboarding/BakeoffSection.swift:140-143`; `fichero/fichero/Models/BakeoffStore.swift:246-255` | 2, 8 |
+| 9 | Under the table | "Measured on 119 corrected lines on 2 pages, ranked by error rate, then this Mac before the cloud, cost and speed": the count is there, whether it is enough is not | `fichero/fichero/Views/Onboarding/BakeoffSection.swift:226-233` | 4 |
+| 10 | Time and cost | Time is the total for the sample ("3 min 20 s"), cost is for all the pages compared; neither is for a page, so neither says what the project will take | `fichero/fichero/Views/Onboarding/BakeoffSection.swift:144-149`; `fichero/fichero/Models/BakeoffStore.swift:266-271` | 5 |
+| 11 | After Use This | One line, "CATMuS Medieval now reads this project.", with no Undo beside it and no change to the row | `fichero/fichero/Views/Onboarding/BakeoffSection.swift:210-223` | 6 |
+| 12 | After pressing Compare Readers | A small spinner with no word until the job is listed | `fichero/fichero/Views/Onboarding/BakeoffSection.swift:93-95` | 7 |
+| 13 | A row's lines | Nothing opens a row: no worst lines, no readings beside the page | `fichero/fichero/Views/Onboarding/BakeoffSection.swift:134-159` | 3 |
+
+Rows 4, 5 and 9 of "Why it does not work today" below (the table never mounted in Set Up, hidden under the minimum,
+no winner named) are the same screens and are not repeated here.
 
 **Not read is not 100%.** A candidate that returned no text, or read fewer than the stated share of
 pages, is "not read" or "not measured" with why, and never sums as a 100% error (#5531, built).
@@ -351,15 +436,16 @@ candidates for one step's tool.
    with no error rate. Correct 60 more lines on one more page to get one.") and the comparison still runs. A reader
    that is paid for is never started without the person's yes to the price on the sheet.
 3. **It runs as one job in Activity,** a row per reader and page beneath it; the sheet closes and the person may carry
-   on. The place it was started from shows where it is, in words, and Stop.
-4. **The result is one table, in the engine's order.** A row per reader: errors per 100 characters with the range and
-   the policy, errors per 100 words, time a page, peak memory, cost for the whole set, and why a row has no figure.
-   Above it one sentence names the result: the reader that reads best, or that two are too close to call, or why
-   there is no winner. A row opens the readings beside the page (See the Readings) and its worst lines. Without
-   truth the same table has the readings and the agreement between readers, and no error column.
-5. **Use This** on a measured row sets the step's reader for the project, says so in one line with Undo, and the
-   step shows the new reader with the reason ("chosen in the comparison on your pages: 4.2% on 119 lines"). The
-   next run of the step reads with it.
+   on. The place it was started from shows where it is and what it waits for, in words, and Stop (rule 7 of "How a
+   score is shown").
+4. **The result is one table, in the engine's order,** drawn by "How a score is shown" above (#8124). Above it the
+   one sentence of the result (rule 1) and what the figures rest on (rule 4). A row per reader: wrong characters in
+   100 with the range, wrong words in 100, time a page, cost a page, and why a row has no figure. A row opens the
+   readings beside the page (See the Readings) and its worst lines (rule 3). Without truth the same table has the
+   readings and the agreement between readers, and the sentence of rule 8 where the error would stand.
+5. **Use This** on a row sets the step's reader for the project, says so in one line with Undo, and the step shows
+   the new reader with the reason (rule 6: "chosen in the comparison on your pages: about 4 wrong characters in
+   100, on 119 lines"). The next run of the step reads with it.
 6. **It is kept.** The step lists its comparisons, newest first; each opens its table again and can be run again on
    the same pages, with the readers that have arrived since.
 
@@ -611,17 +697,31 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   identical strings, 0 for strings sharing no n-gram, and the published reference values for three fixed pairs; a
   bake-off row of a page in a script with no word spaces carries chrF where its WER is absent. *Tests (to write):*
   `test_chrf.py`.
-- `training.eval.every-figure-has-its-range` — **[GAP]** (#5441, #5692) an error figure is shown with the range it
-  would fall in on other pages (a bootstrap over the pages scored, 1,000 draws, the 5th to the 95th percentile),
-  and with fewer than 5 pages or 100 lines it is marked "provisional: N lines on M pages" and names no winner.
-  Acceptance: a row scored on 12 pages carries `cer`, `cer_low` and `cer_high`; one scored on 2 pages carries
-  `provisional` true and the table's sentence is "too few lines to call". *Tests (to write):*
-  `test_error_figures_carry_a_range.py`.
-- `training.eval.figures-in-plain-words` — **[GAP]** (#5441; app) every surface that shows a measure shows it by
-  the table above: the plain words first ("errors per 100 characters"), the name (CER) and the policy in its help,
-  and never a bare percentage with no noun. Acceptance: the bake-off table, the Models window's card, the step's
-  row and the Reader's Inspector use the same column titles for the same measures, from one Swift type. *Tests (to
-  write):* `MeasureWordsTests` in fichero/Tests/Unit/general/Models/.
+- `training.eval.every-figure-has-its-range` — **[GAP]** (#5441, #5692, #8124) an error figure is shown with the range
+  it would fall in on other pages (a bootstrap over the pages scored, 1,000 draws, the 5th to the 95th percentile)
+  and with the lines and pages it rests on, in the three states of rule 4 of "How a score is shown", counted on the
+  pages compared by the one function of `training.ab.one-compare`: under 20 corrected lines, no figure
+  (`training.eval.no-figure-without-truth`); from 20 lines up to the comparison's minimum (100 lines on 2 pages,
+  `source.onboard.bakeoff-minimum`), provisional, naming no winner; at the minimum and above, enough to trust. (This
+  line said "fewer than 5 pages or 100 lines" until 2026-12-18; the flow, the engine's two constants and
+  `training.ab.works-end-to-end` all use 2 pages, so 2 it is.) Acceptance: a row scored on 120 lines of 4 pages
+  carries `cer`, `cer_low`, `cer_high`, `lines`, `pages` and `provisional` false, and the answer's basis reads
+  "Scored on 120 lines of 4 pages: enough to trust."; one scored on 40 lines of 1 page carries `provisional` true,
+  the basis "Scored on 40 lines of 1 page: too few to trust." and the table's sentence "Too few corrected lines to
+  call: 40 lines on 1 page. Correct 60 more lines on 1 more page."; one with 12 lines carries no `cer`. *Tests (to
+  write):* `test_error_figures_carry_a_range.py`.
+- `training.eval.figures-in-plain-words` — **[GAP]** (#5441, #8124; app) every surface that shows a measure shows it
+  by rule 2 of "How a score is shown": the plain words ("about 4 wrong characters in 100"), the range in the same
+  unit, and the name (CER), the percentage, the policy, the lines, the pages and the date only in its detail.
+  Acceptance: one Swift type gives, for a rate of 0.042 with a range of 0.031 to 0.056, "about 4 wrong characters
+  in 100 (between 3 and 6)", the cell "about 4 (3 to 6)" and the detail "CER 4.2% (3.1 to 5.6), layout-insensitive,
+  119 lines on 4 pages" with its date; for 0.004, "fewer than 1 wrong character in 100"; for no edit, "no wrong
+  characters"; for a word rate of 0.09, "about 9 wrong words in 100". The comparison's table, the Models window's
+  row and card, the step's row and Teach tab in the Recipes window and the Reader's Inspector take their words and
+  their column titles ("Wrong characters in 100", "Wrong words in 100") from that type, and none of them holds a
+  percent sign or the letters CER or WER outside a help text or an Inspector's detail. *Tests (to write):*
+  `MeasureWordsTests` in fichero/Tests/Unit/general/Models/ (the forms above; a walk of those views' source finds
+  no percent format of an error rate outside the type).
 - `training.eval.not-read-is-not-100` — **[OK]** (#5531) a candidate that returned no text or too little is
   "not read" with why, one that read too few pages "not measured", and neither sums as 100% error or wins.
   Built: `fichero-server/src/fichero_server/training/evaluation.py` `judge_page`, `measured`,
@@ -651,8 +751,15 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   insertion and deletion counts, and shows the top pairs (what was read as what).
 - `training.errors.distributions` — **[GAP]** (#5441) CER per line and per page is kept and shown as a
   histogram beside the mean.
-- `training.errors.worst-lines` — **[GAP]** (#5441) the worst lines are shown with the line's picture
-  beside the reference and the reading, diff-marked; opening one goes to the line.
+- `training.errors.worst-lines` — **[GAP]** (#5441, #8124; engine + app) each scored candidate keeps its ten lines
+  with the most edits, worst first, each with its segment, the person's corrected text, the reading and the edits
+  that turn one into the other; the app shows them by rule 3 of "How a score is shown": the line's picture, the
+  corrected text and the reading one above the other, aligned, every differing character marked in both and never
+  by colour alone; opening one goes to the line where it is corrected. A candidate with no corrected text has no
+  worst lines. Acceptance: a comparison on 120 corrected lines returns ten lines a scored reader, ordered by edits,
+  and a reading "tbe" against "the" marks the second character in both texts; a comparison with no corrected line
+  returns none and the view's title is "Lines the readers disagree on". *Tests (to write):* a case in
+  `test_one_compare_with_and_without_truth.py`; `WorstLinesTests` in fichero/Tests/Unit/general/Models/.
 - `training.errors.failure-modes` — **[GAP]** (#5522, #5441) hallucinated text, repetition loops,
   truncation, skipped lines and wrong reading order are each detected by a stated rule and flagged on the
   line or page; counts per candidate are on the table.
@@ -675,9 +782,12 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   is scored by the one scorer under the same policy. Built:
   `fichero-server/src/fichero_server/recipes/bakeoff.py`; tested in
   `fichero-server/tests/unit/recipes/test_bakeoff_readers.py`.
-- `training.ab.cost-and-time-beside` — **[PARTIAL]** (#4951, #5582) each row shows cost per page and time
-  per page beside accuracy, each marked measured or estimated with its basis; built: `cost_usd` with basis
-  and pages an hour measured on this Mac; a remote place's time and price per page are not.
+- `training.ab.cost-and-time-beside` — **[PARTIAL]** (#4951, #5582, #8124) each row shows cost per page and time
+  per page beside accuracy, each marked measured or estimated with its basis, in the words of rule 5 of "How a
+  score is shown" ("12 s a page"; "No cost", "$0.02 a page" or "about $4 for 1,000 pages"); built: `cost_usd` with basis
+  and pages an hour measured on this Mac; a remote place's time and price per page are not. Not built: the app's
+  row shows the time and the cost of the whole sample, not of a page (`BakeoffStore.time`, the column "Cost for
+  all pages").
 - `training.ab.fixed-order` — **[OK]** (#4951) the table is ranked in the fixed order: accuracy in bands
   from the best, then local, cheaper, faster, lower carbon, trainable, smaller, card id. Built:
   `fichero-server/src/fichero_server/recipes/bakeoff.py` `_rank`; tested in
@@ -744,15 +854,22 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   onboarding). *Today:* rows 4 and 5. Acceptance: a project with 40 corrected lines shows the button and the
   sentence in the Inspector; pressing it shows readings side by side. *Tests (to write):*
   `CompareOfferedOnTheStepTests` in fichero/Tests/Unit/general/Models/.
-- `training.ab.result-names-the-winner` — **[BROKEN]** (#5727, #5922) the table is headed by the engine's one
-  sentence (the recommendation, "too close to call", or why there is no winner), the winning row is marked, each
-  row's figures are the measures of "Evaluation" in their plain words, and a row opens its readings beside the
-  page and its worst lines. Use This on the line finders is offered wherever the engine accepts it, and Use This
-  for one folder is offered when the comparison was started on a folder (a run applies a folder's reader,
-  `source.recipe.per-folder`). *Today:* rows 9 and 15.
-  Acceptance: a finished comparison with a winner shows its sentence and a mark on that row; the app refuses Use
-  This only where the engine's answer says so. *Tests (to write):* `CompareResultTests` in
-  fichero/Tests/Unit/general/Models/.
+- `training.ab.result-names-the-winner` — **[BROKEN]** (#5727, #5922, #8124) the table is headed by the engine's one
+  sentence, in one of the five forms of rule 1 of "How a score is shown" (a winner, equals with the cheaper named,
+  too close to the reader in use, too few lines, no winner with why); the winning row is marked; each row's
+  figures are the measures of "Evaluation" in their plain words (rule 2); and a row opens its readings beside the
+  page and its worst lines (rule 3). Use This is rule 6: on every row that read the pages, one press, the line
+  with Undo, the row reading In Use, the step naming the reader and why. Use This on the line finders is offered
+  wherever the engine accepts it, and Use This for one folder is offered when the comparison was started on a
+  folder (a run applies a folder's reader, `source.recipe.per-folder`). *Today:* rows 9 and 15, and rows 1, 6 and
+  11 of "What a historian meets on the scoring screens today".
+  Acceptance: a finished comparison with a winner shows its sentence, naming the reader, its figure in words, the
+  lines and the pages, and a mark on that row; the engine's answer for two readers inside the noise band is the
+  equals form and names the faster; the app refuses Use This only where the engine's answer says so, with that
+  reason as the button's help; after Use This the row reads In Use, the line names the step and the reader with
+  Undo, and Undo gives the earlier reader back; no button in the compare views is titled Use This One, and the one
+  that takes a line's reading is titled Use This Reading. *Tests (to write):* `CompareResultTests` in
+  fichero/Tests/Unit/general/Models/; a case for the five forms in `test_one_compare_with_and_without_truth.py`.
 - `training.eval.compare-views-show-the-figures` — **[BROKEN]** (#5900, #5665; app) the views that put readings
   side by side show the figures the engine sends with them: each candidate's error rate, seconds and cost in the
   compare-readers view, and each reader's error against the person's corrections in the view of where the readers
@@ -761,9 +878,35 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   `against_corrected` (`fichero/fichero/Models/ReadingDisagreement.swift:59-63`). The route that scores one pass
   against another has no caller in the app and calls its figure an error whenever a free-text field is filled
   (`fichero-server/src/fichero_server/api/routes/document/compare_readings.py:88-129`). Acceptance: with a
-  corrected page, the compare view's column head for each reader carries its errors per 100 characters; with none
-  it carries the agreement and no error. *Tests (to write):* `CompareViewFiguresTests` in
+  corrected page, the compare view's column head for each reader carries its wrong characters in 100 (rule 2 of
+  "How a score is shown") and the person's corrected text is a column of its own, first; with none it carries the
+  agreement and no error; a line that differs marks the characters that differ, not only the line; Wipe shows each
+  reader's own text on its side of the handle and never one text joined from two (rows 5 and 7 of "What a
+  historian meets on the scoring screens today", #8124). *Tests (to write):* `CompareViewFiguresTests` in
   fichero/Tests/Unit/general/Models/.
+- `training.ab.waiting-says-why` — **[BROKEN]** (#8124; engine + app) rule 7 of "How a score is shown": every wait
+  on the way to a score has a sentence naming what is waited for, with Stop or Cancel beside it, and no spinner or
+  bar is drawn without one. The engine's answer for a comparison that is not done carries its phase and the reason
+  it waits (listing the readers, queued behind N jobs, waiting for memory with the need and what is free,
+  downloading with the bytes, reading page N of M with the reader's name, scoring), as a training run's row does
+  (`training.run.one-row-in-activity`); the app draws that sentence and, when it has not changed for 10 seconds,
+  since when. *Today:* rows 4 and 12 of "What a historian meets on the scoring screens today". Acceptance: a
+  comparison held by the scheduler answers "Waiting behind 1 other job"; one reading its third page of five
+  answers "Reading page 3 of 5 with" and the reader's name; the compare view before the engine's answer shows
+  "Asking which readers can take part…" and Cancel; a walk of the compare views' source finds no `ProgressView`
+  without a label. *Tests (to write):* a case in `test_one_compare_with_and_without_truth.py`;
+  `CompareWaitingTests` in fichero/Tests/Unit/general/Models/.
+- `training.eval.no-figure-without-truth` — **[BROKEN]** (#8124; engine + app) rule 8 of "How a score is shown": with
+  fewer than 20 corrected lines on the pages compared, no error figure is computed or drawn, and where it would
+  stand the engine's sentence stands, with Correct Lines…: "No corrected lines yet. Correct 20 lines to score." or
+  "12 corrected lines. Correct 8 more to score." Never a dash, a zero, an empty cell or a percentage. The readings
+  and the agreement between readers are still shown, the agreement named as agreement. 20 is one named constant of
+  the engine beside the comparison's minimum (`source.onboard.bakeoff-minimum`). *Today:* rows 1, 3 and 8 of "What
+  a historian meets on the scoring screens today". Acceptance: a comparison on pages with no corrected line
+  returns no `cer` on any row and the first sentence above; with 12 corrected lines, the second; the table, the
+  step's Score cell (`training-window.recipe.pane`) and a model's row (`models.row.shows-what-was-measured`) show
+  that sentence or its short form "Not scored", with the sentence as help, and no dash. *Tests (to write):* a case
+  in `test_one_compare_with_and_without_truth.py`; `MeasureWordsTests` in fichero/Tests/Unit/general/Models/.
 - `training.ab.works-end-to-end` — **[GAP]** (#5727) the acceptance of the whole flow, run as a person runs it.
   **Engine, with real readers:** on the open test corpus's project (four pages with 120 corrected lines), through
   the running engine's own scheduler, with a Kraken reader and Apple Vision installed on the runner Mac: the plan
