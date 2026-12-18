@@ -100,9 +100,9 @@ def pdf_bytes(
         b" ".join(b"%d 0 R" % number for number in page_numbers), len(page_numbers))
     trailer = b"/Size %d /Root 1 0 R" % (len(objects) + 1)
     if info is not None:
-        trailer += b" /Info %d 0 R" % add(
+        info_ref = add(
             b"<< " + b" ".join(b"/" + key.encode() + b" " + _string(value) for key, value in info.items()) + b" >>")
-        trailer = b"/Size %d /Root 1 0 R /Info %d 0 R" % (len(objects) + 1, len(objects))
+        trailer = b"/Size %d /Root 1 0 R /Info %d 0 R" % (len(objects) + 1, info_ref)
     out = b"%PDF-1.4\n"
     offsets = []
     for number, body in enumerate(objects, 1):
