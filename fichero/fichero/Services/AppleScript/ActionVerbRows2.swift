@@ -152,8 +152,7 @@ enum ActionVerbRows2 {
         "pattern create": "pattern.create",
         "pattern update": "pattern.update",
         "project add layer": "project.add_layer",
-        "project allow cloud": "project.allow_cloud",
-        "project save setup": "project.save_setup"
+        "project allow cloud": "project.allow_cloud"
     ]
 }
 #endif
