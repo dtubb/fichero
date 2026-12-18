@@ -1,3 +1,4 @@
+import FicheroCore
 import SwiftUI
 
 /// One statement's History in the Inspector (#7972): its versions in order, each with what changed, who or what

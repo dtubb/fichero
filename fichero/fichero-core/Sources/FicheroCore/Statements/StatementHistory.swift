@@ -1,15 +1,16 @@
+import FicheroAPIClient
 import Foundation
 
 /// A statement's history in the Inspector (`etp.screen.a-statements-history-is-seen-and-reverted`, #7972):
 /// its versions in order, each with what changed (the old value and the new), who or what made the change
 /// (a model drawn as a machine, a person by name), the verdict, the reason, and the time; the one a person
 /// may go back to; and the mark on a statement whose evidence changed. Pure: the engine's answer in, rows out.
-enum StatementHistory {
+public enum StatementHistory {
     /// A JSON value, kept whole so a version's old and new values can be compared and shown.
-    enum JSONValue: Decodable, Equatable {
+    public enum JSONValue: Decodable, Equatable {
         case string(String), number(Double), bool(Bool), array([JSONValue]), object([String: JSONValue]), null
 
-        init(from decoder: Decoder) throws {
+        public init(from decoder: Decoder) throws {
             let box = try decoder.singleValueContainer()
             if box.decodeNil() {
                 self = .null
@@ -32,7 +33,7 @@ enum StatementHistory {
         }
 
         /// What a reader sees for the value: the words as they are, numbers without a trailing ".0".
-        var shown: String {
+        public var shown: String {
             switch self {
             case .string(let value): value
             case .number(let value): Self.shownNumber(value)
@@ -44,8 +45,8 @@ enum StatementHistory {
         }
     }
 
-    struct Revision: Decodable, Equatable, Identifiable {
-        let id: String
+    public struct Revision: Equatable, Identifiable {
+        public let id: String
         let claimId: String
         let kind: String
         let before: [String: JSONValue]
@@ -59,10 +60,6 @@ enum StatementHistory {
         let createdAt: String
     }
 
-    struct Answer: Decodable, Equatable {
-        let items: [Revision]
-    }
-
     /// Fields that move without the statement changing: counts, scores, clocks.
     static let quietFields: Set<String> = [
         "updated_at", "created_at", "mention_count", "corroboration_count", "weighted_corroboration_count",
@@ -70,19 +67,19 @@ enum StatementHistory {
         "predicted_confidence", "predicted_by", "prediction"
     ]
 
-    struct Change: Equatable {
-        let field: String
-        let oldValue: String
-        let newValue: String
+    public struct Change: Equatable {
+        public let field: String
+        public let oldValue: String
+        public let newValue: String
     }
 
     /// Who or what made a change: a model is drawn as a machine, a person by name.
-    enum Actor: Equatable {
+    public enum Actor: Equatable {
         case model(String)
         case person(String)
         case unrecorded
 
-        var symbol: String {
+        public var symbol: String {
             switch self {
             case .model: "cpu"
             case .person: "person.fill"
@@ -90,7 +87,7 @@ enum StatementHistory {
             }
         }
 
-        var name: String {
+        public var name: String {
             switch self {
             case .model(let name), .person(let name): name
             case .unrecorded: "Nobody recorded who"
@@ -98,25 +95,25 @@ enum StatementHistory {
         }
     }
 
-    struct Version: Equatable, Identifiable {
+    public struct Version: Equatable, Identifiable {
         /// 1 is the first reading; each change makes the next number.
-        let number: Int
+        public let number: Int
         /// What the change that made this version changed; empty for version 1.
-        let changes: [Change]
-        let actor: Actor?
-        let kind: String?
-        let verdict: String?
-        let reason: String?
-        let time: String?
+        public let changes: [Change]
+        public let actor: Actor?
+        public let kind: String?
+        public let verdict: String?
+        public let reason: String?
+        public let time: String?
         /// The revision to send to go back to this version; nil for the current one.
-        let revertRevisionId: String?
-        var isCurrent: Bool { revertRevisionId == nil }
-        var id: Int { number }
-        var rowIdentifier: String { "inspector.statement.history.version.\(number)" }
+        public let revertRevisionId: String?
+        public var isCurrent: Bool { revertRevisionId == nil }
+        public var id: Int { number }
+        public var rowIdentifier: String { "inspector.statement.history.version.\(number)" }
     }
 
-    static let historyIdentifier = "inspector.statement.history"
-    static let revertIdentifier = "inspector.statement.history.revert"
+    public static let historyIdentifier = "inspector.statement.history"
+    public static let revertIdentifier = "inspector.statement.history.revert"
 
     /// The reader's wording for the reasons the engine itself gives; a model's own reason text is shown as it wrote it.
     static func reason(code: String?, text: String?) -> String? {
@@ -148,7 +145,7 @@ enum StatementHistory {
     }
 
     /// The versions, oldest first. `current` is the statement as it stands.
-    static func versions(revisions: [Revision], current: [String: JSONValue]) -> [Version] {
+    public static func versions(revisions: [Revision], current: [String: JSONValue]) -> [Version] {
         var versions = [Version(number: 1, changes: [], actor: nil, kind: nil, verdict: nil, reason: nil, time: nil,
                                 revertRevisionId: revisions.first?.id)]
         for (index, revision) in revisions.enumerated() {
@@ -165,12 +162,12 @@ enum StatementHistory {
     }
 
     /// "its evidence changed": the statement waits for a person.
-    static func evidenceChanged(_ current: [String: JSONValue]) -> Bool {
+    public static func evidenceChanged(_ current: [String: JSONValue]) -> Bool {
         current["evidence_changed"] == .bool(true)
     }
 
     /// The engine's time as a reader sees it; the text as given when it does not parse.
-    static func shownTime(_ time: String) -> String {
+    public static func shownTime(_ time: String) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let plain = ISO8601DateFormatter()
@@ -178,14 +175,25 @@ enum StatementHistory {
                 ?? ISO8601DateFormatter().date(from: time + "Z") else { return time }
         return date.formatted(date: .abbreviated, time: .shortened)
     }
+}
 
-    static func decode(_ data: Data) throws -> Answer {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        return try decoder.decode(Answer.self, from: data)
+extension StatementHistory.JSONValue {
+    /// The fields of a generated type, as the engine sent them (the generated keys are the engine's own).
+    public static func fields(of value: some Encodable) throws -> [String: StatementHistory.JSONValue] {
+        try JSONDecoder().decode([String: StatementHistory.JSONValue].self, from: JSONEncoder().encode(value))
     }
+}
 
-    static func decodeStatement(_ data: Data) throws -> [String: JSONValue] {
-        try JSONDecoder().decode([String: JSONValue].self, from: data)
+extension StatementHistory.Revision {
+    /// A version as the generated client reads it from `GET /api/claims/{id}/revisions`.
+    public init(_ revision: Components.Schemas.StatementRevision) throws {
+        self.init(
+            id: revision.id ?? "", claimId: revision.claimId, kind: revision.kind?.rawValue ?? "edit",
+            before: try StatementHistory.JSONValue.fields(of: revision.before),
+            changedBy: revision.changedBy, changedByKind: revision.changedByKind?.rawValue,
+            model: revision.model, promptVersion: revision.promptVersion, verdict: revision.verdict,
+            reasonCode: revision.reasonCode, reasonText: revision.reasonText,
+            createdAt: revision.createdAt.map { ISO8601DateFormatter().string(from: $0) } ?? ""
+        )
     }
 }

@@ -8,33 +8,40 @@
 //  statement whose evidence changed.
 //
 
-@testable import Fichero
+import FicheroAPIClient
+@testable import FicheroCore
 import XCTest
 
 final class StatementHistoryTests: XCTestCase {
     private typealias History = StatementHistory
 
+    /// The engine's answer as the generated client reads it, then through the mapping the app ships.
     private func answer(_ json: String) throws -> [History.Revision] {
-        try History.decode(Data(json.utf8)).items
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let listed = try decoder.decode(Components.Schemas.StatementRevisionList.self, from: Data(json.utf8))
+        return try listed.items.map(History.Revision.init)
     }
 
+    /// A statement as the generated client reads it (only `text` is required), then as the app takes its fields.
     private func statement(_ json: String) throws -> [String: History.JSONValue] {
-        try History.decodeStatement(Data(json.utf8))
+        let claim = try JSONDecoder().decode(Components.Schemas.KnowledgeClaim.self, from: Data(json.utf8))
+        return try History.JSONValue.fields(of: claim)
     }
 
     private let twoRevisions = """
     {"items":[
-     {"id":"r1","claim_id":"c","kind":"review","before":{"text":"3,501","updated_at":"a","polarity":"affirmed"},
+     {"id":"r1","claim_id":"c","kind":"review","before":{"text":"3,501","updated_at":"a"},
       "changed_by":"review-model","changed_by_kind":"model","model":"m-1","prompt_version":"p-7",
       "verdict":"corrected","reason_code":"figures_agree","reason_text":"the figures and the total agree",
       "created_at":"2026-12-17T10:00:00Z"},
-     {"id":"r2","claim_id":"c","kind":"edit","before":{"text":"3,051","updated_at":"b","polarity":"affirmed"},
-      "changed_by":"Ana","changed_by_kind":"person","created_at":"2026-12-17T11:00:00Z"}]}
+     {"id":"r2","claim_id":"c","kind":"edit","before":{"text":"3,051","updated_at":"b"},
+      "changed_by":"Ana","changed_by_kind":"person","created_at":"2026-12-17T11:00:00Z"}],"count":2}
     """
 
     func testVersionsComeInOrderWithTheOldAndTheNewValue() throws {
         let versions = History.versions(revisions: try answer(twoRevisions),
-                                   current: try statement(#"{"text":"3,051 pesos","updated_at":"c","polarity":"affirmed"}"#))
+                                   current: try statement(#"{"text":"3,051 pesos"}"#))
         XCTAssertEqual(versions.map(\.number), [1, 2, 3])
         XCTAssertEqual(versions[1].changes, [.init(field: "text", oldValue: "3,501", newValue: "3,051")])
         XCTAssertEqual(versions[2].changes, [.init(field: "text", oldValue: "3,051", newValue: "3,051 pesos")])
@@ -67,8 +74,8 @@ final class StatementHistoryTests: XCTestCase {
     }
 
     func testCountsAndClocksAreNotChanges() throws {
-        let old = try statement(#"{"text":"a","mention_count":1,"updated_at":"a"}"#)
-        let new = try statement(#"{"text":"a","mention_count":2,"updated_at":"b"}"#)
+        let old = try statement(#"{"text":"a","mention_count":1}"#)
+        let new = try statement(#"{"text":"a","mention_count":2}"#)
         XCTAssertTrue(History.changes(from: old, to: new).isEmpty)
     }
 
@@ -80,7 +87,7 @@ final class StatementHistoryTests: XCTestCase {
     }
 
     func testAChangeNobodyRecordedSaysSo() throws {
-        let json = #"{"items":[{"id":"r","claim_id":"c","kind":"edit","before":{"text":"a"},"created_at":"2026-12-17T10:00:00Z"}]}"#
+        let json = #"{"items":[{"id":"r","claim_id":"c","kind":"edit","before":{"text":"a"},"created_at":"2026-12-17T10:00:00Z"}],"count":1}"#
         let revisions = try answer(json)
         XCTAssertEqual(History.versions(revisions: revisions, current: ["text": .string("b")])[1].actor, .unrecorded)
     }
@@ -91,9 +98,9 @@ final class StatementHistoryTests: XCTestCase {
     }
 
     func testAStatementWhoseEvidenceChangedIsMarked() throws {
-        XCTAssertTrue(History.evidenceChanged(try statement(#"{"evidence_changed":true}"#)))
-        XCTAssertFalse(History.evidenceChanged(try statement(#"{"evidence_changed":false}"#)))
-        XCTAssertFalse(History.evidenceChanged(try statement(#"{}"#)))
+        XCTAssertTrue(History.evidenceChanged(try statement(#"{"text":"x","evidence_changed":true}"#)))
+        XCTAssertFalse(History.evidenceChanged(try statement(#"{"text":"x","evidence_changed":false}"#)))
+        XCTAssertFalse(History.evidenceChanged(try statement(#"{"text":"x"}"#)))
     }
 
     func testTheTimeIsShownForAReaderAndAnUnreadableOneAsGiven() {
