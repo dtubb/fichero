@@ -12,7 +12,7 @@ from fichero_server.knowledge.names_scorer import score_names
 from fichero_server.llm import local_models
 from fichero_server.training import extractor_lora_local as trainer
 from tests.unit.jobs.test_training_on_this_mac import mac  # noqa: F401  (fixture)
-from tests.unit.kg.test_spacy_names_trainer import _twelve_pages
+from tests.unit.knowledge.test_spacy_names_trainer import _twelve_pages
 
 REQUEST = {"name": "mine", "base": "some-org/small-model", "seed": 7}
 
