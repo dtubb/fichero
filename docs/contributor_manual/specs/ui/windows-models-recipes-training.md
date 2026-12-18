@@ -172,7 +172,7 @@ find and add one.
 - `models.providers.detail` — **[PARTIAL]** (#6588, #7337; app) a provider's page is native SwiftUI laid out independently of its
   content: the key (`models.providers.key-saves-on-paste`), its models, where it runs, spend. Content
   of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Built:* `ModelsProviderPage` (state, where it runs, the key, and the provider's models), in a form of its own width. *Not built:* spend. *Tests:* ModelsProvidersDetailTests (the key's one action by state, where it runs); ProviderDetailSplitLayoutTests (a long page lays out repeatedly in an `NSSplitView`).
-- `models.providers.key-saves-on-paste` — **[BROKEN]** (#6588, #8111; owner 2026-12-13; app + engine; re-tagged from [OK] 2026-12-18: on build 2026.12.17.2 a key pasted here never reaches the engine and the red "requires an API key" stays, while the same key entered in Settings works; the fix is one key-entry view and one save path shared with Settings, `keys.one-entry-one-save-path` and `keys.either-window-is-the-engines-key` in `ai/ai-settings.md`) the key behaves like System Settings ›
+- `models.providers.key-saves-on-paste` — **[BROKEN]** (#6588, #8111; owner 2026-12-13; app + engine) the key behaves like System Settings ›
   Passwords: a paste or an edit saves it after a short pause, with no Save, Replace or Test button; a saved key shows as four
   dots and its last four characters (read back from the Keychain, so it survives the window reloading), and is tested by
   itself, its result at the end of the row ("Works" in secondary text, or the provider's short reason in red); ⌫ on the
@@ -181,7 +181,7 @@ find and add one.
   saved never tests as "No API key configured". *Built:* `ModelsProvidersStore.keyChanged`, `saveKey`, `readSavedKey`,
   `check`, `alert`; `ModelsProviderRules.masked`, `keyActions`; the test route's `llm.get_api_key`. *Tests:*
   `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProviderKeyTests.swift`;
-  `fichero-server/tests/unit/api/test_routes_providers.py::TestProviderKeysAndConnection::test_a_key_the_app_just_supplied_is_the_key_the_test_uses`.
+  `fichero-server/tests/unit/api/test_routes_providers.py::TestProviderKeysAndConnection::test_a_key_the_app_just_supplied_is_the_key_the_test_uses`. *Was:* [OK] until 2026-12-18, re-tagged for #8111: on build 2026.12.17.2 a key pasted here never reaches the engine and the red "requires an API key" stays, while the same key entered in Settings works; the fix is one key-entry view and one save path shared with Settings (`keys.one-entry-one-save-path`, `keys.either-window-is-the-engines-key` in `ai/ai-settings.md`).
 - `models.providers.add-a-model` — **[PARTIAL]** (#6588; owner 2026-12-13; app) a cloud provider's page lists the models
   chosen there, with the Mac's + / − beneath: + opens "Add a Model to <Provider>", Settings' own model list for that
   provider (search, sort, filters), where clicking a model adds it at once; Done or Esc closes; − or Delete removes the
