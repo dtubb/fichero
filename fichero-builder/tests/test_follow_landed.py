@@ -277,3 +277,15 @@ def test_with_follow_before_refuse_a_running_train_does_not_hold_the_follow(monk
     monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
     assert queue.follow_due()
     assert not queue.restart_due(("old",), ".", {}, followed=True) or queue.check_tool.runner_waiting(), "the re-exec still waits for the train"
+
+
+def test_the_loop_asks_follow_landed_at_every_due_tick_even_after_a_follow(monkeypatch):
+    """Live 2026-12-18: a hand restart onto a moved checkout made the first follow "followed (already there)"; `FOLLOWED[0] or
+    follow_landed(...)` then never called follow_landed again, so follow.tip stayed at 08885b714, a touched follow.now was never read,
+    and 9fc90a80f waited for a hand restart (00:13-06:00 the same, after 6f88aead8). The call comes first; FOLLOWED only accumulates."""
+    import ast
+    import inspect
+    src = inspect.getsource(queue.run)
+    (node,) = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Assign) and ast.unparse(n.targets[0]) == "FOLLOWED[0]"]
+    first = node.value.values[0] if isinstance(node.value, ast.BoolOp) else node.value
+    assert "follow_landed(" in ast.unparse(first), "follow_landed is evaluated before FOLLOWED[0], so `or` never skips it"

@@ -5237,7 +5237,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         if heartbeat and root and follow_due():  # a landing (or a hand push) of builder code: the loop follows it, never mid-train
             FOLLOWED_AT[0] = time.time()
             try:
-                FOLLOWED[0] = FOLLOWED[0] or follow_landed(root, out).startswith("followed")
+                FOLLOWED[0] = follow_landed(root, out).startswith("followed") or FOLLOWED[0]  # always asked: a hand-moved start must not end follows
             except Exception:  # noqa: BLE001 - following is housekeeping, never the loop's death
                 journal.append("loop", state="follow-error", detail=traceback.format_exc()[-1000:])
         if heartbeat and root and rules_mark(root) != rmark:  # #7762: a rules-only edit is read in place
