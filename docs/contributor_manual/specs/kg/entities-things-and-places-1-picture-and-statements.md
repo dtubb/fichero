@@ -731,7 +731,7 @@ These are the only deterministic code in the path, and each is the same for ever
   with adverbials as date, place and roles; the denying word kept; subjects trimmed of commas and appositives;
   the object's head kept; an act with no stated agent kept with its patient as subject; a first-person act
   kept with the speaker as its asserter. It says which languages it has a parser for and proposes nothing in
-  the others, in words. *Test:* test_parser_tier_shape.py (the four sources of #7823, as invented pages).
+  the others, in words. *Built:* (#7823) one statement per clause; dates in `time_start`, with place and qualifiers; appositives; reported speech; `link_mentions`; `malformed_span`; a recipient is a `to` qualifier, not part of the object. *Not built:* the parser tier proposes no alias for the knowledge graph (those proposals were dropped). *Test:* test_parser_tier_shape.py (the four sources of #7823, as invented pages).
 - `etp.extract.mentions-in-one-document-are-linked-as-proposals` — **[GAP]** (#7819) within a document, a short
   or repeated mention ("the said Pedro", "her will", "the pin") is linked to the entity it means as a proposal
   with its reason and span; only a form that matches exactly one entity named on that page is linked without
