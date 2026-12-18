@@ -123,18 +123,16 @@ def test_a_pdf_imports_its_pages_text_labels_and_word_boxes_without_pymupdf(tmp_
     label, the words of the text layer with their boxes) goes through pypdfium2."""
     import sys
 
-    import fitz
-
     import fichero_server.importers.ingest as ingest
     from fichero_server.models import Artifact, DocType, Document
+    from tests.pdf_writer import PdfPage, write_pdf
 
     path = tmp_path / "labelled.pdf"
-    pdf = fitz.open()
-    for body in ("Marshall surveyed the river", "Second page of the report"):
-        pdf.new_page().insert_text((72, 144), body, fontsize=12)
-    pdf.set_page_labels([{"startpage": 0, "prefix": "", "style": "r", "firstpagenum": 1}])
-    pdf.save(str(path))
-    pdf.close()
+    write_pdf(
+        path,
+        [PdfPage(texts=[(72, 144, body, 12)]) for body in ("Marshall surveyed the river", "Second page of the report")],
+        page_labels=[{"startpage": 0, "prefix": "", "style": "r", "firstpagenum": 1}],
+    )
     monkeypatch.setitem(sys.modules, "fitz", None)
     monkeypatch.setitem(sys.modules, "pymupdf", None)
     monkeypatch.setattr(ingest, "_kreuzberg_pdf_pages", lambda _path: [])

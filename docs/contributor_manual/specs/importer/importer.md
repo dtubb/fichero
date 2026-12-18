@@ -193,8 +193,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   while one is there; `fichero-server/tests/unit/importers/test_pdf_annotations_import.py`); no engine module
   imports `fitz` or `pymupdf`, held by `test_no_engine_module_imports_pymupdf` in
   `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`. *Not built:* the
-  dependency's removal: PyMuPDF is still in the engine's `pyproject.toml` and its lock, and six test files build
-  or check their PDFs with it (the others write theirs with `fichero-server/tests/pdf_writer.py`; the six are
+  dependency's removal: PyMuPDF is still in the engine's `pyproject.toml` and its lock, and two test files build
+  or check their PDFs with it: `test_pdf_batch_render.py` needs an encrypted file, and it and
+  `test_pdf_text_layer_geometry.py` compare pdfium's output with PyMuPDF's (the others write theirs, annotations
+  included, with `fichero-server/tests/pdf_writer.py`; the two are
   listed in `test_only_the_listed_test_files_import_pymupdf`, `fichero-server/tests/unit/media/test_pdf_writer.py`, a
   list that only shrinks). Nothing reads through pypdf, which is in neither the engine's dependencies nor its lock (only
   the app bundle lists it). A text-layer artifact still records its provider as `pymupdf`, the value saved rows and
