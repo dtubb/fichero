@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fichero_builder import check_tool, client, journal  # noqa: E402
+from fichero_builder import builder_suite, check_tool, client, journal  # noqa: E402
 
 REAL_STATE = journal.STATE  # the state dir the environment names, read before any test patches it
 _BEFORE = set(p.name for p in REAL_STATE.iterdir()) if REAL_STATE.is_dir() else set()
@@ -34,5 +34,5 @@ def pytest_sessionfinish(session, exitstatus):
         return
     new = sorted(set(p.name for p in REAL_STATE.iterdir()) - _BEFORE)
     if new:
-        print(f"\nthe builder tests wrote into the real state dir {REAL_STATE}: {new[:10]}", file=sys.stderr)
+        print(f"\n{builder_suite.leak_line(REAL_STATE, new[:10])}", file=sys.stderr)
         session.exitstatus = 1

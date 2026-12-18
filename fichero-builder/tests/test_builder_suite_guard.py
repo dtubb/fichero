@@ -85,6 +85,17 @@ def test_a_green_base_opens_nothing_and_a_run_that_collected_nothing_is_a_red_ca
     assert builder_suite.failing_cases(2, "ImportError while collecting") == [builder_suite.NO_RESULT]
 
 
+def test_a_run_red_only_on_the_state_dir_guard_names_the_leaked_files_not_no_result():
+    """The canary at 566e9771b and 54e732f3e: every case passed, the conftest's session guard found a `journal.jsonl` in the real
+    state dir and exited 1, and the step said only `builder-suite: no result`. The guard's line is the case, without its scratch path."""
+    from fichero_builder import builder_suite
+    line = builder_suite.leak_line(Path("/scratch/check-home-x/.local/state/fichero-builder"), ["journal.jsonl", "x.lock"])
+    out = f"2481 passed, 4 skipped in 1992.46s\n\n{line}\n\n{line}\n"  # xdist: the controller and each worker print it
+    assert builder_suite.failing_cases(1, out) == [f"builder-suite: {builder_suite.LEAKED}: journal.jsonl, x.lock"]
+    assert builder_suite.failing_cases(1, f"FAILED tests/test_a.py::test_x\n{line}") == [
+        "tests/test_a.py::test_x", f"builder-suite: {builder_suite.LEAKED}: journal.jsonl, x.lock"]
+
+
 def test_a_new_red_after_a_red_base_is_a_new_step(tmp_path, monkeypatch):
     root = _repo(tmp_path)
     steps, alerts = _lane(monkeypatch, tmp_path)
