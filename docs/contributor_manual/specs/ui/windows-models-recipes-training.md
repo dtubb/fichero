@@ -172,7 +172,7 @@ find and add one.
 - `models.providers.detail` — **[PARTIAL]** (#6588, #7337; app) a provider's page is native SwiftUI laid out independently of its
   content: the key (`models.providers.key-saves-on-paste`), its models, where it runs, spend. Content
   of any length lays out in the window's `NSSplitView` without an exception (the #7337 crash). *Built:* `ModelsProviderPage` (state, where it runs, the key, and the provider's models), in a form of its own width. *Not built:* spend. *Tests:* ModelsProvidersDetailTests (the key's one action by state, where it runs); ProviderDetailSplitLayoutTests (a long page lays out repeatedly in an `NSSplitView`).
-- `models.providers.key-saves-on-paste` — **[OK]** (#6588; owner 2026-12-13; app + engine) the key behaves like System Settings ›
+- `models.providers.key-saves-on-paste` — **[BROKEN]** (#6588, #8111; owner 2026-12-13; app + engine; re-tagged from [OK] 2026-12-18: on build 2026.12.17.2 a key pasted here never reaches the engine and the red "requires an API key" stays, while the same key entered in Settings works; the fix is one key-entry view and one save path shared with Settings, `keys.one-entry-one-save-path` and `keys.either-window-is-the-engines-key` in `ai/ai-settings.md`) the key behaves like System Settings ›
   Passwords: a paste or an edit saves it after a short pause, with no Save, Replace or Test button; a saved key shows as four
   dots and its last four characters (read back from the Keychain, so it survives the window reloading), and is tested by
   itself, its result at the end of the row ("Works" in secondary text, or the provider's short reason in red); ⌫ on the
