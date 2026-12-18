@@ -75,7 +75,7 @@ final class CrashPathsUITests: XCTestCase {
     /// socket or lock may block the next launch).
     func testKillNineEngineAndRelaunchReachesLibrary() throws {
         launchApp()
-        let pids = enginePIDs()
+        let pids = engineChildPIDs()
         XCTAssertFalse(pids.isEmpty, "No \"Fichero Server\" process found while the library was open: nothing to kill.")
         for pid in pids { kill(pid, SIGKILL) }
         app.terminate()
@@ -115,10 +115,11 @@ final class CrashPathsUITests: XCTestCase {
         }
     }
 
-    private func enginePIDs() -> [pid_t] {
+    /// Only the engine this test's app launched: a child of the app process, never another engine of the user.
+    private func engineChildPIDs() -> [pid_t] {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
-        proc.arguments = ["-x", "Fichero Server"]
+        proc.arguments = ["-x", "-P", String(app.processIdentifier), "Fichero Server"]
         let out = Pipe()
         proc.standardOutput = out
         try? proc.run()
@@ -138,13 +139,16 @@ final class CrashPathsUITests: XCTestCase {
         var env = ProcessInfo.processInfo.environment
         env["PYTHONPATH"] = repo.appendingPathComponent("fichero-server/src").path
         proc.environment = env
-        let err = Pipe()
-        proc.standardError = err
-        proc.standardOutput = Pipe()
+        let logFile = dir.appendingPathComponent("fixture-builder.log")
+        FileManager.default.createFile(atPath: logFile.path, contents: nil)
+        let logHandle = try FileHandle(forWritingTo: logFile)
+        proc.standardError = logHandle
+        proc.standardOutput = logHandle
         try proc.run()
         proc.waitUntilExit()
+        try? logHandle.close()
         guard proc.terminationStatus == 0 else {
-            let text = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            let text = (try? String(contentsOf: logFile, encoding: .utf8)) ?? ""
             throw UITestEngineHarness.HarnessError.seedFailed("fixture builder exited \(proc.terminationStatus): \(text)")
         }
         return library

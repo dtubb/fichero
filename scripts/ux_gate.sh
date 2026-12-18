@@ -12,7 +12,7 @@
 # Results dir: *.xcresult, screenshots/, engine.log, crash-reports/, engine-restarts.txt, verdict.txt.
 # RED (exit 1) on any failed leg, any new Fichero / Fichero Server crash report, or an engine auto-restart outside leg 3.
 # Env: FICHERO_REUSE_ENGINE_BUNDLE=1 reuses a built engine bundle (as verify_embedded_launch.sh does).
-#      FICHERO_UX_GATE_ANY_USER=1 skips the fichero-ux session check (this script's own tests only).
+# Keeps the last 7 runs under $HOME/ux-gate-results.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 2
@@ -23,13 +23,14 @@ RESULTS=""
 if [ "${1:-}" = "--results" ]; then RESULTS="${2:?--results needs a directory}"; shift 2; fi
 [ $# -eq 0 ] || { echo "error: unknown argument '$1'" >&2; exit 2; }
 
-if [ "${FICHERO_UX_GATE_ANY_USER:-0}" != "1" ]; then
-  [ "$(id -un)" = "fichero-ux" ] || { echo "ux_gate: run it as fichero-ux (this is $(id -un))" >&2; exit 2; }
-  [ "$(launchctl managername 2>/dev/null)" = "Aqua" ] || { echo "ux_gate: not in the Aqua session; XCUITest needs it" >&2; exit 2; }
-fi
+[ "$(id -un)" = "fichero-ux" ] || { echo "ux_gate: run it as fichero-ux (this is $(id -un))" >&2; exit 2; }
+[ "$(launchctl managername 2>/dev/null)" = "Aqua" ] || { echo "ux_gate: not in the Aqua session; XCUITest needs it" >&2; exit 2; }
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
-RESULTS="${RESULTS:-$HOME/ux-gate-results/$STAMP}"
+if [ -z "$RESULTS" ]; then
+  ls -1dt "$HOME"/ux-gate-results/*/ | tail -n +8 | xargs rm -rf
+  RESULTS="$HOME/ux-gate-results/$STAMP"
+fi
 mkdir -p "$RESULTS/screenshots" "$RESULTS/crash-reports" || exit 2
 PROJECT="fichero/fichero.xcodeproj"
 DD="$ROOT/fichero/build/dd-ux-gate"

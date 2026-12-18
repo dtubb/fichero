@@ -4,7 +4,7 @@
 The 2026.12.17 crashes (#8041, #8042, #8043) came from opening a library full of
 PDFs that name a font and carry no font program, so the renderer has to substitute
 one for every page. This builds that library from nothing: every PDF is written by
-hand (stdlib only), each page names a font that no Mac has and has no FontFile.
+hand (the PDFs are stdlib-only), each page names a font that no Mac has and has no FontFile.
 Never real user data, never field notes, never a real archive.
 
 Usage:
