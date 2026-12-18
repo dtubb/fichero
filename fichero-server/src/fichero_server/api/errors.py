@@ -31,3 +31,13 @@ class ErrorDetail(BaseModel):
     """
 
     detail: str | dict[str, Any]
+
+
+# The contract text of the key sign-in refusals (ML-DSA-65 only), shared by the routes that raise them.
+SIGN_IN_REFUSED_401 = {
+    401: {"model": ErrorDetail, "description": "Sign-in refused, or the key's algorithm is no longer accepted."}
+}
+REKEY_REFUSED = {
+    401: {"model": ErrorDetail, "description": "No key sign-in, an unknown nonce, or a signature that does not verify."},
+    403: {"model": ErrorDetail, "description": "The client is revoked or has no key."},
+}

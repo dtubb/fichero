@@ -3844,7 +3844,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3911,7 +3911,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "No key sign-in, an unknown nonce, or a signature that does not verify.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3921,7 +3921,7 @@
             }
           },
           "403": {
-            "description": "Forbidden",
+            "description": "The client is revoked or has no key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3988,7 +3988,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4055,7 +4055,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4594,7 +4594,7 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
             "content": {
               "application/json": {
                 "schema": {

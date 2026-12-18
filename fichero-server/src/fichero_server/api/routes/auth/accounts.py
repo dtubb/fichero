@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from fichero_server.security import accounts, launch_secret
 from fichero_server.security.multiuser import MULTIUSER_OFF_DETAIL, MultiuserOff
-from fichero_server.api.errors import ErrorDetail
+from fichero_server.api.errors import REKEY_REFUSED, SIGN_IN_REFUSED_401
 from fichero_server.api.auth import _rate_limit_scope_from_request, _use_multiuser_auth, auth_kind_from_request
 from fichero_server.db.app import AppDatabase, get_app_db
 from fichero_server.models import _new_id as new_id
@@ -1025,7 +1025,7 @@ def _signature_is_valid(public_key_pem: str, message: bytes, signature: str, alg
     return True
 
 
-@auth_router.post("/challenge", response_model=ChallengeResponse, responses={401: {'model': ErrorDetail}})
+@auth_router.post("/challenge", response_model=ChallengeResponse, responses=SIGN_IN_REFUSED_401)
 def challenge(body: ChallengeRequest, app_db: AppDatabase = Depends(get_app_database)) -> ChallengeResponse:
     # An unknown and a revoked client look the same, so ids cannot be probed.
     client = _live_client(app_db, body.client_id)
@@ -1062,7 +1062,7 @@ def _rekey_message(engine_id: str, client_id: str, nonce: str, expires_at: int, 
     ).encode()
 
 
-@auth_router.post("/rekey", response_model=StatusResponse, responses={401: {'model': ErrorDetail}, 403: {'model': ErrorDetail}})
+@auth_router.post("/rekey", response_model=StatusResponse, responses=REKEY_REFUSED)
 def rekey(
     body: RekeyRequest, request: Request, app_db: AppDatabase = Depends(get_app_database)
 ) -> StatusResponse:
@@ -1145,7 +1145,7 @@ def _key_holder(app_db: AppDatabase, public_key_pem: str):
     return holders[0] if holders else None
 
 
-@auth_router.post("/key-challenge", response_model=ChallengeResponse, responses={401: {'model': ErrorDetail}})
+@auth_router.post("/key-challenge", response_model=ChallengeResponse, responses=SIGN_IN_REFUSED_401)
 def key_challenge(body: KeyChallengeRequest, app_db: AppDatabase = Depends(get_app_database)) -> ChallengeResponse:
     """`multiuser.second-device-by-synced-key`: a nonce for any valid P-256 key, whether or not it is registered, so the
     answer does not say who holds a key; the sign-in refuses an unknown one. Counted apart from client sign-ins."""
@@ -1171,7 +1171,7 @@ def key_challenge(body: KeyChallengeRequest, app_db: AppDatabase = Depends(get_a
     )
 
 
-@auth_router.post("/sign-in-by-key", response_model=SignInResponse, responses={401: {'model': ErrorDetail}})
+@auth_router.post("/sign-in-by-key", response_model=SignInResponse, responses=SIGN_IN_REFUSED_401)
 def sign_in_by_key(body: KeySignInRequest, app_db: AppDatabase = Depends(get_app_database)) -> SignInResponse:
     """Sign in with a trusted key from a device the engine has not seen: on the first success the engine registers a new
     `device` client (named by the device, same key, same person); a repeat from the same device reuses that row."""
@@ -1552,7 +1552,7 @@ def register_local_client(
     return SignInClient(id=client.id, kind=client.kind, name=client.name)
 
 
-@auth_router.post("/sign-in", response_model=SignInResponse, responses={401: {'model': ErrorDetail}})
+@auth_router.post("/sign-in", response_model=SignInResponse, responses=SIGN_IN_REFUSED_401)
 def sign_in(body: SignInRequest, app_db: AppDatabase = Depends(get_app_database)) -> SignInResponse:
     now = time.time()
     recent = [t for t in _sign_in_failures.get(body.client_id, []) if now - t < 60]
