@@ -187,8 +187,9 @@ final class ImageEditingService {
             return try await Self.decodePreview(from: data)
         case .unprocessableContent:
             throw ImageEditingError.unexpectedStatus(status: 422, bodyPeek: "validation error")
-        case .undocumented(let statusCode, _):
-            throw ImageEditingError.unexpectedStatus(status: statusCode, bodyPeek: "<undocumented>")
+        case .undocumented(let statusCode, let payload):
+            throw ImageEditingError.unexpectedStatus(
+                status: statusCode, bodyPeek: await EngineErrorDetail.message(from: payload) ?? "<undocumented>")
         }
     }
 

@@ -84,8 +84,9 @@ extension DocumentService {
             return try okResponse.body.json.items.map {
                 PageExportChoice.Format(name: $0.name, extensions: $0.extensions, writes: $0.writes)
             }
-        case .undocumented(let statusCode, _):
-            throw DocumentServiceError.serverError("Fichero Server answered \(statusCode) for its formats.")
+        case .undocumented(let statusCode, let payload):
+            let words = await EngineErrorDetail.message(from: payload)
+            throw DocumentServiceError.serverError(words ?? "Fichero Server answered \(statusCode) for its formats.")
         }
     }
 
