@@ -52,9 +52,11 @@ def _start(engine: str, home: Path, sock: str, log: Path) -> subprocess.Popen:
     env = dict(os.environ, HOME=str(home), FICHERO_UDS_PATH=sock, FICHERO_MULTIUSER="0", **extra)
     for name in ("FICHERO_BASE_PATH", "FICHERO_TOKEN_DIR", "FICHERO_MODEL_STORE_ROOT"):
         env.pop(name, None)
-    return subprocess.Popen(
+    proc = subprocess.Popen(
         cmd, env=env, stdout=log.open("ab"), stderr=subprocess.STDOUT, start_new_session=True,
     )
+    proc.gate_engine, proc.gate_started = engine, time.monotonic()  # for the sandbox-trap refusal in _wait
+    return proc
 
 
 def _healthy(sock: str) -> bool:
@@ -93,6 +95,21 @@ def _last_error(log: Path) -> str:
     return lines[-1].strip() if lines else "no Error line in the log"
 
 
+#: exit 133 = 128 + SIGTRAP; Popen reports the signal as -5.
+SANDBOX_TRAP_CODES = (133, -signal.SIGTRAP)
+
+
+def _refuse_sandbox_trap(proc: subprocess.Popen) -> None:
+    """The shipped engine is signed with app-sandbox + inherit: run alone it traps in libsecinit before any Python runs.
+    That is not an upgrade failure, so the gate refuses instead of reporting a launch problem."""
+    if proc.returncode in SANDBOX_TRAP_CODES and time.monotonic() - proc.gate_started < 2:
+        raise SystemExit(
+            f"the packaged engine {proc.gate_engine} exited {proc.returncode} (SIGTRAP) within 2 s: it is signed with "
+            "app-sandbox + inherit and cannot run standalone (libsecinit traps before any Python runs). Run the gate on "
+            "the staged engine before it is signed into the sandbox, or launch it through the parent Fichero.app."
+        )
+
+
 def _wait(proc: subprocess.Popen, sock: str, budget: float, until=None) -> bool:
     """True when health answers (or `until()` holds, if given) before the budget; False if the engine exits or time ends."""
     end = time.monotonic() + budget
@@ -102,6 +119,7 @@ def _wait(proc: subprocess.Popen, sock: str, budget: float, until=None) -> bool:
         if until is None and _healthy(sock):
             return True
         if proc.poll() is not None:
+            _refuse_sandbox_trap(proc)
             return False
         time.sleep(0.1 if until else 0.3)
     return False
