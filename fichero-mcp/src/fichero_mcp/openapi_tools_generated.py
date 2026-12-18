@@ -8863,7 +8863,7 @@ def fichero_source_settings_resolve_many(
 
 def fichero_sources_list(
 ) -> Any:
-    'List Sources\n\nList all source documents.\n\nRoute: GET /api/sources (toolset `sources`; reads).'
+    'List Sources\n\nList the source documents; one in the Trash is left out (#5406).\n\nRoute: GET /api/sources (toolset `sources`; reads).'
     return _rt.call("GET", "/api/sources")
 
 

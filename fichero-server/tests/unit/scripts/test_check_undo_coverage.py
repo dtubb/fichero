@@ -237,3 +237,56 @@ class TestOnlyTheHelperFilesAStepOnAnUndoManager:
         monkeypatch.setattr(sys, "argv", ["check_undo_coverage.py"])
         assert check_undo_coverage.main() == 1
         assert "NewView.swift" in capsys.readouterr().out
+
+
+class TestACallOfAnAuditedActionGoesThroughTheHelper:
+    """`undo.one-path` (#5109): the other half of the axis. A Swift file that invokes an audited action
+    names the helper that registers its row (`UndoableChange`, or `AuditedAction.run` over it), or is
+    listed with the reason it registers no step."""
+
+    _CALL = "func f() async throws { _ = try await actions.invokeAction(name: \"note.delete\", params: p) }\n"
+
+    def test_a_call_with_no_helper_in_its_file_is_found(self, tmp_path):
+        view = tmp_path / "SomeView.swift"
+        view.write_text(self._CALL)
+        assert check_undo_coverage.action_calls_outside_the_helper([view]) == [str(view)]
+
+    def test_the_generated_method_called_directly_is_found_too(self, tmp_path):
+        store = tmp_path / "SomeStore.swift"
+        store.write_text("func f() async throws { _ = try await client.api.invokeActionApiActionsInvokePost(body: b) }\n")
+        assert check_undo_coverage.action_calls_outside_the_helper([store]) == [str(store)]
+
+    def test_a_call_in_a_file_that_uses_the_helper_is_not(self, tmp_path):
+        batch = tmp_path / "Batch.swift"
+        batch.write_text(
+            "func f() async throws { try await UndoableChange.batch(ids, named: n, service: s, steps: w, change: { id in\n"
+            "    [try await actions.invokeAction(name: \"note.delete\", params: id).auditId] }) }\n")
+        verb = tmp_path / "Verb.swift"
+        verb.write_text("func f() async throws { try await AuditedAction.run(\"note.delete\", params: p, actionName: n, "
+                        "actionsService: s, steps: w) }\n")
+        assert check_undo_coverage.action_calls_outside_the_helper([batch, verb]) == []
+
+    def test_the_helper_named_only_in_a_comment_does_not_cover_a_call(self, tmp_path):
+        view = tmp_path / "SomeView.swift"
+        view.write_text("// UndoableChange.run registers this elsewhere\n" + self._CALL)
+        assert check_undo_coverage.action_calls_outside_the_helper([view]) == [str(view)]
+
+    def test_a_call_named_only_in_a_comment_is_not_a_call(self, tmp_path):
+        view = tmp_path / "SomeView.swift"
+        view.write_text("// was: actions.invokeAction(name: n, params: p)\nfunc f() {}\n")
+        assert check_undo_coverage.action_calls_outside_the_helper([view]) == []
+
+    def test_in_the_app_only_the_listed_files_do_and_each_says_why(self):
+        found = check_undo_coverage.action_calls_outside_the_helper(check_undo_coverage.SWIFT_SOURCES)
+        assert set(found) == set(check_undo_coverage.KNOWN_CALLS_OUTSIDE_THE_HELPER)
+        assert not set(found) & set(check_undo_coverage.ACTION_DOORS)
+        assert all(reason.strip() for reason in check_undo_coverage.KNOWN_CALLS_OUTSIDE_THE_HELPER.values())
+
+    def test_a_new_one_fails_the_guard(self, monkeypatch, tmp_path, capsys):
+        view = tmp_path / "NewView.swift"
+        view.write_text(self._CALL)
+        monkeypatch.setattr(
+            check_undo_coverage, "SWIFT_SOURCES", [*check_undo_coverage.SWIFT_SOURCES, view])
+        monkeypatch.setattr(sys, "argv", ["check_undo_coverage.py"])
+        assert check_undo_coverage.main() == 1
+        assert "NewView.swift" in capsys.readouterr().out

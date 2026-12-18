@@ -181,8 +181,8 @@ async def upsert_source(
 async def list_sources(
     db: Database = Depends(get_library_database),
 ) -> SourceListResponse:
-    """List all source documents."""
-    sources = [_to_response(d) for d in db.all(Document) if _is_source_document(d)]
+    """List the source documents; one in the Trash is left out (#5406)."""
+    sources = [_to_response(d) for d in db.all(Document) if _is_source_document(d) and d.deleted_at is None]
     return SourceListResponse(items=sources, count=len(sources))
 
 
