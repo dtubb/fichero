@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _scan_files import scan_rglob
+
 
 SRC = Path(__file__).resolve().parents[3] / "src" / "fichero_server"
 FIXTURES = Path(__file__).resolve().parents[4] / "test-fixtures" / "files"
@@ -81,7 +83,7 @@ def _names_pdfium(tree: ast.AST) -> list[int]:
 
 def test_no_module_outside_the_lock_wrapper_imports_pypdfium2_or_calls_fpdf():
     offenders = []
-    for path in SRC.rglob("*.py"):
+    for path in scan_rglob(SRC, "*.py"):
         rel = path.relative_to(SRC).as_posix()
         if rel in _ALLOWED:
             continue
