@@ -40,12 +40,8 @@ class PdfFile:
         return {key: "" if info.get(f"/{key}") is None else str(info[f"/{key}"]) for key in keys}
 
     def pages(self) -> list[Any]:
-        """The pypdf pages, for a caller that reads a page's boxes, rotation or annotations."""
+        """The pypdf pages, for a caller that reads a page's boxes or rotation."""
         return list(self._reader.pages)
-
-    def annotations(self, page: Any) -> list[Any]:
-        """The annotation dictionaries of a pypdf page, indirect references resolved."""
-        return [ref.get_object() for ref in page.get("/Annots") or []]
 
     def has_page_labels(self) -> bool:
         """True when the file defines page labels (a ``/PageLabels`` tree), as opposed to numbering pages 1, 2, 3."""
