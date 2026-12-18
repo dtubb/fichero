@@ -139,6 +139,7 @@ def main(argv=None) -> int:
     ld.add_argument("--keep-worktree", action="store_true", help="leave the worktree the work rows name: the queue's session is still open in it")
     ld.add_argument("--lane", default="", help="the lane the landing is for: named on its spec-ok-proposed rows")
     ld.add_argument("--train", default="", help="a merge train's id: the train's green is the verdict and the check; sha is merged onto the land branch")
+    ld.add_argument("--step", default="", help="the lane/step key being landed, for the issues it owes (else the lane's cursor step)")
     ld.add_argument("--train-step", default="", help="with --train: the lane/step key the train's row must list as landed")
     ld.add_argument("--state", help="where the owner's journal lives (default: the owner's journal dir)")
     tr = sub.add_parser("triage", help="clean up the repo's GitHub metadata directly by the rules in harness.toml [triage]; --dry reads only")
@@ -290,6 +291,8 @@ def main(argv=None) -> int:
     tb.add_argument("--batches", type=int, default=1, help="judge: how many batches of 50 a worker reads (each one's cost is a row)")
     tb.add_argument("--newest", action="store_true", help="judge: the newest issues first")
     tb.add_argument("--cls", default="fixed", choices=("fixed", "residue", "duplicate", "obsolete", "spec-ok"), help="recheck: the held class to read one by one")
+    tb.add_argument("--only", default="", help="plan: keep just these issue numbers (space or comma separated), e.g. the issues cited only by Part-of lines (#8090)")
+    tb.add_argument("--only-class", default="", choices=("", "fixed", "residue", "duplicate", "obsolete", "spec-ok"), help="apply: take this class alone")
     tb.add_argument("--root", default=str(Path.cwd())), tb.add_argument("--gh", default="gh"), tb.add_argument("--state")
     et = sub.add_parser("eta", help="when the backlog reaches zero: each milestone's and the whole backlog's 20/50/80%% dates at the trailing 7- and 14-day net close rate (the console's, else read from GitHub)")
     et.add_argument("--json", action="store_true"), et.add_argument("--line", action="store_true", help="the status text's one line only")
@@ -731,11 +734,12 @@ def main(argv=None) -> int:
         journal.STATE = Path(a.state) if a.state else journal.STATE
         try:  # the console's copy, when it runs and has one (worked out hourly); else one gh read here
             v = json.loads(urllib.request.urlopen("http://127.0.0.1:8766/api/roadmap", timeout=3).read())
-            est = v["estimates"]
+            est, flow = v["estimates"], v.get("flow", "")
         except (OSError, ValueError, KeyError):
-            est = eta.estimate(eta.fetch(a.root, a.gh), _t.strftime("%Y-%m-%d"))
+            rows = eta.fetch(a.root, a.gh)
+            est, flow = eta.estimate(rows, _t.strftime("%Y-%m-%d")), eta.flow(rows, _t.strftime("%Y-%m-%d"))
         if a.line:
-            print(eta.line(est))
+            print(eta.line(est, flow))
         elif a.json:
             print(json.dumps(est, indent=1, sort_keys=True))
         else:

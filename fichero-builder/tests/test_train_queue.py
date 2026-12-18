@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import check_tool, journal, queue, train
+from fichero_builder import check_tool, ci, journal, queue, train
 from test_queue_verb import Fake
 
 
@@ -1821,7 +1821,7 @@ def test_a_step_a_train_sent_back_does_not_board_again_at_the_same_head_but_does
 def test_a_train_red_at_a_guard_names_it_to_the_lane_check(world):
     """The guards a train was red at (named in its finding) are the lane check's `train_guards`."""
     st: dict = {}
-    queue._keep_finding(st, {"findings": "red at guards\nfailing: check_requirements_matches_pyproject\nx"})
+    ci.keep_finding(st, {"findings": "red at guards\nfailing: check_requirements_matches_pyproject\nx"})
     assert st["train_finding_guards"] == ["check_requirements_matches_pyproject"] and "failing" in st["train_finding"]
 
 
@@ -1930,3 +1930,29 @@ def test_every_train_writes_a_started_row_with_its_id_steps_and_area(world):
     t.go()
     (row,) = [r for r in journal.read() if r["event"] == "train-start"]
     assert row["steps"] == t.trains[0] and row["id"] and "area" in row
+
+
+def test_a_step_that_turns_a_train_red_twice_on_the_same_check_is_parked_with_an_alert(world, monkeypatch):
+    """#8091: deps/ultralytics-floor made five trains red on check_requirements_matches_pyproject."""
+    Trained(*world, ["1"])
+    alerts = []
+    monkeypatch.setattr(queue, "alert", lambda *a: alerts.append(a))
+
+    def red(tid, head, why):
+        lanes = queue.load()
+        lanes[0]["steps"][0].update(state="train", head=head, train_id=tid)
+        queue.save(lanes)
+        spec = [{"key": "l1/1", "head": head}]
+        queue.apply_train(train.Result(id=tid, steps=["l1/1"], back={"l1/1": {"kind": "red", "why": why, "findings": why}}, result="red"), spec)
+        return queue.load()[0]["steps"][0]
+
+    first = red("t1", "h1", "check_requirements_matches_pyproject: red")
+    assert first["state"] == "train" and "train_back" in first and not alerts, "the first red goes back to the lane"
+    lanes = queue.load()
+    lanes[0]["steps"][0].pop("train_back")
+    queue.save(lanes)
+    second = red("t2", "h2", "check_requirements_matches_pyproject: red again")
+    assert second["state"] == "parked" and "train_back" not in second and "second time" in second["why"]
+    assert len(alerts) == 1
+    other = red("t3", "h3", "check_other_guard: a different red")
+    assert other["state"] == "train", "a different failing check is not the same red"

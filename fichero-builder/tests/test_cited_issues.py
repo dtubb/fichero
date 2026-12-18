@@ -49,4 +49,4 @@ def test_the_check_fails_on_an_unresolved_number_before_any_rung(tmp_path, monke
 def test_a_pushed_landing_with_an_unresolved_number_warns_and_never_refuses(fake_gh, monkeypatch):
     monkeypatch.setattr("fichero_builder.steps.ensure_labels", lambda *a: None)
     done = landed.update_issues(fake_gh, _cited(9999, 7), "integration", "abcdef1234")
-    assert any(d.startswith("WARNING #9999 does not resolve") for d in done) and any(d.startswith("#7 labelled landed") for d in done)
+    assert any(d.startswith("WARNING #9999 does not resolve") for d in done) and any(d.startswith("#7 closed") for d in done)

@@ -106,6 +106,24 @@ def test_the_unit_rung_runs_the_selected_files_and_journals_why(tmp_path, monkey
     assert ran[0][0] == ["pkg/tests"] and "whole suite" in [x for x in journal.read() if x.get("state") == "unit-selection"][-1]["why"]
 
 
+def test_every_test_of_a_touched_engine_directory_runs_though_it_imports_nothing_changed(tmp_path, monkeypatch):
+    """#8091: a fixture branch that breaks a test under tests/unit/DIR by touching src/NAME/DIR is selected at the check."""
+    files = {
+        "srv/src/srv/__init__.py": "",
+        "srv/src/srv/db/__init__.py": "",
+        "srv/src/srv/db/store.py": "x = 1\n",
+        "srv/src/srv/media/m.py": "y = 1\n",
+        "srv/tests/unit/db/test_fold.py": "def test_f(): pass\n",
+        "srv/tests/unit/db/sub/test_deep.py": "def test_d(): pass\n",
+        "srv/tests/unit/media/test_m.py": "def test_m(): pass\n",
+    }
+    all_py = _tree(tmp_path, files)
+    args = (tmp_path, ["srv/src/srv/db/store.py"], _blobs(tmp_path, all_py), GLOBS, ("srv/src",), (), tmp_path / "cache")
+    assert affected.select(*args)["tests"] == ["srv/tests/unit/db/sub/test_deep.py", "srv/tests/unit/db/test_fold.py"]
+    monkeypatch.setattr(affected, "touched_dir_tests", lambda *a: [])
+    assert affected.select(*args)["tests"] == [], "without the directory rule the scan reaches neither test"
+
+
 def test_the_unit_rung_is_off_without_always_tests(tmp_path):
     assert check_tool.unit(tmp_path, ["a.py"], check_tool.Config())["skipped"]
 

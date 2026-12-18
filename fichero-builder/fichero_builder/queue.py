@@ -3804,13 +3804,6 @@ ABANDONED: set = set()  # tids the loop timed out while their thread still ran: 
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
 
-def _keep_finding(st: dict, back: dict) -> None:
-    """local.train.sent-back-keeps-its-finding: what a train said about a step it sent back stays on the step, with the guards it names,
-    until the step's head changes or the manager retries it."""
-    st["train_finding"] = (back.get("findings") or back.get("why") or "")[-3000:]
-    st["train_finding_guards"] = sorted(set(re.findall(r"\bcheck_[a-z0-9_]+\b", st["train_finding"])))
-
-
 def _waiting_for_train() -> list[tuple[dict, dict]]:
     """[(lane, step)] of every step in state `train` of the lanes in [loop].only, wherever the lane's cursor stands, oldest first (the
     train's queue order; local.train.steps-off-cursor-still-board); a stacked step comes right behind the step under it, and not at all
@@ -4428,7 +4421,7 @@ def apply_train(res: train.Result, spec: list) -> None:
     with journal.Lock("queue"):
         lanes = load()
         for lane in lanes:
-            for st in lane["steps"]:
+            for st in list(lane["steps"]):  # a copy: _park reorders the lane's steps
                 key = f"{lane['id']}/{st['step']}"
                 if key not in heads or st["state"] != "train" or st.get("train_id") != res.id or st.get("head") != heads[key]:
                     continue
@@ -4460,10 +4453,12 @@ def apply_train(res: train.Result, spec: list) -> None:
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-conflict-held", other=", ".join(earlier),
                                    detail=f"{res.id}: conflicts with {', '.join(earlier)} in the train: it waits for them to land, then is rebased onto origin")
                     continue
+                elif key in res.back and ci.park_if_same_red(lane, st, res.back[key], res.id, _park, alerts):
+                    continue
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
-                    _keep_finding(st, res.back[key])
+                    ci.keep_finding(st, res.back[key])
                 elif res.result == "unresolved" and not res.base_red and not res.tooling and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
                     # local.train.unresolved-rides-alone: unresolved with others, then alone, on a base that judged: the red is its own
                     red = next((r for r in reversed(res.rungs) if not r.get("ok") and r.get("tail")), {})
@@ -5436,10 +5431,10 @@ def table() -> list[list[str]]:
 TRAIN_CONFLICT = "TRAIN MERGE CONFLICT\n"  # `builder landed --train`: the cleared head no longer merges onto the land branch
 
 
-def landed_argv(root, lane_id: str, head: str, push: bool) -> list[str]:
+def landed_argv(root, lane_id: str, head: str, push: bool, step: str = "") -> list[str]:
     """`builder landed` for a lane: the verdict store `builder work`'s chain wrote under the lane's name."""
     return [sys.executable, "-m", "fichero_builder", "landed", head, "--root", str(root), "--state", str(journal.STATE),
-            "--verdicts", str(journal.STATE / f"verdicts-{lane_id}.json"), "--keep-worktree", "--lane", lane_id] + (["--push"] if push else [])
+            "--verdicts", str(journal.STATE / f"verdicts-{lane_id}.json"), "--keep-worktree", "--lane", lane_id] + (["--step", f"{lane_id}/{step}"] if step else []) + (["--push"] if push else [])
 
 
 def check_head(root, lane_id: str, w=None) -> tuple[int, str]:
@@ -6231,7 +6226,7 @@ def real_procs(root) -> Procs:
         return r.returncode != 0 or not step.get("head") or train.swift_changed(r.stdout.split(), tuple(rules.get("check", {}).get("build_paths", ())))
 
     def landed(lane, head, push):
-        r = subprocess.run(landed_argv(root, lane["id"], head, push), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
+        r = subprocess.run(landed_argv(root, lane["id"], head, push, next((x["step"] for x in lane["steps"] if x.get("head") == head and x["state"] not in ("landed", "closed-out")), "")), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
         return r.returncode, (r.stdout + r.stderr)[-2000:]
 
     def land_cleared(lane, head, push, tid, key):
