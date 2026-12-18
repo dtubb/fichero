@@ -71,7 +71,8 @@ final class ModelsWindowStore {
     }
 
     /// Add a model by its Hugging Face id or address (`models.manage.add-by-id-or-url`): the engine keeps it as a bookmarked card
-    /// filled in from its source, then the list reloads. True when it was added; else `errorMessage` has the engine's words.
+    /// filled in from its source and answers its key; that one card is read and spliced into the finder's list. True when it
+    /// was added; else `errorMessage` has the engine's words.
     @discardableResult
     func addByAddress(_ typed: String) async -> Bool {
         guard let address = ModelsWindowModel.addAddress(typed) else { return false }
@@ -79,9 +80,13 @@ final class ModelsWindowStore {
             let response = try await client.api.addCandidateByAddressApiRecipesCandidatesAddPost(
                 body: .json(.init(address: address)))
             switch response {
-            case .ok:
+            case .ok(let done):
+                guard let key = try done.body.json.additionalProperties["key"] else {
+                    errorMessage = "Could not add \(address): the engine did not name the card it added."
+                    return false
+                }
                 errorMessage = nil
-                await finder.reload()
+                await finder.splice(bookmarkKey: key)
                 return true
             case .unprocessableContent:
                 errorMessage = ModelsWindowModel.addRefusal(code: 422, engineWords: nil)

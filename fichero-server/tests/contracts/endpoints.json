@@ -37,6 +37,11 @@
         "path_params": [],
         "query_params": [
           {
+            "name": "ids",
+            "required": false,
+            "type": "array"
+          },
+          {
             "name": "limit",
             "required": false,
             "type": "integer"
@@ -10095,6 +10100,11 @@
             "name": "job",
             "required": false,
             "type": "string"
+          },
+          {
+            "name": "keys",
+            "required": false,
+            "type": "array"
           },
           {
             "name": "languages",

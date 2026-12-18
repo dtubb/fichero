@@ -93,9 +93,9 @@ def _undo(db, audit_id: str):
     )
 
 
-def _audit_log(db, limit: int = 50):
+def _audit_log(db, limit: int = 50, ids: list[str] | None = None):
     return asyncio.run(
-        list_audit_log(limit=limit, db=db, x_fichero_library_path=LIB)
+        list_audit_log(limit=limit, ids=ids, db=db, x_fichero_library_path=LIB)
     )
 
 
@@ -714,6 +714,50 @@ class TestAuditLogEndpoint:
         # the inverse row carries the back-pointer and is itself redoable
         assert by_id[inverse.audit_id].inverse_of == forward.audit_id
         assert by_id[inverse.audit_id].undoable is True
+
+    def test_ids_answer_only_the_named_rows(self, db, spy_emit):
+        """#7238: an undo changes two rows (the step, now undone, and the new inverse row); the app reads those two."""
+        kept = _save_claim(db, text="other")
+        other = registry.invoke(db, "claim.delete", {"claim_id": kept.id}, _ctx())
+        claim = _save_claim(db, text="trace")
+        forward = registry.invoke(db, "claim.delete", {"claim_id": claim.id}, _ctx())
+        inverse = _undo(db, forward.audit_id)
+
+        resp = _audit_log(db, ids=[forward.audit_id, inverse.audit_id, "no-such-row"])
+        assert {e.id for e in resp.items} == {forward.audit_id, inverse.audit_id}
+        assert other.audit_id not in {e.id for e in resp.items}
+        assert resp.count == 2
+        by_id = {e.id: e for e in resp.items}
+        assert by_id[forward.audit_id].undone is True
+        assert by_id[inverse.audit_id].inverse_of == forward.audit_id
+
+    def test_ids_read_the_named_rows_not_the_whole_table(self, db, spy_emit, monkeypatch):
+        """#7238: the audit table only grows; with `ids` each named row is read by its id, a repeated id once."""
+        claim = _save_claim(db, text="trace")
+        forward = registry.invoke(db, "claim.delete", {"claim_id": claim.id}, _ctx())
+
+        def no_full_read(model, *a, **k):
+            raise AssertionError(f"db.all({model.__name__}) read the whole table")
+
+        monkeypatch.setattr(db, "all", no_full_read)
+        resp = _audit_log(db, ids=[forward.audit_id, forward.audit_id, "no-such-row"])
+        assert [e.id for e in resp.items] == [forward.audit_id]
+
+    def test_more_than_fifty_ids_are_refused(self, db):
+        """#7238: the `ids` list is bounded; a longer one is refused (422) before anything is read."""
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from fichero_server.api.library_header import require_library_path
+        from fichero_server.api.main import get_library_database
+        from fichero_server.api.routes.system.actions_registry import router
+
+        app = FastAPI()
+        app.include_router(router, prefix="/api")
+        app.dependency_overrides[get_library_database] = lambda: db
+        app.dependency_overrides[require_library_path] = lambda: LIB
+        http = TestClient(app)
+        assert http.get("/api/actions/audit", params={"ids": [f"a{i}" for i in range(50)]}).status_code == 200
+        assert http.get("/api/actions/audit", params={"ids": [f"a{i}" for i in range(51)]}).status_code == 422
 
     def test_limit_is_clamped(self, db, spy_emit):
         c = _save_claim(db, text="one")
