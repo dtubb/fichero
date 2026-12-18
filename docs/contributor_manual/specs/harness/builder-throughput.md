@@ -142,7 +142,7 @@ manager flips them by the rollout rule, one at a time, and the report shows what
 | `[train].python_at_once` | unset | true | commit true | `local.train.python-rungs-at-once` |
 | `[train].min_steps` / `max_wait_min` | 4 / 45 | 1 / 15 | live 3 / 15; `gather_min` live 1, `lone_wait_min` live 3 (#8217) | `local.train.start`, `local.train.lone-step-leaves-early` |
 | `[train].max_steps` | unset (6) | 8 | commit 8 | `local.train.size-follows-the-last-result` |
-| `[train].size_min` | unset (1: no floor) | unset | 4, by a config commit of its own | `local.train.size-has-a-floor` (below) |
+| `[train].size_min` | 3 | 3 | 3 (committed) | `local.train.size-has-a-floor` (below) |
 | `[tip].every_min` | no `[tip]` table: the tip watch is off | off | 60, with Phase 2 | `local.tip.watch-runs-everything` |
 | `[loop].max_rounds` | unset (3) | unset | 2, with Phase 3 | — |
 
@@ -242,7 +242,7 @@ and a new file for the rollback. Serves: reliable.
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_a_red_train_does_not_halve_the_next_ones_size`,
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_the_train_after_a_red_carries_four_and_its_search_still_names_the_culprit`,
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_steps_left_unresolved_still_board_alone`. Serves: fast. Built (#8309): a train the loop timed out halves the memory through the same `train_size.remember`, the floor applying. The
-  same file holds `local.train.start`'s test that a due train starts before the lane sweep (#8557), which reads no size. Its cleared-step landing tests belong to `local.train.cleared-steps-land-off-cursor`. Still held after #8567 (a train restarted on the new tip): `test_with_size_min_the_size_never_falls_under_the_floor_after_any_result` and the size_min tests above pass unchanged.
+  same file holds `local.train.start`'s test that a due train starts before the lane sweep (#8557), which reads no size. Its cleared-step landing tests belong to `local.train.cleared-steps-land-off-cursor`. Still held after #8567 (a train restarted on the new tip): `test_with_size_min_the_size_never_falls_under_the_floor_after_any_result` and the size_min tests above pass unchanged. Pinned for the committed value by `fichero-builder/tests/test_train.py::test_the_committed_harness_sets_the_train_size_floor`.
 - `local.check.cited-issue-must-exist` [GAP] (#7817) — `do_check` asks `gh issue view` for each issue number the range
   cites, before any rung or train, and fails naming the numbers that resolve to no issue; a `gh` failure that is not a
   missing number judges nothing. The landing's issues step reports such a number as a warning and goes on: a pushed step is
