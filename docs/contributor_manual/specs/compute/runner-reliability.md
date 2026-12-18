@@ -290,6 +290,12 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`, `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py`.
   Built: #6271's skipped pages are counted and named on the step (`left_out`), never "already done".
   Built: a finished names run's row says the count and the reason ("Partial: 997 pages left out: no text", `run_account.done_row_words`); *test:* `fichero-server/tests/unit/workflows/test_entities_only_left_out_is_counted.py`. Both parts the text calls owed are built.
+- `runner.results.a-vision-call-fails-with-its-cause` — **[OK]** (#8113) a reading or review step's vision call gets an answer or
+  an error that names the cause: an empty image is refused before the model is called ("the image is empty (0 bytes)"), a
+  401/403 says the provider refused the API key, and an empty answer carries the model, the provider and the raw finish reason; one
+  log line per call records the model, the provider, whether a key was found and the image bytes. A failed step never takes the
+  reading before it away: the page's text and its earlier transcription stay as they were. *Test:*
+  `fichero-server/tests/unit/workflows/test_review_step_precise_errors_8113.py`.
 - `runner.results.counted-done-only-with-a-result` — **[OK]** (#6271, #6673; `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py::test_a_page_with_no_lines_and_no_judgement_is_not_done_for_read_a_line_and_is_not_dropped`, `::test_find_lines_is_done_only_on_a_page_that_has_lines_and_a_page_without_them_stays_to_do`, `::test_every_page_left_out_as_blank_is_not_said_to_be_already_done`, `fichero-server/tests/unit/recipes/test_unread_lines_not_read_5758.py`) a page is done for a step only when the
   step's result is there (lines on the working pass, a reading on each line, a judgement "blank"); a page with no result and
   no judgement is neither done nor silent. Built for the steps §13 covers and for `read-a-line`'s done check against pages
