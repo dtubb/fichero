@@ -2809,10 +2809,9 @@ _EMPTY_RETRY_BACKOFF_SECONDS = 5.0
 def classify_vision_failure(exc: BaseException | None) -> str:
     """Name the shape of a vision failure so the caller need not guess.
 
-    Order matters: a refusal that mentions a timeout in passing is still a
-    refusal, and a rate limit is checked before the generic timeout markers
-    because providers phrase 429s as "request timed out, slow down" often
-    enough to matter.
+    Order matters: a refused key and a refusal that mentions a timeout in passing win
+    over a rate limit, which is checked before the generic timeout markers because
+    providers phrase 429s as "request timed out, slow down" often enough to matter.
     """
     if exc is None:
         return VISION_ERROR_EMPTY
@@ -2821,6 +2820,8 @@ def classify_vision_failure(exc: BaseException | None) -> str:
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
         return VISION_ERROR_TIMEOUT
     haystack = f"{type(exc).__name__} {exc}".lower()
+    if _extract_exc_status_code(exc) in (401, 403) or any(w in haystack for w in KEY_REFUSED_WORDS):
+        return VISION_ERROR_KEY_REFUSED
     if any(marker in haystack for marker in _REFUSAL_MARKERS):
         return VISION_ERROR_REFUSAL
     if any(marker in haystack for marker in _RATE_LIMIT_MARKERS):
@@ -6149,8 +6150,7 @@ async def process_vision(
             raise
         except Exception as e:
             err = failure_text(e)
-            if _extract_exc_status_code(e) in (401, 403) or any(w in err.lower() for w in KEY_REFUSED_WORDS):
-                err = describe_vision_failure(VISION_ERROR_KEY_REFUSED, detail=err)
+            err = describe_vision_failure(VISION_ERROR_KEY_REFUSED, detail=err) if classify_vision_failure(e) == VISION_ERROR_KEY_REFUSED else err
             if _is_non_retriable_provider_error(err):
                 msg = f"Vision processing failed for {Path(file_path).name} with non-retriable provider/auth/quota error: {err}"
                 logger.error(msg)

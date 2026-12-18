@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
+from fichero_server.llm import LLMConfig
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ def _is_non_retriable_provider_error(message: str) -> bool:
     )
 
 
-def refuse_empty_image(image_uri: str | None, config: Any, file_path: str) -> None:
+def refuse_empty_image(image_uri: str | None, config: LLMConfig, file_path: str) -> None:
     """Log what one vision call sends (model, provider, key seen, image bytes) and refuse an empty image before calling.
 
     An empty image on every page looks like "the model answered with nothing"; the cause is ours, so say it."""

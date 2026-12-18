@@ -9,7 +9,9 @@ import pytest
 from fichero_server.llm import LLMConfig
 from fichero_server.llm.read_guard import ModelText
 from fichero_server.models import Artifact, DocType, Document, FileType
-from fichero_server.workflows.tools.vision_base import VisionToolConfig, process_vision
+from fichero_server.workflows.tools.vision_base import (
+    VISION_ERROR_KEY_REFUSED, VisionToolConfig, classify_vision_failure, process_vision,
+)
 from tests.unit.workflows.test_parallel_fanout_no_semaphore_deadlock import _fresh_vision_semaphore  # noqa: F401 -- autouse
 
 MODULE = "fichero_server.workflows.tools.vision_base"
@@ -23,7 +25,6 @@ async def _read(tmp_path, vision, test_package, db, image_uri="data:image/png;ba
     db.save(page)
     if kept:
         db.save(Artifact(document_id=page.id, artifact_type="transcription", content=kept))
-    _read.page = page
     with (
         patch(f"{MODULE}.file_to_data_uri", return_value=image_uri),
         patch("fichero_server.llm.vision", new=vision),
@@ -35,20 +36,20 @@ async def _read(tmp_path, vision, test_package, db, image_uri="data:image/png;ba
             tool_config=VisionToolConfig(artifact_type="transcription", update_page_content=True,
                                          trigger_embedding=False, supports_apple_vision=True),
             vision_mode="llm")
-    return outcome["results"][0]
+    return outcome["results"][0], page
 
 
 @pytest.mark.asyncio
 async def test_an_auth_error_names_the_key(tmp_path, test_package, db):
     vision = AsyncMock(side_effect=RuntimeError("401 Unauthorized"))
-    result = await _read(tmp_path, vision, test_package, db)
+    result, page = await _read(tmp_path, vision, test_package, db)
     assert "API key" in result["error"] and "401" in result["error"], result["error"]
 
 
 @pytest.mark.asyncio
 async def test_an_empty_image_is_refused_before_any_call(tmp_path, test_package, db):
     vision = AsyncMock(return_value="never")
-    result = await _read(tmp_path, vision, test_package, db, image_uri="data:image/jpeg;base64,")
+    result, page = await _read(tmp_path, vision, test_package, db, image_uri="data:image/jpeg;base64,")
     assert vision.await_count == 0
     assert "empty (0 bytes)" in result["error"], result["error"]
 
@@ -56,7 +57,7 @@ async def test_an_empty_image_is_refused_before_any_call(tmp_path, test_package,
 @pytest.mark.asyncio
 async def test_an_empty_answer_carries_the_raw_finish_reason(tmp_path, test_package, db):
     vision = AsyncMock(return_value=ModelText("", "content_filter"))
-    result = await _read(tmp_path, vision, test_package, db)
+    result, page = await _read(tmp_path, vision, test_package, db)
     assert "finish reason: content_filter" in result["error"], result["error"]
     assert "vendor/model" in result["error"] and "openrouter" in result["error"]
 
@@ -64,9 +65,20 @@ async def test_an_empty_answer_carries_the_raw_finish_reason(tmp_path, test_pack
 @pytest.mark.asyncio
 async def test_a_failed_review_step_leaves_the_prior_reading_reviewable(tmp_path, test_package, db):
     vision = AsyncMock(side_effect=RuntimeError("401 Unauthorized"))
-    result = await _read(tmp_path, vision, test_package, db, kept="Yten dixo el testigo")
+    result, page = await _read(tmp_path, vision, test_package, db, kept="Yten dixo el testigo")
     assert result["error"] and not result["text"]
-    page = db.get(Document, _read.page.id)
+    page = db.get(Document, page.id)
     assert page.page_content == "Yten dixo el testigo"  # the reading the step before made is still the page's
     kept = [a for a in db.query(Artifact, document_id=page.id) if a.artifact_type == "transcription"]
     assert [a.content for a in kept] == ["Yten dixo el testigo"]
+
+
+@pytest.mark.parametrize("exc", [RuntimeError("401 Unauthorized"), RuntimeError("Invalid API key provided")])
+def test_classify_vision_failure_names_a_refused_key(exc):
+    assert classify_vision_failure(exc) == VISION_ERROR_KEY_REFUSED
+
+
+def test_classify_vision_failure_reads_the_status_code():
+    exc = RuntimeError("nope")
+    exc.status_code = 403
+    assert classify_vision_failure(exc) == VISION_ERROR_KEY_REFUSED
