@@ -1002,6 +1002,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/translate.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/video_base.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/video_describe.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/vision_base.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/vision_call_guards.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/write_file.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/zoom.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/transcription_accuracy.py
