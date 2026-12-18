@@ -131,6 +131,14 @@ Each XCUITest cites a spec behavior id; the identifier in the SwiftUI view is th
   prints `UX gate: SKIPPED (no fichero-ux session)` and a real red (exit 1) is reported without blocking. It turns blocking once it has
   run green on the iMac (a follow-up). Not yet run on the iMac. *Test:*
   `fichero-server/tests/unit/scripts/test_ux_gate_8044.py`, `fichero-builder/tests/test_release_run.py`.
+- `ui-testing.ux-walkthrough` [PARTIAL] (#8044) — `scripts/ux_walkthrough.py`, run as `fichero-ux`, launches the built app on the
+  seeded library (the `ux_smoke.py` launch contract) and drives named journeys through the AppleScript verbs: open the library,
+  open a document, open several quickly, scroll the thumbnails, run and stop a workflow, open Settings, quit and relaunch. After every
+  step it saves a whole-window screenshot, the `engine.log` tail and any new crash report, and writes `index.md` (step, screenshot,
+  what should be on screen). A step that fails is recorded and the walk goes on; a failed step or a crash report makes it exit 1.
+  A model then reviews the index and screenshots with `scripts/ux_walkthrough_review.md` and gives one verdict per journey
+  (works / looks wrong / broken). Not [OK] until it has run on the iMac. *Test:*
+  `fichero-server/tests/unit/scripts/test_ux_walkthrough_8044.py`.
 - `ui-testing.crash-path-fixture` [PARTIAL] (#8044) — `test-fixtures/build_unembedded_pdf_library.py` builds a synthetic library of
   many PDFs that name a font and embed none (the PDFs are stdlib-only; never user data). `CrashPathsUITests` opens it with the real embedded
   engine: scroll the grid, open several PDFs quickly, three minutes of derivative backlog, quit and relaunch, kill -9 the engine
