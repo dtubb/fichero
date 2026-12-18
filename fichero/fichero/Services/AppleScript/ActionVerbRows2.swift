@@ -152,8 +152,7 @@ enum ActionVerbRows2 {
         "pass clear working": "pass.clear_working",
         "pattern add claim": "pattern.add_claim",
         "pattern create": "pattern.create",
-        "pattern update": "pattern.update",
-        "project add layer": "project.add_layer"
+        "pattern update": "pattern.update"
     ]
 }
 #endif
