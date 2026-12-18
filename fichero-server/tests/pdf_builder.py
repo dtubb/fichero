@@ -36,13 +36,15 @@ class Run:
 @dataclass
 class Annot:
     """``subtype`` is the PDF name without the slash (``Highlight``, ``Text``, ...). ``rect`` is (x0, y0, x1, y1) from
-    the top-left. Text markup gets one quad covering the rect."""
+    the top-left. Text markup gets one quad covering the rect. ``appearance`` gives the annotation a normal appearance
+    stream (``/AP /N``) that fills its rect, as the annotations a PDF editor writes carry."""
 
     subtype: str
     rect: tuple[float, float, float, float]
     contents: str = ""
     author: str = ""
     color: tuple[float, float, float] | None = None
+    appearance: bool = False
 
 
 @dataclass
@@ -112,6 +114,15 @@ def make_pdf(
                 entry[NameObject("/QuadPoints")] = ArrayObject(
                     FloatObject(v) for v in (x0, high, x1, high, x0, low, x1, low)
                 )
+            if annot.appearance:
+                form = StreamObject()
+                form.set_data(b"0 0 %f %f re f\n" % (x1 - x0, high - low))
+                form.update({
+                    NameObject("/Type"): NameObject("/XObject"),
+                    NameObject("/Subtype"): NameObject("/Form"),
+                    NameObject("/BBox"): ArrayObject(FloatObject(v) for v in (0, 0, x1 - x0, high - low)),
+                })
+                entry[NameObject("/AP")] = DictionaryObject({NameObject("/N"): writer._add_object(form)})
             annots.append(writer._add_object(entry))
         if annots:
             page[NameObject("/Annots")] = annots
