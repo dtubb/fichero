@@ -532,7 +532,9 @@ Running now and Failed today as filters; Default Models as one table, a row per 
 found that searching for models, measuring their errors and comparing them have not been done well; the lines below
 that are not the two rulings repair what the code shows. The measures and their words are
 `compute/training-and-evaluation.md`'s ("Evaluation: one scorer"), and the comparison is its one flow ("The bake-off,
-end to end"): this window is a door to both and defines neither.
+end to end"): this window is a door to both and defines neither. How a score looks on a row, on a card and in the
+comparison opened from here is that file's "How a score is shown" (#8124; DRAFT 2026-12-18, awaits the owner's
+approval): the lines below say which figure a row shows, never how it is worded.
 
 **What these lines replace.** A4's results listed in the sidebar under the field (`models.sidebar.search-finds-local-and-online`
 keeps its engine half: the finder searches the providers' lists); the Work section of the sidebar; Add Provider at
@@ -598,17 +600,24 @@ toolbar's Search Online, Add Provider and Add by id or URL…; the Add a Cluster
   Automatic clears it. *Today:* row 8 and 9 of the table above. *Tests (to write):* `DefaultModelsTableTests` in
   fichero/Tests/Unit/general/Views/Settings/ (the rows are the engine's kinds, embeddings among them; one write a
   change).
-- `models.row.shows-what-was-measured` — **[GAP]** (#6588, #6817; app) a model's row and its card say how well it
-  reads, in the plain words of the measures: measured on this project's pages when it has been (the figure, its
-  range, the lines and the date), else measured on the test corpus for the script and material, else the figure its
-  makers published, marked as theirs; and Not Measured when none. The table can be sorted by it. Acceptance: a
-  reader with a comparison on the open project shows that figure first; one with only corpus rows shows the row
-  for the project's script; one with neither says Not Measured. *Tests (to write):* `ModelMeasuredWordsTests` in
-  fichero/Tests/Unit/general/Views/ModelsWindow/.
+- `models.row.shows-what-was-measured` — **[GAP]** (#6588, #6817, #8124; app) a model's row and its card say how well
+  it reads, worded by rules 2 and 4 of "How a score is shown" (`compute/training-and-evaluation.md`): the figure in
+  words with its range, what it rests on, and CER, the policy and the date only in its detail. Which figure:
+  measured on this project's pages when it has been ("on your pages: 119 lines of 4 pages"), else measured on the
+  test corpus for the script and material ("on the test corpus, not your pages"), else the figure its makers
+  published, marked as theirs; and Not Measured when none, with the way to get one as its help (Compare…, or, in a
+  project with too few corrected lines, the sentence of rule 8). The table can be sorted by it, Not Measured last.
+  Acceptance: a reader with a comparison on the open project shows that figure first, as "about 4 wrong characters
+  in 100 (between 3 and 6)" on its card and "about 4 (3 to 6)" in the table's column "Wrong characters in 100";
+  one with only corpus rows shows the row for the project's script, said as the corpus's; one with neither says
+  Not Measured; no row or card holds a percent sign or the letters CER outside its help and detail. *Tests (to
+  write):* `ModelMeasuredWordsTests` in fichero/Tests/Unit/general/Views/ModelsWindow/.
 - `models.compare.selected-models` — **[GAP]** (#6588, #5727; app) with two or more models of one kind of work
   selected, Compare… (the toolbar, the context menu) opens the comparison's sheet for the front project's step of
   that kind, with those models named (`training.ab.says-who-and-the-cost-first` in
-  `compute/training-and-evaluation.md`); its result is that flow's table. With no project open it says a project's
+  `compute/training-and-evaluation.md`); its result is that flow's table, with its one sentence, its figures in
+  words and its Use This, which sets the front project's step (rules 1, 2 and 6 of "How a score is shown"; #8124);
+  this window draws no table of its own. With no project open it says a project's
   pages are needed and offers Open a Project…. Acceptance: two installed readers selected, Compare… lists both in
   the sheet at no cost; the comparison it starts is the project's, listed on its reading step. *Tests (to write):*
   `ModelsCompareVerbTests` in fichero/Tests/Unit/general/Views/ModelsWindow/.
@@ -963,6 +972,7 @@ Engine first. The comparison itself is built by `source/readers.md` Stage 0; Ste
 #### Step 7.4 — What was measured on every row and card; Compare… on the selected models (#6817)
 - Behaviours: `models.row.shows-what-was-measured`, `models.compare.selected-models`
 - Tests: ModelMeasuredWordsTests, ModelsCompareVerbTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write)
+- Lines in: `compute/training-and-evaluation.md` ("How a score is shown", rules 1, 2, 4, 6 and 8; #8124)
 - Depends on: 7.2
 - Size: M
 

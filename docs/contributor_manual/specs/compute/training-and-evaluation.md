@@ -904,9 +904,10 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   and the agreement between readers are still shown, the agreement named as agreement. 20 is one named constant of
   the engine beside the comparison's minimum (`source.onboard.bakeoff-minimum`). *Today:* rows 1, 3 and 8 of "What
   a historian meets on the scoring screens today". Acceptance: a comparison on pages with no corrected line
-  returns no `cer` on any row and the first sentence above; with 12 corrected lines, the second; the table, the
-  step's Score cell (`training-window.recipe.pane`) and a model's row (`models.row.shows-what-was-measured`) show
-  that sentence or its short form "Not scored", with the sentence as help, and no dash. *Tests (to write):* a case
+  returns no `cer` on any row and the first sentence above; with 12 corrected lines, the second; the table and the
+  step's Score cell (`training-window.recipe.pane`) show that sentence or its short form "Not scored", with the
+  sentence as help, and no dash; a model's row keeps a figure measured elsewhere, said as from elsewhere, or Not
+  Measured with that sentence as help (`models.row.shows-what-was-measured`). *Tests (to write):* a case
   in `test_one_compare_with_and_without_truth.py`; `MeasureWordsTests` in fichero/Tests/Unit/general/Models/.
 - `training.ab.works-end-to-end` — **[GAP]** (#5727) the acceptance of the whole flow, run as a person runs it.
   **Engine, with real readers:** on the open test corpus's project (four pages with 120 corrected lines), through

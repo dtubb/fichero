@@ -453,7 +453,8 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   result in one sentence, the figure in words ("about 4 wrong characters in 100") with CER as its detail, the worst
   lines beside the corrected text, the lines it rests on and whether they are enough, time and cost a page, Use
   This, a wait that says why, and a sentence where there is no corrected text ("No corrected lines yet. Correct 20
-  lines to score."). This file restates none of it; Not Measured on a card is that file's "Not scored".
+  lines to score."). This file restates none of it. Not Measured on a card means no one has measured that reader for the script; "Not
+  scored" is the comparison's word for pages with too few corrected lines.
 
 ## Build order
 
