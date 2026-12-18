@@ -793,7 +793,7 @@ class TestInvariantViolationLogging:
         _write_kg_rows(
             db, places_section, items, container_doc.id,
             page_label="Page 1",
-            source_excerpt="some text",
+            source_excerpt="The region of the river and the town is described in the book and the map of the coast.",  # English page (#6771)
             provider="openai",
             model="gpt-4o-mini",
         )
