@@ -28,6 +28,7 @@ WAIT = "WAITING:"
 ENDED = re.compile(r"^DONE [0-9a-f]{7,40}\b", re.M)  # the brief's own end line, the same shape `builder run` ends on
 NUDGES = 20
 AT = 0.85
+sys.dont_write_bytecode = True  # #8032: run from a pinned tree, it leaves no __pycache__ (the argv keeps the script second)
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("FICHERO_HARNESS_REG") or os.path.expanduser("~/.claude/builders"))
 
@@ -76,7 +77,7 @@ def start_successor(name, reg, gen, run=subprocess.run):
     """Through harness_start.py only; its refusals come back as a failed result. The name stays the same: FICHERO_BUILDER keys the registry."""
     brief = Path(tempfile.mkdtemp(prefix="handoff-")) / "brief.txt"
     brief.write_text(brief_text(name, reg, gen))
-    argv = [sys.executable, "-B", str(HERE / "harness_start.py"), "--worktree", reg["worktree"], "--brief", str(brief),
+    argv = [sys.executable, str(HERE / "harness_start.py"), "--worktree", reg["worktree"], "--brief", str(brief),
             "--name", name, "--model", reg.get("model", "sonnet")]
     if reg.get("session"):
         argv += ["--session", reg["session"]]

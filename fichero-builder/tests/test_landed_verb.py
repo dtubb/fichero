@@ -866,4 +866,7 @@ def test_a_pinned_tree_removal_that_fails_names_the_files_another_user_owns(monk
 def test_pinned_script_runs_pass_dash_B():
     """#8032: the worker's hook command and the builder's runs of pinned scripts write no bytecode."""
     from fichero_builder import start_tool
-    assert " -B " in start_tool._hook_cmd("/r", "/w", "/s")
+    from pathlib import Path
+    scripts_dir = Path(start_tool.__file__).parent / "scripts"
+    for name in ("harness_policy_hook.py", "harness_handoff_hook.py", "harness_start.py"):  # the hooks keep their script second in argv, so they set it themselves
+        assert "sys.dont_write_bytecode = True" in (scripts_dir / name).read_text()

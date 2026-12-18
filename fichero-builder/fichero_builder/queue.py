@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
-from fichero_builder.queue_merge import _merge_outside, snapshot
+from fichero_builder.queue_merge import _merge_outside, claimed, snapshot
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -690,7 +690,7 @@ def claim(lane: dict, s: dict) -> bool:
             return False
         f["state"], s["state"], s["issues"] = "sent", "sent", f["issues"]
         save(lanes)
-    return True
+    return claimed(lane, s["step"], f["issues"])
 
 
 ACTIVE = ("sent", "said-done", "done", "checking", "reviewing", "fixing", "done-not-landed")  # a step state in which a worker or a check is at work

@@ -14,6 +14,14 @@ def snapshot(lane: dict) -> None:
                      "lane": {k: json.dumps(v, sort_keys=True) for k, v in lane.items() if k not in ("steps", "_base")}}
 
 
+def claimed(lane: dict, step: str, issues: list) -> bool:
+    """`queue.claim` wrote the step `sent` in the file itself: that is what the tick last saw, not an outside edit (else a step the tick
+    moved back to queued came back `sent` from the file)."""
+    if (was := (lane.get("_base") or {}).get("steps", {}).get(step)) is not None:
+        lane["_base"]["steps"][step] = json.dumps({**json.loads(was), "state": "sent", "issues": issues}, sort_keys=True)
+    return True
+
+
 def _merge_fields(mine: dict, was: dict, theirs: dict) -> None:
     """Into `mine`, each field the file changed since `was` (the tick's copy at its load) that the tick did not change itself:
     an edit made under the queue lock between the tick's load and its save survives (#8034); a field both changed is the tick's."""

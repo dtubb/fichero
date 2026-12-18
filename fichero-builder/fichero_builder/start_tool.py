@@ -38,7 +38,7 @@ def refusals(root, jail: Jail | None) -> list[str]:
 
 
 def _hook_cmd(root, worktree, scratch, bound: tuple[int, str] | None = None) -> str:
-    argv = [sys.executable, "-B", client.script(root, "harness_policy_hook.py", _HOOK), "--root", root, "--worktree", worktree, "--scratch", scratch]
+    argv = [sys.executable, client.script(root, "harness_policy_hook.py", _HOOK), "--root", root, "--worktree", worktree, "--scratch", scratch]
     if bound:
         argv += ["--diff-bound", bound[0], "--diff-base", bound[1]]
     return " ".join(shlex.quote(str(x)) for x in argv)
@@ -104,7 +104,7 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
         head = subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
         bound = (profiles.role_bound(profiles.AGENTS, role), head)
     hook = {"type": "command", "command": _hook_cmd(root, worktree, scratch, bound)}
-    handoff = {"hooks": [{"type": "command", "command": " ".join(shlex.quote(str(x)) for x in (sys.executable, "-B", client.script(root, "harness_handoff_hook.py", _HANDOFF)))}]}
+    handoff = {"hooks": [{"type": "command", "command": " ".join(shlex.quote(str(x)) for x in (sys.executable, client.script(root, "harness_handoff_hook.py", _HANDOFF)))}]}
     settings = {"skipDangerousModePermissionPrompt": True, "hooks": {
         "PreToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [hook]}],
         "PostToolUse": [handoff], "Stop": [handoff]}}
