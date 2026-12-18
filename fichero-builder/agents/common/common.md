@@ -47,9 +47,12 @@ up; when it cites a heading, read that heading before touching the area.
 ## Your rungs, then the ladder's
 
 Run your own cheap rungs in the foreground (never background a check and wait: the turn ends and nothing is committed):
-lint on the changed files, the named test files one at a time, and the guards for the areas you touched.
-To run them on GitHub's runners instead of this Mac, commit, then `builder-try --tests <paths>` (or `--guards <check_x ...>`):
-it waits, prints the run's URL and its verdict, and says FELL BACK when it ran them here. A try never lands anything.
+lint on the changed files, a quick single test file here, and the guards for the areas you touched.
+By default the wider runs go to GitHub's runners, not this Mac: commit, then
+- every scripts/check_*.py before DONE: `builder-try --guards $(grep -L -E 'swiftlint|xcodebuild|xcrun' scripts/check_*.py | xargs -n1 basename | sed 's/[.]py$//')`
+  (the few that name swiftlint, xcodebuild or xcrun need the Mac: run those here);
+- any test run wider than a few files (a whole directory or tier): `builder-try --tests <dir>`.
+It waits, prints the run's URL and its verdict, and says FELL BACK when it ran them here instead: that is fine. A try never lands anything.
 
 The builder's ladder runs after you, elsewhere, and you cannot run it: the project's full checks, your tests red on the
 base and green on your head, the build, then a reviewer who reads the whole diff. A red there comes back as a new brief.
