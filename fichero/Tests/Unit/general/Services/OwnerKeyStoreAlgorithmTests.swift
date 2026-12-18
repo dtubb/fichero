@@ -46,7 +46,7 @@ final class OwnerKeyStoreAlgorithmTests: XCTestCase {
 
     func testALostCreateRaceAdoptsTheKeyAnotherDeviceStored() throws {
         let winner = try store.loadOrCreate()
-        let adopted = try store.addOrAdopt(try MLDSA65.PrivateKey())
+        let adopted = try store.addOrAdopt(MLDSA65.PrivateKey())
         XCTAssertEqual(adopted.publicKey.rawRepresentation, winner.publicKey.rawRepresentation)
         XCTAssertEqual(try store.loadExisting()?.publicKey.rawRepresentation, winner.publicKey.rawRepresentation)
     }
