@@ -46,6 +46,8 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
         "scope_ids", "held_out_ids",
         # document.transfer (#5657): the folder in THIS project (the target) the copies land in.
         "target_parent_id",
+        # document.restore and research.browser_save: the folder a restored document returns to and the one a saved page lands in.
+        "to_folder_id", "parent_folder_id",
     )},
     # --- the page model ------------------------------------------------------------------------
     **{name: (RECORD, _SEGMENT) for name in (
@@ -80,7 +82,7 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
         # try.unadopt: the readings a cloud try's adoption made, retracted by id.
         "reading_ids",
     )},
-    "order_id": (RECORD, ("ReadingOrder",)),
+    **{name: (RECORD, ("ReadingOrder",)) for name in ("order_id", "order_ids")},
     **{name: (RECORD, ("ReadingOrderEntry",)) for name in ("entry_id", "after_entry_id", "parent_entry_id")},
     "choice_id": (RECORD, ("SegmentPassChoice", "ReadingChoice")),
     **{name: (RECORD, ("Rendition",)) for name in ("rendition_id", "read_from_rendition_id")},
