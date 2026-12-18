@@ -470,6 +470,21 @@ def test_hosted_guards_supply_the_rung_and_a_red_or_late_run_runs_the_local_rung
         assert [x["rung"] for x in journal.read() if x.get("state") == "actions-local"] == ["guards"]
 
 
+def test_the_repos_check_table_sends_the_guards_rung_to_actions_beside_unit():
+    """#8091: the committed rules send the portable guards to guards.yml (the iMac is the bottleneck); a hung hosted job ends within
+    the builder's wait, so a late run is the local rung's fallback, never a ladder held past actions_timeout_s by the job itself."""
+    import tomllib
+    from pathlib import Path
+    from fichero_builder import check_tool
+    root = Path(__file__).resolve().parents[2]
+    cfg = check_tool.load(root)
+    assert "guards" in cfg.actions and "unit" in cfg.actions, cfg.actions
+    assert cfg.guard_glob and cfg.min_guards > 0, "the hosted guards are found by the same glob and floor as the local rung"
+    minutes = pytest.importorskip("yaml").safe_load(_guards_wf())["jobs"]["guards"]["timeout-minutes"]
+    assert minutes * 60 <= cfg.actions_timeout_s, (minutes, cfg.actions_timeout_s)
+    assert tomllib.loads((root / "harness.toml").read_text())["check"]["actions"] == list(cfg.actions)
+
+
 def test_guards_not_listed_in_actions_or_too_few_found_run_locally_with_nothing_sent(state, tmp_path, monkeypatch):
     from fichero_builder import actions, check_tool
     tree = _guard_tree(tmp_path)
