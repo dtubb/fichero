@@ -134,6 +134,8 @@ def _ensure(db: Any) -> None:
         return
     for statement in _SCHEMA:
         db.execute(statement)
+    # An ALTER ... ADD COLUMN must not stay in the WAL: DuckDB cannot replay one on a non-constant default (#8041).
+    db._checkpoint_after_migrations()
     _ENSURED.add(db)
 
 
