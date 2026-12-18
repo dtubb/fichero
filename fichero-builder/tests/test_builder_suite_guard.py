@@ -298,3 +298,13 @@ def test_the_suites_scratch_home_is_removed_after_each_run(monkeypatch, tmp_path
         builder_suite.run_suite(ROOT)
         made = [seen["env"]["HOME"], *([seen["env"][base_env]] if base_env and seen["env"].get(base_env) else [])]
         assert [d for d in made if Path(d).exists()] == [], outcome
+
+
+def test_a_whole_tests_run_drops_a_dotted_plugin_whose_package_is_not_installed(tmp_path):
+    """#8091 (python-check.yml and tests.yml on Linux: 6 reds, "No module named 'anyio'"): find_spec of `anyio.pytest_plugin` raises
+    when anyio itself is missing; the plugin is left out, as an uninstalled undotted one is."""
+    from fichero_builder import check_tool
+    (tmp_path / "pkg").mkdir()
+    cfg = check_tool.Config(pytest_plugins=("no_such_pkg_8091.pytest_plugin", "no_such_plugin_8091", "pytest_timeout"))
+    argv = check_tool.pytest_argv(tmp_path, ["tests/test_x.py"], cfg, package="pkg")
+    assert "no_such_pkg_8091.pytest_plugin" not in argv and "no_such_plugin_8091" not in argv

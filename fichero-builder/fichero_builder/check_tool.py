@@ -1431,7 +1431,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
         paths.append(str(root))
     if pkg:
         paths.insert(0, str(pkg))
-        plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p) for x in ("-p", p)]
+        plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p.partition(".")[0]) and importlib.util.find_spec(p) for x in ("-p", p)]  # a dotted name raises when its package is missing
     args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package or all_reds else ["-x"]), *(["-rp"] if report_passed else []), *cfgfile, *plugins,
             *(f"--deselect={c}" for c in DESELECT[0]), *files]
     # review 5 N5 + review 6 R1: `python -I` (no PYTHONPATH, no cwd); the tree's folders go in RIGHT AFTER the site-packages

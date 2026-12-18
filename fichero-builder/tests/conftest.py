@@ -28,6 +28,16 @@ def no_ladder_key():
     check_tool._KEY[0] = ""
 
 
+def pytest_collection_modifyitems(config, items):
+    """#8091: a test marked macos_only (a macOS tool such as plutil or launchctl) is skipped off macOS with its reason, never deleted;
+    the Macs, where the loop runs this suite, still run it."""
+    if sys.platform == "darwin":
+        return
+    for item in items:
+        if (mac := item.get_closest_marker("macos_only")) is not None:
+            item.add_marker(pytest.mark.skip(reason=f"macos_only: {mac.args[0] if mac.args else 'needs macOS'}"))
+
+
 def pytest_sessionfinish(session, exitstatus):
     """The real state dir gains no file from the suite. ponytail: top-level names only; a file a test rewrites in place is not seen."""
     if not REAL_STATE.is_dir():

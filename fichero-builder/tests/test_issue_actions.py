@@ -199,9 +199,10 @@ def test_the_steps_sync_runs_off_the_caller_one_thread_and_a_failure_is_one_row(
     twice is one run; a sync that fails (a milestone gh will not create) is ONE row, not one per step."""
     import threading
     from fichero_builder import steps
-    gate, ran = threading.Event(), []
+    gate, ran, started = threading.Event(), [], threading.Event()
 
     def fake_run(spec, **kw):
+        started.set()
         gate.wait(10)
         ran.append(spec)
         if spec == "bad.md":
@@ -211,6 +212,7 @@ def test_the_steps_sync_runs_off_the_caller_one_thread_and_a_failure_is_one_row(
     issue_actions.sync_steps("a.md", "x", stem="a", **kw)
     assert issue_actions.WORKER.is_alive() and ran == []  # returned before the sync finished
     first = issue_actions.WORKER
+    assert started.wait(10), "the worker holds a.md"  # #8091: else it could pop bad.md first and run it twice (a Linux run did)
     issue_actions.sync_steps("bad.md", "x", stem="bad", **kw)
     issue_actions.sync_steps("bad.md", "y", stem="bad", **kw)
     assert issue_actions.WORKER is first  # never a second thread
