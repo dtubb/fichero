@@ -36,7 +36,8 @@ private final class ProviderKeyEngine: URLProtocol {
             // The engine's rule (`validate_provider_config`): a cloud provider is created WITH its key or not at all.
             let body = Self.bodyText(of: request)
             if body.contains("\"api_key\"") {
-                json = #"{"id":"p1","name":"OpenRouter","provider_type":"openrouter","enabled":true,"sort_order":0,"has_api_key":true,"created_at":"2026-12-18T00:00:00"}"#
+                json = #"{"id":"p1","name":"OpenRouter","provider_type":"openrouter","enabled":true,"#
+                    + #""sort_order":0,"has_api_key":true,"created_at":"2026-12-18T00:00:00"}"#
             } else {
                 status = 400
                 json = #"{"detail":"Provider 'openrouter' requires an API key. Get one at: https://openrouter.ai"}"#
@@ -58,7 +59,7 @@ private final class ProviderKeyEngine: URLProtocol {
     override func stopLoading() {}
 
     private static func bodyText(of request: URLRequest) -> String {
-        if let data = request.httpBody { return String(decoding: data, as: UTF8.self) }
+        if let data = request.httpBody { return String(bytes: data, encoding: .utf8) ?? "" }
         guard let stream = request.httpBodyStream else { return "" }
         stream.open()
         defer { stream.close() }
@@ -69,7 +70,7 @@ private final class ProviderKeyEngine: URLProtocol {
             if count <= 0 { break }
             data.append(buffer, count: count)
         }
-        return String(decoding: data, as: UTF8.self)
+        return String(bytes: data, encoding: .utf8) ?? ""
     }
 }
 
