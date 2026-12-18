@@ -1,7 +1,7 @@
-"""Read a PDF's text, metadata, outline, page labels and word boxes (#4609).
+"""Read a PDF's text, metadata, outline and page labels with pypdf (#4609).
 
-pypdf reads text, metadata, outline and page labels; pypdfium2 reads word boxes (its text page gives one box per
-character) through ``media/pdf_render.py``, which also draws the page pictures. PyMuPDF is not used anywhere in the engine.
+Word boxes, page sizes and pictures come from ``PdfPages`` in ``media/pdf_render.py`` (pypdfium2). PyMuPDF is not used
+anywhere in the engine.
 """
 
 from __future__ import annotations
@@ -9,15 +9,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fichero_server.media.pdf_render import LockedPage, PdfPages, page_words
-
-__all__ = ["PdfFile", "page_words"]
+__all__ = ["PdfFile"]
 
 
 class PdfFile:
-    """An open PDF. ``text``, ``metadata``, ``outline`` and the page labels go through pypdf; ``pdfium_page`` opens
-    the same file in pypdfium2 (once, on first use) for ``page_words``. Raises when the file is unreadable or needs
-    a password; an encrypted file with the empty password opens."""
+    """An open PDF read through pypdf: ``text``, ``metadata``, ``outline`` and the page labels. Raises when the file
+    is unreadable or needs a password; an encrypted file with the empty password opens."""
 
     def __init__(self, path: str | Path):
         from pypdf import PdfReader
@@ -26,7 +23,6 @@ class PdfFile:
         self._reader = PdfReader(str(path))
         if self._reader.is_encrypted and not self._reader.decrypt(""):
             raise ValueError(f"{self.path.name} needs a password")
-        self._pdfium: Any = None
 
     @property
     def page_count(self) -> int:
@@ -81,16 +77,8 @@ class PdfFile:
         walk(list(self._reader.outline or []), 1)
         return rows
 
-    def pdfium_page(self, index: int) -> LockedPage:
-        """Page ``index`` (0-based) as a pypdfium2 page whose calls hold ``PDFIUM_LOCK``; the caller closes it."""
-        if self._pdfium is None:
-            self._pdfium = PdfPages(self.path)
-        return self._pdfium.page(index)
-
     def close(self) -> None:
-        if self._pdfium is not None:
-            self._pdfium.close()
-            self._pdfium = None
+        self._reader.close()
 
     def __enter__(self) -> PdfFile:
         return self

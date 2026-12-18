@@ -9,17 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from fichero_server.media.pdf_text import PdfFile, page_words
+from fichero_server.media.pdf_render import PdfPages
+from fichero_server.media.pdf_text import PdfFile
 from tests.pdf_builder import Page, Run, make_pdf
 
 
 def _words_of(path: Path, index: int = 0):
-    with PdfFile(path) as doc:
-        page = doc.pdfium_page(index)
-        try:
-            return page_words(page)
-        finally:
-            page.close()
+    with PdfPages(path) as pdf:
+        return (*pdf.size(index), pdf.rotation(index), pdf.words(index))
 
 
 def test_the_page_count_and_each_pages_text_are_read(tmp_path: Path):

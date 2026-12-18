@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 
 def _locked(method):
-    """Run a `PdfPages` method, or `page_words`, holding ``PDFIUM_LOCK`` (#8042)."""
+    """Run a `PdfPages` method holding ``PDFIUM_LOCK``: no two threads are ever inside PDFium together (#8042)."""
 
     @functools.wraps(method)
     def wrapper(*args, **kwargs):
@@ -35,25 +35,6 @@ def _locked(method):
 
 class PdfRenderError(RuntimeError):
     """The PDF could not be opened for rendering (unreadable, or it needs a password)."""
-
-
-class LockedPage:
-    """A pypdfium2 page whose every method call holds ``PDFIUM_LOCK`` (#8042)."""
-
-    def __init__(self, page):
-        self._page = page
-
-    def __getattr__(self, name: str):
-        attr = getattr(self._page, name)
-        if not callable(attr):
-            return attr
-
-        @functools.wraps(attr)
-        def call(*args, **kwargs):
-            with PDFIUM_LOCK:
-                return attr(*args, **kwargs)
-
-        return call
 
 
 class PdfPages:
@@ -222,12 +203,6 @@ class PdfPages:
         return pages
 
     @_locked
-    def page(self, index: int) -> LockedPage:
-        """Page ``index`` for a caller that works on the page itself (``page_words``, ``from_pdf_page``); the caller
-        closes it."""
-        return LockedPage(self._pdf[index])
-
-    @_locked
     def size(self, index: int) -> tuple[float, float]:
         """The page's width and height in points, as displayed (rotation applied)."""
         return self._pdf[index].get_size()
@@ -257,45 +232,3 @@ class PdfPages:
 
     def __exit__(self, *exc) -> None:
         self.close()
-
-
-@_locked
-def page_words(page) -> tuple[float, float, int, list[tuple[float, float, float, float, str]]]:
-    """``(display width, display height, /Rotate, words)`` of a page (one from ``PdfPages.page``, or any object with
-    pypdfium2's page methods), read holding the lock.
-
-    The size is the page as displayed (rotation applied). Each word is ``(x0, y0, x1, y1, text)`` in the UNROTATED
-    page frame, in points, origin at the top-left of the crop box, which is what ``pdf_rect_to_display`` takes.
-    Words are the runs of non-space characters of the page's text layer, in text-layer order."""
-    if isinstance(page, LockedPage):
-        page = page._page  # its own methods take the lock, which is held here already
-    width, height = page.get_size()
-    rotation = int(page.get_rotation())
-    left, _bottom, _right, top = page.get_cropbox()
-    textpage = page.get_textpage()
-    try:
-        words: list[tuple[float, float, float, float, str]] = []
-        current: list[tuple[float, float, float, float]] = []
-        letters: list[str] = []
-
-        def flush() -> None:
-            if letters:
-                words.append((
-                    min(c[0] for c in current), min(c[1] for c in current),
-                    max(c[2] for c in current), max(c[3] for c in current), "".join(letters),
-                ))
-            current.clear()
-            letters.clear()
-
-        for i in range(textpage.count_chars()):
-            char = textpage.get_text_range(i, 1)
-            if not char or char.isspace():
-                flush()
-                continue
-            c_left, c_bottom, c_right, c_top = textpage.get_charbox(i)
-            current.append((c_left - left, top - c_top, c_right - left, top - c_bottom))
-            letters.append(char)
-        flush()
-    finally:
-        textpage.close()
-    return width, height, rotation, words
