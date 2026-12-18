@@ -13,7 +13,7 @@ from fichero_server.models.knowledge_prototypes import (
     EntityCard,
     _new_id,
 )
-from fichero_server.models.statement_shape import SourceOffsets, StatementRevision, StatementShape  # noqa: F401
+from fichero_server.models.statement_shape import StatementRevision, StatementShape  # noqa: F401
 from enum import Enum
 
 import re
@@ -646,7 +646,7 @@ class EvidentialPlace(BaseModel):
         return data
 
 
-class AttributionStep(SourceOffsets):
+class AttributionStep(BaseModel):
     """One actor in a claim attribution chain."""
 
     model_config = ConfigDict(from_attributes=True, extra="allow")
@@ -661,6 +661,8 @@ class AttributionStep(SourceOffsets):
     source_excerpt: str | None = None
     source_field: str | None = None
     order: int = 0
+    source_char_start: int | None = Field(default=None, ge=0)
+    source_char_end: int | None = Field(default=None, ge=0)
 
 
 class SourceSupport(BaseModel):
