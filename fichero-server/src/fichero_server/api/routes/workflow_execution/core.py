@@ -368,6 +368,38 @@ async def dry_run_workflow(
     )
 
 
+async def refuse_at_the_door(http_request: Request, library_path: str, db: Database, workflow: Workflow,
+                             request: ExecuteWorkflowRequest) -> None:
+    """The checks every run of a recipe passes before it starts, shared by `/execute` and `/run-tool`: the workflow's own
+    validation (a cloud refusal answered with the words and the typed refusal), the recipe access check (#6325) and the
+    selection check (#5604). Raises the HTTP or access error the caller sends."""
+    from fichero_server.llm import EgressRefusedError  # noqa: PLC0415
+    from fichero_server.llm.spend import CloudSpendRefusedError  # noqa: PLC0415
+
+    try:
+        validate_workflow_for_execution(workflow, request, db)
+    except (EgressRefusedError, CloudSpendRefusedError) as refused:
+        # A cloud refusal at the door (`ai.cloud.hand-run-refused-before-it-starts`): the words AND the typed refusal, so a
+        # client offers the fixes as buttons and reads no sentence. `detail` is an object the app's error reader already takes.
+        raise HTTPException(status_code=400, detail={"message": str(refused),
+                                                     "refusal": refused.refusal.model_dump() if refused.refusal else None}) from refused
+
+    await recipe_check(http_request, library_path, db, workflow)  # ... and so does the recipe (#6325)
+
+    # #5604: a run on segments or a group is checked against the project and the workflow's
+    # steps before it starts; a step that runs on pages is refused in words, never run on the
+    # whole page it was pointed into.
+    from fichero_server.workflows.selection import (  # noqa: PLC0415
+        SelectionRefused,
+        refuse_unfit_selection,
+    )
+
+    try:
+        refuse_unfit_selection(db, workflow.nodes, request.selection)
+    except SelectionRefused as refused:
+        raise HTTPException(status_code=400, detail=str(refused)) from refused
+
+
 @router.post("/execute", status_code=202, responses={400: {"model": ErrorDetail, "description": (
     "the run is refused at the door; for a cloud refusal `detail` carries `message` and the typed `refusal` with its fixes")}})
 async def execute_workflow(
@@ -430,31 +462,7 @@ async def execute_workflow(
                 detail=f"Workflow not found in this library: {request.workflow_id}",
             )
 
-        from fichero_server.llm import EgressRefusedError  # noqa: PLC0415
-        from fichero_server.llm.spend import CloudSpendRefusedError  # noqa: PLC0415
-
-        try:
-            validate_workflow_for_execution(workflow, request, db)
-        except (EgressRefusedError, CloudSpendRefusedError) as refused:
-            # A cloud refusal at the door (`ai.cloud.hand-run-refused-before-it-starts`): the words AND the typed refusal, so a
-            # client offers the fixes as buttons and reads no sentence. `detail` is an object the app's error reader already takes.
-            raise HTTPException(status_code=400, detail={"message": str(refused),
-                                                         "refusal": refused.refusal.model_dump() if refused.refusal else None}) from refused
-
-        await recipe_check(http_request, library_path, db, workflow)  # ... and so does the recipe (#6325)
-
-        # #5604: a run on segments or a group is checked against the project and the workflow's
-        # steps before it starts; a step that runs on pages is refused in words, never run on the
-        # whole page it was pointed into.
-        from fichero_server.workflows.selection import (  # noqa: PLC0415
-            SelectionRefused,
-            refuse_unfit_selection,
-        )
-
-        try:
-            refuse_unfit_selection(db, workflow.nodes, request.selection)
-        except SelectionRefused as refused:
-            raise HTTPException(status_code=400, detail=str(refused)) from refused
+        await refuse_at_the_door(http_request, library_path, db, workflow, request)
 
         logger.debug(
             "[EXECUTE] workflow=%s id=%s nodes=%s edges=%s",
@@ -551,6 +559,30 @@ def _one_tool_recipe(tool: Any, config: dict[str, Any]) -> Workflow:
     )
 
 
+#: Tools that write to a path the caller names or run a program: a recipe may hold them, a click on one tool may not start them.
+from fichero_server.workflows.run_scope import _PATH_WRITING_TOOLS as _NEVER_RUN_ALONE  # noqa: E402
+
+
+def _refuse_wide_config(tool: Any, config: dict[str, Any]) -> None:
+    """A run-alone config is bounded by the tool's own schema: only its settings, each of the kind it declares, in a small body."""
+    import jsonschema  # noqa: PLC0415
+
+    problems = [f"'{key}' is not a setting of {tool.display_name or tool.name}" for key in config if key not in tool.config_schema]
+    for key, value in config.items():
+        if key in tool.config_schema:
+            try:
+                jsonschema.validate(value, {k: v for k, v in tool.config_schema[key].items() if k in ("type", "enum", "items", "additionalProperties")})
+            except jsonschema.ValidationError as bad:
+                problems.append(f"'{key}': {bad.message}")
+    if len(json.dumps(config, default=str)) > _MAX_ALONE_CONFIG_CHARS:
+        problems.append("the settings are too large")
+    if problems:
+        raise HTTPException(status_code=400, detail="; ".join(problems))
+
+
+_MAX_ALONE_CONFIG_CHARS = 20_000
+
+
 @router.post("/run-tool", status_code=202, responses={400: {"model": ErrorDetail, "description": (
     "the tool cannot run on this selection: its kind of model is not installed, or its settings are refused")}})
 async def run_tool_alone(
@@ -575,12 +607,15 @@ async def run_tool_alone(
         raise HTTPException(status_code=400, detail=str(refused)) from refused
     if named:
         await write_check(http_request, library_path, db, list(dict.fromkeys(named)))
+    if tool.name in _NEVER_RUN_ALONE:
+        raise HTTPException(status_code=400, detail=f"{tool.display_name or tool.name} writes to a path or runs a program, so it cannot be run alone on pages. Use it in a recipe.")
+    _refuse_wide_config(tool, request.config)
     config = {**(tool.config_defaults or {}), **request.config}
     if missing := _missing_model_reason(tool.name, tool.display_name, model_kind(tool), config):
         raise HTTPException(status_code=400, detail=missing)
     workflow = _one_tool_recipe(tool, config)
     execute = ExecuteWorkflowRequest(workflow_id=workflow.id, selection=request.selection)
-    validate_workflow_for_execution(workflow, execute, db)
+    await refuse_at_the_door(http_request, library_path, db, workflow, execute)  # the door `/execute` uses
     thread_id = f"thread-{uuid4().hex[:12]}"
     from fichero_server.execution.runner import AlreadyReading, start_run  # noqa: PLC0415
 
