@@ -17,7 +17,6 @@ from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
 #: is taken off it, and no file is added.
 STILL_ON_PYMUPDF = {
     "unit/media/test_pdf_text_layer_geometry.py",
-    "unit/workflows/test_pdf_batch_render.py",
 }
 
 
