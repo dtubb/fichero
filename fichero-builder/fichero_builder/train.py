@@ -1307,7 +1307,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     False with `infra` and `runner` in its facts (`rung(.., retry=True)` is the second try, on a runner the first one did not use).
     `guard_data`: head -> the guard DATA files the manager approved for that step (queue.guard_data_for), kept as the candidate's copy
     at `guards` (#7728)."""
-    from fichero_builder import check_tool, hosted_swift, jail, journal, land_tool, machines
+    from fichero_builder import check_tool, hosted_swift, hosted_whole, jail, journal, land_tool, machines
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
     hosted = hosted_swift_setup(pinned, repo)
@@ -1455,7 +1455,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 g = guards_on(cand, list(only), data)
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
             if name == "whole-tests":
-                return whole_on(tree, cand, files)
+                return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()))
             if name in ("security", "perf"):
                 return scans_on(name, tree, cand, files)
             if name == "guards":

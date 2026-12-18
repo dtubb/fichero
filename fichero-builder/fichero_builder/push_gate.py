@@ -19,7 +19,14 @@ def push_scan(root, since: str, head: str, cfg, row: dict | None) -> dict | None
     from fichero_builder import check_tool as ct
     if (row or {}).get("gitleaks_clean") is True or not ct.SCANS_OWED[0] or not cfg.security:
         return row
-    pins, tried, why = dict(cfg.security.get("pins") or {}), set(), []
+    return gitleaks_scan(root, since, head, cfg)
+
+
+def gitleaks_scan(root, since: str, head: str, cfg) -> dict:
+    """gitleaks alone over since..head (`root` a tree whose HEAD is `head`) on the first runner that has it, one try per Mac: its row
+    (gitleaks_clean only when it ran clean), or a not-run row naming each runner's fault. The train's hosted report uses it too."""
+    from fichero_builder import check_tool as ct
+    pins, tried, why = dict((cfg.security or {}).get("pins") or {}), set(), []
     for runner in [cfg.build_remote, *[x for x in ct._runners(cfg) if x != cfg.build_remote]] if cfg.build_remote else []:
         if runner.partition(":")[0] in tried:
             continue  # the same Mac in another folder has the same tools

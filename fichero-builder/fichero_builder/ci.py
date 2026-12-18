@@ -17,7 +17,7 @@ from typing import Callable
 from fichero_builder import journal
 
 KEYS = {"train", "nightly", "testflight", "required", "wait_min", "start_min", "xcode_workflow", "xcode_cloud_on", "actions_minutes_month",
-        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python"}
+        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python", "hosted_whole"}
 TEST_STEP = re.compile(r"test|pytest|shard|xcodebuild|guard", re.I)  # a job step that runs tests: a failure before one is set-up
 INFRA = ("cancelled", "timed_out", "startup_failure", "stale")  # check conclusions that are the runner's, never the code's
 
@@ -43,6 +43,7 @@ class Cfg:
     workflow: str = "tests.yml"
     hosted_swift: str = "off"  # off | report | rung (local.throughput.hosted-swift-beside-the-macs)
     hosted_python: str = "off"  # off | report | rung: the Python test rungs of a check on hosted Linux (local.throughput.python-rungs-on-hosted-linux)
+    hosted_whole: str = "off"  # off | report: a train's whole-tests also on hosted Linux, journalled beside the Macs' (hosted_whole.py, #8091)
 
 
 def load(rules: dict) -> Cfg:
@@ -58,7 +59,9 @@ def load(rules: dict) -> Cfg:
               macos_multiplier=float(c.get("macos_multiplier", d.macos_multiplier)), testflight_refs=str(c.get("testflight_refs", d.testflight_refs)),
               testflight_wait_min=float(c.get("testflight_wait_min", d.testflight_wait_min)), local_guards=tuple(c.get("local_guards", ())),
               remote=str(c.get("remote", d.remote)), repo=str(c.get("repo", "")), workflow=str(c.get("workflow", d.workflow)), hosted_swift=str(c.get("hosted_swift", d.hosted_swift)),
-              hosted_python=str(c.get("hosted_python", d.hosted_python)))
+              hosted_python=str(c.get("hosted_python", d.hosted_python)), hosted_whole=str(c.get("hosted_whole", d.hosted_whole)))
+    if cfg.hosted_whole not in ("off", "report"):
+        raise ValueError('harness.toml [ci].hosted_whole is "off" or "report"')
     if cfg.hosted_python not in ("off", "report", "rung"):
         raise ValueError("harness.toml [ci].hosted_python is off, report or rung")
     if str(c.get("hosted_red_alerts", "each")) not in ("each", "daily"):
