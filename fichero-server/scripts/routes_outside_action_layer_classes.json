@@ -7,8 +7,20 @@
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "function": "finish_replace_cluster_key",
+    "class": "setting",
+    "reason": "Replace Key step 2: logs in with the cluster's new key and only then deletes the old pair, one cluster credential in the engine's key store; no library row is written, and the call writes its own `hpc.key.replace.done` or `.failed` audit row (crypto.ssh.replace-key)."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
     "function": "remove_cluster_model",
     "class": "setting",
     "reason": "takes a model card id off the cluster's list, one app-database setting (`_save_cluster_models` calls `app_db.set_setting`); no library row is written, and adding the card again is its way back (models.cluster.add-a-model, #6588)."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "function": "start_replace_cluster_key",
+    "class": "setting",
+    "reason": "Replace Key step 1: makes a second key pair beside the first and returns its public half, one cluster credential in the engine's key store; the old key stays in use, no library row is written, and the call writes its own `hpc.key.replace.start` audit row (crypto.ssh.replace-key)."
   }
 ]
