@@ -95,7 +95,8 @@ except ImportError:
     pass
 
 # Import from llm_base - the parent layer
-from fichero_server.llm import _extract_exc_status_code, cloud_pages  # noqa: E402
+from fichero_server.llm import cloud_pages  # noqa: E402
+from fichero_server.llm.failure import kind_of  # noqa: E402
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
     # Port and config definitions
     BASE_INPUT_PORTS,
@@ -125,10 +126,7 @@ from fichero_server.workflows.tools._doc_lookup import (  # noqa: E402
 )
 from fichero_server.workflows.node_context import get_current_node  # noqa: E402
 from fichero_server.workflows.circuit_breaker import (  # noqa: E402
-    ProviderCircuitBreaker,
-    RUN_PAUSING_ERRORS,
-    ProviderRateLimitedError,
-    call_with_breaker, KEY_REFUSED_WORDS,
+    ProviderCircuitBreaker, RUN_PAUSING_ERRORS, ProviderRateLimitedError, call_with_breaker,
 )
 from fichero_server.media.image_flatten import flatten_for_opaque_format  # noqa: E402
 from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused  # noqa: E402
@@ -2820,7 +2818,7 @@ def classify_vision_failure(exc: BaseException | None) -> str:
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
         return VISION_ERROR_TIMEOUT
     haystack = f"{type(exc).__name__} {exc}".lower()
-    if _extract_exc_status_code(exc) in (401, 403) or any(w in haystack for w in KEY_REFUSED_WORDS):
+    if kind_of(exc)[0] == "key-refused":
         return VISION_ERROR_KEY_REFUSED
     if any(marker in haystack for marker in _REFUSAL_MARKERS):
         return VISION_ERROR_REFUSAL
