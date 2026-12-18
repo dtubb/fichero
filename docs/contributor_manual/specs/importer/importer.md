@@ -181,13 +181,23 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the chapter split and the book structure
   read the outline, the page labels, each page's text and its heading sizes through pypdfium2 (`PdfPages.outline`,
   `label`, `sized_runs`; `fichero-server/tests/unit/cli/test_split_chapters.py`,
-  `fichero-server/tests/unit/workflows/test_book_structure.py`); the four modules
-  that still import PyMuPDF are a written list a test holds to, which fails for a module added or a listed module
+  `fichero-server/tests/unit/workflows/test_book_structure.py`); a page's words with their boxes are read through
+  pypdfium2 (`PdfPages.words`, which joins pdfium's characters into words, and `rotation`), and the import (page
+  count, page text, page labels, word boxes), the text-layer segments route and the vision step (text, word
+  boxes, page count) read there (`from_pdf_text_layer` in `media/ocr_geometry.py`;
+  `fichero-server/tests/unit/media/test_pdf_text_layer_geometry.py`,
+  `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`,
+  `fichero-server/tests/unit/workflows/test_ocr_geometry_first_pass.py`); the one module
+  that still imports PyMuPDF is a written list a test holds to, which fails for a module added or a listed module
   that stops (`test_no_other_engine_module_imports_pymupdf` in
-  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* those four
-  modules (the import's text, page count and word boxes, the text-layer segments, PDF annotations, the vision
-  step's text and word boxes), and the dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* that
+  module, PDF annotations (`importers/pdf_annotations.py`), because pypdfium2 gives an annotation's kind, rectangle,
+  quads, text and author but not its colour once the annotation has an appearance stream, which the ones
+  PyMuPDF writes do (`FPDFAnnot_GetColor` answers false for them), so the colour needs pypdf or a read of the
+  appearance stream's own paint; and the
+  dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
   bundle lists it), so a read moved to pypdf needs it added there first; tests also build their PDFs with PyMuPDF.
+  A text-layer artifact still records its provider as `pymupdf`, the value saved rows and the app's menu read.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.

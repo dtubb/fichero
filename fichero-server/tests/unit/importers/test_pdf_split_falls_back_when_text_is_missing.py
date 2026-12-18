@@ -103,10 +103,7 @@ def test_partial_fitz_recovery_is_reported_with_real_counts():
 #: The engine modules that still read a PDF through PyMuPDF (#4609). The list only shrinks: a module moved to
 #: pypdfium2 is taken off it, and no module is added.
 STILL_ON_PYMUPDF = {
-    "api/routes/document/segments.py",
-    "importers/ingest.py",
     "importers/pdf_annotations.py",
-    "workflows/tools/vision_base.py",
 }
 
 
@@ -127,3 +124,45 @@ def test_no_other_engine_module_imports_pymupdf():
             if any(name.split(".")[0] in ("fitz", "pymupdf") for name in names):
                 found.add(source.relative_to(root).as_posix())
     assert found == STILL_ON_PYMUPDF
+
+
+def test_a_pdf_imports_its_pages_text_labels_and_word_boxes_without_pymupdf(tmp_path, monkeypatch):
+    """#4609: with Kreuzberg giving nothing, the import's own read of a PDF (page count, each page's text and
+    label, the words of the text layer with their boxes) goes through pypdfium2."""
+    import sys
+
+    import fitz
+
+    import fichero_server.importers.ingest as ingest
+    from fichero_server.models import Artifact, DocType, Document
+
+    path = tmp_path / "labelled.pdf"
+    pdf = fitz.open()
+    for body in ("Marshall surveyed the river", "Second page of the report"):
+        pdf.new_page().insert_text((72, 144), body, fontsize=12)
+    pdf.set_page_labels([{"startpage": 0, "prefix": "", "style": "r", "firstpagenum": 1}])
+    pdf.save(str(path))
+    pdf.close()
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+    monkeypatch.setattr(ingest, "_kreuzberg_pdf_pages", lambda _path: [])
+    saved: list = []
+
+    class FakeDB:
+        def save(self, row):
+            saved.append(row)
+
+        def get(self, *_args, **_kwargs):
+            return None
+
+        def query(self, *_args, **_kwargs):
+            return []
+
+    parent = Document(name=path.name, doc_type=DocType.file)
+    pages = ingest._create_pdf_page_children(parent, path, FakeDB(), auto_embed=False)
+
+    assert [page.page_content.strip() for page in pages] == ["Marshall surveyed the river", "Second page of the report"]
+    assert [page.page_label for page in pages] == ["i", "ii"]
+    layers = [row for row in saved if isinstance(row, Artifact) and row.artifact_type == ingest.PDF_TEXT_GEOMETRY_ARTIFACT]
+    assert [layer.content for layer in layers] == ["Marshall surveyed the river", "Second page of the report"]
+    assert all(len(layer.ocr_geometry.boxes) == len(layer.content.split()) for layer in layers)

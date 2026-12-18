@@ -1967,24 +1967,13 @@ class TestTextExtraction:
             def get(self, *_args, **_kwargs):
                 return None
 
-        class _GoodPage:
-            def get_label(self):
-                return "i"
-
-        class _BrokenPage:
-            def get_label(self):
-                raise RuntimeError("bad label")
-
         class FakePDF:
-            def get_page_labels(self):
-                return [{"startpage": 0, "style": "r", "firstpagenum": 1}]
+            count = 3
 
-            def __getitem__(self, index):
+            def label(self, index):
                 if index == 0:
-                    return _GoodPage()
-                if index == 1:
-                    return _BrokenPage()
-                raise RuntimeError("missing page")
+                    return "i"
+                raise RuntimeError("bad label")
 
             def close(self):
                 pass
@@ -2005,7 +1994,7 @@ class TestTextExtraction:
                  "fichero_server.loaders.kreuzberg_cache.kreuzberg_pdf_usable",
                  return_value=True,
              ), \
-             patch("fitz.open", return_value=FakePDF()):
+             patch("fichero_server.media.pdf_render.PdfPages", return_value=FakePDF()):
             pages = _create_pdf_page_children(parent, file_path, FakeDB())
 
         assert len(pages) == 3

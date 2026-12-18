@@ -91,3 +91,18 @@ def test_a_page_that_is_not_from_a_pdf_is_refused(db, client):
 
     assert response.status_code == 422
     assert "not a page of a PDF" in response.json()["detail"]
+
+
+def test_the_pdf_is_read_again_without_pymupdf(db, client, tmp_path, monkeypatch):
+    """#4609: the route's own read of the text layer goes through pypdfium2."""
+    import sys
+
+    page = _page_of(db, _pdf(tmp_path, WORDS))
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+    answer = _layer(client, page)
+
+    assert answer["pass_id"] and answer["made"] is True
+    [artifact] = db.query(Artifact, document_id=page.id, artifact_type="text_geometry")
+    assert artifact.content == WORDS

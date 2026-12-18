@@ -178,9 +178,8 @@ class TestSplitOnImport:
     ):
         """When BOTH splitters fail on a PDF, fail LOUD + stamp the parent —
         never silently return as if the PDF had no pages (#2430)."""
-        import fitz
-
         import fichero_server.importers.ingest as ingest
+        from fichero_server.media.pdf_render import PdfPages, PdfRenderError
         from fichero_server.models import Document, DocType
 
         library_path, db_manager = temp_library
@@ -191,9 +190,9 @@ class TestSplitOnImport:
         monkeypatch.setattr(ingest, "_kreuzberg_pdf_pages", lambda _p: [])
 
         def _boom(*_a, **_k):
-            raise RuntimeError("fitz cannot open")
+            raise PdfRenderError("pdfium cannot open")
 
-        monkeypatch.setattr(fitz, "open", _boom)
+        monkeypatch.setattr(PdfPages, "__init__", _boom)
 
         parent = Document(name="scan.pdf", doc_type=DocType.file, path=str(pdf))
         db.save(parent)

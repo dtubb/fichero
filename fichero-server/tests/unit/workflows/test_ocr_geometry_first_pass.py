@@ -359,6 +359,25 @@ class TestPdfTextLayerGeometry:
                 assert box.char_start is not None and box.char_end is not None
                 assert geometry.text[box.char_start:box.char_end] == box.text
 
+    def test_the_text_and_word_boxes_are_read_without_pymupdf(self, tmp_path, monkeypatch):
+        """#4609: the vision step reads a PDF's text layer and its words through pypdfium2."""
+        import sys
+
+        from fichero_server.workflows.tools.vision_base import _pdf_text_layer_geometry, _try_pdf_text_layer
+
+        pdf = tmp_path / "digital.pdf"
+        _make_pdf(pdf, 2, with_text=True)
+        monkeypatch.setitem(sys.modules, "fitz", None)
+        monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+        texts = _try_pdf_text_layer(str(pdf))
+        geoms = _pdf_text_layer_geometry(str(pdf))
+
+        assert [text.strip() for text in texts] == [
+            f"This is page {number} with a proper embedded text layer." for number in (1, 2)
+        ]
+        assert [[box.text for box in geometry.boxes] for geometry in geoms] == [text.split() for text in texts]
+
     @pytest.mark.asyncio
     async def test_text_layer_pass_saves_geometry_per_page_child(
         self, temp_library, tmp_path
