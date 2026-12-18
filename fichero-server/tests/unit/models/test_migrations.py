@@ -103,13 +103,16 @@ class TestMigrationRunner:
         # Should have saved the updated claim
         assert mock_db.save.call_count >= 1
 
-        # Should have logged mutation
+        # The row change is kept on the runner for the run's ActionAudit, and no
+        # MutationLog is written (audit.one-log-not-two, #7228).
+        assert [m["entity_id"] for m in migration_runner.mutations] == ["claim1"]
+        assert migration_runner.mutations[0]["run_id"] == result.audit_id
         mutation_calls = [
             call
             for call in mock_db.save.call_args_list
             if len(call.args) > 0 and isinstance(call.args[0], MutationLog)
         ]
-        assert len(mutation_calls) == 1
+        assert mutation_calls == []
 
     def test_repair_orphaned_claim_links_dry_run(self, migration_runner, mock_db):
         """Test dry-run counts orphaned links without deleting."""
