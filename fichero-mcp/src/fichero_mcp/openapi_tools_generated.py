@@ -2169,9 +2169,11 @@ def fichero_claim_links_revert(
 def fichero_claim_links_list_revisions(
     *,
     claim_id: Annotated[str, Field(description='Claim Id')],
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
 ) -> Any:
-    "List Claim Revisions\n\nThe statement's earlier versions, oldest first: each the whole earlier shape, who changed it, the verdict and the reason.\n\nRoute: GET /api/claims/{claim_id}/revisions (toolset `claim-links`; reads)."
-    return _rt.call("GET", f"/api/claims/{claim_id}/revisions")
+    "List Claim Revisions\n\nThe statement's earlier versions, oldest first, `limit` at a time from `offset`; `count` is all of them: each the whole earlier shape, who changed it, the verdict and the reason.\n\nRoute: GET /api/claims/{claim_id}/revisions (toolset `claim-links`; reads)."
+    return _rt.call("GET", f"/api/claims/{claim_id}/revisions", params={"limit": limit, "offset": offset})
 
 
 def fichero_claim_curation_transition(
