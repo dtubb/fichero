@@ -1558,16 +1558,14 @@ def _ensure(db: "Database") -> None:
     if getattr(db, "_jobs_schema_on", None) is not db.conn:
         db.execute(_SCHEMA)
         db._jobs_schema_on = db.conn
-    # Once per CONNECTION, not per path (#5814): a reconnect after an invalidated connection (an ALTER that
-    # was never committed is gone) or a library opened afresh at the same path starts from the file's
-    # real columns, and a path-keyed cache skipped the ALTER there, so every read said "column not found".
-    # Also applied when the library opens (`Database._apply_added_jobs_columns`). A failed ALTER is tried
-    # again at the next read (cheap, IF NOT EXISTS) and logged once.
+    # Once per CONNECTION, not per path (#5814): a reconnect after an invalidated connection (an ALTER that was
+    # never committed is gone) or a library opened afresh at the same path starts from the file's real columns,
+    # and a path-keyed cache skipped the ALTER there, so every read said "column not found". Also applied when
+    # the library opens (`Database._apply_added_jobs_columns`). A failed ALTER is tried again at the next read.
     if getattr(db, "_jobs_columns_on", None) is not db.conn:
         if apply_added_columns(db.execute, str(db.path)):
             db._jobs_columns_on = db.conn
-            # The ALTERs must not stay in the WAL: DuckDB cannot replay one on a non-constant default (#8041).
-            db._checkpoint_after_migrations()
+            db._checkpoint_after_migrations()  # an ALTER must not stay in the WAL: DuckDB cannot replay it (#8041)
 
 
 def _has_column(db: "Database", name: str) -> bool:
