@@ -235,11 +235,11 @@ def test_connect_failure_propagates(monkeypatch):
 
 # -- config wiring ---------------------------------------------------------
 def test_client_uses_config_base_url(monkeypatch):
-    monkeypatch.setitem(mcp_server._CONFIG, "base_url", "http://configured:9000")
+    monkeypatch.setitem(mcp_server._CONFIG, "base_url", "https://configured:9000")
     monkeypatch.setitem(mcp_server._CONFIG, "library_path", "/cfg/Lib.fichero")
     client = mcp_server._client()
     try:
-        assert client.base_url == "http://configured:9000"
+        assert client.base_url == "https://configured:9000"
         assert client.library_path == "/cfg/Lib.fichero"
     finally:
         client.close()
