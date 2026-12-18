@@ -1,0 +1,3 @@
+close #7238 done : all eight mutators splice (commits 0081249080, e67f662ec9); the wholesale-reload scan finds none of them and the allowlist lists none
+close #7239 done : all eight mutators splice (commits 5318c87e04, 3db5b04b6d); the wholesale-reload scan finds none of them and the allowlist lists none
+close #7261 done : the allowlist holds by-design entries only and the scan refuses a violation entry (test_a_violation_entry_fails, test_real_allowlist_holds_only_by_design_entries)
