@@ -1,0 +1,43 @@
+{
+ "language": "en",
+ "source": {
+  "title": "Fichero golden catalogue recording (synthetic, hand-written)",
+  "url": "fichero-server/tests/unit/llm/golden_catalogue/short-deed.txt",
+  "licence": "Fichero project, own work"
+ },
+ "statements": [
+  {
+   "subject": "Teresa Morales",
+   "verb": "sells",
+   "object": "a house in the street of San Juan",
+   "time": "12 May 1721",
+   "place": "Mexico City",
+   "qualifiers": {
+    "to": "Andres Lopez, a tailor",
+    "for": "400 pesos"
+   },
+   "attributed_to": "",
+   "subject_entity": "teresa",
+   "object_entity": "house"
+  },
+  {
+   "subject": "The deed",
+   "verb": "states",
+   "object": "the house is free of debt",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "the house",
+   "verb": "is",
+   "object": "free of debt",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "The deed",
+   "subject_entity": "house"
+  }
+ ]
+}

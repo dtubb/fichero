@@ -1,0 +1,29 @@
+{
+ "language": "es",
+ "source": {
+  "title": "Hernán Cortés, Carta primera (Veracruz, 1519), in Cartas del famoso conquistador Hernán Cortés",
+  "url": "https://es.wikisource.org/wiki/Cartas_del_famoso_conquistador_Hernán_Cortés/Carta_primera",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "tres vecinos de la dicha isla",
+   "verb": "se juntaron",
+   "object": "",
+   "time": "dos años, poco más ó menos",
+   "place": "la ciudad de Santigo",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "el uno de los cuales",
+   "verb": "se dice",
+   "object": "Francisco Fernandez de Córdoba",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "vecino1"
+  }
+ ]
+}

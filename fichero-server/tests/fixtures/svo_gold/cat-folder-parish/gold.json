@@ -1,0 +1,49 @@
+{
+ "language": "en",
+ "source": {
+  "title": "Fichero golden catalogue recording (synthetic, hand-written)",
+  "url": "fichero-server/tests/unit/llm/golden_catalogue/folder-parish.txt",
+  "licence": "Fichero project, own work"
+ },
+ "statements": [
+  {
+   "subject": "It",
+   "verb": "names",
+   "object": "the parish priests Fr. Anselmo Rojas and Fr. Tomas Vega",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "folder"
+  },
+  {
+   "subject": "The baptisms",
+   "verb": "record",
+   "object": "the parents' names, the godparents, and the child's status as the priest wrote it",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "The burial entries",
+   "verb": "give",
+   "object": "the cause of death",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "in": "five cases"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "the register itself",
+   "verb": "states",
+   "object": "the 1809 baptisms are missing between March and June",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  }
+ ]
+}

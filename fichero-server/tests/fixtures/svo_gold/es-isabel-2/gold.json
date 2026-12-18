@@ -1,0 +1,30 @@
+{
+ "language": "es",
+ "source": {
+  "title": "Testamento de la Señora Reina Católica Doña Isabel, 1504",
+  "url": "https://es.wikisource.org/wiki/Testamento_de_Isabel_la_Católica",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "Ilustrísima Princesa Doña Juana",
+   "verb": "instituyo",
+   "object": "universal heredera de todos mis Reynos",
+   "time": "después de mis días",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "juana"
+  },
+  {
+   "subject": "la cual",
+   "verb": "se intitule",
+   "object": "Reyna",
+   "time": "luego que Dios me llevare",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "juana"
+  }
+ ]
+}

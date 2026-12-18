@@ -1,0 +1,21 @@
+{
+ "language": "la",
+ "source": {
+  "title": "Magna Carta (1215), ed. Bémont 1892",
+  "url": "https://la.wikisource.org/wiki/Magna_Carta_(Bémont)",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "heres suus",
+   "verb": "habeat",
+   "object": "hereditatem suam",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "per": "antiquum relevium"
+   },
+   "attributed_to": ""
+  }
+ ]
+}

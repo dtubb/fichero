@@ -1,0 +1,37 @@
+{
+ "language": "pt",
+ "source": {
+  "title": "Pero Vaz de Caminha, Carta a El Rei D. Manuel (1500), ortografia atualizada",
+  "url": "https://pt.wikisource.org/wiki/Carta_a_El_Rei_D._Manuel_(ortografia_atualizada)",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "A partida de Belém",
+   "verb": "foi",
+   "object": "",
+   "time": "segunda-feira 9 de Março",
+   "place": "Belém",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "nos",
+   "verb": "achamos",
+   "object": "",
+   "time": "sábado, 14 do dito mês",
+   "place": "entre as Canárias",
+   "qualifiers": {},
+   "attributed_to": ""
+  },
+  {
+   "subject": "nos",
+   "verb": "houvemos",
+   "object": "vista das ilhas de Cabo Verde",
+   "time": "domingo, 22 do dito mês",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "Pero Escolar, piloto"
+  }
+ ]
+}

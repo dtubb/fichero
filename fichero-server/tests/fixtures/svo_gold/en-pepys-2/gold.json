@@ -1,0 +1,42 @@
+{
+ "language": "en",
+ "source": {
+  "title": "The Diary of Samuel Pepys, 2 September 1666 (Project Gutenberg #4200)",
+  "url": "https://www.gutenberg.org/ebooks/4200",
+  "licence": "Public domain (Pepys d. 1703); line breaks joined"
+ },
+ "statements": [
+  {
+   "subject": "Jane",
+   "verb": "tells",
+   "object": "me",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "jane",
+   "object_entity": "pepys"
+  },
+  {
+   "subject": "above 300 houses",
+   "verb": "have been burned down",
+   "object": "",
+   "time": "to-night",
+   "place": "",
+   "qualifiers": {
+    "by": "the fire we saw"
+   },
+   "attributed_to": "Jane"
+  },
+  {
+   "subject": "it",
+   "verb": "is now burning down",
+   "object": "all Fish-street",
+   "time": "",
+   "place": "London Bridge",
+   "qualifiers": {},
+   "attributed_to": "Jane",
+   "subject_entity": "fire"
+  }
+ ]
+}

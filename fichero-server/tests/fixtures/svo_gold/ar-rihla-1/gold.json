@@ -1,0 +1,30 @@
+{
+ "language": "ar",
+ "source": {
+  "title": "Ibn Battuta, Tuhfat al-nuzzar (Rihla), part 1",
+  "url": "https://ar.wikisource.org/wiki/تحفة_النظار_في_غرائب_الأمصار_وعجائب_الأسفار/الجزء_الأول/فصل:بدء_الرحلة_والخروج_من_طنجة",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "خروجي",
+   "verb": "كان",
+   "object": "",
+   "time": "في يوم الخميس الثاني من شهر الله رجب الفرد عام خمسة وعشرين وسبعمائة",
+   "place": "طنجة",
+   "qualifiers": {
+    "معتمدا": "حج بيت الله الحرام"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "والداي",
+   "verb": "وكان",
+   "object": "بقيد الحياة",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": ""
+  }
+ ]
+}
