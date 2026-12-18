@@ -874,15 +874,31 @@ class TestLinkAuthorityAction:
         assert len(merge_audits) == 1
         assert merge_audits[0]["created_by"] == "mcp-agent"
 
-    def test_not_undoable_no_regression_from_bare_route(self, db):
-        """No undo-* machinery exists for authority_link -- confirmed at
-        `undo_entity_operation_impl`, which 409s on anything but merge/
-        split. Registering the action must not silently promise an undo
-        the endpoint cannot deliver."""
+    def test_link_authority_undoes_through_the_generic_undo_route(self, client, db):
+        """`entity.link_authority` declares an inverse (#7819): taking the audited
+        step back through `POST /api/actions/audit/{id}/undo` removes the link."""
+        from fichero_server.knowledge.authorities import authority_links_of
+
+        entity = _make_entity(db, "Alice")
+        _make_authority_snapshot(db)
+        linked = client.post(
+            "/api/kg/entity-curation/authority/link",
+            json={"entity_id": entity.id, "authority": "wikidata", "authority_id": "Q1"},
+        )
+        assert linked.status_code == 200, linked.text
+        assert len(authority_links_of(db, entity.id)) == 1
+        audit = next(row for row in db.all(ActionAudit) if row.action_name == "entity.link_authority")
+
+        r = client.post(f"/api/actions/audit/{audit.id}/undo")
+
+        assert r.status_code == 200
+        assert authority_links_of(db, entity.id) == []
+
+    def test_batch_curation_is_registered_not_undoable(self, db):
+        """An action with no inverse says so: `entity.batch_curation` is registered not undoable."""
         from fichero_server.actions.registry import registry
 
-        entry = registry._actions["entity.link_authority"]
-        assert entry.undoable is False
+        assert registry._actions["entity.batch_curation"].undoable is False
 
     def test_a_linked_entity_survives_the_nlp_draft_purge(self, db, monkeypatch):
         """Closing the loop with #4823's purge: an entity linked through
