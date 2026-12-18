@@ -44,13 +44,9 @@ def _close_the_library(tmp_path):
 
 
 def _make_pdf_with_text(path: Path, pages: list[str]) -> None:
-    fitz = pytest.importorskip("fitz")
-    doc = fitz.open()
-    for body in pages:
-        page = doc.new_page()
-        page.insert_text((72, 72), body, fontsize=11)
-    doc.save(str(path))
-    doc.close()
+    from tests.pdf_writer import write_pdf
+
+    write_pdf(path, pages)
 
 
 def _llm_config() -> LLMConfig:

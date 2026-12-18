@@ -44,9 +44,10 @@ class TestFixtureTree:
         assert sample_file("wrong_extension.pdf").read_bytes().startswith(b"\x89PNG")
 
     def test_multipage_pdf_has_three_pages(self):
-        fitz = pytest.importorskip("fitz")
-        with fitz.open(sample_file("multipage.pdf")) as doc:
-            assert doc.page_count == 3
+        from fichero_server.media.pdf_render import PdfPages
+
+        with PdfPages(sample_file("multipage.pdf")) as pdf:
+            assert pdf.count == 3
 
     def test_size_discipline_no_fixture_over_one_megabyte(self):
         for path in SAMPLE_FILES_DIR.iterdir():

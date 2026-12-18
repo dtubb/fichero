@@ -7,17 +7,9 @@ from tests.fixture_paths import sample_file
 
 
 def _make_pdf(tmp_path: Path, name: str, page_count: int, *, page_labels=None) -> Path:
-    fitz = pytest.importorskip("fitz")
+    from tests.pdf_writer import write_pdf
 
-    path = tmp_path / name
-    doc = fitz.open()
-    for _ in range(page_count):
-        doc.new_page()
-    if page_labels is not None:
-        doc.set_page_labels(page_labels)
-    doc.save(path)
-    doc.close()
-    return path
+    return write_pdf(tmp_path / name, [""] * page_count, page_labels=page_labels)
 
 
 class TestIngestMode:
