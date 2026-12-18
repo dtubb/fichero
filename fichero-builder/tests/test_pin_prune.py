@@ -1,0 +1,65 @@
+"""local.pin.hourly-prune (manager 2026-12-18: 169 pinned copies, ~24 GB, nothing pruned them; the disk hit its floor)."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+
+import pytest
+
+from fichero_builder import journal, pin_prune, queue
+
+
+def g(d, *a):
+    return subprocess.run(["git", "-C", str(d), *a], capture_output=True, text=True, check=True).stdout.strip()
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    repo, pins = tmp_path / "engine", tmp_path / "pinned"
+    repo.mkdir(), pins.mkdir()
+    g(repo, "init", "-q", "-b", "integration")
+    shas = []
+    for i in range(4):
+        (repo / "f.txt").write_text(f"{i}\n")
+        g(repo, "add", ".")
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", f"c{i}"], check=True,
+                       env={**os.environ, "GIT_COMMITTER_DATE": f"2026-12-1{i}T00:00:00"})
+        shas.append(g(repo, "rev-parse", "HEAD"))
+    for s in shas:
+        g(repo, "branch", f"pinned-{s[:7]}", s), g(repo, "worktree", "add", "-q", str(pins / f"pinned-{s[:7]}"), f"pinned-{s[:7]}")
+    (tmp_path / "harness.toml").write_text(f'[check]\nengine_repo = "{repo}"\n[land]\npinned_dir = "{pins}"\n')
+    monkeypatch.setattr(queue, "load", lambda: [])
+    return repo, pins, [f"pinned-{s[:7]}" for s in shas], tmp_path
+
+
+def test_a_referenced_pin_survives_and_an_old_unreferenced_one_goes(world, monkeypatch):
+    repo, pins, names, root = world
+    oldest, used, *_ = names
+    monkeypatch.setattr(queue, "load", lambda: [{"id": "x", "session_pin": str(pins / used), "steps": []}])
+    monkeypatch.setattr(pin_prune, "KEEP", 2)
+    assert pin_prune.when_due(root) == "1 removed"
+    left = sorted(p.name for p in pins.iterdir())
+    assert used in left, "a lane's session pin stays"
+    assert oldest not in left and f"pinned-{oldest[7:]}" not in g(repo, "branch", "--list", "pinned-*"), "an old copy no one names goes, branch too"
+    assert set(names[2:]) <= set(left), "the newest KEEP stay"
+    row = [r for r in journal.read() if r["event"] == "pin-prune"][-1]
+    assert row["removed"] == 1 and row["names"] == [oldest] and row["freed_mb"] >= 0 and row["left"] == 3
+    assert pin_prune.when_due(root) == "", "at most once an hour"
+
+
+def test_a_name_in_a_recent_ladder_json_or_a_running_command_is_kept_and_a_stale_json_keeps_nothing(world, monkeypatch):
+    repo, pins, names, root = world
+    (journal.STATE / "ladder-x.json").write_text(json.dumps({"pinned": str(pins / names[0])}))
+    stale = journal.STATE / "ladder-old.json"
+    stale.write_text(json.dumps({"pinned": str(pins / names[1])}))
+    old = time.time() - 30 * 3600
+    os.utime(stale, (old, old))
+    keep = pin_prune.referenced(ps=f"python -m x --pinned {pins / names[2]}\n")
+    assert names[0] in keep and names[2] in keep and names[1] not in keep
+    gone, _b = pin_prune.prune(str(repo), pins, keep, newest=0)
+    assert sorted(gone) == sorted([names[1], names[3]])
+    assert sorted(p.name for p in pins.iterdir()) == sorted([names[0], names[2]])

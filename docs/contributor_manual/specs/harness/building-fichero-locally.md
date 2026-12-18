@@ -834,6 +834,12 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   parked names (the copy its session started from, recorded as the step's `pinned`, or its brief's `(base <sha>)`), nor the newest
   three by commit date. Tests: `fichero-builder/tests/test_landed_verb.py::test_a_pin_prune_keeps_the_newest_three_and_every_pin_a_live_or_queued_step_names`
   (and `::test_a_second_landing_replaces_the_previous_pinned_branch_and_worktree`, now keeping the previous pin).
+- `local.pin.hourly-prune` [OK] (#8091; manager 2026-12-18: 169 pinned copies, ~24 GB, the disk at its floor) — at most once an hour
+  the loop removes every `pinned-<sha>` copy (worktree, branch, bare dir) but the newest 30 by commit date and every one something may
+  read: the ones `local.pin.prune-keeps-live-pins` keeps, a lane's `session_pin`, a name in a running command line, a name in a state
+  json or a worker settings.json written in the last 24 h; one `pin-prune` row with the count and the bytes freed. Tests:
+  `fichero-builder/tests/test_pin_prune.py::test_a_referenced_pin_survives_and_an_old_unreferenced_one_goes`,
+  `::test_a_name_in_a_recent_ladder_json_or_a_running_command_is_kept_and_a_stale_json_keeps_nothing`.
 - `local.nightly.detached` [OK] (#6589) — the loop starts the night as its own process (`builder nightly-run`, a new session, a
   `nightly.pid` lock under the state dir): a loop re-exec neither waits for it nor ends it, a second start while it runs is a row,
   a restarted loop adopts it by pid (one `adopted` row), and a dead one whose night has no result is one alert. `[nightly]` is a
