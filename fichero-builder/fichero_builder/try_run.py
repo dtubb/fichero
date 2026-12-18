@@ -117,7 +117,7 @@ def share_free(h, ccfg, lane: str) -> str:
 
 def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "") -> dict:
     """One try, start to result (the result file written; also returned). `pin(base)` is the pinned copy of the land-branch commit the
-    head stands on: its harness.toml gives the check and [ci] settings, its scripts judge. Never raises."""
+    head stands on: its harness.toml gives the check settings, its scripts judge; [ci] comes from pin(<the land tip>). Never raises."""
     import tomllib
     from fichero_builder import actions, ci, check_tool, journal, push_gate
     lane, kind, args, t0 = req.get("lane", ""), req.get("kind", ""), list(req.get("args") or []), clock()
@@ -137,8 +137,10 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         base = g("merge-base", head, f"origin/{land}").stdout.strip()
         if not base:
             raise ValueError(f"the head {head[:9]} shares no commit with origin/{land}")
-        pinned = pin(base)
-        cfg, ccfg = check_tool.load(Path(pinned)), ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
+        pinned, tip = pin(base), g("rev-parse", "--verify", "-q", f"origin/{land}^{{commit}}").stdout.strip() or base
+        # the share and the wait are the loop's settings NOW: the land tip's pinned copy (12-18: a worker based before try_share
+        # landed read the base's copy, 0, and was told tries are off); the base's copy still gives the checks that judge
+        cfg, ccfg = check_tool.load(Path(pinned)), ci.load(tomllib.loads((Path(pin(tip) if tip != base else pinned) / "harness.toml").read_text()))
         if ccfg.try_share <= 0:
             raise ValueError("tries are off: [ci].try_share is 0")
         tree = check_tool._scratch_tree(repo, head, pinned, cfg, overlay=False)

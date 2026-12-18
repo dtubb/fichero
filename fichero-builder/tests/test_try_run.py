@@ -109,6 +109,21 @@ def test_tries_are_off_until_a_share_is_set_and_only_tests_and_guards_run(world)
         ci.load({"ci": {"max_concurrent": 20, "try_share": 21}})
 
 
+def test_the_share_comes_from_the_land_tips_pinned_copy_not_the_workers_older_base(world, tmp_path):
+    """12-18 12:08: a try from a worktree based before try_share landed read the base's pinned copy (no share) and was refused."""
+    origin = tmp_path / "origin"
+    (origin / "b.txt").write_text("b\n")
+    _git(origin, "add", "."), _git(origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "try_share lands")
+    _git(world["engine"], "fetch", "-q", "origin")
+    tip, old = _git(origin, "rev-parse", "HEAD"), tmp_path / "pinned-old"
+    old.mkdir()
+    (old / "harness.toml").write_text("[ci]\n")  # the base's copy: tries off
+    pins = {tip: str(world["pinned"])}
+    h = Hosted()
+    got = try_run.run_one(str(world["engine"]), lambda c: pins.get(c, str(old)), world["state"], _ask(world), h=h, scan=_clean)
+    assert got["state"] == "green" and not got["why"], got
+
+
 def test_the_share_holds_and_a_full_share_falls_back_to_the_workers_tree_saying_so(world):
     try_run.LEGS.update({"other": 8}), try_run.RUNNING.update({"other": threading.current_thread()})
     t = iter(range(0, 10_000, 10))
