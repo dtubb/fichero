@@ -33,6 +33,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/_startup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/auth.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/change_stream.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/claim_revert.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/client_presence.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/contract_identity_generated.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/errors.py
@@ -67,6 +68,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/claims.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/curation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/links.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/revisions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/annotations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/artifacts.py
@@ -399,6 +401,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/statement_revisions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/statement_shape.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/statements_scorer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_cleanup.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_gold.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_quality.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/trash_visibility.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triangulation.py
@@ -558,10 +561,12 @@ $(SRCROOT)/../fichero-server/src/fichero_server/models/readings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/research.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/rights.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/schedules.py
+$(SRCROOT)/../fichero-server/src/fichero_server/models/segment_order.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/shipped_prototypes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/signs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/source_declarations.py
+$(SRCROOT)/../fichero-server/src/fichero_server/models/statement_shape.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/transfer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/typed_links.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/word_spans.py
