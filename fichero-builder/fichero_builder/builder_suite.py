@@ -6,6 +6,7 @@
 The suite's runner is an argument, as in nightly.py: the tests give fakes."""
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -50,16 +51,11 @@ def run_suite(tree) -> tuple[int, str]:
     return r.returncode, r.stdout + r.stderr
 
 
-def leak_line(state, names: list[str]) -> str:
-    """The conftest's session-guard line for files the suite left in the real state dir; failing_cases reads it back."""
-    return f"{LEAKED} {state}: {json.dumps(names)}"
-
-
 def failing_cases(rc: int, out: str) -> list[str]:
     """The failing case ids of a run, then one case naming the files a state-dir guard line names (its scratch path left out, so
     the same leak is the same case on every base); a red run naming none is one case `builder-suite: no result` (a run that did not collect)."""
     found = ci.failing(out)
-    found += sorted({f"builder-suite: {LEAKED}: {', '.join(json.loads(m))}" for m in re.findall(rf"^{LEAKED} .*: (\[.*\])$", out, re.M)})
+    found += sorted({f"builder-suite: {LEAKED}: {', '.join(ast.literal_eval(m))}" for m in re.findall(rf"^{LEAKED} .*: (\[.*\])$", out, re.M)})
     return found or ([NO_RESULT] if rc else [])
 
 
