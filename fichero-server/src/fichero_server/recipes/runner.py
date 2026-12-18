@@ -1072,6 +1072,8 @@ def _check_failed(step: dict[str, Any], batch: dict[str, Any], state: str, child
     words = f"Fichero hit an error {what} after the step ended, so its pages are not counted as done (the log has the detail)"
     if state == "done" and step["state"] == "done":
         step.update(state="partial", why=words)
+    if state == "done":  # the pages were worked: their output is there, so the steps after still take them (`_held_for_inputs`)
+        step["unchecked_ids"] = sorted({*(step.get("unchecked_ids") or []), *(set(documents) - set(step.get("failed_ids") or []))})
     step["failed_ids"] = sorted({*(step.get("failed_ids") or []), *documents})
     if state in ("done", "failed"):
         _note_batch(step, batch, "partial" if state == "done" else "failed", child, words)
@@ -1828,7 +1830,7 @@ def _held_for_inputs(cards: list[dict[str, Any]], steps: list[dict[str, Any]], i
     for givers in takes:
         missing: list[dict[str, str]] = []
         for c, s in givers:
-            gone = {page: ", ".join(c["steps"]) for page in s.get("failed_ids") or []}
+            gone = {page: ", ".join(c["steps"]) for page in s.get("failed_ids") or [] if page not in (s.get("unchecked_ids") or ())}
             missing.append({**(s.get("waiting_on") or {}), **gone})
         for page, cause in (missing[0] if missing else {}).items():
             if all(page in m for m in missing[1:]):
