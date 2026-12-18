@@ -8,8 +8,10 @@ Two checks, each on a throwaway HOME built by tests/fixtures/upgrade_launch/buil
           still answer; the seeded clients row must survive. A failure names app.duckdb and the migration (the
           build_fixture.MIGRATIONS column found in the leftover `.wal`).
 
-No engine code recovers an already poisoned WAL, so a poisoned fixture is expected to FAIL `launch`; the kill matrix
-is what keeps a build from poisoning one.
+A poisoned WAL (the `clients` ALTER) is set aside by the engine (engine.unreplayable-wal-is-set-aside): `launch` on
+it passes only when the engine starts, /api/health says `wal_set_aside` and the WAL sits next to app.duckdb as
+`app.duckdb.wal.unreplayable-<stamp>`. A corrupt app.duckdb main file cannot be opened by anything, so `launch` on
+the `corrupt` fixture is the case that must FAIL. The kill matrix is what keeps a build from poisoning a WAL.
 
 Usage: python upgrade_launch_gate.py --engine src|<Fichero Server.app> [--mode launch|kill|both] [--budget SECONDS]
 Exit 0 when clean, 1 with the problems printed one per line.
@@ -59,10 +61,19 @@ def _healthy(sock: str) -> bool:
     import httpx
 
     try:
-        with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=2) as c:
-            return c.get("/api/health").status_code == 200
+        with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=2, verify=False) as c:
+            r = c.get("/api/health")
+            # An engine whose app database will not open still answers 200, with status "unhealthy", and then exits.
+            return r.status_code == 200 and r.json().get("status") != "unhealthy"
     except Exception:  # noqa: BLE001 -- not up yet
         return False
+
+
+def _health(sock: str) -> dict:
+    import httpx
+
+    with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=5, verify=False) as c:
+        return c.get("/api/health").json()
 
 
 def _end(proc: subprocess.Popen, sig: int) -> None:
@@ -100,10 +111,15 @@ def launch_check(engine: str, wal_mode: str, budget: float = 120) -> list[str]:
     work = Path(tempfile.mkdtemp(prefix="fich_gate_", dir="/tmp"))
     sock, log = f"/tmp/fich_gate_{secrets.token_hex(4)}.sock", work / "engine.log"
     try:
-        build_fixture.build(work / "home", wal_mode)
+        state = build_fixture.build(work / "home", wal_mode)
         proc = _start(engine, work / "home", sock, log)
         try:
             ok = _wait(proc, sock, budget)
+            if ok and wal_mode == "poisoned":
+                aside = sorted(state.glob("app.duckdb.wal.unreplayable-*"))
+                if not aside or "wal_set_aside" not in _health(sock).get("dependencies", {}):
+                    return [f"launch (poisoned wal): app.duckdb opened but its WAL was not set aside "
+                            f"(files {[p.name for p in aside]}, health dependencies have no wal_set_aside)"]
         finally:
             _end(proc, signal.SIGTERM)
         if ok:

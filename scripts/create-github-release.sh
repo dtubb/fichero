@@ -34,6 +34,7 @@ APPCAST_URL="https://tubb.ca/apps/fichero/appcast.xml"
 
 # Sparkle CLI tools (downloaded tarball at ~/code/sparkle-tools/, not brew cask)
 SPARKLE_BIN="${SPARKLE_BIN:-$HOME/code/sparkle-tools/bin}"
+SPARKLE_KEYCHAIN_ACCOUNT=ed25519
 # Private key lives in the Keychain (account "ed25519"); sign_update reads it
 # automatically when no -f/--ed-key-file is passed. No on-disk key file.
 
@@ -109,7 +110,7 @@ if [ "$DRY_RUN" = false ]; then
   fi
 
   # Keychain key presence (metadata read only — no secret extraction, no GUI prompt).
-  if ! security find-generic-password -a "ed25519" -s "https://sparkle-project.org" >/dev/null 2>&1; then
+  if ! security find-generic-password -a "$SPARKLE_KEYCHAIN_ACCOUNT" -s "https://sparkle-project.org" >/dev/null 2>&1; then
     echo "error: Sparkle Ed25519 private key not found in Keychain" >&2
     echo "  (expected generic-password: account='ed25519', service='https://sparkle-project.org')" >&2
     echo "  Generate with: $SPARKLE_BIN/generate_keys" >&2
@@ -268,7 +269,7 @@ sparkle_sign() {
   local out pid watchdog rc=0
   out="$(mktemp)"
   "$SPARKLE_BIN/sign_update" \
-    --ed-key-file <(security find-generic-password -s https://sparkle-project.org -a ed25519 -w) \
+    --ed-key-file <(security find-generic-password -s https://sparkle-project.org -a "$SPARKLE_KEYCHAIN_ACCOUNT" -w) \
     "$1" >"$out" 2>&1 &
   pid=$!
   ( sleep "${SPARKLE_SIGN_TIMEOUT:-60}"; touch "$out.timeout"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
@@ -276,7 +277,7 @@ sparkle_sign() {
   wait "$pid" || rc=$?
   kill "$watchdog" 2>/dev/null || true
   if [ -e "$out.timeout" ]; then
-    echo "error: sign_update did not finish in ${SPARKLE_SIGN_TIMEOUT:-60}s: the Keychain item (service https://sparkle-project.org, account ed25519) is probably waiting on a GUI prompt nobody can answer, or is locked; unlock the Keychain or allow sign_update/security to read it, then re-run" >&2
+    echo "error: sign_update did not finish in ${SPARKLE_SIGN_TIMEOUT:-60}s: the Keychain item (service https://sparkle-project.org, account $SPARKLE_KEYCHAIN_ACCOUNT) is probably waiting on a GUI prompt nobody can answer, or is locked; unlock the Keychain or allow sign_update/security to read it, then re-run" >&2
     rm -f "$out" "$out.timeout"
     return 1
   fi
