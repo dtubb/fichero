@@ -1010,7 +1010,7 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     writing = lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] in ACTIVE  # the lane's session is at work on a later step
     heads, key = tuple(x["head"] for x in held), lane["id"] + "#stage"
     fut = (chains or {}).get(key)
-    if fut is None and chains is not None:
+    if fut is None and chains is not None and not DRAIN[0]:  # #8091: no stage check starts while the loop drains for a re-exec
         chains[key] = chains["pool"].submit(_run_stage, procs, lane, [dict(x) for x in held])
         chains[key].heads = heads
         return False
@@ -1646,7 +1646,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if (ran := getattr(f, "head", h0)) != h0:  # the chain ran on an OLDER head: a `builder done` at a newer one cancelled it. It ends silently: no alert, no tell, no finding (manager 2026-11-03)
             journal.append("queue", lane=lane["id"], step=s["step"], state="stale-result", detail=f"the check of {ran[:9]} was cancelled by {h0[:9]}: dropped without a word")
             return True
-    if r.get("kind") == "rules-newer":  # local.safe.follow-before-refuse: the step waits for its check, which the followed code runs
+    if r.get("kind") in ("rules-newer", "drain-held"):  # local.safe.follow-before-refuse, #8091: the step goes again on the new code, no round
         s["state"] = "done"
         s.pop("settling", None)
         store(lane, expect=(s["step"], h0))

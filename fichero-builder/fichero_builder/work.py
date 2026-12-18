@@ -449,6 +449,7 @@ def do_fetch(a, repo: str, branch: str) -> str:
 
 
 _LANE = threading.local()
+DRAINING = [lambda: __import__("fichero_builder.queue", fromlist=["DRAIN"]).DRAIN[0]]  # #8091: the loop drains for a re-exec: no ladder starts
 
 
 def _activity(**kw) -> None:
@@ -1021,6 +1022,8 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         slot = contextlib.nullcontext() if (kept and held and not rerun) or (not (kept and held) and _remembered_head(a, repo, branch, head, ladder)) else ladder_slot(a.name, files, check_tool.load(a.pinned).parallel,
                                                                                          by_file=not train_enabled(a.pinned))
         with slot:  # speed 3: [check].parallel ladders, disjoint batches only
+            if DRAINING[0]():  # #8091: a chain that waited for its slot into a drain starts no ladder on the old code; the step goes again
+                return no("drain-held", "new code on disk: the check waits for the loop's re-exec")
             if getattr(a, "repin", None):  # another lane's landing may have removed the copy this one started from; the lock keeps it from here on
                 a.pinned = a.repin()
             stage("checking")
