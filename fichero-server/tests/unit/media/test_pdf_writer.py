@@ -9,7 +9,7 @@ import ast
 from pathlib import Path
 
 from fichero_server.media.pdf_render import PdfPages
-from tests.pdf_writer import PdfPage, pdf_bytes, write_pdf
+from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
 
 #: The test files that still import PyMuPDF (#4609). The list only shrinks: a file moved to `tests.pdf_writer`
 #: is taken off it, and no file is added.
@@ -88,6 +88,20 @@ def test_page_labels_the_outline_and_the_info_dictionary_are_written(tmp_path):
         assert [pdf.label(index) for index in range(4)] == ["Front 1", "Front 2", "Front 3", "Front 4"]
         assert pdf.outline() == [(1, "Chapter 1", 1), (2, "Section 1.1", 2), (1, "Capítulo 2", 3)]
         assert pdf.info()["Title"] == "A Title" and pdf.info()["Author"] == "Jane Doe"
+
+
+def test_annotations_are_written_with_their_marked_rectangle_words_and_colour(tmp_path):
+    page = PdfPage(size=(500, 1000), annotations=[
+        PdfAnnotation("Highlight", (50, 90, 250, 110), contents="key passage", author="A Reader", color=(0, 1, 0)),
+        PdfAnnotation("StrikeOut", (50, 190, 250, 210)),
+        PdfAnnotation("Text", (400, 500, 420, 520), contents="check this date"),
+    ])
+    with PdfPages(write_pdf(tmp_path / "marked.pdf", [page, ""])) as pdf:
+        [highlight, strike, note], none = pdf.annotations()
+    assert highlight == ("Highlight", (50, 90, 250, 110), [(50, 90, 250, 110)], "key passage", "A Reader", "", (0, 255, 0))
+    assert strike == ("StrikeOut", (50, 190, 250, 210), [(50, 190, 250, 210)], "", "", "", None)
+    assert note == ("Text", (400, 500, 420, 520), [], "check this date", "", "", None)
+    assert none == []
 
 
 def test_the_bytes_are_the_file(tmp_path):

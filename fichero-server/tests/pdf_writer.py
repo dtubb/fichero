@@ -2,10 +2,11 @@
 
 Usage::
 
-    from tests.pdf_writer import PdfPage, pdf_bytes, write_pdf
+    from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
 
     write_pdf(tmp_path / "two.pdf", ["Page one", "Page two"])
     write_pdf(path, [PdfPage(texts=[(72, 144, "A word", 12)], size=(300, 420), rotation=90)])
+    write_pdf(path, [PdfPage(annotations=[PdfAnnotation("Highlight", (50, 90, 250, 110), contents="a note")])])
 
 Text is set in Helvetica (not embedded), so it holds the characters of Windows-1252 only; another character
 raises ``UnicodeEncodeError``.
@@ -20,16 +21,35 @@ from pathlib import Path
 A4 = (595, 842)
 
 
+#: The annotation subtypes that mark text: these are written with ``/QuadPoints``, one quad over the rectangle.
+TEXT_MARKUP = ("Highlight", "Underline", "StrikeOut", "Squiggly")
+
+
+@dataclass
+class PdfAnnotation:
+    """One annotation of a page. ``subtype`` is the PDF's own name (Highlight, Underline, StrikeOut, Squiggly,
+    Text, FreeText). ``rect`` is (x0, y0, x1, y1) in points from the unrotated page's top-left corner.
+    ``contents`` and ``author`` are ``/Contents`` and ``/T``, ``color`` is ``/C`` as (r, g, b) of 0..1; each is
+    left out of the file when not given. Every annotation is written with an (empty) appearance stream."""
+
+    subtype: str
+    rect: tuple[float, float, float, float]
+    contents: str = ""
+    author: str = ""
+    color: tuple[float, float, float] | None = None
+
+
 @dataclass
 class PdfPage:
     """One page. ``texts`` are (x, y, text) or (x, y, text, font size): x and y in points from the page's
     top-left corner, y at the first line's baseline; a ``\\n`` in the text starts a line below. ``fill`` paints
-    the whole page in one (r, g, b) of 0..1."""
+    the whole page in one (r, g, b) of 0..1. ``annotations`` are the page's `PdfAnnotation`s in file order."""
 
     texts: list[tuple] = field(default_factory=list)
     size: tuple[float, float] | None = None
     rotation: int = 0
     fill: tuple[float, float, float] | None = None
+    annotations: list[PdfAnnotation] = field(default_factory=list)
 
 
 def _string(text: str) -> bytes:
@@ -52,6 +72,24 @@ def _content(page: PdfPage, width: float, height: float) -> bytes:
         start = "BT /F1 %g Tf %g TL %g %g Td " % (size, size * 1.2, x, height - y)
         out.append(start.encode() + b" T* ".join(lines) + b" ET")
     return b"\n".join(part if isinstance(part, bytes) else part.encode() for part in out)
+
+
+def _annotation(note: PdfAnnotation, height: float, add) -> bytes:
+    x0, top, x1, bottom = note.rect
+    y0, y1 = height - bottom, height - top
+    appearance = add(
+        b"<< /Type /XObject /Subtype /Form /BBox [%g %g %g %g] /Length 0 >>\nstream\n\nendstream" % (x0, y0, x1, y1))
+    body = b"<< /Type /Annot /Subtype /%s /Rect [%g %g %g %g] /AP << /N %d 0 R >>" % (
+        note.subtype.encode(), x0, y0, x1, y1, appearance)
+    if note.subtype in TEXT_MARKUP:
+        body += b" /QuadPoints [%g %g %g %g %g %g %g %g]" % (x0, y1, x1, y1, x0, y0, x1, y0)
+    if note.contents:
+        body += b" /Contents " + _string(note.contents)
+    if note.author:
+        body += b" /T " + _string(note.author)
+    if note.color is not None:
+        body += b" /C [%g %g %g]" % note.color
+    return body + b" >>"
 
 
 def pdf_bytes(
@@ -80,10 +118,11 @@ def pdf_bytes(
         width, height = page.size or size
         stream = _content(page, width, height)
         content = add(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
+        annotations = [add(_annotation(note, height, add)) for note in page.annotations]
         page_numbers.append(add(
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %g %g] /Rotate %d /Contents %d 0 R"
-            b" /Resources << /Font << /F1 3 0 R >> >> >>"
-            % (width, height, page.rotation, content)
+            b" /Resources << /Font << /F1 3 0 R >> >> /Annots [%s] >>"
+            % (width, height, page.rotation, content, b" ".join(b"%d 0 R" % number for number in annotations))
         ))
     catalog = b"<< /Type /Catalog /Pages 2 0 R"
     if page_labels:
