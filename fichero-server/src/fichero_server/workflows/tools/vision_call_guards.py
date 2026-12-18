@@ -7,9 +7,6 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_KEY_REFUSED_MARKERS = ("invalid api key", "unauthorized", "authentication", "401", "403")
-
-
 #: Python's own wording for "you called this function wrong". Narrow on
 #: purpose: a TypeError raised INSIDE a provider call (bad payload, wrong type
 #: in a response) is a data problem that should still degrade to an empty page,
@@ -49,12 +46,6 @@ def _is_non_retriable_provider_error(message: str) -> bool:
             "403",
         )
     )
-
-
-def is_key_refusal(err: str) -> bool:
-    """True when a provider error says the API key was refused (401/403)."""
-    msg = (err or "").lower()
-    return any(marker in msg for marker in _KEY_REFUSED_MARKERS)
 
 
 def refuse_empty_image(image_uri: str | None, config: Any, file_path: str) -> None:

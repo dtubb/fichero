@@ -58,7 +58,7 @@ from fichero_server.llm.read_guard import (
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
 from fichero_server.workflows.tools.vision_call_guards import (  # noqa: F401 -- the tests import the first two from here
-    _is_call_signature_error, _is_non_retriable_provider_error, is_key_refusal, refuse_empty_image,
+    _is_call_signature_error, _is_non_retriable_provider_error, refuse_empty_image,
 )
 from fichero_server.workflows.types import PortDef, DataType
 
@@ -129,10 +129,12 @@ from fichero_server.workflows.circuit_breaker import (  # noqa: E402
     RUN_PAUSING_ERRORS,
     ProviderRateLimitedError,
     call_with_breaker,
+    KEY_REFUSED_WORDS,
 )
 from fichero_server.media.image_flatten import flatten_for_opaque_format  # noqa: E402
 from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused  # noqa: E402
 from fichero_server.execution.jobs import JobCancelled  # noqa: E402
+from fichero_server.llm import _extract_exc_status_code  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -6149,7 +6151,7 @@ async def process_vision(
             raise
         except Exception as e:
             err = failure_text(e)
-            if is_key_refusal(err):
+            if _extract_exc_status_code(e) in (401, 403) or any(w in err.lower() for w in KEY_REFUSED_WORDS):
                 err = describe_vision_failure(VISION_ERROR_KEY_REFUSED, detail=err)
             if _is_non_retriable_provider_error(err):
                 msg = f"Vision processing failed for {Path(file_path).name} with non-retriable provider/auth/quota error: {err}"
