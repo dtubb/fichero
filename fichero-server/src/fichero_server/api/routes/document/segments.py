@@ -24,6 +24,7 @@ import uuid
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fichero_server.media.layout_order import line_axis
 from fichero_server.media.rendition_boxes import SegmentsOnRendition
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -5272,13 +5273,9 @@ def proposed_baseline(rect: list[float], direction: str | None, orientation: flo
     `orientation` (`source.segment.text-orientation`) is the degrees clockwise the text is turned on the page: the
     baseline is worked out upright, in the box's own frame, and carried to the page by that turn.
     ponytail: the turn is taken to the nearest quarter, as a box says nothing about a tilt; a drawn baseline is exact."""
-    from fichero_server.media.layout_order import line_axis
-
     x, y, w, h = rect
-    direction = line_axis(direction)
-    if direction in ("ttb", "btt"):
-        points = [[0.5, 0.0], [0.5, 1.0]]
-        points = points if direction == "ttb" else points[::-1]
+    if line_axis(direction) in ("ttb", "btt"):
+        points = [[0.5, 1.0], [0.5, 0.0]] if direction == "btt" else [[0.5, 0.0], [0.5, 1.0]]
     else:
         points = [[0.0, 0.75], [1.0, 0.75]]
         points = points[::-1] if direction == "rtl" else points
@@ -5466,11 +5463,8 @@ class SegmentSplitPart(BaseModel):
 def estimated_cut(rect: list[float], fraction: float, direction: str | None) -> list[list[float]]:
     """Two rects from one, cut at `fraction` of the text along the line's direction: the FIRST is
     the text before the cut. `rtl` text starts at the right edge, `ttb` and `ttb-lr` at the top."""
-    from fichero_server.media.layout_order import line_axis
-
     x, y, w, h = rect
-    direction = line_axis(direction)
-    if direction == "ttb":
+    if line_axis(direction) == "ttb":
         return [[x, y, w, h * fraction], [x, y + h * fraction, w, h * (1 - fraction)]]
     if direction == "rtl":
         return [[x + w * (1 - fraction), y, w * fraction, h], [x, y, w * (1 - fraction), h]]
