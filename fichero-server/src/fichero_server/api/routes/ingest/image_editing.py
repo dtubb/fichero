@@ -677,9 +677,12 @@ def _create_segment_documents(
 
 
 def _split_children(db: Database, source_id: str) -> list[Document]:
+    source = db.get(Document, source_id)
+    # A PDF page's halves are page children of the PDF beside it (#8109), not children of the page.
+    parent_id = source.parent_id if source and source.doc_type == DocType.page and source.parent_id else source_id
     return [
         document
-        for document in db.query(Document, parent_id=source_id)
+        for document in db.query(Document, parent_id=parent_id)
         if document.deleted_at is None
         and isinstance(document.metadata, dict)
         and document.metadata.get("split_source_id") == source_id
@@ -755,7 +758,10 @@ def split_image_impl(
 
     # The source image is loaded even when bboxes were supplied, because the
     # region can only be normalized against dimensions we actually know.
-    source_image = _load_source_image(_resolve_source_or_404(db, source))
+    # A PDF page owns no file: its picture is that page of its parent PDF (#8109, as the editor's routes do).
+    source_path, source_page = _resolve_source_and_page(db, source, 1)
+    source_image = _load_source_image(source_path, source_page)
+    is_pdf_page = source.doc_type == DocType.page
     bboxes = request.bboxes
     if bboxes is None:
         bboxes = _archive_split_bboxes(source_image)
@@ -763,12 +769,14 @@ def split_image_impl(
     children: list[Document] = []
     for index, bbox in enumerate(bboxes, start=1):
         child = Document(
-            parent_id=source.id,
-            doc_type=DocType.chunk,
+            # Halves of a PDF page are page children of the same PDF at the same page number, so each
+            # renders from the parent PDF and its region is in that page's frame (#8109).
+            parent_id=source.parent_id if is_pdf_page else source.id,
+            doc_type=DocType.page if is_pdf_page else DocType.chunk,
             file_type=source.file_type,
             name=f"{source.name} region {index}",
             path=source.path,
-            sequence=index,
+            sequence=source.sequence if is_pdf_page else index,
             region_in_parent=_region_in_parent(
                 bbox, source_image.width, source_image.height, "user-split"
             ),
