@@ -22,6 +22,7 @@ from fichero_server.workflows.tools.image_edit_chains import (
     persist_workflow_renditions,
 )
 from fichero_server.workflows.tools.run_scratch import run_scratch_dir
+from fichero_server.workflows.tools.image_edit_chains import pdf_pages_as_images
 from fichero_server.workflows.types import DataType, PortDef, State
 
 logger = logging.getLogger(__name__)
@@ -120,6 +121,7 @@ async def contrast_images(inputs: dict[str, Any], state: State, llm_config: LLMC
     files = inputs.get("files") or state.get("input_files", [])
     if isinstance(files, str):
         files = [files]
+    files = pdf_pages_as_images(files, inputs, state)  # a PDF page is read as its picture (#8109)
     output_dir = inputs.get("output_dir") or str(run_scratch_dir(state, "contrast-images"))
     results = [
         contrast_image_file(
