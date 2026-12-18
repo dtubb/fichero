@@ -20,3 +20,5 @@ close #7505 duplicate #7542 : same step 6.2
 close #7541 done : check_python_file_size_ratchet with --self-test, its baseline and its pytest
 close #7506 duplicate #7543 : same step 6.3
 close #7515 done : check_swift_hostless_share and check_swift_layer_direction each have --self-test and a pytest
+close #7321 done : check_swift_hostless_share and check_swift_layer_direction each have --self-test and a pytest
+close #7320 duplicate #7514 : same step 0.3
