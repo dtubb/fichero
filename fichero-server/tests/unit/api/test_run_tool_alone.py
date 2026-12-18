@@ -69,3 +69,50 @@ def test_run_alone_refuses_an_unknown_whisper_size_in_words(client, db):
     assert r.status_code == 400
     assert "gigantic" in r.json()["detail"]
     start.assert_not_called()
+
+
+def test_run_alone_refuses_tools_that_write_a_path_or_run_a_program(client, db):
+    doc = _page(db)
+    with patch("fichero_server.execution.runner.start_run", new=AsyncMock()) as start:
+        for tool in ("cli_agent", "write_file"):
+            r = client.post("/api/workflow-execution/run-tool", json=_body(tool, doc))
+            assert r.status_code == 400, (tool, r.text)
+            assert "cannot be run alone" in r.json()["detail"]
+    start.assert_not_called()
+
+
+def test_run_alone_refuses_a_config_wider_than_the_tools_schema(client, db):
+    doc = _page(db)
+    with patch("fichero_server.execution.runner.start_run", new=AsyncMock()) as start:
+        unknown = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc) | {"config": {"shell": "rm -rf /"}})
+        wrong = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc) | {"config": {"fix_ocr": "yes"}})
+        huge = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc) | {"config": {"prompt": "x" * 30000}})
+    assert [r.status_code for r in (unknown, wrong, huge)] == [400, 400, 400]
+    assert "'shell' is not a setting" in unknown.json()["detail"]
+    start.assert_not_called()
+
+
+def test_run_alone_answers_a_refused_selection_as_execute_does(client, db):
+    from fichero_server.api.main import LibraryAccessDeniedError
+
+    doc = _page(db)
+    denied = LibraryAccessDeniedError({"detail": "no", "required": "write"})
+    with patch("fichero_server.api.routes.workflow_execution.core.write_check", new=AsyncMock(side_effect=denied)):
+        alone = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc))
+        execute = client.post("/api/workflow-execution/execute", json={"workflow_id": "x", "selection": {"kind": "documents", "ids": [doc.id]}})
+    assert alone.status_code == execute.status_code
+    assert alone.json() == execute.json()
+
+
+def test_run_alone_answers_a_cloud_refusal_as_execute_does(client, db):
+    from fichero_server.llm import EgressRefusedError
+
+    doc = _page(db)
+    refused = EgressRefusedError("this page may not leave the Mac")
+    with patch("fichero_server.api.routes.workflow_execution.core.validate_workflow_for_execution", side_effect=refused), patch(
+        "fichero_server.execution.runner.start_run", new=AsyncMock()
+    ) as start:
+        r = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc))
+    assert r.status_code == 400
+    assert "this page may not leave the Mac" in r.json()["detail"]["message"] and "refusal" in r.json()["detail"]
+    start.assert_not_called()
