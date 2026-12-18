@@ -83,31 +83,26 @@ final class ModelsCatalogStore {
         }
     }
 
-    /// Keeps the person's corrections (`fields`: text, a list of words or a number each). The step is undoable: Undo puts
-    /// back what the card was edited to before, or reverts it when it had no edit.
-    func save(_ cardId: String, fields: [String: Any], undoManager: UndoManager?) async {
-        let before = edits[cardId]?.edit ?? [:]
-        guard await put(cardId, fields) else { return }
-        undoManager?.registerUndo(withTarget: self) { store in
-            Task { @MainActor in
-                if before.isEmpty { await store.revertNow(cardId) } else { _ = await store.put(cardId, Self.fields(before)) }
-            }
-        }
-        undoManager?.setActionName("Edit Card")
+    /// Keeps the person's corrections (`fields`: text, a list of words or a number each). The step is one ⌘Z on the window's UndoManager
+    /// (`UndoableChange.register` files the audit row the engine answered): Undo puts back the corrections the card had before.
+    func save(_ cardId: String, fields: [String: Any], undo: (any UndoSetEngine)?, steps: WindowSteps?) async {
+        guard let auditId = await put(cardId, fields) else { return }
+        register(auditId, "Edit Card", cardId, undo, steps)
     }
 
     /// Revert: the published card is read again. Undo puts the edit back.
-    func revert(_ cardId: String, undoManager: UndoManager?) async {
-        let before = edits[cardId]?.edit ?? [:]
-        await revertNow(cardId)
-        guard !before.isEmpty else { return }
-        undoManager?.registerUndo(withTarget: self) { store in
-            Task { @MainActor in _ = await store.put(cardId, Self.fields(before)) }
-        }
-        undoManager?.setActionName("Revert Card")
+    func revert(_ cardId: String, undo: (any UndoSetEngine)?, steps: WindowSteps?) async {
+        guard let auditId = await revertNow(cardId) else { return }
+        register(auditId, "Revert Card", cardId, undo, steps)
     }
 
-    private func put(_ cardId: String, _ fields: [String: Any]) async -> Bool {
+    private func register(_ auditId: String?, _ name: String, _ cardId: String, _ undo: (any UndoSetEngine)?, _ steps: WindowSteps?) {
+        UndoableChange.register(auditId.flatMap { $0.isEmpty ? nil : [$0] } ?? [], named: name, service: undo, steps: steps,
+                                afterEach: { [weak self] in await self?.load(cardId) })
+    }
+
+    /// The audit row of the saved edit (empty when the engine named none); nil when it was not kept.
+    private func put(_ cardId: String, _ fields: [String: Any]) async -> String? {
         do {
             let sendable: [String: (any Sendable)?] = fields.compactMapValues { value in
                 switch value {
@@ -121,27 +116,31 @@ final class ModelsCatalogStore {
                 id: cardId, fields: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: sendable)))
             switch try await client.api.putCardEditApiRecipesCardsEditPut(body: .json(body)) {
             case .ok(let answer):
-                edits[cardId] = Self.view(try answer.body.json)
+                let kept = try answer.body.json
+                edits[cardId] = Self.view(kept)
                 errorMessage = nil
-                return true
-            case .unprocessableContent: errorMessage = "The engine would not keep these edits; check the fields."
+                return kept.auditId ?? ""
+            case .unprocessableContent: errorMessage = "Fichero Server would not keep these edits; check the fields."
             case .undocumented(let code, _): errorMessage = "Could not save the edit to \(Self.editRoute) (HTTP \(code))."
             }
         } catch {
             if !error.isCancellationError { errorMessage = "Could not save the edit: \(error.localizedDescription)" }
         }
-        return false
+        return nil
     }
 
-    private func revertNow(_ cardId: String) async {
+    private func revertNow(_ cardId: String) async -> String? {
         do {
             if case .ok(let answer) = try await client.api.revertCardEditApiRecipesCardsEditDelete(query: .init(id: cardId)) {
-                edits[cardId] = Self.view(try answer.body.json)
+                let kept = try answer.body.json
+                edits[cardId] = Self.view(kept)
                 errorMessage = nil
+                return kept.auditId ?? ""
             }
         } catch {
             if !error.isCancellationError { errorMessage = "Could not revert the card: \(error.localizedDescription)" }
         }
+        return nil
     }
 
     /// The engine's values for the words a card's edit was read back as: a list field a list, a number field a number, so the
