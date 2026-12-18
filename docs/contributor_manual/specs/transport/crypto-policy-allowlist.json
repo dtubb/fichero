@@ -254,7 +254,7 @@
   {
     "file": "scripts/create-github-release.sh",
     "pattern": "ed25519",
-    "count": 8,
+    "count": 6,
     "reason": "Sparkle 2.9.6 signs and verifies updates with Ed25519 and Fichero cannot change that"
   },
   {

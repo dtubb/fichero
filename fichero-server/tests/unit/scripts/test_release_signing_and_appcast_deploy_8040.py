@@ -37,7 +37,8 @@ def _sign(tmp_path: Path, sign_update_body: str, timeout: str = "20") -> subproc
     _exe(bin_dir / "sign_update", sign_update_body)
     dmg = tmp_path / "Fichero.dmg"
     dmg.write_bytes(b"dmg")
-    script = f'set -euo pipefail\n{_function(RELEASE, "sparkle_sign")}\nsparkle_sign "{dmg}"\n'
+    account = re.search(r"^SPARKLE_KEYCHAIN_ACCOUNT=\S+$", RELEASE.read_text(), re.M).group(0)
+    script = f'set -euo pipefail\n{account}\n{_function(RELEASE, "sparkle_sign")}\nsparkle_sign "{dmg}"\n'
     env = {
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
