@@ -256,9 +256,9 @@ def test_pdf_loader_reads_text_count_and_info_without_pymupdf(monkeypatch):
 
 
 def test_pdf_page_text_has_plain_line_ends():
-    from fichero_server.media.pdf_render import PdfPages
+    from fichero_server.media.pdf_text import PdfFile
 
-    with PdfPages(Path(__file__).resolve().parents[4] / "test-fixtures" / "files" / "sample.pdf") as pdf:
+    with PdfFile(Path(__file__).resolve().parents[4] / "test-fixtures" / "files" / "sample.pdf") as pdf:
         assert pdf.text(0) == "Sample PDF for Fichero import tests.\nA second line of extractable text."
 
 
