@@ -41,7 +41,7 @@ def _imports_pymupdf(tree: ast.AST) -> bool:
 def test_only_the_listed_test_files_import_pymupdf():
     """A test file that imports `fitz` or `pymupdf` and is not on the list fails here, and so does a listed
     file that no longer does (take it off the list)."""
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     found = {
         source.relative_to(root).as_posix()
         for source in root.rglob("*.py")

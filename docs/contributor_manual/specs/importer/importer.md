@@ -195,7 +195,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`. *Not built:* the
   dependency's removal: PyMuPDF is still in the engine's `pyproject.toml` and its lock, and six test files build
   or check their PDFs with it (the others write theirs with `fichero-server/tests/pdf_writer.py`; the six are
-  listed in `test_only_the_listed_test_files_import_pymupdf`, `fichero-server/tests/unit/test_pdf_writer.py`, a
+  listed in `test_only_the_listed_test_files_import_pymupdf`, `fichero-server/tests/unit/media/test_pdf_writer.py`, a
   list that only shrinks). Nothing reads through pypdf, which is in neither the engine's dependencies nor its lock (only
   the app bundle lists it). A text-layer artifact still records its provider as `pymupdf`, the value saved rows and
   the app's menu read.
