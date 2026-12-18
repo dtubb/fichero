@@ -1237,7 +1237,13 @@ class Database(DatabaseEmbeddingMixin):
 
         DuckDB 1.5.6 forgets the `nextval` values of a session that checkpointed and then logged no other write, so the
         sequences (`segment_forwarding_seq`) restart at 1 after a close and reopen. A catalog write after the
-        checkpoint makes the WAL carry them again (test_segment_migration)."""
+        checkpoint makes the WAL carry them again (test_segment_migration).
+
+        Called inside a transaction (an action's `sync_folder` or `jobs` tables made at first use), it runs when the
+        outermost transaction commits: DuckDB refuses a CHECKPOINT while the connection has uncommitted changes."""
+        self.add_after_commit_hook(self._checkpoint_now)
+
+    def _checkpoint_now(self) -> None:
         from fichero_server.core.duckdb_session import checkpoint_tolerating_writers
 
         if checkpoint_tolerating_writers(self.conn, f"library {self.path}"):
