@@ -54,6 +54,7 @@ jobs:
     outputs:
       engine: ${{ steps.tiers.outputs.engine }}
       builder: ${{ steps.tiers.outputs.builder }}
+      cli: ${{ steps.tiers.outputs.cli }}
       swift: ${{ steps.tiers.outputs.swift }}
     steps:
       - uses: actions/checkout@v7
@@ -70,18 +71,19 @@ jobs:
           tier() { if $all || grep -qE "$1" <<< "$files"; then echo "$2=true"; else echo "$2=false"; fi; }
           tier '^(fichero-server/|scripts/|docs/|\.github/workflows/)' engine >> "$GITHUB_OUTPUT"
           tier '^(fichero-builder/|scripts/harness_|harness\.toml|\.github/workflows/)' builder >> "$GITHUB_OUTPUT"
+          tier '^(fichero-cli/|fichero-mcp/|fichero-server/src/|\.github/workflows/)' cli >> "$GITHUB_OUTPUT"
           tier '^(fichero/|\.github/workflows/)' swift >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   # The Python tiers run on Linux (ci.python-tiers): Apple-only dependencies carry a darwin marker, so the same uv.lock
   # syncs here, and a test that needs macOS itself is marked macos_only, skipped here with its reason and run by
-  # engine-macos. The engine unit tier is split into eighteen jobs by test file, weighed by the perf ratchet's stored test
+  # engine-macos. The engine unit tier is split into thirty-six jobs by test file (no shard near the 15-minute limit), weighed by the perf ratchet's stored test
   # times (scripts/ci_shard_tests.py), so each job's tests take about the same time and the tier ends in about one job's time. Python is the engine's own 3.12 (the repo's .python-version): a runner's default
   # (3.14 on Linux, 3.15 on macOS) is not what ships, and onnxruntime has no 3.15 wheel.
   # Each pytest run: --timeout=300 per test (pytest-timeout, in the dev extra) with the gates' thread method, so a hang
   # ends the run with every thread's stack instead of the job's limit; -rfE names each failure in the summary.
   engine:
-    name: engine (${{ matrix.shard }}/18)
+    name: engine (${{ matrix.shard }}/36)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: changes
@@ -90,7 +92,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -126,8 +128,8 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: fichero-server
         run: |
-          paths="$(python3 ../scripts/ci_shard_tests.py tests/unit ${{ matrix.shard }} 18)"
-          echo "shard ${{ matrix.shard }}/18: $(echo $paths | wc -w) files"
+          paths="$(python3 ../scripts/ci_shard_tests.py tests/unit ${{ matrix.shard }} 36)"
+          echo "shard ${{ matrix.shard }}/36: $(echo $paths | wc -w) files"
           uv run --frozen pytest $paths -q -rfE -p no:cacheprovider -m 'not macos_only' --timeout=300 --timeout-method=thread
 
   # The macos_only tests run on the Macs whatever this job says. When the engine cannot be installed on the hosted macOS
@@ -206,13 +208,44 @@ jobs:
         working-directory: fichero-server
         run: uv run --frozen pytest tests/contracts -q -rfE -p no:cacheprovider -m 'not macos_only' --timeout=300 --timeout-method=thread
 
-  builder:
-    name: Builder's own suite
+  # The CLI and MCP products' own suites (about 340 tests), in the engine's environment, which carries typer, httpx and mcp;
+  # the three src/ dirs on the path as the Macs' gate runs them ([check].python_path).
+  cli-mcp:
+    name: CLI and MCP suites
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
+    needs: changes
+    if: needs.changes.outputs.cli == 'true'
+    continue-on-error: ${{ !(startsWith(github.ref, 'refs/heads/train/') || startsWith(github.ref, 'refs/heads/builder/train-hosted-')) }}  # a train's red is red: train-gate reads it
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head }}
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: fichero-server/uv.lock
+          python-version: '3.12'
+      - name: Install the engine
+        working-directory: fichero-server
+        run: uv sync --frozen --all-extras
+      - name: CLI and MCP tests
+        env:
+          PYTHONPATH: fichero-server/src:fichero-cli/src:fichero-mcp/src
+        run: uv run --project fichero-server --frozen --no-sync pytest fichero-cli/tests fichero-mcp/tests -q -rfE -p no:cacheprovider -m 'not macos_only' --timeout=300 --timeout-method=thread
+
+  # Three shards by test file, weighed by each file's count of tests (the builder has no perf baseline): about a minute each.
+  builder:
+    name: Builder's own suite (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: changes
     if: needs.changes.outputs.builder == 'true'
     continue-on-error: ${{ !(startsWith(github.ref, 'refs/heads/train/') || startsWith(github.ref, 'refs/heads/builder/train-hosted-')) }}  # a train's red is red: train-gate reads it
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -226,7 +259,10 @@ jobs:
         working-directory: fichero-builder
         env:
           PYTHONPATH: .
-        run: uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 --with 'duckdb>=1.4' python -m pytest tests -q -p no:cacheprovider
+        run: |
+          paths="$(python3 ../scripts/ci_shard_tests.py tests ${{ matrix.shard }} 3 --by-count)"
+          echo "shard ${{ matrix.shard }}/3: $(echo $paths | wc -w) files"
+          uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 --with 'duckdb>=1.4' python -m pytest $paths -q -p no:cacheprovider
 
   swift:
     name: Swift build and unit tests
@@ -370,7 +406,7 @@ jobs:
 
   train-gate:
     name: train-gate
-    needs: [engine, engine-macos, contracts, builder, swift]
+    needs: [engine, engine-macos, contracts, cli-mcp, builder, swift]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -45,8 +45,8 @@ def test_test_workflow_runs_on_prs_to_integration_report_only_with_a_cached_uv_e
     assert doc["on"]["pull_request"]["branches"] == ["integration"]
     assert set(doc["on"]["push"]["branches"]) == {"lane-*", "integration", "train/**"}, "lane, integration and merge-train pushes run it"
     jobs = doc["jobs"]
-    assert set(jobs) == {"changes", "engine", "engine-macos", "contracts", "builder", "swift", "floor-probe", "train-gate"}
-    tiers = ("engine", "engine-macos", "contracts", "builder")
+    assert set(jobs) == {"changes", "engine", "engine-macos", "contracts", "cli-mcp", "builder", "swift", "floor-probe", "train-gate"}
+    tiers = ("engine", "engine-macos", "contracts", "cli-mcp", "builder")
     assert all("train/" in jobs[n]["continue-on-error"] for n in tiers), "report-only except on a train branch"
     assert jobs["swift"]["continue-on-error"] is True and jobs["floor-probe"]["continue-on-error"] is True, "hosted Swift jobs start as report, never required"
     assert "enable-cache: true" in (ROOT / ".github/workflows/tests.yml").read_text()
@@ -62,14 +62,20 @@ def test_each_python_tier_is_its_own_job_with_cached_uv_and_the_engine_job_keeps
     runs = {name: " ".join(s.get("run", "") for s in j["steps"]) for name, j in jobs.items()}
     assert {"Spec guards", "Unit tests"} <= set(_steps(jobs["engine"])) and "scripts/ci_shard_tests.py tests/unit" in runs["engine"]
     assert "pytest tests/contracts" in runs["contracts"]
-    assert "python -m pytest tests -q" in runs["builder"] and _steps(jobs["builder"])["Builder tests"]["working-directory"] == "fichero-builder"
+    assert "ci_shard_tests.py tests ${{ matrix.shard }} 3 --by-count" in runs["builder"] and "python -m pytest $paths -q" in runs["builder"]
+    assert _steps(jobs["builder"])["Builder tests"]["working-directory"] == "fichero-builder"
+    assert jobs["builder"]["strategy"]["matrix"]["shard"] == [1, 2, 3] and jobs["builder"]["strategy"]["fail-fast"] is False
+    assert "pytest fichero-cli/tests fichero-mcp/tests" in runs["cli-mcp"] and "-m 'not macos_only'" in runs["cli-mcp"]
+    assert _steps(jobs["cli-mcp"])["CLI and MCP tests"]["env"]["PYTHONPATH"] == "fichero-server/src:fichero-cli/src:fichero-mcp/src"
+    assert set(jobs["train-gate"]["needs"]) == {"engine", "engine-macos", "contracts", "cli-mcp", "builder", "swift"}, "every Python tier reaches train-gate"
     import tomllib
     history = tomllib.loads((ROOT / "fichero-builder" / "pyproject.toml").read_text())["project"]["optional-dependencies"]["history"]
     assert all(f"--with '{req}'" in runs["builder"] for req in history), "the history index's tests need the builder's history extra"
-    for name in ("engine", "engine-macos", "contracts", "builder"):
+    for name in ("engine", "engine-macos", "contracts", "cli-mcp", "builder"):
         uv = next(s for s in jobs[name]["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
         assert uv["with"]["enable-cache"] is True, name
-        assert jobs[name]["if"] == f"needs.changes.outputs.{'builder' if name == 'builder' else 'engine'} == 'true'", f"{name} runs on every trigger, a train branch only when its diff touches the tier"
+        tier = {"builder": "builder", "cli-mcp": "cli"}.get(name, "engine")
+        assert jobs[name]["if"] == f"needs.changes.outputs.{tier} == 'true'", f"{name} runs on every trigger, a train branch only when its diff touches the tier"
 
 
 def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes():
@@ -110,23 +116,23 @@ def test_xcode_cloud_scripts_never_start_python():
         assert p.stat().st_mode & 0o111, f"{p.name} must be executable for Xcode Cloud to run it"
 
 
-def test_the_python_tiers_run_on_linux_with_the_unit_tier_in_eighteen_shards_and_macos_runs_only_the_macos_only_tests():
-    """ci.python-tiers: Linux runs everything but `macos_only` (the unit tier as eighteen shards that together are the whole tier,
+def test_the_python_tiers_run_on_linux_with_the_unit_tier_in_thirty_six_shards_and_macos_runs_only_the_macos_only_tests():
+    """ci.python-tiers: Linux runs everything but `macos_only` (the unit tier as thirty-six shards that together are the whole tier,
     each inside 15 minutes, the spec guards once, from the repo root); engine-macos runs exactly the `macos_only` tests on a
     macOS runner, or says NOT RUN with the reason when the engine does not install there. Every engine job is on the
     engine's Python (3.12), and every pytest run has a per-test timeout and names its failures."""
     jobs = _workflow("tests.yml")["jobs"]
-    for name in ("engine", "contracts", "builder"):
+    for name in ("engine", "contracts", "cli-mcp", "builder"):
         assert jobs[name]["runs-on"] == "ubuntu-latest", name
     engine = jobs["engine"]
-    assert engine["strategy"]["matrix"]["shard"] == list(range(1, 19)) and engine["strategy"]["fail-fast"] is False
-    assert engine["name"] == "engine (${{ matrix.shard }}/18)" and engine["timeout-minutes"] <= 15
+    assert engine["strategy"]["matrix"]["shard"] == list(range(1, 37)) and engine["strategy"]["fail-fast"] is False
+    assert engine["name"] == "engine (${{ matrix.shard }}/36)" and engine["timeout-minutes"] <= 15
     steps = _steps(engine)
     assert steps["Spec guards"]["if"] == "matrix.shard == 1", "the guards run once, not in every shard"
     assert "working-directory" not in steps["Spec guards"], "the guards scan docs/ from the repo root (run 45666948572)"
     assert "for g in scripts/check_spec_*.py" in steps["Spec guards"]["run"] and "--project fichero-server" in steps["Spec guards"]["run"]
     assert steps["Unit tests"]["if"] == "${{ !cancelled() }}", "a red guard still lets the shard's tests run"
-    assert "ci_shard_tests.py tests/unit ${{ matrix.shard }} 18" in steps["Unit tests"]["run"]
+    assert "ci_shard_tests.py tests/unit ${{ matrix.shard }} 36" in steps["Unit tests"]["run"]
     assert "-m 'not macos_only'" in steps["Unit tests"]["run"] and "-m 'not macos_only'" in _steps(jobs["contracts"])["Contract tests"]["run"]
     for name, step in (("engine", "Unit tests"), ("contracts", "Contract tests"), ("engine-macos", "macOS-only tests")):
         run = _steps(jobs[name])[step]["run"]
@@ -159,7 +165,7 @@ def test_the_shards_together_are_the_whole_unit_tier_each_entry_once():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     items = mod.entries(ROOT / "fichero-server" / "tests" / "unit")
-    shards = mod.shards(items, 18)
+    shards = mod.shards(items, 36)
     flat = [p for s in shards for p in s]
     assert sorted(flat) == sorted(p for p, _ in items) and len(flat) == len(set(flat))
     assert all(shards), "no shard is empty"
@@ -167,7 +173,9 @@ def test_the_shards_together_are_the_whole_unit_tier_each_entry_once():
                                        if "__pycache__" not in p.parts}, "every test file once"
     weight = dict(items)
     loads = [sum(weight[p] for p in s) for s in shards]
-    assert max(loads) <= 1.1 * min(loads), f"the shards are even by recorded duration: {loads}"
+    shared = [x for x, s in zip(loads, shards) if len(s) > 1]
+    assert max(shared) <= 1.1 * min(loads), f"the shards are even by recorded duration: {loads}"
+    assert all(x >= min(loads) for x, s in zip(loads, shards) if len(s) == 1), "a shard of one file is one too heavy to share"
     assert mod.shards([("a", 5), ("b", 3), ("c", 2), ("d", 1)], 2) == [["a", "d"], ["b", "c"]], "largest first, to the lightest shard, a tie to the lowest"
 
 
@@ -188,6 +196,9 @@ def test_a_file_weighs_its_recorded_test_times_plus_the_noise_floor_per_test_and
     (unit / "test_none.py").write_text("x = 1\n")
     with pytest.raises(FileNotFoundError):
         mod.entries(unit)
+    assert dict((str(__import__("pathlib").Path(p).relative_to(unit)), w) for p, w in mod.entries(unit, by_count=True)) == {
+        "a/test_slow.py": 2 * mod.NOISE_FLOOR_MS, "test_fast.py": mod.NOISE_FLOOR_MS, "test_none.py": mod.NOISE_FLOOR_MS}, \
+        "--by-count: the count of tests alone, asked for by name, never a fallback for a missing baseline"
     (tmp_path / "tests" / "perf_baseline.json").write_text(json.dumps({
         "test::tests/unit/a/test_slow.py::test_one": {"ms": 1000.0},
         "test::tests/unit/a/test_slow.py::test_two[p]": {"ms": 500.0},
