@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, safety, tip_watch, train, try_run, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -5270,7 +5270,7 @@ def follow_landed(root, out=print, why: str = "") -> str:
     """local.loop.follows-landed-code (2026-11-25 16:42, alerts 1902-1909: a landing added `[check].swift_tests`; the loop's older
     checkout refused every check for 80 minutes until a person updated it). When the land branch's tip changed the builder
     package or harness.toml since the loop's own checkout HEAD: with `[loop].follow_landed = true` the checkout goes to that tip,
-    its own harness.toml kept as it was, and the loop re-execs onto it at once, only a dev build holding it (one `loop` row `followed`);
+    its own harness.toml edits carried as a patch, and the loop re-execs onto it at once, only a dev build holding it (one `loop` row `followed`);
     a checkout with other local changes, or follow_landed off while the tip's rules refuse this code, is ONE alert per tip.
     '' or what it did."""
     from fichero_builder import check_tool
@@ -5330,10 +5330,9 @@ def follow_landed(root, out=print, why: str = "") -> str:
     dirty = [ln[3:] for ln in git("status", "--porcelain", "--untracked-files=no").stdout.splitlines() if ln[3:] != "harness.toml"]
     if dirty:
         return say(f"its checkout has local changes ({', '.join(dirty[:5])}): it was not updated; update {root} by hand")
-    keep = (Path(root) / "harness.toml").read_text()
-    r = git("fetch", "-q", repo, tip)
-    r = r if r.returncode else git("checkout", "-q", "-f", "--detach", tip)
-    (Path(root) / "harness.toml").write_text(keep)  # the loop's own rules stay as they were, whatever the checkout did
+    r, clash = rules_carry.move(git, root, repo, tip)  # the loop's own harness.toml edits ride on the tip's rules as a patch (#8091)
+    if clash:  # they do not apply: the old file stays whole, one alert a tip (follow.tip is written above)
+        alert("-", "loop-rules", clash, str(root), ["retry"])
     if r.returncode:
         return say(f"the update to {tip[:9]} failed: {(r.stderr or r.stdout).strip()[-200:]}")
     journal.append("loop", state="followed", **({"why": why} if why else {}), detail=f"the loop's checkout went from {head[:9]} to the landed {tip[:9]} ({len(changed.stdout.split())} builder file(s)); it re-execs now, a running dev build first")
