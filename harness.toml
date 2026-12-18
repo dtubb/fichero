@@ -143,6 +143,7 @@ engine_repo = "/Users/Shared/fichero-engine"
 
 # every _scan_files test, the functional ones too, once a day on the loop's checkout (`builder daily-builds`), red = an alert
 daily_tests = [
+  "fichero-server/tests/unit/media/test_pdfium_is_serialised.py",
   "fichero-server/tests/unit/scripts/test_check_spec_no_archive_names.py",
   "fichero-server/tests/unit/api/test_body_dropping_sites_3931.py",
   "fichero-server/tests/unit/api/test_change_stream_segment_ids.py",
@@ -264,6 +265,7 @@ daily_tests = [
   "fichero-server/tests/unit/api/test_change_stream_segment_ids.py",
   "fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py",
   "fichero-server/tests/unit/api/test_no_alias_modules_in_routes.py",
+  "fichero-server/tests/unit/media/test_pdfium_is_serialised.py",
   "fichero-server/tests/unit/api/test_routes_hpc.py",
   "fichero-server/tests/unit/api/test_textedit_engine_primitives.py",
   "fichero-server/tests/unit/core/test_threads_fit_the_machine_5953.py",
