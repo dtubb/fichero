@@ -1,5 +1,115 @@
 # Changelog
 
+## 2026-12-17
+
+### What's new
+
+- No milestone: 5 things finished.
+- code-organization: 3 things finished.
+- image-enhancement: 1 thing finished.
+- kg-confidence-and-provenance: 1 thing finished.
+- data-layer: 1 thing finished.
+
+### engine-startup-lifecycle
+
+- 182 sites drop the engine's error body: case .undocumented(let statusCode, _) (#3931), in progress
+
+### importer
+
+- Migrate off PyMuPDF (AGPL) to pypdfium2 — commercial-lane blocker (#4609), in progress
+
+### undo-trash-rollback
+
+- Whole-library walks (db.all(Document)) may include deleted documents and workflow nodes (#5406), in progress
+
+### code-organization
+
+- code-organization Step 6.3: what services need leaves the routers, one area a batch (#7506), closed
+- code-organization Step 0.2: the package, the move tool and the first cluster (#7513), in progress
+- code-organization Step 1.3: the ratchets (#7520), in progress
+- code-organization Step 1.5: dead code out (#7522), closed
+- code-organization Step 6.1: the two guards, with the three counts as baselines (#7541), closed
+- code-organization Step 6.3: invert the imports: what services need leaves the routers (one area a batch, readings first) (#7543), in progress
+
+### image-enhancement
+
+- Bleed-through suppression as an enhancement step: model-free first (background normalisation and ink-contrast threshold), optional mirrored verso registration when both sides are in the folder (#6196), closed
+
+### kg-readable-representation
+
+- KG paragraph asserts what a source states, and names no source (#7822), in progress
+
+### kg-confidence-and-provenance
+
+- KG teaching: every kg.teach behaviour has an app half a person can reach (precision view first) (#7758), closed
+
+### Builder
+
+- Builder: the rest of the self-healing behaviours (#6589), in progress
+
+### Security and dependencies
+
+- release-all: the DMG container itself is not code-signed (spctl: 'no usable signature'); the app inside is notarized (#4704), in progress
+
+### No milestone
+
+- image: remove-background on an 8 GB M1 Air times out and the engine connection drops; every other call (edit chain, artifacts, health, activity) fails while it runs (#6384), closed
+- Kraken word segments get their word reading; the sidebar shows each word (#7332), in progress
+- Builder throughput: check slots, tick time, rework, perf rung (review 2026-12-14) (#7762), in progress
+- builder: a long message pasted into a worker's prompt is never submitted, and the loop thinks it was (sessions idle for hours) (#8014), closed
+- Base red: check_engine_package_layout private-names 89 > baseline 88 (#8027), closed
+- Base red (Swift): FicheroAPIClientTests crash the swiftpm test helper, so the tester's Swift runs hang or stop (#8035), closed
+- Release: briefcase is pinned nowhere and no setup script installs it, so only a hand-set-up Mac can build the engine bundle (#8037), closed
+
+### data-layer
+
+- Engine won't start: app.duckdb WAL holds an ALTER ADD COLUMN that DuckDB cannot replay (release 2026.12.17) (#8041), in progress
+- Engine segfaults in PDFium: concurrent FPDF_LoadPage on several threads (release 2026.12.17) (#8042), in progress
+- App restarts a crash-looping engine forever: guard only trips on >5 crashes in 60 s (#8043), in progress
+- Engine reports healthy when the app database failed to open (the failure is swallowed) (#8045), in progress
+- After a crash, unique indexes are not rebuilt: an update through idx_references_doi/isbn raises FATAL and invalidates the library (#8046), in progress
+- Write the data-layer spec (DuckDB, LanceDB, files, native libraries) as a DRAFT for approval (#8047), closed
+- Kill matrix: every migration of both databases, child killed with -9, reopen, rows present (#8048), in progress
+- Run the kill matrix and an upgrade-launch against the BUILT engine in release-all.sh and nightly (#8049), in progress
+- Send every ALTER TABLE through one helper that checkpoints when the table has a non-constant default (#8050), in progress
+- App database: back it up at each good start, keep its WAL short, and copy before a migration (#8052), in progress
+- Route library merge, snapshot registry and received transfer through database_for_file (one Database per file) (#8056), in progress
+- Vector replace is one Lance commit (merge_insert), not delete then add; drop the grace-0 compaction (#8057), in progress
+- A broken project says what to do; a second DuckDB FATAL stops writes; a failed daily snapshot is noted (#8080), in progress
+- Guard tests: one connect path, one managed Database; stop creating the empty lance/ folder (#8081), in progress
+- A model reads as installed only when whole: Whisper and MLX completeness, hashes where published (#8084), in progress
+
+### entities-things-and-places
+
+- roadmap: the knowledge graph and the entity taxonomy come early, for Alpha (#7819), in progress
+
+### roadmap
+
+- Master plan: 2026-12-10 rulings, order not dates, entities earlier (#7493), in progress
+
+### Specs
+
+- docs/contributor_manual/specs/architecture/data-layer.md
+- docs/contributor_manual/specs/harness/builder-throughput.md
+- docs/contributor_manual/specs/harness/building-fichero-locally.md
+- docs/contributor_manual/specs/harness/code-organization.md
+- docs/contributor_manual/specs/harness/engine-startup-lifecycle.md
+- docs/contributor_manual/specs/harness/security-and-dependencies.md
+- docs/contributor_manual/specs/importer/importer.md
+- docs/contributor_manual/specs/kg/entities-things-and-places-1-picture-and-statements.md
+- docs/contributor_manual/specs/kg/kg-confidence-and-provenance.md
+- docs/contributor_manual/specs/kg/kg-paragraph-realisation.md
+- docs/contributor_manual/specs/kg/kg-rendering.md
+- docs/contributor_manual/specs/kg/kg-store-and-query.md
+- docs/contributor_manual/specs/kg/ontological-layer.md
+- docs/contributor_manual/specs/safety/undo-trash-rollback.md
+- docs/contributor_manual/specs/source/image-enhancement.md
+- Spec change: add four bullets to engine-startup-lifecycle.md for behaviour already built, ruled by the manager
+- Spec change: the acceptance text of data-layer lines was reworded in this batch (issue citations, the poison rule, the WAL set-aside, the failed app-database open, the PDFium, crash-loop and one-managed-database lines) to apply the 13 required fixes of the independent spec review, ruled by the manager in the brief for this step
+- Spec change: the tell bullet now counts a collapsed [Pasted text marker as unsent, ruled by the manager
+- Spec change: an unset FICHERO_DEV_IDENTITY stops the DMG script instead of using a default identity, ruled by the owner
+- Spec change: tag PARTIAL to OK once both halves are built; the acceptance text is unchanged, ruled by the owner (2026-12-16 07:40)
+
 ## 2026-11-12
 
 - iPad and iPhone: launch crash fixed, a view type too deep for the iOS stack (#6553); a device paired to a Mac opens that Mac's library and stops asking for its own (#6555); the iOS build compiles again.
