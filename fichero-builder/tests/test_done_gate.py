@@ -1,6 +1,7 @@
 """A worker's DONE is predicted red while its branch holds a merge commit over origin/<land branch>; the fix is named."""
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -92,13 +93,18 @@ def test_predict_red_rewrites_out_of_order_trailers_at_the_worktrees_head_given_
 
 
 
-def test_a_done_is_refused_while_a_touched_directory_test_or_a_guard_is_red_on_the_branch_merged_with_the_current_base(wt, monkeypatch):
+def test_a_done_is_refused_while_a_touched_directory_test_or_a_guard_is_red_on_the_branch_merged_with_the_current_base(wt, monkeypatch, tmp_path):
     """#8091 part 3: the same checks in the DONE hook, model-independent; the red output goes back to the session."""
     from fichero_builder import check_tool, queue
     w, pinned = wt
     commit(w, "b.txt")
     head = git(w, "rev-parse", "HEAD")
     cfg = check_tool.Config()
+    stub = tmp_path / "bin"  # the gate's interpreter has no ruff on PATH; a clean one stands in, so the test never depends on the host's
+    stub.mkdir()
+    (stub / "ruff").write_text("#!/bin/sh\nexit 0\n")
+    (stub / "ruff").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{stub}:{os.environ['PATH']}")
     (w / "srv/src/srv/db").mkdir(parents=True)
     (w / "srv/src/srv/db/store.py").write_text("X = 1\n")  # ruff lints what the diff names
     monkeypatch.setattr(queue, "precheck", lambda *a: (0, "all green"))
