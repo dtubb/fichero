@@ -391,8 +391,8 @@ def test_the_hosted_run_is_dispatched_from_the_guards_ref_at_the_pinned_sha_with
     h = GuardsHosted([[_run("other", "failure", 8)], [_run("other", "failure", 8), _run(key, "success")]])
     got = actions.fetch_guards(".", head, "lane-x", pin, ["check_y", "check_x"], 30, h=h)
     assert got["state"] == "green" and got["run"] == 9
-    assert h.calls[:2] == [("push", head, "lane-x"), ("push", pin, "builder/guards")], \
-        "the head is on origin before the run checks it out, and the guards ref is the pinned (land branch) commit"
+    assert h.calls[:2] == [("push", head, "builder/lane-x"), ("push", pin, "builder/guards")], \
+        "the head is on origin (on a ref no push trigger names) before the run checks it out, and the guards ref is the pinned commit"
     assert h.dispatched == [("guards.yml", "builder/guards", {"head": head, "pinned": pin, "guards": "check_x check_y", "key": key})], \
         "the workflow comes from the guards ref: never the batch's copy, never the land branch's cache scope"
     red = GuardsHosted([[_run(key, "failure")]])
@@ -403,7 +403,8 @@ def test_the_hosted_run_is_dispatched_from_the_guards_ref_at_the_pinned_sha_with
 
 def test_no_other_workflow_runs_on_the_guards_ref():
     """The batch's code runs in guards.yml and can write Actions caches in its ref's scope: no workflow that restores caches may run
-    on that ref, so every push trigger names its branches and none matches it."""
+    on that ref, so every push trigger names its branches and none matches it. #8091: nor on the ref the head is pushed to, so a
+    check's hosted guards never start tests.yml's whole suite (a push to lane-* does)."""
     import fnmatch
     from pathlib import Path
     from fichero_builder import actions
@@ -419,7 +420,8 @@ def test_no_other_workflow_runs_on_the_guards_ref():
         m = re.search(r"^    branches:\s*\[([^\]]*)\]", push, re.M)
         assert m, f"{p.name}: a push trigger with no branch list runs on {actions.GUARDS_REF}"
         pats = [x.strip().strip("'\"") for x in m.group(1).split(",")]
-        assert not [x for x in pats if fnmatch.fnmatch(actions.GUARDS_REF, x)], f"{p.name} runs on {actions.GUARDS_REF}"
+        for ref in (actions.GUARDS_REF, actions.HEAD_PREFIX + "lane-x"):
+            assert not [x for x in pats if fnmatch.fnmatch(ref, x)], f"{p.name} runs on {ref}"
 
 
 def test_a_late_or_missing_hosted_guards_run_is_no_verdict(state, monkeypatch):

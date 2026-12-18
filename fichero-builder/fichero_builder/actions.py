@@ -20,6 +20,8 @@ NAMES = tuple(f"engine ({n}/{SHARDS})" for n in range(1, SHARDS + 1))  # the che
 GUARDS_WORKFLOW = "guards.yml"
 GUARDS_REF = "builder/guards"  # guards.yml is dispatched here, never on the land branch: the batch's code runs in that job and could
 # write Actions caches in its ref's scope, which tests.yml restores on the land branch; no workflow runs on this ref (a test checks)
+HEAD_PREFIX = "builder/"  # #8091: guards.yml and python-check.yml read the head from builder/lane-<lane>, a ref no push trigger names: a push
+# to lane-<lane> starts tests.yml's whole Python suite (37 jobs), which a check that only wants its guards must never start
 STEP = "Unit tests"  # guards never come from here: the `Spec guards` step runs only check_spec_*.py and the head's own workflow
 
 
@@ -71,11 +73,12 @@ def guards_key(head: str, pinned: str, names) -> str:
 
 
 def _push_and_dispatch(h, head: str, branch: str, pinned: str, workflow: str, inputs: dict) -> None:
-    """Push the head to the lane's `branch` and `pinned` to GUARDS_REF, then dispatch `workflow` from GUARDS_REF; RuntimeError when it cannot."""
+    """Push the head to HEAD_PREFIX + the lane's `branch` (no workflow runs on it) and `pinned` to GUARDS_REF, then dispatch `workflow`
+    from GUARDS_REF; RuntimeError when it cannot."""
     if not branch:
         raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
-    if err := h.push(head, branch):
-        raise RuntimeError(f"push to origin {branch} failed: {err}")
+    if err := h.push(head, HEAD_PREFIX + branch):
+        raise RuntimeError(f"push to origin {HEAD_PREFIX + branch} failed: {err}")
     if err := h.push(pinned, GUARDS_REF):
         raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
     h.dispatch(GUARDS_REF, inputs, workflow=workflow)
