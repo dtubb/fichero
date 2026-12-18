@@ -641,10 +641,37 @@ CURRENT_PART=""
 # Before anything is published: the staged engine opens an older app.duckdb (made without the newest columns, with
 # a WAL left by a killed process) and must answer /api/health, and a SIGKILL during that open must still leave a
 # launchable database with its rows. A red names app.duckdb.wal and the migration.
+# >>> gated-dmgs
+# The DMGs that passed the gate are recorded by sha256 in $GATED_DMGS. A publish-only run (`--skip-dmg --github`) does
+# not run the gate, so it publishes only DMGs whose sha256 is in that record: a DMG left in build/releases by an
+# older run, or rebuilt since, is refused.
+GATED_DMGS="$RELEASE_DIR/gated-dmgs.sha256"
+record_gated_dmgs() {
+  local f
+  : > "$GATED_DMGS"
+  for f in "$DMG_PATH" "$DEV_DMG_PATH"; do
+    [ -f "$f" ] && echo "$(shasum -a 256 "$f" | cut -d' ' -f1)  $(basename "$f")" >> "$GATED_DMGS"
+  done
+  return 0
+}
+dmgs_were_gated() {
+  local f line
+  [ -s "$GATED_DMGS" ] || { echo "error: no upgrade-launch gate record at $GATED_DMGS: build the DMG with release-all.sh first" >&2; return 1; }
+  for f in "$DMG_PATH" "$DEV_DMG_PATH"; do
+    [ -f "$f" ] || continue
+    line="$(shasum -a 256 "$f" | cut -d' ' -f1)  $(basename "$f")"
+    grep -qxF "$line" "$GATED_DMGS" || {
+      echo "error: $(basename "$f") was not built and gated by a release-all.sh run (sha256 not in $GATED_DMGS); refusing to publish it" >&2
+      return 1
+    }
+  done
+}
+# <<< gated-dmgs
 # Only where this run staged the engine (SKIP_DMG=false): a publish-only run (`--skip-dmg --github`) skips the
 # rebuild that assigns ENGINE_APP_STAGE, and its stage may be older than the DMG it publishes; the run that built
 # the DMG already passed this gate.
 if [ "$SKIP_DMG" = false ]; then
+  rm -f "$GATED_DMGS"
   echo
   echo "── Upgrade-launch gate (the staged engine opens an older app-support folder) ──"
   if [ ! -d "$ENGINE_APP_STAGE" ]; then
@@ -658,6 +685,7 @@ if [ "$SKIP_DMG" = false ]; then
     mark Publish FAILED "upgrade-launch gate red"
     exit 1
   fi
+  record_gated_dmgs
 fi
 
 # fail_part REASON: end this TestFlight part (it runs in a subshell) with a
@@ -910,6 +938,7 @@ PLIST
 # Publish right after the DMG is built (release.lane.github-before-testflight): GitHub release,
 # and appcast first (the docs site is its own part after Publish, #7754), then the TestFlight parts. A failed publish is FAILED, and they still run.
 publish_part() {
+  dmgs_were_gated || fail_part "the DMG in build/releases was not built and gated by release-all.sh"
   # Smoke what is about to ship (release.lane.smoke-before-publish): stapled,
   # mounts read-only, codesign --deep --strict, Gatekeeper, and the stamp.
   for SMOKE_DMG in "$DMG_PATH" "$DEV_DMG_PATH"; do
