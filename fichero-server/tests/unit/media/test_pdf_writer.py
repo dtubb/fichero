@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from _scan_files import scan_rglob
 from fichero_server.media.pdf_render import PdfPages, PdfRenderError
 from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
 
@@ -33,7 +34,7 @@ def test_no_test_file_imports_pymupdf():
     root = Path(__file__).resolve().parents[2]
     found = {
         source.relative_to(root).as_posix()
-        for source in root.rglob("*.py")
+        for source in scan_rglob(root, "*.py")
         if _imports_pymupdf(ast.parse(source.read_text(encoding="utf-8")))
     }
     assert found == set()

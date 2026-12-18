@@ -16,6 +16,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from _scan_files import scan_rglob
 from fichero_server.core import duckdb_session
 
 _POISON = r"""
@@ -185,7 +186,7 @@ def test_every_module_that_adds_a_column_checkpoints_after_it():
 
     src = Path(__file__).resolve().parents[3] / "src" / "fichero_server"
     bare = []
-    for path in sorted(src.rglob("*.py")):
+    for path in sorted(scan_rglob(src, "*.py")):
         text = path.read_text()
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("#", '"""')))
         if not re.search(r"ALTER TABLE[^\n]*\n?[^\n]*ADD COLUMN", code):
