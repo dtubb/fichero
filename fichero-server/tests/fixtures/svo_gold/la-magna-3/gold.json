@@ -1,0 +1,21 @@
+{
+ "language": "la",
+ "source": {
+  "title": "Magna Carta (1215), ed. Bémont 1892",
+  "url": "https://la.wikisource.org/wiki/Magna_Carta_(Bémont)",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "omnes libertates subscriptas",
+   "verb": "habendas et tenendas",
+   "object": "",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "de": "nobis et heredibus nostris"
+   },
+   "attributed_to": ""
+  }
+ ]
+}

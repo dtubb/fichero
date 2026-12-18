@@ -1,0 +1,33 @@
+{
+ "language": "es",
+ "source": {
+  "title": "Hernán Cortés, Carta primera (Veracruz, 1519), in Cartas del famoso conquistador Hernán Cortés",
+  "url": "https://es.wikisource.org/wiki/Cartas_del_famoso_conquistador_Hernán_Cortés/Carta_primera",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "el uno de los dichos armadores",
+   "verb": "fué",
+   "object": "capitan de la armada",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "armador"
+  },
+  {
+   "subject": "el uno de los dichos armadores",
+   "verb": "llevó",
+   "object": "un Anton de Alaminos",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "por": "piloto"
+   },
+   "attributed_to": "",
+   "subject_entity": "armador",
+   "object_entity": "alaminos"
+  }
+ ]
+}

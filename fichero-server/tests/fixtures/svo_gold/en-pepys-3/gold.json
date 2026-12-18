@@ -1,0 +1,51 @@
+{
+ "language": "en",
+ "source": {
+  "title": "The Diary of Samuel Pepys, 2 September 1666 (Project Gutenberg #4200)",
+  "url": "https://www.gutenberg.org/ebooks/4200",
+  "licence": "Public domain (Pepys d. 1703); line breaks joined"
+ },
+ "statements": [
+  {
+   "subject": "the Lieutenant of the Tower",
+   "verb": "tells",
+   "object": "me",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "lieutenant",
+   "object_entity": "pepys"
+  },
+  {
+   "subject": "it",
+   "verb": "begun",
+   "object": "",
+   "time": "this morning",
+   "place": "the King’s baker’s’ house in Pudding-lane",
+   "qualifiers": {},
+   "attributed_to": "the Lieutenant of the Tower",
+   "subject_entity": "fire"
+  },
+  {
+   "subject": "it",
+   "verb": "hath burned",
+   "object": "St. Magnus’s Church",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "the Lieutenant of the Tower",
+   "subject_entity": "fire"
+  },
+  {
+   "subject": "it",
+   "verb": "hath burned",
+   "object": "most part of Fish-street",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "the Lieutenant of the Tower",
+   "subject_entity": "fire"
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "language": "pt",
+ "source": {
+  "title": "Pero Vaz de Caminha, Carta a El Rei D. Manuel (1500), ortografia atualizada",
+  "url": "https://pt.wikisource.org/wiki/Carta_a_El_Rei_D._Manuel_(ortografia_atualizada)",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "todos os capitães das naus",
+   "verb": "vieram",
+   "object": "",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "a": "esta nau do Capitão-mor"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "o Capitão",
+   "verb": "mandou",
+   "object": "Nicolau Coelho",
+   "time": "",
+   "place": "",
+   "qualifiers": {
+    "para": "ver aquele rio"
+   },
+   "attributed_to": ""
+  },
+  {
+   "subject": "homens",
+   "verb": "acudiram",
+   "object": "",
+   "time": "",
+   "place": "pela praia",
+   "qualifiers": {},
+   "attributed_to": ""
+  }
+ ]
+}

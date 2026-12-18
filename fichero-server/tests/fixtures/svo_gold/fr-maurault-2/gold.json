@@ -1,0 +1,40 @@
+{
+ "language": "fr",
+ "source": {
+  "title": "Joseph-Anselme Maurault, Histoire des Abénakis depuis 1605 jusqu'à nos jours (1866), ch. 10, narrating the Jesuit Relations",
+  "url": "https://fr.wikisource.org/wiki/Histoire_des_Abénakis/1/10",
+  "licence": "Public domain (author d. before 1900; transcription on Wikisource)"
+ },
+ "statements": [
+  {
+   "subject": "Ces courageux chrétiens",
+   "verb": "se rendirent",
+   "object": "",
+   "time": "",
+   "place": "Kénébec",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "chretiens"
+  },
+  {
+   "subject": "Ces courageux chrétiens",
+   "verb": "visitèrent",
+   "object": "plusieurs tribus abénakises",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "",
+   "subject_entity": "chretiens"
+  },
+  {
+   "subject": "ils",
+   "verb": "prêteraient",
+   "object": "l’oreille aux prédications de l’Évangile",
+   "time": "",
+   "place": "",
+   "qualifiers": {},
+   "attributed_to": "les principaux Chefs",
+   "subject_entity": "chefs"
+  }
+ ]
+}
