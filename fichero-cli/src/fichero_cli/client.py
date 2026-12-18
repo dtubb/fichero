@@ -524,6 +524,47 @@ def _yolo_dataset_file(label_path: Path) -> Path | None:
     return None
 
 
+class _OpenedWhileRead:
+    """One file of a multipart upload, open only while httpx reads it into the request (#4579), so a folder of
+    more files than the process may hold open can be sent. httpx asks a part its length with ``tell`` and
+    ``seek`` to the end, answered here from the file's size without opening it, then rewinds and reads to the end."""
+
+    def __init__(self, path: Path):
+        self._path = path
+        try:
+            self._size = path.stat().st_size
+        except OSError as exc:
+            raise FicheroError(f"cannot read {path} for upload: {exc}") from exc
+        self._handle: Any = None
+
+    def tell(self) -> int:
+        return self._handle.tell() if self._handle is not None else 0
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        if offset != 0 or whence not in (0, 2):
+            raise OSError(f"an upload part is only rewound or measured, not sought to {offset} from {whence}")
+        if whence == 2:
+            return self._size
+        self.close()
+        return 0
+
+    def read(self, size: int = -1) -> bytes:
+        if self._handle is None:
+            try:
+                self._handle = self._path.open("rb")
+            except OSError as exc:
+                raise FicheroError(f"cannot open {self._path} for upload: {exc}") from exc
+        chunk = self._handle.read(size)
+        if not chunk:
+            self.close()
+        return chunk
+
+    def close(self) -> None:
+        if self._handle is not None:
+            self._handle.close()
+            self._handle = None
+
+
 class FicheroClient:
     """Synchronous HTTP client for the Fichero backend.
 
@@ -1176,31 +1217,28 @@ class FicheroClient:
         """Upload the files of one folder in one request (#4579): `POST /api/documents/import-batch`, each
         `files` part named by its path inside the folder (`Letters/sub/a.jpg`), so the engine rebuilds the
         folder and imports it as a local folder drop. Returns the engine's answer (`documents`, `folder_id`)."""
-        from contextlib import ExitStack
-
         top = Path(folder).expanduser()
         # The folder's own name, also when it was given as `.` or ends in `..`.
         top_name = top.resolve().name
         parts = []
-        # ponytail: every file is open for the one request, so a folder is bounded by the open-file limit and the
-        # engine's upload limit; a larger folder needs an upload session the engine does not have yet.
-        with ExitStack() as opened:
-            for file_path in files:
-                try:
-                    # As listed, symlinks not followed: a link in the folder to a file elsewhere is uploaded
-                    # under the name it has in the folder.
-                    inside = Path(file_path).expanduser().relative_to(top)
-                except ValueError as exc:
-                    raise FicheroError(f"{file_path} is not inside {top}") from exc
-                try:
-                    handle = opened.enter_context(Path(file_path).open("rb"))
-                except OSError as exc:
-                    raise FicheroError(f"cannot open {file_path} for upload: {exc}") from exc
-                name = "/".join((top_name, *inside.parts))
-                parts.append(("files", (name, handle, "application/octet-stream")))
+        # ponytail: one request carries the whole folder, so it is bounded by the engine's upload limit; a larger
+        # folder needs an upload session the engine does not have yet.
+        for file_path in files:
+            try:
+                # As listed, symlinks not followed: a link in the folder to a file elsewhere is uploaded
+                # under the name it has in the folder.
+                inside = Path(file_path).expanduser().relative_to(top)
+            except ValueError as exc:
+                raise FicheroError(f"{file_path} is not inside {top}") from exc
+            name = "/".join((top_name, *inside.parts))
+            parts.append(("files", (name, _OpenedWhileRead(Path(file_path)), "application/octet-stream")))
+        try:
             return self.request(
                 "POST", "/api/documents/import-batch", params={"parent_id": parent_id}, files=parts
             )
+        finally:
+            for _field, (_name, part, _type) in parts:
+                part.close()
 
     # -- workflows ---------------------------------------------------------
     def list_workflows(self) -> list[WorkflowResponse]:
