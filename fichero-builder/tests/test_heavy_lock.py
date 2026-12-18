@@ -530,3 +530,24 @@ def test_a_train_waiting_on_the_build_lock_held_by_the_daily_builds_says_so(stat
     d.join(5), tr.join(5)
     (row,) = [r for r in journal.read() if r.get("state") == "build-lock-wait"]
     assert row["rung"] == "train t7" and "daily-builds" in row["holder"] and "the daily builds" in row["detail"]
+
+
+def test_a_checks_timed_wait_never_jumps_a_waiting_train_and_the_train_says_how_long_it_waited(state, monkeypatch, tmp_path):
+    """#8107: a check's Swift test rung takes the lock with `wait_s`; that branch took it from under a waiting train. Now it lets go and
+    retries within its own wait, and the train's rung writes one build-lock-got row with the seconds it waited."""
+    import time
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.0)
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    (tmp_path / f"build.lock.train-{__import__('os').getpid()}-1").write_text("train t")  # a live train waits
+    t0 = time.time()
+    with pytest.raises(TimeoutError):
+        with check_tool.build_lock(cfg, train=False, wait_s=0.4):
+            pass
+    assert time.time() - t0 >= 0.4, "the check waited its own wait out instead of taking the lock"
+    (tmp_path / f"build.lock.train-{__import__('os').getpid()}-1").unlink()
+    with check_tool.build_lock(cfg, train=False, wait_s=0.4):
+        pass
+    with check_tool.build_lock(cfg, train=True):
+        pass
+    got = [r for r in journal.read() if r.get("state") == "build-lock-got"]
+    assert len(got) == 1 and got[0]["waited_s"] >= 0

@@ -2327,9 +2327,7 @@ def _project_blob(src: str, cmd: list) -> str:
 
 
 def _security_push(root, host: str, rbase: str) -> bool:
-    """The batch's history to the runner's persistent bare repo `<rbase>/security.git` (ref `scan`): only the objects it lacks travel, so
-    no full clone a run (the scratch tree's own .git is a worktree link or a --shared clone, pointing back at this machine's repo, so
-    rsync would ship no history). Done BEFORE the build lock is taken: it is local prep, not a heavy job. False when the runner refused."""
+    """The batch's history to the runner's persistent bare repo `<rbase>/security.git` (ref `scan`): only the objects it lacks travel, so no full clone a run (the scratch tree's own .git is a worktree link or a --shared clone, pointing back at this machine's repo, so rsync would ship no history). Done BEFORE the build lock is taken: it is local prep, not a heavy job. False when the runner refused."""
     head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     bare = f"{rbase}/security.git"
     init = _ssh(host, f"git init --bare -q {shlex.quote(bare)}", 60)
@@ -2614,9 +2612,7 @@ BUILD_YIELD_S, TRAIN_LINGER_S = 2.0, 180.0  # a lane's build rung that took the 
 
 
 def _build_tree_path(cfg: Config) -> str:
-    """The stable build tree of this Config: `[check].build_tree`; with `build_lock_per_runner` and a remote `build_remote`, one per
-    build runner entry (`<build_tree>-<host-and-dir>`), so two builds on two entries never rewrite one tree (2026-12-06: two trains
-    on the one tree failed on its index.lock)."""
+    """The stable build tree of this Config: `[check].build_tree`; with `build_lock_per_runner` and a remote `build_remote`, one per build runner entry (`<build_tree>-<host-and-dir>`), so two builds on two entries never rewrite one tree (2026-12-06: two trains on the one tree failed on its index.lock)."""
     slug = re.sub(r"[^A-Za-z0-9]+", "-", cfg.build_remote).strip("-") if cfg.build_lock_per_runner and cfg.build_remote not in ("", "local") else ""
     return cfg.build_tree + (f"-{slug}" if slug and cfg.build_tree else "")
 
@@ -2684,7 +2680,10 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
             while True:
                 try:
                     fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
+                    if train or not _train_waiting(lp):  # #8107: a check's timed wait (its Swift tests) never jumps a waiting train either
+                        break
+                    fcntl.flock(f, fcntl.LOCK_UN)
+                    raise BlockingIOError
                 except BlockingIOError:
                     if time.time() - t0 >= wait_s:
                         raise TimeoutError(f"the build lock stayed held for {wait_s:g} s") from None
@@ -2692,7 +2691,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
         elif train:
             want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
             want.write_text(str(_KEY[0]))
-            at, t0 = getattr(TRAIN_LIMIT, "at", None), time.time()
+            at, t0 = getattr(TRAIN_LIMIT, "at", None), time.time()  # the wait ends in a build-lock-got row (#8107: the waits measured)
             try:
                 while True:  # #7730: a train rung waits no longer than the train's deadline (TRAIN_LIMIT.at), then a TimeoutError says why
                     try:
@@ -2704,6 +2703,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                         time.sleep(max(0.05, min(1.0, at - time.time())))
             finally:
                 want.unlink(missing_ok=True)
+            journal.append("check", state="build-lock-got", rung=str(_KEY[0]), waited_s=round(time.time() - t0, 1), holder=lp.read_text().strip()[:80])
         else:
             said = False
             while True:
