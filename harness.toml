@@ -531,6 +531,10 @@ check_footprint_mb = 14336  # passed to the verify run as GATE_FOOTPRINT_MB (the
 # train and nightly stay off here; this table only sets the caps they need before they may be turned on.
 [ci]
 xcode_cloud_hours_month = 24
+# #8091 manager 2026-12-18: a check's red-on-base pytest also runs in python-check.yml (sharded by test count), and one `ci` row
+# python-report says whether it agrees with the Mac's own run, which still judges. "rung" (the Mac runs nothing on a hosted green)
+# once about 5 checks agree.
+hosted_python = "report"
 
 [deps]
 # Owner 2026-12-11: Dependabot PRs are handled automatically. The weekly job lands green bumps; the backlog part raises one alert a day

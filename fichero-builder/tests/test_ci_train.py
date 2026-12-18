@@ -292,6 +292,7 @@ def test_the_repos_ci_table_caps_xcode_cloud_at_24_hours_and_leaves_actions_unca
     cfg = ci.load(rules)
     assert cfg.xcode_cloud_hours_month == 24 and cfg.actions_minutes_month == 0, "Actions is free on a public repo: no cap"
     assert cfg.train == "off" and cfg.nightly is False
+    assert cfg.hosted_python == "report", "#8091: the checks' Python rung also on hosted Linux, the Mac judging, until about 5 agree"
     assert ci.problems(ci.Cfg(train="report", xcode_cloud_hours_month=cfg.xcode_cloud_hours_month), []) == []
 
 
