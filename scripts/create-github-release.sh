@@ -35,8 +35,8 @@ APPCAST_URL="https://tubb.ca/apps/fichero/appcast.xml"
 # Sparkle CLI tools (downloaded tarball at ~/code/sparkle-tools/, not brew cask)
 SPARKLE_BIN="${SPARKLE_BIN:-$HOME/code/sparkle-tools/bin}"
 SPARKLE_KEYCHAIN_ACCOUNT=ed25519
-# Private key lives in the Keychain (account "ed25519"); sign_update reads it
-# automatically when no -f/--ed-key-file is passed. No on-disk key file.
+# Private key lives in the Keychain (account "ed25519"); sign_update gets it through
+# --ed-key-file <(security ...), so no key file is written and no Keychain prompt waits.
 
 DRAFT_FLAG=""
 PRERELEASE_FLAG=""

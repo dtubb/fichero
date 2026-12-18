@@ -30,6 +30,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import httpx
+
 HERE = Path(__file__).resolve()
 SERVER = HERE.parents[1]
 sys.path.insert(0, str(SERVER / "tests" / "fixtures" / "upgrade_launch"))
@@ -55,27 +57,21 @@ def _start(engine: str, home: Path, sock: str, log: Path) -> subprocess.Popen:
     proc = subprocess.Popen(
         cmd, env=env, stdout=log.open("ab"), stderr=subprocess.STDOUT, start_new_session=True,
     )
-    proc.gate_engine, proc.gate_started = engine, time.monotonic()  # for the sandbox-trap refusal in _wait
     return proc
 
 
-def _healthy(sock: str) -> bool:
-    import httpx
+def _health(sock: str, timeout: float = 5):
+    with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=timeout) as c:
+        return c.get("/api/health")
 
+
+def _healthy(sock: str) -> bool:
     try:
-        with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=2, verify=False) as c:
-            r = c.get("/api/health")
-            # An engine whose app database will not open still answers 200, with status "unhealthy", and then exits.
-            return r.status_code == 200 and r.json().get("status") != "unhealthy"
+        r = _health(sock, 2)
+        # An engine whose app database will not open still answers 200, with status "unhealthy", and then exits.
+        return r.status_code == 200 and r.json().get("status") != "unhealthy"
     except Exception:  # noqa: BLE001 -- not up yet
         return False
-
-
-def _health(sock: str) -> dict:
-    import httpx
-
-    with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=5, verify=False) as c:
-        return c.get("/api/health").json()
 
 
 def _end(proc: subprocess.Popen, sig: int) -> None:
@@ -99,28 +95,29 @@ def _last_error(log: Path) -> str:
 SANDBOX_TRAP_CODES = (133, -signal.SIGTRAP)
 
 
-def _refuse_sandbox_trap(proc: subprocess.Popen) -> None:
+def _refuse_sandbox_trap(proc: subprocess.Popen, engine: str, started: float) -> None:
     """The shipped engine is signed with app-sandbox + inherit: run alone it traps in libsecinit before any Python runs.
     That is not an upgrade failure, so the gate refuses instead of reporting a launch problem."""
-    if proc.returncode in SANDBOX_TRAP_CODES and time.monotonic() - proc.gate_started < 2:
+    if proc.returncode in SANDBOX_TRAP_CODES and time.monotonic() - started < 2:
         raise SystemExit(
-            f"the packaged engine {proc.gate_engine} exited {proc.returncode} (SIGTRAP) within 2 s: it is signed with "
+            f"the packaged engine {engine} exited {proc.returncode} (SIGTRAP) within 2 s: it is signed with "
             "app-sandbox + inherit and cannot run standalone (libsecinit traps before any Python runs). Run the gate on "
             "the staged engine before it is signed into the sandbox, or launch it through the parent Fichero.app."
         )
 
 
-def _wait(proc: subprocess.Popen, sock: str, budget: float, until=None) -> bool:
+def _wait(proc: subprocess.Popen, engine: str, sock: str, budget: float, until=None) -> bool:
     """True when health answers (or `until()` holds, if given) before the budget; False if the engine exits or time ends."""
-    end = time.monotonic() + budget
+    started = time.monotonic()
+    end = started + budget
     while time.monotonic() < end:
+        if proc.poll() is not None:  # first, so a slow httpx import cannot push a fast exit past the 2 s window
+            _refuse_sandbox_trap(proc, engine, started)
+            return False
         if until is not None and until():
             return True
         if until is None and _healthy(sock):
             return True
-        if proc.poll() is not None:
-            _refuse_sandbox_trap(proc)
-            return False
         time.sleep(0.1 if until else 0.3)
     return False
 
@@ -132,10 +129,10 @@ def launch_check(engine: str, wal_mode: str, budget: float = 120) -> list[str]:
         state = build_fixture.build(work / "home", wal_mode)
         proc = _start(engine, work / "home", sock, log)
         try:
-            ok = _wait(proc, sock, budget)
+            ok = _wait(proc, engine, sock, budget)
             if ok and wal_mode == "poisoned":
                 aside = sorted(state.glob("app.duckdb.wal.unreplayable-*"))
-                if not aside or "wal_set_aside" not in _health(sock).get("dependencies", {}):
+                if not aside or "wal_set_aside" not in _health(sock).json().get("dependencies", {}):
                     return [f"launch (poisoned wal): app.duckdb opened but its WAL was not set aside "
                             f"(files {[p.name for p in aside]}, health dependencies have no wal_set_aside)"]
         finally:
@@ -170,9 +167,9 @@ def kill_check(engine: str, budget: float = 120) -> list[str]:
             wal = state / "app.duckdb.wal"
             proc = _start(engine, home, sock, log)
             if point == "after-health":
-                _wait(proc, sock, budget)
+                _wait(proc, engine, sock, budget)
             else:
-                _wait(proc, sock, budget, until=lambda: wal.exists())
+                _wait(proc, engine, sock, budget, until=lambda: wal.exists())
                 if point == "wal+0.5s":
                     time.sleep(0.5)
             leftover = wal.read_bytes() if wal.exists() else b""
@@ -181,7 +178,7 @@ def kill_check(engine: str, budget: float = 120) -> list[str]:
             named = [f"{t}.{c}" for t, c in build_fixture.MIGRATIONS if c.encode() in leftover]
             again = _start(engine, home, sock, log)
             try:
-                ok = _wait(again, sock, budget)
+                ok = _wait(again, engine, sock, budget)
             finally:
                 _end(again, signal.SIGTERM)
             if not ok:
