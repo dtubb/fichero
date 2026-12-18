@@ -229,6 +229,7 @@ def test_a_train_waiting_for_the_build_lock_builds_before_a_lane_that_waited_lon
     import threading
     import time
     monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.3)
     cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
     order = []
     holder = open(tmp_path / "build.lock", "a")
@@ -250,8 +251,29 @@ def test_a_train_waiting_for_the_build_lock_builds_before_a_lane_that_waited_lon
     holder.close()
     lane.join(5), tr.join(5)
     assert order == ["train", "lane"]
-    assert not list(tmp_path.glob("build.lock.train-*")), "the train's wait file goes with its turn"
+    assert [p.name.rsplit("-", 1)[1] for p in tmp_path.glob("build.lock.train-*")] == ["linger"], "the train's wait file goes with its turn"
     assert any(r.get("state") == "build-lock-yield" for r in journal.read())
+
+
+def test_after_a_trains_rung_its_next_swift_rung_goes_before_a_checks_build_for_train_linger_s(state, monkeypatch, tmp_path):
+    """#8107 (train 044159 spent about 50 of its 55 min on the build lock: between its Swift rungs a check's Swift run took it, 6-12 min
+    each): for TRAIN_LINGER_S after a train's rung under the lock, a check's build yields; after that it builds as before."""
+    import threading
+    import time
+    monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.6)
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    with check_tool.build_lock(cfg, train=True):
+        pass
+    t0, got = time.time(), []
+    th = threading.Thread(target=lambda: check_tool.build_lock(cfg, train=False).__enter__() and None or got.append(time.time() - t0))
+    th.start()
+    th.join(5)
+    assert got and got[0] >= 0.5, f"the check waited out the train's linger: {got}"
+    assert any(r.get("state") == "build-lock-yield" for r in journal.read())
+    stale = time.time() - 10
+    __import__("os").utime(next(tmp_path.glob("build.lock.train-*-linger")), (stale, stale))
+    assert not check_tool._train_waiting(tmp_path / "build.lock"), "a linger older than TRAIN_LINGER_S holds nothing"
 
 
 def test_a_second_train_sees_the_build_runner_busy_while_a_build_holds_the_lock(state, tmp_path):

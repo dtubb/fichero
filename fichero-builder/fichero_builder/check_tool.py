@@ -2610,7 +2610,7 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
         _KEY[0] = was
     return out
 
-BUILD_YIELD_S = 2.0  # a lane's build rung that took the build lock while a train waits for it lets go and tries again this much later
+BUILD_YIELD_S, TRAIN_LINGER_S = 2.0, 180.0  # a lane's build rung that took the build lock while a train waits (or ran a rung under it TRAIN_LINGER_S ago, #8107) lets go and tries again BUILD_YIELD_S later
 
 
 def _build_tree_path(cfg: Config) -> str:
@@ -2648,11 +2648,12 @@ def _build_busy(cfg: Config) -> set:
 
 
 def _train_waiting(lp: Path) -> bool:
-    """A train of a live process waits for the build lock (its `<lock>.train-<pid>-<thread>` file); a dead process's file is removed."""
+    """A train of a live process waits for the build lock (its `<lock>.train-<pid>-<thread>` file), or ran a rung under it less than TRAIN_LINGER_S ago (`-linger`, #8107); a dead process's file is removed."""
     for w in lp.parent.glob(lp.name + ".train-*"):
         try:
             os.kill(int(w.name.rsplit(".train-", 1)[1].split("-")[0]), 0)
-            return True
+            if not w.name.endswith("-linger") or time.time() - w.stat().st_mtime < TRAIN_LINGER_S:
+                return True
         except (ValueError, ProcessLookupError):
             w.unlink(missing_ok=True)
         except PermissionError:
@@ -2662,10 +2663,7 @@ def _train_waiting(lp: Path) -> bool:
 
 @contextlib.contextmanager
 def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = None):  # noqa: D401 - see _build_lock_path for which file
-    """local.train.build-lock-first: `[check].build_lock` held for one build. A merge train's build (its rung key starts `train `) says it
-    waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn.
-    With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken. A train's wait ends
-    at its deadline (`TRAIN_LIMIT.at`) with a TimeoutError too (#7730)."""
+    """local.train.build-lock-first: `[check].build_lock` held for one build. A merge train's build (its rung key starts `train `) says it waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn; #8107: for TRAIN_LINGER_S after it too. With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken. A train's wait ends at its deadline (`TRAIN_LIMIT.at`) with a TimeoutError too (#7730)."""
     if not cfg.build_lock:
         yield
         return
@@ -2721,6 +2719,8 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
         f.write(f"{os.getpid()} {_KEY[0] or 'unnamed'}")
         f.flush()
         yield
+        if train:  # #8107 (train 044159 waited about 50 of 55 min: checks' Swift runs took the lock between its rungs): its next rung goes first
+            lp.with_name(f"{lp.name}.train-{os.getpid()}-linger").touch()
 
 
 def build_lock_free(cfg: Config) -> bool:
