@@ -30,14 +30,25 @@ private final class ProviderKeyEngine: URLProtocol {
         Self.seen.append("\(request.httpMethod ?? "") \(path)")
         let answer = Self.testAnswer
         Self.lock.unlock()
-        let json = if path.hasSuffix("/api-key") {
-            #"{"status":"stored"}"#
+        var status = 200
+        let json: String
+        if path == "/api/providers", request.httpMethod == "POST" {
+            // The engine's rule (`validate_provider_config`): a cloud provider is created WITH its key or not at all.
+            let body = Self.bodyText(of: request)
+            if body.contains("\"api_key\"") {
+                json = #"{"id":"p1","name":"OpenRouter","provider_type":"openrouter","enabled":true,"sort_order":0,"has_api_key":true,"created_at":"2026-12-18T00:00:00"}"#
+            } else {
+                status = 400
+                json = #"{"detail":"Provider 'openrouter' requires an API key. Get one at: https://openrouter.ai"}"#
+            }
+        } else if path.hasSuffix("/api-key") {
+            json = #"{"status":"stored"}"#
         } else if path.hasSuffix("/test") {
-            answer
+            json = answer
         } else {
-            #"{"items":[],"count":0}"#
+            json = #"{"items":[],"count":0}"#
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(json.utf8))
@@ -45,6 +56,21 @@ private final class ProviderKeyEngine: URLProtocol {
     }
 
     override func stopLoading() {}
+
+    private static func bodyText(of request: URLRequest) -> String {
+        if let data = request.httpBody { return String(decoding: data, as: UTF8.self) }
+        guard let stream = request.httpBodyStream else { return "" }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
 }
 
 /// `models.providers.key-saves-on-paste` (#6588): a pasted key saves after a short pause with no Save button, shows
@@ -87,6 +113,17 @@ struct ModelsProviderKeyTests {
         #expect(store.savedKeys["openai"] == "••••9f3a")
         #expect(store.keyChecks["openai"] == .works)
         #expect(ModelsProviderPage.checkWords(.works) == "Works")
+    }
+
+    /// #8111: the add page's paste creates the provider with its key; a keyless create is the engine's red
+    /// "requires an API key" and left a pasted key unseen.
+    @Test func aKeyPastedOnTheAddPageAddsTheProviderAndSavesTheKey() async {
+        let keychain = KeychainSpy()
+        let store = store(keychain: keychain)
+        #expect(await store.add(type: "openrouter", key: " SENTINEL-NOT-A-KEY-9f3a "))
+        #expect(store.failure == nil)
+        #expect(keychain.keys["openrouter"] == "SENTINEL-NOT-A-KEY-9f3a")
+        #expect(ProviderKeyEngine.recorded().contains("POST /api/providers"))
     }
 
     @Test func aNewerEditReplacesThePendingOneSoOnlyTheLastKeySaves() async {
