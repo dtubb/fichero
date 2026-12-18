@@ -863,8 +863,10 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   repeated name in English as it does in Spanish, guessing no gender; joins the same object said twice as
   "in 1724 and in 1726"; prints a document's date as "as of"; and puts a statement that dates the thing with
   the dates. *Built:* years of one to four digits, the article (a held gender only) and capital, a label once, the
-  same object twice, "as of", a dating verb listed in the table. *Not built:* years before year 1; re-centring with
-  shipped frames (the drafted frames wait for the owner's review). *Test:* test_paragraph_repairs.py.
+  same object twice, "as of", a dating verb listed in the table, years before year 1 (parsed, printed with the
+  table's era words, sorted first). *Not built:* re-centring with shipped frames (the drafted frames wait for the
+  owner's review). *Test:* test_paragraph_repairs.py, including
+  `test_a_year_before_year_one_is_printed_with_its_era_and_sorts_first`.
 - `etp.para.the-frame-comes-from-published-locale-data` — **[GAP]** (#7822, point 17; R45) the words Fichero adds
   around a statement (list joining, date phrases, numbers, "according to", plural forms) come, for every
   language, from **published locale data, Unicode CLDR, which is the base** (R45): each language's table is

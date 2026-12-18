@@ -494,9 +494,12 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   `test_the_entry_path_says_a_preposition_once`, `test_spanish_contractions_at_the_seam`.
   Built: on the entry path the object's copy of the verb's last preposition is dropped, and
   "de el" / "a el" become "del" / "al" as a segment of origin `table:es:de el`; in a joined
-  sentence the contraction is made against the first object only. Not built: a joined sentence
-  whose objects begin with a preposition is never merged (`_is_prepositional_object`), so the
-  repeated preposition before each object does not arise there. Tests: in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`.
+  sentence the verb's preposition is repeated before each object and contracted at each
+  (`del rey (en 1731) y del mercado (en 1732)`), when the language's table says
+  `repeats_preposition` (a boolean). Not built: a joined sentence whose objects begin with a
+  preposition of their own is never merged (`_is_prepositional_object`). Tests: in `fichero-server/tests/unit/knowledge/test_paragraph_tables.py`, including
+  `test_a_joined_spanish_sentence_repeats_the_preposition_and_contracts_at_each_seam` and
+  `test_a_joined_spanish_sentence_repeats_a_preposition_that_does_not_contract`.
 - `kg.para.name-once` — **[OK]** (#4651, → #6843) the page name is given in full in the first
   sentence. After it, while the page name stays the subject: a language whose table says the
   subject may be left out (Spanish) leaves it out; any other uses the short name. After a
