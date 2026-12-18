@@ -1230,17 +1230,11 @@ class Database(DatabaseEmbeddingMixin):
         self._checkpoint_after_migrations()
 
     def _checkpoint_after_migrations(self) -> None:
-        """One CHECKPOINT after the open-time migrations (and after a reconnect re-runs them), before the library is handed
-        out: an ALTER left in the WAL cannot be replayed by DuckDB on a table with a non-constant default, so a process
-        killed later would leave a library that never opens again (#8041). A write in flight on another connection
-        delays it for about 2 s and then lets the open succeed with a warning.
-
-        DuckDB 1.5.6 forgets the `nextval` values of a session that checkpointed and then logged no other write, so the
-        sequences (`segment_forwarding_seq`) restart at 1 after a close and reopen. A catalog write after the
-        checkpoint makes the WAL carry them again (test_segment_migration).
-
-        Called inside a transaction (an action's `sync_folder` or `jobs` tables made at first use), it runs when the
-        outermost transaction commits: DuckDB refuses a CHECKPOINT while the connection has uncommitted changes."""
+        """One CHECKPOINT after the open-time migrations (and a reconnect's re-run), before the library is handed out: an
+        ALTER left in the WAL cannot be replayed on a table with a non-constant default, so a process killed later
+        would leave a library that never opens again (#8041). A write in flight on another connection delays it about
+        2 s, then the open succeeds with a warning. DuckDB 1.5.6 forgets a checkpointing session's `nextval` values
+        unless a catalog write follows (test_segment_migration). Inside a transaction it waits for the outermost commit."""
         self.add_after_commit_hook(self._checkpoint_now)
 
     def _checkpoint_now(self) -> None:
