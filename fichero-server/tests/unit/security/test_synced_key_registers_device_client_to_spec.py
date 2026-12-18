@@ -21,7 +21,7 @@ def _setup(harness, monkeypatch):
 def _body(key, pem, issued, name="Alice's iPhone", **overrides):
     """Everything is read from the challenge's answer and the device's own key: no database read."""
     signature = signature_for(
-        key, hashlib.sha256(pem.encode()).hexdigest(), issued, purpose="fichero-key-sign-in-v1", **overrides
+        key, hashlib.sha256(pem.encode()).hexdigest(), issued, purpose="fichero-key-sign-in-v2", **overrides
     )
     return {"public_key_pem": pem, "nonce": issued["nonce"], "signature": signature, "client": {"name": name, "host": "iPhone"}}
 

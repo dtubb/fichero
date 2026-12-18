@@ -116,6 +116,47 @@ final class RemoteCertificatePinningSessionTests: XCTestCase {
         XCTAssertNotNil(capture.credential)
     }
 
+    func testHostOnTheAnnouncedNextPinIsTrustedAndTheNextBecomesCurrent() throws {
+        let trustContext = try SelfSignedTrustFixture.makeTrust()
+        let hostString = "https://\(trustContext.host)"
+        defer {
+            RemoteCertificatePinning.clearPersistedSPKIPin(hostString: hostString)
+            RemoteCertificatePinning.clearNextSPKIPin(hostString: hostString)
+        }
+        let oldPin = Data("the-old-certificate".utf8).base64EncodedString()
+        try RemoteCertificatePinning.persistSPKIPin(oldPin, hostString: hostString)
+        try RemoteCertificatePinning.persistNextSPKIPin(trustContext.spkiPin, hostString: hostString)
+
+        let capture = try captureChallenge(host: trustContext.host, port: 443, trust: trustContext.trust)
+
+        XCTAssertEqual(capture.disposition, .useCredential)
+        XCTAssertEqual(RemoteCertificatePinning.persistedSPKIPin(hostString: hostString), trustContext.spkiPin)
+        XCTAssertNil(RemoteCertificatePinning.persistedNextSPKIPin(hostString: hostString))
+    }
+
+    func testHostOnNeitherPinIsRefusedAndNothingIsRewritten() throws {
+        let trustContext = try SelfSignedTrustFixture.makeTrust()
+        let hostString = "https://\(trustContext.host)"
+        defer {
+            RemoteCertificatePinning.clearPersistedSPKIPin(hostString: hostString)
+            RemoteCertificatePinning.clearNextSPKIPin(hostString: hostString)
+        }
+        let oldPin = Data("the-old-certificate".utf8).base64EncodedString()
+        let otherNext = Data("another-certificate".utf8).base64EncodedString()
+        try RemoteCertificatePinning.persistSPKIPin(oldPin, hostString: hostString)
+        try RemoteCertificatePinning.persistNextSPKIPin(otherNext, hostString: hostString)
+
+        let capture = try captureChallenge(host: trustContext.host, port: 443, trust: trustContext.trust)
+
+        XCTAssertEqual(capture.disposition, .cancelAuthenticationChallenge)
+        XCTAssertEqual(RemoteCertificatePinning.persistedSPKIPin(hostString: hostString), oldPin)
+        XCTAssertEqual(RemoteCertificatePinning.persistedNextSPKIPin(hostString: hostString), otherNext)
+        XCTAssertTrue(
+            (RemoteCertificatePinningError.serverIdentityMismatch.errorDescription ?? "")
+                .contains("pair this device again")
+        )
+    }
+
     func testConfiguredSessionDelegateBootstrapsLoopbackPin() throws {
         let trustContext = try SelfSignedTrustFixture.makeTrust()
         let hostString = "https://127.0.0.1:8765"

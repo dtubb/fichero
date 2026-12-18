@@ -3,25 +3,24 @@ import Foundation
 
 actor SyncedKeySignIn {
     private let transport: KeySignInTransport
-    private let key: P256.Signing.PrivateKey
+    private let identity: MLDSA65.PrivateKey
 
-    /// `key` is the synced key as loaded (`OwnerKeyStore.loadExisting`): a device without one has nothing to sign with,
+    /// `identity` is the synced key as loaded (`OwnerKeyStore.loadExisting`): a device without one has nothing to sign with,
     /// and a key made here would be one no engine knows.
-    init(transport: KeySignInTransport, key: P256.Signing.PrivateKey) {
+    init(transport: KeySignInTransport, identity: MLDSA65.PrivateKey) {
         self.transport = transport
-        self.key = key
+        self.identity = identity
     }
 
     /// Challenge, sign, sign in: no password and no pairing code. A refusal (an unknown or revoked key) is thrown as it came.
     func signIn(deviceName: String, host: String) async throws -> String {
-        let pem = key.publicKey.pemRepresentation
+        let pem = identity.publicKey.pemRepresentation
         let challenge = try await transport.challenge(publicKeyPEM: pem)
         let message = KeySignInMessage.bytes(
             engineID: challenge.engineID, keyHash: KeySignInMessage.keyHash(publicKeyPEM: pem),
             nonce: challenge.nonce, expiresAt: challenge.expiresAt)
-        let signature = try key.signature(for: message)
         return try await transport.signIn(
-            publicKeyPEM: pem, nonce: challenge.nonce, signature: signature.derRepresentation.base64EncodedString(),
+            publicKeyPEM: pem, nonce: challenge.nonce, signature: try identity.signatureBase64(for: message),
             deviceName: deviceName, host: host)
     }
 }

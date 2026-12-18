@@ -141,30 +141,40 @@ Every open line names its test, and none of the test files exists yet unless the
   recorded pin (`sharing.certificate-pinned`, `source/sharing-two-macs.md`). Tests:
   `fichero-server/tests/unit/security/test_remote_access_tls_p384.py`; the CLI pin path
   `fichero-cli/tests/test_pairing_pins_a_p384_host.py`; the app pin path `fichero/Tests/Unit/general/Transport/RemoteCertificatePinningP384Tests.swift`.
+  P-384 stays the certificate key: the engine's OpenSSL 3.5 can sign an ML-DSA-65 certificate, but the app's pin code
+  (`RemoteCertificatePinning.subjectPublicKeyInfo`) reads only RSA and EC keys, and no Apple TLS support for ML-DSA
+  certificates was found, so a host serving one could not be paired by the app.
 - `crypto.cert.rotation-with-pin-rollover` [PARTIAL] (#7214) — the host replaces its certificate key on request. Before
   it does, it announces the next pin over the signed-in connection; for a stated window a device accepts the old pin
   or the next one, and after the window only the new one. A device that was away for the whole window is told to
   pair again, in words, and is never connected on an unknown pin. Built: the engine half
   (`POST /api/pair/certificate/next` prepares the next key and returns its pin, `POST /api/pair/certificate/switch` makes it
   current and removes the old key; the engine serves it from its next start), tested by
-  `test_certificate_rotation_pin_rollover.py` in `fichero-server/tests/unit/security/`. Not built, tests to write: Swift cases beside the
-  existing pin tests (`fichero/Tests/Unit/general/Transport/RemoteCertificatePinningTests.swift`); a CLI test
-  `test_pin_rollover.py` in `fichero-cli/tests/`.
+  `test_certificate_rotation_pin_rollover.py` in `fichero-server/tests/unit/security/`. The device half: the app
+  (`RemoteCertificatePinning.persistNextSPKIPin`) and the CLI (`pairing.store_next_pin`) keep the announced pin beside the
+  current one, accept either, and on the first connection on the next pin make it current and drop the old; a key that is
+  neither is refused with "pair this device again". Tests: `fichero/Tests/Unit/general/Transport/RemoteCertificatePinningSessionTests.swift`
+  and `fichero-cli/tests/test_pin_rollover.py`. Not built: nothing yet calls `POST /api/pair/certificate/next` and hands its
+  pin to a paired device, so no device receives an announcement; the stored-pin half is ready for it. The window's end (a
+  device accepts only the new pin) is the engine's `switch` and is not enforced on the device.
 
 ### Sign-in keys
 
 - `crypto.signin.algorithm-per-key` [OK] (#2403) — every registered key records its algorithm. The engine accepts
-  P-256 (the existing keys), P-384 and ML-DSA-65, and refuses any other with a 422 that names the accepted ones. The
-  signed message carries a version that names the algorithm, so a signature made for one algorithm is never checked
-  as another. An existing key with no recorded algorithm is P-256. Test:
-  `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`.
+  ML-DSA-65 only and refuses any other, including P-256 and P-384, with a 422 (registration) or a 401 (sign-in) that
+  names the accepted one and says to sign in again. The signed message names the algorithm, so a signature made for
+  one algorithm is never checked as another. The stored algorithm field stays, so a later algorithm change is one
+  value. An old P-256 key is refused in words; there is no dual acceptance. An owner whose only clients are P-256 counts as keyless, so `migrate-owner` registers the app's new ML-DSA-65 key for them. Tests:
+  `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`, `fichero/Tests/Unit/general/Services/OwnerKeyStoreAlgorithmTests.swift`.
 - `crypto.signin.rekey-over-a-session` [OK] (#2403) — a signed-in client registers a new key by proving both: the
   request is signed by the old key and by the new one. The old key is then retired and no longer signs in. Revoking a
   person or a client (`multiuser.revoke-a-person-or-a-client`, `transport/multiuser-always-on.md`) works before,
   during and after. Test: `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`. Built: `POST /api/auth/rekey`.
-- `crypto.signin.new-keys-are-strongest-common` [GAP] (#2403) — a new owner or client key is ML-DSA-65 when the
-  engine it registers with accepts it, else P-384; the app asks the engine which it accepts and never guesses from a
-  version. Test (to write): a Swift test `SignInKeyAlgorithmTests.swift` in `fichero/Tests/Unit/general/Services/`.
+- `crypto.signin.new-keys-are-strongest-common` [OK] (#2403) — a new owner or client key is ML-DSA-65, the
+  strongest the engine accepts; there is no weaker fallback. The app records the algorithm on the Keychain item and
+  replaces a key through the re-key route, deleting the old item only after the engine confirms the new one. Tests:
+  `fichero/Tests/Unit/general/Services/OwnerKeyStoreAlgorithmTests.swift` and
+  `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`.
 
 ### The cluster key
 
@@ -384,20 +394,20 @@ lines name, in the spec given.
 
 ### Stage 3 — sign-in keys of more than one algorithm; certificate rotation
 
-#### Step 3.1 — every key records its algorithm; the engine accepts three
+#### Step 3.1 — every key records its algorithm; the engine accepts ML-DSA-65 only
 - Behaviours: `crypto.signin.algorithm-per-key`
-- Tests: fichero-server/tests/unit/security/ test_sign_in_key_algorithms (to write)
+- Tests: fichero-server/tests/unit/security/ test_sign_in_key_algorithms
 - Size: M
 
 #### Step 3.2 — a signed-in client replaces its key
 - Behaviours: `crypto.signin.rekey-over-a-session`
-- Tests: fichero-server/tests/unit/security/ test_sign_in_key_algorithms (to write)
+- Tests: fichero-server/tests/unit/security/ test_sign_in_key_algorithms
 - Depends on: 3.1
 - Size: M
 
 #### Step 3.3 — the app makes the strongest key the engine accepts
 - Behaviours: `crypto.signin.new-keys-are-strongest-common`
-- Tests: fichero/Tests/Unit/general/Services/ SignInKeyAlgorithmTests (to write)
+- Tests: fichero/Tests/Unit/general/Services/ OwnerKeyStoreAlgorithmTests
 - Depends on: 3.1
 - Size: S
 
@@ -475,7 +485,7 @@ lines name, in the spec given.
 
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
-| Pure rule (Swift) | y | pin rollover; the key algorithm the app makes | Swift cases beside the pin tests; `SignInKeyAlgorithmTests` (to write) |
+| Pure rule (Swift) | y | pin rollover; the key algorithm the app makes | Swift cases beside the pin tests; `OwnerKeyStoreAlgorithmTests` |
 | Availability (Swift) | y | Settings › Sharing shows the exchange per device | to write with Step 1.5 |
 | Backend (pytest) | y | the handshake, the certificate, sign-in algorithms, the cluster key | the files each behaviour names |
 | MCP | n | no new tool | — |

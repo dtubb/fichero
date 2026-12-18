@@ -264,14 +264,38 @@ def forget(host: str) -> int:
 
 
 def pinned_context(base_url: str) -> ssl.SSLContext | None:
-    """A TLS context that trusts exactly the certificate whose pin was stored at pairing; None when none was."""
-    entry = _read_store().get(engine_key(base_url, None))
+    """A TLS context that trusts exactly the certificate whose pin was stored at pairing, or the announced next one;
+    None when no pin was stored. A host that answers on the next pin becomes the current pin and the old one is dropped."""
+    key = engine_key(base_url, None)
+    entry = _read_store().get(key)
     spki = entry.get("spki") if isinstance(entry, dict) else None
-    return trust_served(base_url, spki) if spki else None
+    if not spki:
+        return None
+    return trust_served(base_url, spki, next_spki=entry.get("spki_next"), on_next=lambda pin: _promote_next_pin(key, pin))
 
 
-def trust_served(base_url: str, spki: str) -> ssl.SSLContext:
-    """Trust exactly the certificate `base_url` serves now, if its key matches `spki`; else refuse."""
+def store_next_pin(base_url: str, pin: str) -> None:
+    """Keep the pin the host announced for its next certificate, beside the current one, until it answers on it."""
+    key = engine_key(base_url, None)
+    store = _read_store(strict=False)
+    entry = store.get(key)
+    if not isinstance(entry, dict) or not entry.get("spki"):
+        raise FicheroError(f"{base_url} was not paired by a pin; pair it again.")
+    entry["spki_next"] = pin
+    _write_store(store)
+
+
+def _promote_next_pin(key: str, pin: str) -> None:
+    store = _read_store(strict=False)
+    entry = store.get(key)
+    if isinstance(entry, dict):
+        entry["spki"] = pin
+        entry.pop("spki_next", None)
+        _write_store(store)
+
+
+def trust_served(base_url: str, spki: str, *, next_spki: str | None = None, on_next=None) -> ssl.SSLContext:
+    """Trust exactly the certificate `base_url` serves now, if its key matches `spki` or `next_spki`; else refuse."""
     from cryptography import x509
     from cryptography.hazmat.primitives import serialization
 
@@ -280,7 +304,12 @@ def trust_served(base_url: str, spki: str) -> ssl.SSLContext:
     key = x509.load_pem_x509_certificate(pem.encode("ascii")).public_key().public_bytes(
         serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
     if not _pin_matches(spki, key):
-        raise FicheroError(f"{url.hostname} does not match the pin it was paired with. Refusing to connect.")
+        if not (next_spki and _pin_matches(next_spki, key)):
+            raise FicheroError(
+                f"{url.hostname} does not match the pin it was paired with. Refusing to connect. "
+                "If the host replaced its certificate while this device was away, pair this device again.")
+        if on_next:
+            on_next(next_spki)
     context = ssl.create_default_context(cadata=pem)
     context.check_hostname = False  # the pin, not the name, is the identity of a self-signed host
     # Python 3.13 turns VERIFY_X509_STRICT on, which can refuse a self-signed leaf used as its own anchor; the pin

@@ -14,6 +14,8 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
         case .ok(let okResponse):
             let body = try okResponse.body.json
             return SignInChallenge(nonce: body.nonce, expiresAt: body.expiresAt, engineID: body.engineId)
+        case .unauthorized:
+            throw Failure.refused(statusCode: 401)
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
         case .undocumented(let statusCode, _):
@@ -27,6 +29,27 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.sessionToken
+        case .unauthorized:
+            throw Failure.refused(statusCode: 401)
+        case .unprocessableContent:
+            throw Failure.refused(statusCode: 422)
+        case .undocumented(let statusCode, _):
+            throw Failure.refused(statusCode: statusCode)
+        }
+    }
+
+    func rekey(nonce: String, newPublicKeyPEM: String, oldSignature: String, newSignature: String) async throws {
+        let request = Components.Schemas.RekeyRequest(
+            nonce: nonce, newPublicKeyPem: newPublicKeyPEM, oldSignature: oldSignature, newSignature: newSignature
+        )
+        let response = try await client.api.rekeyApiAuthRekeyPost(body: .json(request))
+        switch response {
+        case .ok:
+            return
+        case .unauthorized:
+            throw Failure.refused(statusCode: 401)
+        case .forbidden:
+            throw Failure.refused(statusCode: 403)
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
         case .undocumented(let statusCode, _):
