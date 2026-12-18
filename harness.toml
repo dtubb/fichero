@@ -535,6 +535,10 @@ xcode_cloud_hours_month = 24
 # python-report says whether it agrees with the Mac's own run, which still judges. "rung" (the Mac runs nothing on a hosted green)
 # once about 5 checks agree: 9 of 9 agreed 08:17-09:15 on 12-18 (7 green, 2 red), so "rung". A hosted red or no run is still the Mac's.
 hosted_python = "rung"
+# #8091 `builder try` (try_run.py): a worker's --tests/--guards on GitHub through the loop. GitHub runs at most max_concurrent jobs
+# for the account; the tries hold at most try_share of them (manager 2026-12-18: 4 first, 8 once a few real tries look clean).
+max_concurrent = 20
+try_share = 4
 
 [deps]
 # Owner 2026-12-11: Dependabot PRs are handled automatically. The weekly job lands green bumps; the backlog part raises one alert a day
