@@ -2,6 +2,7 @@
   "language": "es",
   "and": "y",
   "at": "en",
+  "repeats_preposition": true,
   "times": "veces",
   "subject_may_drop": true,
   "articles": {"f": "la", "m": "el"},

@@ -209,7 +209,9 @@ def _is_solo_claim(claim: KnowledgeClaim) -> bool:
     if _claim_language(claim) not in _TABLES:
         return True
     if _is_prepositional_object(_claim_object(claim), _claim_language(claim)):
-        return True
+        # a table that repeats the preposition before each object joins objects of one preposition
+        # (`_subject_identity_key` keeps them apart from every other object)
+        return not _TABLES[_claim_language(claim)].get("repeats_preposition", False)
     return False
 
 
@@ -223,6 +225,9 @@ def _subject_identity_key(claim: KnowledgeClaim) -> str:
     """
     if _is_solo_claim(claim):
         return f"solo:{claim.id}"
+    language = _claim_language(claim)
+    if _is_prepositional_object(_claim_object(claim), language):
+        return f"id:{claim.subject_entity_id}|{_fold(_claim_object(claim).split()[0])}"
     return f"id:{claim.subject_entity_id}"
 
 
@@ -381,6 +386,8 @@ def load_language_tables(directory: Path) -> dict[str, dict]:
             raise ValueError(f"{path.name}: contractions must map two words to one")
         if not isinstance(table.get("subject_may_drop", False), bool):
             raise ValueError(f"{path.name}: subject_may_drop must be true or false")
+        if not isinstance(table.get("repeats_preposition", False), bool):
+            raise ValueError(f"{path.name}: repeats_preposition must be true or false")
         articles = table.get("articles", {})
         if not isinstance(articles, dict) or not all(k in ("any", "f", "m") and isinstance(v, str) and v for k, v in articles.items()):
             raise ValueError(f"{path.name}: articles must map any, f or m to a word")
@@ -707,6 +714,17 @@ def _seam(verb: str, obj: str, language: str | None, *, contract: bool) -> tuple
     return verb, None, obj, ""
 
 
+def _own_contraction(obj: str, language: str | None) -> tuple[str, str] | None:
+    """(contraction, key) when `obj` opens with a preposition and an article the table contracts and the table
+    repeats the preposition before each object ("de el rey" -> "del"); None otherwise."""
+    table = _TABLES.get(language or "")
+    words = obj.split()
+    if table is None or not table.get("repeats_preposition", False) or len(words) < 3:
+        return None
+    key = f"{_fold(words[0])} {_fold(words[1])}"
+    return (table["contractions"][key], key) if key in table["contractions"] else None
+
+
 def render_aggregation(agg: "Aggregation", language: str) -> str:
     """Stage 6 — realise one Aggregation into a sentence in `language`.
 
@@ -1018,10 +1036,15 @@ def _merged_pieces(
                 pieces.append((contraction, f"table:{lang}:{key}", ids))
         else:
             shown = obj
+        own = _own_contraction(obj, lang) if _is_prepositional_object(obj, lang) else None
+        if own:
+            shown = " ".join(obj.split()[2:])
         if i == len(entries) - 1 and i:
             pieces.append((_TABLES[lang]["and"], f"table:{lang}:and", ids))
         elif i:
             pieces.append((",", "punctuation", ids))
+        if own:
+            pieces.append((own[0], f"table:{lang}:{own[1]}", ids))
         pieces.append((shown, f"claim:{members[0].id}:{_role_field(members[0], 'object')}", [m.id for m in members]))
         at = len(pieces) - 1
         if not one_place:
