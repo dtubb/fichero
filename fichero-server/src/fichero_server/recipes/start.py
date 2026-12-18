@@ -784,11 +784,7 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                 run = entry
                 if target.startswith(TRANSLATION_PREFIX):
                     config = {"reading_kind": "translation", "reading_level": None, "prompt": _level_prompt(target)}
-                    # The run belongs to the Translate stage, not Normalise (#6452), and runs the Translate workflow,
-                    # never Modernización's (#8114): its name is what Activity shows. The config below sets its prompt.
-                    translate_name, translate_id = _shipped("paleo_translate_english")
-                    run = {**entry, "translation": target[len(TRANSLATION_PREFIX):],
-                           "workflow": translate_name, "workflow_id": translate_id}
+                    run = {**entry, "translation": target[len(TRANSLATION_PREFIX):], **dict(zip(("workflow", "workflow_id"), _shipped("paleo_translate_english")))}  # Translate's own run (#6452), never Modernización's (#8114)
                 elif target in LEVEL_PROMPTS:
                     config = {"reading_kind": "transcription", "reading_level": target, "prompt": _level_prompt(target)}
                 else:
