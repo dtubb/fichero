@@ -13,13 +13,11 @@ and the trainer's settings. It is never a step's model by landing.
 """
 from __future__ import annotations
 
-import gc
 import json
 import re
 import shutil
 import subprocess
 import time
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -41,8 +39,9 @@ class TrainExtractorHereRequest(BaseModel):
     """Teach a small language model the names prompt from the pages a person checked for names."""
 
     name: str = Field(description="what to call the adapter")
-    base: str = Field(description="the Hugging Face id of the small model the adapter is taught on")
-    language: str = Field(default="xx")
+    base: str = Field(pattern=r"^[A-Za-z0-9][\w.-]*/[\w.-]+$", max_length=200,
+                      description="the Hugging Face id of the small model the adapter is taught on")
+    language: str = Field(default="xx", pattern=r"^[a-z]{2,3}$")
     seed: int = Field(default=0)
     iters: int = Field(default=600, ge=1, le=20000)
     learning_rate: float = Field(default=1e-5, gt=0, lt=1)
@@ -52,6 +51,7 @@ def start(db: Any, request: TrainExtractorHereRequest, *, started_by: str) -> di
     """Queue the training; an unusable name, too few training pages, or no validation page with a name is refused
     now, in words."""
     from fichero_server.knowledge.names_set import build_names_set
+    from fichero_server.training.local import queue_names_job
 
     if not _NAME.match(request.name):
         raise ValueError(f"{request.name!r} cannot name an adapter: use letters, digits, '.', '_' and '-'")
@@ -60,13 +60,7 @@ def start(db: Any, request: TrainExtractorHereRequest, *, started_by: str) -> di
     if pages < MIN_TRAIN_PAGES:
         raise ValueError(f"the names set has {pages} pages to train on and a language model needs at least "
                          f"{MIN_TRAIN_PAGES}: check more pages for names first")
-    if not any(r["split"] == "validation" and r["spans"] for r in rows):
-        raise ValueError("the names set has no validation page with a name on it, so training would have no "
-                         "loss to stop on: check pages in more folders")
-    detail = {"card": "extractor-lora-here", "request": request.model_dump(), "phase": "waiting",
-              "history": [{"phase": "waiting", "at": remote_job._now()}]}
-    return {"job_id": jobs.enqueue(db, KIND, f"training:{uuid.uuid4()}", started_by=started_by,
-                                   detail=json.dumps(detail))}
+    return queue_names_job(db, rows, KIND, "extractor-lora-here", request, started_by=started_by)
 
 
 def write_mlx_lines(directory: Path) -> dict[str, int]:
@@ -127,7 +121,11 @@ def train(data: Path, adapter: Path, request: TrainExtractorHereRequest, gentle:
                 time.sleep(POLL_SECONDS)
         except BaseException:
             child.terminate()
-            child.wait(timeout=60)
+            try:
+                child.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
             raise
     if child.returncode != 0 or not (adapter / "adapters.safetensors").is_file():
         tail = log.read_text(encoding="utf-8", errors="replace")[-800:]
@@ -144,7 +142,7 @@ def run(db: Any, subject: str) -> str:
     from fichero_server.knowledge.names_set import write_names_set
     from fichero_server.knowledge.names_writers import write_writers
     from fichero_server.llm import local_models
-    from fichero_server.training.local import Gentle, _Stop
+    from fichero_server.training.local import land_folder, run_gentle
 
     job_id = jobs.current_job_id()
     _state, detail = remote_job._row(db, job_id)
@@ -156,35 +154,19 @@ def run(db: Any, subject: str) -> str:
     manifest = write_names_set(db, directory)
     manifest["writers"] = write_writers(directory, lang=request.language)
     lines = write_mlx_lines(directory)
-    gentle = Gentle(db, job_id, detail)
-    gentle.measured.update({"device": "mps"})
-    remote_job._save(db, job_id, detail, phase="training", reason="Teaching the language model on this Mac")
-    started = time.monotonic()
-    try:
-        settings = TRAINER(directory / "mlx", adapter, request, gentle)
-    except _Stop as stop:
-        gentle.record(time.monotonic() - started)
-        gc.collect()
-        if stop.kind == "cancel":
-            remote_job._save(db, job_id, detail, phase="cancelled", reason=stop.reason)
-            raise jobs.JobCancelled(stop.reason) from None
+    settings, gentle = run_gentle(
+        db, job_id, detail, lambda gentle: TRAINER(directory / "mlx", adapter, request, gentle), device="mps",
+        training_reason="Teaching the language model on this Mac",
         # ponytail: a stopped run starts again from the base; resuming needs mlx_lm's --resume-adapter-file
-        reason = f"{stop.reason}; starts again when the Mac is free"
-        remote_job._save(db, job_id, detail, phase="waiting", reason=reason)
-        raise jobs.JobDeferred(reason) from None
-    gentle.record(time.monotonic() - started)
-    gc.collect()
+        restart_note="starts again when the Mac is free")
 
     remote_job._save(db, job_id, detail, phase="landing", reason="Adding the adapter to the model store")
     target = local_models.MODELS_BASE / "extractor-lora" / request.name
-    shutil.rmtree(target, ignore_errors=True)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(adapter, target)
     card = {"name": request.name, "kind": "extractor-lora", "base": request.base, "seed": request.seed,
             "set_sha256": manifest["set_sha256"], "set_pages": manifest["pages"],
             "set_per_split": manifest["per_split"], "chat_lines": lines, "settings": settings,
             "target": "this-mac", "measured": dict(gentle.measured)}
-    (target / CARD).write_text(json.dumps(card, indent=2), encoding="utf-8")
+    land_folder(target, adapter, card, CARD)
     detail["adapter"] = request.name
     remote_job._save(db, job_id, detail, phase="done", reason=f"Done: {request.name} is in the model store")
     return request.name
@@ -196,5 +178,5 @@ def register_job_kinds() -> None:
     from fichero_server.training.local import request_cancel
 
     if KIND not in jobs.KINDS:
-        jobs.register_kind(KIND, lambda db, subject: run(db, subject), model=MODEL, qos=set_utility_qos,
+        jobs.register_kind(KIND, run, model=MODEL, qos=set_utility_qos,
                            name="Teach a language model names on this Mac", cancel=request_cancel)
