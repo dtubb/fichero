@@ -7,8 +7,10 @@ Router is mounted at "/api/migrations" with no own prefix (the doubled
 /api/migrations/migrations stutter was fixed 2026-07-27).
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from datetime import datetime
+
+from fichero_server.db.migrations.runner import MigrationResult, MigrationStatus
 
 
 # ---------------------------------------------------------------------------
@@ -22,21 +24,22 @@ def _make_migration_result(
     name: str = "migrate_claims_to_multi_source",
     status: str = "completed",
     migrated: int = 5,
-) -> MagicMock:
-    result = MagicMock()
-    result.migration_name = name
-    result.status = MagicMock(value=status)
-    result.migrated = migrated
-    result.skipped = 0
-    result.failed = 0
-    result.dry_run = False
-    result.audit_id = "audit-1"
-    result.error_message = None
-    result.started_at = datetime.now()
-    result.completed_at = datetime.now()
-    result.duration_ms = 100
-    result.details = {}
-    return result
+) -> MigrationResult:
+    """A real result: the route puts `to_dict()` into its audit row, which a mock cannot be."""
+    return MigrationResult(
+        migration_name=name,
+        status=MigrationStatus(status),
+        migrated=migrated,
+        audit_id="audit-1",
+        started_at=datetime.now(),
+        completed_at=datetime.now(),
+    )
+
+
+def _runs(MockRunner, result):
+    """The route calls `run_command` and saves a run result only when the run changed rows."""
+    _runs(MockRunner, result)
+    MockRunner.return_value.mutations = []
 
 
 # ---------------------------------------------------------------------------
@@ -70,7 +73,7 @@ class TestRunMigration:
     def test_run_dry_run(self, client):
         result = _make_migration_result()
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.migrate_claims_to_multi_source.return_value = result
+            _runs(MockRunner, result)
             r = client.post(f"{BASE}/run", json={
                 "command": "migrate_claims_to_multi_source",
                 "dry_run": True,
@@ -83,7 +86,7 @@ class TestRunMigration:
     def test_run_backfill(self, client):
         result = _make_migration_result("backfill_claim_source_metadata")
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.backfill_claim_source_metadata.return_value = result
+            _runs(MockRunner, result)
             r = client.post(f"{BASE}/run", json={
                 "command": "backfill_claim_source_metadata",
                 "dry_run": True,
@@ -93,7 +96,7 @@ class TestRunMigration:
     def test_run_repair(self, client):
         result = _make_migration_result("repair_orphaned_claim_links")
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.repair_orphaned_claim_links.return_value = result
+            _runs(MockRunner, result)
             r = client.post(f"{BASE}/run", json={
                 "command": "repair_orphaned_claim_links",
                 "dry_run": True,
@@ -108,13 +111,11 @@ class TestRunMigration:
         callers first: nothing hand-written calls this route today (only
         the generated CLI surface references it), so nothing depended on
         the old always-200 shape."""
-        from fichero_server.db.migrations.runner import MigrationStatus
-
         result = _make_migration_result("repair_rtf_escapes", status="failed")
         result.status = MigrationStatus.failed
         result.error_message = "synthetic RTF repair failure"
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.repair_rtf_escapes.return_value = result
+            _runs(MockRunner, result)
             r = client.post(f"{BASE}/run", json={
                 "command": "repair_rtf_escapes",
                 "dry_run": False,
@@ -124,12 +125,10 @@ class TestRunMigration:
 
     def test_run_still_returns_200_for_a_completed_result(self, client):
         """The `MigrationStatus.failed` check must not catch completed runs."""
-        from fichero_server.db.migrations.runner import MigrationStatus
-
         result = _make_migration_result("repair_rtf_escapes", status="completed")
         result.status = MigrationStatus.completed
         with patch("fichero_server.api.routes.system.migrations.MigrationRunner") as MockRunner:
-            MockRunner.return_value.repair_rtf_escapes.return_value = result
+            _runs(MockRunner, result)
             r = client.post(f"{BASE}/run", json={
                 "command": "repair_rtf_escapes",
                 "dry_run": False,
