@@ -28,6 +28,10 @@ from fichero_server.workflows.tools.extractors import (
 )
 
 
+# The detector names this English; a page it cannot name is not taken for English (#6771).
+ENGLISH_PAGE = "The region of the river and the town is described in the book and the map of the coast."
+
+
 # =============================================================================
 # Pydantic models accept verb+object
 # =============================================================================
@@ -185,6 +189,7 @@ def test_legacy_context_synthesises_svo_via_fallback(_capture_save_claim) -> Non
             "context": "is described as the alcalde of Popayán.",
         }],
         container_id="doc-1",
+        source_excerpt=ENGLISH_PAGE,
     )
     assert len(captured) == 1
     claim = captured[0]
@@ -216,6 +221,7 @@ def test_empty_predicate_synthesises_typed_default(_capture_save_claim) -> None:
         _people_section(),
         items=[{"name": "Eugenio Córdoba", "verb": "", "object": ""}],
         container_id="doc-1",
+        source_excerpt=ENGLISH_PAGE,
     )
     claim = captured[0]
     # Typed default — "is a person" for an EntityType.person section.
@@ -236,6 +242,7 @@ def test_verb_only_or_object_only_still_composes(_capture_save_claim) -> None:
         _people_section(),
         items=[{"name": "Juan Pérez", "verb": "signed", "object": ""}],
         container_id="doc-1",
+        source_excerpt=ENGLISH_PAGE,
     )
     # After the #1113 SVO synth: verb-only promotes to ("is", "signed").
     assert captured[0]["predicate_verb"] == "is"
