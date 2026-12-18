@@ -96,7 +96,19 @@ extension ContentView {
         // Every cache the store holds, not only the listing shown: a source in another folder is in the sidebar's
         // children cache, and clearing the detail to fetch it was a step between the folder and the source (#6657).
         let inHand = documentStore.resolveDocument(docId)
-        switch SidebarFolderDetail.plan(currentDetailId: detailDocument?.id, folderId: docId, inHand: inHand != nil) {
+        let isPageOfRootedPDF = inHand.map {
+            pageClickMovesCursorOnly(
+                clicked: $0, detailDocument: detailDocument, isShowingSearchResults: activeSearchQuery != nil
+            )
+        } ?? false
+        switch SidebarFolderDetail.plan(
+            currentDetailId: detailDocument?.id, folderId: docId, inHand: inHand != nil,
+            isPageOfRootedPDF: isPageOfRootedPDF
+        ) {
+        case .moveCursor:
+            // The view-mode route already moved the cursor (`handleLibraryDocumentSelection`); the detail and
+            // with it the open PDF view stay as they are, as for an item-list click (#8108).
+            if let inHand, pageFocusDocument?.id != inHand.id { pageFocusDocument = inHand }
         case .keep:
             // Still fed through, for the run selection (#4523); the detail write is equal, so nothing changes.
             if let current = detailDocument { applyDoc(current) }

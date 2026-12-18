@@ -6,9 +6,9 @@ import Testing
 struct SidebarFolderDetailTests {
     @Test("a folder in hand is one write; one to fetch clears first (#795); the same folder writes nothing")
     func oneWritePerClick() {
-        #expect(SidebarFolderDetail.plan(currentDetailId: "a", folderId: "b", inHand: true) == .apply)
-        #expect(SidebarFolderDetail.plan(currentDetailId: nil, folderId: "b", inHand: true) == .apply)
-        #expect(SidebarFolderDetail.plan(currentDetailId: "a", folderId: "b", inHand: false) == .clearThenFetch)
-        #expect(SidebarFolderDetail.plan(currentDetailId: "b", folderId: "b", inHand: false) == .keep)
+        #expect(SidebarFolderDetail.plan(currentDetailId: "a", folderId: "b", inHand: true, isPageOfRootedPDF: false) == .apply)
+        #expect(SidebarFolderDetail.plan(currentDetailId: nil, folderId: "b", inHand: true, isPageOfRootedPDF: false) == .apply)
+        #expect(SidebarFolderDetail.plan(currentDetailId: "a", folderId: "b", inHand: false, isPageOfRootedPDF: false) == .clearThenFetch)
+        #expect(SidebarFolderDetail.plan(currentDetailId: "b", folderId: "b", inHand: false, isPageOfRootedPDF: false) == .keep)
     }
 }
