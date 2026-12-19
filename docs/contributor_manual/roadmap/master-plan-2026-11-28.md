@@ -229,17 +229,29 @@ refused slot configuration or loop tick over 60 seconds reverts it.
 | 7 | The Python suites on GitHub, sharded | about 16,800 cases in about 40 parallel Linux jobs, under 10 minutes; `macos_only` and `requires_apple_intelligence` cases stay on the Macs | in flight (manager's agent) |
 | 8 | A second train on GitHub's runners | `[train].hosted_track` report, then on, with a lean Python-only report path and the candidate pushed only after a clean gitleaks scan | next (manager's agent) |
 | 9 | Flaky cases quarantined, never skipped | `[train].reds_list`, with `reds_never` for contract, security and migration cases | next |
-| 10 | Overlapping (speculative) trains | `[train].overlap = 2` once 4 of an area's last 5 trains are green | after 9 |
+| 10 | Overlapping (speculative) trains, stacked three deep (owner 2026-12-19; 0.3, row 1; it was `[train].overlap = 2`) | `[train].overlap` once 4 of an area's last 5 trains are green | after 9 |
 | 11 | Whole tests back in the checks | once checks run on GitHub, `whole_tests` and `security_perf` move back to the step, so a train rarely goes red and carries 5 to 10 steps | after 7 |
 | 12 | Fast Swift tests | FicheroCore (`code-organization.md`, #7513): code moved into the package is tested hostless with `swift test` in seconds, on the Macs and on GitHub's macOS runners (Xcode 27.2 is on the `xcode-27` image) | lane resumed |
 | 13 | More hosted capacity | a larger GitHub plan (more concurrent jobs, more macOS runners) only when the free plan's concurrency is the measured limit | later |
 
 The measure is landings per hour and the share of green trains, reported to the owner as the plan's velocity.
 
+**Measured 2026-12-19 (9.3).** 30 landings a day on average; 21 in 6 hours on the night of 2026-12-19; the target is
+3.6 an hour, 86 a day. The median train took 8 minutes, and 45 to 95 per cent of trains were green on the days since
+2026-12-14. "About 1 in 2 trains red" and the 55-minute train above are the morning of 2026-12-18 and no longer
+describe it. The table's last column is the state on 2026-12-18: 9 of the 13 items had not landed when the review
+counted on 2026-12-19, and rows 4, 5 and 7 may have landed since (not checked by this step).
+
+**Releases (owner 2026-12-19; 0.3, row 8).** A release is made on the iMac with `release-all.sh`, on the owner's go.
+Where this section and 2.1 describe a release through Xcode Cloud or TestFlight without it, that ruling holds.
+
 ### 1.0 The milestones in order (2026-12-01)
 
 Historical: the order is `specs/build-order.md`'s, which names each milestone's specs on its line. This section is the
-five milestones as they stood on 2026-12-01, kept for what each one waits on.
+five milestones as they stood on 2026-12-01, kept for what each one waits on. Its counts are of 2026-12-01; the
+remaining lines of each milestone as counted on 2026-12-19 are 9.3's table. Where it calls
+`kg-entities-and-statements` planned: the spec exists (`kg/kg-entities-and-statements.md`), and the milestone is
+not on GitHub.
 
 A milestone is finished when every line of its specs is `[OK]` with a test, each spec is APPROVED, and its GitHub
 milestone is closed; only then does the next one get lanes. Counts are of `[OK]` and of `[GAP]`, `[PARTIAL]` or
@@ -1020,6 +1032,11 @@ The order is `specs/build-order.md`'s; this section is the reasons. The two numb
 2026-12-01 and 2026-11-28, and the table of phases and lanes at the end is of 2026-11-28: `specs/roadmap.yaml` holds
 each phase's lanes and milestones now.
 
+**Superseded since (2026-12-19).** Where this section puts the knowledge graph or the Research window last, or calls
+them paused: the knowledge graph has been worked from Alpha since 2026-12-15 (#7819), in two lanes of its own, and
+since 2026-12-19 the source model and statements each have a long-context Opus lane (0.3, row 7). Builder speed
+comes before every milestone (1.0a). "Alpha 1 (20 December)" below is a date Alpha 1 no longer has.
+
 **Since 2026-12-01: the five milestones of section 1.0**, each finished before the next gets lanes, with one exception
 (owner ruling 2026-12-08): the runner (2) is worked beside the source model (1) and the rest of tier 1 from that day. Alpha 1
 (20 December) is Find Regions, Find Lines and Read on 200 pages, which is the runner's and Activity's work; waiting for
@@ -1080,7 +1097,13 @@ six slots rotates through the paused areas, section 8):
 
 ## 8. What to pause now, and the lane count
 
-**Lane count: 6 writing lanes, plus at most 1 spec lane.** Reasons: the bottleneck is checks, trains and review
+**Lane count since 2026-12-19: 6 writing lanes, 2 knowledge lanes (owner 2026-12-15: one on Fichero Server, one on
+the app) and 2 long-context Opus lanes (0.3, row 7: the source model, and statements), each Opus step reviewed by
+Codex; plus at most 1 spec lane.** All of them land through one pool of trains, so more lanes change the order of
+the work and who waits, not the total (9.3). Where the pause table below says the knowledge graph is not in 1.0 and
+is paused, the rulings of 2026-12-15 and 2026-12-19 hold. The rest of this section is of 2026-11-28.
+
+**Lane count (2026-11-28): 6 writing lanes, plus at most 1 spec lane.** Reasons: the bottleneck is checks, trains and review
 rounds on 4 check machines, not workers (the owner's own finding of 2026-11-22: about 10 landings in 11 hours with 14
 workers; and the 2026-11-25 note of the Pro at load 200). Landings per day did not rise with lanes: 22 a day on
 average over 14 days, with between 6 and 26 lanes landing on a day; 15 a day over the last four, with 7 to 13. Six lanes on one phase share
@@ -1683,6 +1706,7 @@ are written to the recommendations.
 
 ## 14. The next 48 hours
 
+Stale: these are the 48 hours after 2026-11-28. What is next now is 1.0a's track, then `specs/build-order.md`.
 The next steps from 2026-12-01 are at the end of section 1.0. Kept as written on 2026-11-28. Item 8's read-only first pass was dropped by question 15's answer, and item 7 is the
 step that made the 2026-11-29 update.
 
@@ -1779,6 +1803,13 @@ boxes for handwriting come from the reader's cuts (3.7); for print, the newer Ap
 "Write the missing specs" is one spec-lane step per phase, never a lane of its own: Phase 1, rows 4 and the Apple
 word-container question (into `spec-seg-metadata`); Phase 2, rows 5 to 8; Phase 3, the line-finder measure; Phase 4,
 rows 11, 13, 14; Phase 5, row 3; after 1.0, rows 1, 2, 9, 10 and the vector-store question.
+
+**Missing from the map (2026-12-19).** Section 16 and `roadmap.yaml`'s `targets:` did not name the umbrella spec's
+parts 2, 3 and 4 (`kg/entities-things-and-places-2-views-and-automatic.md`,
+`-3-places-evidence-linked-data-rights.md`, `-4-build-order.md`, the last being its build order); `targets:` names
+them now. No language, date or translation spec exists as a file (`source/languages-scripts-signs.md` is the
+nearest). Those specs, and the knowledge-graph scope of 0.3, row 6, are the step `kg-review-land`'s to consolidate;
+this plan does not repeat that work and will name the consolidated spec when it lands.
 
 ---
 
