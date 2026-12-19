@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import check_tool, ci, journal, queue, queue_after, train, train_areas
+from fichero_builder import area_trains, check_tool, ci, journal, queue, queue_after, train, train_areas
 from test_queue_verb import Fake
 
 
@@ -33,8 +33,9 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
     monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
+    monkeypatch.setattr(area_trains, "RESTARTED", {})
     monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
-    for name, empty in (("RESTARTED", {}), ("TRAIN_AREAS", {}), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
+    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
@@ -2323,6 +2324,5 @@ def test_a_landing_in_the_docs_area_leaves_the_other_area_train_running(world):
 def test_areas_at_once_is_a_live_key_off_by_default_and_idle_without_by_area():
     assert train.load({"train": {"by_area": True, "areas_at_once": True}}).areas_at_once
     assert not train.load({}).areas_at_once
-    from fichero_builder import train_areas
-    assert train_areas.busy(train.Cfg(areas_at_once=True), {"t"}, {"t": "app"}) == frozenset()
-    assert train_areas.busy(train.Cfg(areas_at_once=True, by_area=True), {"t"}, {"t": "app"}) == {"app"}
+    assert area_trains.busy(train.Cfg(areas_at_once=True), {"t"}, {"t": "app"}) == frozenset()
+    assert area_trains.busy(train.Cfg(areas_at_once=True, by_area=True), {"t"}, {"t": "app"}) == {"app"}
