@@ -3,6 +3,9 @@
 #if os(macOS)
 enum ActionVerbRows3 {
     static let rows: [String: String] = [
+        "pattern create": "pattern.create",
+        "pattern update": "pattern.update",
+        "project add layer": "project.add_layer",
         "project allow cloud": "project.allow_cloud",
         "project save setup": "project.save_setup",
         "project start": "project.start",
@@ -149,10 +152,7 @@ enum ActionVerbRows3 {
         "segment reparent": "segment.reparent",
         "segment restore version": "segment.restore_version",
         "segment restore versions": "segment.restore_versions",
-        "segment simplify": "segment.simplify",
-        "segment split": "segment.split",
-        "segment translate": "segment.translate",
-        "segment uncarry": "segment.uncarry"
+        "segment simplify": "segment.simplify"
     ]
 }
 #endif

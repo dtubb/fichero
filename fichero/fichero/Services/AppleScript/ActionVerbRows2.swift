@@ -139,7 +139,10 @@ enum ActionVerbRows2 {
         "migration run": "migration.run",
         "milestone create": "milestone.create",
         "model download": "model.download",
+        "models load model": "models.load_model",
+        "models set model run settings": "models.set_model_run_settings",
         "models set run settings": "models.set_run_settings",
+        "models unload model": "models.unload_model",
         "note create": "note.create",
         "note delete": "note.delete",
         "note restore": "note.restore",
@@ -149,10 +152,7 @@ enum ActionVerbRows2 {
         "page unmark checked": "page.unmark_checked",
         "pass choose working": "pass.choose_working",
         "pass clear working": "pass.clear_working",
-        "pattern add claim": "pattern.add_claim",
-        "pattern create": "pattern.create",
-        "pattern update": "pattern.update",
-        "project add layer": "project.add_layer"
+        "pattern add claim": "pattern.add_claim"
     ]
 }
 #endif
