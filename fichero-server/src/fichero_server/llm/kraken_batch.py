@@ -11,6 +11,7 @@ adapter that implements it is measured separately on a Mac with Kraken installed
 * A batch goes regions -> lines -> read, each stage over the whole batch in one call; the pages' post-processing then goes
   to a pool of `cores - 1` threads while the model starts on the next batch.
 """
+
 from __future__ import annotations
 
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -65,7 +66,11 @@ def _machine_free_bytes() -> int | None:
     from fichero_server.llm import kraken_runtime
 
     available = kraken_runtime._available_memory_bytes()
-    return None if available is None else max(0, available - kraken_runtime.kraken_need_bytes())
+    return (
+        None
+        if available is None
+        else max(0, available - kraken_runtime.kraken_need_bytes())
+    )
 
 
 def _machine_pressure() -> bool:
@@ -77,9 +82,14 @@ def _machine_pressure() -> bool:
 class PageBatcher:
     """One run's batcher. Readings of the machine are injectable; the defaults read this machine."""
 
-    def __init__(self, load_model: Callable[[], KrakenModel], *, cores: int | None = None,
-                 free_bytes: Callable[[], int | None] = _machine_free_bytes,
-                 under_pressure: Callable[[], bool] = _machine_pressure) -> None:
+    def __init__(
+        self,
+        load_model: Callable[[], KrakenModel],
+        *,
+        cores: int | None = None,
+        free_bytes: Callable[[], int | None] = _machine_free_bytes,
+        under_pressure: Callable[[], bool] = _machine_pressure,
+    ) -> None:
         self._load_model = load_model
         self.cores = cores if cores is not None else _machine_cores()
         self._free_bytes = free_bytes
@@ -97,13 +107,18 @@ class PageBatcher:
             return []
         model = self._load_model()  # once for the run
         pending: list[Future[_T]] = []
-        with ThreadPoolExecutor(max_workers=self.pool_size, thread_name_prefix="kraken-post") as pool:
+        with ThreadPoolExecutor(
+            max_workers=self.pool_size, thread_name_prefix="kraken-post"
+        ) as pool:
             start = 0
             while start < len(pages):
-                batch = list(pages[start:start + self.next_batch_size()])
+                batch = list(pages[start : start + self.next_batch_size()])
                 start += len(batch)
                 regions = model.find_regions(batch)
                 lines = model.find_lines(batch, regions)
                 read = model.read_lines(batch, lines)
-                pending += [pool.submit(post, page, answer) for page, answer in zip(batch, read, strict=True)]
+                pending += [
+                    pool.submit(post, page, answer)
+                    for page, answer in zip(batch, read, strict=True)
+                ]
             return [future.result() for future in pending]

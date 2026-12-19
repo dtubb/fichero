@@ -1,5 +1,6 @@
 """Kraken's batcher with a FAKE model (#7335): one load per run, batches of 6 to 8 pages through regions, lines and read,
 post-processing in a pool of cores minus one, and Activity's words. The real Kraken's speed is measured on a Mac with Kraken."""
+
 from __future__ import annotations
 
 import threading
@@ -7,7 +8,12 @@ import threading
 import pytest
 
 from fichero_server.llm import kraken_batch
-from fichero_server.llm.kraken_batch import PAGE_BYTES, PageBatcher, batch_size, pages_at_a_time_words
+from fichero_server.llm.kraken_batch import (
+    PAGE_BYTES,
+    PageBatcher,
+    batch_size,
+    pages_at_a_time_words,
+)
 
 ROOMY = 64 * PAGE_BYTES
 
@@ -31,7 +37,9 @@ class FakeKraken:
         return [f"R:{p}" for p in pages]
 
     def find_lines(self, pages, regions):
-        assert list(regions) == [f"R:{p}" for p in pages]  # the regions of THIS batch flow in
+        assert list(regions) == [
+            f"R:{p}" for p in pages
+        ]  # the regions of THIS batch flow in
         self.calls.append(("lines", len(pages)))
         return [f"L:{p}" for p in pages]
 
@@ -47,7 +55,9 @@ def _reset():
 
 
 def _batcher(cores=8, free=ROOMY, pressure=lambda: False):
-    return PageBatcher(FakeKraken.load, cores=cores, free_bytes=lambda: free, under_pressure=pressure)
+    return PageBatcher(
+        FakeKraken.load, cores=cores, free_bytes=lambda: free, under_pressure=pressure
+    )
 
 
 def test_one_model_load_for_a_whole_run_and_pages_come_back_in_order():
@@ -61,10 +71,16 @@ def test_batches_are_six_to_eight_pages_through_the_three_stages():
     pages = [f"p{i}" for i in range(30)]
     _batcher(cores=8).run(pages, lambda page, text: text)
     calls = FakeKraken.last.calls
-    assert [stage for stage, _ in calls] == ["regions", "lines", "read"] * 4  # 8 + 8 + 8 + 6
+    assert [stage for stage, _ in calls] == [
+        "regions",
+        "lines",
+        "read",
+    ] * 4  # 8 + 8 + 8 + 6
     sizes = [n for stage, n in calls if stage == "regions"]
     assert sizes == [8, 8, 8, 6] and all(6 <= n <= 8 for n in sizes)
-    assert [n for stage, n in calls if stage != "regions"] == [n for n in sizes for _ in range(2)]
+    assert [n for stage, n in calls if stage != "regions"] == [
+        n for n in sizes for _ in range(2)
+    ]
 
 
 @pytest.mark.parametrize("cores, size", [(2, 6), (6, 6), (7, 7), (10, 8)])
@@ -85,7 +101,9 @@ def test_a_run_that_meets_pressure_shrinks_its_next_batches():
         asked.append(1)
         return len(asked) > 1
 
-    _batcher(pressure=pressure).run([f"p{i}" for i in range(20)], lambda page, text: page)
+    _batcher(pressure=pressure).run(
+        [f"p{i}" for i in range(20)], lambda page, text: page
+    )
     sizes = [n for stage, n in FakeKraken.last.calls if stage == "regions"]
     assert sizes == [8, 4, 4, 4] and sum(sizes) == 20
 
@@ -93,7 +111,9 @@ def test_a_run_that_meets_pressure_shrinks_its_next_batches():
 def test_post_processing_runs_in_a_pool_of_cores_minus_one_not_serially():
     batcher = _batcher(cores=4)
     assert batcher.pool_size == 3
-    meet = threading.Barrier(3, timeout=10)  # passes only when 3 pages are in post-processing at once
+    meet = threading.Barrier(
+        3, timeout=10
+    )  # passes only when 3 pages are in post-processing at once
     threads = set()
 
     def post(page, text):
