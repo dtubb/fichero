@@ -255,7 +255,7 @@ Language and script
 - `source.lang.library-languages` — **[GAP]** (#8125, #7162; engine) a library holds an ordered list of language
   tags in its settings record; adding one that the registry lacks declares it; Set Up, the Inspector and a translate
   step read the list, and no step carries a language of its own that the list does not hold. *Test (to write):*
-  `fichero-server/tests/unit/models/test_library_languages.py`, aLibraryHoldsOrderedLanguageTags and
+  `test_library_languages.py` (in the server's models unit tests), aLibraryHoldsOrderedLanguageTags and
   anUnregisteredLanguageIsDeclaredOnce; and the absence test above is replaced by it.
 - `source.lang.unknown-is-not-unexamined` — **[OK]** (→ #4938) "unknown" and "not yet looked at" are
   different. **This is a rule about CONTROL FLOW and not only about storage**, which is the thing
