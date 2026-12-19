@@ -44,7 +44,12 @@ struct DocumentOverlay: Equatable {
 
     /// Whether a box's RECTANGLE is drawn. "Show Bounding Box" off hides every segment rectangle, plain boxes
     /// included (a box with shapes keeps its polygon or baseline; only the rectangle beside it goes).
-    func drawsRectangle(of box: Box) -> Bool { !box.shapes.isEmpty || showsBoundingBoxes }
+    func drawsRectangle(of box: Box) -> Bool {
+        Self.drawsRectangle(hasShapes: !box.shapes.isEmpty, showsBoundingBoxes: showsBoundingBoxes)
+    }
+
+    /// The one rule, for the image's overlay and the PDF page's annotations alike.
+    static func drawsRectangle(hasShapes: Bool, showsBoundingBoxes: Bool) -> Bool { hasShapes || showsBoundingBoxes }
 
     /// The box BESIDE a shape: drawn only with Show Bounding Box on.
     var drawsRectangleBesideShapes: Bool { showsBoundingBoxes }

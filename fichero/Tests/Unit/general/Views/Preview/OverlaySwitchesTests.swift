@@ -21,6 +21,22 @@ struct OverlaySwitchesTests {
         #expect(!overlay.drawsRectangleBesideShapes)
     }
 
+    @Test("source.display.bounding-box-switch-works-on-a-pdf-page: off, a PDF page draws no plain box; a shaped one keeps its shape")
+    func boundingBoxSwitchOnAPDFPage() {
+        var plainBox = OCRGeometryBox(
+            text: "word", bbox: [0.1, 0.1, 0.2, 0.1], level: "word", confidence: nil, pageIndex: 0,
+            charStart: nil, charEnd: nil, provider: nil, source: nil
+        )
+        var shapedBox = plainBox
+        shapedBox.shapes = [.polygon([[0.5, 0.5], [0.7, 0.5], [0.6, 0.6]])]
+        plainBox.text = "plain"
+        let drawn = { (switchOn: Bool) in
+            [plainBox, shapedBox].filter { PDFPageView.Coordinator.draws($0, showsBoundingBoxes: switchOn) }.map(\.text)
+        }
+        #expect(drawn(true) == ["plain", "word"])
+        #expect(drawn(false) == ["word"], "only the shape is left, as on an image")
+    }
+
     @Test("source.editor.switches-hide-their-own-layer: a stored old Show Bounding Box off does not blank plain boxes")
     func oldStoredOffIsNotRead() {
         // The new switch is pane-only: a pane with no entry takes its default, never the shared old value.
