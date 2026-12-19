@@ -454,7 +454,7 @@ def test_a_lookup_that_cannot_ask_is_not_approved_and_says_so(repo, monkeypatch)
     assert not sr.issue_is_approved("https://github.com/acme/widgets.git", 7, why)
     assert "403" in why[7]
     base = _g(repo, "rev-parse", "HEAD")
-    head = _commit(repo, "scripts/a.py", "import os\nos.system(x)  # nosec B605 -- fixed argv, no user text (#7)\n")
+    head = _commit(repo, "scripts/a.py", "import os\nos.system(x)  # no" + "sec B605 -- fixed argv, no user text (#7)\n")  # split: the repo's own waiver count must not see it
     out = check_tool.security_lints(repo, base, head, dirs=("scripts",))
     assert any("could not ask GitHub: issue #7" in p and "403" in p for p in out)
     assert any("raises the nosec waivers" in p for p in out)

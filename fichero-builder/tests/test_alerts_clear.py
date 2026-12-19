@@ -101,7 +101,9 @@ def test_a_dead_waiters_lock_row_is_not_shown_as_a_wait(state):
 def test_a_rung_alert_has_an_id_says_itself_once_and_dismisses(state):
     """#6589: the perf and security rungs journalled id-less alerts; 69 sat on the console and no answer could reach them."""
     from fichero_builder import check_tool
-    journal.append("alert", rung="perf", detail="an old id-less row")  # pre-#6589 shape: never open, never answerable
+    journal.path().parent.mkdir(parents=True, exist_ok=True)
+    with journal.path().open("a") as f:  # pre-#6589 shape, written raw: journal.append refuses an id-less alert now
+        f.write('{"event": "alert", "rung": "perf", "detail": "an old id-less row"}\n')
     check_tool._rung_alert("perf", "perf (report-only) would be red: REFUSED: no pinned version")
     check_tool._rung_alert("perf", "perf (report-only) would be red: REFUSED: no pinned version")
     open_ = console.status(journal.read(), [])["open_alerts"]
