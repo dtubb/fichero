@@ -23,6 +23,7 @@ from fichero_server.models.research import (
     ResearchTask,
     StepStatus,
     STEP_TOOL_RANK,
+    SearchLogEntry,
     LeadOutcome,
     StepTool,
     TaskStatus,
@@ -749,6 +750,17 @@ def _refuse_pass_before_its_dependency(db: Database, step: ResearchStep) -> None
             )
 
 
+def _refuse_search_pass_without_row(db: Database, step: ResearchStep) -> None:
+    """A search pass (the first rank) is done only when it has written a search-log row."""
+    if STEP_TOOL_RANK[step.tool.value] != 0:
+        return
+    if not db.query(SearchLogEntry, step_id=step.id):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Search pass {step.label!r} has no search-log row; log the search before marking it done",
+        )
+
+
 def update_step_impl(
     db: Database, step_id: str, request: StepUpdateRequest
 ) -> ResearchStep:
@@ -762,6 +774,7 @@ def update_step_impl(
     if request.status is not None:
         if request.status == StepStatus.completed:
             _refuse_pass_before_its_dependency(db, step)
+            _refuse_search_pass_without_row(db, step)
         step.status = request.status
         if request.status == StepStatus.completed:
             step.completed_at = utc_now()

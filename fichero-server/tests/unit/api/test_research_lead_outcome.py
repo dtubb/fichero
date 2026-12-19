@@ -10,13 +10,17 @@ def _lead(client, **extra):
     plan = client.post("/api/research/plans", json={"project_id": project["id"], "name": "Phase"}).json()
     resp = client.post("/api/research/tasks", json={"plan_id": plan["id"], "name": "Find the deed", **extra})
     assert resp.status_code == 200, resp.text
-    return resp.json()
+    return {**resp.json(), "project_id": project["id"]}
 
 
 def _pass(client, lead, tool, order):
     resp = client.post("/api/research/steps", json={"task_id": lead["id"], "tool": tool, "label": tool, "order_index": order})
     assert resp.status_code == 200, resp.text
-    return resp.json()
+    step = resp.json()
+    if tool in ("web_search", "browser_navigate", "document_fetch", "local_search"):
+        row = {"project_id": lead["project_id"], "task_id": lead["id"], "step_id": step["id"], "catalogue": "c", "terms": "t"}
+        assert client.post("/api/research/search-log", json=row).status_code == 200
+    return step
 
 
 def _done(client, step):

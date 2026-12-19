@@ -16371,6 +16371,18 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("list-search-log")
+    def research_list_search_log_get(
+        ctx: typer.Context,
+        project_id: str = typer.Argument(..., help='Project Id'),
+    ) -> None:
+        """List Search Log (GET /api/research/projects/{project_id}/search-log)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/research/projects/{project_id}/search-log"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("list-search-sources")
     def research_list_search_sources_get(
         ctx: typer.Context,
@@ -16401,17 +16413,77 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("create-search-log-entry")
+    def research_create_search_log_entry_post(
+        ctx: typer.Context,
+        catalogue: str = typer.Option(..., '--catalogue', help='Catalogue.'),
+        created_by: Optional[str] = typer.Option(None, '--created-by', help='Created By. Default: "human".'),
+        hits: Optional[int] = typer.Option(None, '--hits', help='Hits. Default: 0.'),
+        project_id: str = typer.Option(..., '--project-id', help='Project Id.'),
+        searched_at: Optional[str] = typer.Option(None, '--searched-at', help='Searched At.'),
+        source_ids: Optional[list[str]] = typer.Option(None, '--source-ids', help='Source Ids. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        step_id: Optional[str] = typer.Option(None, '--step-id', help='Step Id.'),
+        task_id: Optional[str] = typer.Option(None, '--task-id', help='Task Id.'),
+        terms: str = typer.Option(..., '--terms', help='Terms.'),
+    ) -> None:
+        """Create Search Log Entry (POST /api/research/search-log)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/research/search-log"
+            params = None
+            payload = _build_json_payload({
+                "catalogue": catalogue,
+                "created_by": created_by,
+                "hits": hits,
+                "project_id": project_id,
+                "searched_at": searched_at,
+                "source_ids": source_ids,
+                "step_id": step_id,
+                "task_id": task_id,
+                "terms": terms,
+            }, {
+                "catalogue": {'type': 'string', 'title': 'Catalogue', 'x-cli-required': True},
+                "created_by": {'type': 'string', 'title': 'Created By', 'default': 'human', 'x-cli-required': False},
+                "hits": {'type': 'integer', 'minimum': 0.0, 'title': 'Hits', 'default': 0, 'x-cli-required': False},
+                "project_id": {'type': 'string', 'title': 'Project Id', 'x-cli-required': True},
+                "searched_at": {'type': 'string', 'format': 'date-time', 'nullable': True, 'title': 'Searched At', 'x-cli-required': False},
+                "source_ids": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Source Ids', 'x-cli-required': False},
+                "step_id": {'type': 'string', 'nullable': True, 'title': 'Step Id', 'x-cli-required': False},
+                "task_id": {'type': 'string', 'nullable': True, 'title': 'Task Id', 'x-cli-required': False},
+                "terms": {'type': 'string', 'title': 'Terms', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("delete-search-log-entry")
+    def research_delete_search_log_entry_delete(
+        ctx: typer.Context,
+        entry_id: str = typer.Argument(..., help='Entry Id'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Delete Search Log Entry (DELETE /api/research/search-log/{entry_id})."""
+        if not yes:
+            typer.confirm("Delete research?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/research/search-log/{entry_id}"
+            params = None
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("create-search-source")
     def research_create_search_source_post(
         ctx: typer.Context,
         access_status: Optional[str] = typer.Option(None, '--access-status', help='Access Status. Default: "public".'),
         description: Optional[str] = typer.Option(None, '--description', help='Description. Default: "".'),
+        institution: Optional[str] = typer.Option(None, '--institution', help='Institution. Default: "".'),
         label: str = typer.Option(..., '--label', help='Label.'),
+        lead_id: Optional[str] = typer.Option(None, '--lead-id', help='Lead Id.'),
         metadata: Optional[str] = typer.Option(None, '--metadata', help='Metadata. JSON.'),
         path: Optional[str] = typer.Option(None, '--path', help='Path.'),
         project_id: str = typer.Option(..., '--project-id', help='Project Id.'),
         reliability: Optional[float] = typer.Option(None, '--reliability', help='Reliability. Default: 0.5.'),
+        shelfmark: Optional[str] = typer.Option(None, '--shelfmark', help='Shelfmark.'),
         source_type: str = typer.Option(..., '--source-type', help='SearchSourceType. One of: url, folder, database, api.'),
+        state: Optional[str] = typer.Option(None, '--state', help='SourceState. One of: found, requested, staged, imported.'),
         url: Optional[str] = typer.Option(None, '--url', help='Url.'),
     ) -> None:
         """Create Search Source (POST /api/research/sources)."""
@@ -16421,22 +16493,30 @@ def register_generated_openapi_commands(
             payload = _build_json_payload({
                 "access_status": access_status,
                 "description": description,
+                "institution": institution,
                 "label": label,
+                "lead_id": lead_id,
                 "metadata": metadata,
                 "path": path,
                 "project_id": project_id,
                 "reliability": reliability,
+                "shelfmark": shelfmark,
                 "source_type": source_type,
+                "state": state,
                 "url": url,
             }, {
                 "access_status": {'type': 'string', 'title': 'Access Status', 'default': 'public', 'x-cli-required': False},
                 "description": {'type': 'string', 'title': 'Description', 'default': '', 'x-cli-required': False},
+                "institution": {'type': 'string', 'title': 'Institution', 'default': '', 'x-cli-required': False},
                 "label": {'type': 'string', 'title': 'Label', 'x-cli-required': True},
+                "lead_id": {'type': 'string', 'nullable': True, 'title': 'Lead Id', 'x-cli-required': False},
                 "metadata": {'additionalProperties': True, 'type': 'object', 'title': 'Metadata', 'x-cli-required': False},
                 "path": {'type': 'string', 'nullable': True, 'title': 'Path', 'x-cli-required': False},
                 "project_id": {'type': 'string', 'title': 'Project Id', 'x-cli-required': True},
                 "reliability": {'type': 'number', 'title': 'Reliability', 'default': 0.5, 'x-cli-required': False},
+                "shelfmark": {'type': 'string', 'nullable': True, 'title': 'Shelfmark', 'x-cli-required': False},
                 "source_type": {'type': 'string', 'enum': ['url', 'folder', 'database', 'api'], 'title': 'SearchSourceType', 'x-cli-required': True},
+                "state": {'type': 'string', 'enum': ['found', 'requested', 'staged', 'imported'], 'title': 'SourceState', 'x-cli-required': False},
                 "url": {'type': 'string', 'nullable': True, 'title': 'Url', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
