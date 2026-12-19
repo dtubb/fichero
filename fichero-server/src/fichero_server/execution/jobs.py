@@ -63,6 +63,7 @@ from typing import TYPE_CHECKING, Any, Callable, Iterator, NoReturn
 from fichero_server.core.duckdb_session import alter_table
 from fichero_server.core.background_compute import set_background_qos, set_utility_qos
 from fichero_server.core.timeutil import ensure_utc, utc_now
+from fichero_server.execution.failed_detail import name_the_exceptions
 
 if TYPE_CHECKING:
     from fichero_server.db import Database
@@ -4076,9 +4077,7 @@ def snapshot(db: "Database", *, failed_limit: int = 20, archived: bool = False) 
             # When it failed: its end, for a failed row only; a retry sets it waiting and clears its end.
             "failed_at": finished_at if state == "failed" else None,
             # When any ended job ended: the window's DONE TODAY goes by it (#5960).
-            "finished_at": finished_at
-            if state not in ("waiting", "running", "paused")
-            else None,
+            "finished_at": finished_at if state not in ("waiting", "running", "paused") else None,
         }
         if group is not None:
             reps[group] = row
@@ -4089,19 +4088,7 @@ def snapshot(db: "Database", *, failed_limit: int = 20, archived: bool = False) 
                     f"paused:{kind}" if group[0] == "paused" else f"waiting:{kind}"
                 )  # `queue_of` reads this id
         out.append(row)
-    # A failed row names its exception: the type and text `_with_error_detail` kept, read as two fields, never the whole detail.
-    failed_ids = [r["id"] for r in out if r["failed_at"] is not None]
-    if failed_ids:
-        kept = {
-            jid: json.dumps({"error_type": etype, "error": text})
-            for jid, etype, text in db.execute_fetchall(
-                f"SELECT id, json_extract_string(detail, '$.error_type'), json_extract_string(detail, '$.error') FROM jobs "
-                f"WHERE id IN ({', '.join('?' for _ in failed_ids)})", failed_ids, committed=True)
-            if etype
-        }
-        for r in out:
-            if r["id"] in kept:
-                r["detail"] = kept[r["id"]]
+    name_the_exceptions(db, out)  # a failed row names its exception: type and text as two fields, never the whole detail
     # How many of each row's waiting jobs are for the page in view (`activity.foreground.one-glyph-not-words`, #6442).
     if in_view_sql != "0" and not archived:
         in_view = dict(db.execute_fetchall(

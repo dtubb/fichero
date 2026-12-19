@@ -1433,8 +1433,7 @@ class ModelCandidate(BaseModel):
     size_gb: Optional[float] = Field(default=None, description="its download size; null: not stated (#5594)")
     memory_gb: Optional[float] = Field(default=None, description="the memory it needs; null: not stated")
     size: str = Field(description="its size in words: '1.2 GB', or 'size not stated' (never 0.0 GB, #5594)")
-    cer_published: Optional[float] = Field(default=None, description="a published CER the rules rank on (only "
-                                            "where the record names the project's languages)")
+    cer_published: Optional[float] = Field(default=None, description="a published CER the rules rank on (only where the record names the project's languages)")
     cer_measured_here: Optional[float] = None
     measured: str = Field(description="what is measured on this project, or that it is unmeasured until a "
                           "bake-off measures it")

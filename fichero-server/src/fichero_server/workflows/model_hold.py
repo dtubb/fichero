@@ -42,8 +42,9 @@ def unload(row: dict[str, Any]) -> list[str]:
             runtime._INFERENCE_LOCK.release()
         return [row["name"]]
     if provider == "Embeddings":
-        embeddings = sys.modules.get("fichero_server.db.embeddings")
-        freed = [] if embeddings is None else embeddings.release_model(row["name"], reason="unloaded from the Models window")
+        from fichero_server.db import embedder_hold
+
+        freed = embedder_hold.release_model(row["name"], reason="unloaded from the Models window")
         if not freed:
             raise ModelHoldError(409, f"{row['name']} is embedding now; unload it when that is done.")
         return freed
@@ -65,8 +66,8 @@ def load(row: dict[str, Any]) -> str:
     if row["fits_here"] == "no":
         raise ModelHoldError(409, row["fits_note"] or f"{row['name']} does not fit this Mac's memory.")
     if row["provider"] == "Embeddings":
-        from fichero_server.db import embeddings
+        from fichero_server.db import embedder_hold
 
-        embeddings.load_default_embedder()
+        embedder_hold.load_default_embedder()
         return row["name"]
     raise ModelHoldError(422, f"The engine loads {row['provider']} models when a step uses them; it cannot load {row['name']} ahead.")

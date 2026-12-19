@@ -34,7 +34,9 @@ def test_unloading_one_embedder_leaves_the_other_loaded(client, rows, monkeypatc
     def release_model(name, reason):
         return [name] if held.pop(name, None) is not None else []
 
-    monkeypatch.setitem(sys.modules, "fichero_server.db.embeddings", types.SimpleNamespace(release_model=release_model))
+    from fichero_server.db import embedder_hold
+
+    monkeypatch.setattr(embedder_hold, "release_model", release_model)
     rows += [_row("Embeddings", "a-embed"), _row("Embeddings", "b-embed")]
     done = client.post("/api/activity/models/unload", json={"id": rows[0]["id"]})
     assert done.status_code == 200, done.text
@@ -75,9 +77,9 @@ def test_load_is_refused_when_it_does_not_fit_or_is_not_here(client, rows):
 
 def test_load_brings_the_embedder_in(client, rows, monkeypatch):
     called = []
-    from fichero_server.db import embeddings
+    from fichero_server.db import embedder_hold
 
-    monkeypatch.setattr(embeddings, "load_default_embedder", lambda: called.append(1) or "bge")
+    monkeypatch.setattr(embedder_hold, "load_default_embedder", lambda: called.append(1) or "bge")
     rows.append(_row("Embeddings", "bge", loaded=False))
     done = client.post("/api/activity/models/load", json={"id": rows[0]["id"]})
     assert done.status_code == 200 and done.json()["loaded"] is True and called == [1]

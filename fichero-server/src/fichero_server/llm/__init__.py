@@ -68,6 +68,7 @@ from fichero_server.llm.model_types import (  # noqa: F401 (re-exported)
     is_batch_only_model,
     list_models_for_provider,
 )
+from fichero_server.llm import provider_status, providers as _catalog
 from fichero_server.llm.usage import (  # noqa: F401 (re-exported)
     ModelCallUsage,
     UsageTotals,
@@ -451,7 +452,7 @@ def _record_usage(
     INFO. Centralizes the logging shape so chat / chat_structured /
     apple_chat / apple_structured all emit identically formatted lines
     that downstream consumers can parse uniformly."""
-    from fichero_server.llm import provider_status, spend
+    from fichero_server.llm import spend
 
     provider_status.note_answered(provider)
     if method != "batch":  # a batch's answer was booked by its row, at the batch price (#5940)
@@ -930,8 +931,6 @@ def _raise_provider_quota_error(
     is_quota, status_code, detail = _is_provider_quota_error(exc)
     if not is_quota:
         return
-    from fichero_server.llm import provider_status
-
     provider_status.note_refused(config.provider, status_code, detail)
     _log_provider_quota_hit(config.provider, model=config.model, detail=detail)
     raise ProviderQuotaError(
@@ -4430,15 +4429,10 @@ async def _apple_intelligence_structured(
 
 from fichero_server.llm.provider_status import extract_exc_message as _extract_exc_message  # noqa: E402,F401  (moved: it reads provider refusals)
 from fichero_server.llm.provider_status import extract_exc_status_code as _extract_exc_status_code  # noqa: E402,F401
-from fichero_server.llm.providers import PROVIDERS, ProviderType  # noqa: E402  (the local servers' default addresses live in the catalog)
 
 _OPENAI_COMPATIBLE_BASE_URLS: dict[str, str] = {
-    # Providers that speak OpenAI's chat-completions API but live at a
-    # different base URL. ChatOpenAI handles them via base_url override;
-    # the per-config api_base wins when set, these are the defaults.
-    "ollama": PROVIDERS[ProviderType.ollama].default_api_base or "",
-    "lmstudio": PROVIDERS[ProviderType.lmstudio].default_api_base or "",
-    "omlx": PROVIDERS[ProviderType.omlx].default_api_base or "",
+    # OpenAI-compatible providers at their own base URL (ChatOpenAI's base_url override); the per-config api_base wins.
+    **{p: _catalog.PROVIDERS[_catalog.ProviderType(p)].default_api_base or "" for p in ("ollama", "lmstudio", "omlx")},
     "groq": "https://api.groq.com/openai/v1",
     "together": "https://api.together.xyz/v1",
     "deepseek": "https://api.deepseek.com/v1",
