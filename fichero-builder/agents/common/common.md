@@ -52,8 +52,9 @@ By default the wider runs go to GitHub's runners, not this Mac: commit, then
 - every scripts/check_*.py before DONE: `builder-try --guards $(grep -L -E 'swiftlint|xcode[b]uild|xcrun' scripts/check_*.py | xargs -n1 basename | sed 's/[.]py$//')`
   (the few that need the Mac's Swift tools are left to the ladder);
 - any test run wider than a few files (a whole directory or tier): `builder-try --tests <dir>`;
-- a Swift change: prove it builds with `builder-try --compile`, and its unit tests with `builder-try --swift-tests`
-  (all of FicheroTests) or `builder-try --swift-tests FicheroTests/Suite[/test]`. You never run Xcode's tools yourself.
+- a Swift change: prove it builds with `builder-try --compile`, and its unit tests with
+  `builder-try --swift-tests FicheroTests/Suite[/test]`, naming the suites your change touches (the whole plan, a bare
+  `--swift-tests`, has base reds that are not yours: #8144). You never run Xcode's tools yourself.
 It waits, prints the run's URL and its verdict (a red names the failing guards, tests or compiler errors), and says FELL BACK
 when it ran them here instead: that is fine. A Swift try that cannot start says NOT RUN. A try never lands anything: the
 ladder still runs the real build after you.

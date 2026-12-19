@@ -1605,8 +1605,11 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
 - `local.train.swift-rung-also-on-github` [GAP] (#8091, owner 2026-12-18 "trains on GitHub"; step 1 of 3) — once `swift.yml` on
   integration has 3 or more warm runs that restored its DerivedData cache, each train's Swift rung (build plus swift-tests: medians
   508 s and 737 s on the iMac over 114 trains 12-16..12-18, max 1379 s and 2813 s) is also dispatched to `swift.yml` on GitHub's free
-  `xcode-27` runner at the train's candidate, report-only, beside the iMac's rung, which still decides. One `train-swift-hosted` row
-  per train records both results and wall times and `agree` (true, false, or none when GitHub did not run). A disagreement is an
+  `xcode-27` runner at the train's candidate, report-only, beside the iMac's rung, which still decides. Like with like: the train's
+  swift-tests rung runs only the suites the diff can affect (`check_tool.swift_affected`, or the smoke set; 62 rows since 12-16,
+  median 6 suites, max 87, never the whole plan), so the GitHub run gets the same `-only-testing` selection, never the whole plan
+  (whose base reds, #8144, the iMac and GitHub share). One `train-swift-hosted` row per train records both results, the selection
+  and wall times, and `agree` (true, false, or none when GitHub did not run). A disagreement is an
   alert, as a lying try is (`hosted.swift-try`). It holds the integration push's 1 running + 1 pending macOS job budget, never more.
 - `local.train.second-train-on-github` [GAP] (#8091, owner 2026-12-18; step 2 of 3) — after 10 trains in a row whose
   `train-swift-hosted` row agrees (and no disagreement among the last 10), a second train (`local.train.second-train-on-the-first`)
