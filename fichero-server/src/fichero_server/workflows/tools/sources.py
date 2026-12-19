@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from fichero_server.workflows.types import State, PortDef, DataType
 from fichero_server.workflows.registry import register_tool
-from fichero_server.db import db_manager
+from fichero_server.db import db_manager, document_paths
 from fichero_server.db.embeddings import EmbeddingSpaceMismatchError
 from fichero_server.models import Document, DocType, FileType
 from fichero_server.llm import LLMConfig
@@ -588,7 +588,6 @@ def segment_work_units(db, segment_ids: list[str], library_path: str,
     `input_reading` is the reading each segment's text is taken from (`input_reading.choose_readings`): the current one by
     default. A segment without it is left out, and a run where none has it is refused in words (#7112).
     """
-    from fichero_server.db.document_paths import package_file  # noqa: PLC0415
     from fichero_server.media.region_crops import RegionCropUnavailable  # noqa: PLC0415
     from fichero_server.media.segment_pictures import segment_picture  # noqa: PLC0415
     from fichero_server.workflows.input_reading import CURRENT, choose_or_refuse  # noqa: PLC0415
@@ -616,7 +615,7 @@ def segment_work_units(db, segment_ids: list[str], library_path: str,
         unit["page_content"] = text
         unit[SEGMENT_TARGET_KEY] = {"segment_id": segment.id, "level": segment.kind, "text": text,
                                     **({"input_reading_id": reading.id} if reading is not None and not getattr(reading, "provisional", False) else {})}
-        files.append(str(package_file(library_path, picture.path)))  # the stored path is package-relative (#7093)
+        files.append(str(document_paths.package_file(library_path, picture.path)))  # the stored path is package-relative (#7093)
         documents.append(unit)
     return files, documents
 

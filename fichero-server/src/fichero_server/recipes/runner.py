@@ -1072,8 +1072,7 @@ def _check_failed(step: dict[str, Any], batch: dict[str, Any], state: str, child
     words = f"Fichero hit an error {what} after the step ended, so its pages are not counted as done (the log has the detail)"
     if state == "done" and step["state"] == "done":
         step.update(state="partial", why=words)
-    if state == "done":  # the pages were worked: their output is there, so the steps after still take them (`_held_for_inputs`)
-        step["unchecked_ids"] = sorted({*(step.get("unchecked_ids") or []), *(set(documents) - set(step.get("failed_ids") or []))})
+    step["unchecked_ids"] = sorted({*(step.get("unchecked_ids") or []), *(set(documents) - set(step.get("failed_ids") or []) if state == "done" else ())})  # worked pages stay available to later steps (`_held_for_inputs`)
     step["failed_ids"] = sorted({*(step.get("failed_ids") or []), *documents})
     if state in ("done", "failed"):
         _note_batch(step, batch, "partial" if state == "done" else "failed", child, words)
@@ -1420,8 +1419,7 @@ def _run(db: Any, job_id: str) -> dict[str, Any]:
         if failure.kind_of(exc)[0] == "library-closed":  # its project closed under it: the job's end pauses it in those words (#7088)
             raise
         logger.exception("run %s: stopped on an error", job_id)
-        raise RunEnded("The run stopped on an error in Fichero. What it finished is kept, and Start carries on from there; "
-                           "the log has the detail.") from exc
+        raise RunEnded("The run stopped on an error in Fichero. What it finished is kept, and Start carries on from there.") from exc
     finally:  # stopped, failed, paused or done: a page saved before Search got to it is embedded after all (#6126)
         if not deferred:
             _drop_the_run_cap(db, job_id)
