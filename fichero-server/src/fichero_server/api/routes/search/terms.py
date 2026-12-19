@@ -176,7 +176,7 @@ class FormMethod(BaseModel):
     describes: str
 
 
-class FormRow(BaseModel):
+class TermFormRow(BaseModel):
     form: str
     count: int
     state: str
@@ -196,7 +196,7 @@ class FormsResponse(BaseModel):
     level: str | None = None
     method: FormMethod
     too_unsure_to_count: int
-    forms: list[FormRow]
+    forms: list[TermFormRow]
     proposals: list[FormGroup]
     accepted: list[FormGroup]
 
@@ -228,7 +228,7 @@ def forms(
     proposed = term_forms.proposals(counts, grouped)
     in_proposal = {form for p in proposed for form in p["forms"]}
     rows = [
-        FormRow(form=key, count=count, term=grouped.get(key), lines=TermLines(term=key),
+        TermFormRow(form=key, count=count, term=grouped.get(key), lines=TermLines(term=key),
                 state="accepted" if key in grouped else "proposed" if key in in_proposal else "single")
         for key, count in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
