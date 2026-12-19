@@ -5720,6 +5720,12 @@ def fichero_mcp_servers_create(
     return _rt.call("POST", "/api/mcp-servers", json=_rt.body({"args": args, "available_to_chat": available_to_chat, "command": command, "description": description, "enabled": enabled, "env": env, "headers": headers, "name": name, "tool_name_prefix": tool_name_prefix, "transport": transport, "url": url}))
 
 
+def fichero_mcp_servers_take_migrated_secrets(
+) -> Any:
+    'Take Migrated Mcp Secrets\n\nHand the values moved out of existing rows to the app once, so it can keep them in the Keychain (#8070).\n\nRoute: POST /api/mcp-servers/secrets/take-migrated (toolset `mcp-servers`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/mcp-servers/secrets/take-migrated")
+
+
 def fichero_mcp_servers_get_all_tools(
 ) -> Any:
     'Get All Mcp Tools\n\nGet all tools from all enabled MCP servers.\n\nRoute: GET /api/mcp-servers/tools/all (toolset `mcp-servers`; reads).'
@@ -5780,6 +5786,16 @@ def fichero_mcp_servers_load_tools(
 ) -> Any:
     'Load Server Tools\n\nLoad tools from a specific MCP server.\n\nArgs:\n    server_id: Server ID\n    force_reload: Force reload tools even if cached\n\nRoute: POST /api/mcp-servers/{server_id}/load-tools (toolset `mcp-servers`; changes data, as the agent account when one exists).'
     return _rt.call("POST", f"/api/mcp-servers/{server_id}/load-tools", params={"force_reload": force_reload})
+
+
+def fichero_mcp_servers_supply_secrets(
+    *,
+    server_id: Annotated[str, Field(description='Server Id')],
+    env: Annotated[Optional[dict[str, Any]], Field(description='Env. Default: {}.')] = None,
+    headers: Annotated[Optional[dict[str, Any]], Field(description='Headers. Default: {}.')] = None,
+) -> Any:
+    "Supply Mcp Server Secrets\n\nThe app supplies a server's env and header values at connect (#8070); held in memory, like provider keys.\n\nRoute: PUT /api/mcp-servers/{server_id}/secrets (toolset `mcp-servers`; changes data, as the agent account when one exists)."
+    return _rt.call("PUT", f"/api/mcp-servers/{server_id}/secrets", json=_rt.body({"env": env, "headers": headers}))
 
 
 def fichero_mcp_check_verdict(
@@ -10639,6 +10655,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_machines_forget", "machines", "DELETE", "/api/machines/{machine_id}", fichero_machines_forget),
     GeneratedTool("fichero_mcp_servers_list", "mcp-servers", "GET", "/api/mcp-servers", fichero_mcp_servers_list),
     GeneratedTool("fichero_mcp_servers_create", "mcp-servers", "POST", "/api/mcp-servers", fichero_mcp_servers_create),
+    GeneratedTool("fichero_mcp_servers_take_migrated_secrets", "mcp-servers", "POST", "/api/mcp-servers/secrets/take-migrated", fichero_mcp_servers_take_migrated_secrets),
     GeneratedTool("fichero_mcp_servers_get_all_tools", "mcp-servers", "GET", "/api/mcp-servers/tools/all", fichero_mcp_servers_get_all_tools),
     GeneratedTool("fichero_mcp_servers_load_tools_into_workflow_registry", "mcp-servers", "POST", "/api/mcp-servers/tools/load-into-workflow-registry", fichero_mcp_servers_load_tools_into_workflow_registry),
     GeneratedTool("fichero_mcp_servers_reload_tools_in_workflow_registry", "mcp-servers", "POST", "/api/mcp-servers/tools/reload-workflow-registry", fichero_mcp_servers_reload_tools_in_workflow_registry),
@@ -10646,6 +10663,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_mcp_servers_get", "mcp-servers", "GET", "/api/mcp-servers/{server_id}", fichero_mcp_servers_get),
     GeneratedTool("fichero_mcp_servers_update", "mcp-servers", "PUT", "/api/mcp-servers/{server_id}", fichero_mcp_servers_update),
     GeneratedTool("fichero_mcp_servers_load_tools", "mcp-servers", "POST", "/api/mcp-servers/{server_id}/load-tools", fichero_mcp_servers_load_tools),
+    GeneratedTool("fichero_mcp_servers_supply_secrets", "mcp-servers", "PUT", "/api/mcp-servers/{server_id}/secrets", fichero_mcp_servers_supply_secrets),
     GeneratedTool("fichero_mcp_check_verdict", "mcp", "POST", "/api/mcp/tools/check/verdicts", fichero_mcp_check_verdict),
     GeneratedTool("fichero_migrations_list", "migrations", "GET", "/api/migrations", fichero_migrations_list),
     GeneratedTool("fichero_migrations_data_integrity_check", "migrations", "GET", "/api/migrations/integrity-check", fichero_migrations_data_integrity_check),

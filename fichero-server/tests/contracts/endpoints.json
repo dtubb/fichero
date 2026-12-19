@@ -8440,6 +8440,16 @@
         "response_model": "MCPServerResponse"
       },
       {
+        "method": "POST",
+        "path": "/mcp-servers/secrets/take-migrated",
+        "operation_id": "take_migrated_mcp_secrets_api_mcp_servers_secrets_take_migrated_post",
+        "summary": "Take Migrated Mcp Secrets",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "MCPMigratedSecretsResponse"
+      },
+      {
         "method": "GET",
         "path": "/mcp-servers/tools/all",
         "operation_id": "get_all_mcp_tools_api_mcp_servers_tools_all_get",
@@ -8522,6 +8532,18 @@
         ],
         "request_model": null,
         "response_model": "MCPServerToolsResponse"
+      },
+      {
+        "method": "PUT",
+        "path": "/mcp-servers/{server_id}/secrets",
+        "operation_id": "supply_mcp_server_secrets_api_mcp_servers__server_id__secrets_put",
+        "summary": "Supply Mcp Server Secrets",
+        "path_params": [
+          "server_id"
+        ],
+        "query_params": [],
+        "request_model": "MCPSecretsRequest",
+        "response_model": "MCPServerResponse"
       }
     ],
     "migrations": [
