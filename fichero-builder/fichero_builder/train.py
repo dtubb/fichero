@@ -25,7 +25,7 @@ from typing import Callable
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
-        "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "infra_is_not_red", "python_at_once",
+        "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "areas_at_once", "infra_is_not_red", "python_at_once",
         "overlap_min_green", "gather_min", "hosted_track", "hosted_min_steps", "reds_list", "reds_never", "reds_fix_after_min", "reds_max", "reds_expire_h"}
 REUSED_RUNGS = ("guards", "whole-tests", "unit", "security", "perf")  # the rungs with no app build: a green one says the same of the same tree
 TRAIN_GREENS = "train-greens.json"  # {key: {train, rung, ts}}: the green rungs of the last trains, by tree, base, steps and rules
@@ -53,6 +53,7 @@ class Cfg:
     size_floor: int = 0  # local.train.size-follows-the-last-result: a train takes at least this many eligible steps whatever the size memory says; 0 = off
     size_min: int = 1  # local.train.size-has-a-floor (#7762): the size memory never falls under min(size_min, max_steps) after a train's result; 1 = no floor
     by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
+    areas_at_once: bool = False  # local.train.areas-run-at-once: with by_area, one train per area runs at the same time (never two of one area); live, read every tick
     infra_is_not_red: bool = False  # local.train.runner-trouble-is-not-red: a rung that proved nothing makes the train `infra`, never red
     python_at_once: bool = False  # local.train.python-rungs-at-once: each rung with no app build runs on its own runner slot at the same time
     hosted_track: str = "off"  # local.throughput.hosted-train-track: off | report | on: a second train whose rungs run on GitHub's hosted runners
@@ -76,7 +77,7 @@ def load(rules: dict) -> Cfg:
               scans_at_tip=t.get("security_perf") == "tip",
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
               size_floor=int(t.get("size_floor", 0)), size_min=int(t.get("size_min", 1)), swift_probe_min=float(t.get("swift_probe_min", 20)),
-              by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
+              by_area=bool(t.get("by_area", False)), areas_at_once=bool(t.get("areas_at_once", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
               python_at_once=bool(t.get("python_at_once", False)), overlap_min_green=int(t.get("overlap_min_green", 4)),
               gather_min=float(t.get("gather_min", 0)), hosted_track=str(t.get("hosted_track", "off")), hosted_min_steps=int(t.get("hosted_min_steps", 3)), reds_list=bool(t.get("reds_list", False)), reds_never=tuple(t.get("reds_never", ())),
               reds_fix_after_min=float(t.get("reds_fix_after_min", 120)), reds_max=int(t.get("reds_max", 25)), reds_expire_h=float(t.get("reds_expire_h", 72)))
@@ -94,6 +95,8 @@ def load(rules: dict) -> Cfg:
         raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
     if not 0 <= cfg.overlap_min_green <= 5:
         raise ValueError("harness.toml [train]: overlap_min_green is 0 to 5 (of the last 5 trains)")
+    if cfg.areas_at_once and not cfg.by_area:
+        raise ValueError("harness.toml [train]: areas_at_once needs by_area")
     if cfg.size_floor < 0:
         raise ValueError("harness.toml [train]: size_floor is 0 (off) or more")
     if cfg.size_min < 1:

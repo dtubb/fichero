@@ -34,7 +34,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
     monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
     monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
-    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
+    for name, empty in (("RESTARTED", {}), ("TRAIN_AREAS", {}), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
@@ -2014,3 +2014,95 @@ def test_a_known_red_never_excuses_a_test_under_a_touched_directory():
     changed = ["fichero-server/src/fichero_server/db/store.py"]
     assert affected.under_touched_dir("fichero-server/tests/unit/db/test_x.py", changed)
     assert not affected.under_touched_dir("fichero-server/tests/unit/media/test_x.py", changed)
+
+
+# local.train.areas-run-at-once ([train].areas_at_once)
+AT_ONCE = dict(by_area=True, areas_at_once=True, min_steps=1, max_run_min=100000)  # the fake clock jumps ten minutes a tick while a real thread runs
+
+
+def go_threaded(t):
+    """The loop with lanes_n above 1, as it runs live: a train runs on its own thread, so the tick goes on while it runs."""
+    return queue.run(t.fake.procs, workers_n=2, push=True, lanes_n=2, out=lambda s: None)
+
+
+class Overlap:
+    """Wraps a Trained's train run: every train waits (up to `wait` s) until `target` trains have started, and the peak of trains running at once is kept."""
+
+    def __init__(self, t, target, wait=5.0, hold=None):
+        import threading
+        self.t, self.target, self.wait, self.hold = t, target, wait, hold or {}
+        self.lock, self.active, self.peak, self.started = threading.Lock(), 0, 0, []
+        self.seen = threading.Event()
+        self.inner = t.fake.procs.train_run
+        t.fake.procs.train_run = self.run
+
+    def run(self, spec, tid, **kw):
+        with self.lock:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            self.started.append(kw.get("area"))
+            if len(self.started) >= self.target:
+                self.seen.set()
+        try:
+            self.seen.wait(self.wait)
+            if (until := self.hold.get(kw.get("area"))) and not until[1]:  # held once, until the cancel flag of this train is set
+                until[1].append(1)
+                deadline = time.time() + self.wait
+                while not train.CANCEL.get(tid) and time.time() < deadline:
+                    time.sleep(0.01)
+            return self.inner(spec, tid, **kw)
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+def test_two_areas_waiting_start_two_trains_at_once(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "app", "h2": "docs"})
+    o = Overlap(t, 2)
+    go_threaded(t)
+    assert o.peak == 2 and sorted(o.started) == ["app", "docs"], "the docs train did not wait for the app train"
+    assert set(states().values()) == {"landed"}
+
+
+def test_two_app_steps_make_one_train_at_a_time(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "app", "h2": "app"})
+    o = Overlap(t, 2, wait=1.0)
+    go_threaded(t)
+    assert o.peak == 1 and len(t.trains) >= 1 and set(states().values()) == {"landed"}, "never two trains of one area"
+
+
+def test_with_the_key_off_an_app_and_a_docs_step_do_not_run_trains_together(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(by_area=True, min_steps=1, max_run_min=100000))
+    by_area(t, {"h1": "app", "h2": "docs"})
+    o = Overlap(t, 2, wait=1.0)
+    go_threaded(t)
+    assert o.peak == 1 and set(states().values()) == {"landed"}
+
+
+def test_a_landing_in_the_app_area_restarts_the_other_area_train_on_the_new_tip_once(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "app", "h2": "other"})
+    o = Overlap(t, 2, hold={"other": ("cancel", [])})
+    go_threaded(t)
+    rows = [r for r in journal.read() if r["event"] == "train"]
+    assert any(r.get("state") == "train-rebase" and "app area" in r["detail"] for r in rows), "the landing named the train it restarts"
+    assert [r["result"] for r in rows if r.get("result") == "cancelled"] == ["cancelled"], "the other area's train stopped once"
+    assert "tip moved" in [r for r in rows if r.get("result") == "cancelled"][0]["detail"]
+    assert t.trains.count(["l2/2"]) == 2 and set(states().values()) == {"landed"}, "its step boarded again and landed"
+
+
+def test_a_landing_in_the_docs_area_leaves_the_other_area_train_running(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "docs", "h2": "app"})
+    o = Overlap(t, 2)
+    go_threaded(t)
+    assert not [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-rebase"] and t.trains.count(["l2/2"]) == 1
+
+
+def test_areas_at_once_needs_by_area():
+    with pytest.raises(ValueError, match="needs by_area"):
+        train.load({"train": {"areas_at_once": True}})
+    assert train.load({"train": {"by_area": True, "areas_at_once": True}}).areas_at_once
+    assert not train.load({}).areas_at_once
