@@ -2450,7 +2450,7 @@ def fichero_documents_missing_originals(
     *,
     folder_id: Annotated[Optional[str], Field(description="only this folder's pages")] = None,
 ) -> Any:
-    'Missing Originals\n\nLinked pages whose originals are not where the project says, in one place with the folders they were in\n(#5672): what the app shows with a Locate… button, instead of each step failing page by page. Null when none.\n\nRoute: GET /api/documents/missing-originals (toolset `documents`; reads).'
+    'Missing Originals\n\nLinked pages whose originals are not where the project says, in one place with the folders they were in\n(#5672): what the app shows with a Locate… button, instead of each step failing page by page. When none is\nmissing, `pages` is 0 and the sentence says how many were found; null when the project links no original.\n\nRoute: GET /api/documents/missing-originals (toolset `documents`; reads).'
     return _rt.call("GET", "/api/documents/missing-originals", params={"folder_id": folder_id})
 
 
