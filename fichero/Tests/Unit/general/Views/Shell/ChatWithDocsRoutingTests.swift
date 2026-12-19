@@ -53,13 +53,13 @@ final class ChatWithDocsRoutingTests: XCTestCase {
             "the command must be composed into rowContextMenu, not merely defined"
         )
 
-        // The load-bearing half: the action must sit OUTSIDE the
-        // compact-only branch, or Mac has no route to a scoped chat.
-        guard let actionRange = row.range(of: "private var chatWithScopeAction: some View"),
-              let compactRange = row.range(of: "private var compactTouchActions: some View") else {
-            return XCTFail("expected both context-menu action builders")
+        // The load-bearing half: the action must not be gated on the size
+        // class, or Mac has no route to a scoped chat. It is the last member of
+        // the extension; its body runs to the end of the file.
+        guard let actionRange = row.range(of: "private var chatWithScopeAction: some View") else {
+            return XCTFail("expected the chat-with-scope action builder")
         }
-        let actionBody = row[actionRange.upperBound..<compactRange.lowerBound]
+        let actionBody = row[actionRange.upperBound...]
         XCTAssertFalse(
             actionBody.contains("horizontalSizeClass == .compact"),
             "scoped chat must not be size-class gated — Mac needs it too (#4102)"

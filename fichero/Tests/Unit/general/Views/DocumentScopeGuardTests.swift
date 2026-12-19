@@ -62,6 +62,14 @@ final class DocumentScopeGuardTests: XCTestCase {
         // `#Preview` scaffolding, not shipped behaviour.
         "Views/Inspector/Document/DocumentInspector.swift":
             "#Preview bodies only",
+        "Views/Inspector/Knowledge/SuggestedLinksSection.swift":
+            "#Preview bodies only",
+        "Views/Inspector/Knowledge/Entities/StatementReviewQueueSheet.swift":
+            "#Preview bodies only",
+        "Views/Inspector/Knowledge/Entities/SamePersonPairsSheet.swift":
+            "#Preview bodies only",
+        "Views/Inspector/Knowledge/Entities/GraphSearchSheet.swift":
+            "#Preview bodies only",
 
         // Both resolve the window's library FIRST and return global only when
         // nothing is open. That is a last resort, not a reach.
