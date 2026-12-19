@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
+
+import pytest
+from fastapi import HTTPException
+
+from fichero_server.api.routes.claim import revisions as route
 from fichero_server.knowledge import statement_revisions as sr
 
 from ._shape_helpers import claim
 
 
 def _statement_with_versions(db, versions: int):
-    c = claim(text="v0")
-    c = c.model_copy(update={"source_document_id": "doc-1"})
+    c = claim(text="v0").model_copy(update={"source_document_id": "doc-1"})
     db.save(c)
     for n in range(1, versions + 1):
         c = c.model_copy(update={"text": f"v{n}"})
@@ -18,22 +23,40 @@ def _statement_with_versions(db, versions: int):
     return c
 
 
-def test_the_whole_library_caller_reads_the_history_of_a_statement_on_a_page(client, db):
+def _list(db, claim_id, *, limit=100, offset=0):
+    return asyncio.run(route.list_claim_revisions(claim_id, request=None, limit=limit, offset=offset, db=db))
+
+
+def test_the_whole_library_caller_reads_the_history_of_a_statement_on_a_page(db, monkeypatch):
+    """`document_reader` answers None for a caller who may read every page (the Mac app): that is not a refusal."""
+    monkeypatch.setattr(route, "optional_library_path", lambda request: None)
+    monkeypatch.setattr(route, "document_reader", lambda request, path: None)
     c = _statement_with_versions(db, 2)
-    response = client.get(f"/api/claims/{c.id}/revisions")
-    assert response.status_code == 200
-    assert [r["before"]["text"] for r in response.json()["items"]] == ["v0", "v1"]
+    assert [r.before["text"] for r in _list(db, c.id).items] == ["v0", "v1"]
 
 
-def test_the_list_pages_and_count_stays_the_total(client, db):
+def test_a_caller_who_may_not_read_the_page_is_refused(db, monkeypatch):
+    monkeypatch.setattr(route, "optional_library_path", lambda request: None)
+    monkeypatch.setattr(route, "document_reader", lambda request, path: lambda document_id: False)
+    c = _statement_with_versions(db, 1)
+    with pytest.raises(HTTPException) as refused:
+        _list(db, c.id)
+    assert refused.value.status_code == 403
+
+
+def test_the_list_pages_and_count_stays_the_total(db, monkeypatch):
+    monkeypatch.setattr(route, "optional_library_path", lambda request: None)
+    monkeypatch.setattr(route, "document_reader", lambda request, path: None)
     c = _statement_with_versions(db, 5)
-    page = client.get(f"/api/claims/{c.id}/revisions", params={"limit": 2, "offset": 1}).json()
-    assert page["count"] == 5
-    assert [r["before"]["text"] for r in page["items"]] == ["v1", "v2"]
-    tail = client.get(f"/api/claims/{c.id}/revisions", params={"limit": 2, "offset": 4}).json()
-    assert tail["count"] == 5
-    assert [r["before"]["text"] for r in tail["items"]] == ["v4"]
+    page = _list(db, c.id, limit=2, offset=1)
+    assert page.count == 5
+    assert [r.before["text"] for r in page.items] == ["v1", "v2"]
+    tail = _list(db, c.id, limit=2, offset=4)
+    assert tail.count == 5
+    assert [r.before["text"] for r in tail.items] == ["v4"]
 
 
-def test_an_unknown_statement_is_not_found(client):
-    assert client.get("/api/claims/nope/revisions").status_code == 404
+def test_an_unknown_statement_is_not_found(db):
+    with pytest.raises(HTTPException) as missing:
+        _list(db, "nope")
+    assert missing.value.status_code == 404
