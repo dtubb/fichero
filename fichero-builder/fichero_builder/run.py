@@ -174,7 +174,7 @@ def _on_current_base(worktree, head: str, pinned, cfg, names: list[str], changed
     from fichero_builder import affected, check_tool
     merged, tip = check_tool._merged_with_base(worktree, head, pinned)
     text = ""
-    if merged and (red := check_tool._forced_on_base(worktree, head, pinned, cfg, (), changed if cfg.guards_by_diff else None)) is not None:
+    if merged and (red := check_tool._forced_on_base(worktree, head, pinned, cfg, (), changed)) is not None:
         text = red.get("reason", "") + "\n" + "\n".join(f"FAIL: {x['name']}\n{(x.get('stdout_tail') or '').rstrip()}\n{(x.get('stderr_tail') or '').rstrip()}".rstrip()
                                                       for x in red.get("results") or [] if not x.get("ok"))
     is_test = lambda f: any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs)  # noqa: E731

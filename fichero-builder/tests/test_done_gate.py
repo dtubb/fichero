@@ -122,3 +122,15 @@ def test_a_done_is_refused_while_a_touched_directory_test_or_a_guard_is_red_on_t
     monkeypatch.setattr(check_tool, "_forced_on_base", lambda *a: None)
     monkeypatch.setattr(check_tool, "pytest_rung", lambda *a: {"ok": True, "stdout_tail": "1 passed", "stderr_tail": ""})
     assert run.predict_red(pinned, w, head, pinned) == ""
+
+
+def test_the_done_prediction_passes_the_changed_paths_to_the_merged_base_guard_run(monkeypatch):
+    """#8091: `_on_current_base` hands the diff's paths to `_forced_on_base`, so the merged-base run selects guards like the first run."""
+    from fichero_builder import check_tool
+    seen = []
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("m" * 40, "t" * 40))
+    monkeypatch.setattr(check_tool, "_forced_on_base", lambda root, head, pinned, cfg, force, changed=None, **k: seen.append((force, changed)) or None)
+    monkeypatch.setattr(check_tool, "_py_blobs", lambda root: {})
+    cfg = check_tool.Config(guards_by_diff=True)
+    assert run._on_current_base("/wt", "h" * 40, "/pinned", cfg, [], ["docs/a.md"]) == ""
+    assert seen == [((), ["docs/a.md"])]

@@ -1669,7 +1669,7 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
     changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
     by = (changed,) if changed is not None else ()
     r = guards(tree, cfg, *by, **({"force": force} if force else {}))
-    if r["ok"]:  # #8091: every guard also runs on head merged with the current base (what the train lands); `force` = the guards a train sent the step back for
+    if r["ok"]:  # #8091: the guards the diff selects (every guard without guards_by_diff) also run on head merged with the current base (what the train lands); `force` = the guards a train sent the step back for
         if (red := _forced_on_base(root, head, pinned, cfg, force, changed, **scratch)) is not None:
             return red
     reds = [x for x in r.get("results") or [] if not x.get("ok")]
@@ -1713,7 +1713,7 @@ def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, changed:
         return None
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0), changed, force) if force else guards(mtree, cfg, *(() if changed is None else (changed,)))
+        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0), changed, force) if force else guards(mtree, cfg, changed)
     finally:
         drop_tree(root, mtree)
     if r["ok"]:
