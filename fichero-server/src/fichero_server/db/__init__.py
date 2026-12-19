@@ -2530,8 +2530,12 @@ class Database(DatabaseEmbeddingMixin):
         with self.transaction() if is_claim else nullcontext():
             self._ensure_transaction_started()
             with self._transaction_gate, self._lock:
-                exists = self._execute(f"SELECT 1 FROM {sql_table} WHERE id = $id", {"id": data["id"]}, fetch="one")
-                previous = self.get(type(obj), obj.id) if is_claim and exists else None  # kept as a revision (#7972)
+                if is_claim:  # one read gives "exists" and the earlier version, kept as a revision (#7972)
+                    previous = self.get(type(obj), obj.id)
+                    exists = previous is not None
+                else:
+                    previous = None
+                    exists = self._execute(f"SELECT 1 FROM {sql_table} WHERE id = $id", {"id": data["id"]}, fetch="one")
                 sql = (
                     self._upsert_sql(sql_table, cols, placeholders)
                     if exists
