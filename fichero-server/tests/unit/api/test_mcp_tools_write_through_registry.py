@@ -138,6 +138,10 @@ _BASELINE = (
     _REPO / "fichero-server" / "scripts" / "routes_outside_action_layer_baseline.json"
 )
 _ALLOWLIST = _REPO / "scripts" / "routes_action_layer_allowlist.json"
+# A handler classed by design (a setting, a job, ...) is outside the action layer on purpose (#4084).
+_CLASSES = (
+    _REPO / "fichero-server" / "scripts" / "routes_outside_action_layer_classes.json"
+)
 _MUTATING = ("post", "put", "patch", "delete")
 
 
@@ -229,6 +233,9 @@ def _route_inputs() -> tuple[set[str], set[str], set[str]]:
     }
     remainder |= {
         e["function"] for e in json.loads(_ALLOWLIST.read_text(encoding="utf-8"))
+    }
+    remainder |= {
+        e["function"] for e in json.loads(_CLASSES.read_text(encoding="utf-8"))
     }
     return route_names, bare_names, remainder
 
