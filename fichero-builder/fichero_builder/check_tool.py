@@ -3454,7 +3454,6 @@ PERF_LINE = re.compile(r"^PERF-RESULT (\{.*\})\s*$", re.M)
 SECURITY_LINE = re.compile(r"^SECURITY-RESULT (\{.*\})\s*$", re.M)
 # the scanned directories are the project's: `[check.security].dirs` in harness.toml
 WAIVER_RE = r"#[[:space:]]*nosec|nosemgrep"
-APPROVED_LABEL = "security-waiver-approved"
 
 
 def _rung_alert(name: str, detail: str) -> None:
@@ -4664,16 +4663,6 @@ def _added_lines(root, since: str, head: str, dirs: tuple[str, ...]) -> list[tup
     return out
 
 
-def _issue_is_approved(n: int) -> bool:
-    """The issue carries the `security-waiver-approved` label (only the owner or the manager applies it). `gh` unavailable, unauthenticated
-    or any error = not approved: a lookup that cannot answer never approves."""
-    try:
-        r = subprocess.run(["gh", "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name"], capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return r.returncode == 0 and APPROVED_LABEL in r.stdout.split()
-
-
 def _entries(doc) -> int:
     """How many findings a baseline file holds: bandit's {"results": [...]} or gitleaks's bare list."""
     return len(doc.get("results", [])) if isinstance(doc, dict) else len(doc)
@@ -4688,7 +4677,9 @@ def security_lints(root, since: str, head: str, approved=None, dirs: tuple[str, 
     base_c, base_lines = _grep_waivers(root, since, dirs)
     head_c, head_lines = _grep_waivers(root, head, dirs)
     issues = sorted({int(i) for line in head_lines if line not in set(base_lines) for i in re.findall(r"\(#(\d+)\)", line)})
-    out += sr.waiver_ratchet(base_c, head_c, issues, approved or _issue_is_approved)
+    why: dict[int, str] = {}
+    out += sr.waiver_ratchet(base_c, head_c, issues, approved or (lambda i: sr.issue_is_approved("".join(_lines(root, "remote", "get-url", "origin") or []), i, why)))
+    out += [f"could not ask GitHub: issue #{i}: {r}" for i, r in sorted(why.items())]  # apart from "not labelled"
     for f in ("scripts/bandit_baseline.json", "scripts/gitleaks_baseline.json"):
         old, new = _lines(root, "show", f"{since}:{f}"), _lines(root, "show", f"{head}:{f}")
         if old is not None and new is not None:

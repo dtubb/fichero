@@ -251,6 +251,21 @@ def test_starts_that_die_on_the_same_error_class_are_one_alert_naming_it_and_a_r
     assert queue.start_error_class("the session is gone") == "session-gone" and queue.start_error_class("Killed: 9") == "other"
 
 
+def test_an_old_alert_row_without_an_id_does_not_break_the_start_error_block(state):
+    """#8211: the journal holds old alert rows with no id; a start error past RESTARTS still gives one recover row, no KeyError."""
+    journal.path().parent.mkdir(parents=True, exist_ok=True)
+    with journal.path().open("a") as f:
+        f.write('{"event": "alert", "ts": "2026-11-15T00:00:00", "what": "perf (report-only) would be red"}\n')
+    journal.append("alert", id="a-1", lane="x", step="1.1", what="boom (start error class: tmux)")
+    with pytest.raises(ValueError, match="lacks id"):
+        journal.append("alert", lane="x", what="no id")
+    blocked = []
+    block = lambda s, why, evidence="", quiet=False: blocked.append((why, quiet)) or True  # noqa: E731
+    assert queue.start_error_block(block, {"id": "m2"}, {"step": "2.1"}, "died", "no server running on tmux")
+    (row,) = [r for r in journal.read() if r.get("rule") == "start-error-one-alert"]
+    assert row["alert"] == "a-1" and blocked[0][1] is True
+
+
 def test_an_owner_restart_stops_the_old_session_before_starting_a_new_one(state, monkeypatch):
     """No handle for a sent step: the old session may still be up, and two workers must never share a worktree. Past the start-up
     grace (queue.START_GRACE_S): a session sent moments ago may still be starting."""
