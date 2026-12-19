@@ -266,7 +266,8 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   with a not-run check is not done. *Test (to write):* test_research_check_not_run.py.
 - `research.ops.critic.a-different-larger-model` — **[GAP]** (#2069 → #6991) what passes the scripts is read by a
   critic on the engine's check runs (`api/routes/check.py`), with a checklist per step kind, on a model that is not
-  the one that did the step and is of a larger tier. Its verdict and findings are on the step's row beside the
+  the one that did the step and is of a larger tier, and of a different family where the library allows one (where
+  it does not, the row says both were local); the critic is a check run, not a second driver. Its verdict and findings are on the step's row beside the
   scripts' results, labelled as a model's reading. A step whose driver and critic would be the same model refuses to
   be judged, and says so. *Test (to write):* test_research_critic_differs.py.
 - `research.ops.autofix.twice-then-up-then-parked` — **[GAP]** (#2069 → #6990) a red check sends the step back with
@@ -279,7 +280,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
 ### D. Stops, caps, cloud, the journal
 
 - `research.ops.stops.five-are-the-persons` — **[GAP]** (#1848 → #6992) these actions refuse a model's account, in the
-  action layer, for every driver and every role it holds: approving a brief; accepting staged imports; any action
+  action layer, for every driver and every role it holds: approving a brief; accepting staged imports; landing findings; any action
   that stores or uses a catalogue's login; raising or removing a cap; merging two people; and writing or changing a
   note other than the folder's dossier, search log and questions. No setting grants them. Each refusal leaves an
   audit row. *Built:* a write allowlist for the chat (`actions/chat_tools.py` `is_write_allowed`); not built: the
