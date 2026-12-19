@@ -28,6 +28,8 @@ enum ActionVerbRows4 {
         "sync remove duplicates": "sync.remove_duplicates",
         "sync tie": "sync.tie",
         "sync untie": "sync.untie",
+        "terms forms accept": "terms.forms.accept",
+        "terms forms cut": "terms.forms.cut",
         "training cancel": "training.cancel",
         "training cancel reasons": "training.cancel_reasons",
         "training gather reasons": "training.gather_reasons",
