@@ -1,0 +1,518 @@
+# Compute — The model-quality loop: agents propose, the engine runs, the bench decides — Technical Spec (#8125)
+
+> Milestone: model-quality-loop
+> Manual: TBD — part of "Making your own model": how Fichero's defaults for a language and a step were chosen, where
+> the scores on a model's card come from, and what an experiment run may and may not send off the Mac.
+>
+> **Status: DRAFT.** Written 2026-12-19 from the owner's words of that day: "yes, the builder pattern applied to model
+> quality, both locally and remotely. We have HF Jobs. But how to orchestrate?" Every behaviour below is design, tagged
+> **[GAP]** with #8125. The answer to "how to orchestrate" is section 4; it is a proposal until the owner approves it,
+> and the choices that are the owner's are the open questions at the end.
+
+## Intent
+
+The master plan's ruling is that every step that runs a model gets its own specialised small local model, worked
+through systematically (section 0.2; the order is 4.7.1's). Done by hand, that is 21 steps times every language and
+script, each needing someone to think of a model, a prompt or a training run, start it, score it and compare it. This
+spec makes that search a loop that runs without a person in it, the way the builder runs code steps: agents propose
+experiments, an orchestrator runs them where they fit, the bench scores them, and a result is kept only when it is
+measurably better and makes nothing else worse.
+
+This spec builds on the specs below and repeats none of them. Where one of them already says how something is done,
+this spec names it and adds only what an unattended search needs.
+
+| What | Owned by | What this spec does with it |
+|---|---|---|
+| The loop for one step in one project: teach, correct, train, evaluate, run anywhere, publish; the one gate; the evaluation job; the bake-off | `compute/distillation.md` (`distill.*`) | an experiment is one pass through those stages, started by an agent, not a person |
+| The step contract: output unit, ground truth, held-out unit, error measure | `compute/correct-measure-distil.md` | a step with no computed measure cannot have experiments; the lane says which piece it lacks |
+| The scorers and the A/B table | `compute/training-and-evaluation.md` (`training.*`) | the only scorers an experiment is judged by |
+| The training job, the one trainer in three places, where a trained model lives, its card, publishing | `compute/jobs-and-fine-tuning.md` (`compute.tune.*`, `compute.model.*`, `compute.publish.*`) | a Fine-tune or Distil experiment is that job; a kept model's card gains the fields of section 5 |
+| Places: this Mac, Hugging Face Jobs, a cluster | `compute/remote-compute.md`, `compute/targets-and-connection.md`, `compute/hpc-runner-acenet.md` | the places an experiment is routed to |
+| The model and the place as a pair; the one egress gate | `ai/where-models-run.md` (`ai.where.*`) | routing asks the same gate; the loop's rule is stricter (section 3) |
+| Cloud permission and the spending caps | `ai/cloud-permission-and-spend.md` (`ai.cloud.*`) | an experiment's cost is booked the same way and held to those caps as well as its own |
+| The coverage matrix of language × step, the tiers, the language profile, the knowledge bench | `knowledge/kg-all-languages.md` (`kg.lang.*`) | the leaderboard is that matrix with every measured candidate in a cell, not only the best |
+| Finding candidate models online | `source/models-chains-and-projects.md` (the finder, `recipes/discovery.py`) | what the proposing agent searches with |
+| One job model and Activity | `ui/activity-pane.md` | an experiment is a job row like any other |
+| The builder's queue, lanes, caps, model roles and merge train | `harness/dev-workflows.md`, `harness/building-fichero-locally.md` (`local.train.*`), `harness/builder-throughput.md` | the orchestration patterns, and the code named in section 4 |
+| The order of steps | the master plan, section 4.7.1 | the order lanes are opened in |
+
+What this spec owns: the experiment record, the two agent roles, the ratchet, the hidden sets' custody, routing an
+unattended run by size, cost and privacy, the experiment queue with its budgets and alerts, the leaderboard, and the
+findings train that turns kept results into a default.
+
+## 1. The experiment
+
+An **experiment** is one attempt to do one step better for one language and script. It is a record with three parts.
+
+**The cell.** The step (a job id from `recipes/jobs.py`, one of the 21 of the master plan's 4.7.1), the language (the
+tag the language profile uses, with a historical variant as its own language) and the script (ISO 15924). A step that
+does not depend on language (Find Regions, Find Lines) has the script alone.
+
+**The configuration.** One of three kinds:
+
+| Kind | What it holds |
+|---|---|
+| Configuration | the model (its id and the exact revision: a Hub commit, a file hash for a local file), the prompt (its text), the settings (temperature, decoding, batch, any runtime option that changes output), the pre-processing and post-processing, each by the id of an existing engine function and its arguments |
+| Fine-tune | the base model and revision, the trainer, its settings and seed, and the training data: people's corrections, named by set and content hash |
+| Distil | as Fine-tune, plus the teacher (model, revision, prompt, settings) and the teacher's labelled set by content hash |
+
+Fine-tune and Distil are different, as the master plan's 0.2 (direction 2) says: Fine-tune learns from a person's
+edits, Distil from a stronger model's output. The record never blurs them.
+
+**The run.** The place it ran, the engine version, the dataset names and versions it was scored on, the seed, the
+start and end, the cost booked, the scores on the development split, the verdict, and the two agents that proposed
+and reviewed it (model and revision each).
+
+A configuration has a **hash** over its canonical form. Two experiments with one hash on one cell are the same
+experiment: the second is refused before it runs, with the first one's result.
+
+Every run is appended to the experiment log whether it was kept, not kept, failed or stopped at a cap, and a log line
+is never rewritten. The log is what the proposing agent reads so that it does not propose a thing twice, and what a
+person reads to see what was tried.
+
+**Nothing new is run by an experiment.** A Configuration experiment is the evaluation job
+(`fichero-server/src/fichero_server/training/evaluation.py`, `distill.eval.job`) with the scorer of the step. A
+Fine-tune or Distil experiment is the training job (`fichero-server/src/fichero_server/training/job.py`, the one
+trainer of `one_trainer.py`) followed by that evaluation. The experiment job is the row that holds the record and
+starts those; it adds no second way to train or score.
+
+## 2. The ratchet, and the hidden sets
+
+Each cell's data is in three splits, drawn once and never redrawn:
+
+| Split | Who sees it | Used for |
+|---|---|---|
+| Train | the trainers; the agents may see items when the data is public | training and distilling |
+| Development | the agents see the scores and, for public data, the items and the error table | deciding whether an experiment is worth a hidden scoring; what the agents learn from |
+| Hidden | the orchestrator alone | the verdict |
+
+For a public dataset the splits are the dataset's own where it publishes them (its test split is the hidden one);
+otherwise a hash of a salt and the item id, the way `training/held_out.py` draws a project's held-out pages. For a
+library, the hidden split is the held-out share that `compute/correct-measure-distil.md` already defines; this spec
+draws nothing new there.
+
+**The rule.** An experiment's result is **kept** only when both hold:
+
+1. On the hidden split of its own cell it is better than the cell's current best by more than the noise band: the
+   one rule of the gate (`fichero-server/src/fichero_server/training/gate.py`, `distill.gate.one-rule`), which today
+   compares character error rates and is to compare any step's measure. `too close` is not kept. `not measured` is
+   not kept.
+2. No other cell gets worse. Every other cell whose answer would change if this result became the default (every
+   language and script the same model, prompt or setting would serve) is scored on its own hidden split, and a
+   single `worse` there means not kept, with that cell named. A cell whose answer would not change is not run again
+   and is recorded as unchanged.
+
+A cell's best therefore only rises. That is the ratchet: the same idea as the shrink-only baselines of the
+repository's guards, applied to scores.
+
+**Custody of the hidden split.** The agents are given no hidden item, no hidden score and no per-item result. From a
+hidden scoring they learn one word (kept, or not kept) and, when not kept for rule 2, the cell that got worse. The
+hidden split is scored only for an experiment that already beat the cell's best on the development split, and the
+number of hidden scorings a cell has had is counted and shown on the leaderboard: a cell scored many times has a
+hidden set that has leaked a little with each verdict, and the count is how a person sees that
+(`ponytail:` a fresh hidden draw when the count passes a limit is the upgrade; open question 4).
+
+A kept result changes nothing a person uses by itself. It becomes a **finding**, and waits for the findings train
+(section 4).
+
+## 3. Where runs go
+
+The places are the ones the engine already has: this Mac and the person's other Macs (MLX, Kraken, spaCy and YOLO,
+through `training/local.py`, `yolo_local.py`, `spacy_names_local.py` and the MLX runtime), Hugging Face Jobs
+(`training/hf_jobs.py`, target `huggingface-jobs`), and a cluster through remote compute
+(`compute/targets-and-connection.md`). The one trainer returns the same files from each
+(`compute.tune.one-trainer-three-places`), so a result does not depend on where it ran.
+
+A run is routed by three facts of its record, in this order:
+
+1. **Privacy.** Every dataset an experiment reads has a class: `public` (a named public dataset whose licence
+   allows it, as the knowledge bench's datasets are) or `library` (anything that came from a person's library: text,
+   pictures, corrections, check sets, a teacher's labels of them). An experiment that reads any `library` data runs on
+   local places only, and is refused before a byte is sent if it names a remote place. Public data may go remote.
+2. **Size.** The memory the model needs against what the Mac has (the one number per model of
+   `ai/where-models-run.md`, 2.5), and the estimated time against the experiment's time cap. What fits runs locally.
+3. **Cost.** Among the places that remain, the cheapest by estimate; a remote run's estimated cost is checked against
+   the caps of section 4 before it starts.
+
+The record names the place and the reason in words ("Hugging Face Jobs: needs 24 GB, this Mac has 16").
+
+**Stricter than a training started by hand.** A person may send their own training set to a private bucket of their
+own account, through the egress gate, because they chose to and saw what was sent
+(`compute.tune.training-data-goes-only-to-a-private-dataset`). The loop may not: no person looks at each of its
+sends, so for the loop `library` data does not leave the Mac at all. The same holds for the agents: a proposing or
+reviewing model that is not local is given no library text, only scores, counts by kind of error, and
+configurations. Nothing in this section changes the egress gate; the loop asks it and adds a refusal of its own
+before it.
+
+## 4. Orchestration
+
+**The owner's question was how to orchestrate. The proposal: the builder's patterns, run inside the engine's job
+model.** An experiment is an engine job with an Activity row, not a git step: it makes no branch, no worktree and no
+commit, and it is paused, stopped and resumed the way any job is. What is borrowed from the builder is the shape of
+its queue and its rules, and the code that does not depend on git.
+
+| Builder pattern | Where it lives today | In the loop |
+|---|---|---|
+| A queue of lanes, each fed one step at a time, with no manager in the loop | `fichero-builder/fichero_builder/queue.py` | a lane per step (the 21 of 4.7.1, opened in its order); within a lane one experiment at a time per place; lanes side by side as places allow |
+| A step's states (queued, sent, done, checking, landed) | `queue.py` | an experiment's states: proposed, reviewed, queued, running, scored, then kept, not kept, failed or over budget. They are the job row's states and its reason in words, not a second state machine |
+| One model per role, from a rules file; a missing role is a question, never a fallback | `fichero-builder/fichero_builder/models.py`, `harness.toml` `[models]` | two roles, `experiment-proposer` and `experiment-reviewer`; they must name different models |
+| A builder writes, a reviewer reads the whole diff | the builder's ladder | one model proposes an experiment; a second reviews it and approves, refuses with a reason, or proposes an alternative |
+| Checks by code before any model is asked | the guards and the ladder's cheap rungs | the validator: schema, duplicate hash, licence, route, cost estimate |
+| Caps per session and per day, enforced by the watcher; over the cap, lanes park | `harness.toml` `[spend]` | a budget per experiment and per day (below) |
+| Free memory before a job, one heavy job at a time | `fichero-builder/fichero_builder/budget.py`; the engine's local ML lane (`execution/jobs.py`, `execution/models_held.py`) | the engine's lanes hold this; the loop adds nothing |
+| An append-only journal with intent and done around every side effect | `fichero-builder/fichero_builder/journal.py` | the experiment log, written the same way |
+| Alerts a manager reads and answers | the watcher's alerts | Activity rows that need a person (below) |
+| The merge train: the expensive checks once for many steps; a red one is found and sent back, the rest land | `fichero-builder/fichero_builder/train.py` (`local.train.*`) | the findings train (below) |
+| Red on the base, green on the head | the ladder | worse than the best on the development split never reaches the hidden split |
+
+**Shared code, and new code.**
+
+- *Shared as it is:* the engine's job table, lanes, pause and stop (`execution/jobs.py`); the evaluation job and the
+  scorers (`training/evaluation.py`, `knowledge/names_scorer.py`, `knowledge/statements_scorer.py`); the gate
+  (`training/gate.py`); the training job and the one trainer; Hugging Face Jobs (`training/hf_jobs.py`); the finder
+  (`recipes/discovery.py`); the licence list (`OPEN_LICENCES` in `recipes/cards.py`); the egress gate; cost booking
+  (`recipes/booked_cost.py`, `recipes/cloud_cap.py`).
+- *Shared from the builder:* the role table (`models.py`) and the journal (`journal.py`), both of which import nothing
+  from the engine. The proposer and the reviewer are builder sessions started by role, reaching the engine through
+  its MCP server, never through a shell on the library.
+- *Extended:* the gate, from character error rate to any step's measure; the coverage matrix of
+  `knowledge/kg-all-languages.md`, from one score in a cell to every measured candidate; a model's card, with the
+  fields of section 5.
+- *New:* the experiment record and its hash; the validator; the experiment job kind; the ratchet's second rule and
+  the hidden splits' custody; routing by data class; the two budgets; the findings train.
+
+The queue is the one thing not shared outright: `queue.py` moves git heads through a ladder, and an experiment has
+no head. The loop's queue is the engine's job queue (`register_queue` in `execution/jobs.py`) with a lane per step;
+it follows `queue.py`'s rules and reuses none of its git code (open question 1 asks whether the orchestrator's
+outer loop should be a `builder` command or an engine job of its own).
+
+**Budgets.** Two, both set by a person and both in dollars and in hours:
+
+- *Per experiment:* a cap on its wall time and on its cost, fixed in the record before it starts. At the cap it is
+  stopped, its state is `over budget`, and what it spent is logged. An experiment whose estimate is over the cap is
+  refused by the validator and never starts.
+- *Per day:* a cap on what the loop spends remotely and on the hours it holds a local place. At the cap nothing new
+  is proposed or started, running experiments finish under their own caps, and the lanes say "today's budget is
+  used; resumes tomorrow". The loop's spending also counts against the person's own caps
+  (`ai.cloud.daily-cap`, `ai.cloud.monthly-cap-in-settings`); the lower cap wins.
+
+**Alerts.** Each is one Activity row that needs a person, raised once and not repeated while it is open: a daily cap
+reached; three experiments in a row failed in one lane; a place that cannot be reached; a refusal by a guardrail
+(a route that would send library data out, a hidden item asked for); a findings train waiting to land.
+
+**The findings train.** Kept results are checked one at a time, each against the best of its day. Two findings for
+one step can each be better and be worse together (two languages' specialists behind one router; a prompt and a
+post-processing change). So findings wait, as the builder's green steps wait for the merge train, and the train:
+
+1. takes the findings waiting for one step;
+2. builds the candidate default table for that step with all of them applied (the table of language × step → model
+   and configuration of `knowledge/kg-all-languages.md`, section 5);
+3. scores that candidate once on the hidden split of every cell it changes, and once on each cell rule 2 names;
+4. if no cell is worse, lands the whole table as one change; if one is, finds the finding that causes it (the
+   builder's bisect, `local.train.bisect-with-budget`), sends that one back as not kept with the reason, and lands
+   the rest.
+
+**What "lands" means** depends on whose default it is:
+
+- *In a library:* the new default is offered, with its score beside the one it replaces, through the same Use This
+  and Undo as any trained model (`distill.offered-not-default`). It is never switched silently.
+- *In what Fichero ships:* the seed defaults (`recipes/seed/defaults-by-answers.yaml` and the model table) change
+  only through a builder step: a commit that edits the seed file and names the experiments, through the builder's
+  ladder and reviewer like any other step. This is the one place the loop meets git.
+
+## 5. Outputs
+
+**The leaderboard.** One row per step, language and script: the current best with its configuration, its score on
+the hidden split with the dataset and its version, the number of items the score rests on, the date, the number of
+hidden scorings the cell has had, and below it the other measured candidates in order. It is the coverage matrix of
+`knowledge/kg-all-languages.md` (section 4) read with every candidate, widened from the five knowledge steps to
+every step with a computed measure; that spec keeps the tiers and the floors. A step with no computed measure has a
+row that says which piece it lacks ("no measure: #5545"), never an empty one. It is shown where that matrix is shown,
+in the Models and Cluster window.
+
+**Defaults from measured scores.** For each language and script a library holds (from the language cascade), each
+step's default is the leaderboard's best for that cell. A cell with no measurement keeps the multilingual base
+(`kg.lang.base-for-every-language`) and says "not measured"; a default is never chosen from a neighbouring
+language's score.
+
+**A card for every kept model.** A kept Fine-tune or Distil result is a model, and lands with a card as any trained
+model does (`compute.tune.model-comes-back-as-a-card`, `distill.train.card-names-teacher`). The card gains: the
+experiment's id and full record; the hidden-split score for its cell and for each cell checked under rule 2, with
+dataset and version; the class of every dataset it was trained on (`public` or `library`); its licence, the
+strictest of its parts (`distill.licence.inherits-strictest`). A kept Configuration result makes no new model; it is
+written as an evaluation on the card of the model it configures (`distill.eval.stored-on-the-model-node`). A model
+trained on `library` data is not offered for publishing by the loop; publishing stays a person's act
+(`compute.publish.*`).
+
+## 6. Guardrails
+
+Each is a behaviour below with a test that plants the thing forbidden and checks it is refused.
+
+| Guardrail | Where it is enforced |
+|---|---|
+| The agents never see the hidden split | the orchestrator builds every agent's context; hidden items and scores are not readable through the MCP tools the agent roles are given |
+| No cell gets worse | rule 2 of the ratchet, and again on the findings train |
+| Cost caps | the validator before a run, the experiment's own cap during it, the day's cap across all |
+| No library text outside the person's Mac | routing by data class; non-local agents get no library text |
+| Only open licences | the validator, with `OPEN_LICENCES`; a model outside it may be measured as a reference and is never kept |
+| Nothing a person uses changes silently | a kept result is a finding; a default lands only by the findings train's offer or a builder step |
+
+## What the person sees
+
+- **Where it opens.** The leaderboard is a table in the Models and Cluster window, beside the Languages table. The
+  loop's lanes, running experiments and alerts are Activity rows under one group, "Model experiments".
+- **Empty.** Before any experiment: "No experiments yet." with the one line saying what starts them. A step with no
+  measure shows its row and the missing piece.
+- **Loading.** A running experiment's row says its cell, its kind, its place and its progress in words
+  ("Entities, Latin: fine-tuning on this Mac, epoch 3 of 10"); the cell's earlier best stays on the leaderboard
+  until a new one lands.
+- **Error.** A failed experiment keeps its row with the error in words and its record; it is not retried by itself
+  (a retry is a new proposal the reviewer sees). A failure never lowers or removes a cell's best.
+- **Acceptance.** With the knowledge bench present and a day's budget set, starting the loop on Entities for Spanish
+  leaves, by the end of the day: a log line for every experiment tried, each replayable from its record; a
+  leaderboard row for Entities, Spanish whose best is at least the score it started with; and, if anything was kept,
+  one finding waiting with nothing in the library changed.
+
+## Behaviours
+
+### A. The experiment
+
+- `mql.exp.record-is-complete` — **[GAP]** (#8125) an experiment is one record of cell, configuration and run, and a
+  record missing a field that changes output is refused with the field named. Acceptance: a Configuration record with
+  no model revision, and a Fine-tune record with no data hash, are each refused naming that field; a complete one is
+  accepted and gets a hash that is the same on a second Mac.
+- `mql.exp.is-an-engine-job` — **[GAP]** (#8125) an experiment runs as a row of the one jobs table with its own kind,
+  shown in Activity, paused and stopped like any job, and it starts the existing evaluation and training jobs. No
+  branch, worktree or commit is made. Acceptance: starting a stub experiment leaves one job row of that kind with its
+  record in the row's detail, Stop ends it with state stopped, and the repository's git state is unchanged.
+- `mql.exp.every-run-logged` — **[GAP]** (#8125) every run is appended to the experiment log with its full record and
+  its outcome, whatever the outcome, and no line is rewritten. Acceptance: a kept, a not kept, a failed and an over
+  budget run leave four lines; a second write for the same run is refused.
+- `mql.exp.reproducible-from-its-record` — **[GAP]** (#8125) a run can be started again from its log line alone and
+  gives the same development score within the noise band. Acceptance: a logged fixture run replayed from its line,
+  with nothing else given, yields the same score; replaying with one setting changed yields a different hash and is a
+  new experiment.
+
+### B. Proposing and reviewing
+
+- `mql.propose.validated-before-review` — **[GAP]** (#8125) code refuses a proposal before any model reviews it when
+  its record is incomplete, its hash was already run on that cell, a model's licence is not open, its estimate is over
+  the experiment cap, or its route breaks section 3. Acceptance: one planted proposal for each of the five is refused
+  with that reason, and no reviewer call is made for any of them.
+- `mql.propose.two-models` — **[GAP]** (#8125) the proposer and the reviewer are two different models named by role,
+  and the reviewer answers approve, refuse with a reason, or an alternative record; only an approved or alternative
+  record is queued. Acceptance: with both roles set to one model the loop does not start and says why; a refused
+  proposal is logged with the reason and is not run.
+- `mql.propose.agents-see-no-hidden-and-no-library-text` — **[GAP]** (#8125) the context given to an agent holds no
+  hidden item, no hidden score, no per-item hidden result and, for an agent that is not local, no text from a
+  library. Acceptance: with a marker string planted in a hidden item and another in a library page, neither marker is
+  in any prompt sent to the proposer or the reviewer over a full round, and an agent's request for a hidden item is
+  refused and raises an alert.
+
+### C. The ratchet
+
+- `mql.ratchet.kept-only-if-better-on-hidden` — **[GAP]** (#8125) a result is kept only when the gate's one rule says
+  `better` for its own cell on the hidden split. Acceptance: fixture scores better by more than the band are kept;
+  inside the band, worse, and not measured are each not kept, with that word in the log.
+- `mql.ratchet.hidden-scored-only-after-dev` — **[GAP]** (#8125) the hidden split is scored only for an experiment
+  that beat the cell's best on the development split, and each cell's count of hidden scorings is recorded.
+  Acceptance: an experiment worse on development gets no hidden scoring and the count is unchanged; one better gets
+  one and the count rises by one.
+- `mql.ratchet.no-cell-gets-worse` — **[GAP]** (#8125) every other cell whose answer the result would change is scored
+  on its own hidden split, and one `worse` means not kept with the cell named; an unchanged cell is not run.
+  Acceptance: a shared prompt that is better for Spanish and worse for Latin is not kept and the log names Latin; a
+  Spanish-only model runs no Latin scoring and records Latin as unchanged.
+- `mql.ratchet.best-never-falls` — **[GAP]** (#8125) a cell's best changes only by a kept result, and a failed, stopped
+  or not kept run leaves it as it was. Acceptance: after a failed run and a not kept run on a cell, its best and its
+  score are the ones from before.
+
+### D. Where runs go
+
+- `mql.route.library-data-stays-local` — **[GAP]** (#8125) an experiment that reads any dataset of class `library` runs
+  on local places only and is refused, before anything is sent, if it names a remote one; a dataset with no class is
+  treated as `library`. Acceptance: a Fine-tune on a library's corrections routed to Hugging Face Jobs is refused with
+  no network call made; the same experiment on a public dataset is accepted.
+- `mql.route.by-size-and-cost` — **[GAP]** (#8125) among the places privacy allows, a run goes to this Mac when its
+  memory need and estimated time fit, otherwise to the cheapest remote place by estimate, and the record gives the
+  place and the reason in words. Acceptance: a model needing more memory than the fixture Mac has is routed remote
+  with the two numbers in the reason; one that fits stays local.
+
+### E. Orchestration
+
+- `mql.queue.lanes-per-step` — **[GAP]** (#8125) the queue has one lane per step, opened in the master plan's order; a
+  lane runs one experiment at a time on a place, and lanes run side by side as places allow. A step with no computed
+  measure has a lane that is closed and names what it lacks. Acceptance: two lanes with one local and one remote
+  place run two experiments at once; a lane for a step with no measure starts nothing and shows the reason.
+- `mql.budget.per-experiment` — **[GAP]** (#8125) each experiment has a cap on time and on cost fixed before it starts,
+  and at the cap it is stopped with state `over budget` and its spending logged. Acceptance: a stub experiment that
+  runs past its time cap is stopped and logged as over budget with what it spent.
+- `mql.budget.per-day` — **[GAP]** (#8125) the loop has a daily cap on remote cost and on local hours; at the cap
+  nothing new is proposed or started and the lanes say so, and it resumes the next day. Its spending also counts
+  against the person's own caps. Acceptance: with the day's cap one dollar from full, a two-dollar experiment is not
+  started and the lane shows the budget line; on the next day it starts.
+- `mql.alert.needs-a-person` — **[GAP]** (#8125) a daily cap reached, three failures in a row in a lane, an unreachable
+  place, a guardrail refusal and a waiting findings train each raise one Activity row that needs a person, not
+  repeated while open. Acceptance: three planted failures raise one row; a fourth raises no second one.
+- `mql.train.findings-land-together` — **[GAP]** (#8125) kept results wait as findings, and the findings train scores
+  the step's default table with all waiting findings applied, once, on the hidden split of every cell changed or
+  named by the ratchet's second rule; one that makes the combination worse is found, sent back as not kept, and the
+  rest land. Acceptance: three findings of which two are worse together leave two landed and one sent back with the
+  cell and the pair named.
+- `mql.train.default-lands-as-offer-or-step` — **[GAP]** (#8125) a landed table changes a library's default only as an
+  offer with Use This and Undo, and changes a shipped default only as a builder step that edits the seed file and
+  names its experiments. Acceptance: after a train lands in a fixture library the step still uses the old model until
+  Use This is taken, and Undo restores it.
+
+### F. Outputs
+
+- `mql.board.per-step-per-language` — **[GAP]** (#8125) the leaderboard has one row per step, language and script with
+  the best, its hidden score, dataset and version, the number of items, the date and the count of hidden scorings,
+  and the other measured candidates below it; a step with no measure has a row naming what it lacks. Acceptance:
+  after two kept and one not kept experiment on one cell, its row shows the latest kept as best and all three in
+  order by development score, with no hidden score shown for the one that never reached the hidden split.
+- `mql.defaults.from-measured-scores` — **[GAP]** (#8125) for each language and script a library holds, a step's
+  default is the leaderboard's best for that cell, and an unmeasured cell keeps the base and says "not measured".
+  Acceptance: a library holding Spanish (measured) and Basque (not measured) is offered the Spanish best for
+  Entities and keeps the base for Basque with those words.
+- `mql.card.every-kept-model` — **[GAP]** (#8125) a kept Fine-tune or Distil result lands with a card that holds the
+  experiment's record, the hidden scores for its cell and each cell checked, the class of its training data and its
+  licence; a kept Configuration result is an evaluation on its model's card. Acceptance: a kept fixture fine-tune has
+  a card with those four, and a kept prompt change adds an evaluation to the existing card and no new model.
+
+### G. The first cells
+
+- `mql.first.entities-and-statements-es-la` — **[GAP]** (#8125) the loop has run on Entities and on Find Statements
+  for Spanish and for Latin against the knowledge bench, and each of the four cells has a leaderboard row with a
+  best and a log. Acceptance: the four rows exist, each with a hidden score and at least one logged experiment.
+- `mql.first.rtl-and-no-space` — **[GAP]** (#8125) the same for one right-to-left script and one script without
+  spaces between words (proposed: Arabic and Chinese), with the no-space cell scored by character span.
+  Acceptance: the four rows exist, and the Chinese rows report no word-level score.
+
+## Build order
+
+Each step is about one day and has a test. Nothing here starts before the knowledge bench exists
+(`knowledge/kg-all-languages.md`, Step 1.2, which writes the matrix for Spanish), and Stage 6's second step waits for
+that spec's Stages 3 and 4. Until Stage 4, experiments are written by hand as records; the agents come after the
+ratchet and the caps, so that nothing proposes before the rules that hold it are tested. Every stage's tests use
+Entities in Spanish as their fixture cell, the first row of the master plan's 4.7.1.
+
+### Stage 1 — One experiment, by hand
+
+#### Step 1.1 — The record, its hash and the validator
+- Behaviours: `mql.exp.record-is-complete`, `mql.propose.validated-before-review`
+- Tests: test_experiment_record.py (to write, in the engine's training unit tests)
+- Size: M
+
+#### Step 1.2 — The experiment job and the log
+- Behaviours: `mql.exp.is-an-engine-job`, `mql.exp.every-run-logged`
+- Tests: test_experiment_job.py (to write, in the engine's training unit tests)
+- Size: M
+
+#### Step 1.3 — A run replayed from its log line
+- Behaviours: `mql.exp.reproducible-from-its-record`
+- Tests: test_experiment_replay.py (to write, in the engine's training unit tests)
+- Size: S
+
+### Stage 2 — The ratchet
+
+#### Step 2.1 — The three splits, the gate on any measure, kept only if better
+- Behaviours: `mql.ratchet.kept-only-if-better-on-hidden`, `mql.ratchet.hidden-scored-only-after-dev`
+- Tests: test_experiment_ratchet.py (to write, in the engine's training unit tests)
+- Size: M
+
+#### Step 2.2 — No other cell gets worse; the best never falls
+- Behaviours: `mql.ratchet.no-cell-gets-worse`, `mql.ratchet.best-never-falls`
+- Tests: test_experiment_cross_cell.py (to write, in the engine's training unit tests)
+- Size: M
+
+### Stage 3 — Places, budgets, the queue
+
+#### Step 3.1 — Routing by data class, then size and cost
+- Behaviours: `mql.route.library-data-stays-local`, `mql.route.by-size-and-cost`
+- Tests: test_experiment_route.py (to write, in the engine's training unit tests)
+- Depends on: 1.2
+- Size: M
+
+#### Step 3.2 — The two budgets
+- Behaviours: `mql.budget.per-experiment`, `mql.budget.per-day`
+- Tests: test_experiment_budget.py (to write, in the engine's training unit tests)
+- Size: M
+
+#### Step 3.3 — Lanes per step, and the alerts
+- Behaviours: `mql.queue.lanes-per-step`, `mql.alert.needs-a-person`
+- Tests: test_experiment_queue.py (to write, in the engine's training unit tests)
+- Size: M
+
+### Stage 4 — The agents
+
+#### Step 4.1 — Two roles, two models: propose, review, queue
+- Behaviours: `mql.propose.two-models`
+- Tests: test_experiment_roles.py (to write, in the builder's tests)
+- Depends on: 2.2, 3.3
+- Size: M
+
+#### Step 4.2 — What an agent is shown
+- Behaviours: `mql.propose.agents-see-no-hidden-and-no-library-text`
+- Tests: test_experiment_agent_context.py (to write, in the engine's training unit tests)
+- Size: M
+
+### Stage 5 — What comes out
+
+#### Step 5.1 — The leaderboard
+- Behaviours: `mql.board.per-step-per-language`
+- Tests: test_experiment_leaderboard.py (to write, in the engine's training unit tests)
+- Depends on: 2.2
+- Size: M
+
+#### Step 5.2 — The card of a kept model
+- Behaviours: `mql.card.every-kept-model`
+- Tests: test_experiment_card.py (to write, in the engine's training unit tests)
+- Size: S
+
+#### Step 5.3 — The findings train
+- Behaviours: `mql.train.findings-land-together`
+- Tests: test_findings_train.py (to write, in the engine's training unit tests)
+- Size: M
+
+#### Step 5.4 — A default lands as an offer, from measured scores
+- Behaviours: `mql.train.default-lands-as-offer-or-step`, `mql.defaults.from-measured-scores`
+- Tests: test_findings_default.py (to write, in the engine's training unit tests)
+- Size: M
+
+### Stage 6 — The first cells
+
+#### Step 6.1 — Entities and statements, Spanish and Latin
+- Behaviours: `mql.first.entities-and-statements-es-la`
+- Tests: test_experiment_first_cells.py (to write, in the engine's training unit tests)
+- Depends on: 4.2, 5.4
+- Size: M
+
+#### Step 6.2 — One right-to-left script and one without spaces
+- Behaviours: `mql.first.rtl-and-no-space`
+- Tests: test_experiment_first_cells.py (to write, in the engine's training unit tests)
+- Size: M
+
+After Stage 6 each further step of the master plan's 4.7.1 is a lane opened, not a build step here: it needs its
+measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else from this spec.
+
+## Open questions for the owner
+
+1. **Where the orchestrator's outer loop lives.** Proposed in section 4: experiments, the queue, the ratchet and the
+   findings train are engine code and engine jobs; the two agents are builder sessions by role. The alternative is
+   an engine job that calls the two models itself, with no builder: simpler to ship to a person, and the builder's
+   role table and caps are then copied, not shared. Which?
+2. **Who runs the loop.** As written it serves both the maintainer (the public bench, shipped defaults) and a person
+   (their library, their Macs, their caps). Is a person's library in the first build, or the public bench only, with
+   the library following once the caps and the offer have been used for a while?
+3. **The two models.** Which model proposes and which reviews, and may either be a cloud model when the data is
+   public? (When any data is `library`, section 3 already gives a non-local agent no text.)
+4. **How many hidden scorings a cell may have** before its hidden split is drawn again, and whether a public
+   dataset's own test split is enough as the hidden one, given that public models may have been trained on it.
+5. **The caps' starting values:** dollars and hours per experiment and per day.
+6. **The right-to-left and the no-space language of Stage 6.** Proposed: Arabic and Chinese, the two of their
+   families for which `knowledge/kg-all-languages.md` lists a statements dataset (RED-FM). Hebrew and Japanese are the
+   alternatives.
+7. **The noise band for measures other than character error rate.** The gate has one band per project today; an F1
+   on a few hundred mentions needs its own, or a range computed from the items.
+8. **Shipped defaults through a builder step.** Is a commit to the seed file, reviewed like code, the way a measured
+   default reaches a release, or should releases read the leaderboard directly?
