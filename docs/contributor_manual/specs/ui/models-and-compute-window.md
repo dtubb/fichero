@@ -763,7 +763,7 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   cannot be trained says so, with why. The window computes none of it. *Test (to write):* ModelLoopRowTests.swift
   (rows from a stub answer: each state's words; nothing shown that the answer lacks).
 - `models.loop.verbs` — **[GAP]** (#5941, #5440) a step row's verbs, each the existing action and nothing new: **Run
-  with a Teacher…** (the step's run on a chosen sample and hosted model, `distill.loop.teacher-any-step`, with its cost
+  with a Teacher…** (the step's run on a chosen sample and a teacher, any model, step or sequence of steps, `distill.loop.teacher-any-step`, with its cost
   first); **Train…** (the one start sheet, `compute.tune.start-sheet`, with the places compared,
   `training.place.compared`); **Evaluate** (the evaluation job, `distill.eval.job`); **Use for This Step** (enabled
   only when the gate passed; otherwise the button's help says the verdict); **Publish…** (the publish sheet,
