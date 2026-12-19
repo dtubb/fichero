@@ -594,7 +594,7 @@ More abbreviations: `ROL` `Views/Components/ReadingOrderList.swift` · `ROM`
 | kind, type | Change Kind, Kind ▸ `SMC:110,140` | `ZR:256`, `SVM:53` | ⌃⌥1–9 | — | form | — | yes |
 | direction | Direction ▸ `SAM:42` | same mounts | — | — | — | — | yes |
 | orientation | **GAP** no verb (`Models/SegmentEdit.swift:78-88` has no such attribute; #7108) | **GAP** | — | — | — | — | yes (the anchor's `rotation`) |
-| hand | Hand ▸ `SMC:133` | `SVM:49`; **GAP** the Preview's menu | ⌃⌘H | — | Hands section | — | yes |
+| hand | Hand ▸ `SMC:133` | `SVM:49`; **GAP** the Preview's menu | — | — | Hands section | — | yes |
 | script, language | **GAP** Language… and Script… need `askForCode`, which no mount passes (`SAM:49-53`; `SMC:140`, `SVM:53`, `ZR:256`) | **GAP** | — | — | — | — | yes |
 | show, hide | **GAP** no per-kind verb; the What-to-show menu only | — | — | — | — | — | — |
 
