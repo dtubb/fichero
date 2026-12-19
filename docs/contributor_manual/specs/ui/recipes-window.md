@@ -315,6 +315,12 @@ candidate and a comparison's row are scored, shown and taken the same way. The T
 `training-window.actions.distil-fine-tune-evaluate` below carry this ruling in full. The `training-window.switch.*`
 lines, the recipe's lines and the wireframe still say Switch… and Switch Back, and are not rewritten yet.
 
+**Every step that runs a model has its own trainable model** (owner, 2026-12-19, #8125; `processing-model.md`, ruling 11):
+Teach is on each such step, not on a short list of them, and the teacher of a Distil may be any model, any step or a
+sequence of steps (ruling 12). A step kind that runs a model and cannot be taught says why in its contract
+(`../compute/correct-measure-distil.md`) and its Teach tab shows that sentence; none is hidden. The step list's Teach
+column and `training-window.stage.teacher-and-students` read the rule from the contract, not from a fixed list.
+
 **Where.** The step's Inspector, tab Teach, when the step is selected under This Project. Teaching uses a project's
 corrections, so a step under My Recipes, Built-in or Steps shows the one line given under "Empty" above.
 

@@ -244,10 +244,19 @@ Language and script
   called by `representation.create` and by `segment.update` — refuses a private-use code the
   library has not declared. Tested by
   `tests/unit/models/test_project_declared_scripts.py::TestTheRefusalIsLive` (through the real
-  action) and `::TestADeclaredScriptResolves`. **The language half needs nothing built**: the
-  field holds a name, so the declaration and the value are the same string, and a project
-  working in an unregistered language already writes its name — a `LibraryLanguage` table would
-  be a second place holding one fact, and a test pins its absence.
+  action) and `::TestADeclaredScriptResolves`. **The language half is a library settings record** (owner ruling, 2026-12-19, #8125): the
+  library's languages are an ordered list of language tags, kept in the library's settings and
+  chosen from the registry (`source.lang.library-languages`); they feed Set Up's questions, the
+  language group of the Recipes window's Inspector and the chain of translation hops
+  (`processing-model.md`, rulings 13 and 14). A language not in the registry is declared there, as
+  a script is. The earlier statement that no `LibraryLanguage` table exists, and the test that pins
+  its absence (`fichero-server/tests/unit/models/test_project_declared_scripts.py`, lines 223 to 227),
+  are superseded: that test must change with the table.
+- `source.lang.library-languages` — **[GAP]** (#8125, #7162; engine) a library holds an ordered list of language
+  tags in its settings record; adding one that the registry lacks declares it; Set Up, the Inspector and a translate
+  step read the list, and no step carries a language of its own that the list does not hold. *Test (to write):*
+  `fichero-server/tests/unit/models/test_library_languages.py`, aLibraryHoldsOrderedLanguageTags and
+  anUnregisteredLanguageIsDeclaredOnce; and the absence test above is replaced by it.
 - `source.lang.unknown-is-not-unexamined` — **[OK]** (→ #4938) "unknown" and "not yet looked at" are
   different. **This is a rule about CONTROL FLOW and not only about storage**, which is the thing
   a reader of the three states is most likely to miss: examined-and-undetermined must STOP the

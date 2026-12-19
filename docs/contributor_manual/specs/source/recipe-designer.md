@@ -815,7 +815,7 @@ workflow was ever designed to run it. Read from the code at a6114b99b2.
 
 | Part | Today | Where |
 |---|---|---|
-| The choice | Translate is a page of Set Up with one question, "Into which language?", one language, saved as `translate_into` | `recipes/stages.py` |
+| The choice | Translate is a page of Set Up with one question, "Into which language?", one language, saved as `translate_into`; to become an ordered list of hops, each `{kind, from, into}` and each its own chainable step that reads the hop before it (owner ruling, 2026-12-19, #7162, #8125; `processing-model.md`, ruling 13) | `recipes/stages.py` |
 | How it runs | it has no step of its own: the language joins Normalise's levels as `translation:<tag>` and runs as one more run of the Normalise step, on the shipped Translate to English (Historical) workflow's one model call (its `analyze` node, kind `translation`) with the prompt "Translate this page into <language>."; it never runs the Modernización workflow (#8114), pinned by `test_a_translation_run_is_the_translate_workflow_never_modernise` | `recipes/answers.py` `with_translation`, `recipes/start.py` `_level_prompt`, the translation branch of `plan_start` |
 | What it reads | the page's picture and its transcription together; the prompt says to read the picture where the transcription is silent | `recipes/start.py` |
 | What it writes | one reading of kind `translation` on the whole page, and an artifact of type `translation`. Neither records the language. Nothing is on a line or a region unless the run was started on chosen segments | `workflows/tools/analyze.py`, `llm/working_lines.py` `write_readings` |
