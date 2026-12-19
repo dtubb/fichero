@@ -2,7 +2,8 @@
 import Foundation
 import XCTest
 
-/// A stub engine for the launch-load cases: it records every path asked and answers `{}` or `[]`.
+/// A stub engine for the launch-load cases: it records every path asked and answers an empty list (`{"items": []}` for the
+/// workflow routes, whose answers are objects, `[]` for the rest).
 private final class LaunchLoadEngine: URLProtocol {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var paths: [String] = []
@@ -19,7 +20,8 @@ private final class LaunchLoadEngine: URLProtocol {
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data("[]".utf8))
+        let empty = path.contains("workflow") ? "{\"items\":[]}" : "[]"
+        client?.urlProtocol(self, didLoad: Data(empty.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
