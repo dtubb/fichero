@@ -268,10 +268,15 @@ the record a historian's concept is kept in, and a pattern is that concept's pas
 
 - `hermeneutic.layer.only-a-person-writes` — **[GAP]** (#4692 → #7024) every create, update and delete of a
   framework, an interpretation, a pattern and a link in this layer is refused when the actor is a model, an agent or
-  a workflow (`ProvenanceKind` other than human), on every route, action and tool; the chat write allowlist never
-  gains an entry for this layer; and the unused suggestion models (`HermesSuggestionRequest`, `HermesSuggestion`) are
-  deleted. Reading is open to tools. *Test (to write):* test_hermeneutic_refuses_non_human_actor.py (each mutating
-  action with an agent actor is refused and writes no row).
+  a workflow (`ProvenanceKind` other than human), on every route, action and tool, except one: such an actor may
+  create an interpretation in the proposed state (`hermeneutic.layer.agent-proposes-marked`). Only a person accepts,
+  edits or deletes a proposal or makes it a record of this layer; frameworks, patterns and argument links stay a
+  person's alone. The chat write allowlist gains no entry for this layer other than that proposal; and the unused
+  suggestion models (`HermesSuggestionRequest`, `HermesSuggestion`) are deleted. Reading is open to tools.
+  **Was** (2026-11-21): every create, update and delete was refused for a non-human actor, with no exception, and
+  the chat write allowlist never gained an entry for this layer. *Test (to write):*
+  test_hermeneutic_refuses_non_human_actor.py (each mutating action with an agent actor, other than creating a
+  proposal, is refused and writes no row).
 - `hermeneutic.layer.agent-proposes-marked` — **[GAP]** (#6957, #7024) an agent's interpretation is an `Interpretation` row in a proposed state, with no parallel object for AI interpretations. It is refused unless it names the statements or passages it rests on (`hermeneutic.reading.rests-on-a-stretch`). It is shown marked as an AI's wherever it appears, on screen and in every export; once a person accepts it, the mark reads "proposed by <model>, accepted by <person>" and stays. Its maker, evidence, reviewer and decision are stored apart (`research.ops.findings.four-facts-stored-apart`). *Test (to write):* test_hermeneutic_agent_proposal_marked.py (a proposal with no evidence is refused; the mark survives accept and export).
 - `hermeneutic.concept.is-the-framework-record` — **[GAP]** (#4692 → #7024) a historian's concept is stored in the
   framework record (name, definition, what counts, what does not, scope, versions) and its passages in the pattern
