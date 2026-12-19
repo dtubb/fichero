@@ -893,6 +893,8 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
   that dies every 74 s and leave alone one that dies once an hour.
 - Is a package in a cloud-synced folder (iCloud Drive, Dropbox) supported for more than one Mac? Lance commits by
   rename and compaction deletes files; two Macs on one package would write the same table, with no lock between
-  them.
+  them. Until it is ruled, the engine only names the volume (`volume_kind`, `volume_warning` on
+  `GET /api/registry/open`: network volume or synced folder) and the app warns once per library at open; nothing
+  refuses (#8082).
 - Are roles keyed by the library's path or by its UUID? The database review suspects the path and did not verify
   it; a moved or renamed package would then lose its roles.
