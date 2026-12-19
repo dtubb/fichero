@@ -36,7 +36,7 @@ private final class ProviderKeyEngine: URLProtocol {
             // The engine's rule (`validate_provider_config`): a cloud provider is created WITH its key or not at all.
             let body = Self.bodyText(of: request)
             if body.contains("\"api_key\"") {
-                json = #"{"id":"p1","name":"OpenRouter","provider_type":"openrouter","enabled":true,"#
+                json = #"{"id":"p1","name":"OpenRouter","provider_type":"openrouter","api_base":null,"enabled":true,"#
                     + #""sort_order":0,"has_api_key":true,"created_at":"2026-12-18T00:00:00"}"#
             } else {
                 status = 400
