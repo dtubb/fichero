@@ -157,8 +157,18 @@ gave 1.0 four trainers (YOLO regions, Kraken readers, spaCy names, MLX vision re
 | 5 | **The order of the teaching work** is the five items of 4.7, inside Phase 4, each starting earlier where its step already has a measure | 4.7; `roadmap.yaml`, `phase-4` |
 | 6 | **Builder capacity**: GitHub's free `xcode-27` runners take Swift compiles and tests (`builder-try --compile`, landing 2026-12-18); Xcode Cloud is paid overflow and the owner's call; an Ultra Mac is considered for local training on private archives and for Swift builds | 8.1, 9.2 |
 
-What direction 1 does not say, and this plan does not assume: that every student is in the 1.0 build, or which steps
-follow entities and modernization. Those are questions 54 and 55 of section 13.
+**The owner's ruling of 2026-12-19, which answers questions 54 and 55 of section 13:** "all of them get specialised
+model, you go systematically." Every step that runs a model gets its own specialised small local model, with a
+measure, a teacher and a trainer; entities and modernization are not a first batch that the others wait behind.
+
+- **Question 54 is closed.** No student is tied to a release: the owner's words on 1.0 are "it works steadily", so
+  a step's student ships when it passes its gate, and no step is in or out of a build by name.
+- **Question 55 is closed.** The order is systematic, not a list of favourites: steps that already have a measure
+  first, then by how often the step runs. Entities and statements lead it. The whole list, step by step, is 4.7.1,
+  and `roadmap.yaml`, `phase-4`, has one planned milestone for each step in that order.
+
+Where sections 2, 3.6, 4.7 and 9.2 still say "entities and modernization first" or name question 54 or 55 as open,
+this ruling and 4.7.1's order are what holds.
 
 **Every language (owner 2026-12-19, #8183).** The entities and statements steps reach every language through data and
 models, not code: a language profile, a coverage matrix of language × step scored by the knowledge bench with a tier
@@ -1488,14 +1498,16 @@ Questions already open in specs that this plan depends on: the eleven in `ui/win
 (1 and 2 answered 2026-11-28; 4 to 11 open, each with a recommendation there); the open questions in
 `ui/canvas-organize.md` (paused); the layout question the `spec-app-search` brief was told to pose.
 
-**Every step with a specialised model (asked 2026-12-18; open).** Numbered after question 53 of `questions.yaml`.
-Each has a recommended answer; sections 0.2, 3.6, 4.7, 8.1 and 9.2 are written to the recommendations.
+**Every step with a specialised model (asked 2026-12-18; 54 and 55 answered 2026-12-19, 56 to 59 open).** Numbered
+after question 53 of `questions.yaml`. Each open one has a recommended answer; sections 0.2, 3.6, 4.7, 8.1 and 9.2
+are written to the recommendations.
 
-54. Which students must be in the 1.0 build? **Entities and modernization, beside the four of answer 5; every other
-    step's student ships when it passes its gate, badged Alpha, before or after 1.0** (9.2, choice 2). The other
-    answer, every step in 1.0, moves Beta 3 and 1.0 by the whole of 9.2's estimate.
-55. Which steps come after entities and modernization? **Correct, then Translate, then Find Lines, then Catalogue,
-    Extract to a Table and Find Statements together (one student family), then the rest as asked for.**
+54. Which students must be in the 1.0 build? **Answered 2026-12-19 (0.2): all of them get a specialised model, and
+    none is tied to a release ("it works steadily"); a student ships when it passes its gate.** The recommendation
+    was entities and modernization in 1.0 and the rest badged.
+55. Which steps come after entities and modernization? **Answered 2026-12-19 (0.2): "you go systematically". The
+    order is 4.7.1's: entities and statements, then the steps with a computed measure, then by how often the step
+    runs.** The recommendation was Correct, Translate, Find Lines, then one student family.
 56. May a collection be marked "train on this Mac only", so that neither its training sets nor a Distil teacher's
     pages leave: Hugging Face Jobs and cloud teachers refused for it, local teachers and this Mac the only choices?
     **Yes, and a sensitive collection starts that way.**
