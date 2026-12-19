@@ -63,7 +63,7 @@ def test_a_folder_relink_of_three_moved_files_relinks_three_and_leaves_none_miss
 
     assert done.status_code == 200, done.text
     assert len(done.json()["matched"]) == 3
-    assert client.get("/api/documents/missing-originals").json() is None
+    assert client.get("/api/documents/missing-originals").json()["sentence"] == "All 3 originals were found."
 
 
 def test_two_successive_moves_are_both_followed_because_each_find_saves_a_fresh_bookmark(db, tmp_path, monkeypatch):
@@ -94,3 +94,27 @@ def test_two_successive_moves_are_both_followed_because_each_find_saves_a_fresh_
     saved = db.get(Document, page.id)
     assert saved.path == str(c) and saved.metadata["source_path"] == str(c)
     assert base64.b64decode(saved.metadata["bookmark"]) == b"bm-c"
+
+
+def test_a_project_whose_linked_originals_are_all_there_says_how_many_were_found(client, db, tmp_path):
+    """`importer.originals.one-is-it-there-test`: the sheet's third sentence, with its count, is the engine's."""
+    assert client.get("/api/documents/missing-originals").json() is None  # no linked original: nothing to say
+    for n in range(3):
+        here = tmp_path / "o" / f"p{n}.jpg"
+        here.parent.mkdir(exist_ok=True)
+        here.write_bytes(b"x")
+        _page(db, here)
+
+    said = client.get("/api/documents/missing-originals").json()
+
+    assert said == {"pages": 0, "folders": [], "ids": [], "sentence": "All 3 originals were found."}
+
+
+def test_one_linked_original_that_is_there_is_said_in_the_singular(client, db, tmp_path):
+    here = tmp_path / "p.jpg"
+    here.write_bytes(b"x")
+    page = _page(db, here)
+
+    assert client.get("/api/documents/missing-originals").json()["sentence"] == "The 1 original was found."
+    here.unlink()
+    assert client.get("/api/documents/missing-originals").json()["ids"] == [page.id]

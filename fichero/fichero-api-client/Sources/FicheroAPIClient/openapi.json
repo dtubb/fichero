@@ -28098,7 +28098,7 @@
           "documents"
         ],
         "summary": "Missing Originals",
-        "description": "Linked pages whose originals are not where the project says, in one place with the folders they were in\n(#5672): what the app shows with a Locate\u2026 button, instead of each step failing page by page. Null when none.",
+        "description": "Linked pages whose originals are not where the project says, in one place with the folders they were in\n(#5672): what the app shows with a Locate\u2026 button, instead of each step failing page by page. When none is\nmissing, `pages` is 0 and the sentence says how many were found; null when the project links no original.",
         "operationId": "missing_originals_api_documents_missing_originals_get",
         "parameters": [
           {

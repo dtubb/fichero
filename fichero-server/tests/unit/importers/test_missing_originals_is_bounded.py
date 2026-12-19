@@ -80,7 +80,7 @@ def test_the_route_answers_the_same(client, db, tmp_path):
     f.parent.mkdir()
     f.write_bytes(b"x")
     page = _page(db, f)
-    assert client.get("/api/documents/missing-originals").json() is None
+    assert client.get("/api/documents/missing-originals").json()["pages"] == 0
     f.unlink()
     assert client.get("/api/documents/missing-originals").json()["ids"] == [page.id]
 

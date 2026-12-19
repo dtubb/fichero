@@ -80,7 +80,7 @@ def test_relinking_repoints_pages_and_folder_and_undo_puts_them_back(client, db,
         assert Path(now.path).is_file() and now.path.startswith(str(new))
         assert now.metadata["source_path"] == now.path and now.metadata["source_folder"] == str(Path(now.path).parent)
     assert db.get(Document, folder.id).path == str(new / "EAP_1740")
-    assert client.get("/api/documents/missing-originals").json() is None
+    assert client.get("/api/documents/missing-originals").json()["sentence"] == "All 3 originals were found."
 
     audit = next(a for a in db.query(ActionAudit) if a.action_name == "document.relink_originals")
     assert client.post(f"/api/actions/audit/{audit.id}/undo").status_code == 200
