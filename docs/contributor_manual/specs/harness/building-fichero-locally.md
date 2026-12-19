@@ -6034,6 +6034,11 @@ Running at once:
   caught a seeded break. Test: owed, in the builder's train tests (a docs train and a Swift train run together; a
   no-build landing leaves the Swift train running). Serves: fast.
   Not yet: not started until a non-Swift step waits over 30 min at the median behind a Swift train with over 75% of trains green (`builder-throughput.md`, "Later, if the metrics say so", #7762).
+  Owner-approved 2026-12-18 as a builder priority ("Builder speed plan"): per-area trains in parallel (app, engine,
+  builder) may go straight to a build step, so a red in one area does not hold the others; the "Not yet" condition
+  above no longer holds it back. `[train].by_area` already groups a train by area; the trains running at once are
+  the part to build. Measure: landings an hour, and the minutes a green step of one area waits behind another
+  area's red train.
 - `local.throughput.swift-tests-in-shards` [GAP] (#6356) — one build per candidate, and its Swift tests in shards on
   every fitting build runner at once. Built only if proofs or trains wait for a build tree more than 10 min at the
   median. Test: owed, in the builder's Swift rung tests (one build, two shards on two runners, one verdict). Serves: fast.
