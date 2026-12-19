@@ -1038,6 +1038,79 @@ follows the measured landing rate.
 The Ultra Mac is the one item here that the teaching work depends on: for a collection that must stay local
 (question 56), this Mac is the only trainer place, and 3.6's table puts the MLX students and the vision LoRA there.
 
+### 8.2 The Python core plan (owner, 2026-12-18)
+
+The owner asked: "Should FicheroCore be the priority? Is there no way to do that for Python too?" The manager's
+answer: FicheroCore (#7513) goes first after #8118 lands (1.0a, row 12). This is the plan for the Python side of
+the same idea: a step that changes one part of the engine is judged by that part's tests, in minutes. It is a plan,
+not built; each item names its measure. Measured on 14b3b5e27c (2026-12-19) with the import scan of
+`fichero-builder/fichero_builder/affected.py`, unless a row says otherwise.
+
+| | Before | It should become |
+|---|---|---|
+| A step's check | median 292 s for a whole check (`building-fichero-locally.md`, `local.speed.worker-predicts-red-before-done`) | 240 s, the `[flow]` target `ladder_median_min` |
+| A train's whole-tests rung | median 277 s over 20 trains, 2026-12-13 to 12-14, 44 to 578 s (`local.check.tests-by-reach`) | under 180 s, the bar that line names |
+| Engine test files a one-file change selects | 2,532 to 2,566 of 2,857 (89 to 90%), whichever of the 861 source files changes | a proposed target: under a quarter for a file outside `api/` and `workflows/`, replaced by the replay's figure |
+| Engine packages in one import cycle | 28 of 31 | falls with each stage of item 1; the guard's count only falls |
+
+Both time figures are the specs' last recorded ones: the journal is not readable from a worker's seat. The plan's
+first task is the same two medians from `builder rung-stats` for the last 7 days, written into this table.
+
+**The order: 4, then 1, then 2 and 3.**
+
+**4. The base reds are the first gate (#8119, #8120, #8121, #8122).** Nothing below is switched on while one of the
+four is open. A selection or a nightly move is judged by "what went red that it left out", and on a red base that
+question has no answer. `local.train.depth-three-per-area` names the same four as its gate on train depth.
+Before: four named open. After: none.
+
+**1. Package boundaries inside `fichero-server`.** Today the 31 subpackages of `fichero_server` have 254 of 930
+possible package-to-package imports (in-function imports counted). Three import no sibling (`mcp`, `resources`,
+`search`); the other 28 each reach all 28. The guard is not a new one and not a new dependency:
+`scripts/check_engine_package_layout.py` already counts imports of `api` from outside it (`outside-importers`,
+baseline 119, `code-org.layers.nothing-imports-routes`). It gains one table, package to the siblings it may import,
+and one count of imports off the table, which only falls. Three stages, each its own step:
+
+1. **The leaves, pinned as they are**: `mcp`, `resources`, `search`, `citations`, `editorial`, `integrations`,
+   `observability`, `books` (each imports two siblings or fewer today). Baseline zero: a new import is a red.
+2. **The base imports nothing above it**: `core`, `models`, `db`, `security`. Today they import 5, 10, 14 and 4
+   siblings, `api` and `workflows` among them. This is the stage that breaks the cycle.
+3. **Nothing imports `api`**: the existing 119 goes to zero (`code-org.layers.services-own-what-they-share`).
+
+The order inside the base, and which of the remaining 19 packages become isolated next, are for
+`harness/code-organization.md` to say, with this table as its start.
+
+**2. Affected tests per step.** `affected.py` maps a changed file to the test files that import it, directly or
+through another module; a conftest, a config, a fixture, test data or a migration selects everything; every test
+under the touched package's `tests/unit` directory is added. In the committed `harness.toml` neither key that uses
+it is set (`[check].always_tests`, `[check].tests_by_reach`), so today a step runs its changed tests and a train
+runs whole directories. Switched on as it is, it would save about a tenth: the first table's third row. Two
+causes, both measured: the cycle of item 1, and 61 files that import by a computed name (18 in the engine, 43 engine
+tests), each counted as importing everything under its root. With that rule off, 94% of source files still select
+2,527 test files, so the cycle is the larger cause. With stage 2 of item 1 landed, a change in a leaf selects the
+leaf's tests and its importers' and nothing through the base. Then, in order: the replay over the last 100 landed
+steps (`python -m fichero_builder.affected replay`, never yet run on real rows), `tests_by_reach` on for trains,
+and the escapes file (`local.check.tests-by-reach-escapes`) as the standing measure.
+
+**3. Slow tests to a `nightly` marker (#8048).** No `nightly` marker is registered. `slow` is, in 14 test files,
+and no gate excludes it. The one per-test timing in the tree is
+`fichero-server/tests/perf_baseline.json`: 3,733 tests at or over 25 ms, each at its best time on a quiet Mac,
+1,713 s in all. The 50 slowest take 944 s (55%):
+
+| Tier | Of the 50 | Seconds |
+|---|---|---|
+| `tests/perf` | 3 | 543 (two entity-list scale tests are 539) |
+| `tests/contracts` | 2 | 87 (both rows name a file that is gone) |
+| `tests/integration` | 10 | 78 |
+| `tests/unit` | 35 | 236 |
+
+Within the unit tier (3,654 rows, 986 s) its own 50 slowest take 271 s (27%); the same share off a 277 s rung
+leaves about 200 s, before any selection. That file was last edited on 2026-10-30 and is a best time, not a run:
+the first task is one hosted whole run with pytest's `--durations=50`, and that list replaces this one. Rules for
+the move: a contract, security or migration case never moves (as `reds_never` in 1.0a, row 9); the nightly run and
+the tip watch run every marker; a nightly red opens an issue. In the tree, #8048 is the kill matrix of
+`architecture/data-layer.md` (Step 1.5) and not this marker: the marker has no spec line yet, and gets one in
+`building-fichero-locally.md`, with its issue, before it is built.
+
 ---
 
 ## 9. The pace, and how long each phase is
