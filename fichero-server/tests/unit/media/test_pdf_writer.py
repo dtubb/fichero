@@ -1,6 +1,6 @@
 """The tests' own PDF writer (#4609): a test builds its PDF with `tests.pdf_writer`, not with PyMuPDF.
 
-Each case reads the written file back through the engine's reader (`PdfPages`, pypdfium2).
+Each case reads the written file back through the engine's readers (`PdfPages`, pypdfium2; `PdfFile`, pypdf).
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import pytest
 
 from _scan_files import scan_rglob
 from fichero_server.media.pdf_render import PdfPages, PdfRenderError
+from fichero_server.media.pdf_text import PdfFile
 from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
 
 def _imports_pymupdf(tree: ast.AST) -> bool:
@@ -79,8 +80,9 @@ def test_page_labels_the_outline_and_the_info_dictionary_are_written(tmp_path):
     )
     with PdfPages(path) as pdf:
         assert [pdf.label(index) for index in range(4)] == ["Front 1", "Front 2", "Front 3", "Front 4"]
+    with PdfFile(path) as pdf:
         assert pdf.outline() == [(1, "Chapter 1", 1), (2, "Section 1.1", 2), (1, "Capítulo 2", 3)]
-        assert pdf.info()["Title"] == "A Title" and pdf.info()["Author"] == "Jane Doe"
+        assert pdf.metadata()["Title"] == "A Title" and pdf.metadata()["Author"] == "Jane Doe"
 
 
 def test_annotations_are_written_with_their_marked_rectangle_words_and_colour(tmp_path):
@@ -120,6 +122,31 @@ def test_text_given_a_turn_runs_up_the_page_from_its_point(tmp_path):
     assert word == "upward"
     assert y1 - y0 > x1 - x0  # taller than wide: it runs along the page's height
     assert y1 == pytest.approx(300, abs=1.5) and x0 < 100 <= x1 + 4
+
+
+def test_upward_text_runs_up_the_unrotated_page(tmp_path):
+    page = PdfPage(texts=[(100, 300, "Marshall", 11, 90)], size=(400, 600))
+    with PdfPages(write_pdf(tmp_path / "up.pdf", [page])) as pdf:
+        [(x0, y0, x1, y1, word)] = pdf.words(0)
+    assert word == "Marshall"
+    assert y1 - y0 > x1 - x0, "the word's box is taller than wide"
+    assert y1 == pytest.approx(300, abs=1), "it starts at its y and runs up the page"
+    assert x0 < 100 < x1 and 100 - x0 > x1 - 100, "the baseline is at its x, the letters stand left of it"
+
+
+def test_a_box_is_filled_where_it_is_put_from_the_top_left(tmp_path):
+    page = PdfPage(size=(100, 100), rects=[(10, 10, 60, 40, (1, 0, 0))])
+    with PdfPages(write_pdf(tmp_path / "box.pdf", [page])) as pdf:
+        image = pdf.render(0, 1.0)
+    assert image.getpixel((30, 20)) == (255, 0, 0)
+    assert image.getpixel((30, 80)) == (255, 255, 255)
+
+
+def test_a_user_password_locks_the_file_and_an_empty_one_opens_it(tmp_path):
+    with pytest.raises(PdfRenderError):
+        PdfPages(write_pdf(tmp_path / "locked.pdf", ["secret page"], user_password="user"))
+    with PdfPages(write_pdf(tmp_path / "open.pdf", ["open page"], user_password="")) as pdf:
+        assert pdf.text(0).strip() == "open page"
 
 
 def test_a_pdf_encrypted_with_an_empty_user_password_opens_and_reads(tmp_path):
