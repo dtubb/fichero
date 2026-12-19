@@ -14,3 +14,4 @@ close #8197 duplicate #7230 : the same step 1.8; #7230 is open and waits on the 
 close #8198 done : the surface diff is built; test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder
 close #8199 duplicate #1847 : the same step 2.2; #1847 carries what is left, the hold and the confirm
 close #8200 done : artifact.move, annotation.relink and document.move for a page are each undone by the undo route; TestDropMovesAreAuditedAndUndoable
+close #8201 done : the three intents take AppEntity parameters and the delete intent asks first; ActionIntentsTypedEntitiesTests, green on the macOS runner
