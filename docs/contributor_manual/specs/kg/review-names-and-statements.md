@@ -184,7 +184,7 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
 
 #### Step 6.5 — Findings are this list; no bulk accept for judgements (#6957)
 - Behaviours: `review.findings-are-this-list`, `review.no-bulk-accept-for-judgements`
-- Tests: fichero/Tests/Unit/general/Views/Inspector/ReviewListFindingsScopeTests.swift, fichero/Tests/Unit/general/Views/Inspector/ReviewNoBulkJudgementTests.swift
+- Tests: ReviewListFindingsScopeTests.swift, ReviewNoBulkJudgementTests.swift
 - Depends on: 6.2
 - Size: S
 
