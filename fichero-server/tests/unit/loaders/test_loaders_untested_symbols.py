@@ -266,9 +266,9 @@ def test_pdf_loader_reads_each_pages_text_as_the_import_does(tmp_path):
 
 
 def test_pdf_page_text_has_plain_line_ends():
-    from fichero_server.media.pdf_text import PdfFile
+    from fichero_server.media.pdf_render import PdfPages
 
-    with PdfFile(Path(__file__).resolve().parents[4] / "test-fixtures" / "files" / "sample.pdf") as pdf:
+    with PdfPages(Path(__file__).resolve().parents[4] / "test-fixtures" / "files" / "sample.pdf") as pdf:
         assert pdf.text(0) == "Sample PDF for Fichero import tests.\nA second line of extractable text."
 
 

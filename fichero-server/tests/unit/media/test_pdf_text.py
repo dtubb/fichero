@@ -1,4 +1,4 @@
-"""``media/pdf_text.py`` reads a PDF without PyMuPDF (#4609, `importer.no-agpl-pdf-dependency`).
+"""``media/pdf_text.py`` and ``media/pdf_render.py`` read a PDF without PyMuPDF (#4609, `importer.no-agpl-pdf-dependency`).
 
 Real PDFs written by ``tests/pdf_writer.py``; nothing is mocked. No network, no model.
 """
@@ -24,8 +24,9 @@ def test_the_page_count_and_each_pages_text_are_read(tmp_path: Path):
     path = write_pdf(tmp_path / "two.pdf", [PdfPage(texts=[(72, 100, "alpha beta")]), ""])
     with PdfFile(path) as doc:
         assert doc.page_count == 2
-        assert doc.text(0).split() == ["alpha", "beta"]
-        assert doc.text(1) == ""
+    with PdfPages(path) as pdf:
+        assert pdf.text(0).split() == ["alpha", "beta"]
+        assert pdf.text(1) == ""
 
 
 def test_the_info_dictionary_is_read_and_a_missing_key_is_empty(tmp_path: Path):
@@ -47,15 +48,15 @@ def test_the_outline_keeps_levels_and_pages_in_document_order(tmp_path: Path):
         assert doc.outline() == [(1, "One", 1), (2, "One.a", 2), (1, "Two", 3), (2, "Two.a", 4)]
 
 
-def test_a_file_without_page_labels_numbers_pages_from_one(tmp_path: Path):
-    with PdfFile(write_pdf(tmp_path / "plain.pdf", [""] * 3)) as doc:
-        assert doc.page_label(2) == "3"
+def test_a_file_without_page_labels_gives_each_page_an_empty_label(tmp_path: Path):
+    with PdfPages(write_pdf(tmp_path / "plain.pdf", [""] * 3)) as pdf:
+        assert pdf.label(2) == ""
 
 
 def test_page_labels_are_read_with_their_prefix_and_style(tmp_path: Path):
     path = write_pdf(tmp_path / "labels.pdf", [""] * 3, page_labels=[{"startpage": 0, "style": "r"}])
-    with PdfFile(path) as doc:
-        assert [doc.page_label(i) for i in range(3)] == ["i", "ii", "iii"]
+    with PdfPages(path) as pdf:
+        assert [pdf.label(i) for i in range(3)] == ["i", "ii", "iii"]
 
 
 def test_a_word_is_boxed_where_it_was_drawn_measured_from_the_top_left(tmp_path: Path):

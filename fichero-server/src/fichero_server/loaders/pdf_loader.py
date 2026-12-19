@@ -68,13 +68,13 @@ class PDFLoader(MediaLoader):
                 metadata["page_count"] = doc.page_count
                 # the info dictionary under the PDF's own keys (`Title`, `Author`, ...)
                 metadata["pdf_metadata"] = doc.metadata()
-                if self.extract_text:
-                    for page_num in range(doc.page_count):
-                        page_text = doc.text(page_num)
-                        if page_text.strip():
-                            text_parts.append(f"--- Page {page_num + 1} ---\n{page_text}")
 
             with PdfPages(path) as pdf:
+                if self.extract_text:
+                    for page_num in range(pdf.count):
+                        page_text = pdf.text(page_num)
+                        if page_text.strip():
+                            text_parts.append(f"--- Page {page_num + 1} ---\n{page_text}")
                 images.extend(pdf.render(index, self.dpi / 72.0) for index in range(pdf.count))
 
             # Combine extracted text

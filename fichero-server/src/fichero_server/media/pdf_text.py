@@ -1,6 +1,7 @@
-"""Read a PDF's text, metadata, outline and page labels with pypdf (#4609).
+"""Read a PDF's metadata and outline with pypdf (#4609).
 
-Word boxes, page sizes and pictures come from ``PdfPages`` in ``media/pdf_render.py`` (pypdfium2). PyMuPDF is not used
+Page text, page labels, word boxes, page sizes and pictures come from ``PdfPages`` in ``media/pdf_render.py``
+(pypdfium2). PyMuPDF is not used
 anywhere in the engine.
 """
 
@@ -13,7 +14,7 @@ __all__ = ["PdfFile"]
 
 
 class PdfFile:
-    """An open PDF read through pypdf: ``text``, ``metadata``, ``outline`` and the page labels. Raises when the file
+    """An open PDF read through pypdf: ``metadata`` and ``outline``. Raises when the file
     is unreadable or needs a password; an encrypted file with the empty password opens."""
 
     def __init__(self, path: str | Path):
@@ -28,10 +29,6 @@ class PdfFile:
     def page_count(self) -> int:
         return len(self._reader.pages)
 
-    def text(self, index: int) -> str:
-        """The text of page ``index`` (0-based), lines joined by newlines; empty for a page with no text layer."""
-        return self._reader.pages[index].extract_text() or ""
-
     def metadata(self) -> dict[str, str]:
         """The info dictionary under the PDF's own keys (``Title``, ``Author``, ``Subject``, ``Keywords``,
         ``Creator``, ``Producer``, ``CreationDate``, ``ModDate``); a key the file does not carry is an empty string."""
@@ -40,12 +37,8 @@ class PdfFile:
         return {key: "" if info.get(f"/{key}") is None else str(info[f"/{key}"]) for key in keys}
 
     def pages(self) -> list[Any]:
-        """The pypdf pages, for a caller that reads a page's boxes or rotation."""
+        """The pypdf pages, for a caller that walks a page's content stream (``split_chapters`` reads heading sizes)."""
         return list(self._reader.pages)
-
-    def page_label(self, index: int) -> str:
-        """The label of page ``index`` (0-based); the 1-based page number when the file defines none."""
-        return str(self._reader.page_labels[index])
 
     def outline(self) -> list[tuple[int, str, int]]:
         """The bookmarks as ``(level, title, 1-based page)`` rows in document order, level 1 for a top-level

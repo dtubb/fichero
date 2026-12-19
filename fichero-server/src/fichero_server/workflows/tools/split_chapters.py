@@ -71,12 +71,14 @@ def _outline_rows(doc: Any) -> list[tuple[str, int]]:
 
 
 def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
+    """Each page's text through ``PdfPages.text`` (the import's reader) and its large heading through pypdf."""
+    from fichero_server.media.pdf_render import PdfPages
     from fichero_server.media.pdf_text import PdfFile
 
     pages: list[PdfPageText] = []
-    with PdfFile(path) as doc:
+    with PdfPages(path) as pdf, PdfFile(path) as doc:
         for index, page in enumerate(doc.pages(), start=1):
-            text = page.extract_text() or ""
+            text = pdf.text(index - 1)
             first_lines = tuple(
                 line.strip()
                 for line in text.splitlines()[:5]
