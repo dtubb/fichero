@@ -24,7 +24,7 @@ struct WordsModeViewTests {
     @Test("the table's head names the reading counted and what was read")
     func headingNamesTheReading() {
         let vocabulary = Components.Schemas.VocabularyResponse(
-            kind: "transcription", level: nil, wordsRead: 10, linesRead: 3, termCount: 1, terms: [], waitsFor: []
+            kind: "transcription", level: nil, wordsRead: 10, linesRead: 3, tooUnsureToCount: 0, termCount: 1, terms: [], waitsFor: []
         )
         #expect(WordsModeView.heading(vocabulary) == "Counted: the transcription reading · 3 lines read · 10 words")
     }
@@ -32,7 +32,7 @@ struct WordsModeViewTests {
     @Test("the table's head agrees each noun with its count")
     func headingInflectsOneLineAndOneWord() {
         let vocabulary = Components.Schemas.VocabularyResponse(
-            kind: "transcription", level: nil, wordsRead: 1, linesRead: 1, termCount: 1, terms: [], waitsFor: []
+            kind: "transcription", level: nil, wordsRead: 1, linesRead: 1, tooUnsureToCount: 0, termCount: 1, terms: [], waitsFor: []
         )
         #expect(WordsModeView.heading(vocabulary) == "Counted: the transcription reading · 1 line read · 1 word")
     }
