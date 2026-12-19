@@ -44,12 +44,14 @@ def extract_from_pdf_metadata(path: str | Path) -> dict[str, Any]:
     if not path.exists() or path.suffix.lower() != ".pdf":
         return {}
 
+    from pypdf.errors import PyPdfError
+
     from fichero_server.media.pdf_text import PdfFile
 
     try:
         with PdfFile(path) as doc:
             info = doc.metadata() or {}
-    except Exception as exc:
+    except (PyPdfError, OSError, ValueError) as exc:
         logger.warning("PDF open failed for %s: %s", path, exc)
         return {}
 
