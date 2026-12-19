@@ -926,6 +926,9 @@ def test_the_site_is_verified_against_the_live_page():
     assert rg.site_names_version("2026.12.17.2", page=lambda: "<h1>Fichero 2026.12.17.2</h1>")
     assert not rg.site_names_version("2026.12.17.2", page=lambda: "<h1>Fichero 2026.12.14</h1>")
     assert not rg.site_names_version("2026.12.17.2", page=lambda: (_ for _ in ()).throw(OSError("down")))
+    # the front of a longer version is not the version
+    assert not rg.site_names_version("2026.12.17", page=lambda: "<h1>Fichero 2026.12.17.2</h1>")
+    assert rg.site_names_version("2026.12.17", page=lambda: "<h1>Fichero 2026.12.17.</h1>")
 
 
 def test_deploy_site_ends_with_the_netlify_cli_deploy():
