@@ -214,7 +214,7 @@ for 10 minutes, five a minute, then locked; scrypt passwords; redirects re-check
 
 #### Step 2.4 — the Swift client trusts only the engine's key on loopback
 - Behaviours: `security-review.finding.client-loopback-trusts-only-the-engine-key`
-- Tests: fichero/Tests/Unit/general/Transport/RemoteCertificatePinningSessionTests.swift
+- Tests: fichero/fichero-api-client/Tests/FicheroAPIClientTests/RemoteCertificatePinningSessionTests.swift
 - Size: M
 
 #### Step 2.5 — what the engine runs, downloads and writes is pinned
