@@ -119,7 +119,7 @@ struct ModelsPaneView: View {
 
     /// The places' tree: Local and Cloud with the providers added (every one while searching), Clusters, Shared.
     private var places: [ModelsSidebarTree.Node] {
-        let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search)
+        let split = ModelsProviderRules.sidebarSplit(providers?.rows ?? [], query: search, models: answer.models)
         return ModelsSidebarTree.places(providers: split.local + split.cloud, clusters: clusters.map { ($0.id, $0.name) },
                                         otherMacs: [], models: answer.models,
                                         embedders: FeatureManager.shared.isSettingsModelsTabEnabled)
