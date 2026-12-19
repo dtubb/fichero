@@ -388,20 +388,36 @@ producer and surface below wants its own issue on milestone `segment-editor`:
 `SegmentRead` gains the fields the table marks A; the OpenAPI, MCP and CLI files are regenerated; `Segment.swift`
 keeps what it drops today.
 
-#### Step 1.2 — left out means left out
+#### Step 1.2 — left out: one predicate, following the parent (#8185)
+- Behaviours: `source.metadata.left-out-one-predicate`, `source.metadata.left-out-follows-the-parent`
+- Tests: fichero-server/tests/unit/models/test_left_out_one_predicate_8185.py, fichero-server/tests/unit/models/test_left_out_follows_the_parent_8185.py
+- Depends on: 1.1
+- Size: S
+
+#### Step 1.3 — left out means left out
 - Behaviours: `source.metadata.left-out-is-excluded-everywhere`
 - Tests: test_left_out_is_excluded_everywhere.py
-- Depends on: 1.1
+- Depends on: 1.2
 - Size: M
 
 `ordered_lines` skips a left-out line; the page export marks one; the training set skips one. Each reader of
 `ordered_lines` is listed and its tests run.
 
-#### Step 1.3 — a file's facts survive import
+#### Step 1.4 — a file's facts survive import
 - Behaviours: `source.metadata.import-keeps-what-the-file-said`, `source.metadata.file-confidence-is-kept`, `source.metadata.orientation-is-imported-and-has-an-icon`
 - Tests: test_import_keeps_what_the_file_said.py, test_file_confidence_is_kept.py, test_orientation_round_trips.py
 - Depends on: 1.1
 - Size: M
+
+After `source-model.md` Step 6.3, which classifies every construct a file carries.
+
+#### Step 1.5 — producers for what has none
+- Behaviours: `source.metadata.script-and-language-have-a-step`, `source.metadata.every-level-says-its-producer`
+- Tests: test_find_the_script_writes_segments.py, test_every_level_has_a_step.py
+- Depends on: 1.1
+- Size: M
+
+Find Words itself is #7111 part 14 and is not rebuilt here.
 
 ### Stage 2 — the Metadata control
 
@@ -415,19 +431,19 @@ The existing five facts first, moved; new fields join the menu as their steps la
 #### Step 2.2 — one icon per field, its value in words
 - Behaviours: `source.metadata.each-field-has-one-icon`, `source.metadata.icon-says-its-value`, `source.metadata.made-by-and-dates-are-shown`, `source.metadata.other-readings-are-counted`
 - Tests: SegmentFieldIconTests.swift, fichero/Tests/Unit/general/Models/SegmentOtherReadingsTests.swift
-- Depends on: 1.1, 2.1
+- Depends on: 1.1, 1.5, 2.1
 - Size: M
 
 #### Step 2.3 — part of the text, on the row, the shape and the Inspector
 - Behaviours: `source.metadata.part-of-the-text-is-shown-and-toggled`, `source.metadata.shape-carries-the-chosen-icons`
 - Tests: SegmentPartOfTextTests.swift, fichero/Tests/Unit/general/Views/Preview/DocumentOverlayTests.swift
-- Depends on: 1.2, 2.2
+- Depends on: 1.3, 2.2
 - Size: M
 
 #### Step 2.4 — everything kept, in the Inspector
 - Behaviours: `source.metadata.every-kept-field-can-be-shown`, `source.metadata.custom-attributes-are-shown`
 - Tests: InspectorAllFieldsTests.swift
-- Depends on: 1.3
+- Depends on: 1.4
 - Size: M
 
 #### Step 2.5 — the other panes' one place
@@ -445,14 +461,6 @@ The existing five facts first, moved; new fields join the menu as their steps la
 - Size: M
 
 Waits on questions 3, 4 and 5.
-
-#### Step 3.2 — producers for what has none
-- Behaviours: `source.metadata.script-and-language-have-a-step`, `source.metadata.every-level-says-its-producer`
-- Tests: test_find_the_script_writes_segments.py, test_every_level_has_a_step.py
-- Depends on: 1.1
-- Size: M
-
-Find Words itself is #7111 part 14 and is not rebuilt here.
 
 ## Test matrix
 

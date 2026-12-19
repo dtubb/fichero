@@ -59,29 +59,29 @@ A person selects one or more regions, lines or words, in the segment editor, the
 - Size: M
 
 #### Step 1.2 — The doors in the app (#6069)
-- Behaviours: `segment-actions.run-step-on-selection`, `segment-actions.run-step-in-every-menu`
+- Behaviours: `segment-actions.run-step-in-every-menu`
 - Tests: fichero/Tests/Unit/general/App/RunStepOnSegmentsTests.swift
 - Depends on: 1.1
 - Size: M
 
-#### Step 1.3 — Re-read edited segments (#6069)
-- Behaviours: `segment-actions.automatic-rerun-after-an-edit`, `segment-actions.rerun-never-pays-unasked`, `segment-actions.rerun-failure-shown-on-the-segment`
-- Tests: fichero-server/tests/unit/recipes/test_reread_edited_segments_6069.py, fichero/Tests/Unit/general/Models/SegmentRereadTests.swift
-- Depends on: 1.1
-- Size: M
-
-#### Step 1.4 — The input reading of a run on segments (#7112)
-- Behaviours: `segment-actions.input-reading-is-chosen-and-says-what-it-read`
+#### Step 1.3 — The input reading of a run on segments; a picture-only step reads every selected segment (#7112, #8185)
+- Behaviours: `segment-actions.input-reading-is-chosen-and-says-what-it-read`, `segment-actions.picture-only-step-reads-every-selected-segment`, `segment-actions.current-is-the-counting-reading`
 - Tests: fichero-server/tests/unit/recipes/test_run_step_input_reading_7112.py, fichero/Tests/Unit/general/App/RunSheetModelTests.swift
 - Depends on: 1.2
 - Size: M
 
 Engine first: `input_reading` on the start and the recorded source; then the sheet. Waits for question 7 of the view choosers review.
 
+#### Step 1.4 — Re-read edited segments (#6069)
+- Behaviours: `segment-actions.automatic-rerun-after-an-edit`, `segment-actions.rerun-never-pays-unasked`, `segment-actions.rerun-failure-shown-on-the-segment`
+- Tests: fichero-server/tests/unit/recipes/test_reread_edited_segments_6069.py, fichero/Tests/Unit/general/Models/SegmentRereadTests.swift
+- Depends on: 1.1
+- Size: M
+
 #### Step 1.5 — The run sheet from the outline (#7112)
 - Behaviours: `segment-actions.run-sheet-from-the-outline`
 - Tests: fichero/Tests/Unit/general/App/RunSheetModelTests.swift, fichero-server/tests/unit/recipes/test_run_step_input_reading_7112.py
-- Depends on: 1.4
+- Depends on: 1.3
 - Size: M
 
 #### Step 1.6 — Run a recipe or step on pages, from three places (#7112)
@@ -97,6 +97,12 @@ Engine first: `input_reading` on the start and the recorded source; then the she
 - Size: S
 
 After `recipes-run.md` Step 7.1, which serves the names. Design review 2026-12-10; DRAFT until the owner rules.
+
+#### Step 1.8 — The execution history: every step run is listed, the menus offer steps in run order (#8116, #8185)
+- Behaviours: `segment-actions.run-step-lists-every-step-run`, `segment-actions.menus-offer-steps-in-run-order`
+- Tests: fichero-server/tests/unit/recipes/test_step_rerun_on_folder.py, RunStepOnSegmentsTests
+- Depends on: 1.2
+- Size: S
 
 ## Test matrix
 

@@ -160,9 +160,15 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
 
 ### Stage 1 — The mark and the rule
 
-#### Step 1.1 — Ground truth on a reading and a region; one rule for three grains (#4947)
-- Behaviours: `truth.rule.one-function`, `truth.mark.on-a-reading`, `truth.mark.on-a-region`, `truth.mark.on-a-page`
-- Tests: fichero-server/tests/unit/recipes/test_import_ground_truth.py (extended), fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py (the reading grain), fichero-server/tests/unit/api/test_ground_truth_is_a_region.py (the region grain)
+#### Step 1.1 — One rule for three grains, one transition table (#4947, #8185)
+- Behaviours: `truth.rule.one-function`, `truth.mark.one-transition-table`
+- Tests: fichero-server/tests/unit/recipes/test_import_ground_truth.py (extended), fichero-server/tests/unit/api/test_ground_truth_transitions_8185.py
+- Size: S
+
+#### Step 1.2 — Ground truth on a reading, a region and a page, marked by a person only (#4947, #5404, #8185)
+- Behaviours: `truth.mark.on-a-reading`, `truth.mark.on-a-region`, `truth.mark.on-a-page`, `truth.mark.never-by-a-model`, `truth.mark.person-only-at-every-grain`
+- Tests: fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py (the reading grain), fichero-server/tests/unit/api/test_ground_truth_is_a_region.py (the region grain), fichero-server/tests/unit/api/test_ground_truth_person_only_every_grain_8185.py, fichero-server/tests/unit/training/test_person_reject_outranks_model_confirm_6327.py
+- Depends on: 1.1
 - Size: M
 
 ### Stage 2 — The sidebar
@@ -175,11 +181,17 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
 
 ### Stage 3 — Feeding training, the bake-off and the export
 
-#### Step 3.1 — One set feeds every trainer and measure; exports carry it (#5894, #4946)
-- Behaviours: `truth.feeds.training-and-the-bake-off`, `truth.export.carries-provenance`
-- Tests: fichero-server/tests/unit/training/test_train_on_the_persons_corrections_5700.py (extended), fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py, fichero-server/tests/unit/remote_read/test_read_package.py
+#### Step 3.1 — One set feeds every trainer and measure; every model scored per step (#5894, #6749)
+- Behaviours: `truth.feeds.training-and-the-bake-off`, `truth.measure.every-model-scored-per-step`
+- Tests: fichero-server/tests/unit/training/test_train_on_the_persons_corrections_5700.py (extended), fichero-server/tests/unit/training/test_bakeoff_dataset_5894.py, fichero-server/tests/unit/recipes/test_step_table_6749.py
 - Depends on: 1.1
-- Size: M
+- Size: S
+
+#### Step 3.2 — Exports carry the ground truth's provenance (#4946)
+- Behaviours: `truth.export.carries-provenance`
+- Tests: fichero-server/tests/unit/remote_read/test_read_package.py
+- Depends on: 1.1
+- Size: S
 
 ## Test matrix
 
