@@ -130,12 +130,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   own lines (`fichero-server/tests/unit/importers/test_alto_multi_page_reads_every_page.py`).
 - `importer.folder-status-names-its-folder` — **[OK]** (#5584) a folder import's status (`GET /api/ingest/status/{task_id}`) answers the id of the
   folder it made (`_made_folder_id`; `fichero-server/tests/unit/recipes/test_setup_through_mcp_edges.py`).
-- `importer.same-name.files-from-different-folders-both-import` — **[PARTIAL]** (#7241) files of one name from
+- `importer.same-name.files-from-different-folders-both-import` — **[OK]** (#7241) files of one name from
   different folders all come in, each its own page keeping its name, by every way in; a layout file that could
   belong to two images of one name pairs with neither and is listed as unpaired with that reason. *Built:* by
-  path and by upload (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* a
-  layout file that names its image inside is not matched against the twins; and the behaviour must survive the
-  move to one set importer, which is why it rides that step.
+  path and by upload, through the one set importer; a layout file whose own name matches no image and which
+  names inside an image that is in the drop twice pairs with neither
+  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`).
 - `importer.format-coverage-gaps` — **[PARTIAL]** (#7263) every format the importer accepts either yields a page
   with its text or says in words why not. *Built:* the fixture set of accepted formats; a legacy `.doc` lands with
   its text; audio, video and HEIC stills with no text carry `no_text_reason`, a sentence
