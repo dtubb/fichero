@@ -23,6 +23,7 @@ Every subcommand is one thing the 2026.11.14 release needed a person for
                               the record (issues, milestones, specs) when none are hand-written
     check-stamp VERSION       the stamped MARKETING_VERSION and engine version equal VERSION
     verify-appcast BUILD      wait for BUILD in the live appcast (publish is not done before)
+    verify-site VERSION       wait for VERSION on the live tubb.ca/apps/fichero/ page (#8106)
 
   morning release (scripts/morning-release.sh):
     lock PATH PID             take the run lock; exit 1 while a live run holds it
@@ -56,6 +57,7 @@ XCCONFIG = ROOT / "fichero" / "Configs" / "Version.xcconfig"
 # still reached users, so its number is never reused (2026-12-17: build 52 was chosen twice).
 WITHDRAWN = ROOT / "fichero" / "Configs" / "withdrawn-builds.txt"
 FEED_URL = os.environ.get("SPARKLE_FEED_URL", "https://tubb.ca/apps/fichero/appcast.xml")
+SITE_URL = os.environ.get("FICHERO_SITE_URL", "https://tubb.ca/apps/fichero/")
 THIN_CMD = ["tmutil", "thinlocalsnapshots", "/", "40000000000", "4"]
 SF_DATALESS = 0x40000000  # <sys/stat.h>: file content lives in iCloud, not on disk
 STATUSES = ("OK", "FAILED", "SKIPPED", "PENDING")
@@ -756,6 +758,25 @@ def wait_for_appcast(build: int, minutes: float, *, has=appcast_has_build, sleep
     return False, f"error: build {build} is not in the live appcast at {FEED_URL} after {minutes:g} minutes"
 
 
+def site_names_version(version: str, *, page=lambda: fetch_feed(SITE_URL)) -> bool:
+    try:
+        return version in page()
+    except Exception:  # noqa: BLE001 (an unreadable page is not proof)
+        return False
+
+
+def wait_for_site(version: str, minutes: float, *, has=site_names_version, sleep=time.sleep,
+                  interval: float = 30.0) -> tuple[bool, str]:
+    """#8106: a pushed tubb.ca repo is not a deployed site; the Site row is OK only when the live page names the version."""
+    tries = max(1, int(minutes * 60 / interval))
+    for attempt in range(tries):
+        if has(version):
+            return True, f"  live site names version {version}"
+        if attempt + 1 < tries:
+            sleep(interval)
+    return False, f"error: version {version} is not on the live page {SITE_URL} after {minutes:g} minutes"
+
+
 # ── CLI ──────────────────────────────────────────────────────────────────────
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -805,6 +826,9 @@ def main(argv: list[str] | None = None) -> int:
     va = sub.add_parser("verify-appcast")
     va.add_argument("build", type=int)
     va.add_argument("--minutes", type=float, default=float(os.environ.get("FICHERO_APPCAST_WAIT_MINUTES", "10")))
+    vs = sub.add_parser("verify-site")
+    vs.add_argument("version")
+    vs.add_argument("--minutes", type=float, default=float(os.environ.get("FICHERO_SITE_WAIT_MINUTES", "10")))
     a = p.parse_args(argv)
     summary_file = Path(os.environ.get("FICHERO_RELEASE_SUMMARY", ROOT / "build" / "releases" / "summary.tsv"))
 
@@ -880,6 +904,8 @@ def main(argv: list[str] | None = None) -> int:
         ok, msg = problem is None, problem or f"  stamp OK: app and engine are at {a.version}"
     elif a.cmd == "verify-appcast":
         ok, msg = wait_for_appcast(a.build, a.minutes)
+    elif a.cmd == "verify-site":
+        ok, msg = wait_for_site(a.version, a.minutes)
     elif a.cmd == "may-publish":
         ok, msg = may_publish(summary_rows(summary_file), a.dmgs, a.version, a.build)
     else:
