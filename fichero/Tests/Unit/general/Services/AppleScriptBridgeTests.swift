@@ -29,6 +29,18 @@ struct AppleScriptBridgeTests {
         }
     }
 
+    @Test("a refused AppleScript command says the engine's words; without them it names the status (#3931)")
+    func refusalSaysTheEngineWords() async {
+        let body = UndocumentedPayload(body: HTTPBody(#"{"detail":"This chain has no steps."}"#))
+        let refused: Error = await AppleScriptBridgeError.refused(409, body)
+        #expect(refused.localizedDescription == "This chain has no steps.")
+
+        let bare: Error = await AppleScriptBridgeError.refused(503, UndocumentedPayload())
+        #expect(bare.localizedDescription == "Unexpected response: HTTP 503")
+        let invalid: Error = AppleScriptBridgeError.validationError("limit must be positive")
+        #expect(invalid.localizedDescription == "limit must be positive")
+    }
+
     @Test("AppleScript inputs round-trip through OpenAPI object container")
     func inputsContainerRoundTrip() throws {
         let inputs: [String: any Sendable] = [
