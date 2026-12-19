@@ -86,22 +86,26 @@ The stores are the `@Observable` classes under `fichero/fichero/Models/` (78 at 
 
 Each of these is two live paths doing one job. The first stage keeps one and deletes the other.
 
-- `observable.one-refresh-route` — **[BROKEN]** (#7232) a change reaches a store by the change stream and by no
+- `observable.one-refresh-route` — **[OK]** (#7232) a change reaches a store by the change stream and by no
   second route. Today a segment edit made in a window also force-reloads the page's segments and posts
   `SegmentEditRunner.didChange` (and `SourceDirection.didChange` for a direction set on a source), and
   `SegmentChangeObserver` and `ReadingOrderStore` re-read on the post, while the stream carries the same change
   with its segment ids and `SegmentStore.apply` patches the named rows. Kept: the stream. Deleted: the two
   notification names, `SegmentChangeObserver`, and the forced reload; the surfaces that listened observe the store.
-  **Built 2026-12-06 (#7232), tag to change at landing:** the two names, `SegmentChangeObserver` and the forced
+  **Built 2026-12-06 (#7232), landed:** the two names, `SegmentChangeObserver` and the forced
   reload are deleted; the Reader and `ReadingOrderStore` follow `SegmentStore`'s revision for their page, and a
-  `source_setting` event for a folder now names every page below it (`test_source_setting_event_names_the_pages_below.py`).
-- `observable.inspector-kg-section-reads-claim-store` — **[BROKEN]** (#3186) the Inspector's knowledge-graph
+  `source_setting` event for a folder now names every page below it. *Tests:*
+  `fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift`,
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`,
+  `fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift`,
+  `fichero-server/tests/unit/api/test_source_setting_event_names_the_pages_below.py`.
+- `observable.inspector-kg-section-reads-claim-store` — **[OK]** (#3186) the Inspector's knowledge-graph
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its
   own claim fetch and grouping. Kept: the store. Deleted: the three forwarded services and the section's own fetch.
   *Tests:* `KnowledgeGraphInspectorSectionTests.testInspectorSectionTakesNoServiceAndReadsTheStoreGraph`,
   `ClaimStoreGraphTests`, `ClaimStoreRoutingTests.testInspectorPruneRoutesThroughTheStore`.
-  **Built 2026-12-07 (#3186), tag to change at landing:** the section takes no service and reads
+  **Built 2026-12-07 (#3186), landed:** the section takes no service and reads
   `ClaimStore.graphs.graph(for:)`, one grouped read per document and scope, so the Inspector and the Reader
   do not overwrite each other; curation, delete, merge and the change-stream delete patch every held graph in place.
 - `observable.fonts-fetched-through-the-generated-client` — **[OK]** (#5263) `BundledFonts` lists and fetches
@@ -254,12 +258,12 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 #### Step 1.1 — a segment edit refreshes by the change stream alone (#7232)
 - Behaviours: `observable.one-refresh-route`
-- Tests: to add in fichero/Tests/Unit/general/Models/SegmentEditTests.swift: an edit makes no NotificationCenter post and the Reader and the Order list still change; fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift
+- Tests: fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift
 - Size: M
 
 #### Step 1.2 — the Inspector's KG section reads claims from ClaimStore alone (#3186)
 - Behaviours: `observable.inspector-kg-section-reads-claim-store`
-- Tests: to add in fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift: the section takes no service and shows the store's claims
+- Tests: fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift, fichero/Tests/Unit/general/Models/ClaimStoreGraphTests.swift
 - Size: M
 
 #### Step 1.3 — each font file comes through the generated client (#5263)
