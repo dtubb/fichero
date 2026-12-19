@@ -1,6 +1,8 @@
 {
   "_doc": "Repo paths named in docs that do not exist, on purpose. `absent_on_purpose` maps each path (or a prefix ending in /) to WHY, because an entry that says only 'allowlisted' is a placeholder and a file of placeholders is a wall of permissions nobody can audit (#5095: 551 of 569 paths excused by one pasted sentence). `known_absent_paths` is the older reason-less list, kept working and counted as debt: move an entry across when you know why it is there. Every other absent path is a bug. See AGENTS.md.",
   "absent_on_purpose": {
+    "build/releases/ios-launch-crash": "Written by the iOS upgrade-launch gate when the simulator launch crashes; absent until a run crashes (#8041).",
+    "fichero/Configs/withdrawn-builds.txt": "The withdrawn-builds ledger: release_guard.py withdraw-build creates it on the first withdrawal, so it is absent until then (#8095).",
     ".claude/worktrees": "Generated output a build or test run creates; absent from a clean checkout. Named in contributor-machine-setup.md as what NOT to copy to a new machine.",
     "__pycache__": "Generated output a build or test run creates; absent from a clean checkout. Named in contributor-machine-setup.md as what NOT to copy to a new machine.",
     "build": "Generated output a build or test run creates; absent from a clean checkout. Named in contributor-machine-setup.md as what NOT to copy to a new machine.",
