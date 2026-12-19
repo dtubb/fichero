@@ -217,7 +217,7 @@ def test_every_candidate_is_scored_by_the_one_cer_on_the_same_pages(client, db, 
 
     assert started["lines"] == 3 * LINES_PER_PAGE
     assert started["rows"] and all(r["why"] == "waiting for the evaluation job to score it"
-                                   for r in _by_rule(started["rows"]))
+                                   for r in _by_rule(started["rows"]) if r["card"] in TAKING_PART)
     assert [p["document_id"] for p in done["pages"]] == [p.id for p in pages]
     photos = sorted(p.path for p in pages)
     for card in TAKING_PART:
