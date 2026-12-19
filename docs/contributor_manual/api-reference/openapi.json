@@ -98299,6 +98299,16 @@
           "synced_host": {
             "$ref": "#/components/schemas/SyncedHost",
             "nullable": true
+          },
+          "volume_kind": {
+            "type": "string",
+            "title": "Volume Kind",
+            "default": "unknown"
+          },
+          "volume_warning": {
+            "type": "string",
+            "nullable": true,
+            "title": "Volume Warning"
           }
         },
         "type": "object",
