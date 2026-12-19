@@ -50,13 +50,13 @@ jobs:
           xcodebuild -version
           sysctl -n hw.ncpu hw.memsize
       - name: SwiftPM cache
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: .ci/SourcePackages
           key: shards-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: DerivedData cache
         id: dd
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: .ci/DerivedData
           key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
@@ -129,13 +129,13 @@ jobs:
           fi
           ls -lh products.tar.zst
           echo "PACK_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: products
           path: products.tar.zst
           compression-level: 0
           retention-days: 3
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: shards
           path: shards/
@@ -147,7 +147,7 @@ jobs:
           du -sh "$DERIVED" || true
       - name: Save DerivedData
         if: ${{ !cancelled() }}
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: .ci/DerivedData
           key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
@@ -188,10 +188,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.CANDIDATE }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: products
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: shards
           path: shards
@@ -242,7 +242,7 @@ jobs:
           for f in s.get("testFailures", [])[:60]:
               print(f"  - FAIL {f.get('testIdentifierString') or f.get('testName')}")
           PY
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: result-${{ matrix.shard }}
