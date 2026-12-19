@@ -38,6 +38,8 @@ WORDS_ONLY_ALTO = FIXTURES / "altoxml_glyph_00001.alto.xml"
 #: Real PAGE XML whose lines carry their OWN TextEquiv as well as their words'.
 LINES_AND_WORDS_PAGE = FIXTURES / "ocrd_gt_aepinus_0020.page.xml"
 ALTO_NS = "{http://www.loc.gov/standards/alto/ns-v2#}"
+#: Real Tesseract hOCR: text only on its `ocrx_word` spans, as Tesseract always writes it.
+WORDS_ONLY_HOCR = FIXTURES / "corpus" / "tesseract_english_hocrtools-tess.hocr"
 
 #: A right-to-left line whose words the file lists LEFT TO RIGHT across the page (visual order):
 #: "עולם" at x=100, "שלום" at x=500. Read right to left the line says "שלום עולם".
@@ -89,7 +91,65 @@ def _expected_line_texts(path: Path) -> list[str]:
     ]
 
 
+def _page_xml_with_text_only_on_its_words() -> tuple[bytes, list[str]]:
+    """The real PAGE file with every TextLine's own TextEquiv taken out (a PAGE `Word/TextEquiv`
+    under a line with none of its own), and each line's words joined in the file's order."""
+    root = etree.parse(str(LINES_AND_WORDS_PAGE)).getroot()
+    ns = root.tag[: root.tag.index("}") + 1]
+    expected = []
+    for line in root.iter(f"{ns}TextLine"):
+        for own in line.findall(f"{ns}TextEquiv"):
+            line.remove(own)
+        expected.append(" ".join(word.findtext(f"{ns}TextEquiv/{ns}Unicode") for word in line.findall(f"{ns}Word")))
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8"), expected
+
+
+def _hocr_line_texts(path: Path) -> list[str]:
+    """Each `ocr_line`'s `ocrx_word` spans joined in the file's order; a line with no word text is left out."""
+    from lxml import html
+
+    def of_class(element, name: str):
+        return element.xpath(f".//*[contains(concat(' ', normalize-space(@class), ' '), ' {name} ')]")
+
+    texts = []
+    for line in of_class(html.fromstring(path.read_bytes()), "ocr_line"):
+        words = ["".join(word.itertext()).strip() for word in of_class(line, "ocrx_word")]
+        if any(words):
+            texts.append(" ".join(word for word in words if word))
+    return texts
+
+
 class TestWordsOnlyGiveTheLineAReading:
+    def test_a_page_xml_file_with_text_only_on_its_words_gives_every_line_a_reading(self, db, client):
+        """PAGE XML through the same import route: with no TextEquiv of its own, each line reads its
+        Words' text joined in the file's order, and that reading is the file's, not a person's."""
+        data, expected = _page_xml_with_text_only_on_its_words()
+        assert not [s for s in read_page("pagexml", data).segments if s.kind == "line" and s.readings], (
+            "the file handed to the import still gives a line its own text")
+        doc_id = _page(db, "aepinus.jpg")
+        pass_id = _upload(client, doc_id, "aepinus.page.xml", data)
+
+        lines = [s for s in _segments(client, doc_id, pass_id) if s["kind"] == "line"]
+        assert len(lines) == len(expected) == 21
+        assert sorted(s["text"] or "" for s in lines) == sorted(expected)
+        line = next(s for s in lines if s["text"].startswith("deninge thogeuen"))
+        body = client.get(f"/api/segments/{line['id']}/readings").json()
+        [reading] = [item for item in body["items"] if item["kind"] == "transcription"]
+        assert reading["provenance_kind"] == "external_import"
+
+    def test_an_hocr_file_with_text_only_on_its_words_gives_every_line_a_reading(self, db, client):
+        """Tesseract's hOCR has text only in its `ocrx_word` spans: each `ocr_line` that holds a
+        word with text reads those words joined in the file's order."""
+        expected = _hocr_line_texts(WORDS_ONLY_HOCR)
+        assert expected, "the fixture no longer holds a line with word text"
+        doc_id = _page(db, "tess.png")
+        pass_id = _upload(client, doc_id, "tess.hocr", WORDS_ONLY_HOCR.read_bytes())
+
+        lines = [s for s in _segments(client, doc_id, pass_id) if s["kind"] == "line"]
+        assert sorted(s["text"] for s in lines if s["text"]) == sorted(expected)
+        words = [s for s in _segments(client, doc_id, pass_id) if s["kind"] == "word" and s["text"]]
+        assert sum(len(text.split(" ")) for text in expected) == len(words)
+
     def test_every_line_reads_its_words_joined_in_the_files_order(self, db, client):
         """The paderov case: an mm10 ALTO with text only on its words. Every line the segment list
         draws must carry its words' text, in the order the file gives them, so no row says
