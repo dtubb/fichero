@@ -108115,6 +108115,7 @@
               "model-missing",
               "runtime-unavailable",
               "memory",
+              "gpu-memory",
               "network",
               "files-unavailable",
               "model-broken",
