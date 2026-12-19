@@ -51,9 +51,10 @@ class MigrationFailure:
 
 
 def _after_open() -> None:
-    """The checkpoint of an ALTER here: none at the ALTER, which runs inside the migration's transaction (a CHECKPOINT
-    cannot). `Database._checkpoint_after_migrations` runs one after every open-time migration, and the kill matrix
-    (`test_kill_matrix.py`) holds that for each ALTER below (#8041, #8050)."""
+    """Stands for the checkpoint of an ALTER below: none runs at the ALTER, which is inside the migration's transaction
+    (a CHECKPOINT cannot run there). `Database._checkpoint_after_migrations` runs one after the open-time migrations.
+    `test_kill_matrix.py` drives only `documents.language`, `documents.language_meta` and `kept_exports.keep_up_to_date`
+    among them; the `workflows`, `saved_searches` and `spatialnode` ALTERs are not driven by it (#8041, #8050)."""
 
 
 def _run_atomic_migration(
