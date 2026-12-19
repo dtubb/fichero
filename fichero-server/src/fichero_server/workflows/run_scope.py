@@ -39,7 +39,7 @@ def node_document_ids(nodes: Any) -> list[str]:
 
 
 #: Tools that write to a path the recipe names or run a program on the Mac (`cli_agent`), and sources that read the library by a word or a name instead of by a page.
-_PATH_WRITING_TOOLS = frozenset({"export_documents", "write_file", "cli_agent"})
+PATH_WRITING_TOOLS = frozenset({"export_documents", "write_file", "cli_agent"})
 _LIBRARY_WIDE_SOURCES = frozenset({"search", "collection", "artifacts_source", "annotations_source"})
 
 
@@ -51,7 +51,7 @@ def recipe_hazard(nodes: Any) -> str | None:
         if not isinstance(node, dict):
             continue
         tool, inputs, config = node.get("tool"), node.get("inputs") or {}, node.get("config") or {}
-        if tool in _PATH_WRITING_TOOLS:
+        if tool in PATH_WRITING_TOOLS:
             return f"A recipe with a {tool} step writes to a path or runs a program on the Mac: not for a caller whose reads differ page by page."
         if tool in _LIBRARY_WIDE_SOURCES or (tool == "folder" and not (inputs.get("folder_id") or config.get("folder_id"))):
             return f"A recipe with a {tool} source reads by a word or a name, not by pages you may read."

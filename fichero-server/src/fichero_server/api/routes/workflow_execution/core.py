@@ -32,6 +32,7 @@ from fichero_server.api.main import (
 from fichero_server.models import Workflow
 from fichero_server.workflows.activity import get_activity_tracker
 from fichero_server.workflows.run_progress import summarize_run_state
+from fichero_server.workflows.run_scope import PATH_WRITING_TOOLS
 from fichero_server.workflows.workflow_store import WorkflowStore
 
 
@@ -528,14 +529,11 @@ def _missing_model_reason(tool_name: str, display_name: str, model_kind: str, co
     (no key, no model configured), and an embedding or line reader kind is not yet a `model_kind`."""
     if model_kind != "speech" or config.get("audio_mode", "local_whisper") != "local_whisper":
         return None
-    from fichero_server.llm.whisper_runtime import UnknownWhisperModelError, is_installed  # noqa: PLC0415
+    from fichero_server.llm.whisper_runtime import is_installed  # noqa: PLC0415
 
-    size = str(config.get("whisper_model_size", "base"))
-    try:
-        if is_installed(size):
-            return None
-    except UnknownWhisperModelError:
-        return f"{display_name} was given a Whisper model size '{size}' that does not exist. Pick one of the sizes in its settings."
+    size = str(config.get("whisper_model_size", "base"))  # an unknown size is refused by the tool's schema enum first
+    if is_installed(size):
+        return None
     return (f"{display_name} needs a speech model and none is installed: the Whisper model '{size}' is not on this Mac. "
             "Add one in the Models window, or pick another speech setting.")
 
@@ -557,10 +555,6 @@ def _one_tool_recipe(tool: Any, config: dict[str, Any]) -> Workflow:
         edges=[{"id": f"source-{port}", "source": "source", "target": tool.name, "source_port": port, "target_port": port}
                for port in sorted(fed)],
     )
-
-
-#: Tools that write to a path the caller names or run a program: a recipe may hold them, a click on one tool may not start them.
-from fichero_server.workflows.run_scope import _PATH_WRITING_TOOLS as _NEVER_RUN_ALONE  # noqa: E402
 
 
 def _refuse_wide_config(tool: Any, config: dict[str, Any]) -> None:
@@ -606,7 +600,7 @@ async def run_tool_alone(
         raise HTTPException(status_code=400, detail=str(refused)) from refused
     if named:
         await write_check(http_request, library_path, db, list(dict.fromkeys(named)))
-    if tool.name in _NEVER_RUN_ALONE:
+    if tool.name in PATH_WRITING_TOOLS:  # writes a path or runs a program: a recipe may hold it, one click may not start it
         raise HTTPException(status_code=400, detail=f"{tool.display_name or tool.name} writes to a path or runs a program, so it cannot be run alone on pages. Use it in a recipe.")
     _refuse_wide_config(tool, request.config)
     config = {**(tool.config_defaults or {}), **request.config}
