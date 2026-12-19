@@ -155,7 +155,7 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
     tests = [n for n in names if n.endswith(".py") and any(fnmatch.fnmatch(Path(n).name, g) for g in cfg.test_globs)]
-    names = [n for n in names if n.endswith(".py")]
+    changed, names = names, [n for n in names if n.endswith(".py")]
     lint = subprocess.run(["ruff", "check", "--", *names], cwd=worktree, capture_output=True, text=True) if names else None
     parts = ([said] if rc == 1 else []) + ([lint.stdout.strip()] if lint and lint.returncode else [])
     if not parts and tests:  # the step's own tests: the unit rung's changed files; a run that did not finish is the ladder's to judge
@@ -163,18 +163,18 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
         if not t.get("ok") and not t.get("timed_out"):
             parts.append(f"FAIL: the changed tests {', '.join(tests)}\n{(t.get('stdout_tail') or '').rstrip()}\n{(t.get('stderr_tail') or '').rstrip()}".rstrip())
     if not parts:
-        parts.append(_on_current_base(worktree, head, pinned, cfg, names))
+        parts.append(_on_current_base(worktree, head, pinned, cfg, names, changed))
     return "\n".join(x for x in parts if x)[-3000:]
 
 
-def _on_current_base(worktree, head: str, pinned, cfg, names: list[str]) -> str:
+def _on_current_base(worktree, head: str, pinned, cfg, names: list[str], changed: list[str]) -> str:
     """#8091 part 3: the DONE is refused until every guard and every test of each touched directory (`affected.touched_dir_tests`) pass on
     `head` merged with the pinned copy's origin tip, the way the check and the train judge it; the red output goes back in the session.
     "" when green, when `head` already holds the tip and the plain run above judged it, or when the tests did not finish (the ladder judges)."""
     from fichero_builder import affected, check_tool
     merged, tip = check_tool._merged_with_base(worktree, head, pinned)
     text = ""
-    if merged and (red := check_tool._forced_on_base(worktree, head, pinned, cfg, ())) is not None:
+    if merged and (red := check_tool._forced_on_base(worktree, head, pinned, cfg, (), changed)) is not None:
         text = red.get("reason", "") + "\n" + "\n".join(f"FAIL: {x['name']}\n{(x.get('stdout_tail') or '').rstrip()}\n{(x.get('stderr_tail') or '').rstrip()}".rstrip()
                                                       for x in red.get("results") or [] if not x.get("ok"))
     is_test = lambda f: any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs)  # noqa: E731

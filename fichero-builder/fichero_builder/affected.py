@@ -134,6 +134,11 @@ def touched_dir_tests(changed: list[str], blobs: dict[str, str], is_test) -> lis
     return sorted(f for f in blobs if is_test(f) and any(f.startswith(d) for d in dirs))
 
 
+def under_touched_dir(f: str, changed: list[str]) -> bool:
+    """#8091: a test file under the tests/unit directory of a touched src directory is the lane's to fix; a known red never excuses it."""
+    return f in touched_dir_tests(changed, {f: ""}, lambda _f: True)
+
+
 def select(root, changed: list[str], blobs: dict[str, str], cfg_test_globs: tuple, python_path: tuple[str, ...], always: tuple,
            cache_dir: Path | None = None) -> dict:
     """{"whole": reason or '', "tests": [files], "changed_tests": [files], "always": [files]}: the tests this change can affect.

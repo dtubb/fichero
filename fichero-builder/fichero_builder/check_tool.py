@@ -1669,8 +1669,8 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
     changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
     by = (changed,) if changed is not None else ()
     r = guards(tree, cfg, *by, **({"force": force} if force else {}))
-    if r["ok"]:  # #8091: every guard also runs on head merged with the current base (what the train lands); `force` = the guards a train sent the step back for
-        if (red := _forced_on_base(root, head, pinned, cfg, force, **scratch)) is not None:
+    if r["ok"]:  # #8091: the guards the diff selects (every guard without guards_by_diff) also run on head merged with the current base (what the train lands); `force` = the guards a train sent the step back for
+        if (red := _forced_on_base(root, head, pinned, cfg, force, changed, **scratch)) is not None:
             return red
     reds = [x for x in r.get("results") or [] if not x.get("ok")]
     if r["ok"] or not reds or not all(STALE_ENTRY.search(f"{x.get('stdout_tail', '')}\n{x.get('stderr_tail', '')}") for x in reds):
@@ -1706,14 +1706,14 @@ def _merged_with_base(root, head: str, pinned) -> tuple[str, str]:
     return ((_lines(root, *who, "commit-tree", tree_id, "-p", head, "-p", tip, "-m", "check: head merged with the current base") or [""])[0] if tree_id else ""), tip
 
 
-def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, **scratch) -> dict | None:
-    """The guards `force` names (every guard when empty), run over head merged with the current base; the red result, or None when green or not runnable."""
+def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, changed: list[str] | None = None, **scratch) -> dict | None:
+    """The guards `force` names (every guard when empty), run over head merged with the current base, selected by `changed` as the first run is; the red result (a conflict or a missing tip is red), or None when green or head already holds the tip."""
     merged, tip = _merged_with_base(root, head, pinned)
-    if not merged:
-        return None
+    if not merged:  # no tip or a conflict is red (#8091); head already holding the tip is not
+        return None if tip and _git(root, "merge-base", "--is-ancestor", tip, head)["ok"] else {"ok": False, "reason": f"head does not merge cleanly with the current base {tip[:9] or '(no tip)'}: the merged-base run could not run", "results": []}
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0)) if force else guards(mtree, cfg)
+        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0), changed, force) if force else guards(mtree, cfg, changed)
     finally:
         drop_tree(root, mtree)
     if r["ok"]:
@@ -3659,7 +3659,7 @@ def _past_known_reds(run, changed: list[str], tracked: list[str], base, everythi
     and the cases left out.
     ponytail: base is judged per FILE (_base_runs' FILE-RESULTS); a case-level base judge needs per-case results from the base run.
     ponytail: the head run stops at its first red (-x), so k known reds cost k+1 runs; a run without -x would cost one."""
-    from . import ci
+    from . import affected, ci
     known = _known_reds()
     left_out: list[str] = []
     while True:
@@ -3672,7 +3672,7 @@ def _past_known_reds(run, changed: list[str], tracked: list[str], base, everythi
             break
         cases = [c for c in ci.failing("\n".join(x.get("stdout_tail") or "" for x in r.get("runs") or [r])) if c not in left_out]
         files = {c: _tracked_file(c.split("::")[0], tracked) for c in cases}
-        if not cases or any(not f or f in changed for f in files.values()):
+        if not cases or any(not f or f in changed or affected.under_touched_dir(f, changed) for f in files.values()):
             break
         new = [c for c in cases if c not in known]
         red_on_base = base(sorted({files[c] for c in new})) if new and base else {}
