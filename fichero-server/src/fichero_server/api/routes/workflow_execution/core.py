@@ -564,23 +564,22 @@ from fichero_server.workflows.run_scope import _PATH_WRITING_TOOLS as _NEVER_RUN
 
 
 def _refuse_wide_config(tool: Any, config: dict[str, Any]) -> None:
-    """A run-alone config is bounded by the tool's own schema: only its settings, each of the kind it declares, in a small body."""
+    """A run-alone config is bounded by the tool's own schema: only its settings, each of the kind it declares. A model tool's
+    schema is a flat map of settings (`llm_base.merge_config_schema`); a built-in tool's is a JSON Schema object, read by its
+    `properties`. The request model bounds the body's size."""
     import jsonschema  # noqa: PLC0415
 
-    problems = [f"'{key}' is not a setting of {tool.display_name or tool.name}" for key in config if key not in tool.config_schema]
+    schema = tool.config_schema or {}
+    settings = schema.get("properties", {}) if schema.get("type") == "object" else schema
+    problems = [f"'{key}' is not a setting of {tool.display_name or tool.name}" for key in config if key not in settings]
     for key, value in config.items():
-        if key in tool.config_schema:
+        if key in settings:
             try:
-                jsonschema.validate(value, {k: v for k, v in tool.config_schema[key].items() if k in ("type", "enum", "items", "additionalProperties")})
+                jsonschema.validate(value, {k: v for k, v in settings[key].items() if k in ("type", "enum", "items", "additionalProperties")})
             except jsonschema.ValidationError as bad:
                 problems.append(f"'{key}': {bad.message}")
-    if len(json.dumps(config, default=str)) > _MAX_ALONE_CONFIG_CHARS:
-        problems.append("the settings are too large")
     if problems:
         raise HTTPException(status_code=400, detail="; ".join(problems))
-
-
-_MAX_ALONE_CONFIG_CHARS = 20_000
 
 
 @router.post("/run-tool", status_code=202, responses={400: {"model": ErrorDetail, "description": (
