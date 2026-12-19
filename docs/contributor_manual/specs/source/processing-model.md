@@ -1404,6 +1404,39 @@ since Set Up and the Recipes window show the steps the engine serves.
 | Scripter | CLI `--help` | y | generated from the route docs (`designer.names.help-says-step-and-the-names`) |
 | Reference | capability/endpoint reference | y | generated |
 
+## Conflicts between specs, and the line that wins (review of 2026-12-19, #8125)
+
+The later ruling wins. Each line names where the losing text lives, so the next edit of that spec finishes the change.
+
+1. A workflow is not a Step: it is the saved graph that carries one out (section B). `../ui/workflows.md` was changed.
+2. Presets are retired as section J says. `../ui/workflows.md` question 8 ("none are pruned") is struck.
+3. Training is one design: a step's Teach tab (`../ui/recipes-window.md`, section D). `recipe-designer.md` sections 10 and
+   19 (a Train page) become one line per teachable step in Set Up that links to Teach; the "Train a Model" step kind
+   (`train-a-model` in the job registry, section C) leaves the table.
+4. The Training window is gone (owner, 2026-12-10). Text that still names it, in `../compute/distillation.md`,
+   `../ui/models-and-compute-window.md`, `../compute/jobs-and-fine-tuning.md` and the app's `training-window.*` ids, is read as
+   the Recipes window's Teach tab.
+5. A teacher is any model, step or sequence of steps (ruling 12). `../compute/distillation.md` and
+   `../ui/models-and-compute-window.md` ("a hosted model") are read that way.
+6. When a score may be shown has one table, in the step contract (`../compute/correct-measure-distil.md`). The thresholds in
+   `../compute/training-and-evaluation.md`, `../compute/distillation.md` and the code's 100 lines on 2 pages are read
+   against it.
+7. A language is stored as a tag; a name is for display (`recipes/names.py` registry). `languages-scripts-signs.md` lines
+   that store a name are read as tags.
+8. One translation target per project (`recipes/answers.py`, #7162) is replaced by a list of hops (ruling 13).
+9. A library's languages come from its settings (ruling 14); `languages-scripts-signs.md` no longer says there is no table.
+10. A rate-limited run pauses (`../compute/runner-reliability.md` says "stopped" in one line and "pauses" in its decision;
+    the decision wins).
+11. The one button that adopts a trained model is **Use This**, with Undo (section A, the table of words).
+12. Agreement between two readers is not a score against truth: a spec line that tags it as a comparison result is
+    wrong where corrected lines exist (`../compute/training-and-evaluation.md`, the measures table).
+13. Everything anchors to its source segment (ruling 15), not readings only; the `source.tie.*` lines are gaps (#6415, #6443).
+14. `recipe-designer.md` names a Step 20.4 that does not exist, and `../build-order.md` lists processing-model steps this spec
+    has renumbered. Both are regenerated from the build order below when that file changes.
+15. A spec that names a language as if it were the product ("Modernización (Spanish)", "Translate into English",
+    `transcribe_paleography_es_*` as examples in `recipe-designer.md`, `recipes-run.md`, `../ui/activity-pane.md`) is read
+    with the generated names of section F; no new line names a language that way.
+
 ## Questions for the owner
 
 Open after the consolidation of 2026-12-19 (#8125); none is answered here.
