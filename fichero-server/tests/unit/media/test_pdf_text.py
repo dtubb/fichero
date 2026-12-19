@@ -49,14 +49,12 @@ def test_the_outline_keeps_levels_and_pages_in_document_order(tmp_path: Path):
 
 def test_a_file_without_page_labels_numbers_pages_from_one(tmp_path: Path):
     with PdfFile(write_pdf(tmp_path / "plain.pdf", [""] * 3)) as doc:
-        assert doc.has_page_labels() is False
         assert doc.page_label(2) == "3"
 
 
 def test_page_labels_are_read_with_their_prefix_and_style(tmp_path: Path):
     path = write_pdf(tmp_path / "labels.pdf", [""] * 3, page_labels=[{"startpage": 0, "style": "r"}])
     with PdfFile(path) as doc:
-        assert doc.has_page_labels() is True
         assert [doc.page_label(i) for i in range(3)] == ["i", "ii", "iii"]
 
 

@@ -70,19 +70,6 @@ def _outline_rows(doc: Any) -> list[tuple[str, int]]:
     return rows
 
 
-def _outline_top_level(path: Path) -> tuple[list[tuple[str, int]], int]:
-    """The outline's top-level rows as (title, page) and the PDF's page count."""
-    from fichero_server.media.pdf_text import PdfFile
-
-    with PdfFile(path) as doc:
-        rows = [
-            (_normalise_title(title), page)
-            for level, title, page in doc.outline()
-            if level == 1 and _normalise_title(title)
-        ]
-        return rows, doc.page_count
-
-
 def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
     from fichero_server.media.pdf_text import PdfFile
 

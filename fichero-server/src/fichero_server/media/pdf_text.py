@@ -43,10 +43,6 @@ class PdfFile:
         """The pypdf pages, for a caller that reads a page's boxes or rotation."""
         return list(self._reader.pages)
 
-    def has_page_labels(self) -> bool:
-        """True when the file defines page labels (a ``/PageLabels`` tree), as opposed to numbering pages 1, 2, 3."""
-        return "/PageLabels" in self._reader.trailer["/Root"]
-
     def page_label(self, index: int) -> str:
         """The label of page ``index`` (0-based); the 1-based page number when the file defines none."""
         return str(self._reader.page_labels[index])

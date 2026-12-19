@@ -18,7 +18,6 @@ from fichero_server.workflows.tools.split_chapters import (
     ChapterRange,
     PdfPageText,
     _heading_starts_from_pages,
-    _outline_top_level,
     detect_chapter_ranges,
     split_chapters,
     split_pdf_into_chapter_documents,
@@ -47,7 +46,7 @@ def test_detect_chapter_ranges_uses_pdf_outline(tmp_path: Path):
 
 
 def test_the_outline_and_page_count_are_read_without_pymupdf(tmp_path: Path, monkeypatch):
-    """The top-level outline rows and the page count come through pypdf (#4609): PyMuPDF is not
+    """The chapter ranges come from the outline and the page count, read through pypdf (#4609): PyMuPDF is not
     importable once the file is written."""
     pdf_path = tmp_path / "book.pdf"
     _write_pdf(
@@ -58,7 +57,11 @@ def test_the_outline_and_page_count_are_read_without_pymupdf(tmp_path: Path, mon
     monkeypatch.setitem(sys.modules, "fitz", None)
     monkeypatch.setitem(sys.modules, "pymupdf", None)
 
-    assert _outline_top_level(pdf_path) == ([("Chapter 1", 1), ("Chapter 2", 3)], 4)
+    assert detect_chapter_ranges(pdf_path) == [
+        ChapterRange("Chapter 1", 1, 1, "outline"),
+        ChapterRange("A section", 2, 2, "outline"),
+        ChapterRange("Chapter 2", 3, 4, "outline"),
+    ]
 
 
 def test_a_large_heading_starts_a_chapter_without_pymupdf(tmp_path: Path, monkeypatch):
