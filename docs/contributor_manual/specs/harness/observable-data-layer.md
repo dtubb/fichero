@@ -103,8 +103,10 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its
   own claim fetch and grouping. Kept: the store. Deleted: the three forwarded services and the section's own fetch.
-  *Tests:* `KnowledgeGraphInspectorSectionTests.testInspectorSectionTakesNoServiceAndReadsTheStoreGraph`,
-  `ClaimStoreGraphTests`, `ClaimStoreRoutingTests.testInspectorPruneRoutesThroughTheStore`.
+  *Tests:*
+  `fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift::testInspectorSectionTakesNoServiceAndReadsTheStoreGraph`,
+  `fichero/Tests/Unit/general/Models/ClaimStoreGraphTests.swift`,
+  `fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift::testInspectorPruneRoutesThroughTheStore`.
   **Built 2026-12-07 (#3186), landed:** the section takes no service and reads
   `ClaimStore.graphs.graph(for:)`, one grouped read per document and scope, so the Inspector and the Reader
   do not overwrite each other; curation, delete, merge and the change-stream delete patch every held graph in place.
