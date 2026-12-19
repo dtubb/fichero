@@ -212,6 +212,7 @@ async def graph_candidates(
     limit: int = Query(default=50, ge=1, le=500),
     db: Database = Depends(get_library_database),
 ) -> KGGraphListResponse:
+    from fichero_server.knowledge.trash_visibility import visible_entities
     from fichero_server.knowledge.graph import (
         build_full_cooccurrence,
         graph_context_merge_candidates,
@@ -227,7 +228,7 @@ async def graph_candidates(
     # Soft-deleted entities still appear as graph nodes — drop any
     # candidate touching one (it was already merged away).
     soft_deleted = {
-        e.id for e in db.query(KnowledgeEntity) if e.merged_into_id
+        e.id for e in visible_entities(db, db.query(KnowledgeEntity)) if e.merged_into_id
     }
     # An unordered-pair lookup so already-decided/pending pairs get
     # flagged regardless of which side is survivor vs candidate.
