@@ -364,6 +364,7 @@ final class EngineLifecycleController {
         // Grants must still precede restore (a sandboxed library open needs
         // its bookmark re-sent first), so that ordering is unchanged.
         async let keysSupplied: Void = supplyProviderKeysToEngine()
+        async let mcpSecretsSupplied: Void = supplyMCPSecretsToEngine()
         #if os(macOS)
         // Re-send every persisted security-scoped bookmark NOW that the
         // engine is authenticated (2026-08-08): the launch-time grant
@@ -400,6 +401,7 @@ final class EngineLifecycleController {
         await grantsResent.value
         #endif
         await keysSupplied
+        await mcpSecretsSupplied
     }
 
     /// A process we didn't spawn holds :8765 → surface the in-window decision

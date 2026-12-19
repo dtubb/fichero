@@ -53,7 +53,10 @@ class MCPService {
         )
         switch response {
         case .ok(let okResponse):
-            return MCPServerResponse(response: try okResponse.body.json)
+            let created = MCPServerResponse(response: try okResponse.body.json)
+            // The engine holds the values in memory only; the Keychain is where they rest (#8071).
+            MCPSecretStore.save(.init(env: request.env, headers: request.headers), for: created.id)
+            return created
         case .unprocessableContent(let error):
             throw MCPServiceError.validationError(
                 (try? error.body.json)?.detail?.description ?? "Validation error"
@@ -70,6 +73,12 @@ class MCPService {
         )
         switch response {
         case .ok(let okResponse):
+            if request.env != nil || request.headers != nil {
+                var held = MCPSecretStore.values(for: id) ?? .init()
+                if let env = request.env { held.env = env }
+                if let headers = request.headers { held.headers = headers }
+                MCPSecretStore.save(held, for: id)
+            }
             return MCPServerResponse(response: try okResponse.body.json)
         case .unprocessableContent(let error):
             throw MCPServiceError.validationError(
@@ -80,6 +89,36 @@ class MCPService {
         }
     }
 
+    /// Hand the engine the values the app holds for one server (#8071). The engine keeps them in memory only.
+    func supplySecrets(_ id: String, values: MCPSecretStore.Values) async throws {
+        let response = try await api.api.supplyMcpServerSecretsApiMcpServersServerIdSecretsPut(
+            .init(
+                path: .init(serverId: id),
+                body: .json(.init(env: .init(additionalProperties: values.env), headers: .init(additionalProperties: values.headers)))
+            )
+        )
+        switch response {
+        case .ok:
+            return
+        case .unprocessableContent(let error):
+            throw MCPServiceError.validationError(
+                (try? error.body.json)?.detail?.description ?? "Validation error"
+            )
+        default:
+            throw MCPServiceError.unexpectedResponse
+        }
+    }
+
+    /// The values of rows saved before the engine stopped storing them: server id -> values (#8071).
+    func takeMigratedSecrets() async throws -> [String: MCPSecretStore.Values] {
+        let response = try await api.api.takeMigratedMcpSecretsApiMcpServersSecretsTakeMigratedPost()
+        guard case .ok(let okResponse) = response else { throw MCPServiceError.unexpectedResponse }
+        // Through the wire form, so the generated payload type's name does not matter here.
+        struct Wire: Decodable { let servers: [String: MCPSecretStore.Values] }
+        let data = try JSONEncoder().encode(try okResponse.body.json)
+        return try JSONDecoder().decode(Wire.self, from: data).servers
+    }
+
     /// Delete an MCP server.
     func deleteServer(_ id: String) async throws {
         let response = try await api.api.deleteMcpServerApiMcpServersServerIdDelete(
@@ -87,6 +126,7 @@ class MCPService {
         )
         switch response {
         case .ok:
+            MCPSecretStore.remove(for: id)
             return
         case .unprocessableContent(let error):
             throw MCPServiceError.validationError(
