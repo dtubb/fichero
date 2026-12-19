@@ -260,7 +260,14 @@ Rules for every format
   exports hold each word once; the conversion on open, in chunks, twice; a stop between chunks).
   **Why PARTIAL:** not yet checked on screen on the paderov page; hOCR and PAGE words-only files
   take the same path but are not pinned by their own fixture; and the page's derived text still
-  reads a right-to-left line through its words in the file's order.
+  reads a right-to-left line through its words in the file's order. Not yet: (#8185, source model review 2026-12-19) the order of the words is `source.dir.order-follows-the-resolved-direction` and the characters between them `source.reading.composed-keeps-the-separators`.
+- `source.reading.composed-keeps-the-separators` — **[GAP]** (#8185, #5433; source model review 2026-12-19) a line composed from its words, and
+  a region from its lines, is joined with the separators its words' readings recorded, or, where none is recorded,
+  the separator the language registry gives the line's resolved script and language; no composer inserts a space of
+  its own (today `segment_readings.py` joins every piece with `" "`). Each piece's offsets in the composed text are
+  recorded in the unit of `source.point.offsets-are-utf16`. Acceptance: Chinese and Thai words compose with no added
+  character, Latin words with one space, and each word's offsets select that word. *Test (to write):*
+  `fichero-server/tests/unit/formats/test_composed_keeps_the_separators_8185.py`.
 - `source.format.file-on-its-own-is-a-document` — **[OK]** (→ #5143, ruled 2026-10-01; on-screen check of the app's report pending) a TEI, PAGE
   or ALTO file imported **on its own** (File › Import, or a drop of the file alone: no folder of
   scans, no page to put it on) becomes **one document holding every page of the file**, in the
@@ -305,6 +312,14 @@ Rules for every format
   `metadata["foreign"]`: the write-back half was true format-to-format and **false
   library-to-format**, which is how it passed every round trip — a round trip never puts a library in
   the middle. Not yet: (#8185, source model review 2026-12-19) pinned for PAGE XML's `custom` and hOCR's `x_wconf` and baseline only. ALTO keeps `TYPE` on a `ComposedBlock` alone (`formats/alto.py`), so a `TextBlock`'s unfamiliar attribute is lost, and `segment-metadata.md` lists six attributes PAGE and ALTO import drops (`source.metadata.import-keeps-what-the-file-said`). The general contract is `source.format.every-construct-is-classified`.
+- `source.format.every-construct-is-classified` — **[GAP]** (#8185, #4943, #6551; source model review 2026-12-19) every element and attribute an
+  importer meets is in one of four classes, written in the importer's own table: kept (on the segment, with its element's
+  identity, and written back), turned into a field, reported lost (named in the import's loss report), or refused.
+  Kept means the same structured content comes back, not the same bytes. A `TextBlock`, a `TextLine` and a `String`
+  keep their unfamiliar attributes as a `ComposedBlock` does. Acceptance: the six attributes of
+  `source.metadata.import-keeps-what-the-file-said` go through import into a library and export, and each is in the
+  exported file or named in the loss report. *Test (to write):*
+  `fichero-server/tests/unit/formats/test_every_construct_is_classified_8185.py`.
 - `source.format.export-validated` — **[OK]** (→ #4943) an export is validated against its schema; an invalid
   one is a reported failure — **and no file**, because a file that exists and does not validate is
   one somebody sends to a colleague. Validation lives in the harness, so no format implements it and
@@ -550,6 +565,12 @@ Each format (one import and one export behaviour each)
   `mm10`. Normalised coordinates are unit-free (the page declares its size in the same unit); a
   non-pixel page reports **no** pixel grid rather than a wrong one, and an unknown unit is refused
   rather than assumed. Not yet: (#8185, source model review 2026-12-19) a real file is read; a malformed one is not refused in the format's words (a zero page size divides by zero, an odd coordinate count drops a number). Built with `source.format.alto-refuses-malformed-geometry`.
+- `source.format.alto-refuses-malformed-geometry` — **[GAP]** (#8185, #4944; source model review 2026-12-19) an ALTO file with a page of no or
+  zero width or height, a `POINTS` list with an odd count of numbers, or a coordinate that is not a finite number is
+  refused with an ALTO error naming the element and the attribute; nothing divides by zero and no number is dropped.
+  Acceptance: three malformed fixtures beside `tests/unit/formats/test_alto.py`, each refused with its own message,
+  and the import route answers each as a refused import. *Test (to write):*
+  `fichero-server/tests/unit/formats/test_alto_malformed_geometry_8185.py`.
 - `source.format.alto-out` — **[PARTIAL]** (#4943, #6799, → #6800, → #6801, → #6802): the writer emits and validates against **ALTO 4.4**,
   the latest release (ruled 2026-09-27), declaring it (`SCHEMAVERSION` and the schema file, since
   4.x shares one namespace), and names what it cannot carry. (Measured 2026-11-20: valid against

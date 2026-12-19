@@ -1031,6 +1031,21 @@ The foundation has two of its own. Everything else is in the slices.
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
   migration, the largest in the programme, and each slice that retires one says so. Not yet: (#8185, source model review 2026-12-19) the cited test builds an anchor that names a reading; the type exists. It does not show `OCRGeometryBox`'s own box or `AgentNoteSourceAnchor` retired, and the migration is that retirement.
+- `source.store.authoritative-record` — **[GAP]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
+  two lines) a segment's shape, kind, parent, order and readings are kept in the engine's segment records and nowhere
+  else. A reader's page artifact is an input: converting the page turns its boxes into segments, and once a page is
+  converted no code reads its segments from the artifact. A conversion that fails leaves the page unconverted, says
+  why, and writes no part of it. Acceptance: a page whose conversion is made to fail has no segment records and its
+  artifact unchanged; the same page converted has segment records and nothing reads the artifact's boxes for it.
+  *Test (to write):* `fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py`.
+- `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer (the Source view, the
+  Reader, the Inspector, agents, export and training) gets a page's segments from the one engine resolver, a page not
+  yet converted included (the resolver serves its provisional segments); no consumer keeps a fallback of its own, and
+  the artifact fallback `segment-editor.md` describes is removed. Acceptance: open an imported page, edit a shape,
+  change the working pass, undo and reopen; the segment ids, the geometry and the chosen readings are the same in the
+  Inspector's answer, the Reader's, the page export and the training set, and stay the same for a page whose
+  conversion failed and a page whose artifact is older than its segments. *Test (to write):*
+  `fichero-server/tests/unit/api/test_one_resolver_every_consumer_8185.py`.
 
 - `source.model.one-line-pass` — **[PARTIAL]** (#5487, #5444; ruled 2026-10-05, #5467) *Built
   (2026-10-06): a reader of lines (`read-a-line`: a Kraken reader, or a vision model reading line by line)

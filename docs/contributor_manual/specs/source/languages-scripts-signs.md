@@ -278,6 +278,12 @@ Language and script
   (`LanguageResolution.level`, the same `LEVEL_*` constants `language_meta` stores). Tested by
   `tests/unit/llm/test_language_cascade_levels.py::TestTheLevelIsTheRungTheAnswerCameFrom::test_a_fallback_reports_the_rung_it_came_from_not_the_one_that_asked`.
 - `source.lang.cascade-walks-the-parent-segments` — **[PARTIAL]** (engine built 2026-11-11: `resolve_language`, `resolve_script` and `resolve_direction` take `ancestors` (the segment's parents, nearest first) and walk the segment, then each parent, before the document; the answer names the segment that gave it (`LanguageResolution.segment_id`) and says it in its basis ("recorded on its region"); a parent examined and undetermined stops the walk; `GET /api/source-settings/resolve` passes the parents (`segment_ancestors`). *Test:* `tests/unit/llm/test_language_cascade_levels.py::TestTheSegmentRungWalksUpItsParents`. Not built: `segment_id` in the route's answer (the app reads the basis), the page text's spans (`_direction_of`, which `settle_neutral_directions` already covers for direction), one answer per page for every segment; → #4938; owner 2026-11-11: a value set on the page or a region is "inherited by the word", and the user should see where it comes from. Code: `_stated_fact` reads the one holder, so the segment rung asks only the segment itself; only direction for neutral lines takes its block's or page's (`settle_neutral_directions`)) the segment rung walks UP the segment's parents (word → line → region → page segment) before the document rung, and `LanguageResolution` names the segment that answered as well as its level, so the app can say "from region 2". One answer per page carries every segment's resolved script, language and direction with their source (`source.editor.segment-row-shows-its-facts-as-icons`). *Test:* `tests/unit/llm/test_language_cascade_levels.py` (a case per parent level).
+- `source.lang.unknown-stops-its-own-fact` — **[GAP]** (#8185, #4938; source model review 2026-12-19: language, script and direction are three
+  facts) a parent that states one fact as examined and unknown stops the walk for that fact alone: a region whose
+  language is unknown stops language inheritance for its lines, and their script and direction still resolve from the
+  region's script and direction, else further up. Acceptance: a region with language unknown, script `Arab` and nothing
+  stated for direction gives its line language unknown, script `Arab` and the direction derived from the script.
+  *Test (to write):* `fichero-server/tests/unit/llm/test_unknown_stops_its_own_fact_8185.py`.
 - `source.lang.reading-overrides` — **[OK]** (→ #4938) a reading's own language and script win for
   that reading — a transliterated reading of a Latin-script line is in Arabic script and the line is
   not. Tested by
@@ -335,6 +341,14 @@ Direction
   right-to-left line read from PAGE XML is not reordered on the way in
   (`tests/unit/formats/test_pagexml_read.py`). Bidi is a DISPLAY rule, and the test that matters is
   the one asserting the engine does nothing. Not yet: (#8185, source model review 2026-12-19) the storage half is pinned (the engine reorders nothing); the display half, a mixed-direction line drawn by the bidirectional rules on every surface, is tested nowhere and is `source.dir.reader-lays-out` [PARTIAL].
+- `source.dir.order-follows-the-resolved-direction` — **[GAP]** (#8185, #4938, #5087; source model review 2026-12-19) where text is composed
+  from geometry (a line from its words, a region from its lines, a page with no stated reading order), the order
+  comes from the segment's resolved direction and its lines' succession through the cascade: words right to left in
+  an `rtl` line, top to bottom in a `ttb` or `ttb-lr` column, columns right to left for `ttb` and left to right for
+  `ttb-lr`. No composer orders by a direction of its own (today the line composer in `segment_readings.py` reorders the words of an `rtl` line only). Acceptance:
+  an Arabic line, a Japanese page of right-to-left columns and a Mongolian page of left-to-right columns, each with
+  its words stored out of order, compose in reading order. *Test (to write):*
+  `fichero-server/tests/unit/llm/test_order_follows_the_resolved_direction_8185.py`.
 - `source.dir.ttb-lr` — **[PARTIAL]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
   is vertical with columns advancing right to left (Chinese, Japanese, Korean; `vertical-rl`), and
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;

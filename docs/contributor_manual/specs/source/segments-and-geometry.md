@@ -941,6 +941,26 @@ Pointing and statements
   stored shape is the record of where the ink was; one resolver answers with the live
   segment's current shape, or the stored shape when the segment was deleted. One shape for
   all four, no new column on any of them; an old record reads as having none. Not yet: (#8185, source model review 2026-12-19) the cited test builds the four carriers with the id; nothing checks on persistence that a named reading belongs to the named segment, so the id can point at another document's or a deleted reading. Built with `source.point.span-is-checked`.
+- `source.point.span-is-checked` — **[GAP]** (#8185, #4932; source model review 2026-12-19) a new stretch of a reading names its reading
+  (`representation_id`) and both offsets, `0 <= char_start <= char_end`; on persistence the engine checks that the
+  reading is live, belongs to the anchor's segment and document, and that `char_end` is within that reading's text,
+  and refuses otherwise in words naming the field. `char_start == char_end` is a point between two characters (an
+  insertion), valid; a missing offset is invalid. An anchor stored before this check keeps loading: an explicit
+  migration resolves it against the reading that counted when it was made, or reports it unplaced, and never guesses.
+  Acceptance: refused for no reading id, one offset, a negative start, start after end, an end past the text, another
+  document's reading and a deleted reading; accepted for a zero-length point; a segment split through a stretch
+  carries the stretch to the half that holds all of it or reports it unplaced, never truncated. *Test (to write):*
+  `fichero-server/tests/unit/models/test_reading_span_is_checked_8185.py`.
+- `source.point.offsets-are-utf16` — **[GAP]** (#8185, #3262, #4932; source model review 2026-12-19: the offset unit, defined here once) every
+  text offset that is stored or crosses the engine's boundary (an anchor's stretch, an annotation, a claim, a word's
+  span, a mark) counts UTF-16 code units of the reading's text exactly as stored, the contract of
+  `core/utf16_offsets.py`; the engine converts to code points only inside Python and the app reads them as `NSRange`.
+  An offset inside a surrogate pair is refused; an offset between a base letter and its combining mark is valid.
+  Matching compares code points literally: text is never normalised for an offset, and a feature that compares
+  normalised text keeps the original and maps its offsets back. Acceptance: one fixture per family (MUFI private-use
+  letters, NFC beside NFD, Arabic with digits, Chinese, Devanagari conjuncts with vowel signs) round trips a stretch
+  between engine and app with the same characters selected. *Test (to write):*
+  `fichero-server/tests/unit/core/test_offsets_are_utf16_8185.py`, `fichero/Tests/Unit/general/Models/TextOffsetUnitTests.swift`.
 - `source.point.unpointed-anchor-follows-its-box` — **[GAP]** (#4932) an anchor with no segment id, whose
   rectangle equals a box of a converted result, is resolved through that box's segment at
   read time, storing nothing, so a mark drawn before conversion follows its box when it moves.
