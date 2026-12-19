@@ -191,6 +191,12 @@ class TestResearchPlanTaskStepActions:
         )
         step_id = created_step.result.id
         assert db.get(ResearchStep, step_id) is not None
+        registry.invoke(
+            db,
+            "research.search_log.create",
+            {"project_id": project_id, "task_id": task_id, "step_id": step_id, "catalogue": "c", "terms": "mining"},
+            ctx,
+        )
 
         updated_step = registry.invoke(
             db,
@@ -264,6 +270,13 @@ def test_research_crud_write_routes_write_action_audit(client, db):
     assert step.status_code == 200
     step_id = step.json()["id"]
     assert db.all(ActionAudit)[-1].action_name == "research.step.create"
+
+    logged = client.post(
+        "/api/research/search-log",
+        json={"project_id": project_id, "task_id": task_id, "step_id": step_id, "catalogue": "c", "terms": "t"},
+    )
+    assert logged.status_code == 200
+    assert db.all(ActionAudit)[-1].action_name == "research.search_log.create"
 
     patched_step = client.patch(
         f"/api/research/steps/{step_id}",

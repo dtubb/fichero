@@ -7736,6 +7736,14 @@ def fichero_research_list_plans(
     return _rt.call("GET", f"/api/research/projects/{project_id}/plans", params={"ids": ids})
 
 
+def fichero_research_list_search_log(
+    *,
+    project_id: Annotated[str, Field(description='Project Id')],
+) -> Any:
+    'List Search Log\n\nRoute: GET /api/research/projects/{project_id}/search-log (toolset `research`; reads).'
+    return _rt.call("GET", f"/api/research/projects/{project_id}/search-log")
+
+
 def fichero_research_list_search_sources(
     *,
     project_id: Annotated[str, Field(description='Project Id')],
@@ -7754,20 +7762,48 @@ def fichero_research_list_project_tasks(
     return _rt.call("GET", f"/api/research/projects/{project_id}/tasks", params={"ids": ids})
 
 
+def fichero_research_create_search_log_entry(
+    *,
+    catalogue: Annotated[str, Field(description='Catalogue.')],
+    created_by: Annotated[Optional[str], Field(description='Created By. Default: "human".')] = None,
+    hits: Annotated[Optional[int], Field(description='Hits. Default: 0.')] = None,
+    project_id: Annotated[str, Field(description='Project Id.')],
+    searched_at: Annotated[Optional[str], Field(description='Searched At.')] = None,
+    source_ids: Annotated[Optional[list[Any]], Field(description='Source Ids.')] = None,
+    step_id: Annotated[Optional[str], Field(description='Step Id.')] = None,
+    task_id: Annotated[Optional[str], Field(description='Task Id.')] = None,
+    terms: Annotated[str, Field(description='Terms.')],
+) -> Any:
+    'Create Search Log Entry\n\nRoute: POST /api/research/search-log (toolset `research`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/research/search-log", json=_rt.body({"catalogue": catalogue, "created_by": created_by, "hits": hits, "project_id": project_id, "searched_at": searched_at, "source_ids": source_ids, "step_id": step_id, "task_id": task_id, "terms": terms}))
+
+
+def fichero_research_delete_search_log_entry(
+    *,
+    entry_id: Annotated[str, Field(description='Entry Id')],
+) -> Any:
+    'Delete Search Log Entry\n\nRoute: DELETE /api/research/search-log/{entry_id} (toolset `research`; changes data, as the agent account when one exists).'
+    return _rt.call("DELETE", f"/api/research/search-log/{entry_id}")
+
+
 def fichero_research_create_search_source(
     *,
     access_status: Annotated[Optional[str], Field(description='Access Status. Default: "public".')] = None,
     description: Annotated[Optional[str], Field(description='Description. Default: "".')] = None,
+    institution: Annotated[Optional[str], Field(description='Institution. Default: "".')] = None,
     label: Annotated[str, Field(description='Label.')],
+    lead_id: Annotated[Optional[str], Field(description='Lead Id.')] = None,
     metadata: Annotated[Optional[dict[str, Any]], Field(description='Metadata.')] = None,
     path: Annotated[Optional[str], Field(description='Path.')] = None,
     project_id: Annotated[str, Field(description='Project Id.')],
     reliability: Annotated[Optional[float], Field(description='Reliability. Default: 0.5.')] = None,
+    shelfmark: Annotated[Optional[str], Field(description='Shelfmark.')] = None,
     source_type: Annotated[str, Field(description='SearchSourceType. One of: url, folder, database, api.')],
+    state: Annotated[Optional[str], Field(description='SourceState. One of: found, requested, staged, imported.')] = None,
     url: Annotated[Optional[str], Field(description='Url.')] = None,
 ) -> Any:
     'Create Search Source\n\nRoute: POST /api/research/sources (toolset `research`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/research/sources", json=_rt.body({"access_status": access_status, "description": description, "label": label, "metadata": metadata, "path": path, "project_id": project_id, "reliability": reliability, "source_type": source_type, "url": url}))
+    return _rt.call("POST", "/api/research/sources", json=_rt.body({"access_status": access_status, "description": description, "institution": institution, "label": label, "lead_id": lead_id, "metadata": metadata, "path": path, "project_id": project_id, "reliability": reliability, "shelfmark": shelfmark, "source_type": source_type, "state": state, "url": url}))
 
 
 def fichero_research_create_step(
@@ -10851,8 +10887,11 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_research_list_checklists", "research", "GET", "/api/research/projects/{project_id}/checklists", fichero_research_list_checklists),
     GeneratedTool("fichero_research_list_notes", "research", "GET", "/api/research/projects/{project_id}/notes", fichero_research_list_notes),
     GeneratedTool("fichero_research_list_plans", "research", "GET", "/api/research/projects/{project_id}/plans", fichero_research_list_plans),
+    GeneratedTool("fichero_research_list_search_log", "research", "GET", "/api/research/projects/{project_id}/search-log", fichero_research_list_search_log),
     GeneratedTool("fichero_research_list_search_sources", "research", "GET", "/api/research/projects/{project_id}/sources", fichero_research_list_search_sources),
     GeneratedTool("fichero_research_list_project_tasks", "research", "GET", "/api/research/projects/{project_id}/tasks", fichero_research_list_project_tasks),
+    GeneratedTool("fichero_research_create_search_log_entry", "research", "POST", "/api/research/search-log", fichero_research_create_search_log_entry),
+    GeneratedTool("fichero_research_delete_search_log_entry", "research", "DELETE", "/api/research/search-log/{entry_id}", fichero_research_delete_search_log_entry),
     GeneratedTool("fichero_research_create_search_source", "research", "POST", "/api/research/sources", fichero_research_create_search_source),
     GeneratedTool("fichero_research_create_step", "research", "POST", "/api/research/steps", fichero_research_create_step),
     GeneratedTool("fichero_research_update_step", "research", "PATCH", "/api/research/steps/{step_id}", fichero_research_update_step),

@@ -290,6 +290,11 @@ CLASSIFICATION: dict[str, tuple[str, str]] = {
     "ResearchNote.linked_source_ids": (CUT, "a research note's link to a moved source is cut and listed"),
     "ResearchNote.linked_claim_ids": (CUT, "a research note's link to a moved claim is cut and listed"),
     "SearchSource.project_id": (NOT_DOCUMENT_SCOPED, _RESEARCH),
+    "SearchSource.lead_id": (NOT_DOCUMENT_SCOPED, _RESEARCH),
+    "SearchLogEntry.project_id": (NOT_DOCUMENT_SCOPED, _RESEARCH),
+    "SearchLogEntry.task_id": (NOT_DOCUMENT_SCOPED, _RESEARCH),
+    "SearchLogEntry.step_id": (NOT_DOCUMENT_SCOPED, _RESEARCH),
+    "SearchLogEntry.source_ids": (CUT, "a search row's link to a moved source is cut and listed"),
     # --- conversations, runs, history ---------------------------------------------------------
     "Conversation.document_ids": (CUT, "a chat stays in the source; a moved document leaves its scope, listed"),
     "Conversation.scope_document_id": (CUT, "a chat stays in the source; a moved scope document is cut, listed"),

@@ -265,6 +265,12 @@ def test_step_crud(client, db):
     assert list_resp.status_code == 200
     assert len(list_resp.json()["items"]) >= 1
 
+    log_resp = client.post(
+        "/api/research/search-log",
+        json={"project_id": project_id, "task_id": task_id, "step_id": step_id, "catalogue": "c", "terms": "archive catalog"},
+    )
+    assert log_resp.status_code == 200
+
     # Update step result
     patch_resp = client.patch(
         f"/api/research/steps/{step_id}",

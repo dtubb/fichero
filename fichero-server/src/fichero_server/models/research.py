@@ -75,6 +75,13 @@ class SearchSourceType(str, Enum):
     api = "api"
 
 
+class SourceState(str, Enum):
+    found = "found"
+    requested = "requested"
+    staged = "staged"
+    imported = "imported"
+
+
 class ResearchNoteType(str, Enum):
     observation = "observation"
     finding = "finding"
@@ -182,7 +189,30 @@ class SearchSource(BaseModel):
     access_status: str = "public"  # public, restricted, private
     reliability: float = 0.5  # 0-1 reliability rating
     scraped_at: datetime | None = None
+    # Source register (research.plan.source-register)
+    shelfmark: str | None = None
+    institution: str = ""
+    state: SourceState = SourceState.found
+    lead_id: str | None = None  # the lead (ResearchTask) that found it
     metadata: dict = Field(default_factory=dict)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class SearchLogEntry(BaseModel):
+    """One search made by a pass: where, with which terms, how many hits (research.plan.search-log)."""
+
+    model_config = ConfigDict(from_attributes=True, extra="allow")
+
+    id: str = Field(default_factory=_new_id)
+    project_id: str
+    task_id: str | None = None  # the lead
+    step_id: str | None = None  # the search pass this row belongs to
+    searched_at: datetime = Field(default_factory=utc_now)
+    catalogue: str
+    terms: str
+    hits: int = 0
+    source_ids: list[str] = Field(default_factory=list)  # the hits kept as sources
+    created_by: str = "human"
     created_at: datetime = Field(default_factory=utc_now)
 
 

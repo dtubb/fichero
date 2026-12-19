@@ -11378,6 +11378,18 @@
       },
       {
         "method": "GET",
+        "path": "/research/projects/{project_id}/search-log",
+        "operation_id": "list_search_log_api_research_projects__project_id__search_log_get",
+        "summary": "List Search Log",
+        "path_params": [
+          "project_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "ResearchNotesListResponse"
+      },
+      {
+        "method": "GET",
         "path": "/research/projects/{project_id}/sources",
         "operation_id": "list_search_sources_api_research_projects__project_id__sources_get",
         "summary": "List Search Sources",
@@ -11411,6 +11423,28 @@
         ],
         "request_model": null,
         "response_model": "ResearchCrudListResponse"
+      },
+      {
+        "method": "POST",
+        "path": "/research/search-log",
+        "operation_id": "create_search_log_entry_api_research_search_log_post",
+        "summary": "Create Search Log Entry",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "SearchLogCreateRequest",
+        "response_model": "SearchLogEntry"
+      },
+      {
+        "method": "DELETE",
+        "path": "/research/search-log/{entry_id}",
+        "operation_id": "delete_search_log_entry_api_research_search_log__entry_id__delete",
+        "summary": "Delete Search Log Entry",
+        "path_params": [
+          "entry_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": null
       },
       {
         "method": "POST",

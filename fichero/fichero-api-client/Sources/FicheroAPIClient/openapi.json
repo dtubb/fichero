@@ -56395,6 +56395,203 @@
         }
       }
     },
+    "/api/research/search-log": {
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Create Search Log Entry",
+        "operationId": "create_search_log_entry_api_research_search_log_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchLogCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLogEntry"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/research/search-log/{entry_id}": {
+      "delete": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Delete Search Log Entry",
+        "operationId": "delete_search_log_entry_api_research_search_log__entry_id__delete",
+        "parameters": [
+          {
+            "name": "entry_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entry Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Delete Search Log Entry Api Research Search Log  Entry Id  Delete"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/research/projects/{project_id}/search-log": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "List Search Log",
+        "operationId": "list_search_log_api_research_projects__project_id__search_log_get",
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchNotesListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/research/notes": {
       "post": {
         "tags": [
@@ -110273,6 +110470,129 @@
         "title": "SearchJob",
         "description": "The online search as an Activity job (#5594, `source.find.online-search-is-a-job`)."
       },
+      "SearchLogCreateRequest": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "task_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Task Id"
+          },
+          "step_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Step Id"
+          },
+          "searched_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Searched At"
+          },
+          "catalogue": {
+            "type": "string",
+            "title": "Catalogue"
+          },
+          "terms": {
+            "type": "string",
+            "title": "Terms"
+          },
+          "hits": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Hits",
+            "default": 0
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Ids"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "default": "human"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "catalogue",
+          "terms"
+        ],
+        "title": "SearchLogCreateRequest"
+      },
+      "SearchLogEntry": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "task_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Task Id"
+          },
+          "step_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Step Id"
+          },
+          "searched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Searched At"
+          },
+          "catalogue": {
+            "type": "string",
+            "title": "Catalogue"
+          },
+          "terms": {
+            "type": "string",
+            "title": "Terms"
+          },
+          "hits": {
+            "type": "integer",
+            "title": "Hits",
+            "default": 0
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Ids"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "default": "human"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "project_id",
+          "catalogue",
+          "terms"
+        ],
+        "title": "SearchLogEntry",
+        "description": "One search made by a pass: where, with which terms, how many hits (research.plan.search-log)."
+      },
       "SearchMetrics": {
         "properties": {
           "total_candidates": {
@@ -110695,6 +111015,25 @@
             "nullable": true,
             "title": "Scraped At"
           },
+          "shelfmark": {
+            "type": "string",
+            "nullable": true,
+            "title": "Shelfmark"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution",
+            "default": ""
+          },
+          "state": {
+            "$ref": "#/components/schemas/SourceState",
+            "default": "found"
+          },
+          "lead_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Lead Id"
+          },
           "metadata": {
             "additionalProperties": true,
             "type": "object",
@@ -110753,6 +111092,25 @@
             "type": "number",
             "title": "Reliability",
             "default": 0.5
+          },
+          "shelfmark": {
+            "type": "string",
+            "nullable": true,
+            "title": "Shelfmark"
+          },
+          "institution": {
+            "type": "string",
+            "title": "Institution",
+            "default": ""
+          },
+          "state": {
+            "$ref": "#/components/schemas/SourceState",
+            "default": "found"
+          },
+          "lead_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Lead Id"
           },
           "metadata": {
             "additionalProperties": true,
@@ -114450,6 +114808,16 @@
           "key"
         ],
         "title": "SourceSettingWrite"
+      },
+      "SourceState": {
+        "type": "string",
+        "enum": [
+          "found",
+          "requested",
+          "staged",
+          "imported"
+        ],
+        "title": "SourceState"
       },
       "SourceSupport": {
         "properties": {
