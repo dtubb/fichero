@@ -3076,7 +3076,7 @@ def start_error_block(block, lane: dict, s: dict, why: str, tail: str, evidence:
     why, mark = f"{why} (start error class: {cls})", f"(start error class: {cls})"
     rows = journal.rows()
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-    if same := next((r["id"] for r in rows if r.get("event") == "alert" and r["id"] not in answered and mark in r.get("what", "")), None):
+    if same := next((r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r["id"] not in answered and mark in r.get("what", "")), None):
         journal.append("recover", rule="start-error-one-alert", lane=lane["id"], step=s["step"], error_class=cls, alert=same,
                        detail=f"{why}: alert {same} is open for this class")
         return block(s, why, evidence=evidence, quiet=True)
