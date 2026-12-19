@@ -585,4 +585,5 @@ markers = [
     # or exclude it with -m 'not load_sensitive'; it is never deleted for being slow.
     "load_sensitive: spawns an engine and waits on it; can fail under heavy load (#5187)",
     "real_model: runs a real downloaded model; not collected by the ladder (`-m real_model` runs it)",
+    "bench_network: downloads a benchmark dataset and runs it through the free tier; not collected by the ladder (`-m bench_network` runs it, the nightly does)",
 ]
