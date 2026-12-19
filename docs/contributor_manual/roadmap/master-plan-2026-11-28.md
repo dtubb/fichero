@@ -160,6 +160,12 @@ gave 1.0 four trainers (YOLO regions, Kraken readers, spaCy names, MLX vision re
 What direction 1 does not say, and this plan does not assume: that every student is in the 1.0 build, or which steps
 follow entities and modernization. Those are questions 54 and 55 of section 13.
 
+**Every language (owner 2026-12-19, #8183).** The entities and statements steps reach every language through data and
+models, not code: a language profile, a coverage matrix of language × step scored by the knowledge bench with a tier
+per language (Supported, Measured, Unknown) shown in the app, a multilingual base model for every language and a
+specialist where its scores call for one, brought in by script family. The draft spec is
+`specs/knowledge/kg-all-languages.md`.
+
 ---
 
 ## 1. The roadmap on one page
