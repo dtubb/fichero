@@ -65,13 +65,19 @@ def _scopes(item_ids: list[str], documents: list[Document], descendants: bool) -
     if not descendants:
         return scopes
     children: dict[str, list[str]] = defaultdict(list)
+    trashed = {document.id for document in documents if document.deleted_at is not None}
     for document in documents:
         if document.parent_id:
             children[document.parent_id].append(document.id)
     for item_id, scope in scopes.items():
+        # A live item's row leaves out what is in the Trash under it (#5406); an item in the Trash keeps its own tree.
+        hidden = set() if item_id in trashed else trashed
         frontier = [item_id]
         while frontier:
-            frontier = [child for parent in frontier for child in children.get(parent, []) if child not in scope]
+            frontier = [
+                child for parent in frontier for child in children.get(parent, [])
+                if child not in scope and child not in hidden
+            ]
             scope.update(frontier)
     return scopes
 
