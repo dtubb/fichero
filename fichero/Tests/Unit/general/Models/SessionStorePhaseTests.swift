@@ -1,5 +1,6 @@
 @testable import Fichero
 import Foundation
+import OpenAPIRuntime
 import Testing
 
 /// Unit tests for the multi-user login gate's pure decision logic (#2021/#2022).
@@ -190,6 +191,19 @@ struct SessionStorePhaseTests {
         let source = try String(contentsOf: url, encoding: .utf8)
         #expect(source.contains("var requiresAuthUI: Bool {"))
         #expect(source.contains("phase == .needsLogin || phase == .needsOwnerSetup"))
+    }
+
+    @Test("a sign-in refusal the app has no sentence for says the engine's words; a known status keeps the app's (#3931)")
+    func unknownRefusalSaysTheEngineWords() async {
+        func body() -> UndocumentedPayload { UndocumentedPayload(body: HTTPBody(#"{"detail":"The account database is locked."}"#)) }
+        let unknown = await AuthError.login(statusCode: 503).orEngineWords(body())
+        #expect(unknown == .engineRefused(statusCode: 503, words: "The account database is locked."))
+        #expect(unknown.errorDescription == "The account database is locked.")
+
+        let known = await AuthError.login(statusCode: 401).orEngineWords(body())
+        #expect(known.errorDescription == "Incorrect username or password.")
+        let bare = await AuthError.createOwner(statusCode: 500).orEngineWords(UndocumentedPayload())
+        #expect(bare.errorDescription == "Could not create the owner account (error 500).")
     }
 
     @Test("auth error messages never echo secrets and stay category-specific")
