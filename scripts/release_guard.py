@@ -747,20 +747,27 @@ def appcast_has_build(build: int, *, feed=fetch_feed) -> bool:
         return False
 
 
-def wait_for_appcast(build: int, minutes: float, *, has=appcast_has_build, sleep=time.sleep,
-                     interval: float = 30.0) -> tuple[bool, str]:
+def _wait_until(check, minutes: float, ok: str, fail: str, *, sleep, interval: float) -> tuple[bool, str]:
     tries = max(1, int(minutes * 60 / interval))
     for attempt in range(tries):
-        if has(build):
-            return True, f"  live appcast carries build {build}"
+        if check():
+            return True, ok
         if attempt + 1 < tries:
             sleep(interval)
-    return False, f"error: build {build} is not in the live appcast at {FEED_URL} after {minutes:g} minutes"
+    return False, fail.format(minutes=minutes)
+
+
+def wait_for_appcast(build: int, minutes: float, *, has=appcast_has_build, sleep=time.sleep,
+                     interval: float = 30.0) -> tuple[bool, str]:
+    return _wait_until(lambda: has(build), minutes, f"  live appcast carries build {build}",
+                       f"error: build {build} is not in the live appcast at {FEED_URL} after {{minutes:g}} minutes",
+                       sleep=sleep, interval=interval)
 
 
 def site_names_version(version: str, *, page=lambda: fetch_feed(SITE_URL)) -> bool:
     try:
-        return version in page()
+        # a version that is only the front of a longer one (2026.12.17 inside 2026.12.17.2) is not a match
+        return re.search(rf"(?<![\w.]){re.escape(version)}(?![\w.]*\d)", page()) is not None
     except Exception:  # noqa: BLE001 (an unreadable page is not proof)
         return False
 
@@ -768,13 +775,9 @@ def site_names_version(version: str, *, page=lambda: fetch_feed(SITE_URL)) -> bo
 def wait_for_site(version: str, minutes: float, *, has=site_names_version, sleep=time.sleep,
                   interval: float = 30.0) -> tuple[bool, str]:
     """#8106: a pushed tubb.ca repo is not a deployed site; the Site row is OK only when the live page names the version."""
-    tries = max(1, int(minutes * 60 / interval))
-    for attempt in range(tries):
-        if has(version):
-            return True, f"  live site names version {version}"
-        if attempt + 1 < tries:
-            sleep(interval)
-    return False, f"error: version {version} is not on the live page {SITE_URL} after {minutes:g} minutes"
+    return _wait_until(lambda: has(version), minutes, f"  live site names version {version}",
+                       f"error: version {version} is not on the live page {SITE_URL} after {{minutes:g}} minutes",
+                       sleep=sleep, interval=interval)
 
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
