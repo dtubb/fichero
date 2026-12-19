@@ -1,4 +1,4 @@
-"""What a vision call checks before it goes out and how a refused key reads (#8113)."""
+"""What a vision call checks before it goes out (#8113)."""
 from __future__ import annotations
 
 import logging

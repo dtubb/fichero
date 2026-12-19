@@ -5195,6 +5195,7 @@ async def process_vision(
                                 page_index=_page_idx,
                                 max_dimension=max_image_dimension,
                             )
+                            refuse_empty_image(_page_uri, effective_config, file_path)
                             if is_thinking_model(effective_config.model):
                                 _raw = await _vision_resilient(
                                     lambda: vision_inference_api(

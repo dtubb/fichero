@@ -82,3 +82,26 @@ def test_classify_vision_failure_reads_the_status_code():
     exc = RuntimeError("nope")
     exc.status_code = 403
     assert classify_vision_failure(exc) == VISION_ERROR_KEY_REFUSED
+
+
+@pytest.mark.asyncio
+async def test_a_whole_pdf_page_that_renders_empty_is_refused_before_any_call(tmp_path, test_package, db):
+    pdf = tmp_path / "book.pdf"
+    pdf.write_bytes(b"%PDF-1.4 stub")
+    doc = Document(name="book.pdf", doc_type=DocType.file, file_type=FileType.pdf, path=str(pdf))
+    db.save(doc)
+    vision = AsyncMock(return_value="never")
+    with (
+        patch(f"{MODULE}._pdf_page_to_data_uri_async", new=AsyncMock(return_value="data:image/jpeg;base64,")),
+        patch("fichero_server.media.pdf_render.PdfPages") as pages,
+        patch("fichero_server.llm.vision", new=vision),
+    ):
+        pages.return_value.__enter__.return_value.count = 1
+        await process_vision(
+            files=[str(pdf)], documents=[doc.model_dump(mode="json")], prompt="Review.",
+            llm_config=LLMConfig(provider="openrouter", model="vendor/model", api_key="k"), library_path=test_package,
+            task_id=None,
+            tool_config=VisionToolConfig(artifact_type="transcription", update_page_content=True,
+                                         trigger_embedding=False, supports_apple_vision=True),
+            vision_mode="llm")
+    assert vision.await_count == 0
