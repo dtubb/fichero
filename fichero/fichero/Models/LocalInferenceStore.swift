@@ -141,12 +141,14 @@ final class LocalInferenceStore {
             case .ok:
                 loadError = nil
                 await refreshCatalog()
-            case .undocumented(let statusCode, _) where statusCode == 409:
+            case .undocumented(409, _):
                 // spaCy models are pip packages, not files in the app's store —
                 // the backend can't delete them for us (409). Surface the exact
                 // Terminal step as guidance, not a failure the user can't act on.
                 loadError = "\(modelId) is a pip package — remove it in Terminal with: pip uninstall \(modelId)"
-            case .unprocessableContent, .undocumented:
+            case .undocumented(_, let payload):
+                loadError = await EngineErrorDetail.message(from: payload) ?? "Couldn't delete \(modelId)."
+            case .unprocessableContent:
                 loadError = "Couldn't delete \(modelId)."
             }
         } catch {
