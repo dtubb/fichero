@@ -59,20 +59,23 @@ Each has a recommended answer; the specs are written to the recommendation and c
     owner's to place. *Revised 2026-12-10: `training-window` is no milestone of its own; its lines are built by
     `recipes-window`.*
 
-### The Recipes questions (design review 2026-12-10; not ruled)
+### The Recipes questions (design review 2026-12-10; question 4 and part of question 3 ruled 2026-12-18)
 
-Six questions of the review of 2026-12-10 are open. Each is written into the specs as the position below, marked
+Of the six questions of the review of 2026-12-10, the owner ruled question 4 and part of question 3 on 2026-12-18;
+the others are open. Each open one is written into the specs as the position below, marked
 "pending owner ruling (Recipes question N)" where it is written, so a ruling is a one-line edit there and here.
 
 1. **Does the editor open on a recipe's step list, with the canvas as one view of a step?** Position, pending owner
    ruling: yes, the list first. A recipe is steps in order; wiring tools is the rarer job.
 2. **Ingredients and Makes in place of Reads and Writes, a tool's inputs called ingredients too, and Model and Place
    kept outside Instructions?** Position, pending owner ruling: yes to all three, as in the table of clashes below.
-3. **Teach as the tab's name, with Fine-tune… and Distil… as its two buttons?** Position, pending owner ruling: yes.
-   Fine-tune as the one word would leave distilling without a home.
+3. **Teach as the tab's name, with Fine-tune… and Distil… as its two buttons?** Ruled in part (owner, 2026-12-18;
+   paraphrased): training is tied to the Recipes window, what a person fine-tunes or distils there is a step, and
+   Fine-tune and Distil are two buttons with two sources of data (`recipes-window.md`, section D). Still open: the
+   name of the tab and of its buttons; Teach, Fine-tune… and Distil… stay as working names, each "name pending owner".
 4. **Do the long results (the corrected examples, the trend, the full table) open in the editor as the step's Teach
-   view, with the Inspector holding the summary and the buttons?** Position, pending owner ruling: yes; a table of
-   eight columns does not fit an Inspector.
+   view, with the Inspector holding the summary and the buttons?** Ruled as written (owner, 2026-12-18): yes; a table
+   of eight columns does not fit an Inspector.
 5. **A Tools section in the sidebar, now that a tool runs alone?** Position, pending owner ruling: yes, as the one
    place a tool's own instructions are set; the palette stays for building a step.
 6. **Are the step rename table and Translate as a step of its own taken as written
