@@ -21,7 +21,8 @@
     "according_one": "according to one source",
     "according_other": "according to another",
     "according": "according to {source}",
-    "a_source": "a source"
+    "a_source": "a source",
+    "times": "{count} times"
   },
   "dates": {
     "day": "on {day} {month} {year}",

@@ -175,3 +175,30 @@ def test_a_language_with_no_table_stays_verbatim_and_unmerged(language, verb, fi
               _claim("c2", verb, second, language, time_start="1732-01-01")]
     texts, _ = _read(claims)
     assert texts == [f"Inés Valcárcel {verb} {first} (1731).", f"Inés Valcárcel {verb} {second} (1732)."]
+
+
+def test_every_shipped_table_holds_the_frame_words_it_needs():
+    from fichero_server.knowledge.language_tables import frame_word
+    tables = readable._TABLES
+    for language in ("en", "es"):
+        for group, key in (("dates", "undated"), ("doubt", "hedge"), ("doubt", "according"), ("doubt", "times")):
+            assert frame_word(tables, language, group, key) == tables[language][group][key]
+        assert len(tables[language]["doubt"]["numbers"]) == 12
+    assert tables["es"]["doubt"]["times"] == "{count} veces"
+
+
+def test_a_table_without_a_frame_word_takes_english_for_that_word_and_no_table_takes_none(tmp_path):
+    from fichero_server.knowledge.language_tables import frame_word, load_language_tables
+    shutil.copytree(readable.LANGUAGE_TABLES_DIR, tmp_path / "t")
+    french = json.loads((tmp_path / "t" / "es.json").read_text(encoding="utf-8"))
+    french["language"] = "fr"
+    del french["doubt"]["times"]
+    (tmp_path / "t" / "fr.json").write_text(json.dumps(french), encoding="utf-8")
+    tables = load_language_tables(tmp_path / "t")
+    assert frame_word(tables, "fr", "doubt", "times") == "{count} times"
+    assert frame_word(tables, "fr", "doubt", "hedge") == french["doubt"]["hedge"]
+    assert frame_word(tables, "xx", "doubt", "times") is None
+    french["doubt"]["times"] = "fois"
+    (tmp_path / "t" / "fr.json").write_text(json.dumps(french), encoding="utf-8")
+    with pytest.raises(ValueError, match="doubt.times"):
+        load_language_tables(tmp_path / "t")

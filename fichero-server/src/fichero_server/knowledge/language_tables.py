@@ -64,6 +64,8 @@ def _check_doubt_words(name: str, doubt: object) -> None:
         raise ValueError(f"{name}: doubt.according must hold {{source}} once")
     if "{count}" not in doubt["sources"]:
         raise ValueError(f"{name}: doubt.sources must hold {{count}}")
+    if "times" in doubt and (not isinstance(doubt["times"], str) or "{count}" not in doubt["times"]):
+        raise ValueError(f"{name}: doubt.times must hold {{count}}")
     numbers = doubt.get("numbers")
     if not isinstance(numbers, list) or len(numbers) != 12 or not all(isinstance(n, str) and n for n in numbers):
         raise ValueError(f"{name}: doubt.numbers must be twelve words")
@@ -89,6 +91,16 @@ def _check_frames(name: str, frames: object) -> dict[str, dict]:
                 raise ValueError(f"{name}: frames.{verb}.forms.{key} must hold `verb` and `by` words")
         folded[_fold(verb)] = frame
     return folded
+
+
+def frame_word(tables: dict[str, dict], language: str | None, group: str, key: str) -> str | None:
+    """The frame word `group.key` ("doubt.times") of `language`'s table; a table that lacks it takes English's.
+    A language with no table gets None: it borrows nothing (`kg.para.no-table-is-verbatim`)."""
+    table = tables.get(language or "")
+    if table is None:
+        return None
+    word = (table.get(group) or {}).get(key)
+    return word if word is not None else (tables.get("en", {}).get(group) or {}).get(key)
 
 
 def load_language_tables(directory: Path) -> dict[str, dict]:
