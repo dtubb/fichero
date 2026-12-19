@@ -49,6 +49,20 @@ What this changes in the lines below: an interpretation is always a person's, so
 whatever) made it" now means which person; the suggestion models have no future; letting an agent write an
 interpretation is no longer an open question; a pattern becomes the historian's concept with its passages.
 
+*Superseded 2026-12-19 in part:* point 2 gives way, for interpretations only, to the ruling below. An agent may now
+propose an interpretation; it never writes a concept, a framework, a pattern or an argument link.
+
+## Ruled 2026-12-19 (owner; paraphrased)
+
+1. **AI interpretations are shown, marked as AI.** An agent may propose an interpretation. It is shown, always marked
+   as an AI's, and only a person accepts, edits or deletes it or makes it a record of this layer.
+2. **Outside statements are allowed if they are cited** (`research.cite.outside-statement-anchored`,
+   `ui/research-agent.md`), and an interpretation may rest on one.
+
+Where this is written: `hermeneutic.layer.only-a-person-writes` (amended in place) and
+`hermeneutic.layer.agent-proposes-marked`. Whether the ruling reaches concepts and argument links is open question
+7 of `ui/research-agent.md`; until it is answered they stay a person's.
+
 ## A naming note, stated plainly
 
 The codebase's own module is `fichero_server/models/hermeneutics.py`, and its own docstring
@@ -157,6 +171,8 @@ the record a historian's concept is kept in, and a pattern is that concept's pas
   already has the actions); the allowlist entry itself is what's missing. *Superseded 2026-11-21:* the entry is not to be added. An agent may READ this layer
   through generated tools; every write by a model's account is refused
   (`hermeneutic.layer.only-a-person-writes`). What remains of this gap is the read tools only.
+  *Superseded in part 2026-12-19:* an agent may also write an interpretation as a marked proposal
+  (`hermeneutic.layer.agent-proposes-marked`); every other write stays refused.
 
 ### B. Ordering, in-place updates, and honesty
 
@@ -256,6 +272,7 @@ the record a historian's concept is kept in, and a pattern is that concept's pas
   gains an entry for this layer; and the unused suggestion models (`HermesSuggestionRequest`, `HermesSuggestion`) are
   deleted. Reading is open to tools. *Test (to write):* test_hermeneutic_refuses_non_human_actor.py (each mutating
   action with an agent actor is refused and writes no row).
+- `hermeneutic.layer.agent-proposes-marked` — **[GAP]** (#6957, #7024) an agent's interpretation is an `Interpretation` row in a proposed state, with no parallel object for AI interpretations. It is refused unless it names the statements or passages it rests on (`hermeneutic.reading.rests-on-a-stretch`). It is shown marked as an AI's wherever it appears, on screen and in every export; once a person accepts it, the mark reads "proposed by <model>, accepted by <person>" and stays. Its maker, evidence, reviewer and decision are stored apart (`research.ops.findings.four-facts-stored-apart`). *Test (to write):* test_hermeneutic_agent_proposal_marked.py (a proposal with no evidence is refused; the mark survives accept and export).
 - `hermeneutic.concept.is-the-framework-record` — **[GAP]** (#4692 → #7024) a historian's concept is stored in the
   framework record (name, definition, what counts, what does not, scope, versions) and its passages in the pattern
   record (seed passages and marked passages, each a stretch of a page with the person's mark), so the concept
@@ -276,7 +293,9 @@ the record a historian's concept is kept in, and a pattern is that concept's pas
   on screen beside what the sources say (a reading beside a conflict on a biography page, a concept as a row of a
   life band, a historian's type beside a source's word) it is drawn and labelled as the historian's, with their
   name and the date, and is never counted as an attestation or mixed into a count of what the sources say.
-  *Test (to write):* HermeneuticMarksAreLabelledTests.swift.
+  *Test (to write):* HermeneuticMarksAreLabelledTests.swift. *Superseded in part 2026-12-19:* an accepted
+  interpretation an agent proposed is labelled as the person's and as proposed by the model
+  (`hermeneutic.layer.agent-proposes-marked`).
 
 - `hermeneutic.agency.reading-is-the-historians` — **[GAP]** (#4692 → #NEW-P9) when a source's statement gives an
   image, a river, a spirit, a document or any non-person an act ("the river took the mill"), the historian's reading
@@ -332,6 +351,14 @@ App, with the promote action made undoable on the server. An accepted suggestion
 
 Server and tools. By the answers to questions 3 and 4: circle state's code goes, patterns are shown as a concept's
 passages in `explore/concepts-and-terms.md`, and an agent may read this layer and never write it.
+
+### Stage 3 — An agent's interpretation, proposed and marked (2026-12-19)
+
+#### Step 3.1 — The proposed state and its mark
+- Behaviours: `hermeneutic.layer.agent-proposes-marked`
+- Tests: test_hermeneutic_agent_proposal_marked.py
+- Depends on: 1.1
+- Size: S
 
 ## Test matrix
 
