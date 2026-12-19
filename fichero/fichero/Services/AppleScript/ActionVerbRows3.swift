@@ -83,6 +83,9 @@ enum ActionVerbRows3 {
         "research project delete": "research.project.delete",
         "research project restore": "research.project.restore",
         "research project update": "research.project.update",
+        "research search log create": "research.search_log.create",
+        "research search log delete": "research.search_log.delete",
+        "research search log restore": "research.search_log.restore",
         "research source create": "research.source.create",
         "research source delete": "research.source.delete",
         "research source restore": "research.source.restore",
@@ -149,10 +152,7 @@ enum ActionVerbRows3 {
         "segment reparent": "segment.reparent",
         "segment restore version": "segment.restore_version",
         "segment restore versions": "segment.restore_versions",
-        "segment simplify": "segment.simplify",
-        "segment split": "segment.split",
-        "segment translate": "segment.translate",
-        "segment uncarry": "segment.uncarry"
+        "segment simplify": "segment.simplify"
     ]
 }
 #endif

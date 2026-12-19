@@ -194,7 +194,7 @@ class TestResearchPlanTaskStepActions:
         registry.invoke(
             db,
             "research.search_log.create",
-            {"project_id": project_id, "task_id": task_id, "step_id": step_id, "catalogue": "c", "terms": "mining"},
+            {"project_id": project.id, "task_id": task_id, "step_id": step_id, "catalogue": "c", "terms": "mining"},
             ctx,
         )
 
@@ -273,7 +273,7 @@ def test_research_crud_write_routes_write_action_audit(client, db):
 
     logged = client.post(
         "/api/research/search-log",
-        json={"project_id": project_id, "task_id": task_id, "step_id": step_id, "catalogue": "c", "terms": "t"},
+        json={"project_id": project.id, "task_id": task_id, "step_id": step_id, "catalogue": "c", "terms": "t"},
     )
     assert logged.status_code == 200
     assert db.all(ActionAudit)[-1].action_name == "research.search_log.create"
