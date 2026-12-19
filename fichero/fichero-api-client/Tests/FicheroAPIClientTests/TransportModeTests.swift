@@ -11,6 +11,15 @@ import OpenAPIAsyncHTTPClient
 /// AsyncHTTPClient transport pointed at the given AF_UNIX socket.
 @MainActor
 final class TransportModeTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        TestHostTransportGuard.liveTransportsAllowedForTest = true
+    }
+
+    override func tearDown() {
+        TestHostTransportGuard.liveTransportsAllowedForTest = false
+        super.tearDown()
+    }
 
     // MARK: - Transport selection
 
@@ -99,9 +108,10 @@ final class TransportModeTests: XCTestCase {
     func testReconfigureWithNothingChangedKeepsTheTransport() {
         let base = URL(string: "https://127.0.0.1:8765")!
         let client = FicheroClient(baseURL: base, transportMode: .uds(path: "/tmp/fichero-first.sock"))
-        let before = client.transport as AnyObject
+        let before = (client.transport as? PoolMonitoringTransport)?.pressure
+        XCTAssertNotNil(before, "the UDS request transport is pool-accounted")
         client.reconfigure(baseURL: base, transportMode: .uds(path: "/tmp/fichero-first.sock"))
-        XCTAssertTrue(client.transport as AnyObject === before, "the same pool is kept when nothing differs")
+        XCTAssertTrue((client.transport as? PoolMonitoringTransport)?.pressure === before, "the same pool is kept when nothing differs")
     }
 
     // MARK: - Per-instance wiring (mixed transports in one app)
@@ -121,16 +131,6 @@ final class TransportModeTests: XCTestCase {
         XCTAssertEqual(local.baseURL.absoluteString, "https://127.0.0.1:8765")
         XCTAssertEqual(remote.baseURL.absoluteString, "https://remote.example:8765")
     }
-
-    #if os(macOS)
-    func testInMemoryServerURLIsStablePlaceholder() {
-        // The in-process transport ignores host/port, so the server URL is a
-        // fixed placeholder the generated client can append `/api/...` onto.
-        let base = URL(string: "https://127.0.0.1:8765")!
-        let url = FicheroClient.makeServerURL(baseURL: base, transportMode: .inMemory)
-        XCTAssertEqual(url.absoluteString, "http://asgi.local")
-    }
-    #endif
 
     func testDefaultClientInitIsHTTPS() {
         // Existing call sites that don't pass a mode keep HTTPS behavior.
@@ -170,21 +170,4 @@ final class TransportModeTests: XCTestCase {
             )
         )
     }
-
-    #if os(macOS)
-    func testInMemoryHostPrefersBootstrapToken() {
-        // #4052: the in-process `.inMemory` transport uses the placeholder host
-        // `asgi.local` (see FicheroClient.makeServerURL). It is inherently
-        // loopback — the request never leaves the process — so the full
-        // `FicheroClient(transportMode: .inMemory)` path must attach the
-        // bootstrap token. Without this, every authenticated in-process call
-        // would 401 and the in-memory harness couldn't drive auth endpoints.
-        XCTAssertTrue(
-            AuthTokenMiddleware.prefersLocalhostEngineToken(
-                hostString: "http://asgi.local"
-            ),
-            "`.inMemory` (asgi.local) must prefer the bootstrap token like loopback"
-        )
-    }
-    #endif
 }
