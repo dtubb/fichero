@@ -162,6 +162,7 @@ daily_tests = [
   "fichero-server/tests/unit/db/test_every_used_model_is_declared.py",
   "fichero-server/tests/unit/db/test_query_where_extra_sql_is_constant.py",
   "fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py",
+  "fichero-server/tests/unit/db/test_wal_poison_recovery.py",
   "fichero-server/tests/unit/execution/test_failure_in_words_6212.py",
   "fichero-server/tests/unit/formats/test_real_files_lose_no_text.py",
   "fichero-server/tests/unit/importers/test_folder_of_images_and_layout.py",
@@ -183,6 +184,7 @@ daily_tests = [
   "fichero-server/tests/unit/media/test_enhance_three_doors.py",
   "fichero-server/tests/unit/media/test_no_leftovers_of_the_old_rendition_choice_6296.py",
   "fichero-server/tests/unit/media/test_quartz_names_resolved_before_threads_5745.py",
+  "fichero-server/tests/unit/media/test_pdf_writer.py",
   "fichero-server/tests/unit/models/test_doctype_references_valid.py",
   "fichero-server/tests/unit/packaging/test_engine_starts_without_unbundled_packages.py",
   "fichero-server/tests/unit/recipes/test_htr_united_verifies_https_5809.py",
@@ -272,6 +274,7 @@ daily_tests = [
   "fichero-server/tests/unit/db/test_every_used_model_is_declared.py",
   "fichero-server/tests/unit/db/test_query_where_extra_sql_is_constant.py",
   "fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py",
+  "fichero-server/tests/unit/db/test_wal_poison_recovery.py",
   "fichero-server/tests/unit/execution/test_failure_in_words_6212.py",
   "fichero-server/tests/unit/jobs/test_a_job_that_dies_with_the_engine.py",
   "fichero-server/tests/unit/jobs/test_one_throttle_rule_5819.py",
@@ -319,6 +322,7 @@ daily_tests = [
 ]
 "fichero-server/tests/" = [
   "fichero-server/tests/unit/core/test_no_test_arms_a_repeating_dump_6007.py",
+  "fichero-server/tests/unit/media/test_pdf_writer.py",
   "fichero-server/tests/unit/scripts/test_no_unrunnable_tests.py",
   "fichero-server/tests/unit/scripts/test_scan_files_skips_nested_worktrees.py",
   "fichero-server/tests/unit/seams/test_retired_geometry_field_seam.py",
