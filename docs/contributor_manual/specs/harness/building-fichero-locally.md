@@ -5514,7 +5514,7 @@ The manager:
   `::test_the_trains_whole_run_leaves_listed_reds_out_and_ends_an_entry_once_it_passes`. (#6856) → #6894
   #8091: a failing test under the tests/unit directory of a touched src directory of the same name is never a known red, even when
   it is on the list or red on base: the lane's check stays red for it (`affected.under_touched_dir`). Test
-  `fichero-builder/tests/test_train_queue.py::test_a_known_red_never_excuses_a_test_under_a_touched_directory`.
+  `fichero-builder/tests/test_train_queue.py::test_a_known_red_never_excuses_a_test_under_a_touched_directory`, and `fichero-builder/tests/test_known_reds.py::test_a_red_under_a_touched_directory_counts_and_one_outside_is_excused` (red with the exclusion removed).
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 
 Cheap models:
