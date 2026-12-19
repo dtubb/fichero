@@ -121,6 +121,9 @@ KNOWN_CALLS_OUTSIDE_THE_HELPER = {
         "hands the call to `EnhanceScope.enhance`, which registers its rows through `UndoableChange.batch`"),
     "fichero/fichero/Models/RecipeSetupStore+Training.swift": (
         "starts a training job and reads its job id; it registers no step"),
+    "fichero/fichero/Models/Training/TrainedModelsStore+Cycle.swift": (
+        "starts a training run from the sheet and reads its job id; the action is not undoable "
+        "(training that ran has run; Stop cancels it), so it registers no step (#5941)"),
 }
 
 
