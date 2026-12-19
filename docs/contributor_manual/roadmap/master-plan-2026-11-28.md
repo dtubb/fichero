@@ -184,6 +184,13 @@ per language (Supported, Measured, Unknown) shown in the app, a multilingual bas
 specialist where its scores call for one, brought in by script family. The draft spec is
 `specs/knowledge/kg-all-languages.md`.
 
+**The builder pattern applied to model quality (owner 2026-12-19, #8125).** "yes, the builder pattern applied to model
+quality, both locally and remotely. We have HF Jobs. But how to orchestrate?" The search for each step's and each
+language's model runs as a loop: agents propose experiments, the engine runs them as jobs on this Mac, on Hugging Face
+Jobs or on a cluster, the bench scores them, and a result is kept only if it beats the best on a hidden set and no
+other language or script gets worse. The draft spec, with its proposal for the orchestration and its questions for
+the owner, is `specs/compute/model-quality-loop.md`.
+
 ### 0.3 The owner's rulings of 2026-12-19
 
 As they were given to the step that wrote this section, paraphrased; only row 4 carries the owner's own words (in

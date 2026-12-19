@@ -27,6 +27,11 @@
 > **Added 2026-11-22.** What each step must declare to enter this loop (its unit, its correction gestures, its held-out
 > unit, its error measure), the rules of every correction surface and the loop's display in Activity are
 > `compute/correct-measure-distil.md`'s; this file cites it and repeats none of it.
+>
+> **Added 2026-12-19.** The loop below is started by a person, for one step in one project. Running it unattended as a
+> search (agents propose experiments, the engine runs them here or remotely, a result is kept only if it beats the best
+> on a hidden set and no other language gets worse) is `compute/model-quality-loop.md`'s (#8125, DRAFT); it uses this
+> file's gate and evaluation job and adds no second loop.
 
 ## Intent
 
