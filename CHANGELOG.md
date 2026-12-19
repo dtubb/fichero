@@ -123,7 +123,7 @@
 ### observable-data-layer
 
 - [KG] DocumentKGWebPane should observe entity/claim mutations and re-inject via its JS API (reactive WebKit) (#1857), in progress
-- Store-wrap the remaining app-facing endpoints that check_endpoint_coverage_matrix.py reports as store=N (#3677), in progress
+- Store-wrap the remaining app-facing endpoints that check_endpoint_coverage_matrix.py reports as store=N (#8141), in progress
 - ARCHITECTURE: server-authoritative state and real-time change propagation to every client (#4427), closed
 - Store in-place updates: sidebar multi-delete still refreshes per item; change-stream apply still reloads wholesale (#4824), closed
 - Two windows on one library fight over ClaimStore's single scope: one window's entity claims can show in the other (#4913), in progress
