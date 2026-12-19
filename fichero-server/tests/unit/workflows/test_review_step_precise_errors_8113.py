@@ -97,7 +97,7 @@ async def test_a_whole_pdf_page_that_renders_empty_is_refused_before_any_call(tm
         patch("fichero_server.llm.vision", new=vision),
     ):
         pages.return_value.__enter__.return_value.count = 1
-        await process_vision(
+        outcome = await process_vision(
             files=[str(pdf)], documents=[doc.model_dump(mode="json")], prompt="Review.",
             llm_config=LLMConfig(provider="openrouter", model="vendor/model", api_key="k"), library_path=test_package,
             task_id=None,
@@ -105,3 +105,5 @@ async def test_a_whole_pdf_page_that_renders_empty_is_refused_before_any_call(tm
                                          trigger_embedding=False, supports_apple_vision=True),
             vision_mode="llm")
     assert vision.await_count == 0
+    error = outcome["results"][0]["error"]
+    assert "empty (0 bytes)" in error, error  # the refusal reaches the step, not "answered with nothing"

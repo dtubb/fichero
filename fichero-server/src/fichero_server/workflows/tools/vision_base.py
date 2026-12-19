@@ -58,7 +58,7 @@ from fichero_server.llm.read_guard import (
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
 from fichero_server.workflows.tools.vision_call_guards import (  # noqa: F401 -- the tests import the first two from here
-    _is_call_signature_error, _is_non_retriable_provider_error, refuse_empty_image,
+    _is_call_signature_error, _is_non_retriable_provider_error, refuse_empty_image, EmptyImageRefused,
 )
 from fichero_server.workflows.types import PortDef, DataType
 
@@ -5264,11 +5264,11 @@ async def process_vision(
                                     _llm_page_texts.append(_payload)
                                     _llm_page_thinking.append(None)
                                     _llm_page_finish.append(_page_finish_now)
-                        except ProviderRateLimitedError:
+                        except (ProviderRateLimitedError, EmptyImageRefused):
                             # #2543: breaker is OPEN for this provider — abort
                             # the per-page loop and fail this file fast rather
                             # than silently emitting empty pages. Propagates to
-                            # the per-file handler, which records the loud error.
+                            # the per-file handler, which records the loud error. #8113: so does an empty page image.
                             raise
                         except Exception as _pe:
                             logger.warning(

@@ -48,6 +48,10 @@ def _is_non_retriable_provider_error(message: str) -> bool:
     )
 
 
+class EmptyImageRefused(ValueError):
+    """An image with no bytes, refused before the call; it fails the whole file, never one silent empty page."""
+
+
 def refuse_empty_image(image_uri: str | None, config: LLMConfig, file_path: str) -> None:
     """Log what one vision call sends (model, provider, key seen, image bytes) and refuse an empty image before calling.
 
@@ -59,6 +63,6 @@ def refuse_empty_image(image_uri: str | None, config: LLMConfig, file_path: str)
         Path(file_path).name, config.model, config.provider, bool(config.api_key), size,
     )
     if size == 0:
-        raise ValueError(
+        raise EmptyImageRefused(
             f"The image for {Path(file_path).name} is empty (0 bytes), so nothing was sent to the model (model {config.model})"
         )
