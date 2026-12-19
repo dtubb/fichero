@@ -9,12 +9,17 @@ version that changed how vectors are computed.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from fichero_server.actions.registry import ActionContext, registry
+from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database_for_write
 from fichero_server.db import Database
+from fichero_server.knowledge import long_job
+from fichero_server.knowledge.long_job import RebuildRequest
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg")
@@ -29,12 +34,6 @@ router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/k
 # reset, when it exists, is an audited `kg.reset` action that touches only
 # machine-made/uncurated rows by default, snapshots first, is confirmable
 # and undoable as one step, and is owner-only in a shared library.
-
-
-class RebuildRequest(BaseModel):
-    """Toggle which derived stores get refreshed."""
-    vectors: bool = True
-    triples: bool = True
 
 
 class RebuildResponse(BaseModel):
@@ -61,10 +60,15 @@ class RebuildResponse(BaseModel):
 async def rebuild_kg(
     request: RebuildRequest | None = None,
     db: Database = Depends(get_library_database_for_write),
+    actor: str = Depends(request_actor),
 ) -> RebuildResponse:
     """Backfill the KG derived stores from canonical DuckDB rows."""
     from fichero_server.knowledge.rebuild import rebuild_kg as do_rebuild
 
     req = request or RebuildRequest()
-    stats = do_rebuild(db, vectors=req.vectors, triples=req.triples)
+    ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
+    with long_job.by_route():
+        job_id = registry.invoke(db, "kg.rebuild", req.model_dump(), ctx).result["job_id"]
+    with long_job.running(db, long_job.REBUILD_KIND, job_id):
+        stats = do_rebuild(db, vectors=req.vectors, triples=req.triples)
     return RebuildResponse(**stats)

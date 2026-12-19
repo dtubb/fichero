@@ -1874,3 +1874,53 @@ def test_full_text_search_folds_case_and_accents_while_the_index_has_hits(client
     for query in ("manor", "Manor", "MANOR"):
         assert found(query) >= {a.id, b.id}, query
     assert b.id in found("Popayan")
+
+
+class TestSavedSearchRoutesRunTheirActions:
+    """`actions.no-residual-direct-mutations` (#4084): the update, duplicate, delete and reorder routes wrote the row
+    themselves beside the registered `savedsearch.*` actions; each now writes one ActionAudit row and is taken back."""
+
+    @staticmethod
+    def _rows(db, name: str) -> list:
+        from fichero_server.models import ActionAudit
+
+        return [row for row in db.all(ActionAudit) if row.action_name == name]
+
+    def test_an_update_writes_one_audit_row_with_before_and_after(self, client, db):
+        saved = _make_saved_search(db, "before")
+
+        r = client.put(f"/api/search/saved/{saved.id}", json={"query": "after"})
+
+        assert r.status_code == 200 and r.json()["query"] == "after"
+        rows = self._rows(db, "savedsearch.update")
+        assert len(rows) == 1 and rows[0].target_ids == [saved.id]
+        assert (rows[0].before["query"], rows[0].after["query"]) == ("before", "after")
+
+    def test_a_duplicate_writes_one_audit_row(self, client, db):
+        saved = _make_saved_search(db)
+
+        r = client.post(f"/api/search/saved/{saved.id}/duplicate")
+
+        assert r.status_code == 200
+        rows = self._rows(db, "savedsearch.duplicate")
+        assert len(rows) == 1 and rows[0].target_ids == [r.json()["id"]]
+
+    def test_a_reorder_writes_one_audit_row(self, client, db):
+        first, second = _make_saved_search(db, "one"), _make_saved_search(db, "two")
+
+        r = client.post("/api/search/saved/reorder", json=[second.id, first.id])
+
+        assert r.status_code == 200 and r.json()["count"] == 2
+        assert len(self._rows(db, "savedsearch.reorder")) == 1
+
+    def test_a_delete_writes_one_audit_row_and_undo_brings_the_search_back(self, client, db):
+        saved = _make_saved_search(db, "kept")
+
+        r = client.delete(f"/api/search/saved/{saved.id}")
+
+        assert r.status_code == 200 and db.get(SavedSearch, saved.id) is None
+        rows = self._rows(db, "savedsearch.delete")
+        assert len(rows) == 1
+        undone = client.post(f"/api/actions/audit/{rows[0].id}/undo")
+        assert undone.status_code == 200, undone.text
+        assert db.get(SavedSearch, saved.id).query == "kept"

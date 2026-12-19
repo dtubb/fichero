@@ -13,6 +13,8 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action, r
 from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
 from fichero_server.db import Database
+from fichero_server.knowledge import long_job
+from fichero_server.knowledge.prediction_verdict import VerifyPredictionRequest
 from fichero_server.knowledge.pykeen_inference import (
     StoredPrediction,
     TrainingResult,
@@ -53,6 +55,7 @@ async def train(
     embedding_dim: int = Query(default=64, ge=8, le=512),
     num_epochs: int = Query(default=50, ge=1, le=1000),
     db: Database = Depends(get_library_database_for_write),
+    actor: str = Depends(request_actor),
 ) -> TrainResponse:
     """Train + persist a KGE model. Synchronous (can take 30s+ on a
     small library; minutes on larger). Use the response to learn
@@ -62,12 +65,17 @@ async def train(
     except ImportError as exc:
         raise _pykeen_unavailable(exc) from exc
 
-    try:
-        stats = train_model(
-            db, model_name=model, embedding_dim=embedding_dim, num_epochs=num_epochs
-        )
-    except ImportError as exc:
-        raise _pykeen_unavailable(exc) from exc
+    ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
+    params = {"model": model, "embedding_dim": embedding_dim, "num_epochs": num_epochs}
+    with long_job.by_route():
+        job_id = registry.invoke(db, "pykeen.train", params, ctx).result["job_id"]
+    with long_job.running(db, long_job.TRAIN_KIND, job_id):
+        try:
+            stats = train_model(
+                db, model_name=model, embedding_dim=embedding_dim, num_epochs=num_epochs
+            )
+        except ImportError as exc:
+            raise _pykeen_unavailable(exc) from exc
     return TrainResponse(**{**stats, "reason": stats.get("reason")})
 
 
@@ -135,11 +143,6 @@ async def predict(
 class DeleteModelResponse(BaseModel):
     deleted: bool
     model_id: str
-
-
-class VerifyPredictionRequest(BaseModel):
-    verified: bool
-    notes: str | None = None
 
 
 class PredictionReviewDecision(BaseModel):
@@ -344,13 +347,11 @@ async def get_stored_prediction(prediction_id: str) -> StoredPrediction:
 async def verify_prediction(
     prediction_id: str,
     request: VerifyPredictionRequest,
+    db: Database = Depends(get_library_database_for_write),
+    actor: str = Depends(request_actor),
 ) -> StoredPrediction:
-    inference = get_inference()
-    prediction = inference.get_prediction(prediction_id)
-    if prediction is None:
-        raise HTTPException(status_code=404, detail=f"Prediction {prediction_id} not found")
-    prediction.verified = request.verified
-    if request.notes:
-        prediction.notes = request.notes
-    inference.store_prediction(prediction)
-    return prediction
+    ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
+    result = registry.invoke(
+        db, "pykeen.verify_prediction", {"prediction_id": prediction_id, **request.model_dump()}, ctx
+    )
+    return StoredPrediction.model_validate(result.result)
