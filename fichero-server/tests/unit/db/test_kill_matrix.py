@@ -38,8 +38,14 @@ import json, os, signal, sys
 from pathlib import Path
 
 
-def seed(conn, table, n):
-    # one row by hand, the other n - 1 copied from it with every unique or key column made distinct
+def seed(conn, table, n, prefixes=None):
+    # one row by hand, the other n - 1 copied from it with every unique or key column made distinct. A foreign key
+    # column's values are "<column>-<i>"; the referenced table is seeded first, its key taking those values.
+    prefixes = prefixes or {}
+    for child, parent, parent_cols in conn.execute(
+        "SELECT constraint_column_names, referenced_table, referenced_column_names FROM duckdb_constraints() "
+        "WHERE table_name = ? AND constraint_type = 'FOREIGN KEY'", [table]).fetchall():
+        seed(conn, parent, n, {parent_cols[0]: child[0]})
     cols = conn.execute(f"PRAGMA table_info({table})").fetchall()
     uniques = {r[0] for r in conn.execute(
         "SELECT unnest(constraint_column_names) FROM duckdb_constraints() "
@@ -50,8 +56,8 @@ def seed(conn, table, n):
             continue
         t = typ.upper()
         if t.startswith(("VARCHAR", "TEXT")):
-            v = f"'{name}-0'"
-            distinct[name] = f"{name} || '-' || i"
+            v = f"'{prefixes.get(name, name)}-0'"
+            distinct[name] = f"'{prefixes.get(name, name)}' || '-' || i"
         elif t.startswith("TIMESTAMP"):
             v = "TIMESTAMP '2026-01-01 00:00:00'"
         elif t.startswith("BOOL"):
