@@ -40,7 +40,7 @@ def test_migration_moves_an_existing_row_out_and_hands_it_over_once(app_db):
     app_db.conn.execute(
         "INSERT INTO mcp_servers (id, name, transport, env, headers) VALUES ('old', 'old', 'stdio', ?, ?)",
         [json.dumps({"API_KEY": TOKEN}), json.dumps({"Authorization": TOKEN})])
-    app_db._move_mcp_secrets_out()
+    mcp_secrets.move_out_of_rows(app_db.conn)
     assert TOKEN not in _all_text(app_db)
     assert "old" in app_db.get_setting("mcp_secrets_migrated") or "old" in app_db.conn.execute(
         "SELECT value FROM settings WHERE key = 'mcp_secrets_migrated'").fetchone()[0]

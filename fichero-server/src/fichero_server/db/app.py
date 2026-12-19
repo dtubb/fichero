@@ -494,8 +494,7 @@ class AppDatabase:
             self.conn.execute("ALTER TABLE mcp_servers ADD COLUMN available_to_chat BOOLEAN DEFAULT FALSE")
             self.conn.execute("CHECKPOINT")
 
-        self._move_mcp_secrets_out()
-
+        mcp_secrets.move_out_of_rows(self.conn)  # rows saved before #8070 (see there)
         _invite_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(invites)").fetchall()
         }
@@ -2267,31 +2266,8 @@ class AppDatabase:
             self._delete_typed(model)
         self.conn.commit()
 
-    def _move_mcp_secrets_out(self) -> None:
-        """Rows saved before #8070 hold real env/header values: move them to memory, leave references, note it, checkpoint."""
-        moved = []
-        for sid, name, env_json, headers_json in self.conn.execute("SELECT id, name, env, headers FROM mcp_servers").fetchall():
-            env, headers = json.loads(env_json or "{}"), json.loads(headers_json or "{}")
-            if not any(not mcp_secrets.is_ref(v) for v in (*env.values(), *headers.values())):
-                continue
-            mcp_secrets.hold_migrated(sid, env, headers)
-            self.conn.execute(
-                "UPDATE mcp_servers SET env = ?, headers = ? WHERE id = ?",
-                [json.dumps(mcp_secrets.to_refs(sid, "env", env)), json.dumps(mcp_secrets.to_refs(sid, "headers", headers)), sid],
-            )
-            moved.append(name)
-        if moved:
-            note = "mcp_secrets_moved_out: " + ", ".join(moved)  # names only; the values went to memory for the app to take
-            self.conn.execute(
-                "INSERT INTO settings (key, value) VALUES ('mcp_secrets_migrated', ?) "
-                "ON CONFLICT (key) DO UPDATE SET value = excluded.value", [note])
-            self.conn.execute("CHECKPOINT")
-
     def save_mcp_server(self, server):
         """Save or update an MCP server."""
-
-
-
         with self._lock:
             self.conn.execute(
                 """
