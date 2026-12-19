@@ -91,6 +91,22 @@ import Testing
         #expect(ModelsWindowModel.Section.forProvider(isLocal: true) == .local)
         #expect(ModelsWindowModel.Section.forProvider(isLocal: false) == .cloud)
     }
+
+    /// `models.window.cloud-rows-are-the-cloud-lists-providers` (#8110): a provider in the cloud models list has its Cloud row.
+    @Test func cloudRowsEqualTheProvidersOfTheCloudModelsList() {
+        let catalog = Self.catalog + [.init(type: "openrouter", name: "OpenRouter", summary: "", isLocal: false,
+                                            isBuiltin: false, hasKey: false)]
+        let rows = ModelsProviderRules.rows(catalog: catalog, added: [
+            .init(type: "anthropic", enabled: true, hasKey: true, error: nil)
+        ])
+        let models = [
+            ActivityModelEntry(id: "cloud|Anthropic|a", name: "a", place: .cloud, provider: "Anthropic"),
+            ActivityModelEntry(id: "cloud|OpenRouter|s", name: "s", place: .cloud, provider: "OpenRouter")
+        ]
+        let cloud = ModelsProviderRules.sidebarSplit(rows, query: "", models: models).cloud
+        #expect(Set(cloud.map(\.name)) == Set(models.map(\.provider)))
+        #expect(cloud.contains { $0.type == "openrouter" })
+    }
 }
 
 /// `models.providers.add` (#6588): the words of the add page and when Save is offered.
