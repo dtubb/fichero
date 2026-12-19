@@ -410,6 +410,9 @@ Inspector content, not as a rival top-level surface.
   built — today's chat-tools loop is a single-agent tool-call loop, not manager-with-workers.
   Also tracked here: #247 (promote Chat to release once its acceptance gate is satisfied) — a
   release-readiness tracker for the surface this whole spec describes, not a design question.
+  **Not yet** (2026-12-19): the Console's lanes and the model roles per step (`ui/research-agent.md`,
+  `research.console.lanes-are-activitys-rows`, `research.local.roles-per-step`) are this line's first built form;
+  the manager that decomposes a request and dispatches workers stays a gap here.
 - `research.canvas-actions-are-agent-tools` — **[GAP]** (#3093, redirected from the legacy
   "Library View - Spatial" milestone while folding `library-view-modes.md`'s pass 2) the five
   `canvas.*` audited registry actions (`canvas.layout.save`, `canvas.arrange`,
