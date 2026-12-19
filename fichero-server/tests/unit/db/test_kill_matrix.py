@@ -256,6 +256,10 @@ def open_database():
 # 1. the database at the schema before the migration: opened cleanly, the column dropped, rows written, checkpointed
 db = open_database()
 conn = db.conn
+if table == "jobs":
+    # the library makes its `jobs` table on first use, not at open
+    from fichero_server.execution import jobs
+    jobs._ensure(db)
 seed(conn, table, ROWS)
 conn.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
 conn.execute("CHECKPOINT")
