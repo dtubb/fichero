@@ -20,6 +20,7 @@ from fichero_server.api.main import (
     readable_documents,
 )
 from fichero_server.api.auth import action_context
+from fichero_server.api.errors import ErrorDetail
 from fichero_server.db import Database
 from fichero_server.models.compute_requests import (
     GatherReasonsRequest,
@@ -244,7 +245,8 @@ async def start_vision_lora_training(
     return TrainingStarted(**result.result)
 
 
-@router.get("/jobs/{job_id}", response_model=TrainingJobStatus, summary="A training job's phase and outcome")
+@router.get("/jobs/{job_id}", response_model=TrainingJobStatus, summary="A training job's phase and outcome",
+            responses={404: {"model": ErrorDetail, "description": "No training job with this id."}})
 async def training_job_status(job_id: str, db: Database = Depends(get_library_database)) -> TrainingJobStatus:
     try:
         row = _training_job().status(db, job_id)
@@ -300,7 +302,8 @@ async def preview_training_set(
     return TrainingSetPreview(**{k: v for k, v in made.summary().items() if k in TrainingSetPreview.model_fields})
 
 
-@router.post("/jobs/{job_id}/cancel", summary="Stop a training job (cancels its Job on Hugging Face)")
+@router.post("/jobs/{job_id}/cancel", summary="Stop a training job (cancels its Job on Hugging Face)",
+             responses={404: {"model": ErrorDetail, "description": "No training job with this id."}})
 async def cancel_training_job(
     job_id: str,
     db: Database = Depends(get_library_database_for_write),
