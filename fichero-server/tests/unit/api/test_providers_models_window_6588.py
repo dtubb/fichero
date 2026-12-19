@@ -133,7 +133,11 @@ def test_a_402_badges_needs_credit_a_429_over_limit_and_an_answer_clears_it(clie
     assert flags("openai") == (False, False)
 
 
-def test_a_quota_refusal_from_a_call_sets_the_state_and_a_recorded_answer_clears_it():
+def test_a_quota_refusal_from_a_call_sets_the_state_and_a_recorded_answer_clears_it(monkeypatch):
+    from fichero_server.execution import jobs
+
+    monkeypatch.setattr(jobs, "note_usage", lambda entry: None)
+    monkeypatch.setattr(spend, "note_actual", lambda *a, **k: None)
     from fichero_server.llm import LLMConfig, ProviderQuotaError, _raise_provider_quota_error, _record_usage
 
     class Refused(Exception):
