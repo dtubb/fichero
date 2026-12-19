@@ -5,8 +5,8 @@ Every figure is counted from the text of the lines of the set, read at ONE state
 the reading of `kind` (at `level`) that counts for each line (`counting_answers`). No model writes any field here, and no
 list is titled or ranked as important: the rows sort on the columns the caller names.
 
-A term is a word of a line after NFC and case folding, with the punctuation round it stripped; nothing else is
-normalised ("ſ" is not "s"; joining spellings is a person's proposal, a later step). A word is counted once for each place
+A term is a word of a line after NFC and case folding, with the punctuation round it stripped (marks and signs stay,
+#8184); nothing else is normalised ("ſ" is not "s"; joining spellings is a person's proposal, a later step). A word is counted once for each place
 it stands. Each term row carries `lines`: the query that returns the lines it counts (the concordance of that term).
 """
 
@@ -34,13 +34,25 @@ class Line:
     order: int = 0
 
 
+# Signs Unicode files as punctuation that stand for a word in a source: Tironian et (#8184 item 9).
+WORD_SIGNS = frozenset("\u204a")
+
+
+def _edge(char: str) -> bool:
+    """True for a character stripped from the edges of a word: punctuation (except WORD_SIGNS), math and modifier
+    symbols. Letters, digits, marks (vowel signs, harakat, combining abbreviation marks), currency and other signs and
+    private-use characters (MUFI) stay."""
+    category = unicodedata.category(char)
+    return (category[0] == "P" and char not in WORD_SIGNS) or category in ("Sm", "Sk")
+
+
 def normalise(word: str) -> str:
     """The key of a word: NFC, case folded, edge punctuation off. Empty for a token that is only punctuation."""
     word = unicodedata.normalize("NFC", word).casefold()
     start, end = 0, len(word)
-    while start < end and not word[start].isalnum():
+    while start < end and _edge(word[start]):
         start += 1
-    while end > start and not word[end - 1].isalnum():
+    while end > start and _edge(word[end - 1]):
         end -= 1
     return word[start:end]
 
@@ -123,7 +135,7 @@ def concordance(
         raise ValueError(f"sort must be one of {', '.join(CONCORDANCE_SORTS)}, not {sort!r}")
     key = normalise(term)
     if not key:
-        raise ValueError("term has no letters or digits")
+        raise ValueError("term is only punctuation")
     rows = []
     for line in lines:
         words = words_of(line.text)
