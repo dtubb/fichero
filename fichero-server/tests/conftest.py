@@ -846,11 +846,13 @@ def pytest_collection_modifyitems(config, items):
     connected it to a shadowed hook. Merged 2026-08-02; do not split again.
     """
     # A `real_model` test runs a real downloaded model: left out of a run unless its marker is asked for (`-m real_model`).
-    if "real_model" not in (config.getoption("markexpr") or ""):
-        left_out = [item for item in items if "real_model" in item.keywords]
-        if left_out:
-            config.hook.pytest_deselected(items=left_out)
-            items[:] = [item for item in items if item not in left_out]
+    # So does a `bench_network` test (a benchmark dataset downloaded and run; the nightly asks for it).
+    for opt_in in ("real_model", "bench_network"):
+        if opt_in not in (config.getoption("markexpr") or ""):
+            left_out = [item for item in items if opt_in in item.keywords]
+            if left_out:
+                config.hook.pytest_deselected(items=left_out)
+                items[:] = [item for item in items if item not in left_out]
     skip_vision = pytest.mark.skip(
         reason="Apple Vision unavailable (non-mac or PyObjC Vision missing)"
     )
