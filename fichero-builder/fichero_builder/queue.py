@@ -295,7 +295,7 @@ def train_overdue() -> list[str]:
     for tid, th in ((FIRST_TID[0], TRAIN_THREAD[0]), (SECOND.get("tid", ""), SECOND.get("thread"))):
         if not tid or th is None or not th.is_alive() or tid in ABANDONED or tid not in TRAIN_STARTED:
             continue
-        t0, spec = TRAIN_STARTED[tid]
+        t0, spec, _area = TRAIN_STARTED[tid]
         if _now() - t0 < TRAIN[0].max_run_min * 60 + TRAIN_GRACE_S:
             continue
         ABANDONED.add(tid)
@@ -3768,7 +3768,7 @@ FIRST_TID: list = [""]
 PROBE_TID: list = [""]  # local.train.swift-down-probe-train: the id of the probe train (an app step alone) the last pick boarded
 SECOND: dict = {}  # local.train.second-train-on-the-first: {"tid", "thread", "base"} of a train started on the first one's candidate
 TRAIN_DONE: dict = {}  # tid -> its Result, for the second train to read the first's outcome
-TRAIN_STARTED: dict = {}  # tid -> (start time, spec): the loop's own deadline for a train thread (#7726)
+TRAIN_STARTED: dict = {}  # tid -> (start time, spec, area): the loop's own deadline for a train thread (#7726)
 ABANDONED: set = set()  # tids the loop timed out while their thread still ran: no longer live, a late result is ignored (#7726)
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
@@ -3798,8 +3798,6 @@ GATE_NO = ("cancelled", "swift-held", "timeout", "infra", "error")  # one of the
 AREA_SKIPS: dict = {}  # area -> trains that left while a step of it waited (fair boarding: at 3 it boards next)
 LAST_AREA = [""]
 FIRST_AREA = [""]  # the area of the train in flight
-TRAIN_AREAS: dict = {}  # tid -> its area, for the trains running now (train_areas)
-RESTARTED: dict = {}  # step key -> times a landing in another area cancelled its train (train_areas)
 
 
 def _mem(area: str) -> tuple[list, list]:
@@ -4206,18 +4204,13 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
     base_tid, hpick, beside = "", None, False
-    if first and FIRST_TID[0] == PROBE_TID[0] and (check_tool.swift_down() or {}).get("down") and not (SECOND.get("thread") and SECOND["thread"].is_alive()):
-        # local.train.swift-down-probe-train (#7815: 9 steps with no Swift path waited behind a probe that cannot land): they board a train of
-        # their own beside it, on no base, since the probe is doomed while the fact stands and a second train on its candidate would be cancelled
+    if first and not (SECOND.get("thread") and SECOND["thread"].is_alive()) and (train_areas.on(TRAIN[0]) or FIRST_TID[0] == PROBE_TID[0] and (check_tool.swift_down() or {}).get("down")):
+        # local.train.swift-down-probe-train (#7815: steps waited behind a probe that cannot land) or local.train.areas-run-at-once (ponytail: one train beside the running one): a train on no base, of another area when the key is on
         first, beside = False, True
     if first:
         hpick = _hosted_track(procs)
     if hpick:  # local.throughput.hosted-train-track: boarded, on the running train's candidate
         base_tid, cand = FIRST_TID[0], hpick[0]
-    elif first and TRAIN[0].areas_at_once and TRAIN[0].by_area:  # local.train.areas-run-at-once: a train of another area boards beside the running one
-        if SECOND.get("thread") and SECOND["thread"].is_alive() and SECOND.get("tid") not in ABANDONED:
-            return  # ponytail: two trains at once (the first and one beside it), so three areas never all run together; a list of running trains lifts it
-        first, beside = False, True
     elif first:  # local.train.second-train-on-the-first: one more, on the running train's candidate, only when the trains are mostly green
         if (TRAIN[0].overlap < 2 or (SECOND.get("thread") and SECOND["thread"].is_alive() and SECOND.get("tid") not in ABANDONED) or not (cand := train.CAND.get(FIRST_TID[0]))
                 or sum(1 for r in _mem(FIRST_AREA[0])[1][-5:] if r in ("green", "conflict", "red-landed")) < TRAIN[0].overlap_min_green or not procs.build_free()
@@ -4241,14 +4234,13 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         RESUME.pop(tid)
         spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs, beside=beside, busy=train_areas.busy(TRAIN[0], _live_train_ids(), TRAIN_AREAS))) is None:
+    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs, beside=beside, busy=train_areas.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is None:
         return
     else:
         tid, spec, size, left, area = pick
     kw = {**({"base": cand} if base_tid else {}), **({"hosted": True} if hpick else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
     ar = {"area": area} if area else {}
-    TRAIN_STARTED[tid] = (_now(), spec)
-    TRAIN_AREAS[tid] = area
+    TRAIN_STARTED[tid] = (_now(), spec, area)
     journal.append("train-start", id=tid, state="started", steps=[x["key"] for x in spec], area=area, detail=f"{tid} starts with {len(spec)} step(s)")  # #7816: every train, not only the probe; its own event, since rows of event `train` are one per train, at its end
 
     def run_it():
@@ -4314,15 +4306,13 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             sizes[0] = train.size_after(size, res, TRAIN[0])
             _train_memory(save_it=True)
         apply_train(res, spec)
-        if not base_tid:
-            train_areas.rebase(TRAIN[0], tid, area, res, _live_train_ids(), TRAIN_AREAS, TRAIN_STARTED, RESTARTED)
+        train_areas.rebase(TRAIN[0], tid, area, res, _live_train_ids(), TRAIN_STARTED, base_tid)
 
     def run_it(body=run_it):  # the loop's deadline entries for this train go when its thread ends (TRAIN_STARTED holds its spec)
         try:
             body()
         finally:
             TRAIN_STARTED.pop(tid, None)
-            TRAIN_AREAS.pop(tid, None)
             ABANDONED.discard(tid)
     if base_tid:
         def base_failed(b=base_tid) -> str:  # it stops at its next run once the first train has a result that is not all landed
