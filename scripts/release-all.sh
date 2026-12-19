@@ -523,12 +523,6 @@ if [ -d "$ENGINE_APP_STAGE" ]; then
       echo "       PDFs would import with no searchable text. Refusing to ship that." >&2
       exit 1
     }
-  "$ROOT_DIR/scripts/place_kreuzberg_own_pdfium.py" \
-    "$ENGINE_APP_STAGE/Contents/Resources/app_packages" || {
-      echo "error: could not place Kreuzberg's own pdfium in the bundle." >&2
-      echo "       Kreuzberg's PDF extraction would fail in the sandboxed app. Refusing to ship that." >&2
-      exit 1
-    }
   # Kraken (#4959) is installed by preflight-embedded-engine.sh --rebuild, the
   # one place every staged engine comes through. Absence must never read as
   # success: verify it is really there before signing.
