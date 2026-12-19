@@ -1670,7 +1670,7 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
     by = (changed,) if changed is not None else ()
     r = guards(tree, cfg, *by, **({"force": force} if force else {}))
     if r["ok"]:  # #8091: every guard also runs on head merged with the current base (what the train lands); `force` = the guards a train sent the step back for
-        if (red := _forced_on_base(root, head, pinned, cfg, force, **scratch)) is not None:
+        if (red := _forced_on_base(root, head, pinned, cfg, force, changed, **scratch)) is not None:
             return red
     reds = [x for x in r.get("results") or [] if not x.get("ok")]
     if r["ok"] or not reds or not all(STALE_ENTRY.search(f"{x.get('stdout_tail', '')}\n{x.get('stderr_tail', '')}") for x in reds):
@@ -1706,14 +1706,14 @@ def _merged_with_base(root, head: str, pinned) -> tuple[str, str]:
     return ((_lines(root, *who, "commit-tree", tree_id, "-p", head, "-p", tip, "-m", "check: head merged with the current base") or [""])[0] if tree_id else ""), tip
 
 
-def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, **scratch) -> dict | None:
-    """The guards `force` names (every guard when empty), run over head merged with the current base; the red result, or None when green or not runnable."""
+def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, changed: list[str] | None = None, **scratch) -> dict | None:
+    """The guards `force` names (every guard when empty), run over head merged with the current base, selected by `changed` as the first run is; the red result, or None when green or not runnable."""
     merged, tip = _merged_with_base(root, head, pinned)
     if not merged:
         return None
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0)) if force else guards(mtree, cfg)
+        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0), changed, force) if force else guards(mtree, cfg, *(() if changed is None else (changed,)))
     finally:
         drop_tree(root, mtree)
     if r["ok"]:

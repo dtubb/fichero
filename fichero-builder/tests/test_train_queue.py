@@ -1978,3 +1978,17 @@ def test_a_cleared_step_whose_landing_errored_but_whose_commits_are_on_origin_la
     queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
     lane = {x["id"]: x for x in queue.load()}["l1"]
     assert lane["steps"][0]["state"] == "landed" and lane["cursor"] >= 1 and "was_cleared" not in lane["steps"][0]
+
+
+def test_the_merged_base_guard_run_gets_the_same_changed_paths_as_the_first_run(tmp_path, monkeypatch):
+    """#8091: with guards_by_diff the first guards run and the one over head merged with the base are selected by the same diff."""
+    from fichero_builder import check_tool
+    cfg = check_tool.Config(guard_glob="scripts/check_*.py", guards_by_diff=True)
+    seen = []
+    monkeypatch.setattr(check_tool, "_lines", lambda *a: ["docs/a.md"])
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("m", "tip0000000"))
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a: None)
+    monkeypatch.setattr(check_tool, "guards", lambda tree, c, changed=None, force=(): seen.append(changed) or {"ok": True, "results": []})
+    assert check_tool.guards_on_current_base(tmp_path, "since", "head", tmp_path, cfg, tmp_path)["ok"]
+    assert seen == [["docs/a.md"], ["docs/a.md"]]
