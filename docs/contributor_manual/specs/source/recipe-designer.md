@@ -357,7 +357,7 @@ what the material is (handwriting, print, typescript, text: `answers.materials`,
 engine measures faded pages from a sample by itself (`source.onboard.auto.prepare-damaged-images` (P),
 `recipes/prepare.py`); nothing asks about damage, and the Prepare Images questions are two with fixed defaults
 (`recipes/stages.py`; `prep.setup.three-questions-suggested-from-a-sample` (G)).
-- `designer.material.condition-asked` [OK] (#6052, #6295; engine built: `recipes/condition.py`, `answers.condition`, `GET /api/recipes/questions`; the app's tick boxes are built behind `wideSetUp`, `RecipeConditionFields`, not yet seen in a build) — About the Material
+- `designer.material.condition-asked` [PARTIAL] (#6052, #6295; engine built: `recipes/condition.py`, `answers.condition`, `GET /api/recipes/questions`; the app's tick boxes are built behind `wideSetUp`, `RecipeConditionFields`, not yet seen in a build) — About the Material
   asks, under the kind of material, "What condition are the pages in?": tick boxes, none ticked by default,
   from one engine list (`GET /api/recipes/questions`): faded ink · torn or missing parts · stains · show-through
   from the other side · water damage · tight binding (text curves into the gutter) · ruled or printed lines
@@ -436,7 +436,7 @@ questions, before the route cards and before Choose the Stages, so the defaults 
 person; the cards (below) become the engine's answer to them, not a choice made cold. What the person has is
 derived, never asked twice (`source.onboard.derives-not-asks` (P): `recipes/derived.py` already reports this
 Mac's chip and memory, the providers with a key and the places work can run).
-- `designer.how.where` [OK] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build) — "Where should the work run?": this Mac · another machine of mine
+- `designer.how.where` [PARTIAL] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build) — "Where should the work run?": this Mac · another machine of mine
   · a cluster · the cloud, each a tick with one sentence of consequence (pages stay here / leave to your own
   machine / to the cluster's administrators / to a company), limited to the places Set Up Fichero allows
   (`source.onboard.places-cap-projects` (P)); a place the app does not allow is shown greyed with the engine's
@@ -453,7 +453,7 @@ Mac's chip and memory, the providers with a key and the places work can run).
 - `designer.how.where-refused-place-has-a-link` [GAP] (#6052; app) — split from `designer.how.where` (manager
   2026-11-27 retag); what that line left: a link beside a place the app does not allow (the reason is a sentence and
   the app draws no link), and a Swift test of the greyed row. Not built.
-- `designer.how.model-kind` [OK] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build) — "Which kind of model?": small local models (Kraken, Apple's
+- `designer.how.model-kind` [PARTIAL] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build) — "Which kind of model?": small local models (Kraken, Apple's
   recognition, small MLX models: read only what is on the line, free, slower, may misread a word) · large
   vision-language models (Claude, Gemini, GPT, or a large local one: read fluently, cost per page, may invent or
   regularise text) · let Fichero compare and choose (the default: the compare of section 8 decides on the
@@ -493,7 +493,7 @@ Mac's chip and memory, the providers with a key and the places work can run).
   (`designer.how.person-chosen-is-kept`); the next pages show it as chosen. Changing Where or What matters recomputes only the rows
   not picked by hand. Mac and iOS use the same rows (a Menu on touch). *Test:* `test_how_defaults.py` (a picked default is saved and
   survives a recompute; an unpicked row follows the answers; a refused card is not offered), `RecipeHowDefaultsTests`; not yet written.
-- `designer.how.what-matters` [OK] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build; extends `designer.path.what-matters-most`) — "What matters
+- `designer.how.what-matters` [PARTIAL] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build; extends `designer.path.what-matters-most`) — "What matters
   most?": speed · cost · quality · privacy, one choice, pre-filled from the places answer (privacy when only
   this Mac is ticked). Privacy means nothing leaves this Mac and the cloud question of
   `designer.path.cloud-question-on-the-page` stays unanswered; the other three break ties inside the noise band
