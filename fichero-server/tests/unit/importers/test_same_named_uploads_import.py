@@ -86,6 +86,19 @@ def test_a_layout_file_that_names_its_image_pairs_with_that_image(db, client):
     assert ids["other.jpg"] not in holders
 
 
+def test_a_layout_file_that_names_twin_images_inside_pairs_with_neither(db, client):
+    """The layout file's own name matches no image; the image it names inside is in the drop twice."""
+    body = _drop(client, [("ELIT_WAN_00130_001r.jpg", _jpeg(10)), ("ELIT_WAN_00130_001r.jpg", _jpeg(200)),
+                          ("layout-of-a-page.xml", ALTO.read_bytes())]).json()
+
+    assert body["imported_as_passes"] == []
+    assert list(body["unpaired"]) == ["layout-of-a-page.xml"]
+    assert "2 images" in body["unpaired"]["layout-of-a-page.xml"]
+    image_ids = {d["id"] for d in body["documents"] if d["name"].endswith(".jpg")}
+    assert len(image_ids) == 2
+    assert not [p for p in db.all(SegmentPass) if p.document_id in image_ids]
+
+
 def _drop_folder(client, files: list[tuple[str, bytes]]):
     return client.post(
         "/api/documents/import-batch",
