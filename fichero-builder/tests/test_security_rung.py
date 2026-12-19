@@ -438,12 +438,12 @@ def _fake_issue(monkeypatch, body=None, exc=None):
 
 def test_the_label_lookup_reads_the_rest_api_with_no_gh(repo, monkeypatch):
     _g(repo, "remote", "add", "origin", "https://github.com/acme/widgets.git")
-    seen = _fake_issue(monkeypatch, {"labels": [{"name": "bug"}, {"name": check_tool.APPROVED_LABEL}]})
-    assert check_tool._issue_is_approved(7, repo)
+    seen = _fake_issue(monkeypatch, {"labels": [{"name": "bug"}, {"name": sr.APPROVED_LABEL}]})
+    assert sr.issue_is_approved("https://github.com/acme/widgets.git", 7)
     assert seen == ["https://api.github.com/repos/acme/widgets/issues/7"]
     _fake_issue(monkeypatch, {"labels": [{"name": "bug"}]})
     why = {}
-    assert not check_tool._issue_is_approved(7, repo, why) and not why  # not labelled: no could-not-ask reason
+    assert not sr.issue_is_approved("https://github.com/acme/widgets.git", 7, why) and not why  # not labelled: no could-not-ask reason
 
 
 def test_a_lookup_that_cannot_ask_is_not_approved_and_says_so(repo, monkeypatch):
@@ -451,7 +451,7 @@ def test_a_lookup_that_cannot_ask_is_not_approved_and_says_so(repo, monkeypatch)
     _g(repo, "remote", "add", "origin", "git@github.com:acme/widgets.git")
     _fake_issue(monkeypatch, exc=urllib.error.HTTPError("u", 403, "rate limit exceeded", {}, None))
     why = {}
-    assert not check_tool._issue_is_approved(7, repo, why)
+    assert not sr.issue_is_approved("https://github.com/acme/widgets.git", 7, why)
     assert "403" in why[7]
     base = _g(repo, "rev-parse", "HEAD")
     head = _commit(repo, "scripts/a.py", "import os\nos.system(x)  # nosec B605 -- fixed argv, no user text (#7)\n")
