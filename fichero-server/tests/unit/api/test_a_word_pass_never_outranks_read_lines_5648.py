@@ -100,8 +100,10 @@ def test_a_correction_to_a_grouped_line_is_a_reading_of_the_line_and_the_words_k
     assert len(made) == 1 and said.startswith("1 of 2"), said
     (reading,) = db.query(ContentRepresentation, segment_id=lines[0])
     assert reading.content == "w00 w01 corrected"
-    assert [r.content for w in words[lines[0]] for r in db.query(ContentRepresentation, segment_id=w)] == [
-        "w00", "w01", "w02"]
+    # the words keep the readings they had; each also takes its own word of the line's reading
+    # (segment-editor.cut-words-from-positions, #7332)
+    assert [sorted(r.content for r in db.query(ContentRepresentation, segment_id=w)) for w in words[lines[0]]] == [
+        ["w00", "w00"], ["w01", "w01"], ["corrected", "w02"]]
 
 
 def test_a_grouped_line_holding_a_persons_word_is_left_as_they_read_it_5648(db):
