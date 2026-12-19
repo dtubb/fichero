@@ -78,7 +78,7 @@ def _lines_of(db: Any, document_ids: list[str], *, kind: str = "transcription", 
     each page's reading order, with that reading's text. A line with none is not here: it is a page "not read" to the
     count, never an empty string."""
     from fichero_server.api.routes.document.segment_readings import (
-        _put_bands, _say_who_read, counting_readings, ordered_lines, working_pass,
+        put_bands, say_who_read, counting_readings, ordered_lines, working_pass,
     )
     from fichero_server.models import Document
     from fichero_server.search.terms import Line, unsure_places
@@ -92,8 +92,8 @@ def _lines_of(db: Any, document_ids: list[str], *, kind: str = "transcription", 
             continue
         rows = ordered_lines(db, pass_id)
         texts = counting_readings(db, rows, kind, level)
-        _say_who_read(db, list(texts.values()))
-        _put_bands(list(texts.values()))
+        say_who_read(db, list(texts.values()))
+        put_bands(list(texts.values()))
         for row in rows:
             if row.id in texts:
                 out.append(Line(row.id, document_id, row.anchor.page_id, texts[row.id].content,
