@@ -169,11 +169,13 @@ struct ResearchTask: Codable, Identifiable, Hashable {
     var description: String
     var status: ResearchTaskStatus
     var priority: Int
+    var milestone: String?
+    var outcome: ResearchLeadOutcome?
     var createdAt: Date
     var updatedAt: Date
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, status, priority
+        case id, name, description, status, priority, milestone, outcome
         case planId = "plan_id"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
@@ -227,6 +229,8 @@ enum ResearchStepTool: String, Codable, CaseIterable {
     case browserNavigate = "browser_navigate"
     case documentFetch = "document_fetch"
     case localSearch = "local_search"
+    case importRecords = "import"
+    case readAndTag = "read_and_tag"
 
     var label: String {
         switch self {
@@ -234,6 +238,23 @@ enum ResearchStepTool: String, Codable, CaseIterable {
         case .browserNavigate: return "Browser"
         case .documentFetch: return "Document Fetch"
         case .localSearch: return "Local Search"
+        case .importRecords: return "Import"
+        case .readAndTag: return "Read and Tag"
+        }
+    }
+}
+
+/// How a lead ends; a lead with no outcome is open.
+enum ResearchLeadOutcome: String, Codable, CaseIterable {
+    case found
+    case notFound = "not_found"
+    case requested
+
+    var label: String {
+        switch self {
+        case .found: return "Found"
+        case .notFound: return "Not Found"
+        case .requested: return "Requested"
         }
     }
 }

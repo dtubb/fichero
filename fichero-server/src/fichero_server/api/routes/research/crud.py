@@ -22,6 +22,8 @@ from fichero_server.models.research import (
     ResearchStep,
     ResearchTask,
     StepStatus,
+    STEP_TOOL_RANK,
+    LeadOutcome,
     StepTool,
     TaskStatus,
 )
@@ -403,30 +405,87 @@ async def _build_term_plan(
     return payload
 
 
+PLAN_JOB_KIND = "research-plan"
+
+
+def register_job_kinds() -> None:
+    from fichero_server.execution import jobs
+
+    if PLAN_JOB_KIND not in jobs.KINDS:
+        jobs.register_kind(
+            PLAN_JOB_KIND, _run_plan_job, model=None, lane="network", name="Write a research plan", names=_plan_job_name
+        )
+
+
+def _plan_job_name(db: Database, subject: str, detail: dict[str, Any]) -> str | None:
+    folder = detail.get("project_name")
+    term = detail.get("term")
+    return f"Write a plan for {term} in {folder}" if folder and term else None
+
+
+def _run_plan_job(db: Database, plan_id: str) -> None:
+    """The job: draft the plan's brief from its term and save it on the plan. A plan deleted or a job stopped
+    before it ran has nothing to write; a failure raises, so the row says why."""
+    import asyncio
+
+    from fichero_server.execution import jobs
+
+    plan = db.get(ResearchPlan, plan_id)
+    if plan is None or "research_plan" in plan.metadata:
+        return
+    job_id = plan.metadata.get("job_id")
+    if job_id and jobs.row_state(db, job_id) in ("cancelled", "stopped"):
+        return
+    project = db.get(ResearchProject, plan.project_id)
+    payload = asyncio.run(
+        _build_term_plan(
+            plan.metadata["research_term"],
+            project_name=project.name if project else None,
+            project_description=project.description if project else None,
+        )
+    )
+    plan = db.get(ResearchPlan, plan_id)
+    if plan is None:
+        return
+    plan.metadata = {**plan.metadata, "research_plan": payload}
+    plan.updated_at = utc_now()
+    db.save(plan)
+
+
 @router.post("/plans", response_model=ResearchPlan)
 async def create_plan(
     request: PlanCreateRequest,
     db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
 ) -> ResearchPlan:
-    planning_payload: dict[str, Any] | None = None
+    # With a `term` the brief is written by a job (`research-plan`) in Activity: the plan comes back at once with
+    # `metadata.job_id`, and `metadata.research_plan` appears when the job has run.
+    body = request.model_dump(mode="json")
     if request.term:
-        project = db.get(ResearchProject, request.project_id)
-        planning_payload = await _build_term_plan(
-            request.term,
-            project_name=project.name if project else None,
-            project_description=project.description if project else None,
+        body["metadata"] = {**request.metadata, "research_term": request.term}
+    result = registry.invoke(db, "research.plan.create", {**body, "planning_payload": None}, ctx)
+    plan = ResearchPlan.model_validate(result.result)
+    if not request.term:
+        return plan
+    from fichero_server.actions.registry import started_by_for
+    from fichero_server.execution import jobs
+
+    project = db.get(ResearchProject, request.project_id)
+    register_job_kinds()
+    # The job is woken after this transaction commits, so it never runs before `job_id` is on the plan.
+    with db.transaction():
+        job_id = jobs.enqueue(
+            db,
+            PLAN_JOB_KIND,
+            plan.id,
+            started_by=started_by_for(ctx),
+            watched=True,
+            detail=json.dumps({"term": request.term, "project_id": request.project_id, "project_name": project.name if project else None}),
         )
-    result = registry.invoke(
-        db,
-        "research.plan.create",
-        {
-            **request.model_dump(mode="json"),
-            "planning_payload": planning_payload,
-        },
-        ctx,
-    )
-    return ResearchPlan.model_validate(result.result)
+        plan = db.get(ResearchPlan, plan.id)
+        plan.metadata = {**plan.metadata, "job_id": job_id}
+        db.save(plan)
+    return plan
 
 
 @router.get("/projects/{project_id}/plans", response_model=ResearchCrudListResponse)
@@ -481,6 +540,7 @@ class TaskCreateRequest(BaseModel):
     description: str = ""
     priority: int = 0
     assigned_to: str | None = None
+    milestone: str = ""
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -490,6 +550,8 @@ class TaskUpdateRequest(BaseModel):
     status: TaskStatus | None = None
     priority: int | None = None
     assigned_to: str | None = None
+    milestone: str | None = None
+    outcome: LeadOutcome | None = None
     metadata: dict[str, Any] | None = None
 
 
@@ -502,6 +564,7 @@ def create_task_impl(
         description=request.description,
         priority=request.priority,
         assigned_to=request.assigned_to,
+        milestone=request.milestone,
         metadata=request.metadata,
     )
     db.save(task)
@@ -526,6 +589,15 @@ def update_task_impl(
         task.priority = request.priority
     if request.assigned_to is not None:
         task.assigned_to = request.assigned_to
+    if request.milestone is not None:
+        task.milestone = request.milestone
+    if request.outcome is not None:
+        if task.outcome is not None and task.outcome != request.outcome:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Lead already ended as {task.outcome.value}; it has one outcome",
+            )
+        task.outcome = request.outcome
     if request.metadata is not None:
         task.metadata = request.metadata
     task.updated_at = utc_now()
@@ -663,6 +735,20 @@ def create_step_impl(
     return step
 
 
+def _refuse_pass_before_its_dependency(db: Database, step: ResearchStep) -> None:
+    """A pass is done only after every earlier-kind pass of its lead is completed or skipped."""
+    rank = STEP_TOOL_RANK[step.tool.value]
+    for other in db.query(ResearchStep, task_id=step.task_id):
+        if STEP_TOOL_RANK[other.tool.value] < rank and other.status not in (
+            StepStatus.completed,
+            StepStatus.skipped,
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Pass {other.label!r} ({other.tool.value}) must be done before {step.tool.value}",
+            )
+
+
 def update_step_impl(
     db: Database, step_id: str, request: StepUpdateRequest
 ) -> ResearchStep:
@@ -674,6 +760,8 @@ def update_step_impl(
     if request.description is not None:
         step.description = request.description
     if request.status is not None:
+        if request.status == StepStatus.completed:
+            _refuse_pass_before_its_dependency(db, step)
         step.status = request.status
         if request.status == StepStatus.completed:
             step.completed_at = utc_now()

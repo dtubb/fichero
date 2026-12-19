@@ -3508,6 +3508,7 @@ class Database(DatabaseEmbeddingMixin):
             status=status,
             priority=priority,
             assigned_to=assigned_to,
+            **{k: attrs[k] for k in ("milestone", "outcome") if k in attrs},
             metadata=metadata,
             created_at=doc.created_at,
             updated_at=doc.updated_at,
@@ -5660,22 +5661,15 @@ class Database(DatabaseEmbeddingMixin):
         from fichero_server.models import DocType, Document
 
         existing = self.get(Document, task.id)
-        metadata = (
-            dict(existing.metadata)
-            if existing is not None and isinstance(existing.metadata, dict)
-            else {}
-        )
+        metadata = dict(existing.metadata) if existing is not None and isinstance(existing.metadata, dict) else {}
         metadata.update({"node_class": "research_task", "research_task_id": task.id})
-        attributes = (
-            dict(existing.attributes)
-            if existing is not None and isinstance(existing.attributes, dict)
-            else {}
-        )
+        attributes = dict(existing.attributes) if existing is not None and isinstance(existing.attributes, dict) else {}
         attributes.update({
             "description": task.description,
             "status": task.status.value,
             "priority": task.priority,
             "assigned_to": task.assigned_to,
+            **task.model_dump(mode="json", include={"milestone", "outcome"}),
             "metadata": task.metadata,
             "completed_at": task.completed_at,
         })
