@@ -186,6 +186,20 @@ Because language, script, signs and letterforms sit on segments, two sources can
 by character: a Japanese page beside a Chinese one; the same sign in two hands; every
 instance of one abbreviation in a codex.
 
+### Supported script families
+
+The families every text-touching test runs over (Testing Constitution, Article 12). This table is the
+registry: the test helper reads it, and a family is added here, never in a test. Each row names the
+family, the ISO 15924 codes it stands for and the property of the writing that makes it a family.
+
+| family | scripts | what it tests |
+|---|---|---|
+| `latin-ltr` | `Latn` | left to right, spaces between words |
+| `rtl-bidi` | `Arab`, `Hebr` | right to left, with numerals and Latin runs inside a line (bidi) |
+| `no-space` | `Hani`, `Jpan`, `Thai` | no spaces between words |
+| `vertical` | `Hani`, `Mong` | vertical lines (`ttb`, `ttb-lr`) |
+| `abugida` | `Deva`, `Ethi` | consonant-vowel signs, combining marks, conjuncts |
+
 ## Behaviors (each cites its issue on milestone `source-model`, 322)
 
 How a recipe's names, prompts and helpers take the language and script from these facts and assume none of their own
