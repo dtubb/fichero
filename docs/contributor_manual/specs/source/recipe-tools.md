@@ -250,8 +250,17 @@ the tool's category.
   that names the missing ingredient; the run is one row in the Activity window; Edit Instructions… opens the tool's
   page. Acceptance: with a page that has no lines selected, Clean Up Text is dimmed and its help reads "Needs a
   reading"; with a read page it runs and the Activity window shows one row named for the tool. *Test:* `test_run_tool_alone.py`
-  (fichero-server/tests/unit/api/: one Activity job named for the tool, a speech tool with no model refused, an unknown tool 404)
-  and `RunAToolAloneTests` (fichero/Tests/Unit/general/Views/Workflow/: the dimming reasons). *Built:* the route
+  (fichero-server/tests/unit/api/: one Activity job named for the tool, a speech tool with no model refused, an unknown tool 404,
+  an unknown Whisper size refused in words, `cli_agent` and `write_file` refused, a setting the tool does not declare or of the
+  wrong kind refused, a built-in tool's JSON Schema settings read by their `properties`, an over-long or odd tool name and an
+  over-large config refused by the request model, a refused selection and a cloud refusal answered as `/execute` answers them)
+  and `RunAToolAloneTests` (fichero/Tests/Unit/general/Views/Workflow/: the dimming reasons). The route passes the same door
+  as `/execute` (`refuse_at_the_door`: the cloud refusal with its typed fixes, the recipe access check, the selection check) and
+  a write check on the pages it names; it refuses a tool that writes a path or runs a program (`PATH_WRITING_TOOLS`:
+  `cli_agent`, `write_file`, `export_documents`); its settings are bounded by the tool's schema and the request by 100
+  characters of tool name, 64 settings and 20000 characters of settings. A tool that reads text is fed by `artifacts_source`,
+  which the recipe access check counts as library-wide, so a collaborator whose reads differ page by page is refused it.
+  *Built:* the route
   `POST /api/workflow-execution/run-tool` (`run_tool_alone_api_workflow_execution_run_tool_post`) with its contract, CLI and MCP; `WorkflowExecutionService.runToolAlone`; the
   Run Alone button on the tool's page; Project > Workflows > Run Alone ▸ with each tool dimmed by its reason. *Not built:*
   the page button reads the pages from the focused Items selection, so it is dimmed "Select a page" when the workflow list has focus;
