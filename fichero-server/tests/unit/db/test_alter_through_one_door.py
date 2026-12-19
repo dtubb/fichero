@@ -5,12 +5,16 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 from pathlib import Path
 
 import duckdb
 import pytest
 
 from fichero_server.core.duckdb_session import alter_table
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
+from _scan_files import scan_rglob  # noqa: E402
 
 SRC = Path(__file__).resolve().parents[3] / "src" / "fichero_server"
 HELPER = SRC / "core" / "duckdb_session.py"
@@ -29,7 +33,7 @@ def _sql_strings(tree: ast.AST):
 
 def test_no_alter_table_string_sits_in_src_outside_the_helper():
     found = []
-    for path in sorted(SRC.rglob("*.py")):
+    for path in sorted(scan_rglob(SRC, "*.py")):
         if path == HELPER:
             continue
         for line, text in _sql_strings(ast.parse(path.read_text(encoding="utf-8"))):
