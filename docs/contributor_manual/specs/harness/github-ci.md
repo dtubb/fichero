@@ -181,7 +181,9 @@ it. Spec-change: owner 2026-11-20.
   and `derived-worker-test`, never a train's tree (an offline or busy Mac is not free); (c) Xcode Cloud only when
   `[ci].xcode_cloud_hours_month` > 0 (0 today). The order is a manager ruling on velocity (2026-12-18, replacing the owner's
   a-before-b): the iMac's check slots are the bottleneck, so a try never takes one while a free GitHub Mac exists. Swift tries hold at most 2 of GitHub's 5 macOS
-  jobs, inside `[ci].try_share`. The result file gains `where` (imac | pro | github | xcode-cloud) and keeps the head sha; a red
+  jobs, inside `[ci].try_share`. A try's warm build time is its distance from integration's last cache (measured 2026-12-18:
+  cold 39.6 min; warm 11.0 min one push behind; 43.3 min warm but about 2 h of Swift merges behind), so a try builds its head
+  rebased over the land branch's tip, never an old base; `swift.yml`'s summary names the cache's run and the files changed since. The result file gains `where` (imac | pro | github | xcode-cloud) and keeps the head sha; a red
   lists the compiler errors and failed test cases. A Swift try that cannot start says NOT RUN, never a local fallback. A try is
   advice, never a landing pass: the review and the train still run the real Swift rung, and when that rung is red on the sha of a
   green Swift try, the loop raises one `try-lies` alert naming the try's route. Tests:
