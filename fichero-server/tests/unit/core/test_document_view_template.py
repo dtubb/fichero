@@ -77,6 +77,16 @@ def test_transcript_renders_every_page_including_empty_ones() -> None:
     assert "if (!pages.length) {" in source
 
 
+def test_an_empty_page_says_the_importers_reason() -> None:
+    """`importer.format-coverage-gaps` (#7263): a page the importer could not read shows the importer's
+    sentence, escaped, where "No transcription yet" would be; a live patch that empties it says it again."""
+    source = _template_source()
+
+    assert "noTextReason: page.no_text_reason || null," in source
+    assert 'escapeHtml(page.noTextReason || "No transcription yet")' in source
+    assert 'empty.textContent = (entry && entry.no_text_reason) || "No transcription yet";' in source
+
+
 def test_current_page_highlight_is_applied_in_place() -> None:
     """Preview -> reader current-page highlight, no re-render (#4356)."""
     source = _template_source()

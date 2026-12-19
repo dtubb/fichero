@@ -1410,6 +1410,8 @@ function transcriptPages() {
                 // The line map (3c part c): offsets into `content`, one entry per line. A
                 // sidecar: the page body below is rendered from `content` alone, unchanged.
                 lines: Array.isArray(page.lines) ? page.lines : [],
+                // The importer's sentence for a file nothing here reads (#7263).
+                noTextReason: page.no_text_reason || null,
                 hasContent: page.has_content == null
                     ? content.trim().length > 0
                     : Boolean(page.has_content),
@@ -2016,7 +2018,7 @@ function transcriptPageMarkup(page) {
     if (page.id) { pageLineMaps.set(page.id, page.lines || []); pageTexts.set(page.id, String(page.content ?? "")); }
     const placeholder = page.hasContent
         ? ""
-        : `<div class="page-placeholder">No transcription yet</div>`;
+        : `<div class="page-placeholder">${escapeHtml(page.noTextReason || "No transcription yet")}</div>`;
     // The macOS proxy-icon idiom, per page (Daniel, 2026-08-29): every page
     // header carries a small document icon that identifies the page node —
     // click it to reveal that page in the app. Only pages that NAME a node
@@ -2242,22 +2244,22 @@ function patchPageContent(pageNumber, content) {
     const hasContent = text.trim().length > 0;
     article.classList.toggle("empty-page", !hasContent);
     const placeholder = article.querySelector(".page-placeholder");
+    const entry = Array.isArray(documentData.pages)
+        ? documentData.pages.find((item) => Number(item.number) === page)
+        : null;
     if (hasContent && placeholder) {
         placeholder.remove();
     } else if (!hasContent && !placeholder) {
         const empty = document.createElement("div");
         empty.className = "page-placeholder";
-        empty.textContent = "No transcription yet";
+        empty.textContent = (entry && entry.no_text_reason) || "No transcription yet";
         article.appendChild(empty);
     }
     // Keep the payload in step so a later re-render (tab switch) shows the
     // patched text rather than reverting to the load-time content.
-    if (Array.isArray(documentData.pages)) {
-        const entry = documentData.pages.find((item) => Number(item.number) === page);
-        if (entry) {
-            entry.content = text;
-            entry.has_content = hasContent;
-        }
+    if (entry) {
+        entry.content = text;
+        entry.has_content = hasContent;
     }
     return true;
 }

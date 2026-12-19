@@ -434,6 +434,33 @@ class TestDocumentViewRoute:
         empty = _make_document(doc_id="leaf2", name="Empty.txt", doc_type=DocType.file)
         assert transcript_pages(empty, []) == []
 
+    def test_a_page_with_no_text_carries_the_importers_reason(self):
+        """`importer.format-coverage-gaps` (#7263): the sentence the importer left on a file it could not
+        read rides the page, so the Reader shows it where the text would be."""
+        from fichero_server.api.routes.system.views import transcript_pages
+
+        reason = "No text: this recording has no transcript."
+
+        def unread(**kw):
+            doc = _make_document(**kw)
+            doc.metadata["no_text_reason"] = reason
+            return doc
+
+        recording = unread(doc_id="rec", name="talk.mp3", doc_type=DocType.file)
+        pages = transcript_pages(recording, [])
+        assert [(p["id"], p["has_content"], p["no_text_reason"]) for p in pages] == [("rec", False, reason)]
+
+        item = _make_document(doc_id="item", name="Item", doc_type=DocType.file)
+        photo = unread(doc_id="photo", name="IMG_1.heic", doc_type=DocType.page, parent_id="item", sequence=1)
+        blank = _make_document(doc_id="blank", name="scan.jpg", doc_type=DocType.page, parent_id="item", sequence=2)
+        read = unread(doc_id="read", name="b.heic", doc_type=DocType.page, parent_id="item", sequence=3,
+                      page_content="now read")
+        pages = transcript_pages(item, [photo, blank, read])
+        assert pages[0]["no_text_reason"] == reason
+        # No reason stored, or text has arrived since: nothing to say.
+        assert "no_text_reason" not in pages[1]
+        assert "no_text_reason" not in pages[2]
+
     def test_a_page_header_says_what_the_page_is(self):
         """#5290: every Reader page header read "PAGE 1", whatever the page was.
 

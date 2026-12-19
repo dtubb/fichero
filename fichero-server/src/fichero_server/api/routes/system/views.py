@@ -648,36 +648,41 @@ def transcript_pages(document: Document, child_pages: list[Document]) -> list[di
     if not child_pages:
         # A leaf document (or a single page) is its own one-page transcript.
         content = _strip_rtf(document.page_content) if document.page_content else ""
-        if not content.strip():
+        reason = document.metadata.get("no_text_reason")
+        if not content.strip() and not reason:
             return []
-        return [
-            {
-                "id": document.id,
-                "number": document.sequence or 1,
-                "label": document.name,
-                "title": page_title(document, None, document.sequence or 1),
-                "content": content,
-                "has_content": True,
-                "is_region": document.region_in_parent is not None,
-            }
-        ]
+        leaf: dict[str, object] = {
+            "id": document.id,
+            "number": document.sequence or 1,
+            "label": document.name,
+            "title": page_title(document, None, document.sequence or 1),
+            "content": content,
+            "has_content": bool(content.strip()),
+            "is_region": document.region_in_parent is not None,
+        }
+        if not leaf["has_content"]:
+            # The importer's sentence for a file nothing here reads (#7263): shown where the text would be.
+            leaf["no_text_reason"] = reason
+        return [leaf]
 
     pages: list[dict[str, object]] = []
     for index, page in enumerate(child_pages, start=1):
         content = _strip_rtf(page.page_content) if page.page_content else ""
-        pages.append(
-            {
-                "id": page.id,
-                "number": page.sequence or index,
-                "label": page.name,
-                "title": page_title(document, page, page.sequence or index),
-                "content": content,
-                "has_content": bool(content.strip()),
-                # A region section (a diary entry, a segment) is NAMED — the
-                # reader shows its label; an ordinary sheet is numbered.
-                "is_region": page.region_in_parent is not None,
-            }
-        )
+        entry: dict[str, object] = {
+            "id": page.id,
+            "number": page.sequence or index,
+            "label": page.name,
+            "title": page_title(document, page, page.sequence or index),
+            "content": content,
+            "has_content": bool(content.strip()),
+            # A region section (a diary entry, a segment) is NAMED — the
+            # reader shows its label; an ordinary sheet is numbered.
+            "is_region": page.region_in_parent is not None,
+        }
+        reason = page.metadata.get("no_text_reason")
+        if reason and not entry["has_content"]:
+            entry["no_text_reason"] = reason
+        pages.append(entry)
     return pages
 
 
