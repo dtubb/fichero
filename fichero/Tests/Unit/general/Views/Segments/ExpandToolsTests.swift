@@ -40,7 +40,7 @@ struct ExpandToolsTests {
     func verticalDrag() {
         let handle = BoxResize.expandHandle(at: [0.4, 0.48], of: box, axis: .vertical)
         let out = BoxResize.resizedTogether([box], handle: handle, by: [0, 0.1])[0]
-        #expect(out[0] == 0.2 && out[2] == 0.4 && out[1] == 0.3)
+        #expect(abs(out[0] - 0.2) < 1e-9 && abs(out[2] - 0.4) < 1e-9 && abs(out[1] - 0.3) < 1e-9)
         #expect(abs(out[3] - 0.3) < 1e-9)
     }
 
@@ -54,7 +54,7 @@ struct ExpandToolsTests {
     func horizontalDrag() {
         let handle = BoxResize.expandHandle(at: [0.25, 0.4], of: box, axis: .horizontal)
         let out = BoxResize.resizedTogether([box], handle: handle, by: [-0.1, 0])[0]
-        #expect(out[1] == 0.3 && out[3] == 0.2)
+        #expect(abs(out[1] - 0.3) < 1e-9 && abs(out[3] - 0.2) < 1e-9)
         #expect(abs(out[0] - 0.1) < 1e-9 && abs(out[2] - 0.5) < 1e-9)
     }
 }
