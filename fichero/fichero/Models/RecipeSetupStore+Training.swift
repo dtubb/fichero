@@ -59,22 +59,45 @@ extension RecipeSetupStore {
         do {
             var value = params.additionalProperties.value
             if Self.sendsPagesAway(target) { value["pages_may_leave"] = true }
-            let request = Components.Schemas.InvokeActionRequest(
-                name: starts, params: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: value)))
-            switch try await client.api.invokeActionApiActionsInvokePost(body: .json(request)) {
-            case .ok(let done):
-                let result = try done.body.json.result.value as? [String: (any Sendable)?]
-                return (result?["job_id"] as? String) ?? ""
-            case .unprocessableContent(let error):
-                errorMessage = "Could not train: \((try? error.body.json)?.detail?.description ?? "the engine refused it")."
-            case .undocumented(let code, let payload):
-                errorMessage = "Could not train: \(await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)")"
+            switch try await Self.postTrainingStart(client, action: starts, params: value) {
+            case .started(let jobId):
+                return jobId ?? ""
+            case .refused(let why):
+                errorMessage = "Could not train: \(why ?? "the engine refused it")."
+            case .failed(let why):
+                errorMessage = "Could not train: \(why)"
             }
         } catch {
             if error.isCancellationError { return nil }
             errorMessage = "Could not train: \(error.localizedDescription)"
         }
         return nil
+    }
+
+    /// The engine's answer to a training start: the job id it named (nil when it named none), its refusal (HTTP 422,
+    /// with its detail when it gave one), or any other failure in words.
+    enum TrainingStartAnswer {
+        case started(jobId: String?)
+        case refused(String?)
+        case failed(String)
+    }
+
+    /// Post one training start, `action` with `params`, through the audited choke point. The one post for both
+    /// starts: Ready's offer above and a trained model's start sheet (`TrainedModelsStore.startTraining`). A training
+    /// run registers no undo step: training that ran has run, and Stop cancels it.
+    static func postTrainingStart(_ client: FicheroClient, action: String,
+                                  params: [String: (any Sendable)?]) async throws -> TrainingStartAnswer {
+        let request = Components.Schemas.InvokeActionRequest(
+            name: action, params: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: params)))
+        switch try await client.api.invokeActionApiActionsInvokePost(body: .json(request)) {
+        case .ok(let done):
+            let result = try done.body.json.result.value as? [String: (any Sendable)?]
+            return .started(jobId: result?["job_id"] as? String)
+        case .unprocessableContent(let error):
+            return .refused((try? error.body.json)?.detail?.description)
+        case .undocumented(let code, let payload):
+            return .failed(await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)")
+        }
     }
 }
 

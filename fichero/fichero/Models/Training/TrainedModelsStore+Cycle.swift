@@ -139,24 +139,19 @@ extension TrainedModelsStore {
         await loadModel(modelId)  // the card holds the pages
         guard let (action, params) = startRequest(modelId, place: place, pagesMayLeave: pagesMayLeave) else { return }
         do {
-            let request = Components.Schemas.InvokeActionRequest(
-                name: action,
-                params: .init(additionalProperties: try OpenAPIObjectContainer(unvalidatedValue: params)))
-            switch try await client.api.invokeActionApiActionsInvokePost(body: .json(request)) {
-            case .ok(let done):
-                let result = try done.body.json.result.value as? [String: (any Sendable)?]
-                guard let jobId = result?["job_id"] as? String else {
+            switch try await RecipeSetupStore.postTrainingStart(client, action: action, params: params) {
+            case .started(let jobId):
+                guard let jobId else {
                     trainingNotes[modelId] = "The engine started nothing: it named no job."
                     return
                 }
                 trainingRuns[modelId] = TrainingRunFacts(jobId: jobId, state: "waiting")
                 trainingNotes[modelId] = nil
                 await refreshTraining(modelId)
-            case .unprocessableContent(let error):
-                let why = (try? error.body.json)?.detail?.description ?? String(localized: "the engine refused it")
+            case .refused(let detail):
+                let why = detail ?? String(localized: "the engine refused it")
                 trainingNotes[modelId] = String(localized: "Could not train: \(why)")
-            case .undocumented(let code, let payload):
-                let why = await EngineErrorDetail.message(from: payload) ?? "HTTP \(code)"
+            case .failed(let why):
                 trainingNotes[modelId] = String(localized: "Could not train: \(why)")
             }
         } catch {
