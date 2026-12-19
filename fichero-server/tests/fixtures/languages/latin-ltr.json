@@ -1,0 +1,4 @@
+{"family": "latin-ltr", "samples": [
+ {"script": "Latn", "lang": "es", "text": "María de la Cruz llegó a Sevilla el 14 de marzo de 1612.", "name": "María de la Cruz", "date": "14 de marzo de 1612", "place": "Sevilla"},
+ {"script": "Latn", "lang": "de", "text": "Johann Weiß reiste am 3. Mai 1745 nach Köln.", "name": "Johann Weiß", "date": "3. Mai 1745", "place": "Köln"}
+]}
