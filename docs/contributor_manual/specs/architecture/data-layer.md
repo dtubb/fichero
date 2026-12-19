@@ -788,6 +788,7 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 - Tests: NewLibraryPanelTests.swift, test_volume_kind.py
 - Size: S
 #### Step 4.7 — model storage: whole, deletable, hashed (#8083, #8084, #8085)
+- Related: the store's location, move and verify are `ai/ai-settings.md` §N, Settings › Storage (#8204); a move reuses the hash check of `data.models.integrity-by-hash`.
 - Behaviours: `data.models.installed-means-whole`, `data.models.delete-frees-what-it-says`, `data.models.landing-is-whole-or-absent`, `data.models.integrity-by-hash`, `data.models.cards-survive-power-loss`
 - Tests: test_model_storage.py (in `fichero-server/tests/unit/llm/`)
 - Size: L (split: installed and delete; landing; hashes and cards)

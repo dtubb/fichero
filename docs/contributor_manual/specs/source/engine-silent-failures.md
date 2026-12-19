@@ -13,6 +13,8 @@
 
 ## Where the numbers come from
 
+> **A model or cache disk that is not connected (#8204):** said in words, never re-downloaded silently, by the same rule as a library volume (#6311); see `ai/ai-settings.md` §N, `storage.launch-with-disk-missing`.
+
 Streamed, never loaded whole, never copied: `python` read each `engine.log` line by line (on the Air through
 `ssh air`, same script), kept every non-DEBUG line, and normalised hex ids, UUIDs, paths and digits to a template.
 

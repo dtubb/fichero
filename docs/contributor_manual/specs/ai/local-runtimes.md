@@ -33,6 +33,8 @@
 
 ## Intent
 
+> **Where the model store lives (#8204):** the person chooses the location, moves it and deletes from Settings › Storage; that design is `ai/ai-settings.md` §N. This spec keeps what the store holds and how a download is checked.
+
 A researcher should be able to trust three things about every model Fichero offers. **It works
 here**: if Settings shows it as ready, it runs in the app they installed, including the sandboxed
 one, and if it cannot run here the row says so and why. **It is the model it says it is**: every
