@@ -1,6 +1,32 @@
 import FicheroAPIClient
 import Foundation
 import OpenAPIRuntime
+import OSLog
+
+// MARK: - Refusals read by status (#3931)
+
+nonisolated extension Logger {
+    /// One line for a refusal that is read by its status alone: the status, and the engine's words when the body had them.
+    func refusal(_ what: String, _ statusCode: Int, _ payload: UndocumentedPayload) async {
+        let words = await EngineErrorDetail.message(from: payload) ?? "no detail"
+        info("\(what, privacy: .public) refused: HTTP \(statusCode): \(words, privacy: .public)")
+    }
+}
+
+extension AuthError {
+    /// This error when the app has its own sentence for the status; for any other status, the engine's words when the
+    /// body has them. A status without a sentence is the one whose description ends in "(error <status>).".
+    func orEngineWords(_ payload: UndocumentedPayload) async -> AuthError {
+        let statusCode: Int
+        switch self {
+        case .login(let code), .createOwner(let code), .redeemInvite(let code): statusCode = code
+        case .invalidInput, .engineRefused: return self
+        }
+        guard errorDescription?.hasSuffix("(error \(statusCode)).") == true,
+              let words = await EngineErrorDetail.message(from: payload) else { return self }
+        return .engineRefused(statusCode: statusCode, words: words)
+    }
+}
 
 // MARK: - Response Types
 
