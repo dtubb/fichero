@@ -1090,27 +1090,27 @@ outside a package.
 
 #### Step 1.1 — inventory and sizes: one call says what is kept and how big (#8204)
 - Behaviours: `settings.storage.shows-what-is-kept`
-- Tests: to write: `fichero-server/tests/unit/llm/test_storage_inventory.py` (a base with a models, a caches and a training folder reports each kind's bytes; an empty kind reports 0; the rembg leak is listed as outside the store) and `StorageInventoryRowTests.swift` in `fichero/Tests/Unit/general/Settings/` (sizes in words, one row per kind).
+- Tests: to write: `test_storage_inventory.py` (in the engine's `llm` unit tests) (a base with a models, a caches and a training folder reports each kind's bytes; an empty kind reports 0; the rembg leak is listed as outside the store) and `StorageInventoryRowTests.swift` (in the app's Settings unit tests) (sizes in words, one row per kind).
 - Size: S
 
 #### Step 1.2 — a location per kind, resolved from a bookmark (#8204)
 - Behaviours: `settings.storage.location-per-kind`, `storage.bookmark-per-location`, `storage.engine-reads-one-resolved-path`
-- Tests: to write: `fichero-server/tests/unit/llm/test_storage_locations.py` (each kind resolves from the one path given; with none it resolves to today's default) and `StorageLocationBookmarkTests.swift` (a bookmark round-trips; a stale one refreshes; access starts before the engine is told and stops with it).
+- Tests: to write: `test_storage_locations.py` (in the engine's `llm` unit tests) (each kind resolves from the one path given; with none it resolves to today's default) and `StorageLocationBookmarkTests.swift` (a bookmark round-trips; a stale one refreshes; access starts before the engine is told and stops with it).
 - Size: M
 
 #### Step 1.3 — the disk is missing: said in words, nothing re-downloaded (#8204, #6311)
 - Behaviours: `settings.storage.disk-missing-is-said`, `storage.launch-with-disk-missing`
-- Tests: to write: `fichero-server/tests/unit/llm/test_storage_disk_missing.py` (location absent at launch: no folder created, the kind `unavailable`, a download refused rather than started, the typed 503 names the disk; reappearing makes it available without a restart) and `StorageDiskMissingRowTests.swift` (the row's words; models marked unavailable).
+- Tests: to write: `test_storage_disk_missing.py` (in the engine's `llm` unit tests) (location absent at launch: no folder created, the kind `unavailable`, a download refused rather than started, the typed 503 names the disk; reappearing makes it available without a restart) and `StorageDiskMissingRowTests.swift` (the row's words; models marked unavailable).
 - Size: M
 
 #### Step 1.4 — move with progress, verify, and resume after interruption (#8204)
 - Behaviours: `settings.storage.move-with-progress`, `settings.storage.move-resumes`
-- Tests: to write: `fichero-server/tests/unit/llm/test_storage_move.py` (copy, verify, switch; a verify mismatch keeps the old location; a move interrupted after N files leaves the old location in force and the journal records N; Resume copies only the rest; Discard removes the partial copy; the disk disappearing mid-move) and `StorageMoveProgressTests.swift` (progress from the job, Cancel, the interrupted row's words).
+- Tests: to write: `test_storage_move.py` (in the engine's `llm` unit tests) (copy, verify, switch; a verify mismatch keeps the old location; a move interrupted after N files leaves the old location in force and the journal records N; Resume copies only the rest; Discard removes the partial copy; the disk disappearing mid-move) and `StorageMoveProgressTests.swift` (progress from the job, Cancel, the interrupted row's words).
 - Size: M
 
 #### Step 1.5 — delete what is unused (#8204)
 - Behaviours: `settings.storage.delete-unused`
-- Tests: to write: `fichero-server/tests/unit/llm/test_storage_delete.py` (freed bytes equal the size shown; an in-use model refuses; Clear on caches) and `StorageDeleteConfirmationTests.swift`.
+- Tests: to write: `test_storage_delete.py` (in the engine's `llm` unit tests) (freed bytes equal the size shown; an in-use model refuses; Clear on caches) and `StorageDeleteConfirmationTests.swift`.
 - Size: S
 
 ### Open questions (recommendations, not rulings)
