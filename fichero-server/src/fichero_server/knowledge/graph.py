@@ -486,6 +486,17 @@ def build_full_cooccurrence(db: "Database") -> nx.Graph:
     return _build_cached(db, cooccurrence_graph, _COOC_CACHE)
 
 
+def node_entities(db: "Database", g: nx.Graph) -> dict[str, "KnowledgeEntity"]:
+    """The entity rows of ``g``'s nodes, by id.
+
+    A full graph is built through the Trash seam (``_build_cached``), so keeping only its nodes names nothing the
+    graph left out, and reads no claim a second time (`safety.trash.every-read-leaves-it-out`).
+    """
+    from fichero_server.models.knowledge import KnowledgeEntity
+
+    return {ent.id: ent for ent in db.query(KnowledgeEntity) if ent.id in g}
+
+
 def invalidate_graph_cache(db: "Database" | None = None) -> None:
     """Drop cached graphs for one library (or all).
 
