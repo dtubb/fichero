@@ -6034,6 +6034,11 @@ Running at once:
   caught a seeded break. Test: owed, in the builder's train tests (a docs train and a Swift train run together; a
   no-build landing leaves the Swift train running). Serves: fast.
   Not yet: not started until a non-Swift step waits over 30 min at the median behind a Swift train with over 75% of trains green (`builder-throughput.md`, "Later, if the metrics say so", #7762).
+  Owner-approved 2026-12-18 as a builder priority ("Builder speed plan"): per-area trains in parallel (app, engine,
+  builder) may go straight to a build step, so a red in one area does not hold the others; the "Not yet" condition
+  above no longer holds it back. `[train].by_area` already groups a train by area; the trains running at once are
+  the part to build. Measure: landings an hour, and the minutes a green step of one area waits behind another
+  area's red train.
 - `local.throughput.swift-tests-in-shards` [GAP] (#6356) — one build per candidate, and its Swift tests in shards on
   every fitting build runner at once. Built only if proofs or trains wait for a build tree more than 10 min at the
   median. Test: owed, in the builder's Swift rung tests (one build, two shards on two runners, one verdict). Serves: fast.
@@ -6798,6 +6803,203 @@ compare, the phases (safety of a builder deploy, one list of known reds, revert 
 removals, issue filing), what is deferred and the number that starts each, and the rollout rule. Lines of this file that
 it carries, corrects or removes have a "Not yet:" note naming its line; their status here is unchanged until that line
 is built.
+
+## Builder speed plan (owner, 2026-12-18)
+
+The owner said "Spec it" on 2026-12-18 about that day's builder-speed directions, and asked how the builder gets to
+7 landings an hour. The why and the order are in `../../roadmap/master-plan-2026-11-28.md`, section 1.0a. **The
+target is 7 landings an hour, sustained.** These lines add to the train and throughput lines and repeat none of them:
+
+- Written by the GitHub agent's step of the same day, and cited here, not restated:
+  `local.train.swift-rung-also-on-github`, `local.train.second-train-on-github`, `local.train.depth-three-per-area`.
+  All three are [GAP]; the built part of a second train on GitHub is `local.throughput.hosted-train-track`
+  (`builder-throughput.md`).
+- Already here: one train per area at a time (`local.train.one-area-per-train`), the trains of different areas
+  running at once (`local.train.areas-run-at-once`), the Mac build kept warm (`local.train.build-reuses-derived`),
+  the Swift suites a train picks (`local.train.swift-affected-suites`), a flaky case in a train
+  (`local.train.flaky-cases`; `[train].reds_list` in `builder-throughput.md`), the fix-round cap
+  (`local.speed.rounds-are-capped-per-step`), the issue text in a brief (`local.flow.brief-carries-the-issue`), a
+  cheaper role for a kind of step (`local.small.kind-has-its-lane-and-role`), and the hosted Swift workflow
+  (`github-ci.md`: `hosted.swift-on-integration`, `hosted.swift-try`, `hosted.swift-job-builds-warm`).
+
+**The measures.** Every line below names one, and none is the builder's guess. Where a line has no issue of its own it cites the
+throughput plan's (#7762) or the hosted-runner track's (#8091), and its build step files its own. The measures: landings an hour (the nightly
+report's figure beside the lane count); minutes per check (a step's wall time from DONE to its verdict, and each
+rung's seconds from the `check` rows); review rounds per landing (the `red` rows of a step before its `landed` row);
+alerts the manager ruled per day; cost per landing. **A line's contribution is the change in its measure between the
+week before it is switched on and the week after, written into the line when it is built.** No contribution is
+measured on 2026-12-18; the baseline of that morning is one train at a time carrying one step, about 1 train in 2
+red, and a one-step train of 55 minutes, about 50 of them waiting for the build lock (#8107).
+
+**Owner-approved (2026-12-18) as builder priorities, so these may go straight to build steps:** per-area trains in
+parallel (`local.train.areas-run-at-once`); trains stacked three deep with the extra ones on GitHub (the GitHub
+agent's lines above); the work-in-progress cap raised to 35 to 40 once checks are cheap
+(`local.pace.wip-cap-follows-check-minutes`); cheaper models for small mechanical steps
+(`local.pace.cheap-models-for-mechanical-steps`); smaller steps and tighter briefs, measured by review rounds per
+landing (`local.pace.small-steps-tight-briefs`). The other lines are specced and wait for a build step to be ruled.
+
+Swift checks in minutes:
+
+- `local.pace.core-package-first` [GAP] (#7513; after #8118 lands) — FicheroCore is the first Swift priority once
+  #8118 has landed: logic moves out of the app target into Swift packages (`code-organization.md`) and is tested
+  hostless with `swift test`, on the Macs and on GitHub's macOS runners, with no app build and no build lock. A
+  step that changes only package code is judged by `swift test` of the packages it touches.
+  Measure: minutes per check of a package-only step, beside the same step judged by the app's Swift rung; and the
+  share of Swift steps that are package-only. Test: owed, in the builder's check tests (a step that changes one
+  package runs `swift test` for it and takes no build lock). Serves: fast.
+- `local.pace.feature-packages-preview-alone` [GAP] (#7513) — each feature is a package that carries its own sample
+  data, so a SwiftUI preview builds that one package and never the app. A preview-safe guard refuses a preview that
+  starts the engine, opens the database or reaches the network: a preview draws from the package's sample data
+  only. Measure: seconds from an edit to a drawn preview, per feature package; and the guard's count of previews
+  that are not preview-safe, which only falls. Test: owed, a new guard among the repository's `check_*` scripts, with a
+  seeded preview that starts the engine and goes red, and a shrink-only baseline. Serves: fast.
+- `local.pace.xcode-27-caching-and-explicit-modules` [GAP] (#8091) — the gates' Swift builds and `swift.yml` turn on
+  Xcode 27's compilation caching and explicit modules. Not switched on before step `swift-build-profile-1218` has measured
+  a clean and a warm build with each setting on and off; a setting that does not shorten the warm build stays off,
+  and the line records the figures. Measure: minutes of the build-for-testing rung, clean and warm, on a gate and on
+  the `xcode-27` runner. Test: owed (the gate's build settings and `swift.yml` name the same two settings; a test
+  reads both). Serves: fast.
+- `local.pace.derived-data-is-seeded` [GAP] (#8091) — a gate with no DerivedData for the base it builds is seeded before
+  its first build: from another iMac gate's kept DerivedData, or from the newest GitHub cache `swift.yml` saved
+  (`hosted.swift-job-builds-warm`). This extends `local.train.build-reuses-derived`, where each runner keeps its
+  own and a new or wiped runner starts cold. A seed made by a different Xcode build or for a different base is
+  refused, and the build runs cold and says so. Measure: minutes of the first build on a seeded gate beside a cold
+  one; the count of cold builds a day. Test: owed, in the builder's gate tests (a second gate seeds from the first;
+  a seed of another Xcode build is refused). Serves: fast.
+- `local.pace.swift-tests-by-reach` [GAP] (#8091) — a step's check picks its Swift tests as it picks its Python tests
+  (`affected.py`: a changed source file to the test files that reach it): a changed Swift file to the test suites
+  that import its module or name its types, and the whole of FicheroTests when the change cannot be placed (a
+  project file, a shared fixture, a file the scan cannot read). This extends `local.train.swift-affected-suites`,
+  which picks by directory for the train, to the step's own check and to `builder try --swift-tests`. A test the tip
+  watch finds red that the selection left out is counted (`local.check.tests-by-reach-escapes`). Measure: minutes
+  of the Swift test rung per check, and the escapes a week, which must stay at 0. Test: owed, in the builder's
+  affected tests (a change to one Swift file selects its suite; a project-file change selects all). Serves: fast.
+- `local.pace.swift-try-routes` [PARTIAL] (#8091; the GitHub route built 2026-12-18) — a worker proves a Swift change
+  with `builder try --compile` or `--swift-tests`, and the routes are tried in the owner's order: first GitHub's
+  free standard `xcode-27` runners (`swift.yml`, `hosted.swift-try`; never a paid `-xlarge` runner); then a free
+  iMac or Pro gate slot, only while GitHub's share is full; then Xcode Cloud as paid overflow, which runs at 0 hours
+  a month unless the owner raises `[ci].xcode_cloud_hours_month` for it (`local.ci.budget-is-xcode-cloud-24-hours`
+  holds the month's budget). A try that no route can run says NOT RUN and why; a worker never runs Xcode's tools
+  itself. Built: the GitHub route (`fichero-builder/fichero_builder/try_run.py`,
+  `fichero-builder/tests/test_try_run.py`). Not built: the gate route and the Xcode Cloud route; with the share
+  full past `[ci].try_wait_s` a Swift try says NOT RUN. Measure: minutes from a try's request to its verdict, per
+  route; the share of Swift tries that end NOT RUN. Serves: fast.
+
+Less waiting on people and on reds:
+
+- `local.pace.warm-worker-sessions` [GAP] (#7762) — a lane whose step is in check or review has its next step's session
+  ready: the worktree made on the land branch's tip, the brief written, and the session started and paused before
+  its first turn, so the next step starts within one tick of the lane coming free. A warm session is thrown away,
+  never fed, when the land branch moved under a path its brief names. Warm sessions count under the day cap as
+  live sessions do (`local.perf.day-cap-counts-live-sessions`). Measure: minutes from a step's landing to the first
+  turn of the lane's next step; landings an hour. Test: owed, in the builder's queue tests (a lane in review has a
+  warm session; the landing starts it in one tick; a moved base discards it). Serves: fast.
+- `local.pace.small-steps-tight-briefs` [GAP] (#7762; owner-approved 2026-12-18) — a step is cut to one behaviour
+  and its brief carries only what that behaviour needs (`local.speed.briefs-carry-only-what-the-prompt-does-not`,
+  `local.small.brief-carries-the-symbols`). The nightly report gives review rounds per landing by lane, by step kind
+  and by brief length, and names the steps that took three rounds or more, so the next cut of steps is made from the
+  figure. Measure: review rounds per landing (the median and the share of landings in one round); minutes per check.
+  Test: owed, in the builder's report tests (three steps of one, two and four rounds read back as that median and
+  that share, with the four-round step named). Serves: fast.
+- `local.pace.mechanical-alerts-are-ruled-by-the-loop` [GAP] (#7762) — four alerts the loop rules itself, at once, and
+  never leaves for the manager. (a) DONE with no commit: one retry with the message "cite the sha or do the work"
+  (`local.run.turn-ended-without-done-alerts` covers a turn that ends with no DONE at all). (b) A brief that needs
+  `gh`, which a worker does not have: the loop pastes the issue's text into the brief and sends it again
+  (`local.flow.brief-carries-the-issue`). (c) A pinned file touched: the loop reverts that file in the step's
+  diff and sends the step back with "move the change to a helper". (d) A stale base: the loop rebases the step
+  onto the land branch's tip and checks it again. Each is tried once; when the retry does not clear it, it is one
+  alert for the manager, with what the loop tried. Measure: the alerts the manager ruled per day, by cause; the
+  lane-hours a step waited on a ruling. Test: owed, in the builder's loop tests (each of the four causes is
+  cleared with no alert row; a second failure of the same cause is one alert). Serves: fast.
+- `local.pace.flaky-tests-are-set-aside` [GAP] (#7762) — a test that fails and then passes on the same sha, with nothing
+  changed between the two runs, is marked flaky by the loop itself: it is filed as an issue with both runs' output,
+  added to the list of known reds (`[train].reds_list`, `local.reds.each-entry-has-a-fix-step-a-cap-and-an-end`),
+  and left out of train verdicts until its fix lands. It is never skipped: it still runs and its result is
+  reported. A contract, security or migration case is never set aside (`reds_never`). This extends
+  `local.train.flaky-cases`, which decides a flake inside one train, to every check and to a list that outlives the
+  train. Measure: trains that ended red or unresolved on a case later marked flaky, a week; the count of set-aside
+  tests and the days each has waited. Test: owed, in the builder's train tests (a case red then green on one sha is
+  filed once and does not turn the next train red; a contract case is not set aside). Serves: fast.
+
+More at once:
+
+- `local.pace.wip-cap-follows-check-minutes` [GAP] (#7762; owner-approved 2026-12-18) — the work-in-progress cap, the
+  steps that are written, checked or waiting for a train at one time, goes from about 25 to 35 to 40, and only
+  once checks are cheap. The cap is `[loop].max_in_flight` with `[loop].lanes`
+  (`local.flow.writers-are-not-capped-by-checks`). This spec's position on "cheap", not ruled: the cap rises by 5
+  after a day in which the median minutes per check and the count of steps waiting for a check both stayed under
+  their limits, and falls back by 5 after a day in which either did not; the limits are settings in `harness.toml`,
+  set from the measured week. Raised while checks are slow, the cap only lengthens the wait for a check. Measure: landings an hour beside the
+  cap; minutes a step waits for a check. Test: owed, in the builder's flow tests (a cheap day raises the cap by 5,
+  a slow day lowers it, and it never passes the ceiling). Serves: fast.
+- `local.pace.cheap-models-for-mechanical-steps` [GAP] (#7762; owner-approved 2026-12-18) — a small mechanical step (a
+  rename the compiler checks, a baseline shrink, a generated file made again, a rebase fix) goes to a cheaper
+  model's role. This is `local.small.kind-has-its-lane-and-role` switched on for the kinds whose figures allow it:
+  a kind stays on the cheaper model while its review rounds per landing are no worse than the kind's figure on
+  the larger model, and goes back when they are. Measure: cost per landing and review rounds per landing, by kind
+  and by model. Test: owed, with that line's (a kind whose rounds rise on the cheaper model is moved back and the
+  move is a journal row). Serves: fast.
+
+Supply: sessions that stop, and who answers (owner 2026-12-18 20:57, "why so slow"). That evening the trains were
+green and carried 1 or 2 steps each, so the supply of finished steps was the limit, not the checks: 19 steps were
+sent, 1 was in check, and 47 were queued behind `[loop].max_in_flight` = 32. Six sessions had been silent for about
+3 hours before the loop alerted, and many steps waited on routine WAITING questions.
+
+- `local.pace.silent-session-is-replaced-at-45-minutes` [GAP] (#7762) — a `sent` step whose session has produced no
+  new output and whose run log has not grown for `[loop].silent_session_minutes` (a new setting, 45) gets a fresh
+  session at once: the same brief, with a note that the session before it went silent, for how long, and which
+  commits the step's branch already holds. It is one `queue` row and no alert; the existing restart limit still
+  blocks a step that keeps losing its session. Two lines already act on a quiet `sent` step:
+  `local.run.silent-run-restarts` at `[loop].silent_minutes` (default 30), only while the lane's run lives and its
+  pane is also still, and `local.run.sent-needs-a-live-session`, which alerts at `[loop].sent_hours` (default 3).
+  Which of their conditions kept the six sessions of 2026-12-18 from the 30-minute rule is not established here;
+  the build step finds it from that evening's journal first and names it in this line. Measure: the minutes a
+  `sent` step is silent before its fresh session starts (the longest of a day, which stays under 60); landings an
+  hour. Test: owed, in the builder's loop tests (a `sent` step with no output and no log growth for 45 minutes is
+  restarted once with the note in its brief and no alert row; a session whose log grew in that time is left
+  alone). Serves: fast, reliable.
+- `local.pace.routine-question-is-answered-in-one-tick` [GAP] (#7762) — a worker whose question is one of the routine
+  causes of `local.pace.mechanical-alerts-are-ruled-by-the-loop` gets the loop's answer within one tick of asking:
+  in the tick itself, not in the background sweep of `local.queue.auto-answer-questions`, which keeps the
+  questions that need a model. The answer is the rule's fixed text and one `answer` row naming the rule. Measure:
+  minutes from a routine WAITING to its answer (under one tick); the lane-hours steps spent `blocked` on a routine
+  question, a day. Test: owed, in the builder's loop tests (a WAITING that matches a rule is answered in the tick
+  that reads it, with one `answer` row and no alert; one that matches no rule is left for the sweep). Serves: fast.
+- `local.pace.watcher-takes-what-the-rules-miss` [GAP] (#7762; the manager's answer of 2026-12-18 to the owner's "would
+  a better model be good, or a watcher?": a watcher first) — the loop's rules take silence
+  (`local.pace.silent-session-is-replaced-at-45-minutes`) and the known routine questions
+  (`local.pace.mechanical-alerts-are-ruled-by-the-loop`). An alert those rules do not cover goes to the watcher
+  before it reaches the human manager: the existing `[models].manager` role (Haiku on 2026-12-18;
+  `agent-profiles.role.manager`), which acts within that line's rules, writes one row per action naming the rule,
+  and passes on what it has no rule for, with its proposed answer. No second watcher role is added. Measure: the
+  alerts that reach the manager per day, beside the alerts raised. Test: owed, with `agent-profiles.role.manager`'s
+  (an alert a watcher rule covers is answered with a row and does not reach the manager; one with no rule reaches
+  the manager once, with the proposed answer). Serves: fast.
+- `local.pace.stronger-model-for-the-hard-step` [GAP] (#7762; the same answer: a better model, selectively) — a step
+  on its second fix round, or a step of a lane whose review rounds per landing are over 2, is written on Opus for
+  that step; every other step stays on Sonnet. The move is one journal row (step, from, to, the trigger), and the
+  lane's next step is back on Sonnet unless the lane's figure is still over 2. Not switched on before step
+  `session-length-ab-1218` has reported: the triggers are chosen from its data and its figures recorded in this
+  line. It is the opposite move to `local.pace.cheap-models-for-mechanical-steps`, by the same figure. Measure:
+  cost per landing and review rounds per landing, for the moved steps beside the same lanes' steps of the week
+  before; the move is taken back when cost per landing rises and rounds do not fall. Test: owed, in the builder's
+  queue tests (a step's second fix round starts on the stronger model with one row; a lane at 2 rounds or under
+  stays; the next step is back on the default). Serves: fast.
+
+Who answers an alert (owner ruling, 2026-12-18: "you do design stuff"):
+
+- `local.pace.alerts-are-routed-by-kind` [GAP] (#7762; owner ruling 2026-12-18) — an alert goes to one of three
+  places, by its kind. A routine alert goes to the loop's rules and then to the Haiku watcher
+  (`local.pace.mechanical-alerts-are-ruled-by-the-loop`, `local.pace.watcher-takes-what-the-rules-miss`), and to
+  nobody else. The manager (the Opus manager session) gets only design and judgement questions: a spec that
+  conflicts with the code or with another spec, a ruling, what a behaviour should be, and how to split a step. The
+  owner gets only a product decision the specs leave open. This narrows `local.run.waiting-is-one-ask-alert` and
+  `local.question-list`, under which every ask alert is the manager's: a WAITING is the manager's alert only when
+  it is a design or judgement question. `local.must-escalate` is unchanged: what it lists still reaches a person.
+  An alert's row records its kind and who took it. Measure: the alerts that reach the manager per day and the
+  share of them that are design or judgement questions (the aim is all of them); the questions that reach the
+  owner per week. Test: owed, in the builder's loop tests (a routine alert has no manager row; a spec-conflict
+  question is one manager alert; a product question the specs leave open is one owner question). Serves: fast.
 
 ## Build order
 

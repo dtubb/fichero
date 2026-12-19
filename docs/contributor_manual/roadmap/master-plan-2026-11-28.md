@@ -525,12 +525,39 @@ Three statements, each true in the code today:
 3. **A Step picks its Tool and Model**, per project or per folder: `recipe.overrides[]` =
    `{step, scope, folder_id, model, card, runs_on, cer, policy, because, …}` (`recipes/bakeoff.py`, `use_this`).
 
-So: **fine-tuning** changes the model in a basic tool. **Distilling** takes the step's current tool as the teacher,
-whatever it is made of, and produces a basic tool with a new local model as the student; the gate
-(`training/gate.py`: better, too close, worse, not measured, against a noise band) is run at the step. A compound
-tool is therefore trainable as a whole, by replacing it. Its inner tools are trainable only where the inner tool does
-a registered job (a "read a line" tool inside a compound tool is still measured as read-a-line). The per-step registry
-that already exists, `DISTIL` in `jobs.py:163`, is the right home; it has a student for only two steps.
+So, as the owner ruled on 2026-12-18 (paraphrased; the screen side is `specs/ui/recipes-window.md`, section D):
+**fine-tuning** and **distilling** are two actions with two sources of data, never one "train".
+
+- **Fine-tune** trains the step's model on the person's corrections, the ground truth, and on nothing else. It
+  changes the model in a basic tool.
+- **Distil** needs no corrections to start. A teacher, a more powerful model, does the step on many pages, and a
+  small local model, the student, learns from the teacher's output (the owner's example: from Gemini to Kraken). The
+  corrections, where they exist, are the held-out test that scores the student against the teacher. It produces a
+  basic tool with a new local model.
+- **A teacher is any model or step that does the job well**, not only the step's current tool: a cloud model (Gemini,
+  Claude), another step (the Paleographer, the Modernizer, the Translator, the Entities step), a compound tool, or a
+  chain of steps. Several teachers may teach one student; the training set is then the lines where the teachers
+  agree, or the best teacher for each line by its score on the corrections, and the person is told which.
+- **After either** come the same score, the same gate (`training/gate.py`: better, too close, worse, not measured,
+  against a noise band), run at the step, and the same Use This with Undo.
+
+A compound tool is therefore trainable as a whole, by replacing it. Its inner tools are trainable only where the inner
+tool does a registered job (a "read a line" tool inside a compound tool is still measured as read-a-line). The
+per-step registry that already exists, `DISTIL` in `jobs.py:163`, is the right home. Today it has a student for only
+two steps, and one `teacher` field that holds both sources ("the lines a person corrected, else the readings of the
+reader the project uses"); the ruling splits that field into the corrections Fine-tune trains on and a list of
+teachers for Distil. That split is not built.
+
+Each step gets a corrections source for Fine-tune and one or more teachers for Distil. The teachers and students
+are the ruling's; the last column is the code today:
+
+| Step | Fine-tune: the corrections it trains on | Distil: teachers (one or several) | Distil: the student | Today |
+|---|---|---|---|---|
+| Read a Line (`read-a-line`; Read a Page is distilled as this) | the lines a person corrected | the Paleographer; a cloud model (Gemini, Claude); the reader the project uses | a Kraken reader, or a small MLX vision model | built for one teacher: a Kraken reader on this Mac or Hugging Face Jobs, an MLX vision LoRA on Hugging Face Jobs |
+| Find Regions (`find-regions`) | the regions a person drew or corrected | any model or step that finds regions well (none named in the ruling) | a YOLO layout model | built from a person's regions only (`training/yolo_local.py`); no teacher |
+| Modernizer, Translator (`translate-transliterate-normalise`) | the person's corrected modernised text or translation | the Modernizer or the Translator itself; a cloud model | a small MLX LLM or seq2seq model | not built |
+| Entities (`find-names-tag-words`) | the names and tags a person corrected | the Entities step itself; a cloud model | a spaCy model, or a small MLX extractor | the spaCy trainer exists; no action starts it (#5536) |
+| every other step that runs a model | the person's corrections of that step's output | any model or step that does that job well | a small local model for that job | not built; `DISTIL` gives each one's reason |
 
 ### 3.7 The segment levels, and what makes each
 
