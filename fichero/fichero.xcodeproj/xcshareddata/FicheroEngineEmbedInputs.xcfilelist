@@ -380,6 +380,12 @@ $(SRCROOT)/../fichero-server/src/fichero_server/kept_export.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/_common.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authorities.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/__init__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/__main__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/datasets.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/history.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/run.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/scorer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/check_set.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/cross_archive.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/date_and_place.py
