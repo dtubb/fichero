@@ -6986,6 +6986,21 @@ sent, 1 was in check, and 47 were queued behind `[loop].max_in_flight` = 32. Six
   queue tests (a step's second fix round starts on the stronger model with one row; a lane at 2 rounds or under
   stays; the next step is back on the default). Serves: fast.
 
+Who answers an alert (owner ruling, 2026-12-18: "you do design stuff"):
+
+- `local.pace.alerts-are-routed-by-kind` [GAP] (#7762; owner ruling 2026-12-18) — an alert goes to one of three
+  places, by its kind. A routine alert goes to the loop's rules and then to the Haiku watcher
+  (`local.pace.mechanical-alerts-are-ruled-by-the-loop`, `local.pace.watcher-takes-what-the-rules-miss`), and to
+  nobody else. The manager (the Opus manager session) gets only design and judgement questions: a spec that
+  conflicts with the code or with another spec, a ruling, what a behaviour should be, and how to split a step. The
+  owner gets only a product decision the specs leave open. This narrows `local.run.waiting-is-one-ask-alert` and
+  `local.question-list`, under which every ask alert is the manager's: a WAITING is the manager's alert only when
+  it is a design or judgement question. `local.must-escalate` is unchanged: what it lists still reaches a person.
+  An alert's row records its kind and who took it. Measure: the alerts that reach the manager per day and the
+  share of them that are design or judgement questions (the aim is all of them); the questions that reach the
+  owner per week. Test: owed, in the builder's loop tests (a routine alert has no manager row; a spec-conflict
+  question is one manager alert; a product question the specs leave open is one owner question). Serves: fast.
+
 ## Build order
 
 Each step is one issue under the one milestone (`builder steps` files them from the headings below). Sonnet builds and Opus reviews
