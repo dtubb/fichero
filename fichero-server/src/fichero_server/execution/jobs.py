@@ -107,8 +107,7 @@ _KIND_MODULES = (
     "fichero_server.api.routes.research.crud",
     "fichero_server.recipes.samples",
     "fichero_server.importers.iiif_source",
-    # A model download and a Find the Documents run left waiting by a restart need their runner registered at first look.
-    "fichero_server.llm.local_models",
+    "fichero_server.llm.local_models",  # with finddocs.job: a run left waiting by a restart needs its runner at first look
     "fichero_server.finddocs.job",
     # The run history's housekeeping (#5711): a run log from before moved into lines, a chunk at a time.
     "fichero_server.workflows.run_log_tidy",
