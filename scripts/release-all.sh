@@ -996,6 +996,8 @@ site_part() {
   echo
   echo "── Website (docs site → tubb.ca) ──"
   "$ROOT_DIR/scripts/deploy-site.sh" || fail_part "deploy-site.sh failed"
+  # Live only when the page names this release (#8106), like verify-appcast.
+  guard verify-site "$(project_setting MARKETING_VERSION)" || fail_part "the live site does not name this version"
 }
 if [ "$RUN_GITHUB" = true ] && [ "${FICHERO_SKIP_SITE:-0}" != "1" ] && grep -q "^Publish	OK	" "$FICHERO_RELEASE_SUMMARY"; then
   run_part Site site_part "docs site deployed"
