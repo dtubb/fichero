@@ -878,50 +878,6 @@ def _log_provider_quota_hit(
         pass
 
 
-def _extract_exc_status_code(exc: BaseException) -> int | None:
-    """Pull a status code off common provider exception shapes."""
-    for attr in ("status_code", "status", "http_status", "code"):
-        value = getattr(exc, attr, None)
-        try:
-            if value is not None:
-                return int(value)
-        except (TypeError, ValueError):
-            continue
-
-    response = getattr(exc, "response", None)
-    if response is not None:
-        for attr in ("status_code", "status"):
-            value = getattr(response, attr, None)
-            try:
-                if value is not None:
-                    return int(value)
-            except (TypeError, ValueError):
-                continue
-    return None
-
-
-def _extract_exc_message(exc: BaseException) -> str:
-    parts = [type(exc).__name__, str(exc)]
-    for attr in ("message", "detail", "error"):
-        value = getattr(exc, attr, None)
-        if isinstance(value, str):
-            parts.append(value)
-        elif value is not None:
-            parts.append(str(value))
-    response = getattr(exc, "response", None)
-    if response is not None:
-        for attr in ("text", "reason", "content"):
-            value = getattr(response, attr, None)
-            if isinstance(value, str):
-                parts.append(value)
-            elif value is not None:
-                parts.append(str(value))
-    body = getattr(exc, "body", None)
-    if body is not None:
-        parts.append(str(body))
-    return " ".join(part for part in parts if part)
-
-
 def _is_provider_quota_error(exc: BaseException) -> tuple[bool, int | None, str]:
     """Return quota detection status, status code, and a detail string."""
     status_code = _extract_exc_status_code(exc)
@@ -4472,6 +4428,8 @@ async def _apple_intelligence_structured(
 # =============================================================================
 
 
+from fichero_server.llm.provider_status import extract_exc_message as _extract_exc_message  # noqa: E402,F401  (moved: it reads provider refusals)
+from fichero_server.llm.provider_status import extract_exc_status_code as _extract_exc_status_code  # noqa: E402,F401
 from fichero_server.llm.providers import PROVIDERS, ProviderType  # noqa: E402  (the local servers' default addresses live in the catalog)
 
 _OPENAI_COMPATIBLE_BASE_URLS: dict[str, str] = {

@@ -43,3 +43,47 @@ def state_of(provider: str | None) -> str | None:
     """`needs_credit`, `over_limit`, or None when its last call was not such a refusal."""
     with _LOCK:
         return _STATE.get(_key(provider))
+
+
+def extract_exc_status_code(exc: BaseException) -> int | None:
+    """Pull a status code off common provider exception shapes."""
+    for attr in ("status_code", "status", "http_status", "code"):
+        value = getattr(exc, attr, None)
+        try:
+            if value is not None:
+                return int(value)
+        except (TypeError, ValueError):
+            continue
+
+    response = getattr(exc, "response", None)
+    if response is not None:
+        for attr in ("status_code", "status"):
+            value = getattr(response, attr, None)
+            try:
+                if value is not None:
+                    return int(value)
+            except (TypeError, ValueError):
+                continue
+    return None
+
+
+def extract_exc_message(exc: BaseException) -> str:
+    parts = [type(exc).__name__, str(exc)]
+    for attr in ("message", "detail", "error"):
+        value = getattr(exc, attr, None)
+        if isinstance(value, str):
+            parts.append(value)
+        elif value is not None:
+            parts.append(str(value))
+    response = getattr(exc, "response", None)
+    if response is not None:
+        for attr in ("text", "reason", "content"):
+            value = getattr(response, attr, None)
+            if isinstance(value, str):
+                parts.append(value)
+            elif value is not None:
+                parts.append(str(value))
+    body = getattr(exc, "body", None)
+    if body is not None:
+        parts.append(str(body))
+    return " ".join(part for part in parts if part)
