@@ -33,6 +33,12 @@ struct RunStepOnSegmentsTests {
         ])
     }
 
+    @Test("the item names keep the list's order: a recipe with A, C, B is offered A, C, B (#8116)")
+    func namesKeepTheListsOrder() {
+        let steps: [(name: String, steps: [String])] = [(name: "A", steps: ["a"]), (name: "C", steps: ["c"]), (name: "B", steps: ["b"])]
+        #expect(RunStepAgainOnSelectionMenu.distinctNames(steps) == ["A", "C", "B"])
+    }
+
     @Test("the menu is Run Step, as on every surface, and shown on every selection, steps or not")
     func offered() {
         #expect(RunStepOnSegmentsMenu.title == RunStepAgainOnSelectionMenu.title)

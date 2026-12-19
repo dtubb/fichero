@@ -310,8 +310,8 @@ def test_the_steps_to_run_again_come_with_the_project_not_a_plan(client, pages, 
     assert _finished(client, r.json()["started"]["job_id"])["state"] == "done"
 
 
-def test_a_step_run_by_itself_heads_the_steps_to_run_again_7327(client, pages, tmp_path):
-    """#7327: a step run from the Run Step sheet (Start with `steps`) is listed first, once, with no change to the rest."""
+def test_a_step_run_by_itself_is_listed_once_in_the_recipes_order_7327(client, pages, tmp_path):
+    """#7327, #8116: a step run from the Run Step sheet (Start with `steps`) is listed once, where the recipe runs it."""
     _save(client, _recipe(tmp_path, *STEPS))
     first = client.post("/api/recipes/project/start", json={}).json()["started"]["job_id"]
     assert _finished(client, first)["state"] == "done"
@@ -320,9 +320,20 @@ def test_a_step_run_by_itself_heads_the_steps_to_run_again_7327(client, pages, t
     assert r.status_code == 200, r.text
     assert _finished(client, r.json()["started"]["job_id"])["state"] == "done"
     after = client.get("/api/recipes/project").json()["redo_steps"]
-    assert after[0]["steps"] == ["read"], after
+    assert any(s["steps"] == ["read"] for s in after), after
+    assert [s["steps"][0] for s in after] == sorted((s["steps"][0] for s in after), key=["lines", "read"].index), after
     assert len({tuple(s["steps"]) for s in after}) == len(after), "each step once"
     assert {tuple(s["steps"]) for s in before} <= {tuple(s["steps"]) for s in after}
+
+
+def test_the_steps_to_run_again_are_in_the_order_the_recipe_runs_them_8116(client, pages, tmp_path):
+    """#8116: a step run later (here Read, after Start) does not jump ahead of the recipe's earlier steps."""
+    _save(client, _recipe(tmp_path, *STEPS))
+    assert _finished(client, client.post("/api/recipes/project/start", json={}).json()["started"]["job_id"])["state"] == "done"
+    r = client.post("/api/recipes/project/start", json={"steps": ["read"], "redo": ["read"]})
+    assert _finished(client, r.json()["started"]["job_id"])["state"] == "done"
+    firsts = [s["steps"][0] for s in client.get("/api/recipes/project").json()["redo_steps"]]
+    assert firsts.index("lines") < firsts.index("read"), firsts
 
 
 def test_a_run_on_fewer_pages_than_the_project_says_why(client, db, pages, tmp_path, engine):
