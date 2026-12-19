@@ -109,15 +109,21 @@ conn = connect_utc(path)
 conn.execute(spec["ddl"])
 for index in spec.get("indexes", []):
     conn.execute(index)
-for i in range(ROWS):
-    conn.execute("INSERT INTO t (id, u, k) VALUES (?, ?, ?)", [f"id-{i}", f"u-{i}", f"k-{i}"])
+
+
+def insert(lo, hi):
+    conn.execute(
+        f"INSERT INTO t (id, u, k) SELECT 'id-' || i, 'u-' || i, 'k-' || i FROM range({lo}, {hi}) r(i)"
+    )
+
+
+insert(0, ROWS)
 conn.execute("CHECKPOINT")
-for i in range(ROWS, ROWS + spec["wal_rows"]):
-    conn.execute("INSERT INTO t (id, u, k) VALUES (?, ?, ?)", [f"id-{i}", f"u-{i}", f"k-{i}"])
+insert(ROWS, ROWS + spec["wal_rows"])
 if spec["alter"]:
     conn.execute("ALTER TABLE t ADD COLUMN extra VARCHAR")
 kill()
-""".replace("ROWS", str(ROWS))
+""".replace("ROWS", _ROWS_ENV)
 )
 
 _SHAPE_CHECK = (
@@ -135,7 +141,7 @@ errors = []
 for column in ("id", "u", "k"):
     try:
         conn.execute(f"SELECT count(*) FROM t WHERE {column} = ?", [f"{column}-0"]).fetchone()
-        for n in (1, 2, 20 + 1, 20 + 2):  # a row from before the checkpoint and one written after it (in the WAL)
+        for n in (1, 2, ROWS + 1, ROWS + 2):  # a row from before the checkpoint and one written after it (in the WAL)
             conn.execute(f"UPDATE t SET {column} = {column} || 'x' WHERE {column} = ?", [f"{column}-{n}"])
             conn.execute(f"DELETE FROM t WHERE {column} = ?", [f"{column}-{n}x"])
     except Exception as exc:
@@ -148,7 +154,7 @@ if spec.get("unique"):  # a second row with an existing value is refused
         pass
 out["errors"] = errors
 print(json.dumps(out))
-""".replace("ROWS", str(ROWS))
+""".replace("ROWS", _ROWS_ENV)
 )
 
 _SHAPES = {
@@ -211,12 +217,18 @@ def _shape_params():
 
 @pytest.mark.parametrize(("shape", "alter"), list(_shape_params()))
 def test_a_table_shape_killed_after_a_write_or_an_alter_reopens(tmp_path, shape, alter):
+    run_shape(tmp_path, shape, alter)
+
+
+def run_shape(tmp_path, shape, alter):
+    """One shape killed and reopened; the row count comes from ``ROWS_ENV`` so the load leg reuses it."""
     spec = {**_SHAPES[shape], "alter": alter, "wal_rows": WAL_ROWS}
     path = tmp_path / "shape.duckdb"
     _killed(_SHAPE_KILL, path, json.dumps(spec))
     out = _report(_SHAPE_CHECK, path, json.dumps(spec))
+    rows = int(os.environ.get(ROWS_ENV, ROWS))
     if alter:  # an ALTER killed before its CHECKPOINT may be set aside with the writes after the last checkpoint
-        assert out["rows"] >= ROWS
+        assert out["rows"] >= rows
     else:
         assert out["rows"] == out["expected"]
     assert not out["errors"], out["errors"]
@@ -320,6 +332,15 @@ _LIBRARY = [
 ]
 
 
+# Red on base for a reason that is neither #8041 nor #8046 (a new finding, to be filed): the case's setup drops the column
+# to build the old schema and DuckDB refuses with "Cannot alter entry ... because there are entries that depend on it"
+# (the table has an index), so the child exits 1 before any kill. Strict: the mark fails the day the setup works.
+CANNOT_SET_UP = {
+    table: f"setup: DROP COLUMN on `{table}` raises DependencyException (new finding, no issue number yet)"
+    for table in ("sessions", "mcp_servers", "invites")
+}
+
+
 def _real_params():
     for kind, cases in (("app", _APP), ("library", _LIBRARY)):
         for table, column in cases:
@@ -331,6 +352,8 @@ def _real_params():
                     "after-alter",
                 )
                 marks = [] if fast else [pytest.mark.slow, pytest.mark.nightly]
+                if table in CANNOT_SET_UP:
+                    marks.append(pytest.mark.xfail(strict=True, reason=CANNOT_SET_UP[table]))
                 yield pytest.param(
                     kind,
                     table,
