@@ -30,7 +30,8 @@ def test_a_search_pass_with_no_row_cannot_be_marked_done(client):
     project, lead, step = _search_pass(client)
     done = client.patch(f"/api/research/steps/{step['id']}", json={"status": "completed"})
     assert done.status_code == 409
-    assert client.get(f"/api/research/steps/{step['id']}").json()["status"] == "pending"
+    steps = client.get(f"/api/research/tasks/{lead['id']}/steps").json()["items"]
+    assert [x["status"] for x in steps] == ["pending"]
 
 
 def test_a_search_pass_with_a_row_is_marked_done(client):
