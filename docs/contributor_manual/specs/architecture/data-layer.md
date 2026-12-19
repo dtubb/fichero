@@ -443,7 +443,7 @@ imported and its tests were not run.
 - `data.security.no-secret-in-a-database` [BROKEN] — no token, key or password is stored readable. Provider keys:
   held (`api/routes/ai/provider_keys.py:143-160`). MCP servers' `env` and `headers`: stored as given
   (`db/app.py:268-283`). Step 3.6, #8070 and #8071.
-  Built (#8070, engine half): the table keeps a reference per name and the values are held in memory, supplied by
+  Built: engine half (#8070), the table keeps a reference per name and the values are held in memory, supplied by
   `PUT /api/mcp-servers/{server_id}/secrets`; `POST /api/mcp-servers/secrets/take-migrated` lists the values of older
   rows, which move out only when the app supplies them. App half (Keychain): #8071.
 - `data.security.owner-only-files` [GAP] — `app.duckdb`, its WAL and its backups are `0600`, the state folder
