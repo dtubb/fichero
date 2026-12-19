@@ -662,7 +662,7 @@ class TestAPageWithoutTextGetsNoEmbedJob:
 class TestImportQueuesNoModelWork:
     """`importer.no-model-work-at-import` (#4822): import queues no segmentation; a recipe's segment step runs Kraken."""
 
-    def test_a_page_image_gets_a_segmentation_job(
+    def test_a_page_image_gets_no_segmentation_job_at_import(
         self, ingested_image, test_package, db, monkeypatch
     ):
         """Import no longer queues the page's segmentation (it did before #4822): the page gets it only from a
