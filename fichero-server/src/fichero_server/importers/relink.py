@@ -170,21 +170,13 @@ def _present_by_listing(
     return unsure + gone, len(gone), checked
 
 
-def all_found(checked: int) -> dict[str, Any] | None:
-    """What Locate Originals says when none of the `checked` linked originals is missing; None when none is linked."""
-    if not checked:
-        return None
-    said = f"All {checked:,} originals were found." if checked > 1 else "The 1 original was found."
-    return {"pages": 0, "folders": [], "ids": [], "sentence": said}
-
-
 def missing_originals(
     db: Any, within: set[str] | None = None, checked: list[int] | None = None
 ) -> dict[str, Any] | None:
     """How many linked pages' originals are not where the project says, in one place (#5672); None when none.
     A page a folder listing shows is there costs no call of its own (#6828); one the listing does not show is asked
     with `original_is_there`, which also follows its bookmark and recorded source paths (#6733). `checked`, when
-    given, gets the number of linked pages asked about, for `all_found`."""
+    given, gets the number of linked pages asked about, for `originals_answer`."""
     from fichero_server.models import Document
 
     package = Path(db.path).parent
@@ -206,6 +198,17 @@ def missing_originals(
             "sentence": (f"{n} page{'s' if n != 1 else ''}' original{'s are' if n != 1 else ' is'} not where this "
                          f"project says ({roots[0]}{' and elsewhere' if len(roots) > 1 else ''}): Locate Originals… "
                          "to point the project at where they are now." + unanswered)}
+
+
+def originals_answer(db: Any, within: set[str] | None = None) -> dict[str, Any] | None:
+    """What Locate Originals says: `missing_originals`, or, when none is missing, `pages` 0 and how many linked
+    originals were found; None when none is linked."""
+    checked: list[int] = []
+    said = missing_originals(db, within, checked)
+    if said or not checked[0]:
+        return said
+    found = f"All {checked[0]:,} originals were found." if checked[0] > 1 else "The 1 original was found."
+    return {"pages": 0, "folders": [], "ids": [], "sentence": found}
 
 
 def _tail(old: Path, candidate_rel: tuple[str, ...]) -> int:
