@@ -29,6 +29,11 @@ in `questions.yaml`.
 **Updated 2026-11-29 with the owner's answers of 2026-11-28** (`questions.yaml`). Section 0 lists every answer and where
 it changes this plan; the sections below are edited to match, and section 13 keeps the questions as they were asked.
 
+**Updated 2026-12-18: every step with a specialised model.** The owner's directions of that day are section 0.2:
+every step that runs a model gets a small local model of its own (it supersedes answer 5), Fine-tune and Distil are
+two actions, training is per step in the Recipes window, and builder capacity grows. 3.6 has the step-by-step table,
+4.7 the order of the work, 8.1 the capacity, 9.2 what the wider Phase 4 costs, and section 13 questions 54 to 59.
+
 **Updated 2026-11-30: bottom-up, one tier finished before the next.** The owner ruled that specs are finished from the
 bottom of the app up, and only the foundation lanes get work until their specs are done and their milestones closed. A
 tier is finished when every line is `[OK]`, the spec is APPROVED and each line has a test. The seven tiers, and the
@@ -68,7 +73,7 @@ recommendation.
 | 2 | Only "Tool"; a tool made of others says "made of 3 tools" as secondary text | 3.3 |
 | 3 | "Run steps…"; saving the sequence makes a Recipe | 3.3; `ui/workflows.md`, the bar |
 | 4 | **Drop "Stage".** Set Up's pages are pages of steps | 3.1, 3.8; `source/recipe-designer.md` and the windows spec's question 3 |
-| 5 | **An order of trainables: regions, lines, spaCy, the knowledge graph, the kinds of reader. 1.0 does the obvious ones: YOLO, spaCy, Kraken, MLX vision models, Hugging Face.** The others say "cannot be taught yet", with the reason | 1, 2, 4.7, 9 (Phases 3 and 4), 12: more than the two steps the plan had |
+| 5 | **An order of trainables: regions, lines, spaCy, the knowledge graph, the kinds of reader. 1.0 does the obvious ones: YOLO, spaCy, Kraken, MLX vision models, Hugging Face.** The others say "cannot be taught yet", with the reason | 1, 2, 4.7, 9 (Phases 3 and 4), 12: more than the two steps the plan had. **Superseded 2026-12-18 (0.2, direction 1): every step** |
 | 6 | As recommended: reading and finding steps have an error measure in 1.0; names, statements and catalogue after (#5545) | none |
 | 7 | As recommended: agreement is shown, labelled "agreement, not accuracy", with a prompt to correct 20 lines; a stated small-sample range replaces the 100-line floor | none (4.2, Phase 3) |
 | 8 | Yes: 1.0 as section 1 defines it, teaching inside it as badged Beta | none; section 1 now also holds what questions 25, 27 and 28 added |
@@ -135,6 +140,25 @@ Questions 31 to 52 in `questions.yaml`, each answered on 2026-12-01. The ruling 
 | 50 | #5544 is split | `build-order.md`, line 5 |
 | 51 | Builder: slow tests run nightly and each step runs a fast tier; GitHub Actions and Xcode Cloud take checks, within the `[ci]` caps; runners run flat out, limited by swap | 1.0 (Alongside); `build-order.md`, track builder-speed |
 | 52 | The affordances spec (`ui/affordances-and-commands.md`) is extended to the Source view and the editors | the shell (tier 7) |
+
+### 0.2 The owner's directions of 2026-12-18
+
+The owner's words: "we really really want every single step to be able to be done with specialized models. Entities.
+Modernization. Etc." and "get all this on the master plan". **Direction 1 supersedes answer 5 of section 0**, which
+gave 1.0 four trainers (YOLO regions, Kraken readers, spaCy names, MLX vision readers) and let every other step say
+"cannot be taught yet". The other rows are the same day's rulings and directions that go with it.
+
+| # | The direction | Where it changes the plan |
+|---|---|---|
+| 1 | **Every step can be done by a specialised model.** A step that runs a model gets a small local model for its own job, with a measure, a teacher and a trainer. Entities and modernization are named first. "Cannot be taught yet" becomes a state a step leaves, with the piece it lacks named, not a 1.0 answer | 2 (the training row), 3.6 (the per-step table), 4.7, 9.2 (Phase 4 is wider), 13 (questions 54 to 59); `roadmap.yaml`, `phase-4` |
+| 2 | **Fine-tune and Distil are different** ("Fine tune is based on my edits. Distil is a more powerful model. Eg distill from gemini to kraken."). Fine-tune trains the step's model on the person's corrections and nothing else. Distil has a teacher do the step on many pages and a small local student learn from its output; the corrections are the held-out test. Two buttons, two sources of data; one score, one gate, one Use This with Undo | 3.6; `specs/ui/recipes-window.md`, section D (`training-window.actions.distil-fine-tune-evaluate`) |
+| 3 | **A Distil teacher is any model or step that does the job well** ("the paleographer or the modernized or the translator. Or the entities"): a cloud model, a step, a compound step or a chain, and several may teach one student | 3.6 (the teachers column); `recipes-window.md`, section D (the Distil sheet) |
+| 4 | **Training is per step, in the Recipes window.** There is no Training window; a step is fine-tuned or distilled in its Inspector there. Stage 1 (#7702 to #7705) and Step 3.1 (#7708) of that spec are queued; how a score is shown is #8124 | 4.6, 4.7; it replaces "a Training window" wherever sections 2, 4.7 and 9 say it |
+| 5 | **The order of the teaching work** is the five items of 4.7, inside Phase 4, each starting earlier where its step already has a measure | 4.7; `roadmap.yaml`, `phase-4` |
+| 6 | **Builder capacity**: GitHub's free `xcode-27` runners take Swift compiles and tests (`builder-try --compile`, landing 2026-12-18); Xcode Cloud is paid overflow and the owner's call; an Ultra Mac is considered for local training on private archives and for Swift builds | 8.1, 9.2 |
+
+What direction 1 does not say, and this plan does not assume: that every student is in the 1.0 build, or which steps
+follow entities and modernization. Those are questions 54 and 55 of section 13.
 
 ---
 
@@ -326,6 +350,7 @@ Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R R
 | Set Up (recipe designer), Compare on your pages | D (`wideSetUp`) | D | **A** | **B** | B | **R** |
 | Cloud permission and caps | D | **A** | **B** | B | B | **R** |
 | Training on this Mac: YOLO regions, Kraken readers, spaCy names, MLX vision readers | D (no window) | D | D | **A** | **B** | B (badged) |
+| Training on this Mac, every other step that runs a model (owner 2026-12-18, 0.2; the steps are 3.6's table). Entities and modernization first; each step climbs by itself once it has a measure, a teacher and a student. The tiers are proposed: question 54 | D (no trainer; 15 steps) | D | D | D | **A** (entities, modernization) | A or B, step by step (badged) |
 | Training on Hugging Face Jobs (proposed tier) | D | D | D | **A** | **B** | B (badged) |
 | Training on a cluster (proposed tier) | D | D | D | D | **A** | A (badged) |
 | Search (keyword, semantic) | R (listed) | R | R | R | **polish** | R |
@@ -548,16 +573,58 @@ two steps, and one `teacher` field that holds both sources ("the lines a person 
 reader the project uses"); the ruling splits that field into the corrections Fine-tune trains on and a list of
 teachers for Distil. That split is not built.
 
-Each step gets a corrections source for Fine-tune and one or more teachers for Distil. The teachers and students
-are the ruling's; the last column is the code today:
+**Every step, as the owner directed on 2026-12-18 (0.2, direction 1).** The table has a row for each of the 22 entries
+of `DISTIL`: the 21 jobs that declare `needs_a_model=True` in `recipes/jobs.py` and Find Where Readers Disagree. Read
+from the code on 2026-12-18, not run. How to read the columns:
 
-| Step | Fine-tune: the corrections it trains on | Distil: teachers (one or several) | Distil: the student | Today |
-|---|---|---|---|---|
-| Read a Line (`read-a-line`; Read a Page is distilled as this) | the lines a person corrected | the Paleographer; a cloud model (Gemini, Claude); the reader the project uses | a Kraken reader, or a small MLX vision model | built for one teacher: a Kraken reader on this Mac or Hugging Face Jobs, an MLX vision LoRA on Hugging Face Jobs |
-| Find Regions (`find-regions`) | the regions a person drew or corrected | any model or step that finds regions well (none named in the ruling) | a YOLO layout model | built from a person's regions only (`training/yolo_local.py`); no teacher |
-| Modernizer, Translator (`translate-transliterate-normalise`) | the person's corrected modernised text or translation | the Modernizer or the Translator itself; a cloud model | a small MLX LLM or seq2seq model | not built |
-| Entities (`find-names-tag-words`) | the names and tags a person corrected | the Entities step itself; a cloud model | a spaCy model, or a small MLX extractor | the spaCy trainer exists; no action starts it (#5536) |
-| every other step that runs a model | the person's corrections of that step's output | any model or step that does that job well | a small local model for that job | not built; `DISTIL` gives each one's reason |
+- **Measure** is "today → needed". "Declared" means the job's `compare` field names the measure and no code computes
+  it; "computed" names the code that does. Character error rate is computed (`training/evaluation.py`,
+  `training/one_trainer.py`); region overlap is computed by the YOLO trainer (`training/yolo_local.py`, mAP50);
+  precision and recall for lists and for shapes other than regions are declared only (#5545).
+- **Fine-tune** is the person's corrections of that step's output, and nothing else.
+- **Teachers** may be several (the ruling above). A teacher named here is a candidate; none is wired except Read a
+  Line's.
+- **Student** is a candidate, proposed here and not chosen: no run has compared the candidates for any step but
+  Read a Line and Find Regions.
+- **Place**: this Mac, or Hugging Face Jobs. The cluster is a third place for whatever `one_trainer.py` can run
+  (`training/start_sheet.py`, `PLACES`); it has no training path today (4.7).
+- **`DISTIL`**: "has it" means a student and a trainer are named there; otherwise its `why` is quoted in short.
+
+| Step (job) | Measure: today → needed | Fine-tune: the corrections | Distil: teachers | Candidate student | Place | `DISTIL` |
+|---|---|---|---|---|---|---|
+| Find the Script (`find-the-script`) | none ("side by side") → accuracy on pages whose script a person set | the scripts a person set | a cloud vision model | a small MLX vision classifier | this Mac | no: not built |
+| Find Regions (`find-regions`) | computed: mAP50 on held-out pages → the same, beside the model it replaces, through the one gate | the regions a person drew or corrected | a cloud vision model; a larger layout model (none named in the ruling) | a YOLO layout model | this Mac (built); Hugging Face Jobs (not built) | has it, from a person's regions only; no teacher |
+| Find Lines (`find-lines`) | declared: precision and recall on checked shapes → computed line overlap on held-out pages | the lines a person drew or corrected | the Kraken segmenter the project uses; a cloud vision model | a Kraken segmentation model, or a YOLO model | this Mac; Hugging Face Jobs | no: not built |
+| Refine Shapes (`refine-shapes`) | declared: precision and recall → computed overlap of the refined shape with a person's | the shapes a person edited | a larger segmentation model | a small segmentation model (Kraken or YOLO-seg) | this Mac | no: not built |
+| Find Signs (`find-signs`) | declared: precision and recall → computed on held-out pages | the signs a person marked | a cloud vision model | a YOLO detector | this Mac | no: not built |
+| Find a Table's Cells (`find-a-tables-cells`) | declared: precision and recall → computed cell overlap on checked tables | the cells a person corrected | a cloud vision model; a table-structure model | a YOLO detector, or a small MLX vision model | this Mac; Hugging Face Jobs | no: not built |
+| Read a Line (`read-a-line`) | computed: character and word error rate on held-out corrected lines, four policies | the lines a person corrected | the Paleographer; a cloud model (Gemini, Claude); the reader the project uses | a Kraken reader, or a small MLX vision model by LoRA | this Mac (Kraken, CPU); Hugging Face Jobs (Kraken, the vision LoRA) | has it; one teacher only, and the LoRA never trained on real pages |
+| Read a Page (`read-a-page`) | computed: as Read a Line, once the text is tied to lines → the same | the page readings a person corrected | as Read a Line | as Read a Line; a page-level MLX vision reader is the candidate where lines cannot be found | as Read a Line | no: "distilled as read-a-line" |
+| Tie Text to Lines (`tie-text-to-lines`) | declared: the text diff → alignment accuracy on pages a person re-tied | the ties a person moved | none proposed | none proposed | none | no: "nothing to distil" (question 57) |
+| Correct (`correct`) | declared: error rate before and after on corrected lines; the scorer is Read a Line's → computed, with the lines it made worse counted | the person's corrections of the reading | the Paleographer (#4642); a cloud model | a small MLX LLM, or a character-level seq2seq (ByT5-sized) | this Mac; Hugging Face Jobs | no: not built (#4642) |
+| Find Where Readers Disagree (`find-where-readers-disagree`) | none of its own → none: it is a comparison, not a model | none | none | none | none | no: "nothing to distil" (question 57) |
+| Trace a Drawing (`trace-a-drawing`) | none ("side by side") → not defined; needs a design | the drawings a person retraced | a cloud vision model | not proposed | none | no: not built |
+| Identify Signs (`identify-signs`) | declared: precision and recall → computed accuracy on signs a person named | the identifications a person confirmed or changed | a cloud vision model | a small MLX vision classifier | this Mac | no: not built |
+| Transcribe Speech (`transcribe-speech`) | declared: word error rate on corrected transcripts → computed, by the text scorer | the transcript lines a person corrected | a larger speech model; a cloud model | a small Whisper-family model, fine-tuned | this Mac; Hugging Face Jobs | no: not built |
+| Modernize, Translate, Transliterate (`translate-transliterate-normalise`, by its `target`) | declared: the text diff → for modernizing and transliterating, character error rate against the person's corrected text (the scorer exists, the held-out set does not); for translating, a translation measure (chrF is the candidate), not built | the modernised text or translation a person corrected | the Modernizer or the Translator itself; a cloud model | a small MLX LLM, or a seq2seq model (ByT5-sized for modernizing) | this Mac; Hugging Face Jobs | no: not built |
+| Split into Entries (`split-into-entries`) | declared: precision and recall → computed on entry boundaries a person set (#5545) | the boundaries a person moved | the step's own model; a cloud model | a small MLX LLM, or a line tagger | this Mac | no: not built |
+| Names / Entities (`find-names-tag-words`) | declared: precision and recall on confirmed mentions → computed, by span and by kind (#5545) | the names and tags a person corrected | the Entities step itself; a cloud model | a spaCy model, or a small MLX extractor | this Mac (`training/spacy_names_local.py` exists) | no: the trainer exists, no action starts it (#5536) |
+| Find Statements (`find-statements`) | declared: precision and recall on confirmed statements → computed (#5545) | the statements a person confirmed, edited or refused | the step's own model; a cloud model | a small MLX LLM | this Mac; Hugging Face Jobs | no: not built |
+| Make a Vector (`make-a-vector`) | declared: top results for the person's own questions → recall at k on question and passage pairs a person confirmed | the pairs a person confirmed | a larger embedding model | a small embedding model, fine-tuned | this Mac | no: "the embedding model is chosen, not trained here" (question 57) |
+| Catalogue (`describe-for-the-catalogue`) | declared: precision and recall on confirmed values → computed, field by field (#5545) | the catalogue values a person corrected | the step's own model; a cloud model | a small MLX LLM | this Mac; Hugging Face Jobs | no: not built |
+| Extract to a Table (`extract-to-a-table`) | declared: precision and recall on confirmed rows → computed, cell by cell (#5545) | the cells a person corrected | the step's own model; a cloud model | a small MLX LLM | this Mac; Hugging Face Jobs | no: not built |
+| Check (`check`) | declared: precision and recall → agreement of its verdicts with a person's | the verdicts a person overrode | none: it is the teacher's own judgement | none proposed | none | no: "nothing to distil" (question 57) |
+
+The 12 jobs that declare `needs_a_model=False` have no row and no `DISTIL` entry, because there is no model in them to
+replace: Prepare the Image, Split Pages, Leave Out, Put in Order, Find Documents in a Folder, Work Out Dates, Link to
+Authorities, Place in a Gazetteer, Pull Out Passages, Train a Model, Export and Publish. Whether "every single step"
+reaches any of them (Put in Order and Link to Authorities are the likely ones) is question 57.
+
+**The count.** Of the 22: 2 have a student today (Read a Line, Find Regions); 1 is distilled as another (Read a Page);
+1 has a trainer that nothing starts (Names); 14 are not built; 4 say there is nothing to distil. Three student
+families cover 11 of the 15 that are owed: a detector (YOLO or Kraken segmentation) for four finding steps, a small
+MLX LLM or seq2seq model for six text steps, and spaCy for names. Speech and the two classifiers each stand alone,
+and Trace a Drawing has no candidate.
 
 ### 3.7 The segment levels, and what makes each
 
@@ -699,6 +766,41 @@ Specs: `compute/distillation.md` 4 OK / 49 not; `jobs-and-fine-tuning.md` 24 / 7
   yet", with its reason.
 - **Unmeasured steps:** every step except Read a Line, Read a Page and Find Regions has no error metric in code
   (extraction precision and recall are #5545, spec only).
+
+**Every step (owner 2026-12-18; 0.2, direction 1).** The "In 1.0" item above is superseded: every step that runs a
+model is to have a specialised local model, entities and modernization first. Step by step, with each one's measure,
+teacher, candidate student, trainer place and `DISTIL` entry, the state is 3.6's table. In short: 2 of 22 steps
+have a student, 1 has a trainer nothing starts, 14 have none, and only reading and Find Regions are scored by code.
+
+**Where it is done (owner 2026-12-18; 0.2, direction 4).** There is no Training window. A step is fine-tuned or
+distilled in the Recipes window, in the step's Inspector (`specs/ui/recipes-window.md`, section D), with two buttons,
+Fine-tune… and Distil…, and after either the same score, gate and Use This with Undo. That spec's Stage 1 (#7702 to
+#7705) and Step 3.1 (#7708) are queued; how a score is worded and drawn is #8124. "Training window" in this section's
+heading, in the spec counts above and in sections 2 and 9 means those lines of `ui/training-window.md`, which the
+Recipes window draws.
+
+**The order of the teaching work (owner 2026-12-18; 0.2, direction 5).** It belongs to Phase 4, "Teach". An item may
+start in an earlier phase for any step whose measure already exists; today that is Read a Line, Read a Page and
+Find Regions.
+
+1. **The privacy fix for Hugging Face Jobs uploads.** First, because every later item sends more pages out. What the
+   code does today: a training set goes to a private bucket of the person's own account (`training/hf_jobs.py`),
+   and the project's own rule must allow pages to leave (`training/job.py`, `_project_must_agree`). What was not
+   found, by `git grep` on 2026-12-18 and not by running it: the app-wide gate `core/egress.check_egress` (local-only
+   mode, the places the app may send to) on that path; only the bake-off's dataset push calls it
+   (`training/bakeoff_lines.py`). The same fix has to cover a Distil teacher that is a cloud model, which sends
+   pages before any training starts. No issue number was given for this item.
+2. **A measure for every step.** #5545 for the extraction steps (names, statements, catalogue, entries, tables);
+   3.6's table names the measure each other step needs. A step with no measure gets no Distil and no Fine-tune
+   button that ends in a score, so this gates items 3 to 5 step by step.
+3. **The loop as a recipe step** (#5539, #6052): teacher, set, train, measure, gate, and Use This with Undo, run and
+   resumed like any other step, the trained model landing inside its project.
+4. **Students, step by step.** Entities first (the spaCy trainer exists and needs its action, #5536, and its score),
+   then modernization (no trainer, no held-out set), then the steps question 55 puts next.
+5. **Beat Kraken.** A scoreboard of every reader on the project's corrected pages; vision-language readers as
+   students; a fine-tune per collection; and an ensemble whose low-confidence lines are routed to a person. The
+   exit is a measured one: on a collection's held-out corrected lines, the best local reader's error is below the
+   stock Kraken reader's by more than the gate's noise band.
 
 ### 4.8 Segment editor — the tools work; the owner's list has not landed
 
@@ -922,6 +1024,20 @@ Also: set `feed_milestones` to stay false until the roadmap file drives it (sect
 lanes above; delete the stale parked briefs for closed issues (#7079, #7081, #7082, #7083 in `seg-finish` and
 `seg-hang`).
 
+### 8.1 Builder capacity (owner, 2026-12-18)
+
+Three directions, beside the merge-queue track of 1.0a. None changes the lane count above by itself: the count
+follows the measured landing rate.
+
+| What | State on 2026-12-18 | Whose call |
+|---|---|---|
+| GitHub's free `xcode-27` runners take a worker's Swift compile and unit tests before the ladder (`builder-try --compile`, `--swift-tests`), so a compile error is found without the Macs' build lock | landing 2026-12-18 | in the track (1.0a, row 12) |
+| Xcode Cloud as paid overflow for Swift builds and tests, when the free runners' concurrency is the measured limit (1.0a, row 13, names a larger GitHub plan for the same case) | not started; today Xcode Cloud archives on release tags only (section 0, the platform-floor row) | the owner's (question 58) |
+| An Ultra Mac, for training on this Mac's side of the wall (private archives whose pages may not go to Hugging Face Jobs) and for Swift builds | considered; not bought | the owner's (question 59) |
+
+The Ultra Mac is the one item here that the teaching work depends on: for a collection that must stay local
+(question 56), this Mac is the only trainer place, and 3.6's table puts the MLX students and the vision LoRA there.
+
 ---
 
 ## 9. The pace, and how long each phase is
@@ -993,6 +1109,47 @@ relief is the one section 14 names (move Activity's `[PARTIAL]`-test backfill to
 and the one to watch: it holds three areas climbing at once (training places, sharing, the shell) and starts a
 fourth. If Phase 3 ends late, the first thing to give is the cluster's Alpha, which can ship in a 1.0.x build
 without moving 1.0; that would be the owner's decision.
+
+### 9.2 Re-estimated 2026-12-18: Phase 4 with every step
+
+An estimate, not a count: no spec yet has lines for a student of any step but Read a Line, Find Regions and Names,
+so the numbers below are sized from 3.6's table and will be replaced by the specs' own counts. Dates are not given;
+since 2026-12-15 Alpha 1 has none, and 1.0a makes the landing rate the thing to move.
+
+| Added to Phase 4 | Sized from | About (range) |
+|---|---|---|
+| The privacy fix (4.7, item 1) | one gate on two paths, with tests | 10 |
+| A measure for every step (item 2) | `compute/correct-measure-distil.md` has 25 lines not `[OK]`; 18 steps have a measure declared or missing and not computed | 60 (40 to 80) |
+| The loop as a recipe step (item 3) | `compute/distillation.md`, 49 lines not `[OK]`; part was already in Phase 3's "training engine 70" | 40 (30 to 50) |
+| Three new student families: a detector beyond regions, a small MLX LLM or seq2seq model, speech (item 4) | a trainer, a set builder, a landing and a card each, as Kraken and YOLO have | 75 (60 to 100) |
+| 15 steps on those families: teacher run, corrections reader, held-out set, sheet words, tests (item 4) | about 10 a step | 150 (100 to 200) |
+| Beat Kraken: scoreboard, per-collection fine-tunes, ensemble, routing to a person (item 5) | `source/read-any-hand.md` holds part; the ensemble and routing have no spec | 50 (30 to 70) |
+| **All** | | **about 385 (270 to 510)** |
+
+| | Work | At 12.5 / 21 / 33 a day |
+|---|---|---|
+| Phase 4 as estimated on 2026-11-29 | about 540 | 43 / 26 / 16 working days |
+| Phase 4 with every step | about 925 (810 to 1,050) | 74 / 44 / 28 |
+| The whole plan | about 2,285 (it was 1,900) | 183 / 109 / 69 |
+
+**What it does to the milestones, as velocity.** The plan grows by about a fifth, and all of the growth is in Phase 4,
+which grows by about seven tenths. At an unchanged landing rate every milestone from Beta 3 on moves later by the
+added work divided by the rate: about 18 working days at the middle rate, 31 at the slow one. To hold Beta 3 and
+1.0 where they were, the rate through Phase 4 has to be about 1.7 times what 9.1 assumed, or the rate over the whole
+plan about 1.2 times. The rates of 9.1 are themselves assumptions the 2026-12-18 measurement did not meet
+(1.0a: one step a train, about half the trains red), so the first number to watch is 1.0a's, landings per hour and
+the share of green trains; this section's days are only as good as that rate.
+
+Three things lower the cost without lowering the rate, and each is a choice:
+
+1. **Start early where a measure exists** (4.7's order allows it): the privacy fix, the loop and the reader
+   scoreboard need nothing from Phases 2 and 3, and entities can start when its score is computed. The phase
+   `knowledge` already has entity lanes.
+2. **Ship students step by step.** If Beta 3 asks for entities and modernization only, and the other 13 follow as
+   badged steps when each passes its gate, Beta 3 carries about 160 of the 385 (the fix, the measures, the loop,
+   the MLX text family, two steps) and moves by about 8 working days at the middle rate. That is question 54.
+3. **Capacity** (8.1) raises the rate only where checks or Swift builds are the measured limit; it does nothing
+   for the owner's testing, which gates every rung.
 
 ---
 
@@ -1251,6 +1408,28 @@ answered otherwise than recommended, or with a change: 1, 4, 5, 11, 14, 15, 17, 
 Questions already open in specs that this plan depends on: the eleven in `ui/windows-models-recipes-training.md`
 (1 and 2 answered 2026-11-28; 4 to 11 open, each with a recommendation there); the open questions in
 `ui/canvas-organize.md` (paused); the layout question the `spec-app-search` brief was told to pose.
+
+**Every step with a specialised model (asked 2026-12-18; open).** Numbered after question 53 of `questions.yaml`.
+Each has a recommended answer; sections 0.2, 3.6, 4.7, 8.1 and 9.2 are written to the recommendations.
+
+54. Which students must be in the 1.0 build? **Entities and modernization, beside the four of answer 5; every other
+    step's student ships when it passes its gate, badged Alpha, before or after 1.0** (9.2, choice 2). The other
+    answer, every step in 1.0, moves Beta 3 and 1.0 by the whole of 9.2's estimate.
+55. Which steps come after entities and modernization? **Correct, then Translate, then Find Lines, then Catalogue,
+    Extract to a Table and Find Statements together (one student family), then the rest as asked for.**
+56. May a collection be marked "train on this Mac only", so that neither its training sets nor a Distil teacher's
+    pages leave: Hugging Face Jobs and cloud teachers refused for it, local teachers and this Mac the only choices?
+    **Yes, and a sensitive collection starts that way.**
+57. Does "every single step" include the four steps `DISTIL` says have nothing to distil (Tie Text to Lines, Find
+    Where Readers Disagree, Make a Vector, Check) and the 12 steps that run no model (3.6)? **No for those that run
+    no model, for Find Where Readers Disagree and for Check; Make a Vector and Tie Text to Lines only when a
+    project's scores show the chosen model is the limit.**
+58. Xcode Cloud as paid overflow for Swift builds and tests: yes, and up to what monthly spend? **Not yet: only
+    when the free GitHub runners' concurrency is the measured limit (1.0a, row 13), then with a monthly cap the
+    owner sets.**
+59. An Ultra Mac for local training on private archives and for Swift builds: buy it, and when? **Decide when the
+    first MLX student (entities or modernization) has a measured training time on the current Macs; before that the
+    need is not measured.**
 
 ---
 
