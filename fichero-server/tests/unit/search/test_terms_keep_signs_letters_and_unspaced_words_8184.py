@@ -67,3 +67,40 @@ def test_a_form_is_returned_as_written(written):
 
 def test_case_still_joins():
     assert _counts("Viuda viuda VIUDA") == {"viuda": 3}
+
+
+# --- item 11: a word of a script written without spaces is found inside its run ------------------------------------
+
+@pytest.mark.parametrize("text, term", [
+    ("東京東京", "東京"),  # the review's trigger: Chinese
+    ("ไปตลาดไปบ้าน", "ไป"),  # Thai
+    ("བཀྲ་ཤིས་བཀྲ", "བཀྲ"),  # Tibetan: syllables split by tsheg, not by spaces
+])
+def test_an_unspaced_word_has_each_occurrence_in_its_run(text, term):
+    lines = _lines(text, f"{term} x")
+    rows = terms.concordance(lines, term)["rows"]
+    assert [(r["segment_id"], r["term"]) for r in rows] == [("s0", term), ("s0", term), ("s1", term)]
+    first, second = rows[0], rows[1]
+    assert "".join(first["left"]) + term + "".join(first["right"]) == text, "the run's other parts stand each side"
+    assert "".join(second["left"]) + term + "".join(second["right"]) == text
+    assert first["left"] != second["left"], "the two occurrences are told apart by where they stand"
+    row, = [r for r in terms.vocabulary(lines)["terms"] if r["term"] == term]
+    assert row["count"] == 3 and row["forms"] == [term], "the count is the rows its concordance opens to"
+
+
+def test_an_unspaced_term_does_not_split_a_letter_from_its_vowel_sign():
+    assert terms.concordance(_lines("กิน"), "ก")["count"] == 0  # Thai: ก is not a word inside กิ
+    assert terms.concordance(_lines("กินก"), "ก")["count"] == 1
+
+
+def test_a_spaced_word_is_not_found_inside_another():
+    for text, term in [("Petrus petr", "petr"), ("كتب مكتبة", "كتب"), ("कि किसान", "कि"), ("dn̄s dn", "dn")]:
+        assert terms.concordance(_lines(text), term)["count"] == 1, (text, term)
+
+
+def test_an_unspaced_form_is_returned_as_written():
+    # Tibetan U+0F73 is written as one character; NFC splits it into U+0F71 U+0F72. The key matches, the row shows
+    # the run's own character.
+    rows = terms.concordance(_lines("བཀ\u0F73བ"), "ཀ\u0F71\u0F72")["rows"]
+    assert [r["term"] for r in rows] == ["ཀ\u0F73"]
+    assert rows[0]["left"] == ["བ"] and rows[0]["right"] == ["བ"]
