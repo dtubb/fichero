@@ -22,6 +22,9 @@ computer has no character for this" never stops the work.
 `historical-text-normalization.md` owns what is *done* with text (normalising, dating,
 matching names across scripts, detecting language, translating). This slice owns how
 language, script, direction and signs are *recorded*.
+`knowledge/kg-all-languages.md` (#8183) owns how the knowledge steps (tokens, entities, merge, statements,
+paragraph) read these records for every language: the language profile, the hard cases, the coverage matrix and the
+order in which script families are brought in.
 
 ## The design
 
