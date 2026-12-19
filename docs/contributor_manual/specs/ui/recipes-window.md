@@ -311,8 +311,9 @@ teacher is any model or step (the Paleographer, the Modernizer, the Translator, 
 a chain of them, or several: with several, the student trains on the lines where the teachers agree, or on the
 best teacher for each line by its score on the corrections, and that score is the one scorer's, worded as every
 other score here. So a taught
-candidate and a comparison's row are scored, shown and taken the same way. The lines below that still say Switch…
-and Switch Back are rewritten by the step that carries that ruling (Recipes questions 3 and 4), not here.
+candidate and a comparison's row are scored, shown and taken the same way. The Teach tab's line and
+`training-window.actions.distil-fine-tune-evaluate` below carry this ruling in full. The `training-window.switch.*`
+lines, the recipe's lines and the wireframe still say Switch… and Switch Back, and are not rewritten yet.
 
 **Where.** The step's Inspector, tab Teach, when the step is selected under This Project. Teaching uses a project's
 corrections, so a step under My Recipes, Built-in or Steps shows the one line given under "Empty" above.
@@ -325,12 +326,17 @@ corrections, so a step under My Recipes, Built-in or Steps shows the one line gi
   since the last time; the measure as one figure in words with its range and the held-out lines it rests on (rules
   2 and 4; #8124), or the sentence that says how many corrections give a score (rule 8); the candidates, the model
   in use first, each with its score in the same words and the verdict as a mark, a row opening its card in
-  Models & Providers; Fine-tune…, Distil… and Evaluate, each with its estimate before it starts, and Switch… only
-  when a candidate passed; and Show All Results. *Test (to write):* TeachTabTests, eachStateHasItsWordsAndSwitchShowsOnlyAfterAPass.
+  Models & Providers; Fine-tune… and Distil…, two buttons and never one train button (owner, 2026-12-18), the first
+  saying what it trains on ("from your 312 corrected lines") and the second naming its teacher or teachers and its
+  student (`training-window.actions.distil-fine-tune-evaluate`); Evaluate; each of the three with its estimate
+  before it starts; Use This, with Undo, only when a candidate passed the gate, the same press after Fine-tune… and
+  after Distil… (the `training-window.switch.*` lines below still call it Switch… and Switch Back); and Show All
+  Results. *Test (to write):* TeachTabTests, eachStateHasItsWordsAndSwitchShowsOnlyAfterAPass.
 - `recipes-window.teach.view-holds-the-long-parts` — **[GAP]** (#5941, #6052; app; ruled by the owner
-  2026-12-18, Recipes question 4) Show All Results, or the toolbar's Teach control, opens the step's Teach view in the editor: the list
-  of corrected examples with links to where each is corrected, the trend over evaluations, the full table of the
-  current model and every candidate on the same held-out examples, and the history of switches with Switch Back.
+  2026-12-18, Recipes question 4) Show All Results, or the toolbar's Teach control, opens the step's Teach view in
+  the editor: the list of corrected examples with links to where each is corrected, the trend over evaluations, the
+  full table of the current model and every candidate on the same held-out examples, and the history of switches
+  with Switch Back.
   *Test (to write):* TeachViewTests, showAllResultsOpensTheTeachViewOnThatStep.
 - `recipes-window.teach.train-a-model-opens-here` — **[GAP]** (#5652, #6052; app) Project › Train › Train a Model…
   opens the Recipes window on the project's recipe, not Set Up; Set Up's train offers stay and open the step here.
@@ -410,11 +416,29 @@ A step in the Teach tab and the Teach view (app):
 
 Actions and the switch:
 
-- `training-window.actions.distil-fine-tune-evaluate` — **[GAP]** (#5440, #5337; app) Distil…, Fine-tune… and Evaluate
-  each open the existing start (`compute.tune.start-sheet`, the places compared, `training.place.compared`; whole,
-  adapter or full, `distill.train.lora-or-full`; the evaluation job, `distill.eval.job`) filled for this step, with
-  its estimate of time, cost and what leaves the Mac before anything starts; an action that cannot run is disabled
-  with its reason. Test: `TrainingActionsTests.swift::distilIsDisabledWithItsReasonBelowTheMinimum`.
+- `training-window.actions.distil-fine-tune-evaluate` — **[GAP]** (#5440, #5337; app; ruled by the owner
+  2026-12-18, paraphrased; the two names pending owner) Fine-tune… and Distil… are two buttons with two sources of
+  data, never one train button.
+  **Fine-tune…** trains the step's model on the person's corrections, the ground truth, and on nothing else; its
+  button's help and its sheet say so with the count ("from your 312 corrected lines"), and below the minimum it is
+  disabled with its reason ("60 more lines needed").
+  **Distil…** needs no corrections to start: a teacher, a more powerful model, does the step on many pages, and a
+  small local model, the student, learns from the teacher's output; the corrections, where they exist, are the
+  held-out test that scores the student against the teacher, and with none the sheet says the student will have no
+  score (rule 8 of "How a score is shown"). A teacher is any model or step that does the job well, not only the
+  step's current tool: a cloud model, another step (the Paleographer, the Modernizer, the Translator, the Entities
+  step), a compound step, or a chain of steps. The student is a small local model for the step's own job. The Distil
+  sheet names the teacher or teachers, the student, the pages and the teacher's cost; the person picks one or more
+  teachers, and with several the sheet says which of the two ways makes the training set: the lines where the
+  teachers agree, or the best teacher for each line by its score on the corrections.
+  Fine-tune…, Distil… and Evaluate each open the existing start (`compute.tune.start-sheet`, the places compared,
+  `training.place.compared`; whole, adapter or full, `distill.train.lora-or-full`; the evaluation job,
+  `distill.eval.job`) filled for this step, with its estimate of time, cost and what leaves the Mac before anything
+  starts; an action that cannot run is disabled with its reason. After Fine-tune… and after Distil… come the same
+  score, the same gate and the same Use This with Undo. *Tests (to write):*
+  `TrainingActionsTests.swift::fineTuneSaysItsCorrectedLinesAndIsDisabledWithItsReasonBelowTheMinimum`,
+  `TrainingActionsTests.swift::distilStartsWithNoCorrectionsAndItsSheetNamesTeachersStudentPagesAndCost`,
+  `TrainingActionsTests.swift::distilWithSeveralTeachersSaysHowTheTrainingSetIsMade`.
 - `training-window.actions.runs-are-activitys` — **[GAP]** (#5439; app) a started run is one Activity row
   (`training.run.one-row-in-activity`) on this Mac or a cluster through the existing runner; the window shows its
   phase on the step and in its Runs tab, links to it, and offers Activity's own Stop and Resume; it keeps no job state
