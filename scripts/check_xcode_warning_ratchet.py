@@ -30,6 +30,8 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote
 
+REQUIRES_MACOS = "xcrun xcresulttool"  # the hosted Linux Guards job skips this guard by name (guards.yml); the Macs run it
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BASELINE = ROOT / "scripts" / "xcode_warning_baseline.json"
 BLIND_EXIT_CODE = 2

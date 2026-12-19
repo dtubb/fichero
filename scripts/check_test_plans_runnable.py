@@ -33,12 +33,12 @@ Run: python3 scripts/check_test_plans_runnable.py [--self-test]
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import _pbxproj  # noqa: E402
 from _check_floor import require_scan_floor  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -81,13 +81,8 @@ SDK_PLATFORMS: dict[str, set[str]] = {
 
 
 def load_objects(proj: Path) -> dict:
-    """project.pbxproj is an old-style plist; plutil converts it to JSON for us."""
-    raw = subprocess.run(
-        ["plutil", "-convert", "json", "-o", "-", str(proj)],
-        capture_output=True,
-        check=True,
-    ).stdout
-    return json.loads(raw)["objects"]
+    """project.pbxproj is an old-style plist, read without plutil so Linux gives the same verdict."""
+    return _pbxproj.load_objects(proj)
 
 
 def project_settings(objects: dict) -> dict:
