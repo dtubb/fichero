@@ -238,7 +238,10 @@ struct EntityAuthorityLinkSheet: View {
             linkedIds.remove(candidate.id)
             linkAuditIds[candidate.id] = nil
         } catch {
-            statusMessage = String(localized: "Couldn't take the link back: \(error.localizedDescription)", comment: "Shown when undoing an authority link fails; the argument is the error's reason")
+            statusMessage = String(
+                localized: "Couldn't take the link back: \(error.localizedDescription)",
+                comment: "Shown when undoing an authority link fails; the argument is the error's reason"
+            )
         }
     }
 }
