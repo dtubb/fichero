@@ -29,6 +29,7 @@ from fichero_server.core.duckdb_session import alter_table, checkpoint_toleratin
 from pydantic import BaseModel
 from fichero_server.db import app_backup
 from fichero_server.db.storage import settings
+from fichero_server.security import mcp_secrets
 from fichero_server.models import (
     ML_DSA_65_ALGORITHM, P256_ALGORITHM,
     ActionAudit,
@@ -492,6 +493,8 @@ class AppDatabase:
         if "available_to_chat" not in _mcp_cols:
             alter_table(self.conn.execute, "mcp_servers", "ADD COLUMN available_to_chat BOOLEAN DEFAULT FALSE")
             self.conn.execute("CHECKPOINT")
+
+        self._move_mcp_secrets_out()
 
         _invite_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(invites)").fetchall()
@@ -2226,6 +2229,26 @@ class AppDatabase:
             self._delete_typed(model)
         self.conn.commit()
 
+    def _move_mcp_secrets_out(self) -> None:
+        """Rows saved before #8070 hold real env/header values: move them to memory, leave references, note it, checkpoint."""
+        moved = []
+        for sid, name, env_json, headers_json in self.conn.execute("SELECT id, name, env, headers FROM mcp_servers").fetchall():
+            env, headers = json.loads(env_json or "{}"), json.loads(headers_json or "{}")
+            if not any(not mcp_secrets.is_ref(v) for v in (*env.values(), *headers.values())):
+                continue
+            mcp_secrets.hold_migrated(sid, env, headers)
+            self.conn.execute(
+                "UPDATE mcp_servers SET env = ?, headers = ? WHERE id = ?",
+                [json.dumps(mcp_secrets.to_refs(sid, "env", env)), json.dumps(mcp_secrets.to_refs(sid, "headers", headers)), sid],
+            )
+            moved.append(name)
+        if moved:
+            note = "mcp_secrets_moved_out: " + ", ".join(moved)  # names only; the values went to memory for the app to take
+            self.conn.execute(
+                "INSERT INTO settings (key, value) VALUES ('mcp_secrets_migrated', ?) "
+                "ON CONFLICT (key) DO UPDATE SET value = excluded.value", [note])
+            self.conn.execute("CHECKPOINT")
+
     def save_mcp_server(self, server):
         """Save or update an MCP server."""
 
@@ -2260,9 +2283,9 @@ class AppDatabase:
                     server.transport,
                     server.command,
                     json.dumps(server.args),
-                    json.dumps(server.env),
+                    json.dumps(mcp_secrets.to_refs(server.id, "env", server.env)),  # references only (#8070)
                     server.url,
-                    json.dumps(server.headers),
+                    json.dumps(mcp_secrets.to_refs(server.id, "headers", server.headers)),
                     server.tool_name_prefix,
                     server.enabled,
                     utc_now(),
@@ -2292,9 +2315,9 @@ class AppDatabase:
             transport=result[3],
             command=result[4],
             args=json.loads(result[5]) if result[5] else [],
-            env=json.loads(result[6]) if result[6] else {},
+            env=mcp_secrets.resolve(result[0], "env", json.loads(result[6]) if result[6] else {}),
             url=result[7],
-            headers=json.loads(result[8]) if result[8] else {},
+            headers=mcp_secrets.resolve(result[0], "headers", json.loads(result[8]) if result[8] else {}),
             tool_name_prefix=result[9],
             enabled=result[10],
             created_at=ensure_utc(result[11]),
@@ -2331,9 +2354,9 @@ class AppDatabase:
                     transport=row[3],
                     command=row[4],
                     args=json.loads(row[5]) if row[5] else [],
-                    env=json.loads(row[6]) if row[6] else {},
+                    env=mcp_secrets.resolve(row[0], "env", json.loads(row[6]) if row[6] else {}),
                     url=row[7],
-                    headers=json.loads(row[8]) if row[8] else {},
+                    headers=mcp_secrets.resolve(row[0], "headers", json.loads(row[8]) if row[8] else {}),
                     tool_name_prefix=row[9],
                     enabled=row[10],
                     created_at=ensure_utc(row[11]),
@@ -2349,6 +2372,7 @@ class AppDatabase:
         server = self.get_mcp_server(server_id)
         if server:
             self._delete_typed(server)
+            mcp_secrets.forget(server_id)
         self.conn.commit()
 
     def save_action_audit(self, audit: ActionAudit) -> ActionAudit:
