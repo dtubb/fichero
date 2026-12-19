@@ -38,9 +38,23 @@ nonisolated struct SignInChallenge: Equatable, Sendable {
     let engineID: String
 }
 
-/// The engine answered a sign-in call with a refusal (its HTTP status).
-nonisolated enum SignInRefusal: Error, Equatable {
-    case refused(statusCode: Int)
+/// The engine answered a sign-in call with a refusal: its HTTP status, and its words when the body had them (#3931).
+nonisolated struct SignInRefusal: LocalizedError, Equatable {
+    let statusCode: Int
+    var words: String?
+
+    static func refused(statusCode: Int) -> SignInRefusal {
+        SignInRefusal(statusCode: statusCode, words: nil)
+    }
+
+    /// A refusal is read by its status, so two with the same status are equal whatever their words.
+    static func == (lhs: SignInRefusal, rhs: SignInRefusal) -> Bool {
+        lhs.statusCode == rhs.statusCode
+    }
+
+    var errorDescription: String? {
+        words ?? "The engine refused the sign-in (HTTP \(statusCode))."
+    }
 }
 
 /// The engine calls app sign-in needs. The generated client backs the real one; tests fake it.
@@ -102,7 +116,7 @@ actor AppSignInService {
         let challenge: SignInChallenge
         do {
             challenge = try await transport.challenge(clientID: clientID)
-        } catch SignInRefusal.refused(statusCode: 401) {
+        } catch let refusal as SignInRefusal where refusal.statusCode == 401 {
             // An unknown or revoked client looks the same to the engine. Forget it so the next step registers afresh.
             clients.forget()
             throw Failure.notRegistered
@@ -150,7 +164,7 @@ actor AppSignInService {
                 launchSecret: launchSecret, displayName: displayName, clientName: clientName, host: host,
                 publicKeyPEM: pem
             )
-        } catch SignInRefusal.refused(statusCode: 409) {
+        } catch let refusal as SignInRefusal where refusal.statusCode == 409 {
             // The engine's first authenticated request already made the (keyless) owner row: add the key to it.
             clientID = try await transport.migrateOwner(
                 launchSecret: launchSecret, clientName: clientName, host: host, publicKeyPEM: pem

@@ -59,13 +59,15 @@ final class UsersStore {
             case .ok(let listOk):
                 users = try listOk.body.json.items
                 listAccessDenied = false
-            case .undocumented(let statusCode, _):
+            case .undocumented(let statusCode, let payload):
                 // Owner-only endpoint: 401/403 for a signed-in non-owner is
                 // "not permitted", not "no accounts" (#3287). Other non-2xx codes
-                // are genuine load failures.
+                // are genuine load failures, shown in the engine's words (#3931).
                 listAccessDenied = (statusCode == 401 || statusCode == 403)
                 if listAccessDenied {
                     users = []
+                } else {
+                    loadError = await EngineErrorDetail.message(from: payload) ?? "Couldn't load the accounts (HTTP \(statusCode))."
                 }
             }
         } catch {

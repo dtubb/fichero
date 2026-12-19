@@ -1,10 +1,10 @@
-"""Swift call sites that drop the engine's error body may only shrink (#3931)."""
+"""No Swift call site drops the engine's error body through `case .undocumented(let statusCode, _)` (#3931)."""
 
 from pathlib import Path
 
 from _scan_files import scan_rglob
 
-CEILING = 26
+CEILING = 0
 PATTERN = "case .undocumented(let statusCode, _)"
 APP = Path(__file__).resolve().parents[4] / "fichero" / "fichero"
 

@@ -287,9 +287,12 @@ extension ModelComparisonService {
     enum ComparisonFetchError: LocalizedError {
         case notFound
         case unexpectedStatus(Int)
+        /// The engine refused with its own words (#3931).
+        case engineRefused(String)
 
         var errorDescription: String? {
             switch self {
+            case .engineRefused(let words): return words
             case .notFound: return "Comparison not found"
             case .unexpectedStatus(let statusCode): return "Server error: \(statusCode)"
             }
@@ -311,7 +314,10 @@ extension ModelComparisonService {
             return try okResponse.body.json
         case .unprocessableContent:
             throw ComparisonFetchError.notFound
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
+            if let words = await EngineErrorDetail.message(from: payload) {
+                throw ComparisonFetchError.engineRefused(words)
+            }
             throw ComparisonFetchError.unexpectedStatus(statusCode)
         }
     }

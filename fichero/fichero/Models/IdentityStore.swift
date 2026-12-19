@@ -65,10 +65,12 @@ final class IdentityStore {
             switch response {
             case .ok(let okResponse):
                 identity = try okResponse.body.json
-            case .undocumented(let statusCode, _):
+            case .undocumented(let statusCode, let payload):
                 identity = nil
-                loadError = AccessError.classify(statusCode: statusCode, body: nil)
-                    ?? .transport("Identity probe returned \(statusCode).")
+                // The body carries the denial markers (a stale launch secret, an expired device) and the engine's words.
+                let body = await AccessError.collectDenialBody(payload)
+                loadError = AccessError.classify(statusCode: statusCode, body: body)
+                    ?? .transport(EngineErrorDetail.message(from: body) ?? "Identity probe returned \(statusCode).")
                 log.error("Identity probe returned \(statusCode)")
             }
         } catch {

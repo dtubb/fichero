@@ -1,6 +1,7 @@
 @testable import Fichero
 import FicheroAPIClient
 import Foundation
+import OpenAPIRuntime
 import Testing
 
 @Suite("ActionLibraryService bridges")
@@ -15,6 +16,13 @@ struct ActionLibraryServiceTests {
 
     private static func client() -> FicheroClient {
         FicheroClient(baseURL: EngineConfig.host, transportMode: EngineConfig.transportMode)
+    }
+
+    @Test("a refused action call says the engine's words; a body without them stays the generic sentence (#3931)")
+    func refusalSaysTheEngineWords() async {
+        let body = UndocumentedPayload(body: HTTPBody(#"{"detail":"This action is used by 2 recipes."}"#))
+        #expect(await ActionLibraryError.refused(body).errorDescription == "This action is used by 2 recipes.")
+        #expect(await ActionLibraryError.refused(UndocumentedPayload()).errorDescription == "Server error")
     }
 
     @Test("decodeModel preserves typed values through the generated-client bridge")

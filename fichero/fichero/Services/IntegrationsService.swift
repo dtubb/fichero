@@ -99,9 +99,9 @@ final class IntegrationsService {
                 let body = try okResponse.body.json
                 integrations = try decodeModels(from: body.items, as: AppIntegration.self)
                 logger.info("Loaded \(self.integrations.count) integrations")
-            case .undocumented(let statusCode, _):
+            case .undocumented(let statusCode, let payload):
                 logger.error("Failed to load integrations: HTTP \(statusCode)")
-                throw IntegrationsError.serverError
+                throw await IntegrationsError.refused(payload)
             }
         } catch {
             if !error.isCancellationError {
@@ -131,8 +131,8 @@ final class IntegrationsService {
             case .unprocessableContent:
                 logger.error("Failed to refresh \(name): validation error")
                 return nil
-            case .undocumented(let statusCode, _):
-                logger.error("Failed to refresh \(name): HTTP \(statusCode)")
+            case .undocumented(let statusCode, let payload):
+                await logger.refusal("Refresh of \(name)", statusCode, payload)
                 return nil
             }
         } catch {
@@ -168,12 +168,12 @@ final class IntegrationsService {
             return try decodeModels(from: body.items, as: IntegrationItem.self)
         case .unprocessableContent:
             throw IntegrationsError.serverError
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
             // The backend signals "app not running" with 503 (#1666 parity).
             if statusCode == 503 {
                 throw IntegrationsError.appNotAvailable(appName)
             }
-            throw IntegrationsError.serverError
+            throw await IntegrationsError.refused(payload)
         }
     }
 

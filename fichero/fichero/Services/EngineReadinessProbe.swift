@@ -348,7 +348,8 @@ struct EngineReadinessProbe {
                 return (HealthObservation(status: 200, nonce: body.launchNonce, pid: body.enginePid), false)
             case .unprocessableContent:
                 return (HealthObservation(status: 422, nonce: nil, pid: nil), false)
-            case .undocumented(let statusCode, _):
+            case .undocumented(let statusCode, let payload):
+                await probeLogger.refusal("health probe", statusCode, payload)
                 return (HealthObservation(status: statusCode, nonce: nil, pid: nil), false)
             }
         } catch {
