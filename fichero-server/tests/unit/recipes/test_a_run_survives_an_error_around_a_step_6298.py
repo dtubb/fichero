@@ -189,7 +189,7 @@ def test_pages_a_step_worked_stay_available_to_the_step_after_when_its_check_fai
     from fichero_server.recipes import runner
 
     step = {"state": "done", "failed_ids": []}
-    runner._check_failed(step, {}, "done", None, ["p1", "p2"], "correct", [], "checking its pages")
+    runner._check_failed(step, {"folder": "f"}, "done", None, ["p1", "p2"], "correct", [], "checking its pages")
     assert step["state"] == "partial" and step["failed_ids"] == ["p1", "p2"] and step["unchecked_ids"] == ["p1", "p2"]
     cards = [{"steps": ["correct"], "card": "workflow"}, {"steps": ["names"], "card": "workflow"}]
     assert runner._held_for_inputs(cards, [step, {}], 1, ["p1", "p2"]) == (["p1", "p2"], {})
@@ -201,5 +201,5 @@ def test_a_failed_step_leaves_no_page_unchecked():
     from fichero_server.recipes import runner
 
     step = {"state": "failed", "failed_ids": []}
-    runner._check_failed(step, {}, "failed", None, ["p1"], "correct", [], "checking its pages")
+    runner._check_failed(step, {"folder": "f"}, "failed", None, ["p1"], "correct", [], "checking its pages")
     assert step["unchecked_ids"] == [] and step["failed_ids"] == ["p1"]
