@@ -175,8 +175,8 @@ struct SegmentMenuContent: View {
         Button("Join Broken Words") { target?.joinBrokenWords() }
             .disabled(target?.hasBrokenWords != true)
         Menu("Hand") {
+            // No chord: ⌃⌘H is Hide Source's; the shortcut table assigns tools a free chord later.
             Button("Attribute to Last Hand") { target?.attributeToLastHand() }
-                .keyboardShortcut("h", modifiers: [.control, .command])
             Button("Remove Hand") { target?.removeHand() }
         }
         .disabled(count == 0)
