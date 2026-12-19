@@ -152,6 +152,22 @@ of about one day.
 | (f) Vertical | mn (traditional script and Cyrillic) | WikiANN (Cyrillic only); the project's check set | `ttb-lr` reading order into the steps; Mongolian-Cyrillic merge |
 | (g) Low-resource and Indigenous languages in the archives | nah, qu, gn | UD (Nahuatl, Mbyá Guaraní), WikiANN (each has a Wikipedia); the project's check set first | polysynthetic and agglutinative spans; Nahuatl and Quechua inside colonial Spanish; the LLM base |
 
+## What the person sees
+
+- **Where it opens.** The Models and Cluster window gains a Languages table: one row per language the project holds
+  (from the language cascade), one column per knowledge step, each cell the tier word and the score with its dataset.
+  The same tier word sits beside a language wherever the app shows a language for the knowledge steps (the Inspector's
+  Language & Script section, Set Up's language rows).
+- **Empty.** A project with no language recorded or detected shows the table's one line: "No languages found in this
+  project yet." A language with no score in any step shows "Unknown" in every cell, never a blank.
+- **Loading.** While the bench runs for a language, its cells say "Measuring…" with the step's progress; the earlier
+  score stays visible beside it until the new one lands.
+- **Error.** A bench run that fails leaves the earlier score and shows the error in words on the cell ("WikiANN could
+  not be downloaded: no network"), with Retry; a failed run never turns a Measured cell into Unknown.
+- **Acceptance.** A project holding Spanish and Latin text, with Spanish scored for every step and Latin for tokens
+  only, shows Spanish with its scores and Latin as "Measured (entities, merge, statements, paragraph unknown)", both in
+  the Languages table and beside Latin in the Inspector.
+
 ## Behaviours
 
 - `kg.lang.no-language-branch` — **[GAP]** (#8183) the tokens, entities, merge and statements steps hold no comparison
@@ -206,39 +222,39 @@ of about one day.
 
 #### Step 1.1 — The language profile, resolved from data
 - Behaviours: `kg.lang.profile-resolved`, `kg.lang.no-language-branch`
-- Tests: fichero-server/tests/unit/knowledge/test_language_profile.py (to write)
+- Tests: test_language_profile.py (to write, in the engine's knowledge unit tests)
 - Size: S
 
 #### Step 1.2 — The bench writes the matrix (es and en first)
 - Behaviours: `kg.lang.matrix-scored`
-- Tests: fichero-server/tests/unit/knowledge/test_language_matrix.py (to write)
+- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Size: M
 
 #### Step 1.3 — The tier computed and shown
 - Behaviours: `kg.lang.tier-computed`, `kg.lang.tier-shown`
-- Tests: fichero-server/tests/unit/knowledge/test_language_tier.py (to write)
+- Tests: test_language_tier.py (to write, in the engine's knowledge unit tests)
 - Size: M
 
 #### Step 1.4 — The base model for every language
 - Behaviours: `kg.lang.base-for-every-language`
-- Tests: fichero-server/tests/unit/knowledge/test_language_models.py (to write)
+- Tests: test_language_models.py (to write, in the engine's knowledge unit tests)
 - Size: S
 
 #### Step 1.5 — Family (a): la, fr, de, pt, it, ca, nl measured, historical variants as their own rows
 - Behaviours: `kg.lang.measured-latin-script`
-- Tests: fichero-server/tests/unit/knowledge/test_language_matrix.py (to write)
+- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Size: M
 
 #### Step 1.6 — Latin inside Spanish: variants and mixed spans
 - Behaviours: `kg.lang.profile-variants-and-mixing`
-- Tests: fichero-server/tests/unit/knowledge/test_language_mixed_spans.py (to write)
+- Tests: test_language_mixed_spans.py (to write, in the engine's knowledge unit tests)
 - Size: M
 
 ### Stage 2 — Greek and Cyrillic
 
 #### Step 2.1 — Family (b) measured; cross-script pairs read from `histnorm.entities.cross-script-candidates`
 - Behaviours: `kg.lang.measured-greek-cyrillic`
-- Tests: fichero-server/tests/unit/knowledge/test_language_matrix.py (to write)
+- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Depends on: 1.5
 - Size: M
 
@@ -246,38 +262,38 @@ of about one day.
 
 #### Step 3.1 — Offsets in logical order, checked on ar and he
 - Behaviours: `kg.lang.offsets-in-logical-order`
-- Tests: fichero-server/tests/unit/knowledge/test_language_offsets.py (to write)
+- Tests: test_language_offsets.py (to write, in the engine's knowledge unit tests)
 - Depends on: 1.4
 - Size: S
 
 #### Step 3.2 — Clitics split, and unvocalised forms meet
 - Behaviours: `kg.lang.clitics-split`, `kg.lang.unvocalised-forms-meet`
-- Tests: fichero-server/tests/unit/knowledge/test_language_abjads.py (to write)
+- Tests: test_language_abjads.py (to write, in the engine's knowledge unit tests)
 - Size: M
 
 #### Step 3.3 — Family (c) measured: ar, he, fa, syr
 - Behaviours: `kg.lang.measured-rtl-abjads`
-- Tests: fichero-server/tests/unit/knowledge/test_language_matrix.py (to write)
+- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Size: M
 
 ### Stage 4 — No spaces
 
 #### Step 4.1 — Tokens without spaces, scored by character span
 - Behaviours: `kg.lang.tokens-without-spaces`
-- Tests: fichero-server/tests/unit/knowledge/test_language_segmentation.py (to write)
+- Tests: test_language_segmentation.py (to write, in the engine's knowledge unit tests)
 - Depends on: 1.4
 - Size: M
 
 #### Step 4.2 — Family (d) measured: zh, ja, th, bo, Classical Chinese
 - Behaviours: `kg.lang.measured-no-space`
-- Tests: fichero-server/tests/unit/knowledge/test_language_matrix.py (to write)
+- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Size: M
 
 ### Stage 5 — Indic abugidas
 
 #### Step 5.1 — Family (e) measured: hi, bn, ta, sa
 - Behaviours: `kg.lang.measured-indic`
-- Tests: fichero-server/tests/unit/knowledge/test_language_matrix.py (to write)
+- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Depends on: 1.5
 - Size: M
 
@@ -285,7 +301,7 @@ of about one day.
 
 #### Step 6.1 — Family (f) measured: mn in both scripts
 - Behaviours: `kg.lang.measured-vertical`
-- Tests: fichero-server/tests/unit/knowledge/test_language_matrix.py (to write)
+- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Depends on: 2.1
 - Size: M
 
@@ -293,13 +309,13 @@ of about one day.
 
 #### Step 7.1 — Spans inside words
 - Behaviours: `kg.lang.spans-inside-words`
-- Tests: fichero-server/tests/unit/knowledge/test_language_spans_inside_words.py (to write)
+- Tests: test_language_spans_inside_words.py (to write, in the engine's knowledge unit tests)
 - Depends on: 1.4
 - Size: M
 
 #### Step 7.2 — Family (g) measured: nah, qu, gn, the check set first
 - Behaviours: `kg.lang.measured-archive-languages`
-- Tests: fichero-server/tests/unit/knowledge/test_language_matrix.py (to write)
+- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Size: M
 
 Specialists (section 5) are not steps here: each is a fine-tune or distil run in the per-step loop of the master plan's
