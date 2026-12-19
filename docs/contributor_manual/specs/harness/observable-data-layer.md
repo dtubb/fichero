@@ -209,7 +209,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
-- `observable.claim-store-scope-is-per-window` — **[GAP]** (#4913) two windows on one library each hold their
+- `observable.claim-store-scope-is-per-window` — **[PARTIAL]** (#8142) two windows on one library each hold their
   own claim scope and claims, so one window's entity focus never replaces the other's rows. Today `ClaimStore` is
   one instance per library (`LibraryManager`) with one `scope`. Still wanted: it is a wrong-data fault, not a
   refactor. *Built:* `ClaimStore` is still one instance per library, but it keeps the rows of every scope it loaded
@@ -220,6 +220,8 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `ClaimStoreGraphTests.testACachedLoadMakesItsScopeCurrent`,
   `ClaimStoreGraphTests.testTheLeastRecentlyUsedScopeIsEvictedBeyondTheCap`,
   `ClaimStoreRoutingTests.testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne`. The Swift tests were not built or run.
+  *Built (#8142):* the library's claims pane, narrowed to an entity, reads `claims(for: .entity(id))` too
+  (`ClaimStoreRoutingTests.testClaimsPaneReadsItsOwnEntityScopeNotTheLastLoadedOne`); no view reads `claims` for its rows.
 - `observable.kg-web-pane-refreshes-on-mutation` — **[PARTIAL]** (#1857) `DocumentKGWebPane` observes the claim and
   entity stores' change token and, when a merge, split, edit or delete lands from any window, re-injects through its
   JS API with no page reload. Today the pane reacts to selection, route and theme only. Still wanted: the pane is
@@ -327,9 +329,9 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 ### Stage 5 — Knowledge-graph panes (tier 6 work in this milestone)
 
-#### Step 5.1 — each window holds its own claim scope (#4913)
+#### Step 5.1 — each window holds its own claim scope (#8142)
 - Behaviours: `observable.claim-store-scope-is-per-window`
-- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift: two scopes loaded at once each read their own claims
+- Tests: fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift, fichero/Tests/Unit/general/Models/ClaimStoreGraphTests.swift
 - Depends on: 1.2
 - Size: M
 
