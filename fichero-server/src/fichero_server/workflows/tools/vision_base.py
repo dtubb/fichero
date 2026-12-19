@@ -57,6 +57,9 @@ from fichero_server.llm.read_guard import (
     page_line_count,
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
+from fichero_server.workflows.tools.vision_call_guards import (  # noqa: F401 -- the tests import the first two from here
+    _is_call_signature_error, _is_non_retriable_provider_error, refuse_empty_image, EmptyImageRefused,
+)
 from fichero_server.workflows.types import PortDef, DataType
 
 # Pre-import macOS Vision/Quartz framework symbols at module load on the
@@ -93,6 +96,7 @@ except ImportError:
 
 # Import from llm_base - the parent layer
 from fichero_server.llm import cloud_pages  # noqa: E402
+from fichero_server.llm.failure import kind_of  # noqa: E402
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
     # Port and config definitions
     BASE_INPUT_PORTS,
@@ -122,10 +126,7 @@ from fichero_server.workflows.tools._doc_lookup import (  # noqa: E402
 )
 from fichero_server.workflows.node_context import get_current_node  # noqa: E402
 from fichero_server.workflows.circuit_breaker import (  # noqa: E402
-    ProviderCircuitBreaker,
-    RUN_PAUSING_ERRORS,
-    ProviderRateLimitedError,
-    call_with_breaker,
+    ProviderCircuitBreaker, RUN_PAUSING_ERRORS, ProviderRateLimitedError, call_with_breaker,
 )
 from fichero_server.media.image_flatten import flatten_for_opaque_format  # noqa: E402
 from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused  # noqa: E402
@@ -162,47 +163,6 @@ def _vision_backoff_settings() -> dict:
 def _vision_breaker_threshold() -> int:
     """Consecutive-quota-failure count that OPENS a provider's breaker (#2543)."""
     return int(os.getenv("FICHERO_VISION_BREAKER_THRESHOLD", "5"))
-
-
-#: Python's own wording for "you called this function wrong". Narrow on
-#: purpose: a TypeError raised INSIDE a provider call (bad payload, wrong type
-#: in a response) is a data problem that should still degrade to an empty page,
-#: exactly as before. Only a mismatch in how WE invoked the callable is a bug
-#: worth failing the file for — there is no fallback that makes a wrong call
-#: right, and swallowing it produces a green run over zero transcriptions.
-_CALL_SIGNATURE_ERROR_MARKERS = (
-    "unexpected keyword argument",
-    "required positional argument",
-    "positional arguments but",
-    "missing 1 required",
-    "takes no arguments",
-)
-
-
-def _is_call_signature_error(message: str) -> bool:
-    """True when a TypeError says the CALL was malformed, not the data."""
-    lowered = (message or "").lower()
-    return any(marker in lowered for marker in _CALL_SIGNATURE_ERROR_MARKERS)
-
-
-def _is_non_retriable_provider_error(message: str) -> bool:
-    """Provider errors that should fail immediately without retries."""
-    msg = (message or "").lower()
-    return any(
-        token in msg
-        for token in (
-            "key limit exceeded",
-            "insufficient_quota",
-            "insufficient quota",
-            "quota",
-            "invalid api key",
-            "unauthorized",
-            "authentication",
-            "401",
-            "402",
-            "403",
-        )
-    )
 
 
 def _log_vision_warning(message: str, file_path: str = None):
@@ -2847,10 +2807,9 @@ _EMPTY_RETRY_BACKOFF_SECONDS = 5.0
 def classify_vision_failure(exc: BaseException | None) -> str:
     """Name the shape of a vision failure so the caller need not guess.
 
-    Order matters: a refusal that mentions a timeout in passing is still a
-    refusal, and a rate limit is checked before the generic timeout markers
-    because providers phrase 429s as "request timed out, slow down" often
-    enough to matter.
+    Order matters: a refused key and a refusal that mentions a timeout in passing win
+    over a rate limit, which is checked before the generic timeout markers because
+    providers phrase 429s as "request timed out, slow down" often enough to matter.
     """
     if exc is None:
         return VISION_ERROR_EMPTY
@@ -2859,6 +2818,8 @@ def classify_vision_failure(exc: BaseException | None) -> str:
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
         return VISION_ERROR_TIMEOUT
     haystack = f"{type(exc).__name__} {exc}".lower()
+    if kind_of(exc)[0] == "key-refused":
+        return VISION_ERROR_KEY_REFUSED
     if any(marker in haystack for marker in _REFUSAL_MARKERS):
         return VISION_ERROR_REFUSAL
     if any(marker in haystack for marker in _RATE_LIMIT_MARKERS):
@@ -5234,6 +5195,7 @@ async def process_vision(
                                 page_index=_page_idx,
                                 max_dimension=max_image_dimension,
                             )
+                            refuse_empty_image(_page_uri, effective_config, file_path)
                             if is_thinking_model(effective_config.model):
                                 _raw = await _vision_resilient(
                                     lambda: vision_inference_api(
@@ -5302,11 +5264,11 @@ async def process_vision(
                                     _llm_page_texts.append(_payload)
                                     _llm_page_thinking.append(None)
                                     _llm_page_finish.append(_page_finish_now)
-                        except ProviderRateLimitedError:
+                        except (ProviderRateLimitedError, EmptyImageRefused):
                             # #2543: breaker is OPEN for this provider — abort
                             # the per-page loop and fail this file fast rather
                             # than silently emitting empty pages. Propagates to
-                            # the per-file handler, which records the loud error.
+                            # the per-file handler, which records the loud error. #8113: so does an empty page image.
                             raise
                         except Exception as _pe:
                             logger.warning(
@@ -5372,6 +5334,8 @@ async def process_vision(
                             file_path,  # the page's current image (`_page_image`)
                             max_dimension=max_image_dimension,
                         )
+
+                    refuse_empty_image(image_uri, effective_config, file_path)
 
                     if is_thinking_model(effective_config.model):
                         # Use Inference API for thinking models
@@ -5635,8 +5599,9 @@ async def process_vision(
                 msg = (
                     f"Vision LLM returned no transcription for "
                     f"{Path(file_path).name} after retries [{error_kind}]: "
-                    f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}. "
-                    f"No transcription artifact saved."
+                    f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}"
+                    f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. "
+                    f"Model {effective_config.model}, provider {effective_config.provider}. No transcription artifact saved."
                 )
                 logger.warning(msg)
                 _log_vision_warning(msg, file_path)
@@ -6184,6 +6149,7 @@ async def process_vision(
             raise
         except Exception as e:
             err = failure_text(e)
+            err = describe_vision_failure(VISION_ERROR_KEY_REFUSED, detail=err) if classify_vision_failure(e) == VISION_ERROR_KEY_REFUSED else err
             if _is_non_retriable_provider_error(err):
                 msg = f"Vision processing failed for {Path(file_path).name} with non-retriable provider/auth/quota error: {err}"
                 logger.error(msg)
