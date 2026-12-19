@@ -102,7 +102,7 @@ struct ModelsProviderPage: View {
     }
 
     /// The saved key's test result, at the end of its row: "Works", or the provider's short reason.
-    static func checkWords(_ check: ModelsProvidersStore.KeyCheck) -> String {
+    nonisolated static func checkWords(_ check: ModelsProvidersStore.KeyCheck) -> String {
         switch check {
         case .testing: "Checking…"
         case .works: "Works"
