@@ -46,6 +46,8 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
         "scope_ids", "held_out_ids",
         # document.transfer (#5657): the folder in THIS project (the target) the copies land in.
         "target_parent_id",
+        # document.restore and research.browser_save: the folder a restored document returns to and the one a saved page lands in.
+        "to_folder_id", "parent_folder_id",
     )},
     # --- the page model ------------------------------------------------------------------------
     **{name: (RECORD, _SEGMENT) for name in (
@@ -80,7 +82,7 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
         # try.unadopt: the readings a cloud try's adoption made, retracted by id.
         "reading_ids",
     )},
-    "order_id": (RECORD, ("ReadingOrder",)),
+    **{name: (RECORD, ("ReadingOrder",)) for name in ("order_id", "order_ids")},
     **{name: (RECORD, ("ReadingOrderEntry",)) for name in ("entry_id", "after_entry_id", "parent_entry_id")},
     "choice_id": (RECORD, ("SegmentPassChoice", "ReadingChoice")),
     **{name: (RECORD, ("Rendition",)) for name in ("rendition_id", "read_from_rendition_id")},
@@ -123,7 +125,7 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
     "sign_id": (LIBRARY, "a sign of the project's sign list (slice 14): a sign's INSTANCES are segments, resolved as segments"),
     # --- accounts and configuration --------------------------------------------------------------
     **{name: (LIBRARY, _ACCOUNT) for name in ("user_id", "session_id", "device_id", "invite_id", "request_id", "actor_id", "agent_id", "initiator_id", "machine_id", "prompt_id")},
-    **{name: (LIBRARY, _CONFIG) for name in ("provider_id", "model_id", "profile_id", "ref_id", "rule_id", "rule_ids", "cluster_id", "port_id")},
+    **{name: (LIBRARY, _CONFIG) for name in ("provider_id", "model_id", "profile_id", "ref_id", "rule_id", "rule_ids", "cluster_id", "port_id", "card_id")},
     **{name: (LIBRARY, _WORKFLOW) for name in (
         "workflow_id", "workflow_ids", "batch_id", "run_id", "job_id", "parent_job_id", "thread_id", "thread_ids", "action_id",
         "activity_id", "audit_id", "chain_id", "execution_id", "schedule_id", "trigger_id", "comparison_id",
