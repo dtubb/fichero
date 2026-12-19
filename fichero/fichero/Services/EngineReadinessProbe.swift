@@ -349,9 +349,7 @@ struct EngineReadinessProbe {
             case .unprocessableContent:
                 return (HealthObservation(status: 422, nonce: nil, pid: nil), false)
             case .undocumented(let statusCode, let payload):
-                // Read by status; the engine's words go to the log.
-                let words = await EngineErrorDetail.message(from: payload) ?? "no detail"
-                probeLogger.info("health probe refused: HTTP \(statusCode): \(words, privacy: .public)")
+                await probeLogger.refusal("health probe", statusCode, payload)
                 return (HealthObservation(status: statusCode, nonce: nil, pid: nil), false)
             }
         } catch {

@@ -132,8 +132,7 @@ final class IntegrationsService {
                 logger.error("Failed to refresh \(name): validation error")
                 return nil
             case .undocumented(let statusCode, let payload):
-                let words = await EngineErrorDetail.message(from: payload) ?? "no detail"
-                logger.error("Failed to refresh \(name): HTTP \(statusCode): \(words, privacy: .public)")
+                await logger.refusal("Refresh of \(name)", statusCode, payload)
                 return nil
             }
         } catch {
