@@ -2010,7 +2010,7 @@ def test_a_merge_conflict_or_a_missing_tip_in_the_merged_base_run_is_red_not_gre
 
 def test_a_known_red_never_excuses_a_test_under_a_touched_directory():
     """#8091 part 4: a red test file under tests/unit/<touched src dir> is the lane's, though it is on the known-reds list."""
-    from fichero_builder import check_tool
+    from fichero_builder import affected
     changed = ["fichero-server/src/fichero_server/db/store.py"]
-    assert check_tool._under_touched_dir("fichero-server/tests/unit/db/test_x.py", changed)
-    assert not check_tool._under_touched_dir("fichero-server/tests/unit/media/test_x.py", changed)
+    assert affected.under_touched_dir("fichero-server/tests/unit/db/test_x.py", changed)
+    assert not affected.under_touched_dir("fichero-server/tests/unit/media/test_x.py", changed)
