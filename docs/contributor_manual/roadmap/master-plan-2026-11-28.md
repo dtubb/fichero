@@ -34,6 +34,12 @@ every step that runs a model gets a small local model of its own (it supersedes 
 two actions, training is per step in the Recipes window, and builder capacity grows. 3.6 has the step-by-step table,
 4.7 the order of the work, 8.1 the capacity, 9.2 what the wider Phase 4 costs, and section 13 questions 54 to 59.
 
+**Updated 2026-12-19: the owner's rulings of that day, and a measured timeline.** Section 0.3 lists the rulings.
+Section 9.3 has the pace as measured (30 landings a day on average, 86 a day the target), the remaining spec lines
+milestone by milestone and the calendar they give; it is re-measured weekly. The open-issue count in the first
+paragraph (2,235) was 2,687 on 2026-12-19, and the dates in this header (Alpha 1 on 20 December, 1.0 on or about
+23 May 2027) were never tied to a measured rate: 9.3 replaces them.
+
 **Updated 2026-11-30: bottom-up, one tier finished before the next.** The owner ruled that specs are finished from the
 bottom of the app up, and only the foundation lanes get work until their specs are done and their milestones closed. A
 tier is finished when every line is `[OK]`, the spec is APPROVED and each line has a test. The seven tiers, and the
@@ -53,6 +59,8 @@ others, delete the old source plans and build notes, and give about twenty sourc
 runner-audit-1 (no commits yet). Their counts are not used below; each milestone says what it waits on. Sections 2 to
 6 and 8 to 15 still describe the 2026-11-28 phases.
 
+(Historical, of 2026-11-29. Superseded on 2026-12-19 by 9.3: the spec lines end between late January and mid-June
+2027, about April in the middle, and no release date is worked to.)
 **The new 1.0 date: planned for on or about Sunday 23 May 2027. The range is late April to mid-July 2027.** It was
 18 April. Four answers moved scope into 1.0 (the Models window searching online for every step, training on Hugging
 Face Jobs and a cluster as well as this Mac, sharing between two Macs as Beta, the Research window as Alpha), the
@@ -157,14 +165,41 @@ gave 1.0 four trainers (YOLO regions, Kraken readers, spaCy names, MLX vision re
 | 5 | **The order of the teaching work** is the five items of 4.7, inside Phase 4, each starting earlier where its step already has a measure | 4.7; `roadmap.yaml`, `phase-4` |
 | 6 | **Builder capacity**: GitHub's free `xcode-27` runners take Swift compiles and tests (`builder-try --compile`, landing 2026-12-18); Xcode Cloud is paid overflow and the owner's call; an Ultra Mac is considered for local training on private archives and for Swift builds | 8.1, 9.2 |
 
-What direction 1 does not say, and this plan does not assume: that every student is in the 1.0 build, or which steps
-follow entities and modernization. Those are questions 54 and 55 of section 13.
+**The owner's ruling of 2026-12-19, which answers questions 54 and 55 of section 13:** "all of them get specialised
+model, you go systematically." Every step that runs a model gets its own specialised small local model, with a
+measure, a teacher and a trainer; entities and modernization are not a first batch that the others wait behind.
+
+- **Question 54 is closed.** No student is tied to a release: the owner's words on 1.0 are "it works steadily", so
+  a step's student ships when it passes its gate, and no step is in or out of a build by name.
+- **Question 55 is closed.** The order is systematic, not a list of favourites: steps that already have a measure
+  first, then by how often the step runs. Entities and statements lead it. The whole list, step by step, is 4.7.1,
+  and `roadmap.yaml`, `phase-4`, has one planned milestone for each step in that order.
+
+Where sections 2, 3.6, 4.7 and 9.2 still say "entities and modernization first" or name question 54 or 55 as open,
+this ruling and 4.7.1's order are what holds.
 
 **Every language (owner 2026-12-19, #8183).** The entities and statements steps reach every language through data and
 models, not code: a language profile, a coverage matrix of language × step scored by the knowledge bench with a tier
 per language (Supported, Measured, Unknown) shown in the app, a multilingual base model for every language and a
 specialist where its scores call for one, brought in by script family. The draft spec is
 `specs/knowledge/kg-all-languages.md`.
+
+### 0.3 The owner's rulings of 2026-12-19
+
+As they were given to the step that wrote this section, paraphrased; only row 4 carries the owner's own words (in
+0.2). Where an older section disagrees with a row, the row holds.
+
+| # | The ruling | Where it changes the plan |
+|---|---|---|
+| 1 | **Builder speed comes first**, with trains for each area and stacked trains three deep | 1.0a (rows 1 and 10; row 10 said two); `roadmap.yaml`, the phase `builder`, now the first phase listed |
+| 2 | **Swift compiles and tests run on GitHub's runners** | 1.0a (row 12), 8.1 |
+| 3 | **FicheroCore's fast Swift tests**: code moved into the package is tested without the app host | 1.0a (row 12) |
+| 4 | **Every step that runs a model gets its own specialised model, worked through systematically** | 0.2 (the ruling and questions 54 and 55), 4.7.1 (the list); `roadmap.yaml`, `phase-4`, `planned:` |
+| 5 | **Release 1.0 does not matter; the work goes on steadily.** No step is tied to a release, and the plan quotes when the spec lines end, not a release date | the header, 9.3, 11.4; `roadmap.yaml`, the phases' `ends:` |
+| 6 | **The knowledge graph has three layers**: ontological, source, and hermeneutic (an interpretation by a person or by an AI agent). Every language is handled generically, from the source model's language registry. Export is RDF and RDF-star with SPARQL, and a generic Wikibase export, FactGrid first. A statement from outside the library is cited. An AI's interpretation is shown and marked as one | 9.3 (its size is not known); 15.3. The knowledge-graph specs themselves are consolidated by the step `kg-review-land`, not here |
+| 7 | **Two long-context Opus lanes**, one for the source model and one for statements, each step reviewed by Codex | 8 (the lane count), 9.3; `roadmap.yaml`, the phases `phase-1` and `knowledge` |
+| 8 | **Releases are made on the iMac** with `release-all.sh`, on the owner's go | 1.0a, 2.1 (which still describe other release paths) |
+| 9 | **Codex is a builder provider** | 8.1 |
 
 ---
 
@@ -194,17 +229,29 @@ refused slot configuration or loop tick over 60 seconds reverts it.
 | 7 | The Python suites on GitHub, sharded | about 16,800 cases in about 40 parallel Linux jobs, under 10 minutes; `macos_only` and `requires_apple_intelligence` cases stay on the Macs | in flight (manager's agent) |
 | 8 | A second train on GitHub's runners | `[train].hosted_track` report, then on, with a lean Python-only report path and the candidate pushed only after a clean gitleaks scan | next (manager's agent) |
 | 9 | Flaky cases quarantined, never skipped | `[train].reds_list`, with `reds_never` for contract, security and migration cases | next |
-| 10 | Overlapping (speculative) trains | `[train].overlap = 2` once 4 of an area's last 5 trains are green | after 9 |
+| 10 | Overlapping (speculative) trains, stacked three deep (owner 2026-12-19; 0.3, row 1; it was `[train].overlap = 2`) | `[train].overlap` once 4 of an area's last 5 trains are green | after 9 |
 | 11 | Whole tests back in the checks | once checks run on GitHub, `whole_tests` and `security_perf` move back to the step, so a train rarely goes red and carries 5 to 10 steps | after 7 |
 | 12 | Fast Swift tests | FicheroCore (`code-organization.md`, #7513): code moved into the package is tested hostless with `swift test` in seconds, on the Macs and on GitHub's macOS runners (Xcode 27.2 is on the `xcode-27` image) | lane resumed |
 | 13 | More hosted capacity | a larger GitHub plan (more concurrent jobs, more macOS runners) only when the free plan's concurrency is the measured limit | later |
 
 The measure is landings per hour and the share of green trains, reported to the owner as the plan's velocity.
 
+**Measured 2026-12-19 (9.3).** 30 landings a day on average; 21 in 6 hours on the night of 2026-12-19; the target is
+3.6 an hour, 86 a day. The median train took 8 minutes, and 45 to 95 per cent of trains were green on the days since
+2026-12-14. "About 1 in 2 trains red" and the 55-minute train above are the morning of 2026-12-18 and no longer
+describe it. The table's last column is the state on 2026-12-18: 9 of the 13 items had not landed when the review
+counted on 2026-12-19, and rows 4, 5 and 7 may have landed since (not checked by this step).
+
+**Releases (owner 2026-12-19; 0.3, row 8).** A release is made on the iMac with `release-all.sh`, on the owner's go.
+Where this section and 2.1 describe a release through Xcode Cloud or TestFlight without it, that ruling holds.
+
 ### 1.0 The milestones in order (2026-12-01)
 
 Historical: the order is `specs/build-order.md`'s, which names each milestone's specs on its line. This section is the
-five milestones as they stood on 2026-12-01, kept for what each one waits on.
+five milestones as they stood on 2026-12-01, kept for what each one waits on. Its counts are of 2026-12-01; the
+remaining lines of each milestone as counted on 2026-12-19 are 9.3's table. Where it calls
+`kg-entities-and-statements` planned: the spec exists (`kg/kg-entities-and-statements.md`), and the milestone is
+not on GitHub.
 
 A milestone is finished when every line of its specs is `[OK]` with a test, each spec is APPROVED, and its GitHub
 milestone is closed; only then does the next one get lanes. Counts are of `[OK]` and of `[GAP]`, `[PARTIAL]` or
@@ -801,12 +848,64 @@ Find Regions.
    button that ends in a score, so this gates items 3 to 5 step by step.
 3. **The loop as a recipe step** (#5539, #6052): teacher, set, train, measure, gate, and Use This with Undo, run and
    resumed like any other step, the trained model landing inside its project.
-4. **Students, step by step.** Entities first (the spaCy trainer exists and needs its action, #5536, and its score),
-   then modernization (no trainer, no held-out set), then the steps question 55 puts next.
+4. **Students, step by step,** in the order of 4.7.1 (owner 2026-12-19): entities first (the spaCy trainer exists
+   and needs its action, #5536, and its score), then statements, then every other step that runs a model.
 5. **Beat Kraken.** A scoreboard of every reader on the project's corrected pages; vision-language readers as
    students; a fine-tune per collection; and an ensemble whose low-confidence lines are routed to a person. The
    exit is a measured one: on a collection's held-out corrected lines, the best local reader's error is below the
    stock Kraken reader's by more than the gate's noise band.
+
+#### 4.7.1 Every step's model, in order (owner 2026-12-19)
+
+The ruling is 0.2's: every step that runs a model gets its own specialised small local model, worked through
+systematically. The rows are the 21 jobs that declare `needs_a_model=True` in `recipes/jobs.py`, read from the code
+on 2026-12-19 and not run. `DISTIL`'s 22nd entry, Find Where Readers Disagree, declares `needs_a_model=False` and
+has no row. The 12 jobs with no model in them (3.6) have none either.
+
+**The order.**
+
+1. Entities and statements, named first. Their measure is declared and not computed (#5545); its first failing case
+   is #8183.
+2. The steps whose measure code computes today: Read a Line, Read a Page, Find Regions.
+3. Every other step, by how often it runs. No run counts are recorded in the repository, so this part is ordered by
+   what the code does say and is to be re-sorted when counts exist: first the steps in the default recipes
+   (`recipes/seed/defaults-by-answers.yaml`: Find Lines and Make a Vector in every one, Correct in the handwriting
+   one), then the steps a person adds, those that run on each line before those that run on each page or document,
+   and last the steps only some material needs (tables, speech, signs, drawings).
+
+**The columns.** "Missing" means there is none in the code. A measure that is only declared (the job's `compare`
+field names it and nothing computes it) is missing, with what is declared after it. Teachers and students are 3.6's
+candidates: none is wired except Read a Line's teacher, and no run has compared the candidate students for any step
+but Read a Line and Find Regions. The trainer is a file under `fichero-server/src/fichero_server/training/`.
+
+| # | Step (job) | Measure | Teacher | Student (family) | Trainer |
+|---|---|---|---|---|---|
+| 1 | Names / Entities (`find-names-tag-words`) | missing; declared: precision and recall on confirmed mentions, by span and by kind (#5545; first failing case #8183) | the Entities step itself; a cloud model | spaCy, or a small MLX extractor | `spacy_names_local.py`; no action starts it (#5536) |
+| 2 | Find Statements (`find-statements`) | missing; declared: precision and recall on confirmed statements (#5545; first failing case #8183) | the step's own model; a cloud model | a small MLX LLM | missing |
+| 3 | Read a Line (`read-a-line`) | computed: character and word error rate on held-out corrected lines (`evaluation.py`) | the Paleographer; a cloud model (Gemini, Claude); the reader the project uses | Kraken, or a small MLX vision model by LoRA | `local.py`, `hf_kraken_train.py`, `hf_vision_lora_train.py` (the LoRA never trained on real pages) |
+| 4 | Read a Page (`read-a-page`) | computed: as Read a Line, once the text is tied to lines | as Read a Line | as Read a Line; a page-level MLX vision reader where lines cannot be found | Read a Line's; missing for a page-level reader |
+| 5 | Find Regions (`find-regions`) | computed: mAP50 on held-out pages (`yolo_local.py`) | missing in the code (a person's regions only); a cloud vision model or a larger layout model | YOLO | `yolo_local.py` |
+| 6 | Find Lines (`find-lines`) | missing; declared: precision and recall on checked shapes | the Kraken segmenter the project uses; a cloud vision model | Kraken segmentation, or YOLO | missing |
+| 7 | Make a Vector (`make-a-vector`) | missing; declared: top results for the person's own questions | a larger embedding model | a small embedding model, fine-tuned | missing (`DISTIL`: "chosen, not trained here"; question 57) |
+| 8 | Correct (`correct`) | missing; declared: error rate before and after on corrected lines (Read a Line's scorer exists) | the Paleographer (#4642); a cloud model | a small MLX LLM, or a character-level seq2seq | missing |
+| 9 | Modernize, Translate, Transliterate (`translate-transliterate-normalise`) | missing; declared: the text diff (the character scorer exists, the held-out set does not; no translation measure) | the Modernizer or the Translator itself; a cloud model | a small MLX LLM, or a seq2seq | missing |
+| 10 | Check (`check`) | missing; declared: precision and recall | missing (`DISTIL`: "the teacher's own judgement"; question 57) | missing | missing |
+| 11 | Tie Text to Lines (`tie-text-to-lines`) | missing; declared: the text diff | missing (question 57) | missing | missing |
+| 12 | Find the Script (`find-the-script`) | missing ("side by side") | a cloud vision model | a small MLX vision classifier | missing |
+| 13 | Refine Shapes (`refine-shapes`) | missing; declared: precision and recall | a larger segmentation model | Kraken segmentation, or YOLO-seg | missing |
+| 14 | Catalogue (`describe-for-the-catalogue`) | missing; declared: precision and recall on confirmed values (#5545) | the step's own model; a cloud model | a small MLX LLM | missing |
+| 15 | Split into Entries (`split-into-entries`) | missing; declared: precision and recall (#5545) | the step's own model; a cloud model | a small MLX LLM, or a line tagger | missing |
+| 16 | Extract to a Table (`extract-to-a-table`) | missing; declared: precision and recall on confirmed rows (#5545) | the step's own model; a cloud model | a small MLX LLM | missing |
+| 17 | Find a Table's Cells (`find-a-tables-cells`) | missing; declared: precision and recall | a cloud vision model; a table-structure model | YOLO, or a small MLX vision model | missing |
+| 18 | Transcribe Speech (`transcribe-speech`) | missing; declared: word error rate on corrected transcripts | a larger speech model; a cloud model | a small Whisper-family model | missing |
+| 19 | Find Signs (`find-signs`) | missing; declared: precision and recall | a cloud vision model | YOLO | missing |
+| 20 | Identify Signs (`identify-signs`) | missing; declared: precision and recall | a cloud vision model | a small MLX vision classifier | missing |
+| 21 | Trace a Drawing (`trace-a-drawing`) | missing ("side by side"; not defined) | a cloud vision model | missing | missing |
+
+**The count.** A computed measure: 3 of 21. A trainer in the code: 4 (Read a Line, Read a Page through it, Find
+Regions, and Names, whose trainer nothing starts). A teacher wired: 1. Rows 7, 10 and 11 are the steps `DISTIL` says
+have nothing to distil; they are in the list because they run a model, and whether each gets a student is still
+question 57.
 
 ### 4.8 Segment editor — the tools work; the owner's list has not landed
 
@@ -933,6 +1032,11 @@ The order is `specs/build-order.md`'s; this section is the reasons. The two numb
 2026-12-01 and 2026-11-28, and the table of phases and lanes at the end is of 2026-11-28: `specs/roadmap.yaml` holds
 each phase's lanes and milestones now.
 
+**Superseded since (2026-12-19).** Where this section puts the knowledge graph or the Research window last, or calls
+them paused: the knowledge graph has been worked from Alpha since 2026-12-15 (#7819), in two lanes of its own, and
+since 2026-12-19 the source model and statements each have a long-context Opus lane (0.3, row 7). Builder speed
+comes before every milestone (1.0a). "Alpha 1 (20 December)" below is a date Alpha 1 no longer has.
+
 **Since 2026-12-01: the five milestones of section 1.0**, each finished before the next gets lanes, with one exception
 (owner ruling 2026-12-08): the runner (2) is worked beside the source model (1) and the rest of tier 1 from that day. Alpha 1
 (20 December) is Find Regions, Find Lines and Read on 200 pages, which is the runner's and Activity's work; waiting for
@@ -993,7 +1097,13 @@ six slots rotates through the paused areas, section 8):
 
 ## 8. What to pause now, and the lane count
 
-**Lane count: 6 writing lanes, plus at most 1 spec lane.** Reasons: the bottleneck is checks, trains and review
+**Lane count since 2026-12-19: 6 writing lanes, 2 knowledge lanes (owner 2026-12-15: one on Fichero Server, one on
+the app) and 2 long-context Opus lanes (0.3, row 7: the source model, and statements), each Opus step reviewed by
+Codex; plus at most 1 spec lane.** All of them land through one pool of trains, so more lanes change the order of
+the work and who waits, not the total (9.3). Where the pause table below says the knowledge graph is not in 1.0 and
+is paused, the rulings of 2026-12-15 and 2026-12-19 hold. The rest of this section is of 2026-11-28.
+
+**Lane count (2026-11-28): 6 writing lanes, plus at most 1 spec lane.** Reasons: the bottleneck is checks, trains and review
 rounds on 4 check machines, not workers (the owner's own finding of 2026-11-22: about 10 landings in 11 hours with 14
 workers; and the 2026-11-25 note of the Pro at load 200). Landings per day did not rise with lanes: 22 a day on
 average over 14 days, with between 6 and 26 lanes landing on a day; 15 a day over the last four, with 7 to 13. Six lanes on one phase share
@@ -1121,7 +1231,11 @@ the tip watch run every marker; a nightly red opens an issue. In the tree, #8048
 
 ## 9. The pace, and how long each phase is
 
-Measured from `journal.jsonl` (event `queue`, state `landed`) and GitHub:
+**The pace now (measured 2026-12-19; 9.3): 30 landings a day on average, and 86 a day the target.** Those two
+numbers replace the 22, 15 and 25 a day of this section, the 12.5, 21 and 33 of 9.1 and 9.2, and every date worked
+out from them. What follows in 9, 9.1 and 9.2 is kept as the estimates of 2026-11-28, 2026-11-29 and 2026-12-18.
+
+Measured on 2026-11-28 from `journal.jsonl` (event `queue`, state `landed`) and GitHub:
 
 | Measure | Value |
 |---|---|
@@ -1230,6 +1344,74 @@ Three things lower the cost without lowering the rate, and each is a choice:
 3. **Capacity** (8.1) raises the rate only where checks or Swift builds are the measured limit; it does nothing
    for the owner's testing, which gates every rung.
 
+### 9.3 Measured 2026-12-19: the pace, the remaining lines and the calendar
+
+From the timeline review of 2026-12-19, read from `origin/integration`. It is re-measured weekly, and this section
+is replaced each time; the rates, the counts and the dates below are that day's.
+
+**The pace.** 30 landings a day is the measured average. 86 a day (3.6 an hour) is the target and has not been
+held: 21 landings in 6 hours came on one night, 2026-12-19. The median train took 8 minutes, and between 45 and 95
+per cent of trains were green on the days since 2026-12-14. The rates are per calendar day.
+
+**How the lines were counted.** A remaining line is a spec bullet tagged `[GAP]`, `[PARTIAL]` or `[BROKEN]`, counted
+by script over every spec under `specs/`: 1,875 lines are `[OK]` and 6,348 are not. About 4,390 of those are in
+the eleven milestones below. `[PARTIAL]` is about 40 per cent of the remainder and is mostly tests owed; it is not
+discounted. The 1,900 of 9.1 and the 2,285 of 9.2 were estimates that were never recounted, and this count replaces
+them. A step is taken as 0.5 to 1.0 of a line (the owner's estimate), which by itself doubles the answer. Step
+headings in the specs cannot be used: 9 of 2,149 are marked built, and many specs have no build order.
+
+**How to read the weeks.** Every lane lands through one pool, so lanes set the order, not the total. A row's weeks
+are the pool's time if that milestone had all of it, and the rows add up. The exception is the two Opus lanes (0.3,
+row 7), which go at their own pace: about 4 steps a day each is a guess, and nothing has measured it.
+
+| Milestone | Remaining lines | Steps, low to high | Weeks at 30 a day | Weeks at 86 a day |
+|---|---|---|---|---|
+| 0 Builder speed (1.0a): 9 of 13 items not landed. The `Builder` milestone's own 402 lines are not on the critical path | about 15 items | 8 to 15 | sets the rate; a guess of 1 to 2 weeks to reach 86 a day | the same |
+| 1 Foundations, tier 1 (9 specs) | 148 | 74 to 148 | 0.4 to 0.7 | 0.1 to 0.2 |
+| 2 Source model (9 specs) | 269 | 134 to 269 | 0.6 to 1.3 | 0.2 to 0.4 (its Opus lane: 5 to 10 weeks at 4 a day) |
+| 3 Runner and Activity | 374 | 187 to 374 | 0.9 to 1.8 | 0.3 to 0.6 |
+| 4 Segments | 320 | 160 to 320 | 0.8 to 1.5 | 0.3 to 0.5 |
+| 5 Structured data and entity cards | 97 | 48 to 97 | 0.2 to 0.5 | 0.1 to 0.2 |
+| 6 Knowledge graph and languages (the `kg` specs 573, the umbrella's parts 1 to 3 236; they overlap, and the consolidation will replace both) | 809 | 404 to 809 | 1.9 to 3.9 | 0.7 to 1.3 (the statements Opus lane: 5 to 10 weeks at 4 a day) |
+| 7 Recipes and the Recipes window | 370 | 185 to 370 | 0.9 to 1.8 | 0.3 to 0.6 |
+| 8 Training, step by step (458 spec lines, and 9.2's estimate of about 385 with no spec yet) | 843 | 422 to 843 | 2.0 to 4.0 | 0.7 to 1.4 |
+| 9 Search, export, sharing, the shell and the rest of tier 7 (sharing is 138 lines, 130 of them `[PARTIAL]`) | 1,009 | 504 to 1,009 | 2.4 to 4.8 | 0.8 to 1.7 |
+| 10 Research | 134 | 67 to 134 | 0.3 to 0.6 | 0.1 to 0.2 |
+| **All** | **about 4,390** | **about 2,190 to 4,390** | **10.4 to 20.9** | **3.6 to 7.3** |
+
+**Not counted, because no spec holds the lines yet.** The knowledge-graph scope of 0.3, row 6: the three layers,
+every language from the source model's language registry, RDF and RDF-star with SPARQL, the Wikibase export
+(FactGrid first), cited statements from outside the library, and AI interpretations shown and marked. Its size is
+unknown until the step `kg-review-land` has consolidated the knowledge-graph, language, date and translation specs.
+The plan of 2026-12-18 grew by a fifth in three weeks, and more growth is to be assumed.
+
+**The calendar, from 2026-12-19.** It is when the spec lines end, not a release (0.3, row 5).
+
+| Case | Rate | Steps a line | Days of work | The lines end |
+|---|---|---|---|---|
+| Low | 86 a day from about 2 January (a guess), about 45 a day before | 0.5 | about 26 | mid to late January 2027; with the holiday and the owner's testing, the end of January |
+| | 86 a day | 1.0 | 51 | 8 February 2027; with the ramp, mid-February |
+| | 30 a day | 0.5 | 73 | 2 March 2027 |
+| | 30 a day | 1.0 | 146 | 14 May 2027 |
+| High | 30 a day, and a fifth more scope | 1.0 | about 175 | 12 June 2027 |
+| Middle | 30 to 60 a day, a tenth more scope | about 0.75 | | about April 2027 |
+
+"On or about 23 May 2027" (9.1) sits inside the 30-a-day range and was never tied to a measured rate. Alpha 1 has
+had no date since 2026-12-15, and `roadmap.yaml` no longer dates the phases before the last.
+
+**Three risks to these dates.**
+
+1. The backlog and the scope grow faster than they close: 442 issues opened against 171 closed in the 7 days to
+   2026-12-19, 2,687 open. A fifth more scope moves the high date by a month.
+2. 86 a day is a target, not a measure. Items 7 to 11 of 1.0a are still queued or next; if the rate stays near 30,
+   the lines end between March and June.
+3. Segments, the library, sidebar and search specs, the readers and the twelve explore specs have no build order,
+   so their steps cannot be placed. The source model and statements lanes at about 4 steps a day take 5 to 10 weeks
+   by themselves, so they, not the pool, date the foundation the rest stands on.
+
+**"Training window".** Where the training rows of sections 2 and 9 say "training window", read the step's Inspector
+in the Recipes window: training is per step (0.2, direction 4).
+
 ---
 
 ## 10. The roadmap as data the builder runs from
@@ -1291,6 +1473,10 @@ The file exists (`docs/contributor_manual/specs/roadmap.yaml`). It has no `publi
 ---
 
 ## 11. The backlog to zero
+
+**The numbers on 2026-12-19:** 2,687 open issues; 442 opened and 171 closed in the 7 days before, a net growth of
+about 39 a day. The paragraph and the tables below are of 2026-11-28, and 11.1's estimates were never replaced by
+a triage's counts.
 
 **The numbers.** 2,235 open issues in 101 milestones (108 milestones exist); 235 in no milestone; 235 labelled
 `needs-your-test`; 201 `needs-spec`; 37 `needs-your-decision`; 536 not updated since 1 November; 136 are spec build
@@ -1362,6 +1548,10 @@ batch, the phase's lanes ridden in one train. Six lanes. The `owner-bugs` lane t
 batched 3 to 5, and is the only lane allowed outside the phase.
 
 ### 11.4 The burn-down
+
+Re-measured 2026-12-19 (9.3): the burn-down starts from 2,687 open, growing by about 271 a week, and from about
+4,390 spec lines not `[OK]` in the plan's milestones; no date for zero is planned to. The paragraph below is of
+2026-11-29.
 
 After triage, about 1,000 issues stood between 2026-11-28 and 1.0 (targets 1 to 9), plus the builder's 170. The
 answers add targets 11 (the Research window's part) and 12 (sharing) and the whole of `remote-compute`: about 140
@@ -1488,14 +1678,16 @@ Questions already open in specs that this plan depends on: the eleven in `ui/win
 (1 and 2 answered 2026-11-28; 4 to 11 open, each with a recommendation there); the open questions in
 `ui/canvas-organize.md` (paused); the layout question the `spec-app-search` brief was told to pose.
 
-**Every step with a specialised model (asked 2026-12-18; open).** Numbered after question 53 of `questions.yaml`.
-Each has a recommended answer; sections 0.2, 3.6, 4.7, 8.1 and 9.2 are written to the recommendations.
+**Every step with a specialised model (asked 2026-12-18; 54 and 55 answered 2026-12-19, 56 to 59 open).** Numbered
+after question 53 of `questions.yaml`. Each open one has a recommended answer; sections 0.2, 3.6, 4.7, 8.1 and 9.2
+are written to the recommendations.
 
-54. Which students must be in the 1.0 build? **Entities and modernization, beside the four of answer 5; every other
-    step's student ships when it passes its gate, badged Alpha, before or after 1.0** (9.2, choice 2). The other
-    answer, every step in 1.0, moves Beta 3 and 1.0 by the whole of 9.2's estimate.
-55. Which steps come after entities and modernization? **Correct, then Translate, then Find Lines, then Catalogue,
-    Extract to a Table and Find Statements together (one student family), then the rest as asked for.**
+54. Which students must be in the 1.0 build? **Answered 2026-12-19 (0.2): all of them get a specialised model, and
+    none is tied to a release ("it works steadily"); a student ships when it passes its gate.** The recommendation
+    was entities and modernization in 1.0 and the rest badged.
+55. Which steps come after entities and modernization? **Answered 2026-12-19 (0.2): "you go systematically". The
+    order is 4.7.1's: entities and statements, then the steps with a computed measure, then by how often the step
+    runs.** The recommendation was Correct, Translate, Find Lines, then one student family.
 56. May a collection be marked "train on this Mac only", so that neither its training sets nor a Distil teacher's
     pages leave: Hugging Face Jobs and cloud teachers refused for it, local teachers and this Mac the only choices?
     **Yes, and a sensitive collection starts that way.**
@@ -1514,6 +1706,7 @@ Each has a recommended answer; sections 0.2, 3.6, 4.7, 8.1 and 9.2 are written t
 
 ## 14. The next 48 hours
 
+Stale: these are the 48 hours after 2026-11-28. What is next now is 1.0a's track, then `specs/build-order.md`.
 The next steps from 2026-12-01 are at the end of section 1.0. Kept as written on 2026-11-28. Item 8's read-only first pass was dropped by question 15's answer, and item 7 is the
 step that made the 2026-11-29 update.
 
@@ -1610,6 +1803,14 @@ boxes for handwriting come from the reader's cuts (3.7); for print, the newer Ap
 "Write the missing specs" is one spec-lane step per phase, never a lane of its own: Phase 1, rows 4 and the Apple
 word-container question (into `spec-seg-metadata`); Phase 2, rows 5 to 8; Phase 3, the line-finder measure; Phase 4,
 rows 11, 13, 14; Phase 5, row 3; after 1.0, rows 1, 2, 9, 10 and the vector-store question.
+
+**Missing from the map (2026-12-19).** Section 16 and `roadmap.yaml`'s `targets:` did not name the umbrella spec's
+parts 2, 3 and 4 (`kg/entities-things-and-places-2-views-and-automatic.md`,
+`-3-places-evidence-linked-data-rights.md`, `-4-build-order.md`, the last being its build order); `targets:` names
+them now. The one language spec is the draft `knowledge/kg-all-languages.md` (#8183; 0.2), which `targets:` does
+not map yet; no date or translation spec exists as a file (`source/languages-scripts-signs.md` is the nearest).
+Those specs, and the knowledge-graph scope of 0.3, row 6, are the step `kg-review-land`'s to consolidate; this plan
+does not repeat that work and will name the consolidated spec when it lands.
 
 ---
 
