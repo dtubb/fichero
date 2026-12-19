@@ -205,9 +205,9 @@ Earlier documents, now folded in or kept as the manual:
   (`test_the_real_allowlist_holds_no_violation`).
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
-  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 335 of 569 mutating
-  handlers with no `registry.invoke` in their body, 312 of them unreviewed (document 59, system
-  58, workflow 49, ai 40, auth 33, ingest 30, the rest smaller; 2026-12-15). This spec's step makes the list
+  `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 567 mutating
+  handlers with no `registry.invoke` in their body, 328 of them unreviewed (document 61, system
+  60, workflow 49, ai 44, auth 33, ingest 30, the rest smaller; 2026-12-15). This spec's step makes the list
   a ratchet over the whole tree: each handler is classed (action, read-only, setting, job,
   owner question) and the count of unclassed or direct writers may only fall. Moving a
   package's handlers onto actions is a step in the spec that owns that package. Pinned (the
@@ -221,7 +221,9 @@ Earlier documents, now folded in or kept as the manual:
   `job` or `owner-question`, with a reason); `--check` fails on another class, an empty reason
   or a classed handler that is no longer bare
   (`test_the_ratchet_refuses_a_class_outside_the_list_or_one_with_no_reason`). Sixteen handlers
-  are classed (four settings, eleven that only read, one job), 312 are in the baseline (2026-12-17).
+  are classed (four settings, eleven that only read, one job), 312 are in the baseline, and the
+  list is 335 of 569 mutating handlers (document 59, system 58, workflow 49, ai 40, auth 33,
+  ingest 30, the rest smaller; 2026-12-17).
   The update, duplicate, delete and reorder routes of a saved search, which wrote beside their
   registered `savedsearch.*` actions, run them
   (`fichero-server/tests/unit/api/test_routes_search.py`, `TestSavedSearchRoutesRunTheirActions`).
