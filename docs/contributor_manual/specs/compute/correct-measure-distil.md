@@ -338,7 +338,7 @@ and the owner's questions say so.
 - `stepcontract.errors.every-family-tested` — **[GAP]** (#8125) each step kind below has one parametrised test over the five
   families below, which needs no model and which fails, not skips, where a fixture is missing; a guard fails when a step
   kind's count of families falls. *Test (to write):* the 17 tests of the second table, in
-  `fichero-server/tests/unit/languages/`.
+  a new `languages` folder in the server's unit tests.
 
 **By step kind: how each step finds, reports, measures and recovers from an error.** "Check to add" is a generic check on
 the output, not a rule about any language. "Measure to add" is the score the contract should name.
@@ -373,7 +373,7 @@ written only into a model's card when someone runs an evaluation.
 stacked diacritics and MUFI characters, as in medieval and early modern Latin and Spanish); right to left; no spaces;
 vertical; abugida. As counted in the review of 2026-12-19, of 22,842 engine test functions 67 hold any non-Latin text,
 nothing tests translation or cataloguing, and no test holds Ethiopic, Bengali, Tamil, Khmer or Lao text. The fixtures are
-one shared folder, `fichero-server/tests/fixtures/languages/`, with a sub-folder per family and a `PROVENANCE.md` giving
+one shared folder, a new `languages` folder in the server's test fixtures, with a sub-folder per family and a `PROVENANCE.md` giving
 source and licence; public or synthetic text only.
 
 | Family | Languages to carry | Text source | Page images |
@@ -498,7 +498,7 @@ Needs `compute/distillation.md` Steps 2.2 and 2.3 (the one gate, the one answer 
 
 #### Step 5.2 — The rate over time, and every family tested
 - Behaviours: `stepcontract.errors.rate-over-time`, `stepcontract.errors.every-family-tested`
-- Tests: test_step_error_rate.py, the 17 tests of the matrix in `fichero-server/tests/unit/languages/`
+- Tests: test_step_error_rate.py, the 17 tests of the matrix in a new `languages` folder in the server's unit tests
 - Depends on: 5.1
 - Size: L
 

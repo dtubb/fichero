@@ -1119,7 +1119,7 @@ Paths are under `fichero-server/src/fichero_server/` unless they begin `fichero/
   their steps. *Tests (to write):* `test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve` in
   fichero-server/tests/unit/recipes/.
 
-### Where a language is assumed (#8125; each line is a place to fix, with the fix; tests to write in `fichero-server/tests/unit/languages/`)
+### Where a language is assumed (#8125; each line is a place to fix, with the fix; tests to write in a new `languages` folder in the server's unit tests)
 
 Recipes (`fichero-server/src/fichero_server/recipes/`):
 
@@ -1445,10 +1445,10 @@ Open after the consolidation of 2026-12-19 (#8125); none is answered here.
    question 8 of `../ui/workflows.md` (no preset pruning) struck, and "step kind" adopted in specs for what the code
    calls a job?
 2. Four fixtures look like private or copyrighted material in a public repository:
-   `fichero/Tests/Fixtures/segments/kraken_line_only_c01_012_right.route.json`,
+   a route fixture of the app's segment tests that holds transcribed notarial text,
    `fichero-server/tests/fixtures/text_cleaning/book_pages_raw.txt`,
    `fichero-server/tests/fixtures/realrun/caciques_run.json` (a username) and
-   `fichero-server/tests/fixtures/page_split/sergio_gutter_profiles.json` (named after a person). Are the rights held, or
+   a page-split profile fixture named after a person. Are the rights held, or
    are they replaced with synthetic text and removed from history?
 3. Should a chain hop read the previous hop's corrected text when a person has corrected it, and be marked out of date
    when that correction changes? (Proposed: yes.)
