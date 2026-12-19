@@ -555,9 +555,9 @@ class AppDatabase:
         self.conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)"
         )
-        self.conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_users_owner ON users(is_owner, active)"
-        )
+        # An index on a column an UPDATE sets turns the UPDATE into delete + insert, which a foreign key
+        # refuses while a row points at the user (#5347, #8051): the index is gone so the UPDATE runs in place.
+        self.conn.execute("DROP INDEX IF EXISTS idx_users_owner")
         self.conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id)"
         )
@@ -1287,7 +1287,7 @@ class AppDatabase:
 
     def set_password(self, user_id: str, password_hash: str) -> AccountUser | None:
         """Update a user's password hash."""
-        self._update_user_fk_safe(
+        self._update_user(
             "password_hash = ?",
             [password_hash],
             user_id,
@@ -1296,7 +1296,7 @@ class AppDatabase:
 
     def set_active(self, user_id: str, active: bool) -> AccountUser | None:
         """Enable or disable a user."""
-        self._update_user_fk_safe(
+        self._update_user(
             "active = ?",
             [active],
             user_id,
@@ -1305,86 +1305,48 @@ class AppDatabase:
 
     def set_display_name(self, user_id: str, display_name: str) -> AccountUser | None:
         """Update one user's display name."""
-        self._update_user_fk_safe("display_name = ?", [display_name.strip()], user_id)
+        self._update_user("display_name = ?", [display_name.strip()], user_id)
         return self.get_user(user_id)
 
     def set_is_owner(self, user_id: str, is_owner: bool) -> AccountUser | None:
         """Update one user's app-wide owner status."""
-        self._update_user_fk_safe("is_owner = ?", [is_owner], user_id)
+        self._update_user("is_owner = ?", [is_owner], user_id)
         if is_owner:
             self.grant_owner_on_known_libraries(user_id)
         return self.get_user(user_id)
 
+    #: Every table whose rows point at ``users``. A new one is added here so ``delete_user`` removes its rows.
+    _USER_REFERENCING_TABLES = (
+        "library_acl_overrides",
+        "library_roles",
+        "sessions",
+        "devices",
+        "enrollment_secrets",
+        "clients",
+    )
+
     def delete_user(self, user_id: str) -> bool:
-        """Delete a user and the credentials and grants that depend on it."""
+        """Delete a user and the credentials and grants that depend on it.
+
+        Not one transaction: DuckDB's foreign-key check does not see deletes made earlier in the same
+        transaction, so the user row would be refused. Each statement commits alone, children first and the
+        user last, so a kill part way leaves a person with fewer credentials, never with rows lost under a
+        surviving account (#8051).
+        """
         with self._lock:
             exists = fetch_one(self.conn.execute("SELECT 1 FROM users WHERE id = ?", [user_id]))
             if exists is None:
                 return False
-            for table in (
-                "library_acl_overrides",
-                "library_roles",
-                "sessions",
-                "devices",
-                "enrollment_secrets",
-            ):
+            for table in self._USER_REFERENCING_TABLES:
                 self.conn.execute(f"DELETE FROM {table} WHERE user_id = ?", [user_id])
             self.conn.execute("DELETE FROM users WHERE id = ?", [user_id])
             self.conn.commit()
         return True
 
-    #: Every table whose rows point at ``users`` (#5347). A new one must be added here, or
-    #: updating a person who has rows in it fails -- see ``_update_user_fk_safe``.
-    _USER_REFERENCING_TABLES = (
-        "sessions",
-        "enrollment_secrets",
-        "devices",
-        "library_roles",
-        "library_acl_overrides",
-    )
-
-    def _update_user_fk_safe(
-        self,
-        set_clause: str,
-        params: list[object],
-        user_id: str,
-    ) -> None:
-        """Update one user row while preserving every reference to it across DuckDB FK limits.
-
-        DuckDB turns an UPDATE of an indexed column (``idx_users_owner``) into delete + insert,
-        which a foreign key refuses while any row still points at the user. So every referencing
-        row is set aside and put back around the update. Only ACL rows were set aside before, so
-        promoting anyone who had ever signed in or paired a device failed (#5347).
-
-        NOT one transaction, deliberately: DuckDB's foreign-key check does not see deletes made
-        earlier in the same transaction, so the update would still be refused. Each statement
-        commits on its own; if anything fails part way, the rows set aside are put back before
-        the error is raised, so a person never loses their sessions, devices or roles.
-        """
+    def _update_user(self, set_clause: str, params: list[object], user_id: str) -> None:
+        """Update one user row in place; no indexed column is set, so DuckDB keeps the rows that point at it."""
         with self._lock:
-            kept: list[tuple[str, list[str], list[tuple]]] = []
-            for table in self._USER_REFERENCING_TABLES:
-                cursor = self.conn.execute(f"SELECT * FROM {table} WHERE user_id = ?", [user_id])
-                columns = [d[0] for d in cursor.description]
-                kept.append((table, columns, cursor.fetchall()))
-
-            def put_back() -> None:
-                for table, columns, rows in kept:
-                    have = {r[0] for r in self.conn.execute(
-                        f"SELECT {columns[0]} FROM {table} WHERE user_id = ?", [user_id]).fetchall()}
-                    missing = [r for r in rows if r[0] not in have]
-                    if missing:
-                        marks = ", ".join("?" for _ in columns)
-                        self.conn.executemany(
-                            f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})", missing
-                        )
-
-            try:
-                for table in reversed(self._USER_REFERENCING_TABLES):
-                    self.conn.execute(f"DELETE FROM {table} WHERE user_id = ?", [user_id])
-                self.conn.execute(f"UPDATE users SET {set_clause} WHERE id = ?", [*params, user_id])
-            finally:
-                put_back()
+            self.conn.execute(f"UPDATE users SET {set_clause} WHERE id = ?", [*params, user_id])
             self.conn.commit()
 
     # =========================================================================
