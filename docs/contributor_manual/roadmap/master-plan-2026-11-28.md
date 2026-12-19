@@ -34,6 +34,12 @@ every step that runs a model gets a small local model of its own (it supersedes 
 two actions, training is per step in the Recipes window, and builder capacity grows. 3.6 has the step-by-step table,
 4.7 the order of the work, 8.1 the capacity, 9.2 what the wider Phase 4 costs, and section 13 questions 54 to 59.
 
+**Updated 2026-12-19: the owner's rulings of that day, and a measured timeline.** Section 0.3 lists the rulings.
+Section 9.3 has the pace as measured (30 landings a day on average, 86 a day the target), the remaining spec lines
+milestone by milestone and the calendar they give; it is re-measured weekly. The open-issue count in the first
+paragraph (2,235) was 2,687 on 2026-12-19, and the dates in this header (Alpha 1 on 20 December, 1.0 on or about
+23 May 2027) were never tied to a measured rate: 9.3 replaces them.
+
 **Updated 2026-11-30: bottom-up, one tier finished before the next.** The owner ruled that specs are finished from the
 bottom of the app up, and only the foundation lanes get work until their specs are done and their milestones closed. A
 tier is finished when every line is `[OK]`, the spec is APPROVED and each line has a test. The seven tiers, and the
@@ -175,6 +181,23 @@ models, not code: a language profile, a coverage matrix of language × step scor
 per language (Supported, Measured, Unknown) shown in the app, a multilingual base model for every language and a
 specialist where its scores call for one, brought in by script family. The draft spec is
 `specs/knowledge/kg-all-languages.md`.
+
+### 0.3 The owner's rulings of 2026-12-19
+
+As they were given to the step that wrote this section, paraphrased; only row 4 carries the owner's own words (in
+0.2). Where an older section disagrees with a row, the row holds.
+
+| # | The ruling | Where it changes the plan |
+|---|---|---|
+| 1 | **Builder speed comes first**, with trains for each area and stacked trains three deep | 1.0a (rows 1 and 10; row 10 said two); `roadmap.yaml`, the phase `builder`, now the first phase listed |
+| 2 | **Swift compiles and tests run on GitHub's runners** | 1.0a (row 12), 8.1 |
+| 3 | **FicheroCore's fast Swift tests**: code moved into the package is tested without the app host | 1.0a (row 12) |
+| 4 | **Every step that runs a model gets its own specialised model, worked through systematically** | 0.2 (the ruling and questions 54 and 55), 4.7.1 (the list); `roadmap.yaml`, `phase-4`, `planned:` |
+| 5 | **Release 1.0 does not matter; the work goes on steadily.** No step is tied to a release, and the plan quotes when the spec lines end, not a release date | the header, 9.3, 11.4; `roadmap.yaml`, the phases' `ends:` |
+| 6 | **The knowledge graph has three layers**: ontological, source, and hermeneutic (an interpretation by a person or by an AI agent). Every language is handled generically, from the source model's language registry. Export is RDF and RDF-star with SPARQL, and a generic Wikibase export, FactGrid first. A statement from outside the library is cited. An AI's interpretation is shown and marked as one | 9.3 (its size is not known); 15.3. The knowledge-graph specs themselves are consolidated by the step `kg-review-land`, not here |
+| 7 | **Two long-context Opus lanes**, one for the source model and one for statements, each step reviewed by Codex | 8 (the lane count), 9.3; `roadmap.yaml`, the phases `phase-1` and `knowledge` |
+| 8 | **Releases are made on the iMac** with `release-all.sh`, on the owner's go | 1.0a, 2.1 (which still describe other release paths) |
+| 9 | **Codex is a builder provider** | 8.1 |
 
 ---
 
