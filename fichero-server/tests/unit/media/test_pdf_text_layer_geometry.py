@@ -7,8 +7,8 @@ born-digital PDF (and every scan someone already OCR'd elsewhere) text regions
 need no model, no workflow and no new pipeline.
 
 These run against a REAL PDF built in the fixture, not a stub, because the
-whole point is what PyMuPDF actually returns. Nothing here skips: no network,
-no model, no provider key.
+whole point is what the PDF reader actually returns. Nothing here skips: no
+network, no model, no provider key.
 """
 
 from __future__ import annotations
@@ -17,39 +17,41 @@ from pathlib import Path
 
 import pytest
 
-fitz = pytest.importorskip("fitz", reason="PyMuPDF is a hard dependency of ingest")
-
-from fichero_server.media.ocr_geometry import (  # noqa: E402
+from fichero_server.media.ocr_geometry import (
     PDF_TEXT_LAYER_FLAG,
     OCRGeometryLevel,
     from_pdf_text_layer,
 )
-from fichero_server.media.pdf_render import PdfPages  # noqa: E402
+from fichero_server.media.pdf_render import PdfPages
+from tests.pdf_writer import PdfPage, write_pdf
 
 _WORDS = "Marshall surveyed the Choco river in 1842"
+
+#: The box of each word of `_WORDS` set at (72, 144) in 12 pt Helvetica, as PyMuPDF 1.28.2 read it
+#: (`page.get_text("words")`): (x0, y0, x1, y1) in points from the unrotated page's top-left corner. Recorded
+#: when these tests stopped importing PyMuPDF (#4609); it read the same boxes from a page written by
+#: `tests.pdf_writer` as from one it wrote itself.
+_PYMUPDF_WORD_BOXES = [
+    (72.0, 131.1, 117.34, 147.59),
+    (120.67, 131.1, 169.36, 147.59),
+    (172.69, 131.1, 189.37, 147.59),
+    (192.71, 131.1, 227.39, 147.59),
+    (230.72, 131.1, 254.05, 147.59),
+    (257.39, 131.1, 266.72, 147.59),
+    (270.06, 131.1, 296.75, 147.59),
+]
 
 
 @pytest.fixture
 def text_layer_pdf(tmp_path: Path) -> Path:
     """A one-page PDF with a real text layer."""
-    path = tmp_path / "born-digital.pdf"
-    doc = fitz.open()
-    page = doc.new_page()
-    page.insert_text((72, 144), _WORDS, fontsize=12)
-    doc.save(str(path))
-    doc.close()
-    return path
+    return write_pdf(tmp_path / "born-digital.pdf", [PdfPage(texts=[(72, 144, _WORDS, 12)])])
 
 
 @pytest.fixture
 def scanned_pdf(tmp_path: Path) -> Path:
     """A one-page PDF with NO text layer — the scan case."""
-    path = tmp_path / "scanned.pdf"
-    doc = fitz.open()
-    doc.new_page()
-    doc.save(str(path))
-    doc.close()
-    return path
+    return write_pdf(tmp_path / "scanned.pdf", [""])
 
 
 class TestGeometryIsRecovered:
@@ -295,42 +297,37 @@ class TestRotatedPages:
 
     @staticmethod
     def _rotated_pdf(tmp_path: Path, rotation: int) -> Path:
-        path = tmp_path / f"rotated-{rotation}.pdf"
-        doc = fitz.open()
-        page = doc.new_page(width=400, height=600)
-        page.insert_text((72, 144), _WORDS, fontsize=12)
-        page.set_rotation(rotation)
-        doc.save(str(path))
-        doc.close()
-        return path
+        page = PdfPage(texts=[(72, 144, _WORDS, 12)], size=(400, 600), rotation=rotation)
+        return write_pdf(tmp_path / f"rotated-{rotation}.pdf", [page])
 
     @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
     def test_boxes_land_inside_the_rendered_page(self, tmp_path: Path, rotation: int):
         path = self._rotated_pdf(tmp_path, rotation)
         with PdfPages(path) as pdf:
             result = from_pdf_text_layer(pdf, 0)
-        doc = fitz.open(str(path))
-        try:
-            page = doc[0]
-            assert page.rotation == rotation
-            # The picture the overlay is drawn on.
-            display_w, display_h = page.rect.width, page.rect.height
-            # Every box, mapped back to display points, must match the rect
-            # PyMuPDF itself produces for that word through rotation_matrix.
-            # Along the line the two agree to half a point; across it pdfium's
-            # box is the shorter one (about 2 pt at this size: the two read the
-            # font's ascent and descent differently), so it lies inside PyMuPDF's.
-            words = [w for w in page.get_text("words") if w[4]]
-            assert len(result.boxes) == len(words)
-            for box, word in zip(result.boxes, words):
-                expected = fitz.Rect(word[:4]) * page.rotation_matrix
-                x, y, w, h = (side * scale for side, scale in zip(box.bbox, (display_w, display_h) * 2))
-                left, top = min(expected.x0, expected.x1), min(expected.y0, expected.y1)
-                assert left - 0.5 <= x <= left + 2.5 and top - 0.5 <= y <= top + 2.5
-                assert abs(expected.width) - 4 <= w <= abs(expected.width) + 0.5
-                assert abs(expected.height) - 4 <= h <= abs(expected.height) + 0.5
-        finally:
-            doc.close()
+            assert pdf.rotation(0) == rotation
+        # The picture the overlay is drawn on: the 400 x 600 page as a viewer shows it.
+        display_w, display_h = (600, 400) if rotation in (90, 270) else (400, 600)
+        # Where a point of the unrotated page is on that picture.
+        turned = {
+            0: lambda x, y: (x, y),
+            90: lambda x, y: (600 - y, x),
+            180: lambda x, y: (400 - x, 600 - y),
+            270: lambda x, y: (y, 400 - x),
+        }[rotation]
+        # Every box, mapped back to display points, must match the rect
+        # PyMuPDF read for that word, turned with the page.
+        # Along the line the two agree to half a point; across it pdfium's
+        # box is the shorter one (about 2 pt at this size: the two read the
+        # font's ascent and descent differently), so it lies inside PyMuPDF's.
+        assert len(result.boxes) == len(_PYMUPDF_WORD_BOXES)
+        for box, (x0, y0, x1, y1) in zip(result.boxes, _PYMUPDF_WORD_BOXES):
+            (ax, ay), (bx, by) = turned(x0, y0), turned(x1, y1)
+            x, y, w, h = (side * scale for side, scale in zip(box.bbox, (display_w, display_h) * 2))
+            left, top = min(ax, bx), min(ay, by)
+            assert left - 0.5 <= x <= left + 2.5 and top - 0.5 <= y <= top + 2.5
+            assert abs(bx - ax) - 4 <= w <= abs(bx - ax) + 0.5
+            assert abs(by - ay) - 4 <= h <= abs(by - ay) + 0.5
 
     def test_rotation_changes_the_answer(self, tmp_path: Path):
         """Guard against a fix that is a no-op: 90° must NOT equal 0°."""
@@ -388,14 +385,8 @@ class TestWordsAreReadThroughPdfium:
 def test_a_turned_page_whose_text_reads_upright_keeps_every_line_end(tmp_path: Path):
     """A landscape page stored turned (/Rotate 90) with its text drawn to read upright: pdfium's read of the
     text inside the page box lost the end of a line there and joined two words ("betaline2")."""
-    path = tmp_path / "landscape.pdf"
-    doc = fitz.open()
-    page = doc.new_page(width=400, height=600)
-    page.set_rotation(90)
-    for number, x in enumerate((100, 140, 180)):
-        page.insert_text((x, 300), f"line{number} alpha beta", fontsize=12, rotate=90)
-    doc.save(str(path))
-    doc.close()
+    lines = [(x, 300, f"line{number} alpha beta", 12, 90) for number, x in enumerate((100, 140, 180))]
+    path = write_pdf(tmp_path / "landscape.pdf", [PdfPage(texts=lines, size=(400, 600), rotation=90)])
 
     with PdfPages(path) as pdf:
         assert pdf.text(0).splitlines() == ["line0 alpha beta", "line1 alpha beta", "line2 alpha beta"]

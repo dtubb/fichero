@@ -8,16 +8,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from fichero_server.media.pdf_render import PdfPages
+import pytest
+
+from fichero_server.media.pdf_render import PdfPages, PdfRenderError
 from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
-
-#: The test files that still import PyMuPDF (#4609). The list only shrinks: a file moved to `tests.pdf_writer`
-#: is taken off it, and no file is added.
-STILL_ON_PYMUPDF = {
-    "unit/media/test_pdf_text_layer_geometry.py",
-    "unit/workflows/test_pdf_batch_render.py",
-}
-
 
 def _imports_pymupdf(tree: ast.AST) -> bool:
     for node in ast.walk(tree):
@@ -34,16 +28,15 @@ def _imports_pymupdf(tree: ast.AST) -> bool:
     return False
 
 
-def test_only_the_listed_test_files_import_pymupdf():
-    """A test file that imports `fitz` or `pymupdf` and is not on the list fails here, and so does a listed
-    file that no longer does (take it off the list)."""
+def test_no_test_file_imports_pymupdf():
+    """A test file that imports `fitz` or `pymupdf` fails here (#4609)."""
     root = Path(__file__).resolve().parents[2]
     found = {
         source.relative_to(root).as_posix()
         for source in root.rglob("*.py")
         if _imports_pymupdf(ast.parse(source.read_text(encoding="utf-8")))
     }
-    assert found == STILL_ON_PYMUPDF
+    assert found == set()
 
 
 def test_each_string_is_a_page_with_that_text(tmp_path):
@@ -109,3 +102,50 @@ def test_the_bytes_are_the_file(tmp_path):
     (tmp_path / "bytes.pdf").write_bytes(data)
     with PdfPages(tmp_path / "bytes.pdf") as pdf:
         assert pdf.text(0).strip() == "One"
+
+
+def test_a_rectangle_is_filled_where_it_is_put(tmp_path):
+    page = PdfPage(size=(200, 100), rects=[(10, 10, 60, 40, (1, 0, 0))])
+    with PdfPages(write_pdf(tmp_path / "box.pdf", [page])) as pdf:
+        image = pdf.render(0, 1.0)
+    assert image.getpixel((30, 25)) == (255, 0, 0)
+    assert image.getpixel((100, 70)) == (255, 255, 255)
+
+
+def test_text_given_a_turn_runs_up_the_page_from_its_point(tmp_path):
+    page = PdfPage(texts=[(100, 300, "upward", 12, 90)], size=(400, 600))
+    with PdfPages(write_pdf(tmp_path / "turned.pdf", [page])) as pdf:
+        [(x0, y0, x1, y1, word)] = pdf.words(0)
+    assert word == "upward"
+    assert y1 - y0 > x1 - x0  # taller than wide: it runs along the page's height
+    assert y1 == pytest.approx(300, abs=1.5) and x0 < 100 <= x1 + 4
+
+
+def test_a_pdf_encrypted_with_an_empty_user_password_opens_and_reads(tmp_path):
+    path = write_pdf(tmp_path / "sealed.pdf", ["Sealed"], user_password="")
+    data = path.read_bytes()
+    assert b"/AESV3" in data and b"Sealed" not in data
+    with PdfPages(path) as pdf:
+        assert pdf.text(0).strip() == "Sealed"
+
+
+def test_a_pdf_encrypted_with_a_user_password_opens_only_with_a_password(tmp_path):
+    import pypdfium2
+
+    from fichero_server.core.pdfium_lock import PDFIUM_LOCK
+
+    path = write_pdf(tmp_path / "locked.pdf", ["Locked"], user_password="user", owner_password="owner")
+    with pytest.raises(PdfRenderError):
+        PdfPages(path)
+    for password in ("user", "owner"):
+        with PDFIUM_LOCK:
+            pdf = pypdfium2.PdfDocument(str(path), password=password)
+            try:
+                assert pdf[0].get_textpage().get_text_range().strip() == "Locked"
+            finally:
+                pdf.close()
+
+
+def test_an_encrypted_pdf_with_a_string_outside_its_pages_is_refused():
+    with pytest.raises(ValueError, match="encrypt"):
+        pdf_bytes([""], info={"Title": "A Title"}, user_password="")

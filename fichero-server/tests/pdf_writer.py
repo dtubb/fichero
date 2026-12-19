@@ -1,4 +1,5 @@
 """The tests' PDF writer (#4609): the PDFs a test needs, written from the standard library, without PyMuPDF.
+An encrypted file is the one exception: its AES comes from `cryptography`, which the engine already depends on.
 
 Usage::
 
@@ -7,6 +8,7 @@ Usage::
     write_pdf(tmp_path / "two.pdf", ["Page one", "Page two"])
     write_pdf(path, [PdfPage(texts=[(72, 144, "A word", 12)], size=(300, 420), rotation=90)])
     write_pdf(path, [PdfPage(annotations=[PdfAnnotation("Highlight", (50, 90, 250, 110), contents="a note")])])
+    write_pdf(path, [PdfPage(rects=[(10, 10, 60, 40, (1, 0, 0))])], user_password="")
 
 Text is set in Helvetica (not embedded), so it holds the characters of Windows-1252 only; another character
 raises ``UnicodeEncodeError``.
@@ -14,6 +16,9 @@ raises ``UnicodeEncodeError``.
 
 from __future__ import annotations
 
+import hashlib
+import math
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -41,14 +46,17 @@ class PdfAnnotation:
 
 @dataclass
 class PdfPage:
-    """One page. ``texts`` are (x, y, text) or (x, y, text, font size): x and y in points from the page's
-    top-left corner, y at the first line's baseline; a ``\\n`` in the text starts a line below. ``fill`` paints
-    the whole page in one (r, g, b) of 0..1. ``annotations`` are the page's `PdfAnnotation`s in file order."""
+    """One page. ``texts`` are (x, y, text), (x, y, text, font size) or (x, y, text, font size, turn): x and y
+    in points from the page's top-left corner, y at the first line's baseline; a ``\\n`` in the text starts a
+    line below; ``turn`` is in degrees counter-clockwise about (x, y), so 90 runs the text up the page. ``fill``
+    paints the whole page in one (r, g, b) of 0..1. ``rects`` are filled rectangles as (x0, y0, x1, y1, (r, g, b))
+    from the top-left corner. ``annotations`` are the page's `PdfAnnotation`s in file order."""
 
     texts: list[tuple] = field(default_factory=list)
     size: tuple[float, float] | None = None
     rotation: int = 0
     fill: tuple[float, float, float] | None = None
+    rects: list[tuple] = field(default_factory=list)
     annotations: list[PdfAnnotation] = field(default_factory=list)
 
 
@@ -66,10 +74,14 @@ def _content(page: PdfPage, width: float, height: float) -> bytes:
     out = []
     if page.fill is not None:
         out.append("%g %g %g rg 0 0 %g %g re f 0 g" % (*page.fill, width, height))
+    for x0, y0, x1, y1, colour in page.rects:
+        out.append("%g %g %g rg %g %g %g %g re f 0 g" % (*colour, x0, height - y1, x1 - x0, y1 - y0))
     for x, y, text, *rest in page.texts:
         size = rest[0] if rest else 11
+        turn = math.radians(rest[1]) if len(rest) > 1 else 0.0
+        cos, sin = round(math.cos(turn), 6) + 0.0, round(math.sin(turn), 6) + 0.0
         lines = [b"(" + _escaped(line.encode("cp1252")) + b") Tj" for line in text.split("\n")]
-        start = "BT /F1 %g Tf %g TL %g %g Td " % (size, size * 1.2, x, height - y)
+        start = "BT /F1 %g Tf %g TL %g %g %g %g %g %g Tm " % (size, size * 1.2, cos, sin, -sin, cos, x, height - y)
         out.append(start.encode() + b" T* ".join(lines) + b" ET")
     return b"\n".join(part if isinstance(part, bytes) else part.encode() for part in out)
 
@@ -92,6 +104,54 @@ def _annotation(note: PdfAnnotation, height: float, add) -> bytes:
     return body + b" >>"
 
 
+def _hash_r6(password: bytes, salt: bytes, user_entry: bytes = b"") -> bytes:
+    """The password hash of a revision 6 security handler (ISO 32000-2, algorithm 2.B)."""
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    key = hashlib.sha256(password + salt + user_entry).digest()
+    rounds = 0
+    while True:
+        cipher = Cipher(algorithms.AES(key[:16]), modes.CBC(key[16:32])).encryptor()
+        block = cipher.update((password + key + user_entry) * 64) + cipher.finalize()
+        key = (hashlib.sha256, hashlib.sha384, hashlib.sha512)[sum(block[:16]) % 3](block).digest()
+        rounds += 1
+        if rounds >= 64 and block[-1] <= rounds - 32:
+            return key[:32]
+
+
+def _encryption(user_password: str, owner_password: str):
+    """AES-256 (/V 5 /R 6) for one file: the ``/Encrypt`` dictionary and the function that encrypts a stream."""
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    def aes(key: bytes, data: bytes, mode) -> bytes:
+        cipher = Cipher(algorithms.AES(key), mode).encryptor()
+        return cipher.update(data) + cipher.finalize()
+
+    file_key, salts = os.urandom(32), os.urandom(32)
+    user, owner = user_password.encode(), owner_password.encode()
+    zero = modes.CBC(bytes(16))
+    u = _hash_r6(user, salts[:8]) + salts[:16]
+    ue = aes(_hash_r6(user, salts[8:16]), file_key, zero)
+    o = _hash_r6(owner, salts[16:24], u) + salts[16:32]
+    oe = aes(_hash_r6(owner, salts[24:32], u), file_key, zero)
+    # /P -4 (everything allowed), then all ones, T for encrypted metadata, "adb" and four free bytes.
+    perms = aes(file_key, b"\xfc\xff\xff\xff\xff\xff\xff\xffTadb" + os.urandom(4), modes.ECB())
+    entries = b" ".join(
+        b"/%s <%s>" % (name, value.hex().encode())
+        for name, value in ((b"U", u), (b"UE", ue), (b"O", o), (b"OE", oe), (b"Perms", perms))
+    )
+    body = (
+        b"<< /Filter /Standard /V 5 /R 6 /Length 256 /P -4 /StmF /StdCF /StrF /StdCF"
+        b" /CF << /StdCF << /CFM /AESV3 /AuthEvent /DocOpen /Length 32 >> >> " + entries + b" >>"
+    )
+
+    def encrypt(data: bytes) -> bytes:
+        start, pad = os.urandom(16), 16 - len(data) % 16
+        return start + aes(file_key, data + bytes([pad]) * pad, modes.CBC(start))
+
+    return body, encrypt
+
+
 def pdf_bytes(
     pages: list[str | PdfPage],
     *,
@@ -99,12 +159,22 @@ def pdf_bytes(
     info: dict[str, str] | None = None,
     page_labels: list[dict] | None = None,
     toc: list[list] | None = None,
+    user_password: str | None = None,
+    owner_password: str = "owner",
 ) -> bytes:
     """A PDF of ``pages`` as bytes. A string is a page of ``size`` with that text at (72, 72), empty for none.
 
     ``info`` is the info dictionary under its PDF keys (Title, Author, ...). ``page_labels`` are label ranges as
     dictionaries of ``startpage`` (from 0), ``prefix``, ``style`` (D, r, R, a, A) and ``firstpagenum``.
-    ``toc`` is the outline in order as [level, title, page], level and page counted from 1."""
+    ``toc`` is the outline in order as [level, title, page], level and page counted from 1.
+
+    ``user_password`` (an empty string for a file that opens without one) encrypts the page contents with
+    AES-256; ``owner_password`` is the file's other password. Only streams are encrypted, so a file with a
+    string outside its pages (``info``, ``page_labels``, ``toc``, an annotation) raises ``ValueError``."""
+    # ponytail: strings are not encrypted. To allow them, encrypt each in `_string` with the same function.
+    encrypt_dict, encrypt = _encryption(user_password, owner_password) if user_password is not None else (b"", None)
+    if encrypt and (info is not None or page_labels or toc or any(isinstance(page, PdfPage) and page.annotations for page in pages)):
+        raise ValueError("this writer does not encrypt strings: an encrypted PDF takes pages of text and rectangles only")
     objects: list[bytes] = [b"", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
 
     def add(body: bytes) -> int:
@@ -117,6 +187,8 @@ def pdf_bytes(
             page = PdfPage(texts=[(72, 72, page)] if page else [])
         width, height = page.size or size
         stream = _content(page, width, height)
+        if encrypt:
+            stream = encrypt(stream)
         content = add(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
         annotations = [add(_annotation(note, height, add)) for note in page.annotations]
         page_numbers.append(add(
@@ -142,7 +214,10 @@ def pdf_bytes(
         info_ref = add(
             b"<< " + b" ".join(b"/" + key.encode() + b" " + _string(value) for key, value in info.items()) + b" >>")
         trailer = b"/Size %d /Root 1 0 R /Info %d 0 R" % (len(objects) + 1, info_ref)
-    out = b"%PDF-1.4\n"
+    if encrypt:
+        encrypt_ref, file_id = add(encrypt_dict), os.urandom(16).hex().encode()
+        trailer = b"/Size %d /Root 1 0 R /Encrypt %d 0 R /ID [<%s> <%s>]" % (len(objects) + 1, encrypt_ref, file_id, file_id)
+    out = b"%PDF-2.0\n" if encrypt else b"%PDF-1.4\n"
     offsets = []
     for number, body in enumerate(objects, 1):
         offsets.append(len(out))
