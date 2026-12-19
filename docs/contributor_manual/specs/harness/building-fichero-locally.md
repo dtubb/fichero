@@ -3784,6 +3784,111 @@ on the measuring side. Machine: **M4** for everything in this section unless a r
   Test: fichero-builder/tests/test_perf_sweep.py::test_profiles_place_only_on_declared_machines_and_say_not_run_otherwise
   Built: tags and sudo are declared in `harness.toml [perf.machines.<name>]` (not in `[machines]`, whose line stays as it was), read by `fichero_builder/perf_workloads.py`. Not built: the fixed nightly order under the heavy lock (nothing calls `place()` yet, and there is no xctrace or sequencing code), and the rule that nothing is placed on the manager's Mac (`place()` would accept it if it carried a `profile` tag; today it holds only because that Mac is not declared).
 
+#### The speed log: always on in Dev builds (#8127, owner 2026-12-18)
+
+The owner's words: "auto logging speed of doing things in app. It'd be great to turn that on, and have it automatic
+when I am using it, or you at UX testing, to flag slow parts of the UX." The lines below add a ninth source to this
+section. They extend what exists and add no second timer: `fichero/fichero/App/InteractionProfile.swift` (six
+phases today: three of a sidebar click, the sidebar expand, the Preview's step to a sibling and a press on its
+image), `fichero/fichero/App/LaunchProfile.swift` (the launch milestones) and
+`fichero-server/src/fichero_server/core/perf.py` (`perf_span`). `perf-sweep.source.app-log-phases` keeps reading the
+live log stream on a profiled run; the speed log is the file that is there when nobody set anything up.
+
+- `perf-sweep.source.speed-log-always-on` [GAP] (#8127) — in a Dev build (Dev Local and the nightly dev build) the
+  speed log records from launch with no environment variable, no setting and no log stream. A release-channel build
+  compiles the recorder's file writer out. Acceptance: a Dev build launched with a clean environment and driven
+  through one action over 1 s has one row for it in the speed log; the same sources built in the release
+  configuration contain no reference to the log's file name and create no file. Test (to write): a new Swift suite
+  SpeedLogTests, case `a_dev_build_records_with_no_setup`, and a new guard case in the release checks,
+  `test_a_release_build_has_no_speed_log_writer`.
+- `perf-sweep.source.speed-log-actions` [GAP] (#8127) — every user action is one timed interval, begun where the
+  event lands and ended after the next render that follows the last engine reply it waited for
+  (`InteractionProfile.endAfterNextRender`). `InteractionProfile.Phase` grows from its six cases to an action with a
+  kind and a name. The kinds are a closed list of seven: `click`, `menu-command`, `sheet-open`, `page-turn`,
+  `search`, `run-start`, `inspector-change`. The six existing phases are kept inside it: `selectionCommit`,
+  `selectionToContent` and `contentDataLoad` become laps of one sidebar `click`; `sidebarExpand` and `regionPress`
+  are each a `click`; `siblingStepToImage` is a `page-turn`. Each still posts its signpost, so one Instruments recording shows the same intervals. An action begun while
+  another of the same kind is open ends the older one as `superseded`, as today, and a superseded interval is not a
+  slow action. Acceptance: each of the seven kinds, driven once in a test host, yields one ended interval carrying
+  its kind, its name and its milliseconds; a source scan finds every command of the app's command table and every
+  sheet presentation going through the one `begin`, against a baseline of untimed ones that only falls. Test (to
+  write): SpeedLogTests, case `each_action_kind_yields_one_interval`, and a new guard among the repository's
+  `check_*` scripts with a seeded untimed command that goes red.
+- `perf-sweep.source.speed-log-request-id` [GAP] (#8127) — the app and the engine are joined by one id. The app makes
+  an id when an action begins and sends it as `X-Request-ID` on every engine request made while that action is open.
+  The engine reads the header in one middleware (it makes an id when none came), holds it in a context variable for
+  the request, answers with the same header, and logs one `PERF request` line through `perf_span` with `request_id`,
+  the route template, the status and `duration_ms`; every `perf_span` inside the request carries the same
+  `request_id`. Today `fichero-server/src/fichero_server/api/main.py` exposes the header to browsers and nothing sets
+  or reads it. A request made outside any action (a poll, a prefetch) carries an id the engine made and joins no
+  action. Acceptance (engine, no app): a request with `X-Request-ID: abc` is answered with the same header and its
+  `PERF request` line and one inner span both carry `request_id=abc`; a request without the header gets a
+  generated id on both; two concurrent requests never share one. Acceptance (app, a fake transport): two requests
+  made inside one action carry one id, and a request after the action ended carries none. Test (to write): a new
+  engine test file test_request_id_joins_perf_lines in the api unit tests, and SpeedLogTests, case
+  `requests_inside_an_action_share_its_id`.
+- `perf-sweep.source.speed-log-thresholds` [GAP] (#8127) — two thresholds, each one named constant: a **hitch** is
+  the main thread not answering for more than 100 ms; a **slow action** is an action interval over 1,000 ms. A
+  watchdog off the main thread measures hitches by timing a no-op it posts to the main thread; the app has no such
+  probe today (`recipes-run.speed.mac-stays-responsive` asks for the same one, and this is it). Only what crosses a
+  threshold is written as a row: a hitch row with its milliseconds and the open action's id, if any; a slow-action
+  row with its kind, name, milliseconds, laps, request ids and the engine's milliseconds for each. Everything under
+  the thresholds is counted in memory by action name (count and total milliseconds) and written as one `summary`
+  row at quit and at each rotation, so the report can say "3 slow of 400". Acceptance (an injected clock): a 100 ms
+  stall writes nothing and a 101 ms stall writes one hitch row; a 1,000 ms action writes nothing and a 1,001 ms one
+  writes one row; 400 fast actions write no row until the summary, which counts 400. Test (to write):
+  SpeedLogTests, cases `a_hitch_is_over_100_ms` and `an_action_is_slow_over_1_s`.
+- `perf-sweep.source.speed-log-file` [GAP] (#8127) — the speed log is a local file and nothing else: JSON lines in
+  `speed.jsonl`, in the app's log folder beside `engine.log`, readable by the user only. Each row has a schema
+  version, a time, the build (version and commit), the row kind, and the fields of its kind; the first row of a
+  session also has the library's size (documents and pages). A row holds ids, names of commands, route templates,
+  counts and milliseconds, and never a title, a file path, a search string or page text. The file rotates at launch
+  and when it passes 5 MB: `speed.jsonl` becomes `speed.1.jsonl`, up to `speed.3.jsonl`, and the oldest is deleted,
+  so the log never holds more than 20 MB. No code sends it: it is not in a diagnostics bundle, a crash report or any
+  request. Acceptance: a search for "Zacatecas" that takes 2 s writes a row without that word; a writer pushed past
+  5 MB leaves four files at most and the newest rows in `speed.jsonl`; the file's mode is 0600; a source scan finds
+  the file name read by the recorder, the report and the walkthrough and by no networking or export code. Test (to
+  write): SpeedLogTests, cases `a_row_holds_no_user_text` and `rotation_keeps_three_old_files`, and the guard of
+  `perf-sweep.source.speed-log-actions`.
+- `perf-sweep.source.speed-log-slow-parts` [GAP] (#8127) — the "Slow parts" report ranks what the log holds. One
+  reader, in `fichero-builder/fichero_builder/perf_log_readers.py` beside the two log readers, takes the speed log
+  files and an engine log and gives, per action name, and for hitches per open action: count, total milliseconds
+  (count × time, the rank), p50, max, the share spent in the engine (joined by request id), and the slowest route.
+  The header names each build seen and the library's size; rows of different builds are never summed into one.
+  `builder perf slow [path]` prints it as a table and writes `slow-parts.md` and the same rows in the shape of
+  `perf-sweep.output.row` with the source `speed-log`. In a Dev build the Debug menu has Show Slow Parts, which runs the same reader on the
+  app's own log and opens the result; a log with no slow row says "nothing slow recorded", never an empty table.
+  Acceptance (fixture logs): an action slow 40 times at 1.2 s outranks one slow once at 30 s; a slow action whose
+  two requests took 900 of its 1,200 ms shows 75% engine and names the slower route; a request id in the app's row
+  with no engine line is shown as `engine: no line`, not as 0 ms; two builds give two tables. Test (to write): a new
+  case in `fichero-server/tests/unit/scripts/test_perf_log_readers.py`,
+  `test_slow_parts_rank_by_count_times_time_and_join_the_engine`.
+- `perf-sweep.source.speed-log-walkthrough` [GAP] (#8127) — `scripts/ux_walkthrough.py` reads the same log. It notes
+  the log's end before each step and, after the step, reads the rows written since: the step's line in `index.md`
+  gains its slow actions and hitches (name and milliseconds, or "none"). At the end it writes `slow-parts.md` for the
+  whole walkthrough with the reader of `perf-sweep.source.speed-log-slow-parts`, worst first, which is the list the
+  manager files issues from. A slow action is a finding and does not change the exit code. A Dev build that wrote
+  no speed log at all is a failed walkthrough (exit 1, "speed log: missing"), since a walkthrough that could not
+  measure must not read as fast. Acceptance (a fake app and fixture rows): a step during which two rows appear lists
+  both; a step with none says "none"; the final report ranks across steps; no log file gives exit 1. Test (to
+  write): a new case in `fichero-server/tests/unit/scripts/test_ux_walkthrough_8044.py`,
+  `test_each_step_lists_the_slow_actions_logged_during_it`.
+- `perf-sweep.source.speed-log-cost` [GAP] (#8127) — when nothing is slow the recorder costs nothing a person or a
+  measure can see. Budgets, each a test: (1) an action under the thresholds writes zero bytes to disk; (2) one
+  `begin` and `end` pair takes under 10 microseconds at the median, measured over 10,000 pairs in the perf plan; (3)
+  the watchdog wakes at most 20 times a second and never on the main thread except for its no-op; (4) the engine's
+  middleware adds under 50 microseconds a request at the median, in the engine perf rung; (5) the perf plan's launch
+  and scroll figures with the recorder on stay inside the noise band of the same build with it compiled out
+  (`perf-sweep.output.row`'s band). The figures in (2) and (4) are proposed and are replaced by the first
+  measurement's own numbers, which then only fall. Acceptance: each budget has a case that fails when a seeded
+  regression breaks it (a write on every action, a 1 ms sleep in `begin`). Test (to write): SpeedLogTests, case
+  `a_fast_action_writes_nothing`; the perf plan's `speedLogOverhead` measure; the engine perf test
+  test_request_id_middleware_overhead.
+
+Open, for the owner: whether a release build ever records (off above; the owner's request names "when I am using
+it", which today is a Dev build); whether Show Slow Parts is a window in the app or the report file opened in the
+browser (the report file above); and whether 20 MB of history is enough.
+
 
 ### From `performance-sweep.md` — Workloads — the fixed, reproducible set
 
@@ -8506,6 +8611,43 @@ Smallest first; each step is one lane batch unless marked. Steps 1–2 produce v
 - Order: xctrace recordings of W6–W10 with the toc pinned and the exports read (the hang ratchet unchanged as the hang
   judge); the diagnostics test plan with its two configurations, nightly; the perf plan's metrics as rows; the MetricKit
   subscriber in the app (its own small app batch) and the Organizer read from the nightly.
+
+##### Step 9 — one request id from the app's action to the engine's perf lines (#8127)
+- Behaviours: `perf-sweep.source.speed-log-request-id`
+- Tests: test_request_id_joins_perf_lines (new, the engine's api unit tests), SpeedLogTests (new)
+- Depends on: 2
+- Size: S
+- Order: the engine middleware, the context variable and `perf_span`'s `request_id` first (its own batch, no app
+  change); then the app's transport sends the open action's id. `perf-sweep.source.engine-perf-lines`' reader keeps
+  dropping per-call keys, `request_id` among them, from its grouping.
+
+##### Step 10 — every action through `InteractionProfile`, the thresholds and the file (#8127)
+- Behaviours: `perf-sweep.source.speed-log-always-on`, `perf-sweep.source.speed-log-actions`,
+  `perf-sweep.source.speed-log-thresholds`, `perf-sweep.source.speed-log-file`
+- Tests: SpeedLogTests (new), the untimed-command guard (new)
+- Depends on: 9
+- Size: M (two batches: the recorder, thresholds, file and rotation with the six existing phases; then the seven
+  kinds wired at the command table and the sheets, with the guard's baseline)
+- Order: `InteractionProfile` gains the action and the file writer behind the Dev build condition; the hitch
+  watchdog; rotation; then the call sites, most used first (page turn, search, run start).
+
+##### Step 11 — the Slow parts report and the walkthrough read the log (#8127)
+- Behaviours: `perf-sweep.source.speed-log-slow-parts`, `perf-sweep.source.speed-log-walkthrough`
+- Tests: fichero-server/tests/unit/scripts/test_perf_log_readers.py (new case),
+  fichero-server/tests/unit/scripts/test_ux_walkthrough_8044.py (new case)
+- Depends on: 10 (the row shape; fixture logs let it start beside 10)
+- Size: S
+- Order: the reader over fixture logs; `builder perf slow`; `scripts/ux_walkthrough.py` per step and at the end; the
+  Debug menu item last.
+
+##### Step 12 — the cost budget, measured (#8127)
+- Behaviours: `perf-sweep.source.speed-log-cost`
+- Tests: SpeedLogTests (new), the perf plan's `speedLogOverhead` measure (new),
+  test_request_id_middleware_overhead (new)
+- Depends on: 10
+- Size: S
+- Order: the zero-write and seeded-regression cases; the two medians measured and written into the line in place of
+  the proposed figures; the on-against-compiled-out comparison in the perf plan.
 
 
 ### From `issues-and-labels.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
