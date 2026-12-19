@@ -21,8 +21,10 @@ import contextlib
 import contextvars
 import logging
 import os
+import re
 import tempfile
 import threading
+from types import SimpleNamespace
 import weakref
 from datetime import datetime, timezone
 from pathlib import Path
@@ -51,7 +53,28 @@ def checkpoint_tolerating_writers(conn: Any, what: str, *, attempts: int = 8, wa
     logger.warning("%s: CHECKPOINT skipped, another write transaction stayed active; the next clean checkpoint covers it", what)
     return False
 
+_CONSTANT_DEFAULT = re.compile(r"^(NULL|TRUE|FALSE|-?\d+(\.\d+)?|'(?:[^']|'')*'(::\w+)?)$", re.IGNORECASE)
+
+
+def alter_table(execute: Any, table: str, clause: str, *, checkpoint: Any = None) -> None:
+    """The one door for `ALTER TABLE <table> <clause>` (`data.durability.alter-through-one-door`, #8050). DuckDB cannot
+    replay an ALTER on a table that has a column with a non-constant default (`DEFAULT CURRENT_TIMESTAMP`, `nextval`, ...),
+    so when this table has one the ALTER is checkpointed out of the WAL at once (#8041). `execute` is a connection's
+    `execute`; `checkpoint` replaces the immediate CHECKPOINT where one cannot run (inside a transaction)."""
+    execute(f"ALTER TABLE {table} {clause}")
+    bare = table.strip().strip('"')
+    defaults = execute(
+        "SELECT column_default FROM duckdb_columns() WHERE table_name = ? AND column_default IS NOT NULL", [bare]
+    ).fetchall()
+    if any(not _CONSTANT_DEFAULT.match(str(row[0]).strip()) for row in defaults):
+        if checkpoint is not None:
+            checkpoint()
+        else:
+            checkpoint_tolerating_writers(SimpleNamespace(execute=execute), f"table {bare}")
+
+
 __all__ = [
+    "alter_table",
     "connect_utc",
     "rebuild_secondary_indexes",
     "rebuilt_after_replay",
