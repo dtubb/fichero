@@ -1992,3 +1992,25 @@ def test_the_merged_base_guard_run_gets_the_same_changed_paths_as_the_first_run(
     monkeypatch.setattr(check_tool, "guards", lambda tree, c, changed=None, force=(): seen.append(changed) or {"ok": True, "results": []})
     assert check_tool.guards_on_current_base(tmp_path, "since", "head", tmp_path, cfg, tmp_path)["ok"]
     assert seen == [["docs/a.md"], ["docs/a.md"]]
+
+
+def test_a_merge_conflict_or_a_missing_tip_in_the_merged_base_run_is_red_not_green(tmp_path, monkeypatch):
+    """#8091 part 4: `_forced_on_base` returned None (green) when head did not merge with the base; a conflict is red, head holding the tip is not."""
+    from fichero_builder import check_tool
+    cfg = check_tool.Config()
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("", "tip0000000"))
+    monkeypatch.setattr(check_tool, "_git", lambda *a: {"ok": False})  # the tip is not an ancestor: a conflict
+    red = check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ())
+    assert red and not red["ok"] and "does not merge cleanly" in red["reason"]
+    monkeypatch.setattr(check_tool, "_git", lambda *a: {"ok": True})  # head already holds the tip
+    assert check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ()) is None
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("", ""))
+    assert not check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ())["ok"]
+
+
+def test_a_known_red_never_excuses_a_test_under_a_touched_directory():
+    """#8091 part 4: a red test file under tests/unit/<touched src dir> is the lane's, though it is on the known-reds list."""
+    from fichero_builder import check_tool
+    changed = ["fichero-server/src/fichero_server/db/store.py"]
+    assert check_tool._under_touched_dir("fichero-server/tests/unit/db/test_x.py", changed)
+    assert not check_tool._under_touched_dir("fichero-server/tests/unit/media/test_x.py", changed)

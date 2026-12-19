@@ -1707,10 +1707,14 @@ def _merged_with_base(root, head: str, pinned) -> tuple[str, str]:
 
 
 def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, changed: list[str] | None = None, **scratch) -> dict | None:
-    """The guards `force` names (every guard when empty), run over head merged with the current base, selected by `changed` as the first run is; the red result, or None when green or not runnable."""
+    """The guards `force` names (every guard when empty), run over head merged with the current base, selected by `changed` as the first run is; the red result (a conflict or a missing tip is red), or None when green or head already holds the tip."""
     merged, tip = _merged_with_base(root, head, pinned)
     if not merged:
-        return None
+        if not tip:
+            return {"ok": False, "reason": "the merged-base run could not run: the pinned copy has no tip to merge with", "results": []}
+        if not _git(root, "merge-base", "--is-ancestor", tip, head)["ok"]:  # a conflict is red, never green (#8091)
+            return {"ok": False, "reason": f"head does not merge cleanly with the current base {tip[:9]}: the merged-base run could not run", "results": []}
+        return None  # head already holds the tip: the plain run judged it
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
         r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0), changed, force) if force else guards(mtree, cfg, changed)
@@ -3651,6 +3655,12 @@ def _known_reds(change=None) -> dict:
     return d
 
 
+def _under_touched_dir(f: str, changed: list[str]) -> bool:
+    """#8091: a test file under the tests/unit directory of a touched src directory is the lane's to fix; a known red never excuses it."""
+    from . import affected
+    return f in affected.touched_dir_tests(changed, {f: ""}, lambda _f: True)
+
+
 def _past_known_reds(run, changed: list[str], tracked: list[str], base, everything: bool) -> tuple[dict, list[str]]:
     """#6894: the unit run, again without its known reds until it is green or a red is the lane's. A failing case is a known red when
     its file is not one the lane changed and it is on the list, or (`base`: file -> red on the lane's base) its file is red on base too;
@@ -3672,7 +3682,7 @@ def _past_known_reds(run, changed: list[str], tracked: list[str], base, everythi
             break
         cases = [c for c in ci.failing("\n".join(x.get("stdout_tail") or "" for x in r.get("runs") or [r])) if c not in left_out]
         files = {c: _tracked_file(c.split("::")[0], tracked) for c in cases}
-        if not cases or any(not f or f in changed for f in files.values()):
+        if not cases or any(not f or f in changed or _under_touched_dir(f, changed) for f in files.values()):
             break
         new = [c for c in cases if c not in known]
         red_on_base = base(sorted({files[c] for c in new})) if new and base else {}
