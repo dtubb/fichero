@@ -267,7 +267,7 @@ these, computed by one function each, named with its policy and its range, and s
 | mAP50, precision and recall per kind | Ultralytics' validation at IoU 0.5 | "found 9 of 10 regions" | layout | not built |
 | Precision, recall, F1 | per kind, on start, end and kind | "found 8 of 10 names, 1 wrong" | names, statements, links (`kg.teach.*`) | not built |
 | Exact match per field | a field right or wrong, and the CER of its text | "7 of 9 fields right" | structured fields | not built |
-| Agreement | 1 less the CER between two readings, each way | "the two readers agree on 93 of 100 characters" | readers with no checked text | built (`samples._similar`) |
+| Agreement | 1 less the CER between two readings, each way | "the two readers agree on 93 of 100 characters" | readers with no checked text | built as agreement, not as a score against truth (`samples._similar`); it is never shown as a comparison result where corrected lines exist, and never as a best label (conflict 12 of the review of 2026-12-19, #8125) |
 | Seconds a page, peak memory | measured in the run | "12 s a page, 2.2 GB" | every candidate | built (`readers.bakeoff.time-and-memory-beside-error`) |
 | The range | the interval a figure would fall in on other pages of the same hand (bootstrap over pages), and the project's noise band | "(between 3 and 6)" after the figure's words; "CER 4.2% (3.1 to 5.6)" in its detail | every error figure | band built, range not |
 
