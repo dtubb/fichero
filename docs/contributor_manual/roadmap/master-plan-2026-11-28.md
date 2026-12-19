@@ -811,12 +811,64 @@ Find Regions.
    button that ends in a score, so this gates items 3 to 5 step by step.
 3. **The loop as a recipe step** (#5539, #6052): teacher, set, train, measure, gate, and Use This with Undo, run and
    resumed like any other step, the trained model landing inside its project.
-4. **Students, step by step.** Entities first (the spaCy trainer exists and needs its action, #5536, and its score),
-   then modernization (no trainer, no held-out set), then the steps question 55 puts next.
+4. **Students, step by step,** in the order of 4.7.1 (owner 2026-12-19): entities first (the spaCy trainer exists
+   and needs its action, #5536, and its score), then statements, then every other step that runs a model.
 5. **Beat Kraken.** A scoreboard of every reader on the project's corrected pages; vision-language readers as
    students; a fine-tune per collection; and an ensemble whose low-confidence lines are routed to a person. The
    exit is a measured one: on a collection's held-out corrected lines, the best local reader's error is below the
    stock Kraken reader's by more than the gate's noise band.
+
+#### 4.7.1 Every step's model, in order (owner 2026-12-19)
+
+The ruling is 0.2's: every step that runs a model gets its own specialised small local model, worked through
+systematically. The rows are the 21 jobs that declare `needs_a_model=True` in `recipes/jobs.py`, read from the code
+on 2026-12-19 and not run. `DISTIL`'s 22nd entry, Find Where Readers Disagree, declares `needs_a_model=False` and
+has no row. The 12 jobs with no model in them (3.6) have none either.
+
+**The order.**
+
+1. Entities and statements, named first. Their measure is declared and not computed (#5545); its first failing case
+   is #8183.
+2. The steps whose measure code computes today: Read a Line, Read a Page, Find Regions.
+3. Every other step, by how often it runs. No run counts are recorded in the repository, so this part is ordered by
+   what the code does say and is to be re-sorted when counts exist: first the steps in the default recipes
+   (`recipes/seed/defaults-by-answers.yaml`: Find Lines and Make a Vector in every one, Correct in the handwriting
+   one), then the steps a person adds, those that run on each line before those that run on each page or document,
+   and last the steps only some material needs (tables, speech, signs, drawings).
+
+**The columns.** "Missing" means there is none in the code. A measure that is only declared (the job's `compare`
+field names it and nothing computes it) is missing, with what is declared after it. Teachers and students are 3.6's
+candidates: none is wired except Read a Line's teacher, and no run has compared the candidate students for any step
+but Read a Line and Find Regions. The trainer is a file under `fichero-server/src/fichero_server/training/`.
+
+| # | Step (job) | Measure | Teacher | Student (family) | Trainer |
+|---|---|---|---|---|---|
+| 1 | Names / Entities (`find-names-tag-words`) | missing; declared: precision and recall on confirmed mentions, by span and by kind (#5545; first failing case #8183) | the Entities step itself; a cloud model | spaCy, or a small MLX extractor | `spacy_names_local.py`; no action starts it (#5536) |
+| 2 | Find Statements (`find-statements`) | missing; declared: precision and recall on confirmed statements (#5545; first failing case #8183) | the step's own model; a cloud model | a small MLX LLM | missing |
+| 3 | Read a Line (`read-a-line`) | computed: character and word error rate on held-out corrected lines (`evaluation.py`) | the Paleographer; a cloud model (Gemini, Claude); the reader the project uses | Kraken, or a small MLX vision model by LoRA | `local.py`, `hf_kraken_train.py`, `hf_vision_lora_train.py` (the LoRA never trained on real pages) |
+| 4 | Read a Page (`read-a-page`) | computed: as Read a Line, once the text is tied to lines | as Read a Line | as Read a Line; a page-level MLX vision reader where lines cannot be found | Read a Line's; missing for a page-level reader |
+| 5 | Find Regions (`find-regions`) | computed: mAP50 on held-out pages (`yolo_local.py`) | missing in the code (a person's regions only); a cloud vision model or a larger layout model | YOLO | `yolo_local.py` |
+| 6 | Find Lines (`find-lines`) | missing; declared: precision and recall on checked shapes | the Kraken segmenter the project uses; a cloud vision model | Kraken segmentation, or YOLO | missing |
+| 7 | Make a Vector (`make-a-vector`) | missing; declared: top results for the person's own questions | a larger embedding model | a small embedding model, fine-tuned | missing (`DISTIL`: "chosen, not trained here"; question 57) |
+| 8 | Correct (`correct`) | missing; declared: error rate before and after on corrected lines (Read a Line's scorer exists) | the Paleographer (#4642); a cloud model | a small MLX LLM, or a character-level seq2seq | missing |
+| 9 | Modernize, Translate, Transliterate (`translate-transliterate-normalise`) | missing; declared: the text diff (the character scorer exists, the held-out set does not; no translation measure) | the Modernizer or the Translator itself; a cloud model | a small MLX LLM, or a seq2seq | missing |
+| 10 | Check (`check`) | missing; declared: precision and recall | missing (`DISTIL`: "the teacher's own judgement"; question 57) | missing | missing |
+| 11 | Tie Text to Lines (`tie-text-to-lines`) | missing; declared: the text diff | missing (question 57) | missing | missing |
+| 12 | Find the Script (`find-the-script`) | missing ("side by side") | a cloud vision model | a small MLX vision classifier | missing |
+| 13 | Refine Shapes (`refine-shapes`) | missing; declared: precision and recall | a larger segmentation model | Kraken segmentation, or YOLO-seg | missing |
+| 14 | Catalogue (`describe-for-the-catalogue`) | missing; declared: precision and recall on confirmed values (#5545) | the step's own model; a cloud model | a small MLX LLM | missing |
+| 15 | Split into Entries (`split-into-entries`) | missing; declared: precision and recall (#5545) | the step's own model; a cloud model | a small MLX LLM, or a line tagger | missing |
+| 16 | Extract to a Table (`extract-to-a-table`) | missing; declared: precision and recall on confirmed rows (#5545) | the step's own model; a cloud model | a small MLX LLM | missing |
+| 17 | Find a Table's Cells (`find-a-tables-cells`) | missing; declared: precision and recall | a cloud vision model; a table-structure model | YOLO, or a small MLX vision model | missing |
+| 18 | Transcribe Speech (`transcribe-speech`) | missing; declared: word error rate on corrected transcripts | a larger speech model; a cloud model | a small Whisper-family model | missing |
+| 19 | Find Signs (`find-signs`) | missing; declared: precision and recall | a cloud vision model | YOLO | missing |
+| 20 | Identify Signs (`identify-signs`) | missing; declared: precision and recall | a cloud vision model | a small MLX vision classifier | missing |
+| 21 | Trace a Drawing (`trace-a-drawing`) | missing ("side by side"; not defined) | a cloud vision model | missing | missing |
+
+**The count.** A computed measure: 3 of 21. A trainer in the code: 4 (Read a Line, Read a Page through it, Find
+Regions, and Names, whose trainer nothing starts). A teacher wired: 1. Rows 7, 10 and 11 are the steps `DISTIL` says
+have nothing to distil; they are in the list because they run a model, and whether each gets a student is still
+question 57.
 
 ### 4.8 Segment editor — the tools work; the owner's list has not landed
 
