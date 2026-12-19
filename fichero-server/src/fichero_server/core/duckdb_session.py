@@ -53,7 +53,7 @@ def checkpoint_tolerating_writers(conn: Any, what: str, *, attempts: int = 8, wa
     logger.warning("%s: CHECKPOINT skipped, another write transaction stayed active; the next clean checkpoint covers it", what)
     return False
 
-_CONSTANT_DEFAULT = re.compile(r"^(NULL|TRUE|FALSE|-?\d+(\.\d+)?|'(?:[^']|'')*'(::\w+)?)$", re.IGNORECASE)
+_CONSTANT_DEFAULT = re.compile(r"^(NULL|TRUE|FALSE|-?\d+(\.\d+)?|'(?:[^']|'')*'(::\w+)?|CAST\('(?:[^']|'')*' AS [\w() ,]+\))$", re.IGNORECASE)
 
 
 def alter_table(execute: Any, table: str, clause: str, *, checkpoint: Any = None) -> None:
