@@ -145,9 +145,12 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   each store's `apply` fetches the named ids in one request and splices them, and removes the ids a `deleted` event
   names (a `merged` event also drops the named ids the server no longer returns). `CitationStore` has one `row_kind`
   ("citation") for inbound, outbound and usage rows. *Not built:* `kg/curation_rules.py` emits `claim.updated`
-  without `claim_ids`, so `ClaimStore` only bumps `changeToken` for it. *Not tested:* Swift tests exist for
-  `CitationStore` only (`fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`); the claim, reference and
-  interpretation splices have none.
+  without `claim_ids`, so `ClaimStore` only bumps `changeToken` for it. *Tests:*
+  `fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`,
+  `fichero/Tests/Unit/general/Models/KGStoreEventSpliceTests.swift::testAnUpdatedEventForOneClaimChangesOneRowAndMakesNoScopeFetch`,
+  `::testAnUpdatedEventSplicesTheNamedReferencesFromOneByIdsFetch`,
+  `::testAnUpdatedEventSplicesTheNamedInterpretationsFromOneByIdsFetch` (the last file written; its Swift tests were
+  not built or run).
 - `observable.change-stream-applies-granularly` — **[PARTIAL]** (#7236) no store's `apply(_:)` reloads its scope for
   an event that names its rows. The last two, `ActionStore.apply` and `ResearchStore.apply`, splice, and the
   allowlist holds no `apply` entry. *Built:* research events splice by `row_kind` (project, plan, task, step, source,
@@ -206,7 +209,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
-- `observable.claim-store-scope-is-per-window` — **[GAP]** (#4913) two windows on one library each hold their
+- `observable.claim-store-scope-is-per-window` — **[PARTIAL]** (#8142) two windows on one library each hold their
   own claim scope and claims, so one window's entity focus never replaces the other's rows. Today `ClaimStore` is
   one instance per library (`LibraryManager`) with one `scope`. Still wanted: it is a wrong-data fault, not a
   refactor. *Built:* `ClaimStore` is still one instance per library, but it keeps the rows of every scope it loaded
@@ -217,6 +220,8 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `ClaimStoreGraphTests.testACachedLoadMakesItsScopeCurrent`,
   `ClaimStoreGraphTests.testTheLeastRecentlyUsedScopeIsEvictedBeyondTheCap`,
   `ClaimStoreRoutingTests.testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne`. The Swift tests were not built or run.
+  *Built (#8142):* the library's claims pane, narrowed to an entity, reads `claims(for: .entity(id))` too
+  (`ClaimStoreRoutingTests.testClaimsPaneReadsItsOwnEntityScopeNotTheLastLoadedOne`); no view reads `claims` for its rows.
 - `observable.kg-web-pane-refreshes-on-mutation` — **[PARTIAL]** (#1857) `DocumentKGWebPane` observes the claim and
   entity stores' change token and, when a merge, split, edit or delete lands from any window, re-injects through its
   JS API with no page reload. Today the pane reacts to selection, route and theme only. Still wanted: the pane is
@@ -282,7 +287,7 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 #### Step 2.3 — the claim, citation, reference and interpretation stores splice an event (#7235)
 - Behaviours: `observable.kg-stores-splice-events`
-- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreTests.swift: an updated event for one claim changes one row and makes no scope fetch
+- Tests: fichero/Tests/Unit/general/Models/KGStoreEventSpliceTests.swift, fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift
 - Depends on: 2.1
 - Size: M
 
@@ -324,9 +329,9 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 ### Stage 5 — Knowledge-graph panes (tier 6 work in this milestone)
 
-#### Step 5.1 — each window holds its own claim scope (#4913)
+#### Step 5.1 — each window holds its own claim scope (#8142)
 - Behaviours: `observable.claim-store-scope-is-per-window`
-- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift: two scopes loaded at once each read their own claims
+- Tests: fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift, fichero/Tests/Unit/general/Models/ClaimStoreGraphTests.swift
 - Depends on: 1.2
 - Size: M
 
