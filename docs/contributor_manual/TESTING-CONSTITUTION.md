@@ -100,6 +100,22 @@ slices of this — `check_crud_completeness`, `check_endpoint_coverage_matrix`,
 `check_action_surface_matrix`, `check_emit_change_coverage` — extend them. Dead-code
 detection must account for dynamic registration the import graph can't see.)
 
+**12. Every spec names its errors and tests its languages.** Two rules every spec follows:
+
+- **(a) Errors.** Each behaviour that can fail names four things: how the failure is
+  *detected*, what the person *sees* (in words, not a status code), how it is *recovered*,
+  and, where the behaviour is a model step, the *error rate measured over time* (the figure,
+  where it is kept, and the level at which it raises an alarm). A behaviour with no named
+  failure says so in one line.
+- **(b) Languages.** Each behaviour that touches text is tested across the supported script
+  families: Latin left-to-right, right-to-left with bidi, no-space scripts, vertical, and an
+  abugida. The supported list is the table in the source model's language registry
+  (`specs/source/languages-scripts-signs.md`, "Supported script families"), read by the
+  helper `fichero-server/tests/language_families.py`; a test never carries its own list.
+  Fixtures are synthetic or from public sources (`fichero-server/tests/fixtures/languages/`),
+  never archive text. `scripts/check_multilingual_test_ratchet.py` counts, per spec, the
+  text-touching tests that run over fewer than all the families; the count only falls.
+
 ## Operating rules (ratified)
 
 - **Design-led loop:** worker drafts spec → **creative director approves intent** → worker
