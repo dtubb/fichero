@@ -23,7 +23,7 @@
 
 ## Intent (the design)
 
-A Recipe has Steps in order, and a Step runs one or more Tools wired together. A tool is the smallest thing that does
+A Recipe has Steps in order, and a Step runs one or more Tools (the words: `processing-model.md`, sections A and B). A tool is the smallest thing that does
 work: read a page, clean a text, find the people in it, write a file. A person designing a step, or running one tool
 alone on a selection, needs four facts about a tool before choosing it: what it is called, what it needs to be given,
 what it makes, and what must be installed or paid for to run it. A person on a released build also needs not to be

@@ -13,6 +13,8 @@ has one name; `kg` is the only sanctioned backend abbreviation.
 | API wrapper | service | `*ServiceGenerated.swift` is hand-written despite its suffix. |
 | Library item | retired | Audit CLI-only endpoints before extending this term. |
 
-Keep these aligned terms unchanged: document, artifact, annotation, claim,
+Keep these aligned terms unchanged in code: document, artifact, annotation, claim,
 entity, citation, note, activity, workflow, chain, batch, bookmark, provider,
-and search.
+and search. What "workflow", "chain" and "node" mean in the specs, and the words a
+person sees (Recipe, Step, Tool), are defined only in
+`specs/source/processing-model.md`, sections A and B.

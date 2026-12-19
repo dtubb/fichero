@@ -49,14 +49,11 @@
 
 ## The words (owner, 2026-11-28)
 
-On screen this surface says **Recipe**, **Step** and **Tool** (`../../roadmap/questions.yaml`, questions 1 to 3;
-the full list is "The words" in `windows-models-recipes-training.md`). What this spec calls a **workflow** is a
-**Step**: a graph of Tools, edited on the canvas. What it calls a **node** is a **Tool**, with its own instructions
-(a prompt, settings) and typed inputs; the editor sidebar's palette lists the Tools; a Tool made of other tools is
-still a "Tool", with "made of 3 tools" as secondary text. What it calls a **chain** is the bar's unsaved sequence,
-**"Run steps…"**; saving it makes a **Recipe**. "Workflow", "chain" and "node" appear on no screen. The `workflows.*`
-ids, the engine's packages and routes and the Swift type names keep their names, and the lines below keep the code's
-words until the vocabulary step of the roadmap's Phase 2 rewords the labels they describe.
+On screen this surface says **Recipe**, **Step** and **Tool**; the words, and how a saved graph and its nodes relate to a Step
+and its Tools, are defined only in `../source/processing-model.md`, sections A and B. A workflow is **not** a Step: it is the
+saved graph that carries a Step out, drawn on this canvas, and a node is where a Tool sits in it. The `workflows.*` ids, the
+engine's packages and routes and the Swift type names keep their names, and the lines below keep the code's words until the
+vocabulary step of the roadmap's Phase 2 rewords the labels they describe.
 
 ## The mode moves to the Recipes window (owner 2026-12-10, paraphrased)
 
@@ -775,7 +772,7 @@ Swift.
    names genuinely exist in the codebase today, confirmed by grep, not a hypothetical. See also
    `workflow-node-config.md`, which owns the node-popover half of this surface.
 
-8. **Ruled** (manager, owner-delegated, 2026-11-02): **Which near-duplicate presets are pruned (#4738)?** None. Presets that differ only in config are real choices for people; they stay and are pinned by `test_preset_family_to_spec.py`. **Proposal for the owner, not acted on:** the three `analyze` presets (Modernización, Regesto, Translate to English) and the four `detect_regions` presets differ only in prompt or engine, so they look like one preset with a choice, not four; if the owner agrees, that is a UI change (a chooser) and not a deletion. No preset is removed.
+8. **Superseded by `../source/processing-model.md` section J (owner, 2026-12-13, #8125): 46 of the 59 shipped graphs are retired and the rest become one step for many saved graphs; the later ruling wins and "none are pruned" no longer holds.** Was: **Ruled** (manager, owner-delegated, 2026-11-02): **Which near-duplicate presets are pruned (#4738)?** None. Presets that differ only in config are real choices for people; they stay and are pinned by `test_preset_family_to_spec.py`. **Proposal for the owner, not acted on:** the three `analyze` presets (Modernización, Regesto, Translate to English) and the four `detect_regions` presets differ only in prompt or engine, so they look like one preset with a choice, not four; if the owner agrees, that is a UI change (a chooser) and not a deletion. No preset is removed.
 9. **Ruled** (same): **What is the one ensemble pattern for the transcribe family (#3906)?** N transcribe nodes (different readers) feeding one critical-review node that compares them, feeding one resolve node that touches only the disputed spans, using existing nodes and no new node types. It is specified here and not yet shipped as a preset; `workflows.defaults.transcribe-family-consistent-ensemble-pattern` stays [GAP] until a preset has that shape.
 10. **Ruled** (same): **Is `workflows.defaults.ensemble-workflow-validated-end-to-end` (#3905) claimed?** No. Its CER, dispute-rate and cheap-tier numbers need a run against a real model; nothing here has made one. The issue stays open.
 
