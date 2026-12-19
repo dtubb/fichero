@@ -55,7 +55,7 @@ class Cfg:
     size_floor: int = 0  # local.train.size-follows-the-last-result: a train takes at least this many eligible steps whatever the size memory says; 0 = off
     size_min: int = 1  # local.train.size-has-a-floor (#7762): the size memory never falls under min(size_min, max_steps) after a train's result; 1 = no floor
     by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
-    areas_at_once: bool = False  # local.train.areas-run-at-once: with by_area, one train per area runs at the same time (never two of one area); live, read every tick
+    areas_at_once: bool = False  # local.train.areas-run-at-once: needs by_area (else ignored): one train per area runs at the same time (never two of one area); live, read every tick
     infra_is_not_red: bool = False  # local.train.runner-trouble-is-not-red: a rung that proved nothing makes the train `infra`, never red
     python_at_once: bool = False  # local.train.python-rungs-at-once: each rung with no app build runs on its own runner slot at the same time
     hosted_track: str = "off"  # local.throughput.hosted-train-track: off | report | on: a second train whose rungs run on GitHub's hosted runners
@@ -96,12 +96,8 @@ def load(rules: dict) -> Cfg:
         raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
     if not 0 <= cfg.overlap_min_green <= 5:
         raise ValueError("harness.toml [train]: overlap_min_green is 0 to 5 (of the last 5 trains)")
-    if cfg.areas_at_once and not cfg.by_area:
-        raise ValueError("harness.toml [train]: areas_at_once needs by_area")
-    if cfg.size_floor < 0:
-        raise ValueError("harness.toml [train]: size_floor is 0 (off) or more")
-    if cfg.size_min < 1:
-        raise ValueError("harness.toml [train]: size_min is 1 (no floor) or more")
+    if cfg.size_floor < 0 or cfg.size_min < 1:
+        raise ValueError("harness.toml [train]: size_floor is 0 (off) or more, size_min is 1 (no floor) or more")
     if cfg.min_steps < 1 or cfg.max_steps < 1 or cfg.max_wait_min <= 0 or cfg.max_run_min <= 0:
         raise ValueError("harness.toml [train]: min_steps and max_steps must be at least 1, max_wait_min and max_run_min above 0")
     from fichero_builder import train_areas
