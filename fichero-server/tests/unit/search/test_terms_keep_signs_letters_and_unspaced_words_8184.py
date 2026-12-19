@@ -104,3 +104,22 @@ def test_an_unspaced_form_is_returned_as_written():
     rows = terms.concordance(_lines("བཀ\u0F73བ"), "ཀ\u0F71\u0F72")["rows"]
     assert [r["term"] for r in rows] == ["ཀ\u0F73"]
     assert rows[0]["left"] == ["བ"] and rows[0]["right"] == ["བ"]
+
+
+def test_an_unspaced_vocabulary_reads_each_line_once(monkeypatch):
+    # Every Chinese line below is its own run and its own key; the scan must not re-read every line once per key.
+    texts = [f"東{chr(0x4E00 + i)}京" for i in range(50)]
+    reads = []
+    real = terms.words_of
+    monkeypatch.setattr(terms, "words_of", lambda text: reads.append(text) or real(text))
+    counts = {row["term"]: row["count"] for row in terms.vocabulary(_lines(*texts))["terms"]}
+    assert len(counts) == 50 and set(counts.values()) == {1}
+    assert len(reads) == len(texts), f"{len(reads)} reads of {len(texts)} lines"
+
+
+def test_the_same_term_does_not_overlap_itself_and_a_vocabulary_count_is_its_concordance():
+    lines = _lines("ああああ", "あ ああ")  # Hiragana: ああ stands twice in the first run, once in the second line
+    rows = terms.concordance(lines, "ああ")["rows"]
+    assert [r["segment_id"] for r in rows] == ["s0", "s0", "s1"]
+    for row in terms.vocabulary(lines)["terms"]:
+        assert terms.concordance(lines, row["term"])["count"] == row["count"], row["term"]

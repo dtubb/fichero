@@ -20,6 +20,7 @@ from __future__ import annotations
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 VOCABULARY_SORTS = ("count", "rate", "documents", "first", "last", "unevenness", "term")
@@ -67,6 +68,7 @@ def words_of(text: str) -> list[tuple[str, str]]:
     return [(token, key) for token in text.split() if (key := normalise(token))]
 
 
+@lru_cache(maxsize=65536)
 def _unspaced(key: str) -> bool:
     """True for a key of a script written without spaces: it is looked for inside runs, not only as a whole run."""
     from fichero_server.llm.language_policy import text_separates_words
@@ -74,34 +76,39 @@ def _unspaced(key: str) -> bool:
     return not text_separates_words(key)
 
 
-def _written_slice(token: str, start: int, end: int) -> tuple[int, int] | None:
-    """The stretch of `token` as written whose NFC lower-cased form is [start, end) of the token's, or None when the
-    stretch cuts inside a character the normalisation changed."""
-    if unicodedata.normalize("NFC", token).lower() == token:
-        return start, end
-    cuts = {len(unicodedata.normalize("NFC", token[:i]).lower()): i for i in range(len(token), -1, -1)}
-    if start in cuts and end in cuts:
-        return cuts[start], cuts[end]
-    return None
-
-
-def _unspaced_hits(lines: list[Line], key: str) -> list[tuple[int, int, int, int]]:
-    """Every occurrence of the unspaced `key` inside the runs of `lines`: (line index, run index, written start,
-    written end), in text order. A hit followed by a combining mark is not one (it would split a letter from its sign).
-    ponytail: one scan of the joined text per key, so a vocabulary of K unspaced terms costs K scans; a substring
-    index or recorded word segments is the upgrade when a set's size makes that slow."""
-    hits = []
-    for li, line in enumerate(lines):
-        for ri, (written, _key) in enumerate(words_of(line.text)):
+def _unspaced_hits(words: list[list[tuple[str, str]]], keys: set[str]) -> dict[str, list[tuple[int, int, int, int]]]:
+    """Every occurrence of each unspaced key inside the runs of the tokenised lines `words` (`words_of` of each line):
+    `{key: [(line index, run index, written start, written end), ...]}` in text order. One pass over the text: at each
+    position of a run, the stretches as long as some key are looked up. A key does not overlap itself, and a stretch
+    followed by a combining mark is no hit (it would split a letter from its sign) nor one cutting inside a character
+    NFC changed."""
+    hits: dict[str, list[tuple[int, int, int, int]]] = defaultdict(list)
+    lengths = sorted({len(key) for key in keys})
+    for li, line_words in enumerate(words):
+        for ri, (written, _key) in enumerate(line_words):
             folded = unicodedata.normalize("NFC", written).lower()
-            at = folded.find(key)
-            while at >= 0:
-                end = at + len(key)
-                if end == len(folded) or unicodedata.category(folded[end])[0] != "M":
-                    stretch = _written_slice(written, at, end)
-                    if stretch:
-                        hits.append((li, ri, *stretch))
-                at = folded.find(key, end)
+            cuts = None  # folded offset -> written offset, built only when NFC or lower-casing changed the run
+            if folded != written:
+                cuts = {len(unicodedata.normalize("NFC", written[:i]).lower()): i for i in range(len(written), -1, -1)}
+            free_from: dict[str, int] = {}
+            for start in range(len(folded)):
+                for length in lengths:
+                    end = start + length
+                    if end > len(folded):
+                        break
+                    key = folded[start:end]
+                    if key not in keys or start < free_from.get(key, 0):
+                        continue
+                    if end < len(folded) and unicodedata.category(folded[end])[0] == "M":
+                        continue
+                    if cuts is None:
+                        stretch = (start, end)
+                    elif start in cuts and end in cuts:
+                        stretch = (cuts[start], cuts[end])
+                    else:
+                        continue
+                    hits[key].append((li, ri, *stretch))
+                    free_from[key] = end
     return hits
 
 
@@ -131,8 +138,9 @@ def vocabulary(
     forms: dict[str, set[str]] = defaultdict(set)
     total_words = 0
     unspaced: set[str] = set()
-    for line in lines:
-        for written, key in words_of(line.text):
+    words = [words_of(line.text) for line in lines]
+    for line, line_words in zip(lines, words):
+        for written, key in line_words:
             total_words += 1
             if _unspaced(key):
                 unspaced.add(key)
@@ -140,11 +148,11 @@ def vocabulary(
             counts[key] += 1
             by_document[key][line.document_id] += 1
             forms[key].add(written)
-    for key in unspaced:
-        for li, ri, start, end in _unspaced_hits(lines, key):
+    for key, key_hits in _unspaced_hits(words, unspaced).items():
+        for li, ri, start, end in key_hits:
             counts[key] += 1
             by_document[key][lines[li].document_id] += 1
-            forms[key].add(words_of(lines[li].text)[ri][0][start:end])
+            forms[key].add(words[li][ri][0][start:end])
     dates = {line.document_id: line.date_jdn for line in lines if line.date_jdn is not None}
     rows = []
     for key, count in counts.items():
@@ -188,15 +196,16 @@ def concordance(
     key = normalise(term)
     if not key:
         raise ValueError("term is only punctuation")
+    tokenised = [words_of(line.text) for line in lines]
     if _unspaced(key):  # (line, run, stretch of the run as written)
-        hits = [(li, ri, (start, end)) for li, ri, start, end in _unspaced_hits(lines, key)]
+        hits = [(li, ri, (start, end)) for li, ri, start, end in _unspaced_hits(tokenised, {key})[key]]
     else:
-        hits = [(li, ri, None) for li, line in enumerate(lines)
-                for ri, (_w, word_key) in enumerate(words_of(line.text)) if word_key == key]
+        hits = [(li, ri, None) for li, line_words in enumerate(tokenised)
+                for ri, (_w, word_key) in enumerate(line_words) if word_key == key]
     rows = []
     for li, i, stretch in hits:
         line = lines[li]
-        words = words_of(line.text)
+        words = tokenised[li]
         left = [w for w, _ in words[max(0, i - window):i]]
         right = [w for w, _ in words[i + 1:i + 1 + window]]
         written = words[i][0]
