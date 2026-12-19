@@ -211,7 +211,12 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   operations no Swift code names to a ledger (`scripts/check_endpoint_coverage_matrix_known_gaps.json`) in which every
   entry has a class (`app-todo`, `not-for-app`, `merge`, `remove`) and the fields that class needs
   (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 110 `app-todo` entries have no
-  store accessor yet, so no view reaches them; wrapping them is open under #8141.
+  store accessor yet, so no view reaches them, and the 56 `merge` and 73 `remove` routes are still served; all are
+  open under #8141. Entries per ledger area, as `app-todo`/`merge`/`remove` (2026-12-19): activity 2/18/0, explore
+  18/0/0, export 6/5/0, integrations 0/0/4, interpretation 16/0/0, knowledge 5/7/0, library 4/0/16, models 10/12/6,
+  readings 14/1/1, recipes 6/2/8, search 0/2/4, segments 3/3/0, sharing 13/0/1, sources 11/6/8, system 2/0/25
+  (`scripts/check_endpoint_coverage_matrix.py --todo --area <area>` lists one area). Every `app-todo` entry names a
+  surface that is only drafted in its own spec.
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
@@ -390,5 +395,10 @@ scans run in the `check_*.py` sweep).
 
 ## Open questions for the creative director
 
-None open. Answered 2026-12-06: live updates on a second device belong to the sharing specs, where sync is
+1. Step 4.1 (#8141) holds 239 ledger entries in 15 areas and is too large for one step. A behaviour that is not
+   [OK] may be in one step only (`scripts/check_spec_build_order_shape.py`), so cutting the step by area needs
+   `data.store-wraps-app-endpoints` cut into one behaviour per area. Is it cut so, and is an `app-todo` operation
+   wrapped in its store before its surface is built, or with it in the surface's own spec?
+
+Answered 2026-12-06: live updates on a second device belong to the sharing specs, where sync is
 built; the sharing spec checks it (it is believed to work). #4427 closes with Step 2.1.
