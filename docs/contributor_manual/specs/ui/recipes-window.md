@@ -5,11 +5,14 @@
 > ingredients and instructions are, how to reuse a step, how to use a recipe in another project, how a step is taught
 > from the project's corrections, and that built-in recipes are copied before they are changed.
 >
-> Design-led (Testing Constitution). **Status: DRAFT, revised 2026-12-11 — not approved; the owner approves.** First
+> Design-led (Testing Constitution). **Status: DRAFT, revised 2026-12-18 — Stages 1 and 3 of the build order are
+> approved to build (owner, 2026-12-18: Stage 1, the window, and Step 3.1, the first cut of the Teach tab); the rest
+> stays DRAFT, not approved; the owner approves.** First
 > written 2026-11-27. Revised from the owner's rulings of 2026-12-10 (paraphrased, listed under "Rulings") and the
-> design review of that day. Six questions of that review are not ruled; each is written here as the spec's position
-> and marked "pending owner ruling (Recipes question N)", so a ruling is a one-line edit. The questions are listed
-> once, in `windows-models-recipes-training.md`.
+> design review of that day. Of that review's six questions, the owner ruled question 4 and part of question 3 on
+> 2026-12-18 (the table under "Positions pending the owner"); the others are not ruled, and each is written here as
+> the spec's position and marked "pending owner ruling (Recipes question N)", so a ruling is a one-line edit. The
+> questions are listed once, in `windows-models-recipes-training.md`.
 >
 > **Owns / Does not own.** This spec OWNS the Recipes window: its sidebar, the editor (a recipe's step list, a step's
 > List, Canvas and Teach views, a tool's page), its Inspector, where recipes and steps are kept, teaching a step (the
@@ -44,8 +47,8 @@
 |---|---|---|
 | 1 | The editor opens on a recipe's step list; the canvas is one view of a step. | `recipes-window.recipe.steps-in-order`, `recipes-window.step.list-canvas-teach` |
 | 2 | Ingredients and Makes replace Reads and Writes; a tool's inputs are called ingredients too; Model and Place are a group of their own, outside Instructions. | `recipes-window.inspector.step-groups`, `recipes-window.words.instructions-and-ingredients` |
-| 3 | The tab is named Teach; Fine-tune… and Distil… are its two buttons. | `recipes-window.teach.tab` |
-| 4 | The long results (the corrected examples, the trend, the full table) open in the editor as the step's Teach view; the Inspector holds the summary and the buttons. | `recipes-window.teach.view-holds-the-long-parts` |
+| 3 | **Ruled in part (owner, 2026-12-18; paraphrased):** training is tied to the Recipes window, and what a person fine-tunes or distils there is a step. **Still open:** the name of the tab and of its buttons. Teach, Fine-tune… and Distil… stay as working names, each "name pending owner". | `recipes-window.teach.tab` |
+| 4 | **Ruled as written (owner, 2026-12-18):** the Inspector holds the step's teaching summary and the buttons; the long parts (the corrected examples, the trend, the full table) open in the editor as the step's own view. | `recipes-window.teach.view-holds-the-long-parts` |
 | 5 | The sidebar has a Tools section, the one place a tool's own instructions are read and set; the palette stays for building a step. | `recipes-window.tools.section-and-page` |
 | 6 | The step rename table and Translate as a step of its own are taken as written (`../source/recipe-designer.md`, questions 10 to 19). | the step names in every row here; `recipes-window.inspector.language-group` |
 
@@ -314,8 +317,9 @@ and Switch Back are rewritten by the step that carries that ruling (Recipes ques
 **Where.** The step's Inspector, tab Teach, when the step is selected under This Project. Teaching uses a project's
 corrections, so a step under My Recipes, Built-in or Steps shows the one line given under "Empty" above.
 
-- `recipes-window.teach.tab` — **[GAP]** (#5941, #6052; app; the name Teach and its two buttons pending owner ruling,
-  Recipes question 3) the Teach tab shows, all from the one answer per step: the state in words ("Enough to train",
+- `recipes-window.teach.tab` — **[GAP]** (#5941, #6052; app; that a step is fine-tuned or distilled here is ruled,
+  owner 2026-12-18, Recipes question 3; Teach, Fine-tune… and Distil… are working names, name pending owner) the
+  Teach tab shows, all from the one answer per step: the state in words ("Enough to train",
   "40 of 100 corrected", "Up to date", "Candidate ready", "Training, epoch 3 of 20", or why the step cannot be
   taught, and when it waits, what for: rule 7 of "How a score is shown"); ground truth as a count with the number new
   since the last time; the measure as one figure in words with its range and the held-out lines it rests on (rules
@@ -323,8 +327,8 @@ corrections, so a step under My Recipes, Built-in or Steps shows the one line gi
   in use first, each with its score in the same words and the verdict as a mark, a row opening its card in
   Models & Providers; Fine-tune…, Distil… and Evaluate, each with its estimate before it starts, and Switch… only
   when a candidate passed; and Show All Results. *Test (to write):* TeachTabTests, eachStateHasItsWordsAndSwitchShowsOnlyAfterAPass.
-- `recipes-window.teach.view-holds-the-long-parts` — **[GAP]** (#5941, #6052; app; pending owner ruling, Recipes
-  question 4) Show All Results, or the toolbar's Teach control, opens the step's Teach view in the editor: the list
+- `recipes-window.teach.view-holds-the-long-parts` — **[GAP]** (#5941, #6052; app; ruled by the owner
+  2026-12-18, Recipes question 4) Show All Results, or the toolbar's Teach control, opens the step's Teach view in the editor: the list
   of corrected examples with links to where each is corrected, the trend over evaluations, the full table of the
   current model and every candidate on the same held-out examples, and the history of switches with Switch Back.
   *Test (to write):* TeachViewTests, showAllResultsOpensTheTeachViewOnThatStep.
