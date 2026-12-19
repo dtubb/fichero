@@ -219,8 +219,7 @@ _ADDED_COLUMNS = (
     # the person has open, higher first, in the pipeline's step order; the lane picks by it. Back to 0 when they move on.
     "ADD COLUMN IF NOT EXISTS foreground_rank INTEGER DEFAULT 0",
 )
-#: The view that set a rank lives in the engine's memory and ends with it: a rank left on a row by an engine that closed
-#: or restarted is stale, so every connection's first read puts them all back to 0.
+#: A rank left by an engine that closed or restarted is stale (its view lived in memory): every first read resets them.
 _RESET_FOREGROUND_RANK = "UPDATE jobs SET foreground_rank = 0 WHERE foreground_rank <> 0"
 
 
@@ -1537,10 +1536,7 @@ def apply_added_columns(execute: Callable[..., Any], path: str) -> bool:
     done = True
     for statement in (*_ADDED_COLUMNS, _RESET_FOREGROUND_RANK):
         try:
-            if statement is _RESET_FOREGROUND_RANK:
-                execute(statement)
-            else:
-                alter_table(execute, "jobs", statement)
+            execute(statement) if statement is _RESET_FOREGROUND_RANK else alter_table(execute, "jobs", statement)
         except Exception as exc:
             done = False
             if f"{path}|{statement}" not in _ALTER_FAILURES_LOGGED:

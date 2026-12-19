@@ -44,4 +44,4 @@ def test_a_real_migration_on_100000_rows_killed_during_the_alter_reopens(
 def test_a_shape_with_100000_rows_killed_after_a_write_or_an_alter_reopens(
     tmp_path, shape, alter
 ):
-    matrix.run_shape(tmp_path, shape, alter)
+    assert not matrix.run_shape(tmp_path, shape, alter)["errors"]

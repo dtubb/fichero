@@ -66,7 +66,6 @@ import time
 import unicodedata
 import duckdb
 from fichero_server.core.duckdb_session import (
-    alter_table,
     connect_utc,
     rebuild_secondary_indexes,
     rebuilt_after_replay,
@@ -86,7 +85,7 @@ from fichero_server.db.busy_evidence import watch_statement
 from fichero_server.db import volume_dropped
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
-from fichero_server.core.duckdb_session import fetch_one
+from fichero_server.core.duckdb_session import alter_table, fetch_one
 
 logger = logging.getLogger(__name__)
 
