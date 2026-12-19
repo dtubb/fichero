@@ -31,6 +31,7 @@ import time
 from pathlib import Path
 
 import httpx
+from _engine_harness import EngineProcess, _install_hooks
 
 HERE = Path(__file__).resolve()
 SERVER = HERE.parents[1]
@@ -49,15 +50,17 @@ def _command(engine: str) -> tuple[list[str], dict[str, str]]:
     return [str(binary)], {}
 
 
-def _start(engine: str, home: Path, sock: str, log: Path) -> subprocess.Popen:
+def _start(engine: str, home: Path, sock: str, log: Path) -> EngineProcess:
+    """Launch the engine with HOME at `home`. It is registered with the harness, so a gate killed mid-run (a timeout,
+    a Ctrl-C during release-all) still stops it at exit or on a signal."""
     cmd, extra = _command(engine)
     env = dict(os.environ, HOME=str(home), FICHERO_UDS_PATH=sock, FICHERO_MULTIUSER="0", **extra)
     for name in ("FICHERO_BASE_PATH", "FICHERO_TOKEN_DIR", "FICHERO_MODEL_STORE_ROOT"):
         env.pop(name, None)
-    proc = subprocess.Popen(
-        cmd, env=env, stdout=log.open("ab"), stderr=subprocess.STDOUT, start_new_session=True,
-    )
-    return proc
+    _install_hooks()
+    with log.open("ab") as out:
+        proc = subprocess.Popen(cmd, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+    return EngineProcess(proc, token="", base_path=str(home), uds_path=sock, log_path=str(log))
 
 
 def _health(sock: str, timeout: float = 5):
@@ -70,20 +73,19 @@ def _healthy(sock: str) -> bool:
         r = _health(sock, 2)
         # An engine whose app database will not open still answers 200, with status "unhealthy", and then exits.
         return r.status_code == 200 and r.json().get("status") != "unhealthy"
-    except Exception:  # noqa: BLE001 -- not up yet
+    except (httpx.TransportError, ValueError):  # not up yet, or not JSON yet
         return False
 
 
-def _end(proc: subprocess.Popen, sig: int) -> None:
+def _end(ep: EngineProcess, sig: int) -> None:
+    """Send `sig` to the engine's group and wait for it; `stop` then deregisters it from the harness."""
+    ep._signal_group(sig)
     try:
-        os.killpg(proc.pid, sig)
-    except ProcessLookupError:
-        pass
-    try:
-        proc.wait(timeout=20)
+        ep.proc.wait(timeout=20)
     except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait()
+        ep._signal_group(signal.SIGKILL)
+        ep.proc.wait()
+    ep.stop()
 
 
 def _last_error(log: Path) -> str:
@@ -106,8 +108,9 @@ def _refuse_sandbox_trap(proc: subprocess.Popen, engine: str, started: float) ->
         )
 
 
-def _wait(proc: subprocess.Popen, engine: str, sock: str, budget: float, until=None) -> bool:
+def _wait(ep: EngineProcess, engine: str, sock: str, budget: float, until=None) -> bool:
     """True when health answers (or `until()` holds, if given) before the budget; False if the engine exits or time ends."""
+    proc = ep.proc
     started = time.monotonic()
     end = started + budget
     while time.monotonic() < end:
@@ -127,16 +130,16 @@ def launch_check(engine: str, wal_mode: str, budget: float = 120) -> list[str]:
     sock, log = f"/tmp/fich_gate_{secrets.token_hex(4)}.sock", work / "engine.log"
     try:
         state = build_fixture.build(work / "home", wal_mode)
-        proc = _start(engine, work / "home", sock, log)
+        ep = _start(engine, work / "home", sock, log)
         try:
-            ok = _wait(proc, engine, sock, budget)
+            ok = _wait(ep, engine, sock, budget)
             if ok and wal_mode == "poisoned":
                 aside = sorted(state.glob("app.duckdb.wal.unreplayable-*"))
                 if not aside or "wal_set_aside" not in _health(sock).json().get("dependencies", {}):
                     return [f"launch (poisoned wal): app.duckdb opened but its WAL was not set aside "
                             f"(files {[p.name for p in aside]}, health dependencies have no wal_set_aside)"]
         finally:
-            _end(proc, signal.SIGTERM)
+            _end(ep, signal.SIGTERM)
         if ok:
             return []
         return [f"launch ({wal_mode} wal): the engine did not answer /api/health within {budget:g}s "
@@ -165,15 +168,15 @@ def kill_check(engine: str, budget: float = 120) -> list[str]:
             home = work / "home"
             state = build_fixture.build(home, "none")
             wal = state / "app.duckdb.wal"
-            proc = _start(engine, home, sock, log)
+            ep = _start(engine, home, sock, log)
             if point == "after-health":
-                _wait(proc, engine, sock, budget)
+                _wait(ep, engine, sock, budget)
             else:
-                _wait(proc, engine, sock, budget, until=lambda: wal.exists())
+                _wait(ep, engine, sock, budget, until=lambda: wal.exists())
                 if point == "wal+0.5s":
                     time.sleep(0.5)
             leftover = wal.read_bytes() if wal.exists() else b""
-            _end(proc, signal.SIGKILL)
+            _end(ep, signal.SIGKILL)
             leftover = wal.read_bytes() if wal.exists() else leftover
             named = [f"{t}.{c}" for t, c in build_fixture.MIGRATIONS if c.encode() in leftover]
             again = _start(engine, home, sock, log)
