@@ -978,9 +978,10 @@ def test_release_all_checks_the_stamp_against_the_requested_version_not_the_stam
     assert 'guard check-stamp "${WANT_VERSION:-$FICHERO_RELEASE_VERSION}"' in r
 
 
-def test_deploy_site_triggers_a_netlify_build():
+def test_deploy_site_no_longer_relies_on_a_netlify_build_hook_or_the_push():
     d = _script("deploy-site.sh")
-    assert "curl" in d and "FICHERO_NETLIFY_BUILD_HOOK" in d
+    assert "FICHERO_NETLIFY_BUILD_HOOK" not in d and "relying on the push" not in d
+    assert "deploy-appcast.sh" in d
 
 
 def test_the_daily_dev_dmg_is_published_on_the_dev_channel_only():
