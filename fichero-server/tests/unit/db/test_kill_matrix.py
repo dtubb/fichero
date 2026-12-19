@@ -217,7 +217,7 @@ def _shape_params():
 
 @pytest.mark.parametrize(("shape", "alter"), list(_shape_params()))
 def test_a_table_shape_killed_after_a_write_or_an_alter_reopens(tmp_path, shape, alter):
-    run_shape(tmp_path, shape, alter)
+    assert not run_shape(tmp_path, shape, alter)["errors"]
 
 
 def run_shape(tmp_path, shape, alter):
@@ -232,6 +232,7 @@ def run_shape(tmp_path, shape, alter):
     else:
         assert out["rows"] == out["expected"]
     assert not out["errors"], out["errors"]
+    return out
 
 
 # ---- the real migrations ----------------------------------------------------------------------------------------
