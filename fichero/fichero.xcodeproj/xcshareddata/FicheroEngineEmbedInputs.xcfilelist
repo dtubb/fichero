@@ -410,6 +410,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/llm/cloud_pages.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/egress.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/failed_fetches.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/failure.py
+$(SRCROOT)/../fichero-server/src/fichero_server/llm/kraken_batch.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/kraken_runtime.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/kraken_script_defaults.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/lang_detect.py
