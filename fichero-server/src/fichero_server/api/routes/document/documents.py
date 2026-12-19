@@ -1186,17 +1186,15 @@ async def missing_originals(
     db: Database = Depends(get_library_database),
     folder_id: Optional[str] = Query(None, description="only this folder's pages"),
 ) -> Optional[MissingOriginals]:
-    """Linked pages whose originals are not where the project says, in one place with the folders they were in
-    (#5672): what the app shows with a Locate… button, instead of each step failing page by page. When none is
-    missing, `pages` is 0 and the sentence says how many were found; null when the project links no original."""
+    """Linked pages whose originals are not where the project says, with the folders they were in (#5672): what
+    the app shows with a Locate… button. None missing: `pages` 0 and how many were found; null when none is linked."""
     from fichero_server.importers import relink
 
     try:
         within = _relink_scope(db, folder_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    checked: list[int] = []
-    said = await asyncio.to_thread(relink.missing_originals, db, within, checked) or relink.all_found(checked[0])
+    said = await asyncio.to_thread(relink.originals_answer, db, within)
     return MissingOriginals(**said) if said else None
 
 
