@@ -66,6 +66,19 @@ class UpdateMCPServerRequest(BaseModel):
     available_to_chat: bool | None = None
 
 
+class MCPSecretsRequest(BaseModel):
+    """The values the app supplies at connect for one server (#8070): held in memory, never stored."""
+
+    env: dict[str, str] = {}
+    headers: dict[str, str] = {}
+
+
+class MCPMigratedSecretsResponse(BaseModel):
+    """Values moved out of existing rows at start, handed over once: server id -> {"env", "headers"}."""
+
+    servers: dict[str, dict[str, dict[str, str]]]
+
+
 class MCPServerResponse(BaseModel):
     """Response containing MCP server details."""
 
@@ -336,6 +349,33 @@ async def reload_mcp_tools_in_workflow_registry(
     except Exception as e:
         logger.exception(f"Failed to reload MCP tools in workflow registry: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/mcp-servers/secrets/take-migrated", response_model=MCPMigratedSecretsResponse)
+async def take_migrated_mcp_secrets(_owner: None = Depends(_require_owner_or_bootstrap)):
+    """Hand the values moved out of existing rows to the app once, so it can keep them in the Keychain (#8070)."""
+    from fichero_server.security import mcp_secrets
+
+    return MCPMigratedSecretsResponse(servers=mcp_secrets.take_migrated())
+
+
+@router.put("/mcp-servers/{server_id}/secrets", response_model=MCPServerResponse)
+async def supply_mcp_server_secrets(
+    server_id: str,
+    request: MCPSecretsRequest,
+    _owner: None = Depends(_require_owner_or_bootstrap),
+):
+    """The app supplies a server's env and header values at connect (#8070); held in memory, like provider keys."""
+    from fichero_server.security import mcp_secrets
+
+    app_db = get_app_db()
+    if not app_db.get_mcp_server(server_id):
+        raise HTTPException(status_code=404, detail=f"Server not found: {server_id}")
+    mcp_secrets.supply(server_id, request.env, request.headers)
+    server = app_db.get_mcp_server(server_id)
+    get_mcp_manager().add_server(_server_to_config(server))
+    await _resync_registry()
+    return _server_to_response(server)
 
 
 # Parameterized routes MUST come AFTER static routes
