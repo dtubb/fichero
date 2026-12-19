@@ -2420,6 +2420,10 @@ class OpenLibraryHandle(BaseModel):
     is_open: bool = True
     # The host this project's synced copy names, when it has a valid `sharing-host.json` (#5898).
     synced_host: SyncedHost | None = None
+    # What the package lives on: "local", "network", "synced" or "unknown" (#8082). A warning, never a refusal.
+    volume_kind: str = "unknown"
+    # In words, when the volume is a network one or a synced folder; None otherwise.
+    volume_warning: str | None = None
 
 
 class OpenLibraryHandlesResponse(BaseModel):
