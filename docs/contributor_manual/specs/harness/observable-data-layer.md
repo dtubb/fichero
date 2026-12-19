@@ -145,9 +145,12 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   each store's `apply` fetches the named ids in one request and splices them, and removes the ids a `deleted` event
   names (a `merged` event also drops the named ids the server no longer returns). `CitationStore` has one `row_kind`
   ("citation") for inbound, outbound and usage rows. *Not built:* `kg/curation_rules.py` emits `claim.updated`
-  without `claim_ids`, so `ClaimStore` only bumps `changeToken` for it. *Not tested:* Swift tests exist for
-  `CitationStore` only (`fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`); the claim, reference and
-  interpretation splices have none.
+  without `claim_ids`, so `ClaimStore` only bumps `changeToken` for it. *Tests:*
+  `fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`,
+  `fichero/Tests/Unit/general/Models/KGStoreEventSpliceTests.swift::testAnUpdatedEventForOneClaimChangesOneRowAndMakesNoScopeFetch`,
+  `::testAnUpdatedEventSplicesTheNamedReferencesFromOneByIdsFetch`,
+  `::testAnUpdatedEventSplicesTheNamedInterpretationsFromOneByIdsFetch` (the last file written; its Swift tests were
+  not built or run).
 - `observable.change-stream-applies-granularly` — **[PARTIAL]** (#7236) no store's `apply(_:)` reloads its scope for
   an event that names its rows. The last two, `ActionStore.apply` and `ResearchStore.apply`, splice, and the
   allowlist holds no `apply` entry. *Built:* research events splice by `row_kind` (project, plan, task, step, source,
@@ -282,7 +285,7 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 #### Step 2.3 — the claim, citation, reference and interpretation stores splice an event (#7235)
 - Behaviours: `observable.kg-stores-splice-events`
-- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreTests.swift: an updated event for one claim changes one row and makes no scope fetch
+- Tests: fichero/Tests/Unit/general/Models/KGStoreEventSpliceTests.swift, fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift
 - Depends on: 2.1
 - Size: M
 
