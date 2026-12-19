@@ -10,7 +10,6 @@ the loop uses."""
 from __future__ import annotations
 
 import hashlib
-import math
 import os
 import re
 import shlex
@@ -24,6 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 from fichero_builder import journal
+from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
@@ -460,6 +460,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         tails, lo, hi = {len(remaining): tail}, 1, len(remaining)
         while lo < hi:
             mid = (lo + hi) // 2
+            if over(res, name, clock, deadline):
+                return cut(remaining[:lo - 1], remaining[hi - 1])
             c, bad = merge([s["head"] for s in remaining[:mid]])
             if bad:
                 res.bisect.append(f"prefix {mid}: does not merge again; stopped")
@@ -485,6 +487,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         touching = [s for s in remaining if touching_of(s["head"])]
         for s in reversed(touching):
             _stop(res, t_start, deadline, clock)
+            if over(res, name, clock, deadline):
+                return cut([x for x in remaining if x not in touching], s)
             c, bad = merge([s["head"]])
             if bad:
                 continue
@@ -591,9 +595,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         searches += 1
         before = list(remaining)
         kind, backs, same, rerun = blame(name, tail, new)
-        if kind == "none":
-            res.again, res.result = [s["key"] for s in remaining], "unresolved"
-            return res
+        if kind in ("none", "cut"):  # `cut`: the whole-tests search ran past its budget (train_budget)
+            return settle(res, remaining, backs, pending, tid, kind)
         if kind == "flaky":  # clears its own red only; another chain's red still stands
             pending = pending[1:]
             continue
@@ -1182,11 +1185,6 @@ def guards_against_base(cand: dict, run_base: Callable[[list[str]], dict]) -> tu
     tails = "\n".join(f"{x['name']}: {((x.get('stdout_tail') or '') + (x.get('stderr_tail') or '')).strip()[-600:]}"
                       for x in cand["results"] if x.get("name") in new)
     return False, f"RED: {len(new)} guard(s) red on the candidate and green on the base\nfailing: {', '.join(new)}\n{tails}"[-3000:]
-
-
-def budget(n: int) -> int:
-    """The most extra runs a train of n steps may spend."""
-    return math.ceil(math.log2(n)) + 1 if n > 1 else 0
 
 
 def whole_dirs(files: list[str], cfg, owed=()) -> tuple:
