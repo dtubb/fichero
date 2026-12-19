@@ -4705,12 +4705,12 @@ def waiting_reason(
             return f"{ONE_HEAVY_REASON}: {_holder_words(db, holder)}"
     if lane_name in THROTTLED_LANES:
         from fichero_server.execution.throttle import why_wait
-
+        from fichero_server.importers.embed_hold import held_embed_reason
         found = db.execute_fetchone(
             "SELECT model FROM jobs WHERE id = ?", [job_id], committed=True
         )
         model = found[0] if found else None
-        held = why_wait(
+        held = held_embed_reason(lane_name, kind) or why_wait(
             person_waiting=attached or _watched(db, job_id),
             model=model,
             loaded=lane is not None

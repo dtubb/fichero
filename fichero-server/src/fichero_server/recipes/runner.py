@@ -397,7 +397,7 @@ def _run_workflow(db: Any, card: dict[str, Any], documents: list[str], parent: s
             # Registered up front, as a chain's steps are, so the run's stream and status know the thread.
             _set_workflow_state(thread_id, {"workflow_id": workflow.id, "workflow_name": workflow.name,
                                             "db_path": str(db.path), "documents": [str(d) for d in documents],
-                                            "reader": reader, "status": "accepted", "events": WorkflowEventHub(),
+                                            "reader": reader, "status": "accepted", "events": WorkflowEventHub(), "recipe_run": parent,
                                             "error": None, "final_state": None})
     if covered:
         return _join_live_run(live[0], parent)
@@ -2213,8 +2213,7 @@ def _read_old_shapes(steps: list[dict[str, Any]]) -> None:
             step["leave_out"], step["left_out"] = step["left_out"], []
 
 
-#: Per running recipe run with a Search stage: the pages it covers, the pages Search has embedded, the pages whose own embed
-#: was left to Search. In memory: the run executes in this process, and `end_search_watch` settles it whatever the end.
+#: Per running recipe run with a Search stage: pages covered, pages Search embedded, pages left to Search. In memory; `end_search_watch` settles it.
 _search_lock = threading.Lock()
 _search_watch: dict[str, dict[str, set[str]]] = {}
 
@@ -2244,8 +2243,9 @@ def leave_embed_to_search(doc_id: str) -> bool:
 
 
 def end_search_watch(db: Any, run_id: str, started_by: str) -> None:
-    """The run ended, however: the pages whose embed was left to Search and that Search never reached (the run stopped or
-    failed first) are queued now; the embed job leaves a page already embedded from its text alone (#5954)."""
+    """The run ended, however: pages left to Search that it never reached are queued (#5954), and so are its held embeds (#8112)."""
+    from fichero_server.importers.embed_hold import release_held_embeds
+    release_held_embeds(run_id)
     from fichero_server.actions.page_text_cache import queue_reembed_batches
 
     with _search_lock:

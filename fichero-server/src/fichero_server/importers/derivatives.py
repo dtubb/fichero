@@ -219,8 +219,10 @@ def queue_embedding(
     *,
     library_path: str | Path,
     db: "Database | None" = None,
+    run_id: str | None = None,
 ) -> None:
-    """Embed ONE saved document as a job, queued with its save (#5264).
+    """Embed ONE saved document as a job, queued with its save (#5264); a save by a live run (`run_id`) is collected and
+    queued once, when the run settles (#8112).
 
     A workflow's save used to embed inline, in the thread that saves the page: ~45 ms of ONNX
     per page, serialized behind every other page's save (48 pages: 5.3 s of runner time with an
@@ -232,16 +234,23 @@ def queue_embedding(
     if not library:
         logger.warning("Not queueing an embedding for %s: no library path given", doc_id)
         return
-    from fichero_server.execution import jobs
-
-    register_job_kinds()
-    db = db if db is not None else _library_db(library)
+    from fichero_server.importers.embed_hold import hold_for_run
     from fichero_server.recipes.runner import leave_embed_to_search
 
     if leave_embed_to_search(doc_id):  # the run's Search stage embeds this page once, from its text then (#6126)
         return
-    jobs.enqueue_many(db, EMBED_KIND, [doc_id], started_by="automatic")  # the top-level re-embed: nobody waits (#5819)
-    db.add_after_commit_hook(lambda: _progress_add(library, 1, db_path=str(db.path)))
+    db = db if db is not None else _library_db(library)
+    if run_id and hold_for_run(run_id, doc_id, db, library):
+        return  # a live run is writing this page: its embed is queued once, when the run settles (#8112)
+    _enqueue_embeds(db, library, [doc_id])
+
+
+def _enqueue_embeds(db: "Database", library: str, doc_ids: list[str]) -> None:
+    from fichero_server.execution import jobs
+
+    register_job_kinds()
+    jobs.enqueue_many(db, EMBED_KIND, doc_ids, started_by="automatic")  # the top-level re-embed: nobody waits (#5819)
+    db.add_after_commit_hook(lambda: _progress_add(library, len(doc_ids), db_path=str(db.path)))
 
 
 # ---------------------------------------------------------------------------
