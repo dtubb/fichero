@@ -199,6 +199,51 @@ struct MenuShortcutUniquenessTests {
         }
     }
 
+    /// Chords the macOS HIG gives a fixed meaning in every app's menus. A menu item may take one only for
+    /// that meaning, and the meaning is not decidable from source, so every item that takes one today
+    /// is in `standardChordBaseline` and the list may only shrink.
+    private static let hig: [String: String] = [
+        "g-command": "Find Next",
+        "g-command+shift": "Find Previous",
+        "w-command": "Close Window",
+        "w-command+shift": "Close Window (Safari-style Close All Tabs)",
+        "w-command+option": "Close All",
+        "a-command+shift": "Applications / Select All variants",
+        "m-command": "Minimize",
+        "m-command+option": "Minimize All",
+        "f-command": "Find",
+    ]
+
+    /// `file|chord` of every menu item that takes a chord in `hig` today. A new entry fails the test; an
+    /// entry that no longer matches a mint also fails it, so the count only falls.
+    private static let standardChordBaseline: Set<String> = [
+        "App/Menus/FocusedCommands/SegmentMenuCommands.swift|g-command",
+        "App/Menus/ViewMenuPaneSections.swift|g-command+shift",
+        "App/Menus/FocusedCommands/SegmentMenuCommands.swift|a-command+shift",
+        "App/Menus/ImagePreviewMenuCommands.swift|m-command+option",
+        "App/Menus/FocusedCommands/SegmentMenuCommands.swift|w-command+shift",
+        // Find in Page is ⌥⌘F with no ⌘F beside it (the pairing rule); the check below.
+        "App/Menus/ViewMenuPaneSections.swift|f-command+option",
+    ]
+
+    @Test("no menu item takes a standard macOS chord beyond the baseline, and the baseline only falls")
+    func noMenuItemTakesAStandardChordBeyondTheBaseline() throws {
+        let mints = try allMints()
+        var offenders: Set<String> = []
+        for mint in mints {
+            let chord = "\(mint.key)-\(mint.modifiers)"
+            if Self.hig[chord] != nil { offenders.insert("\(mint.file)|\(chord)") }
+            // ⌥⌘F is the Find family's "Find in Page" only when ⌘F is Find beside it.
+            if chord == "f-command+option", !mints.contains(where: { "\($0.key)-\($0.modifiers)" == "f-command" }) {
+                offenders.insert("\(mint.file)|\(chord)")
+            }
+        }
+        let added = offenders.subtracting(Self.standardChordBaseline).sorted()
+        let stale = Self.standardChordBaseline.subtracting(offenders).sorted()
+        #expect(added.isEmpty, "new items take a standard macOS chord: \(added)")
+        #expect(stale.isEmpty, "baseline entries that no longer exist — delete them: \(stale)")
+    }
+
     /// The Project menu's chords (ruled 2026-10-10): Start is ⇧⌘↩ and Find the Documents is ⇧⌘D
     /// (⌥⌘K is the Preview's Check markup tool), each minted once, on its shared button, and claimed by nothing else ANYWHERE in the app — not only
     /// under `App/` and `Views/Shell/`, since a context menu or a pane could mint either.
@@ -289,7 +334,14 @@ struct MenuShortcutUniquenessTests {
             pattern: #"KeyboardShortcut\(\s*"(.)"\s*,\s*modifiers:\s*\[([^\]]+)\]\s*\)"#
         )
         let toolButtonKey = try NSRegularExpression(pattern: #"key:\s*"(.)""#)
-        let previewOrSidebarShortcut = try NSRegularExpression(pattern: #"shortcut:\s*"(.)""#)
+        let forwardedShortcut = try NSRegularExpression(pattern: #"shortcut:\s*"(.)""#)
+        let forwardingDeclaration = try NSRegularExpression(
+            pattern: #"KeyEquivalent\(Character\(shortcut\)\)\s*,\s*modifiers:\s*\[([^\]]+)\]"#
+        )
+        let forwardedModifiers: String? = forwardingDeclaration
+            .firstMatch(in: source, range: NSRange(source.startIndex..<source.endIndex, in: source))
+            .flatMap { Range($0.range(at: 1), in: source) }
+            .map { canonicalModifiers(String(source[$0])) }
 
         var mints: [Mint] = []
         var branchStack: [(group: Int, branch: Int)] = []
@@ -346,13 +398,18 @@ struct MenuShortcutUniquenessTests {
                     branchPath: branchPath
                 ))
             }
-            if file == "App/Menus/ViewMenuLayoutSections.swift" || file == "App/Menus/ViewMenuCommands.swift",
-               let match = previewOrSidebarShortcut.firstMatch(in: rawLine, range: range),
+            // Discovered, not listed: any file whose button forwards a `shortcut: String` parameter into
+            // `.keyboardShortcut(KeyEquivalent(Character(shortcut)), modifiers: [...])` mints one chord per
+            // `shortcut: "x"` literal in that file, with the modifiers its own declaration names. A view
+            // moved to another file is picked up with it (the View menu's preview-mode chords were missed
+            // while this was a two-file list).
+            if let forwardedModifiers,
+               let match = forwardedShortcut.firstMatch(in: rawLine, range: range),
                let keyRange = Range(match.range(at: 1), in: rawLine) {
                 mints.append(Mint(
                     file: file, line: line,
                     key: String(rawLine[keyRange]).lowercased(),
-                    modifiers: canonicalModifiers(".command, .control"),
+                    modifiers: forwardedModifiers,
                     branchPath: branchPath
                 ))
             }
