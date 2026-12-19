@@ -2084,7 +2084,7 @@ def test_with_the_key_off_an_app_and_a_docs_step_do_not_run_trains_together(worl
 def test_a_landing_in_the_app_area_restarts_the_other_area_train_on_the_new_tip_once(world):
     t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
     by_area(t, {"h1": "app", "h2": "other"})
-    o = Overlap(t, 2, hold={"other": ("cancel", [])})
+    Overlap(t, 2, hold={"other": ("cancel", [])})
     go_threaded(t)
     rows = [r for r in journal.read() if r["event"] == "train"]
     assert any(r.get("state") == "train-rebase" and "app area" in r["detail"] for r in rows), "the landing named the train it restarts"
@@ -2096,13 +2096,14 @@ def test_a_landing_in_the_app_area_restarts_the_other_area_train_on_the_new_tip_
 def test_a_landing_in_the_docs_area_leaves_the_other_area_train_running(world):
     t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
     by_area(t, {"h1": "docs", "h2": "app"})
-    o = Overlap(t, 2)
+    Overlap(t, 2)
     go_threaded(t)
     assert not [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-rebase"] and t.trains.count(["l2/2"]) == 1
 
 
-def test_areas_at_once_needs_by_area():
-    with pytest.raises(ValueError, match="needs by_area"):
-        train.load({"train": {"areas_at_once": True}})
+def test_areas_at_once_is_a_live_key_off_by_default_and_idle_without_by_area():
     assert train.load({"train": {"by_area": True, "areas_at_once": True}}).areas_at_once
     assert not train.load({}).areas_at_once
+    from fichero_builder import train_areas
+    assert train_areas.busy(train.Cfg(areas_at_once=True), {"t"}, {"t": "app"}) == frozenset()
+    assert train_areas.busy(train.Cfg(areas_at_once=True, by_area=True), {"t"}, {"t": "app"}) == {"app"}

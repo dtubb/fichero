@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli
 from fichero_builder.queue_merge import _merge_outside, claimed, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -3798,8 +3798,8 @@ GATE_NO = ("cancelled", "swift-held", "timeout", "infra", "error")  # one of the
 AREA_SKIPS: dict = {}  # area -> trains that left while a step of it waited (fair boarding: at 3 it boards next)
 LAST_AREA = [""]
 FIRST_AREA = [""]  # the area of the train in flight
-TRAIN_AREAS: dict = {}  # tid -> its area, for the trains running now (local.train.areas-run-at-once)
-RESTARTED: dict = {}  # step key -> times a landing in another area cancelled its train: a step is restarted that way once
+TRAIN_AREAS: dict = {}  # tid -> its area, for the trains running now (train_areas)
+RESTARTED: dict = {}  # step key -> times a landing in another area cancelled its train (train_areas)
 
 
 def _mem(area: str) -> tuple[list, list]:
@@ -4187,31 +4187,6 @@ def _hosted_track(procs: Procs):
     return cand, pick
 
 
-def _busy_areas() -> frozenset:
-    """local.train.areas-run-at-once: the areas with a train running now; none with the key off."""
-    if not (TRAIN[0].areas_at_once and TRAIN[0].by_area):
-        return frozenset()
-    return frozenset(TRAIN_AREAS.get(t, "app") for t in _live_train_ids() if t in TRAIN_AREAS)
-
-
-def _rebase_others(tid: str, area: str, res: train.Result) -> None:
-    """local.train.areas-run-at-once: a landing in the app or other area moved the tip the other running train was built on, and its
-    files may have changed: that train stops and its steps board again at once, on the new tip (its green rungs of the same tree are
-    reused). A docs landing changes no file another area builds. A step is restarted this way once, so two areas cannot cancel
-    each other for ever."""
-    if not (TRAIN[0].areas_at_once and res.landed) or area in ("", "docs"):
-        return
-    for other in _live_train_ids() - {tid}:
-        oarea, started = TRAIN_AREAS.get(other, ""), TRAIN_STARTED.get(other)
-        keys = [x["key"] for x in started[1]] if started else []
-        if oarea in ("", "docs", area) or not keys or other in train.CANCEL or any(RESTARTED.get(k, 0) for k in keys):
-            continue
-        for k in keys:
-            RESTARTED[k] = RESTARTED.get(k, 0) + 1
-        train.CANCEL[other] = lambda a=area, t=tid: f"the tip moved: {t} landed in the {a} area"
-        journal.append("train", id=other, state="train-rebase", detail=f"{tid} landed in the {area} area: {other} ({oarea}) restarts on the new tip")
-
-
 def train_when_due(procs: Procs, chains: dict | None) -> None:
     """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
     (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
@@ -4266,7 +4241,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         RESUME.pop(tid)
         spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs, beside=beside, busy=_busy_areas())) is None:
+    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs, beside=beside, busy=train_areas.busy(TRAIN[0], _live_train_ids(), TRAIN_AREAS))) is None:
         return
     else:
         tid, spec, size, left, area = pick
@@ -4340,7 +4315,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             _train_memory(save_it=True)
         apply_train(res, spec)
         if not base_tid:
-            _rebase_others(tid, area, res)
+            train_areas.rebase(TRAIN[0], tid, area, res, _live_train_ids(), TRAIN_AREAS, TRAIN_STARTED, RESTARTED)
 
     def run_it(body=run_it):  # the loop's deadline entries for this train go when its thread ends (TRAIN_STARTED holds its spec)
         try:
