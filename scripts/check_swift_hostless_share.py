@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOSTED = "fichero/Tests/Unit"
 HOSTLESS = ("fichero/fichero-core/Tests", "fichero/fichero-api-client/Tests")
 FLOOR = 4000  # 0.5 x the tests counted on the day the guard was written (about 9,400)
-BASELINE_PER_MILLE = 12  # 122 of 9,785 tests; 27 host-less tests were deleted with the in-memory transport (#7309), it was 15
+BASELINE_PER_MILLE = 15  # 152 of 9,787 tests, after three api-client test files moved into the package (#7321)
 
 _TEST = re.compile(r"^[ \t]*(?:@Test\b|(?:@\w+[ \t]+)*(?:public[ \t]+)?func[ \t]+test\w*)", re.MULTILINE)
 
