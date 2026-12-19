@@ -815,6 +815,17 @@ Server:
 - `iiif.serve.search` — **[GAP]** (#5327) Content Search API 2.0 inside a served manifest.
 - `iiif.serve.content-state` — **[GAP]** (#5327) "Copy IIIF Link" on a selection gives a Content State link that
   opens any viewer on that region.
+- `iiif.client.content-search` — **[GAP]** (#6957) Fichero reads a source's Content Search as a client: it finds the
+  search service the manifest advertises, follows every result page, and keeps each hit's annotation and selector so
+  the hit opens on its canvas region. A manifest that advertises no search, or a search that does not answer, is
+  reported as "search not available", never as zero matches. It searches within one resource only; finding across
+  sources is the research adapters' (`ui/research-agent.md`). *Tests:* test_iiif_content_search_client.py (fixtures,
+  no network: paged hits kept with selectors; no service is not zero).
+- `iiif.client.change-discovery` — **[GAP]** (#6957) Fichero reads a source's Change Discovery stream as a client: it
+  keeps a checkpoint and the ids of the activities it has applied, applies add, update and remove, can replay a page
+  without applying an activity twice, and marks stale only the items an activity names (feeding
+  `iiif.change-is-detected`). *Tests:* test_iiif_change_discovery_client.py (fixtures, no network: a replayed page
+  changes nothing; a remove marks only its item).
 
 ### Acceptance (end to end, on a scratch library)
 
@@ -1114,6 +1125,12 @@ imports by reference from a local file server fixture. Waits on Open question 10
 - Behaviours: `iiif.scale.million-pages`, `iiif.scale.remote-runs-fetch-from-source`
 - Tests: fichero-server/tests/unit/importers/test_iiif_source_5671.py, test_iiif_million_canvases.py (not yet written)
 - Depends on: 1.5, 3.1
+- Size: M
+
+#### Step 6.5 — Content Search and Change Discovery, as a client (#6957)
+- Behaviours: `iiif.client.content-search`, `iiif.client.change-discovery`
+- Tests: test_iiif_content_search_client.py, test_iiif_change_discovery_client.py
+- Depends on: 1.5
 - Size: M
 
 ## Documentation matrix, preview harness, accessibility identifiers, UX completeness
