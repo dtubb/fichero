@@ -520,5 +520,5 @@ def test_resume_leaves_a_batch_and_a_recipe_with_one_out_running_after_every_res
     jobs.resume(db)
     states = {i: jobs.read_job(db, i)["state"] for i in (recipe, lone, batch)}
     # Nothing starts by itself after a quit (`activity.launch.nothing-starts-one-alert`): both recipe runs are paused for
-    # Continue, however many attempts they had; the batch is far-side, so its watcher row is left running to follow it.
-    assert states == {recipe: "paused", lone: "paused", batch: "running"}
+    # Continue, however many attempts they had; the batch is far-side, so its watcher row waits again for this engine to follow it (#8121).
+    assert states == {recipe: "paused", lone: "paused", batch: "waiting"}
