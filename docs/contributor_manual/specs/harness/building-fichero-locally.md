@@ -1603,17 +1603,24 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   Not built (2026-12-03, #6589): the rule counts per area once one train per area runs at the same time (4 of that
   area's last 5 green), and a depth past two is built only if an area holds 4 of 5 green and still queues. The gate is not
   lowered to raise the rate: at a 27% green share a second train is cancelled three times in four.
-- `local.train.swift-rung-also-on-github` [GAP] (#8091, owner 2026-12-18 "trains on GitHub"; step 1 of 3) — once `swift.yml` on
-  integration has 3 or more warm runs that restored its DerivedData cache, each train's Swift rung (build plus swift-tests: medians
-  508 s and 737 s on the iMac over 114 trains 12-16..12-18, max 1379 s and 2813 s) is also dispatched to `swift.yml` on GitHub's free
-  `xcode-27` runner at the train's candidate, report-only, beside the iMac's rung, which still decides. Like with like: the train's
-  swift-tests rung runs only the suites the diff can affect (`check_tool.swift_affected`, or the smoke set; 62 rows since 12-16,
-  median 6 suites, max 87, never the whole plan), so the GitHub run gets the same `-only-testing` selection, never the whole plan
-  (whose base reds, #8144, the iMac and GitHub share). One `train-swift-hosted` row per train records both results, the selection
-  and wall times, and `agree` (true, false, or none when GitHub did not run). A disagreement is an
-  alert, as a lying try is (`hosted.swift-try`). It holds the integration push's 1 running + 1 pending macOS job budget, never more.
+- `local.train.swift-rung-also-on-github` [PARTIAL] (#8091, owner 2026-12-18 "trains on GitHub"; step 1 of 3; built 2026-12-18, on
+  with `[ci].hosted_swift = "report-yml"`; the 3-warm-runs bar was met 12-18: warm builds 43.3, 11.0, 3.6 min, 3 of 3 cache hits) —
+  each train's swift-tests rung (medians 508 s build and 737 s tests on the iMac over 114 trains 12-16..12-18) is also dispatched to
+  `swift.yml` on GitHub's free `xcode-27` runner at the train's candidate, from the land branch, report-only, beside the iMac's
+  rung, which still decides and never waits for it. Like with like: the train's swift-tests rung runs only the suites the diff can
+  affect (`check_tool.swift_affected`, or the smoke set; 62 rows since 12-16, median 6 suites, max 87), so the GitHub run gets the
+  same `-only-testing` selection, and the whole plan only when the Mac ran the whole plan; its failing cases are judged against the
+  same known base reds (#8144) as the Mac's. The candidate goes to GitHub only after the public-boundary check and a clean gitleaks
+  scan of base..candidate (fail closed); a selection with an id `swift.yml` refuses (not `FicheroTests/...`) is not run. One train's
+  run at a time (another in flight: not run), so with the integration push's 1 running + 1 pending, at most 3 of the 5 macOS jobs.
+  One `ci` row `hosted-swift` per train records `workflow`, `selection`, both results, the seconds and `agreed` (true, false, or
+  none when either did not run). A disagreement is an alert (step `hosted-swift`), as a lying try is (`hosted.swift-try`). Tests:
+  `fichero-builder/tests/test_hosted_swift.py::test_a_trains_swift_rung_on_swift_yml_runs_the_trains_own_selection_from_the_land_branch_like_with_like`,
+  `::test_a_trains_candidate_goes_to_github_only_after_a_clean_gitleaks_scan_and_an_id_swift_yml_refuses_is_not_run`,
+  `::test_a_red_swift_yml_run_judges_only_new_cases_and_a_disagreement_with_the_mac_is_an_alert`, `::test_one_trains_swift_yml_run_at_a_time`.
+  Not built: a test that drives a whole train through the report-yml thread (the report thread itself is the one `report` uses).
 - `local.train.second-train-on-github` [GAP] (#8091, owner 2026-12-18; step 2 of 3) — after 10 trains in a row whose
-  `train-swift-hosted` row agrees (and no disagreement among the last 10), a second train (`local.train.second-train-on-the-first`)
+  `hosted-swift` row (workflow `swift.yml`) agrees (and no disagreement among the last 10), a second train (`local.train.second-train-on-the-first`)
   runs all of its rungs on GitHub: the Python tiers on hosted Linux (`hosted_python`, `hosted_whole`) and the Swift rung on
   `swift.yml`, so the iMac's build lock takes train A only. Its gate is unchanged: at least `[train].overlap_min_green` of the
   area's last 5 green (today: 66 green, 26 red, 11 unresolved, 9 swift-held, 2 conflict of 114 trains since 12-16), never more than

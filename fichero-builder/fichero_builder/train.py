@@ -1484,11 +1484,11 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     res_h = hosted_run(cand, sel)  # every Mac's build slots are taken: the hosted run is the rung
                     hosted_swift.journal_row(res_h, tid, "rung")
                     return hosted_swift.as_rung(res_h)
-                if hosted[0].hosted_swift == "report":
+                if hosted[0].hosted_swift in ("report", "report-yml"):
                     mac_done, mac = threading.Event(), {}
 
                     def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it
-                        res_h = hosted_run(cand, sel)
+                        res_h = hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel)
                         mac_done.wait()
                         hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     side = threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")

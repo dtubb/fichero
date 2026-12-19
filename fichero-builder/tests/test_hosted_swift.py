@@ -154,3 +154,79 @@ def test_the_check_has_no_start_or_poll_parameter_and_download_no_pattern():
     import inspect
     assert not {"start_s", "poll_s"} & set(inspect.signature(hosted_swift.check).parameters)
     assert "pattern" not in inspect.signature(ci.Hosted.download).parameters
+
+
+class YmlGh:
+    """A `Hosted` stand-in for swift.yml's red-log read: one failed job with a log."""
+
+    def __init__(self, log):
+        self.log = log
+
+    def jobs(self, run):
+        return [{"id": 5, "conclusion": "failure", "name": "Swift (tests)"}]
+
+    def failed_log(self, run, job):
+        return self.log
+
+
+@pytest.fixture
+def yml(tmp_path, monkeypatch):
+    """via_swift_yml with the scan, the tree and the dispatch faked; returns (calls, set_scan, set_got)."""
+    from fichero_builder import actions, check_tool, push_gate
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    calls = {"fetch": [], "scan": {"gitleaks_clean": True}, "got": {"state": "green", "run": 9}}
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tmp_path / "t"))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a: None)
+    monkeypatch.setattr(push_gate, "gitleaks_scan", lambda *a: calls["scan"])
+    monkeypatch.setattr(check_tool, "push_blocker", lambda *a: "")
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: calls["fetch"].append(a) or calls["got"])
+    return calls
+
+
+def _yml(sel, known=(), h=None):
+    return hosted_swift.via_swift_yml(".", ".", "t1", "b" * 40, SHA, "integration", sel, known, None, h=h)
+
+
+def test_a_trains_swift_rung_on_swift_yml_runs_the_trains_own_selection_from_the_land_branch_like_with_like(yml):
+    """local.train.swift-rung-also-on-github: the same -only-testing ids as the Mac, never the whole plan when the Mac ran a selection."""
+    res = _yml(["FicheroTests/B", "FicheroTests/A"])
+    assert res["state"] == "green" and res["workflow"] == "swift.yml" and res["selection"] == ["FicheroTests/A", "FicheroTests/B"]
+    a = yml["fetch"][0]
+    assert a[1] == SHA and a[2] == "train-t1" and a[3] == "integration" and a[4] == "tests" and a[5] == ["FicheroTests/A", "FicheroTests/B"]
+    assert _yml(None)["selection"] == "whole" and yml["fetch"][-1][5] == [], "the Mac ran the whole plan: so does GitHub"
+
+
+def test_a_trains_candidate_goes_to_github_only_after_a_clean_gitleaks_scan_and_an_id_swift_yml_refuses_is_not_run(yml):
+    yml["scan"] = {"gitleaks_clean": False, "stdout_tail": "leak"}
+    res = _yml(["FicheroTests/A"])
+    assert res["state"] == "wait" and "not pushed" in res["detail"] and not yml["fetch"], "fail closed: nothing pushed"
+    yml["scan"] = {"gitleaks_clean": True}
+    res = _yml(["FicheroUITests/A"])
+    assert res["state"] == "wait" and "FicheroTests ids only" in res["detail"] and not yml["fetch"]
+
+
+def test_a_red_swift_yml_run_judges_only_new_cases_and_a_disagreement_with_the_mac_is_an_alert(yml):
+    yml["got"] = {"state": "red", "run": 9}
+    log = "Failing tests:\n\tATests.testOld()\n\tATests.testNew()\n\n** TEST EXECUTE FAILED **\n"
+    res = _yml(["FicheroTests/ATests"], known=["ATests/testOld()"], h=YmlGh(log))
+    assert res["state"] == "red" and res["new"] == ["ATests.testNew()"] and res["known"] == ["ATests.testOld()"]
+    hosted_swift.journal_row(res, "t1", "report", True)
+    row = [r for r in journal.read() if r.get("state") == "hosted-swift"][-1]
+    assert row["agreed"] is False and row["workflow"] == "swift.yml" and row["selection"] == ["FicheroTests/ATests"]
+    alerts = [r for r in journal.read() if r["event"] == "alert"]
+    assert len(alerts) == 1 and alerts[0]["step"] == "hosted-swift" and "run 9" in alerts[0]["what"]
+    res = _yml(["FicheroTests/ATests"], known=["ATests/testOld()", "ATests.testNew"], h=YmlGh(log))
+    assert res["state"] == "green", "every failing case is a known base red: green, as the Mac judges it"
+
+
+def test_one_trains_swift_yml_run_at_a_time(yml):
+    hosted_swift._YML_BUSY.acquire()
+    try:
+        res = _yml(["FicheroTests/A"])
+    finally:
+        hosted_swift._YML_BUSY.release()
+    assert res["state"] == "wait" and "in flight" in res["detail"] and not yml["fetch"]
+
+
+def test_the_hosted_swift_key_takes_report_yml():
+    assert ci.load({"ci": {"hosted_swift": "report-yml"}}).hosted_swift == "report-yml"
