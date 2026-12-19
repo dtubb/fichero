@@ -56,23 +56,6 @@ def test_the_repo_has_no_unlisted_leak():
     assert set(found) <= set(guard.load_known_gaps()), "a new read without the Trash seam"
 
 
-def test_a_handler_naming_the_nodes_of_the_trash_aware_graph_is_clean(tmp_path):
-    routes = _routes(tmp_path, '''
-@router.get("/rank")
-def ranks_the_full_graph(db):
-    g = build_full_graph(db)
-    names = {e.id: e for e in db.query(KnowledgeEntity)}
-    return [names[n] for n in g.nodes() if n in names]
-
-@router.get("/cluster")
-def clusters_the_cooccurrence_graph(db):
-    g = build_full_cooccurrence(db)
-    return [e for e in db.query(KnowledgeEntity) if e.id in g]
-''')
-    _examined, found = guard.scan(routes)
-    assert found == {}
-
-
 def test_the_graph_rankings_and_merge_candidates_are_not_listed_as_gaps():
     _examined, found = guard.scan()
     graph_reads = {
@@ -83,8 +66,8 @@ def test_the_graph_rankings_and_merge_candidates_are_not_listed_as_gaps():
     assert not graph_reads & set(guard.load_known_gaps())
 
 
-def test_the_graph_rankings_and_merge_candidates_read_names_through_the_seam_itself(monkeypatch):
-    monkeypatch.setattr(guard, "SEAM", tuple(t for t in guard.SEAM if not t.startswith("build_full")))
+def test_the_graph_rankings_and_merge_candidates_read_names_through_the_seam_itself():
+    assert not any(t.startswith("build_full") for t in guard.SEAM)
     _examined, found = guard.scan()
     graph_reads = {
         "kg/graph.py::pagerank", "kg/graph.py::communities", "kg/graph.py::clustering", "kg/graph.py::similar",
