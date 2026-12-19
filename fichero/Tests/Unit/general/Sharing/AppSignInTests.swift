@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import OpenAPIRuntime
 import Testing
 
 @testable import Fichero
@@ -76,6 +77,16 @@ extension AppSignInTests {
         let service = AppSignInService(transport: transport, keys: FixedOwner(try MLDSA65.PrivateKey()), clients: clients)
         await #expect(throws: AppSignInService.Failure.notRegistered) { try await service.signIn() }
         #expect(clients.clientID() == nil)
+    }
+
+    @Test("a refusal keeps its status and carries the engine's words beside it (#3931)")
+    func refusalCarriesTheEngineWords() async {
+        let body = UndocumentedPayload(body: HTTPBody(#"{"detail":"This client was revoked."}"#))
+        let refusal = await SignInRefusal.refused(409, body)
+        #expect(refusal == SignInRefusal.refused(statusCode: 409))
+        #expect(refusal.errorDescription == "This client was revoked.")
+        let bare = await SignInRefusal.refused(503, UndocumentedPayload())
+        #expect(bare.errorDescription == "The engine refused the sign-in (HTTP 503).")
     }
 
     @Test("a transient engine failure does not forget the client")

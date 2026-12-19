@@ -15,8 +15,8 @@ nonisolated struct GeneratedKeySignInTransport: KeySignInTransport, @unchecked S
             throw SignInRefusal.refused(statusCode: 401)
         case .unprocessableContent:
             throw SignInRefusal.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw SignInRefusal.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SignInRefusal.refused(statusCode, payload)
         }
     }
 
@@ -31,8 +31,8 @@ nonisolated struct GeneratedKeySignInTransport: KeySignInTransport, @unchecked S
             throw SignInRefusal.refused(statusCode: 401)
         case .unprocessableContent:
             throw SignInRefusal.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw SignInRefusal.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SignInRefusal.refused(statusCode, payload)
         }
     }
 }

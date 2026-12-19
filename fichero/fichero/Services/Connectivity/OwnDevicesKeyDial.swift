@@ -22,7 +22,7 @@ enum OwnDevicesKeyDial {
             dial: for address in OwnDevicesItem.ordered(item.addresses) {
                 do {
                     return .session(address: address, token: try await keySignIn(address))
-                } catch SignInRefusal.refused(statusCode: 401) {
+                } catch let refusal as SignInRefusal where refusal.statusCode == 401 {
                     break dial
                 } catch {
                     continue

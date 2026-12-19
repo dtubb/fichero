@@ -1,6 +1,7 @@
 import FicheroAPIClient
 import Foundation
 import Observation
+import OpenAPIRuntime
 import OSLog
 
 /// Observable auth/session state for multi-user login (EPIC #2021/#2022).
@@ -200,8 +201,8 @@ final class SessionStore {
             log.info("Signed in as \(payload.user.username, privacy: .public)")
         case .unprocessableContent:
             throw AuthError.invalidInput
-        case .undocumented(let statusCode, _):
-            throw AuthError.login(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AuthError.login(statusCode: statusCode).orEngineWords(payload)
         }
     }
 
@@ -222,8 +223,8 @@ final class SessionStore {
             try await login(username: username, password: password)
         case .unprocessableContent:
             throw AuthError.invalidInput
-        case .undocumented(let statusCode, _):
-            throw AuthError.createOwner(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AuthError.createOwner(statusCode: statusCode).orEngineWords(payload)
         }
     }
 
@@ -282,8 +283,8 @@ final class SessionStore {
             log.info("Redeemed invite, signed in as \(payload.user.username, privacy: .public)")
         case .unprocessableContent:
             throw AuthError.invalidInput
-        case .undocumented(let statusCode, _):
-            throw AuthError.redeemInvite(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AuthError.redeemInvite(statusCode: statusCode).orEngineWords(payload)
         }
     }
 
@@ -306,7 +307,10 @@ final class SessionStore {
             case .ok(let okResponse):
                 currentUser = try? okResponse.body.json
                 return 200
-            case .undocumented(let statusCode, _):
+            case .undocumented(let statusCode, let payload):
+                // Read by status; the engine's words go to the log.
+                let words = await EngineErrorDetail.message(from: payload) ?? "no detail"
+                log.info("Session probe refused: HTTP \(statusCode): \(words, privacy: .public)")
                 return statusCode
             }
         } catch {
@@ -362,25 +366,44 @@ enum AuthError: LocalizedError, Equatable {
     case login(statusCode: Int)
     case createOwner(statusCode: Int)
     case redeemInvite(statusCode: Int)
+    /// The engine refused, with a status the app has no sentence for, in its own words (#3931).
+    case engineRefused(statusCode: Int, words: String)
 
-    var errorDescription: String? {
+    /// This error when the app has its own sentence for the status; else the engine's words when the body has them.
+    func orEngineWords(_ payload: UndocumentedPayload) async -> AuthError {
+        guard ownWords == nil, let statusCode = statusCode, let words = await EngineErrorDetail.message(from: payload) else { return self }
+        return .engineRefused(statusCode: statusCode, words: words)
+    }
+
+    private var statusCode: Int? {
+        switch self {
+        case .invalidInput: return nil
+        case .login(let statusCode), .createOwner(let statusCode), .redeemInvite(let statusCode): return statusCode
+        case .engineRefused(let statusCode, _): return statusCode
+        }
+    }
+
+    /// The app's sentence for a refusal it knows; nil for a status it has none for.
+    private var ownWords: String? {
         switch self {
         case .invalidInput:
             return "Please enter a valid username and password."
+        case .engineRefused(_, let words):
+            return words
         case .login(let statusCode):
             switch statusCode {
             case 401: return "Incorrect username or password."
             case 403: return "This account is disabled. Ask an owner to re-enable it."
             case 404: return "Multi-user login is not enabled on this server."
             case 429: return "Too many attempts. Wait a moment and try again."
-            default: return "Sign-in failed (error \(statusCode))."
+            default: return nil
             }
         case .createOwner(let statusCode):
             switch statusCode {
             case 403: return "Owner setup must run on the same Mac as the engine."
             case 409: return "That username is already taken."
             case 404: return "Multi-user login is not enabled on this server."
-            default: return "Could not create the owner account (error \(statusCode))."
+            default: return nil
             }
         case .redeemInvite(let statusCode):
             switch statusCode {
@@ -388,8 +411,18 @@ enum AuthError: LocalizedError, Equatable {
             case 409: return "That account already exists. Sign in instead."
             case 404: return "Multi-user login is not enabled on this server."
             case 429: return "Too many attempts. Wait a moment and try again."
-            default: return "Could not redeem the invite (error \(statusCode))."
+            default: return nil
             }
+        }
+    }
+
+    var errorDescription: String? {
+        if let ownWords { return ownWords }
+        switch self {
+        case .login(let statusCode): return "Sign-in failed (error \(statusCode))."
+        case .createOwner(let statusCode): return "Could not create the owner account (error \(statusCode))."
+        case .redeemInvite(let statusCode): return "Could not redeem the invite (error \(statusCode))."
+        case .invalidInput, .engineRefused: return nil
         }
     }
 }

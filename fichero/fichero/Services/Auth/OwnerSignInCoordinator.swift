@@ -1,6 +1,14 @@
 import FicheroAPIClient
 import Foundation
+import OpenAPIRuntime
 import OSLog
+
+nonisolated extension SignInRefusal {
+    /// The refusal for an undocumented status: the status, with the engine's `detail` when the body gave one.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> SignInRefusal {
+        SignInRefusal(statusCode: statusCode, words: await EngineErrorDetail.message(from: payload))
+    }
+}
 
 /// The generated client behind `SignInTransport`: the three engine calls app sign-in needs.
 nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendable {
@@ -18,8 +26,8 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
             throw Failure.refused(statusCode: 401)
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw Failure.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await Failure.refused(statusCode, payload)
         }
     }
 
@@ -33,8 +41,8 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
             throw Failure.refused(statusCode: 401)
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw Failure.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await Failure.refused(statusCode, payload)
         }
     }
 
@@ -52,8 +60,8 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
             throw Failure.refused(statusCode: 403)
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw Failure.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await Failure.refused(statusCode, payload)
         }
     }
 
@@ -71,8 +79,8 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
             return try okResponse.body.json.client.id
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw Failure.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await Failure.refused(statusCode, payload)
         }
     }
 
@@ -90,8 +98,8 @@ nonisolated struct GeneratedSignInTransport: SignInTransport, @unchecked Sendabl
             return try okResponse.body.json.client.id
         case .unprocessableContent:
             throw Failure.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw Failure.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await Failure.refused(statusCode, payload)
         }
     }
 }
