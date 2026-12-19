@@ -1458,3 +1458,14 @@ Open after the consolidation of 2026-12-19 (#8125); none is answered here.
    the page outright (a wrong script for a reading or a translation is the candidate)?
 6. Where a library's languages live: one ordered list of language tags on the library's settings, resolved after the
    page and the project (ruling 14 says the settings; the shape is proposed).
+7. The spec `test-errors-langs`, named by the work on errors and languages, does not exist in this tree: should it be
+   written as its own spec, or does `../compute/correct-measure-distil.md` section F (the errors table, the five script
+   families and the 17 tests) stay its home? Until answered, section F points to it by name and does not repeat it.
+8. The test that pins the absence of a library language table
+   (`fichero-server/tests/unit/models/test_project_declared_scripts.py`, lines 223 to 227) must change with the table of
+   ruling 14. Is the settings record the whole change, or does the owner also want the project's declared script and
+   language kept as one record?
+9. The "Train a Model" step kind (`train-a-model`) and Set Up's Train page are replaced by a step's Teach tab (conflict 3).
+   Should a recipe saved with that step keep running until the Teach tab ships, or is it removed from the table at once?
+10. `detect_regions_vlm` appears dead (only the preset manifest names it). Proposed: its id stays in the alias table of
+    section J so an old recipe still resolves, and the graph itself is retired. Right?
