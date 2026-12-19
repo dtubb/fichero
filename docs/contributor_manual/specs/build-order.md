@@ -83,7 +83,7 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 
 | # | Step | Spec lines | Files | Test | Lane |
 |---|---|---|---|---|---|
-| 0.1 | Shared fixtures for five script families, with provenance and the render script | #8125; add a section to `source/languages-scripts-signs.md` | `fichero-server/tests/fixtures/languages/<family>/` | `test_every_family_fixture_has_provenance_and_renders` | P |
+| 0.1 | Shared fixtures for five script families, with provenance and the render script | #8125; add a section to `source/languages-scripts-signs.md` | a new languages folder in the server's test fixtures, one sub-folder per family | `test_every_family_fixture_has_provenance_and_renders` | P |
 | 0.2 | The 17 per-step-kind tests over the five families; known failures as strict expected failures naming their line | section 7.2; `source.onboard.defaults.matrix-measured` (#5969) | a new `test_step_kinds_across_scripts` in the languages unit tests | the 17 tests themselves | O |
 | 0.3 | The ratchet and the generated coverage table | #8125 | `scripts/`, the contributor manual's testing page | `test_no_step_kind_loses_a_script_family` | P |
 | 0.4 | Replace the fixtures that look private or copyrighted (after question 2) | none yet; add to the Testing Constitution | the files in question 2 | `test_every_fixture_has_a_provenance_line` | P |
@@ -132,7 +132,7 @@ One lane for 3.1 to 3.6 (they share `start.py`, `answers.py` and the carriers); 
 
 | # | Step | Spec lines | Files | Test | Lane |
 |---|---|---|---|---|---|
-| 3.1 | Normalise profiles as data; a generic profile; the neutral carrier | `processing-model.md` section G; build order Stage 2 (Steps 2.1, 2.2) | `fichero-server/src/fichero_server/recipes/seed/normalise-profiles/` (new), `start.py:45-54`, a new `normalise.json` | `test_level_prompts_come_from_a_profile` (named in the spec) | O |
+| 3.1 | Normalise profiles as data; a generic profile; the neutral carrier | `processing-model.md` section G; build order Stage 2 (Steps 2.1, 2.2) | a new folder of normalise profiles under the recipes seed data, `start.py:45-54`, a new `normalise.json` | `test_level_prompts_come_from_a_profile` (named in the spec) | O |
 | 3.2 | Translate as a generic step with `from` and `into`; the neutral carrier; no default target | `recipe-designer.md` section 6b; `:900` | `start.py:787`, `text_translate.py:62`, `translate.py:109`, a new `translate.json` | `test_a_translation_records_its_language` | O |
 | 3.3 | Chains: `translate_into` becomes a list of hops; each hop a step that reads the hop before; a step kind may appear more than once | conflict 8; #7162 | `fichero-server/src/fichero_server/recipes/answers.py:127`, `:220-243`; `stages.py:140-144`; `recipe.py` | step 0.2's test 8 (two hops, each tied to the source line) | O |
 | 3.4 | Every derived reading ties to its source segment | `source.tie.*` (#6415, #6443); `processing-model.md:374-379` | `fichero-server/src/fichero_server/workflows/tool_outputs.py`, the writers of normalise and translate output | `test_every_reading_of_a_line_points_at_that_line` | O |
@@ -165,7 +165,7 @@ Depends on Stages 2 and 3. One lane: every step edits the same folder and the sa
 | # | Step | Spec lines | Files | Test | Lane |
 |---|---|---|---|---|---|
 | 5.1 | The main window's Workflows mode is hidden | `recipes-window.md` Step 1.1 | `fichero/fichero/App/Menus/ViewMenuCommands.swift:176-185` | an app test | P |
-| 5.2 | The Recipes scene and its ways in | Steps 1.2, 1.3 | the app's scene file; a new `fichero/fichero/Views/RecipesWindow/` | an app test that the window opens | O |
+| 5.2 | The Recipes scene and its ways in | Steps 1.2, 1.3 | the app's scene file; a new Recipes window folder in the app's views | an app test that the window opens | O |
 | 5.3 | The Inspector's groups and words | Step 1.4 | `fichero/fichero/Views/Onboarding/RecipeStepsView.swift` | a string test | O |
 | 5.4 | The engine reads a recipe library; a copy keeps its origin | `recipes-window.md:171-189` | a route under `/api/recipes/` | `test_a_copied_recipe_remembers_its_origin` | O |
 | 5.5 | The step list; List and Canvas for a step | Steps 2.1, 2.2 | the new window; the existing canvas | an app test | O |
