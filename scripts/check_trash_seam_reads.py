@@ -34,6 +34,9 @@ KINDS = frozenset({"KnowledgeClaim", "KnowledgeEntity", "Annotation", "Note", "A
 SEAM = (
     "trash_visibility", "visible_claims", "visible_entities", "visible_annotations", "visible_notes",
     "visible_document_ids", "claim_is_hidden", "trashed_document_ids", "trashed_ids", "hide_trashed",
+    # The full graphs are built through the seam (`knowledge/graph.py::_build_cached`), so a handler that ranks one and
+    # looks its nodes' names up shows nothing the graph left out.
+    "build_full_graph", "build_full_cooccurrence",
 )
 #: 443 GET handlers examined when set (2026-11-05); a tripwire at half, not a ratchet (#4487).
 SCAN_FLOOR = 220
