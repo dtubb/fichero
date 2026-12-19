@@ -5722,7 +5722,7 @@ def fichero_mcp_servers_create(
 
 def fichero_mcp_servers_take_migrated_secrets(
 ) -> Any:
-    'Take Migrated Mcp Secrets\n\nHand the values moved out of existing rows to the app once, so it can keep them in the Keychain (#8070).\n\nRoute: POST /api/mcp-servers/secrets/take-migrated (toolset `mcp-servers`; changes data, as the agent account when one exists).'
+    'Take Migrated Mcp Secrets\n\nThe values of rows saved before #8070, for the app to keep in the Keychain. Read-only: a row keeps its values\nuntil the app supplies them (`PUT .../secrets`), which is what moves them out (#8070).\n\nRoute: POST /api/mcp-servers/secrets/take-migrated (toolset `mcp-servers`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/mcp-servers/secrets/take-migrated")
 
 

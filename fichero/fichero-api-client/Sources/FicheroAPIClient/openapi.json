@@ -60366,7 +60366,7 @@
           "mcp-servers"
         ],
         "summary": "Take Migrated Mcp Secrets",
-        "description": "Hand the values moved out of existing rows to the app once, so it can keep them in the Keychain (#8070).",
+        "description": "The values of rows saved before #8070, for the app to keep in the Keychain. Read-only: a row keeps its values\nuntil the app supplies them (`PUT .../secrets`), which is what moves them out (#8070).",
         "operationId": "take_migrated_mcp_secrets_api_mcp_servers_secrets_take_migrated_post",
         "responses": {
           "200": {
@@ -93919,7 +93919,7 @@
           "servers"
         ],
         "title": "MCPMigratedSecretsResponse",
-        "description": "Values moved out of existing rows at start, handed over once: server id -> {\"env\", \"headers\"}."
+        "description": "Values still held by rows saved before #8070: server id -> {\"env\", \"headers\"}."
       },
       "MCPSecretsRequest": {
         "properties": {
