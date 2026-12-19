@@ -136,11 +136,14 @@ the other deleted; Stage 1 does that before anything else is built on the import
   path and by upload (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* a
   layout file that names its image inside is not matched against the twins; and the behaviour must survive the
   move to one set importer, which is why it rides that step.
-- `importer.format-coverage-gaps` — **[PARTIAL]** (#7263) every format the importer accepts either yields a page
+- `importer.format-coverage-gaps` — **[OK]** (#7263) every format the importer accepts either yields a page
   with its text or says in words why not. *Built:* the fixture set of accepted formats; a legacy `.doc` lands with
   its text; audio, video and HEIC stills with no text carry `no_text_reason`, a sentence
   (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). Transcribing audio is not this spec's
-  work; the reason on the page is. *Not built:* the Mac app does not yet show `no_text_reason`.
+  work; the reason on the page is. The Reader prints that sentence where the page's text would be: the Mac app's
+  Reader is the engine's document view, so the tests are the engine's
+  (`test_a_page_with_no_text_carries_the_importers_reason` in `fichero-server/tests/unit/api/test_routes_views.py`,
+  `test_an_empty_page_says_the_importers_reason` in `fichero-server/tests/unit/core/test_document_view_template.py`).
 - `importer.image-ingest-limit-200-megapixels` — **[OK]** (#5183) an image up to 200 megapixels imports and
   opens. *Built:* the limit, and the display-size picture an image of 70 megapixels opens from, its original
   untouched (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). The `derivatives: queue stalled`
