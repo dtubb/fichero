@@ -266,7 +266,8 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   with a not-run check is not done. *Test (to write):* test_research_check_not_run.py.
 - `research.ops.critic.a-different-larger-model` — **[GAP]** (#2069 → #6991) what passes the scripts is read by a
   critic on the engine's check runs (`api/routes/check.py`), with a checklist per step kind, on a model that is not
-  the one that did the step and is of a larger tier. Its verdict and findings are on the step's row beside the
+  the one that did the step and is of a larger tier, and of a different family where the library allows one (where
+  it does not, the row says both were local); the critic is a check run, not a second driver. Its verdict and findings are on the step's row beside the
   scripts' results, labelled as a model's reading. A step whose driver and critic would be the same model refuses to
   be judged, and says so. *Test (to write):* test_research_critic_differs.py.
 - `research.ops.autofix.twice-then-up-then-parked` — **[GAP]** (#2069 → #6990) a red check sends the step back with
@@ -279,7 +280,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
 ### D. Stops, caps, cloud, the journal
 
 - `research.ops.stops.five-are-the-persons` — **[GAP]** (#1848 → #6992) these actions refuse a model's account, in the
-  action layer, for every driver and every role it holds: approving a brief; accepting staged imports; any action
+  action layer, for every driver and every role it holds: approving a brief; accepting staged imports; landing findings; any action
   that stores or uses a catalogue's login; raising or removing a cap; merging two people; and writing or changing a
   note other than the folder's dossier, search log and questions. No setting grants them. Each refusal leaves an
   audit row. *Built:* a write allowlist for the chat (`actions/chat_tools.py` `is_write_allowed`); not built: the
@@ -469,6 +470,18 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   token for the builder's worker, the pilot's project configuration and approved brief. *Test (to write):*
   test_pilot_policy_allowlist.py, in the builder's tests (a tool outside the three groups is refused).
 
+### J. Findings and landing (DRAFT 2026-12-19)
+
+- `research.ops.findings.four-facts-stored-apart` — **[GAP]** (#6957) a finding stores four facts apart: who produced it (the model and its role, or the person), the evidence it rests on, who reviewed it, and the decision. An edit or an accept keeps the original proposal and the identity of the model that made it beside the result. The maker is set by the server from the account that wrote, never from what the caller says. *Tests:* test_research_findings_four_facts.py (an edited finding keeps the proposal; a caller-supplied maker is ignored).
+- `research.ops.findings.rungs-in-order` — **[GAP]** (#6957) a finding climbs its rungs in one order and stops at the first that fails, which its row names: the anchor holds, an outside statement is cited (`research.cite.outside-statement-anchored`), what it rests on is accepted, it contradicts nothing recorded, coverage is stated, two readings agree, the critic's reading, and the person. The first five are scripts with no model. *Tests:* test_research_findings_rungs.py (each rung refuses a fixture finding and names itself).
+- `research.ops.findings.no-accept-the-rest` — **[GAP]** (#6957) there is no "accept the rest" for interpretations, merges of two people or places, or findings that contradict a recorded statement: each takes its own decision (`review.no-bulk-accept-for-judgements`). A verbatim source statement that passed every rung may be accepted with others in one batch. *Tests:* test_research_findings_no_bulk_judgement.py (a batch with an interpretation in it is refused for that row).
+- `research.ops.findings.conflicts-reported-not-bisected` — **[GAP]** (#6957) before a landing, a script reports which findings depend on each other and which conflict, by the statements they rest on; a conflict is shown to the person as the two findings side by side. Nothing searches for a culprit by trying subsets. *Tests:* test_research_findings_conflict_report.py (two conflicting findings reported as a pair; dependent findings listed in order).
+- `research.ops.findings.ratchets` — **[GAP]** (#6957) four counts per project, each a script run at a landing: unanchored accepted statements stay at zero; segments read per milestone never fall (a falling share reopens the lead and says why); open contradictions fall only by a person's ruling, never by a re-run; the extractor's held-out figure does not fall when a model changes (`training/gate.py`; "not measured" is shown as not measured). A landing that would break one is refused, naming it. *Tests:* test_research_findings_ratchets.py (each count refuses a landing that breaks it).
+- `research.ops.findings.recheck-what-rests-on-a-change` — **[GAP]** (#6957) when a statement is rejected or re-read, or its source changes (`iiif.change-is-detected`), every accepted finding that rests on it is marked "rests on something that changed" and returns to the review list. Nothing is deleted. *Tests:* test_research_findings_recheck.py (a rejected statement returns the findings on it to review).
+- `research.ops.findings.landing-is-the-persons` — **[GAP]** (#6957) landing findings is the person's act: one landing is one undo set, named on the Console lane, and undoing it removes every statement it added and nothing else. *Tests:* test_research_findings_landing_undo.py (one undo removes exactly one landing).
+- `research.ops.stops.confirmed-in-the-app-on-every-route` — **[GAP]** (#6957, #6992) a protected decision (approving a brief, accepting, landing findings, a login, a cap, a merge, a note) called through AppleScript, the MCP `ui` toolset, `fichero_actions_invoke`, the API or a scheduled run opens a confirmation in the Mac app showing the exact change, and waits. A script that opens the sheet has not approved it; only the person's click does. The record holds the client that asked and the person who approved. *Today:* AppleScript verbs go straight to the action route as the person (`fichero/fichero/Services/AppleScript/FicheroActionCommand.swift:8-28`). *Tests:* test_research_stops_confirm_in_app.py (each route opens the sheet; a scripted press of the sheet's button is refused).
+- `research.ops.caps.reserved-before-concurrent-work` — **[GAP]** (#6957, #6993) before a step starts, the engine reserves its estimated maximum cost against the caps in one atomic write, counting retries, translation, second readings and the critic; after the step it reconciles to what was spent. Concurrent steps cannot together pass a cap. An outside agent's own model spending is not under Fichero's money cap and the run says so; the step, request, byte and duration caps still hold for it. *Tests:* test_research_caps_reserved.py (two concurrent steps cannot pass the cap; reconcile returns the unspent part).
+
 ## What this amends in `ui/research.md`
 
 That spec's 2026-11-21 revision is not landed; it is not edited here. When it lands, these are the differences to
@@ -609,6 +622,31 @@ behaviour and the same test file.
 - Size: M
 
 Waits for `kg/reconstruct-the-record.md` Step 0.2 (the one-in-ten hold-out).
+
+### Stage 4 — D: findings reviewed and landed (DRAFT 2026-12-19)
+
+#### Step 4.1 — Protected decisions ask in the app; caps reserved
+- Behaviours: `research.ops.stops.confirmed-in-the-app-on-every-route`, `research.ops.caps.reserved-before-concurrent-work`
+- Tests: test_research_stops_confirm_in_app.py, test_research_caps_reserved.py
+- Size: M
+
+#### Step 4.2 — The findings record and its rungs
+- Behaviours: `research.ops.findings.four-facts-stored-apart`, `research.ops.findings.rungs-in-order`
+- Tests: test_research_findings_four_facts.py, test_research_findings_rungs.py
+- Depends on: 2.1
+- Size: M
+
+#### Step 4.3 — Review and landing
+- Behaviours: `research.ops.findings.no-accept-the-rest`, `research.ops.findings.conflicts-reported-not-bisected`, `research.ops.findings.landing-is-the-persons`
+- Tests: test_research_findings_no_bulk_judgement.py, test_research_findings_conflict_report.py, test_research_findings_landing_undo.py
+- Depends on: 4.2
+- Size: M
+
+#### Step 4.4 — Ratchets and the re-check
+- Behaviours: `research.ops.findings.ratchets`, `research.ops.findings.recheck-what-rests-on-a-change`
+- Tests: test_research_findings_ratchets.py, test_research_findings_recheck.py
+- Depends on: 4.3
+- Size: M
 
 ## Risks, and what contains each
 
