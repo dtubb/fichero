@@ -116,7 +116,8 @@ def train(data: Path, adapter: Path, request: TrainExtractorHereRequest, gentle:
     with log.open("wb") as sink:
         # The command is an argument list without a shell; `base` is matched by the request's pattern and the
         # interpreter path comes from the MLX runtime.
-        child = subprocess.Popen(command, stdout=sink, stderr=subprocess.STDOUT)  # nosemgrep: python.django.security.injection.command.subprocess-injection.subprocess-injection
+        # nosemgrep: python.django.security.injection.command.subprocess-injection.subprocess-injection -- argument list, no shell; base pattern-checked (#6795)
+        child = subprocess.Popen(command, stdout=sink, stderr=subprocess.STDOUT)
         try:
             while child.poll() is None:
                 gentle.on_batch()  # raises the stop; a hold blocks here
