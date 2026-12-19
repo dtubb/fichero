@@ -86,7 +86,8 @@ extension RegionInteractionLayer {
                   let picked = selectedBoxIndices(), let union = Self.union(of: picked.map { allBoxes[$0].bbox }) else { return false }
             let reach = [Double(SelectionStyle.handleSide) / size.width * visible.width,
                          Double(SelectionStyle.handleSide) / size.height * visible.height]
-            guard let handle = BoxResize.grab(at: point, of: union, reach: reach) else { return false }
+            // An Expand tool takes a press anywhere over the selection; the edge is the one nearest the press on its axis.
+            guard let handle = pressedHandle(at: point, union: union, reach: reach) else { return false }
             let boxes = picked.map { allBoxes[$0].bbox }
             resizeDrag = BoxResize.Drag(
                 index: picked[0], handle: handle, bbox: boxes[0], indices: picked, origins: boxes, live: boxes, start: point
@@ -109,6 +110,15 @@ extension RegionInteractionLayer {
         }
     }
 
+    /// The handle a press at `point` takes: with an Expand tool chosen, the edge nearest the press on its axis for a press
+    /// anywhere over `union`; otherwise the edge or corner grabbed.
+    private func pressedHandle(at point: [Double], union: [Double], reach: [Double]) -> Int? {
+        let inside = point[0] >= union[0] && point[0] <= union[0] + union[2]
+            && point[1] >= union[1] && point[1] <= union[1] + union[3]
+        if let tool = windowState?.expandAxis, inside { return BoxResize.expandHandle(at: point, of: union, axis: tool) }
+        return BoxResize.grab(at: point, of: union, reach: reach)
+    }
+
     /// ⇧ fixes one axis by the drag's first direction (`segment-editor.expand-one-axis`); the boxes stay put until then.
     /// Letting go of ⇧ goes back to the free resize.
     private func resizeDragged(_ drag: BoxResize.Drag, to point: [Double], shift: Bool) {
@@ -116,7 +126,12 @@ extension RegionInteractionLayer {
         let place = BoxResize.position(of: drag.handle, on: union)
         var delta = [point[0] - place[0], point[1] - place[1]]
         resizeDrag?.axis = nil
-        if shift {
+        if let tool = windowState?.expandAxis {
+            resizeDrag?.axis = tool
+            // The press can be anywhere over the selection, so the edge moves by the drag, not to the pointer.
+            delta = [point[0] - drag.start[0], point[1] - drag.start[1]]
+            if tool == .horizontal { delta[1] = 0 } else { delta[0] = 0 }
+        } else if shift {
             let axis = drag.axis ?? BoxResize.axis(from: drag.start, to: point)
             resizeDrag?.axis = axis
             switch axis {

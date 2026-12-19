@@ -66,6 +66,16 @@ nonisolated enum BoxResize {
         return [min(minX, maxX), min(minY, maxY), max(abs(maxX - minX), minimum), max(abs(maxY - minY), minimum)]
     }
 
+    /// The edge an Expand tool moves for a press at `point` on `bbox`: vertical, the top edge from the upper half and the
+    /// bottom from the lower; horizontal, the left from the left half and the right from the right half. Returned as the
+    /// handle index (3, 4, 1 or 6), so `resizedTogether` with the drag's delta on that axis alone grows the box.
+    static func expandHandle(at point: [Double], of bbox: [Double], axis: Axis) -> Int {
+        switch axis {
+        case .vertical: return point[1] < bbox[1] + bbox[3] / 2 ? 3 : 4
+        case .horizontal: return point[0] < bbox[0] + bbox[2] / 2 ? 1 : 6
+        }
+    }
+
     /// What grabbing a handle or edge looks like under the pointer.
     enum Cursor: Equatable { case arrow, leftRight, upDown, diagonal }
 

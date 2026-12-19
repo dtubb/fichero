@@ -84,8 +84,9 @@ struct ZoomableImagePreview: View {
     }
 
     static let logger = Logger(subsystem: "app.fichero.fichero", category: "ZoomableImagePreview")
-    /// The segment editor's tool keys (Knife, Marker, Order, Brush, Paintbrush, the brushes' `[` `]`).
-    static let segmentToolKeys: Set<KeyEquivalent> = ["k", "m", "o", "b", "p", "[", "]"]
+    /// The segment editor's tool keys (Knife, Marker, Order, Brush, Paintbrush, Expand Vertically V, Expand Horizontally H,
+    /// the brushes' `[` `]`).
+    static let segmentToolKeys: Set<KeyEquivalent> = ["k", "m", "o", "b", "p", "v", "h", "[", "]"]
 
     /// Document ids in the +/-`radius` window around `currentId`, excluding `currentId` itself.
     /// Static so it can be called in unit tests without a live view (#2469).
