@@ -915,6 +915,7 @@ one step at a time, and no step of it may hold a feature lane up:
 
 #### Step 0.1 — the host-less rung, on the package that exists (#7318)
 - Behaviours: `code-org.core.rung`
+- A `swift-core` run that is the runner's, not the code's (no failed case, no Swift source error) is a `not-run` row whose detail is what the test run printed after `Build complete!`, never the build's tail (#8117); a green run with warning lines is green. Test: `test_an_env_red_swift_core_row_carries_what_the_test_run_printed_after_its_build_not_the_build`
 - Tests: the Builder pytest `test_swift_core_rung`; the 132 tests of fichero/fichero-api-client/Tests run by the rung on a runner with no screen session
 - Size: M
 Tests: <fichero-builder/tests/test_swift_core_rung.py>

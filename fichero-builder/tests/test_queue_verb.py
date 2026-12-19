@@ -923,3 +923,30 @@ def test_a_lane_whose_feed_folder_is_gone_is_stopped_and_its_queued_step_starts_
     assert not [r for r in journal.read() if r["event"] == "lane-error"]
     queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
     assert fake.starts == [("m1", "1.1", 1)], "a fresh session starts for the queued step"
+
+
+def test_a_redelivered_brief_is_named_by_a_path_in_the_lanes_inbox_that_the_worker_can_read(tmp_path):
+    """#8105: the send-back text lived only in the builder's state dir; the jailed worker got permission denied and parked the step."""
+    from fichero_builder import jail
+    state, inbox = tmp_path / "state", tmp_path / "inbox"
+    state.mkdir(), inbox.mkdir()
+    fix = state / "sendback-9.txt"
+    fix.write_text("brief\n\nSent back by the manager: fix it\n")
+    fix.chmod(0o600)
+    got = Path(jail.readable_copy(str(inbox), str(fix)))
+    assert got.parent == inbox and not str(got).startswith(str(state)), "only the inbox is named"
+    assert got.read_text() == fix.read_text() and got.stat().st_mode & 0o044 == 0o044, "world-readable, like brief.txt and msg-N.txt"
+    assert jail.readable_copy("", str(fix)) == str(fix), "a lane with no inbox is not jailed: its own path"
+
+
+def test_redeliver_text_names_the_inbox_copy_of_a_sendback_never_the_state_path(tmp_path):
+    """#8105: the message redeliver sends names the lane inbox's ref- copy of the send-back, not the builder-state file."""
+    state, feed = tmp_path / "state", tmp_path / "feed"
+    state.mkdir(), feed.mkdir()
+    brief, fix = state / "brief.txt", state / "sendback-3.txt"
+    brief.write_text("brief\n")
+    fix.write_text("brief\n\nSent back: fix it\n")
+    from fichero_builder import jail
+    text = jail.redelivery_text(str(feed), queue.brief_of({"brief": str(brief), "resume_brief": str(fix)}))
+    assert str(feed / "ref-sendback-3.txt") in text and str(state) not in text
+    assert (feed / "ref-sendback-3.txt").read_text() == fix.read_text()

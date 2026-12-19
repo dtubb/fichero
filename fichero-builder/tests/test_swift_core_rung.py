@@ -121,9 +121,9 @@ def test_the_rung_has_its_own_time_budget_and_falls_back_to_the_build_one(tree, 
     assert check_tool.Config().swift_core_timeout_s == 2400
 
 
-def _remote(monkeypatch, tmp_path, stdout, exit_code=1):
+def _remote(monkeypatch, tmp_path, stdout, exit_code=1, stderr=""):
     """`_remote_build_locked` over a fake run_command: the remote `swift test` exits `exit_code` printing `stdout`."""
-    r = {"ok": exit_code == 0, "exit_code": exit_code, "timed_out": False, "seconds": 1, "stdout_tail": stdout, "stderr_tail": "", "errors": ""}
+    r = {"ok": exit_code == 0, "exit_code": exit_code, "timed_out": False, "seconds": 1, "stdout_tail": stdout, "stderr_tail": stderr, "errors": ""}
     monkeypatch.setattr(check_tool, "run_command", lambda n, *a, **k: {"ok": True} if n == "build-sync" else dict(r))
     monkeypatch.setattr(check_tool, "_stable_build_tree", lambda root, cfg: str(root))
     return check_tool._remote_build_locked(tmp_path, CFG, "m4", "/gate", check_tool.swift_core_argv(API), "swift-core", False)
@@ -141,3 +141,21 @@ def test_a_failing_swift_test_case_through_the_remote_build_is_red_not_not_run(t
 
 def test_a_swift_test_exit_naming_no_failed_case_is_the_runners_not_the_codes(tree, monkeypatch):
     assert _remote(monkeypatch, tree, "error: could not fetch swift-nio")["remote_env_red"]
+
+
+WARNINGS = "warning: 'fichero-core': found 2 file(s) which are unhandled; explicitly declare them as resources or exclude from the target\nBuild complete! (221.03 secs)\nExecuted 132 tests, with 0 failures"
+
+
+def test_a_green_run_with_warning_lines_is_green_not_env_red(tree, monkeypatch):
+    row = _remote(monkeypatch, tree, WARNINGS, exit_code=0)
+    assert row["ok"] and not row.get("remote_env_red")
+
+
+def test_an_env_red_swift_core_row_carries_what_the_test_run_printed_after_its_build_not_the_build(tree, monkeypatch):
+    row = _remote(monkeypatch, tree, "Compiling Foo.swift", stderr="Build complete! (221.03 secs)\nerror: no tests found; create a target in the 'Tests' directory")
+    assert row["remote_env_red"]
+    assert "no tests found" in row["results"][0]["stderr_tail"] and "Build complete" not in row["results"][0]["stderr_tail"]
+    journal.append("runner", **_row("imac:~/g"))
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: row)
+    check_tool.swift_core(tree, [f"{API}/Package.swift"], CFG)
+    assert any(r.get("state") == "not-run" and "no tests found" in r.get("detail", "") for r in journal.read())
