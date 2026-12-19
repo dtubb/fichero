@@ -31,8 +31,8 @@
 
 1. **One Recipes window.** The main window's Workflows mode moves there: it is hidden in the main window, and editing
    lives in Recipes. The main window keeps running: the Run Steps bar and the Inspector's Recipe section stay.
-2. **The words** are recipe, step and tool, with **instructions** (a tool's or step's prompt and settings) and
-   **ingredients** (what a step takes in: the pages, lines and readings it needs).
+2. **The words** are defined only in `../source/processing-model.md`, sections A and B (Recipe, Step, Tool, Instructions,
+   Ingredients, Makes).
 3. **Training is part of a step.** A person fine-tunes a step, in the step's Inspector, with its runs and results.
    There is no Training window. Models & Providers keeps the models; a trained model is a model there, with where it
    came from.
@@ -510,8 +510,9 @@ is untouched. Today one flag (`isWorkflowsEnabled`) shows all of these; it becom
   hidden mode opens in Library, as a retired mode does on restore, and says nothing. *Test (to write):*
   MainSidebarHasNoWorkflowsTests, aWorkspaceSavedInTheHiddenModeRestoresToLibrary.
 - `recipes-window.words.recipe-step-tool` — **[GAP]** (#6052; app) every label in this window says Recipe, Step or
-  Tool; "workflow", "chain", "node", "stage" and "compound tool" appear in no string the person reads here; a Tool
-  made of other tools is listed as a Tool with "made of N tools" (N its count) as secondary text. *Test (to write):*
+  Tool (the words are `../source/processing-model.md` sections A and B); "workflow", "chain", "node", "stage" and
+  "compound tool" appear in no string the person reads here; a Tool made of other tools is listed as a Tool with "made
+  of N tools" (N its count) as secondary text. *Test (to write):*
   RecipesWindowWordsTests, noLabelSaysWorkflowOrNode (a check over the window's string keys) and
   aToolMadeOfToolsSaysItsCount.
 - `recipes-window.words.instructions-and-ingredients` — **[GAP]** (#6052; app; pending owner ruling, Recipes question

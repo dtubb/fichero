@@ -48,14 +48,11 @@ Under "**Exists**", an id with no mark is [OK]; **(P)** marks PARTIAL, **(G)** G
 
 ## The words (one meaning each)
 
-**Answered by the owner on 2026-11-28** (`../../roadmap/questions.yaml`, questions 1 to 4): on screen a **Recipe**
-has **Steps** and a Step runs **Tools**. **"Stage" is dropped: a Set Up page is a page of steps.** "Workflow",
-"chain" and "node" appear on no screen: what carries a step out is the step's Tools wired together, and a Tool made
-of other tools is still a "Tool", with "made of 3 tools" as secondary text. The `designer.*` ids, the engine's
-`recipes/stages.py` and the route names keep their names. The lines below this section were written before the
-answer and still say "stage", "stage page" and "workflow"; they are read as "a Set Up page of steps" and "the
-step's Tools" until the vocabulary step of the roadmap's Phase 2 rewords them, and no label is to be built from the
-old words.
+The words (Recipe, Step, Tool; "workflow", "chain", "node" and "stage" off every screen) are defined only in
+`processing-model.md`, sections A and B. The `designer.*` ids, the engine's `recipes/stages.py` and the route names keep
+their names. The lines below were written before the 2026-11-28 answer and still say "stage", "stage page" and
+"workflow"; they are read as "a Set Up page of steps" and "the step's Tools" until the vocabulary step of the roadmap's
+Phase 2 rewords them, and no label is to be built from the old words.
 
 - **Recipe**, **Step**, **Tool**, **Instructions**, **Ingredients**, **Makes**, and how a step relates to the saved
   graph (the workflow) that carries it out: defined once, in `processing-model.md`, sections A and B. In short: the
