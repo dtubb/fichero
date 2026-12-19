@@ -5,8 +5,10 @@ Every figure is counted from the text of the lines of the set, read at ONE state
 the reading of `kind` (at `level`) that counts for each line (`counting_answers`). No model writes any field here, and no
 list is titled or ranked as important: the rows sort on the columns the caller names.
 
-A term is a word of a line after NFC and case folding, with the punctuation round it stripped (marks and signs stay,
-#8184); nothing else is normalised ("ſ" is not "s"; joining spellings is a person's proposal, a later step). A word is counted once for each place
+A term is a word of a line after NFC and lower-casing, with the punctuation round it stripped (marks and signs stay,
+#8184); nothing else is normalised: "ſ" is not "s", "ﬀ" is not "ff", "İ" is not "i" and "ß" is not "ss" (lower-casing,
+not Unicode case folding, which joins them); joining spellings is a person's proposal, a later step. A word's form is
+returned as written, never normalised. A word is counted once for each place
 it stands. Each term row carries `lines`: the query that returns the lines it counts (the concordance of that term).
 """
 
@@ -47,8 +49,8 @@ def _edge(char: str) -> bool:
 
 
 def normalise(word: str) -> str:
-    """The key of a word: NFC, case folded, edge punctuation off. Empty for a token that is only punctuation."""
-    word = unicodedata.normalize("NFC", word).casefold()
+    """The key of a word: NFC, lower-cased, edge punctuation off. Empty for a token that is only punctuation."""
+    word = unicodedata.normalize("NFC", word).lower()
     start, end = 0, len(word)
     while start < end and _edge(word[start]):
         start += 1
@@ -59,7 +61,7 @@ def normalise(word: str) -> str:
 
 def words_of(text: str) -> list[tuple[str, str]]:
     """(as written, key) of each word of the line that has a key, in text order."""
-    return [(token, key) for token in unicodedata.normalize("NFC", text).split() if (key := normalise(token))]
+    return [(token, key) for token in text.split() if (key := normalise(token))]
 
 
 def _unevenness(used: list[int], dated: int) -> float | None:

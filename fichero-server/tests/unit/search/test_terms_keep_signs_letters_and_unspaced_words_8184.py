@@ -44,3 +44,26 @@ def test_marks_and_signs_stay_in_the_term(text, expected):
 ])
 def test_punctuation_round_a_word_still_comes_off(text, expected):
     assert sorted(_counts(text)) == sorted(expected)
+
+
+# --- item 10: historical letters are their own terms, and a form is shown as written ------------------------------
+
+@pytest.mark.parametrize("text, distinct", [
+    ("ſ s ﬀ ff İ i ā a ß ss", 10),  # long s, ligature, dotted capital I, macron, sharp s
+    ("é é", 1),  # canonically equal spellings are one term (NFC), not a historical distinction
+    ("שּׁ שּׁ", 1),  # Hebrew points in either order: one term
+    ("क़ क़", 1),  # Devanagari nukta letter, precomposed or not
+])
+def test_historical_letters_stay_distinct_and_equal_spellings_join(text, distinct):
+    assert len(_counts(text)) == distinct, _counts(text)
+
+
+@pytest.mark.parametrize("written", ["é", "क़", "豈", "שּׁ"])
+def test_a_form_is_returned_as_written(written):
+    row, = terms.vocabulary(_lines(written))["terms"]
+    assert row["forms"] == [written]
+    assert terms.concordance(_lines(written), written)["rows"][0]["term"] == written
+
+
+def test_case_still_joins():
+    assert _counts("Viuda viuda VIUDA") == {"viuda": 3}
