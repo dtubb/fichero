@@ -1,0 +1,4 @@
+{"family": "vertical", "samples": [
+ {"script": "Hani", "lang": "zh", "direction": "ttb", "text": "王氏於康熙二年冬至抵杭州。", "name": "王氏", "date": "康熙二年冬至", "place": "杭州"},
+ {"script": "Mong", "lang": "mn", "direction": "ttb-lr", "text": "ᠪᠠᠲᠤ ᠬᠠᠨ ᠲᠡᠷᠭᠡᠨ ᠬᠣᠲᠠ ᠳᠤ ᠣᠯᠠᠨ ᠵᠢᠯ ᠤᠨ ᠡᠴᠡ", "name": "ᠪᠠᠲᠤ ᠬᠠᠨ", "date": "ᠣᠯᠠᠨ ᠵᠢᠯ", "place": "ᠬᠣᠲᠠ"}
+]}

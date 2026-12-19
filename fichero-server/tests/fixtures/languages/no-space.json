@@ -1,0 +1,5 @@
+{"family": "no-space", "samples": [
+ {"script": "Hani", "lang": "zh", "text": "李明于一六八八年三月抵达苏州。", "name": "李明", "date": "一六八八年三月", "place": "苏州"},
+ {"script": "Jpan", "lang": "ja", "text": "山田太郎は一七〇三年五月に京都へ着いた。", "name": "山田太郎", "date": "一七〇三年五月", "place": "京都"},
+ {"script": "Thai", "lang": "th", "text": "สมชายเดินทางถึงเชียงใหม่เมื่อวันที่ 9 มีนาคม 2430", "name": "สมชาย", "date": "9 มีนาคม 2430", "place": "เชียงใหม่"}
+]}
