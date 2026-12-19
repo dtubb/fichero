@@ -1,5 +1,6 @@
 @testable import Fichero
 import Foundation
+import OpenAPIRuntime
 import XCTest
 
 /// Tests for IntegrationsServiceTypes — the integration DTOs (#1991 Services
@@ -112,5 +113,14 @@ final class IntegrationsServiceTypesTests: XCTestCase {
             IntegrationsError.appNotAvailable("Bookends").errorDescription,
             "Bookends is not available"
         )
+    }
+
+    /// #3931: an undeclared refusal keeps the engine's words; a body without them stays the generic sentence.
+    func testARefusalSaysTheEngineWords() async {
+        let body = UndocumentedPayload(body: HTTPBody(#"{"detail":"DEVONthink is not scriptable on this Mac."}"#))
+        let refused = await IntegrationsError.refused(body)
+        XCTAssertEqual(refused.errorDescription, "DEVONthink is not scriptable on this Mac.")
+        let bare = await IntegrationsError.refused(UndocumentedPayload())
+        XCTAssertEqual(bare.errorDescription, "Server error")
     }
 }
