@@ -2,6 +2,22 @@
   "_meta": {
     "no_spec_max": 4
   },
+  "POST /api/mcp-servers/secrets/take-migrated": {
+    "class": "app-todo",
+    "area": "system",
+    "why": "the app takes the MCP values moved out of existing rows once, and keeps them in the Keychain (#8071)",
+    "spec": "docs/contributor_manual/specs/architecture/data-layer.md",
+    "surface": "Settings > MCP servers (first launch after the move; no control)",
+    "surface_home": "drafted"
+  },
+  "PUT /api/mcp-servers/{server_id}/secrets": {
+    "class": "app-todo",
+    "area": "system",
+    "why": "the app supplies a server's env and header values at connect, like provider keys (#8071)",
+    "spec": "docs/contributor_manual/specs/architecture/data-layer.md",
+    "surface": "Settings > MCP servers (at engine connect; no control)",
+    "surface_home": "drafted"
+  },
   "GET /api/sync-folders/duplicates": {
     "class": "app-todo",
     "area": "sources",

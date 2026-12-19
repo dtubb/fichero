@@ -10,6 +10,8 @@ ponytail: module-level dicts, one engine process. A multi-worker engine would ne
 
 from __future__ import annotations
 
+import json
+
 REF_PREFIX = "secret:"
 
 _VALUES: dict[tuple[str, str, str], str] = {}  # (server id, "env" | "headers", name) -> value; never persisted, never logged
@@ -56,3 +58,20 @@ def take_migrated() -> dict[str, dict[str, dict[str, str]]]:
     taken = dict(_MIGRATED)
     _MIGRATED.clear()
     return taken
+
+
+def move_out_of_rows(conn) -> None:
+    """Rows saved before #8070 hold real values: move them to memory, leave references, note the names, checkpoint."""
+    moved = []
+    for sid, name, env_json, headers_json in conn.execute("SELECT id, name, env, headers FROM mcp_servers").fetchall():
+        env, headers = json.loads(env_json or "{}"), json.loads(headers_json or "{}")
+        if all(is_ref(v) for v in (*env.values(), *headers.values())):
+            continue
+        hold_migrated(sid, env, headers)
+        conn.execute("UPDATE mcp_servers SET env = ?, headers = ? WHERE id = ?",
+                     [json.dumps(to_refs(sid, "env", env)), json.dumps(to_refs(sid, "headers", headers)), sid])
+        moved.append(name)
+    if moved:  # names only; the values went to memory for the app to take
+        conn.execute("INSERT INTO settings (key, value) VALUES ('mcp_secrets_migrated', ?) "
+                     "ON CONFLICT (key) DO UPDATE SET value = excluded.value", ["moved out: " + ", ".join(moved)])
+        conn.execute("CHECKPOINT")
