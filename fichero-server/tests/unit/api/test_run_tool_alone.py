@@ -87,7 +87,8 @@ def test_run_alone_refuses_a_config_wider_than_the_tools_schema(client, db):
         unknown = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc) | {"config": {"shell": "rm -rf /"}})
         wrong = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc) | {"config": {"fix_ocr": "yes"}})
         huge = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc) | {"config": {"prompt": "x" * 30000}})
-    assert [r.status_code for r in (unknown, wrong, huge)] == [400, 400, 400]
+    assert [r.status_code for r in (unknown, wrong)] == [400, 400]
+    assert huge.status_code == 422  # the request model refuses a body this size before the route reads it
     assert "'shell' is not a setting" in unknown.json()["detail"]
     start.assert_not_called()
 
@@ -115,4 +116,29 @@ def test_run_alone_answers_a_cloud_refusal_as_execute_does(client, db):
         r = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc))
     assert r.status_code == 400
     assert "this page may not leave the Mac" in r.json()["detail"]["message"] and "refusal" in r.json()["detail"]
+    start.assert_not_called()
+
+
+def test_run_alone_reads_a_json_schema_shaped_config_by_its_properties(client, db):
+    """A built-in tool's `config_schema` is a JSON Schema object: its real settings pass, its schema keywords are not settings."""
+    doc = _page(db)
+    with patch("fichero_server.execution.runner.start_run", new=AsyncMock()) as start:
+        real = client.post("/api/workflow-execution/run-tool", json=_body("summarize", doc) | {"config": {"style": "bullets"}})
+        keyword = client.post("/api/workflow-execution/run-tool", json=_body("summarize", doc) | {"config": {"type": "object"}})
+        props = client.post("/api/workflow-execution/run-tool", json=_body("summarize", doc) | {"config": {"properties": {}}})
+        wrong = client.post("/api/workflow-execution/run-tool", json=_body("summarize", doc) | {"config": {"style": "poem"}})
+    assert real.status_code == 202, real.text
+    assert [r.status_code for r in (keyword, props, wrong)] == [400, 400, 400]
+    assert "'type' is not a setting" in keyword.json()["detail"]
+    assert "'properties' is not a setting" in props.json()["detail"]
+    assert start.call_count == 1
+
+
+def test_run_alone_bounds_the_request_before_the_route_reads_it(client, db):
+    doc = _page(db)
+    with patch("fichero_server.execution.runner.start_run", new=AsyncMock()) as start:
+        long_name = client.post("/api/workflow-execution/run-tool", json=_body("x" * 101, doc))
+        odd_name = client.post("/api/workflow-execution/run-tool", json=_body("clean_text; rm", doc))
+        many_keys = client.post("/api/workflow-execution/run-tool", json=_body("clean_text", doc) | {"config": {f"k{i}": 1 for i in range(65)}})
+    assert [r.status_code for r in (long_name, odd_name, many_keys)] == [422, 422, 422]
     start.assert_not_called()
