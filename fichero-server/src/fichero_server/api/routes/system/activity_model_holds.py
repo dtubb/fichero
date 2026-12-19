@@ -6,7 +6,7 @@ tree's one list too (`GET /api/activity/models`).
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -15,7 +15,7 @@ from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.auth import action_context
 from fichero_server.api.errors import ErrorDetail
 from fichero_server.api.main import get_library_database, get_library_database_for_write
-from fichero_server.api.routes.auth.accounts import _require_authenticated_or_bootstrap, _require_owner_or_bootstrap
+from fichero_server.api.routes.auth import accounts
 from fichero_server.api.routes.ai.hpc import HpcClusterListResponse, cluster_list_answer
 from fichero_server.api.routes.ai.providers import (
     ProviderCatalogListResponse, ProviderListResponse, catalog_answer, get_app_database, provider_list_answer,
@@ -93,7 +93,7 @@ def _row_or_404(db: Database, model_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=exc.status, detail=exc.words) from exc
 
 
-@router.get("/models/run-settings", response_model=ModelRunSettingsResponse, dependencies=[Depends(_require_authenticated_or_bootstrap)],
+@router.get("/models/run-settings", response_model=ModelRunSettingsResponse, dependencies=[Depends(accounts._require_authenticated_or_bootstrap)],
             responses={404: {"model": ErrorDetail}})
 async def get_model_run_settings(id: str, db: Database = Depends(get_library_database)) -> ModelRunSettingsResponse:
     """One model's run settings, kept per model per place (`models.run-settings.per-model`, #6588): each knob of its kind,
@@ -102,7 +102,7 @@ async def get_model_run_settings(id: str, db: Database = Depends(get_library_dat
     return await asyncio.to_thread(_model_run_settings_answer, id, row)
 
 
-@router.put("/models/run-settings", response_model=ModelRunSettingsResponse, dependencies=[Depends(_require_owner_or_bootstrap)],
+@router.put("/models/run-settings", response_model=ModelRunSettingsResponse, dependencies=[Depends(accounts._require_owner_or_bootstrap)],
             responses={404: {"model": ErrorDetail}, 422: {"model": ErrorDetail}})
 async def put_model_run_settings(
     body: ModelRunSettingsBody,
@@ -125,7 +125,7 @@ class ModelHoldResponse(BaseModel):
     freed: list[str] = Field(default_factory=list, description="what an unload let go of, by name")
 
 
-@router.post("/models/unload", response_model=ModelHoldResponse, dependencies=[Depends(_require_owner_or_bootstrap)],
+@router.post("/models/unload", response_model=ModelHoldResponse, dependencies=[Depends(accounts._require_owner_or_bootstrap)],
              responses={404: {"model": ErrorDetail}, 409: {"model": ErrorDetail}, 422: {"model": ErrorDetail}})
 async def unload_model(
     body: ModelHoldBody,
@@ -137,7 +137,7 @@ async def unload_model(
     return await asyncio.to_thread(_hold, db, ctx, "models.unload_model", body.id)
 
 
-@router.post("/models/load", response_model=ModelHoldResponse, dependencies=[Depends(_require_owner_or_bootstrap)],
+@router.post("/models/load", response_model=ModelHoldResponse, dependencies=[Depends(accounts._require_owner_or_bootstrap)],
              responses={404: {"model": ErrorDetail}, 409: {"model": ErrorDetail}, 422: {"model": ErrorDetail}})
 async def load_model(
     body: ModelHoldBody,
