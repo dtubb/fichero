@@ -522,6 +522,27 @@ def test_a_failing_site_deploy_with_a_green_publish_still_runs_update_main(tmp_p
     assert "Site\tFAILED\tdeploy-site.sh failed" in rows and "Main updated\t" in rows
 
 
+def test_the_site_row_fails_when_the_live_page_lacks_the_version(tmp_path: Path) -> None:
+    """#8106: deploy-site.sh succeeding is not the site being live; site_part fails unless verify-site finds the version."""
+    text = (SCRIPTS_DIR / "release-all.sh").read_text()
+    start = text.index("site_part() {")
+    block = text[start:text.index("\n}\n", start) + 3]
+    root = tmp_path / "root"
+    (root / "scripts").mkdir(parents=True)
+    (root / "scripts" / "deploy-site.sh").write_text("#!/usr/bin/env bash\ntrue\n")
+    (root / "scripts" / "deploy-site.sh").chmod(0o755)
+    for live, want in ((0, 0), (1, 1)):
+        harness = "\n".join([
+            "set -uo pipefail", f'ROOT_DIR="{root}"',
+            f'guard() {{ [ "$1" = verify-site ] && [ "$2" = 2026.12.17.2 ] && return {live}; return 9; }}',
+            "fail_part() { echo \"FAIL: $*\"; exit 1; }",
+            "project_setting() { echo 2026.12.17.2; }", block, "site_part",
+        ])
+        r = subprocess.run(["bash", "-c", harness], capture_output=True, text=True)
+        assert r.returncode == want, r.stdout + r.stderr
+        assert ("the live site does not name this version" in r.stdout) == bool(want)
+
+
 def _run_update_main(tmp_path: Path, in_main: bool, there: str = "") -> tuple[subprocess.CompletedProcess, list[str]]:
     log, merged = tmp_path / "calls.log", tmp_path / "merged"
     if in_main:

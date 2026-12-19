@@ -915,6 +915,25 @@ def test_publish_is_verified_against_the_live_appcast():
     )
 
 
+def test_the_site_is_verified_against_the_live_page():
+    """#8106: the pushed tubb.ca repo is not the live page; the Site row waits for the version on it."""
+    naps = []
+    answers = iter([False, True])
+    ok, _ = rg.wait_for_site("2026.12.17.2", 10, has=lambda _v: next(answers), sleep=naps.append)
+    assert ok and len(naps) == 1
+    ok, msg = rg.wait_for_site("2026.12.17.2", 1, has=lambda _v: False, sleep=lambda _s: None)
+    assert not ok and "not on the live page" in msg
+    assert rg.site_names_version("2026.12.17.2", page=lambda: "<h1>Fichero 2026.12.17.2</h1>")
+    assert not rg.site_names_version("2026.12.17.2", page=lambda: "<h1>Fichero 2026.12.14</h1>")
+    assert not rg.site_names_version("2026.12.17.2", page=lambda: (_ for _ in ()).throw(OSError("down")))
+
+
+def test_deploy_site_ends_with_the_netlify_cli_deploy():
+    d = _script("deploy-site.sh")
+    assert d.rindex("git " + "push") < d.index('scripts/deploy-appcast.sh"')
+    assert 'FICHERO_SITE_DIR="$TUBB_SITE"' in d
+
+
 def test_queue_sets_a_worker_count():
     import tomllib
 

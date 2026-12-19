@@ -62,4 +62,8 @@ if [ -n "${FICHERO_NETLIFY_BUILD_HOOK:-}" ]; then
 else
   echo "FICHERO_NETLIFY_BUILD_HOOK not set; relying on the push to deploy"
 fi
-echo "Done — Netlify deploys the push (and the build just requested)"
+# Netlify ignores git pushes on this account (2026-12-17: the push left the live page on the old version), so the site
+# goes live only by the CLI deploy; deploy-appcast.sh is the one place that does it (#8106).
+echo "Deploying tubb.ca with the Netlify CLI"
+FICHERO_SITE_DIR="$TUBB_SITE" "$ROOT_DIR/scripts/deploy-appcast.sh"
+echo "Done — the site is deployed"
