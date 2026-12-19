@@ -829,7 +829,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
 - `local.check.stale-base-guards` [OK] (#6589) — when every red guard is a shrink-only allowlist's "no longer occurs" and the lane's
   base is older than the pinned copy's commit (integration now), the guards run again over head merged with that commit (a throwaway
   merge commit, never a branch); green there is green with the reason said and one `stale-base-guards` row. A lane already on the
-  tip, a conflict, or any other kind of red keeps its red. Tests: `fichero-builder/tests/test_stale_base_guards.py`. #8091: the guards also run on head merged with the current base when the first run is green (selected by the diff like the first run when `guards_by_diff` is on), so a guard that passes on the lane's own base and fails on the train candidate is red at check (`guards_on_current_base`). Test `fichero-builder/tests/test_stale_base_guards.py::test_a_guard_green_on_the_lanes_own_base_but_red_on_head_merged_with_the_current_base_is_red_at_check`.
+  tip, a conflict, or any other kind of red keeps its red. Tests: `fichero-builder/tests/test_stale_base_guards.py`. #8091: the guards also run on head merged with the current base when the first run is green (selected by the diff like the first run when `guards_by_diff` is on), so a guard that passes on the lane's own base and fails on the train candidate is red at check (`guards_on_current_base`). Test `fichero-builder/tests/test_stale_base_guards.py::test_a_guard_green_on_the_lanes_own_base_but_red_on_head_merged_with_the_current_base_is_red_at_check`. A head that does not merge cleanly with the current base, or a pinned copy with no tip, makes the merged-base run red, never green; a head that already holds the tip is not re-run. Test `fichero-builder/tests/test_train_queue.py::test_a_merge_conflict_or_a_missing_tip_in_the_merged_base_run_is_red_not_green`.
 - `local.pin.prune-keeps-live-pins` [OK] (#6589) — a landing's re-pin never removes a `pinned-<sha>` copy that a step not landed or
   parked names (the copy its session started from, recorded as the step's `pinned`, or its brief's `(base <sha>)`), nor the newest
   three by commit date. Tests: `fichero-builder/tests/test_landed_verb.py::test_a_pin_prune_keeps_the_newest_three_and_every_pin_a_live_or_queued_step_names`
@@ -5512,6 +5512,9 @@ The manager:
   `fichero-builder/tests/test_known_reds.py::test_an_unchanged_test_red_on_base_and_head_is_listed_with_one_issue_and_the_rung_is_green`
   (a base-red test in an unchanged file leaves the lane green and one known-red row) and
   `::test_the_trains_whole_run_leaves_listed_reds_out_and_ends_an_entry_once_it_passes`. (#6856) → #6894
+  #8091: a failing test under the tests/unit directory of a touched src directory of the same name is never a known red, even when
+  it is on the list or red on base: the lane's check stays red for it (`affected.under_touched_dir`). Test
+  `fichero-builder/tests/test_train_queue.py::test_a_known_red_never_excuses_a_test_under_a_touched_directory`.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 
 Cheap models:
