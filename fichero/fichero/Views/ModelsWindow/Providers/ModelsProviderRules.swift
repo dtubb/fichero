@@ -152,7 +152,8 @@ enum ModelsProviderRules {
 
     /// The sidebar's provider rows split by where they run (owner 2026-12-09): Local holds the catalog's local entries
     /// (runtimes and built-ins), Cloud the rest, each the added rows (needing you first) and, while searching, the available
-    /// ones too; Cloud also holds every provider that has a model in the cloud list. The catalog's own `isLocal` flag decides; nothing else.
+    /// ones too; Cloud also holds every provider that has a model in the cloud list.
+    /// The catalog's own `isLocal` flag decides; nothing else.
     static func sidebarSplit(
         _ rows: [Row], query: String, models: [ActivityModelEntry] = []
     ) -> (local: [Row], cloud: [Row]) {
