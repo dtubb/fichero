@@ -6940,6 +6940,52 @@ More at once:
   and by model. Test: owed, with that line's (a kind whose rounds rise on the cheaper model is moved back and the
   move is a journal row). Serves: fast.
 
+Supply: sessions that stop, and who answers (owner 2026-12-18 20:57, "why so slow"). That evening the trains were
+green and carried 1 or 2 steps each, so the supply of finished steps was the limit, not the checks: 19 steps were
+sent, 1 was in check, and 47 were queued behind `[loop].max_in_flight` = 32. Six sessions had been silent for about
+3 hours before the loop alerted, and many steps waited on routine WAITING questions.
+
+- `local.pace.silent-session-is-replaced-at-45-minutes` [GAP] (#7762) — a `sent` step whose session has produced no
+  new output and whose run log has not grown for `[loop].silent_session_minutes` (a new setting, 45) gets a fresh
+  session at once: the same brief, with a note that the session before it went silent, for how long, and which
+  commits the step's branch already holds. It is one `queue` row and no alert; the existing restart limit still
+  blocks a step that keeps losing its session. Two lines already act on a quiet `sent` step:
+  `local.run.silent-run-restarts` at `[loop].silent_minutes` (default 30), only while the lane's run lives and its
+  pane is also still, and `local.run.sent-needs-a-live-session`, which alerts at `[loop].sent_hours` (default 3).
+  Which of their conditions kept the six sessions of 2026-12-18 from the 30-minute rule is not established here;
+  the build step finds it from that evening's journal first and names it in this line. Measure: the minutes a
+  `sent` step is silent before its fresh session starts (the longest of a day, which stays under 60); landings an
+  hour. Test: owed, in the builder's loop tests (a `sent` step with no output and no log growth for 45 minutes is
+  restarted once with the note in its brief and no alert row; a session whose log grew in that time is left
+  alone). Serves: fast, reliable.
+- `local.pace.routine-question-is-answered-in-one-tick` [GAP] (#7762) — a worker whose question is one of the routine
+  causes of `local.pace.mechanical-alerts-are-ruled-by-the-loop` gets the loop's answer within one tick of asking:
+  in the tick itself, not in the background sweep of `local.queue.auto-answer-questions`, which keeps the
+  questions that need a model. The answer is the rule's fixed text and one `answer` row naming the rule. Measure:
+  minutes from a routine WAITING to its answer (under one tick); the lane-hours steps spent `blocked` on a routine
+  question, a day. Test: owed, in the builder's loop tests (a WAITING that matches a rule is answered in the tick
+  that reads it, with one `answer` row and no alert; one that matches no rule is left for the sweep). Serves: fast.
+- `local.pace.watcher-takes-what-the-rules-miss` [GAP] (#7762; the manager's answer of 2026-12-18 to the owner's "would
+  a better model be good, or a watcher?": a watcher first) — the loop's rules take silence
+  (`local.pace.silent-session-is-replaced-at-45-minutes`) and the known routine questions
+  (`local.pace.mechanical-alerts-are-ruled-by-the-loop`). An alert those rules do not cover goes to the watcher
+  before it reaches the human manager: the existing `[models].manager` role (Haiku on 2026-12-18;
+  `agent-profiles.role.manager`), which acts within that line's rules, writes one row per action naming the rule,
+  and passes on what it has no rule for, with its proposed answer. No second watcher role is added. Measure: the
+  alerts that reach the manager per day, beside the alerts raised. Test: owed, with `agent-profiles.role.manager`'s
+  (an alert a watcher rule covers is answered with a row and does not reach the manager; one with no rule reaches
+  the manager once, with the proposed answer). Serves: fast.
+- `local.pace.stronger-model-for-the-hard-step` [GAP] (#7762; the same answer: a better model, selectively) — a step
+  on its second fix round, or a step of a lane whose review rounds per landing are over 2, is written on Opus for
+  that step; every other step stays on Sonnet. The move is one journal row (step, from, to, the trigger), and the
+  lane's next step is back on Sonnet unless the lane's figure is still over 2. Not switched on before step
+  `session-length-ab-1218` has reported: the triggers are chosen from its data and its figures recorded in this
+  line. It is the opposite move to `local.pace.cheap-models-for-mechanical-steps`, by the same figure. Measure:
+  cost per landing and review rounds per landing, for the moved steps beside the same lanes' steps of the week
+  before; the move is taken back when cost per landing rises and rounds do not fall. Test: owed, in the builder's
+  queue tests (a step's second fix round starts on the stronger model with one row; a lane at 2 rounds or under
+  stays; the next step is back on the default). Serves: fast.
+
 ## Build order
 
 Each step is one issue under the one milestone (`builder steps` files them from the headings below). Sonnet builds and Opus reviews
