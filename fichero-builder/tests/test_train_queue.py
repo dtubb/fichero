@@ -2016,9 +2016,10 @@ def test_a_known_red_never_excuses_a_test_under_a_touched_directory():
     assert not affected.under_touched_dir("fichero-server/tests/unit/media/test_x.py", changed)
 
 
-def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_incompatible_steps(world):
+def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_incompatible_steps(world, monkeypatch):
     """train-fill (#6589): a memory of size 1 does not make a train of one; a step of another area in its check is not waited for."""
     tmp, clock = world
+    monkeypatch.setattr(queue, "GATHER_TOLD", [0.0])  # the told-once marker outlives the test that set it
     for n in ("1", "2", "3", "4"):
         (tmp / f"b{n}").write_text("brief")
         queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
