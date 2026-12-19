@@ -89,7 +89,7 @@ def invert_cut(before: dict | None, after: dict | None, ctx: ActionContext) -> t
 
 
 def _person_only(ctx: ActionContext) -> None:
-    from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
+    from fichero_server.actions.provenance import provenance_kind_from_ctx
 
     if provenance_kind_from_ctx(ctx) is not ProvenanceKind.human:
         raise HTTPException(status_code=403, detail="a person accepts or cuts a grouping of forms; no run or agent does")
