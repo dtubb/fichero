@@ -1807,9 +1807,10 @@ rows 11, 13, 14; Phase 5, row 3; after 1.0, rows 1, 2, 9, 10 and the vector-stor
 **Missing from the map (2026-12-19).** Section 16 and `roadmap.yaml`'s `targets:` did not name the umbrella spec's
 parts 2, 3 and 4 (`kg/entities-things-and-places-2-views-and-automatic.md`,
 `-3-places-evidence-linked-data-rights.md`, `-4-build-order.md`, the last being its build order); `targets:` names
-them now. No language, date or translation spec exists as a file (`source/languages-scripts-signs.md` is the
-nearest). Those specs, and the knowledge-graph scope of 0.3, row 6, are the step `kg-review-land`'s to consolidate;
-this plan does not repeat that work and will name the consolidated spec when it lands.
+them now. The one language spec is the draft `knowledge/kg-all-languages.md` (#8183; 0.2), which `targets:` does
+not map yet; no date or translation spec exists as a file (`source/languages-scripts-signs.md` is the nearest).
+Those specs, and the knowledge-graph scope of 0.3, row 6, are the step `kg-review-land`'s to consolidate; this plan
+does not repeat that work and will name the consolidated spec when it lands.
 
 ---
 
