@@ -57,6 +57,15 @@ final class ClaimStoreRoutingTests: XCTestCase {
         XCTAssertFalse(source.contains("claims = claimStore.claims\n"))
     }
 
+    /// #8142: the library's claims pane, narrowed to an entity, reads that entity's rows and never the scope the
+    /// store loaded last, which another window on the same library moves.
+    func testClaimsPaneReadsItsOwnEntityScopeNotTheLastLoadedOne() throws {
+        let source = try Self.appSource("Views/Library/ViewModes/Table/ClaimsLibraryContent.swift")
+
+        XCTAssertTrue(source.contains("claimStore?.claims(for: .entity(entityId))"))
+        XCTAssertFalse(source.contains("claimStore?.claims ?? []"))
+    }
+
     func testInspectorMergeRoutesThroughTheStore() throws {
         let source = try Self.appSource(
             "Views/Inspector/Knowledge/KnowledgeGraph/KnowledgeGraphInspectorSection+Actions.swift"

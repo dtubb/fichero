@@ -359,7 +359,7 @@ struct ClaimsLibraryContent: View {
     private var scopedClaims: [Components.Schemas.KnowledgeClaim] {
         switch scope {
         case .folder: return model?.claims ?? []
-        case .entity: return claimStore?.claims ?? []
+        case .entity(let entityId): return claimStore?.claims(for: .entity(entityId)) ?? []
         }
     }
 
