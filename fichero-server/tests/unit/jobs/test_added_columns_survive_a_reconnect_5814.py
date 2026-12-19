@@ -79,7 +79,7 @@ def test_a_column_that_cannot_be_added_is_logged_once_and_the_list_still_reads(d
     # they would on a real library: the list reads `parent_id` and `run_after` and has no fallback for them.
     monkeypatch.setattr(jobs, "_ADDED_COLUMNS", tuple(
         s for s in jobs._ADDED_COLUMNS if "cleared_at" not in s
-    ) + ("ALTER TABLE no_such_table ADD COLUMN IF NOT EXISTS x TEXT",))
+    ) + ("ADD COLUMN IF NOT EXISTS x NOT_A_TYPE",))
     monkeypatch.setattr(jobs, "_ALTER_FAILURES_LOGGED", set())
     db._jobs_columns_on = None
 

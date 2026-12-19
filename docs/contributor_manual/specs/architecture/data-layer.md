@@ -151,13 +151,16 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   the derivative queue empties and no new crash report exists. P6 and the kill matrix cover the bundled DuckDB
   only; this is the one gate that would have caught both crashes of 2026-12-17, and the crash review ranks it
   first because `/api/health` answered 74 s before the segfault. Step 1.5, #8049 (and #8044).
-- `data.durability.alter-through-one-door` [GAP] — every `ALTER TABLE` goes through one helper, which checkpoints
+- `data.durability.alter-through-one-door` [PARTIAL] — every `ALTER TABLE` goes through one helper, which checkpoints
   when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites
   today: `db/app.py:448-499`,
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
   `execution/jobs.py:193-219`. Guard: a test that fails on `ALTER TABLE` in a string in `src` outside the helper.
-  Second guard: a test that lists the project tables with a non-constant default (`provider_refs`, `actions`,
-  `node_cache` today) and fails when an ALTER targets one outside the helper. Step 1.6, #8050.
+  Helper: `alter_table` in `core/duckdb_session.py`; guard and helper tests:
+  `fichero-server/tests/unit/db/test_alter_through_one_door.py`. Open-time migrations in `db/migrations/schema.py` run
+  inside a transaction, so their checkpoint is the open-time `_checkpoint_after_migrations`. Second guard (a test that
+  lists the project tables with a non-constant default and fails when an ALTER targets one outside the helper) is
+  not written; the first guard leaves no ALTER outside the helper. Step 1.6, #8050.
 - `data.durability.checkpoint-after-migrations` [PARTIAL] — an open that changed the schema ends with one
   checkpoint before the connection is handed out. App database: seven of eight ALTERs (`db/app.py:464-501`).
   Project: only the jobs columns (`db/__init__.py:1453-1459`). Guard: a test that opens an old-schema file and

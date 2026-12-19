@@ -30,7 +30,7 @@ import logging
 from typing import Callable
 
 from fichero_server.core.timeutil import utc_now
-from fichero_server.core.duckdb_session import fetch_one
+from fichero_server.core.duckdb_session import alter_table, fetch_one
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +48,12 @@ class MigrationFailure:
     error_type: str
     message: str
     occurred_at: datetime
+
+
+def _after_open() -> None:
+    """The checkpoint of an ALTER here: none at the ALTER, which runs inside the migration's transaction (a CHECKPOINT
+    cannot). `Database._checkpoint_after_migrations` runs one after every open-time migration, and the kill matrix
+    (`test_kill_matrix.py`) holds that for each ALTER below (#8041, #8050)."""
 
 
 def _run_atomic_migration(
@@ -233,42 +239,15 @@ def _migrate_workflow_table_body(conn) -> None:
     if "steps" in columns and "format" not in columns:
         logger.info("Migrating workflows table to new schema...")
 
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN format VARCHAR DEFAULT 'steps'
-        """)
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN nodes JSON DEFAULT []
-        """)
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN edges JSON DEFAULT []
-        """)
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN folder_path VARCHAR DEFAULT '/'
-        """)
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN sort_order INTEGER DEFAULT 0
-        """)
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN is_template BOOLEAN DEFAULT FALSE
-        """)
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN tags JSON DEFAULT []
-        """)
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN provider VARCHAR DEFAULT ''
-        """)
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN model VARCHAR DEFAULT ''
-        """)
+        alter_table(conn.execute, "workflows", "ADD COLUMN format VARCHAR DEFAULT 'steps'", checkpoint=_after_open)
+        alter_table(conn.execute, "workflows", "ADD COLUMN nodes JSON DEFAULT []", checkpoint=_after_open)
+        alter_table(conn.execute, "workflows", "ADD COLUMN edges JSON DEFAULT []", checkpoint=_after_open)
+        alter_table(conn.execute, "workflows", "ADD COLUMN folder_path VARCHAR DEFAULT '/'", checkpoint=_after_open)
+        alter_table(conn.execute, "workflows", "ADD COLUMN sort_order INTEGER DEFAULT 0", checkpoint=_after_open)
+        alter_table(conn.execute, "workflows", "ADD COLUMN is_template BOOLEAN DEFAULT FALSE", checkpoint=_after_open)
+        alter_table(conn.execute, "workflows", "ADD COLUMN tags JSON DEFAULT []", checkpoint=_after_open)
+        alter_table(conn.execute, "workflows", "ADD COLUMN provider VARCHAR DEFAULT ''", checkpoint=_after_open)
+        alter_table(conn.execute, "workflows", "ADD COLUMN model VARCHAR DEFAULT ''", checkpoint=_after_open)
         conn.execute("""
             UPDATE workflows
             SET format = 'steps'
@@ -286,10 +265,7 @@ def _migrate_workflow_table_body(conn) -> None:
 
     if "is_system" not in columns:
         logger.info("Migrating workflows table: adding is_system column...")
-        conn.execute("""
-            ALTER TABLE workflows
-            ADD COLUMN is_system BOOLEAN DEFAULT FALSE
-        """)
+        alter_table(conn.execute, "workflows", "ADD COLUMN is_system BOOLEAN DEFAULT FALSE", checkpoint=_after_open)
         # Backfill any NULLs that may exist from a partial prior migration.
         conn.execute("""
             UPDATE workflows SET is_system = FALSE WHERE is_system IS NULL
@@ -340,20 +316,14 @@ def migrate_document_table(
 
         if "sort_order" not in columns:
             logger.info("Migrating documents table: adding sort_order column...")
-            conn.execute("""
-                ALTER TABLE documents
-                ADD COLUMN sort_order INTEGER DEFAULT 0
-            """)
+            alter_table(conn.execute, "documents", "ADD COLUMN sort_order INTEGER DEFAULT 0", checkpoint=_after_open)
 
         # #4580: search exclusion is its own flag, separate from
         # exclude_from_processing — both are user curation, so existing
         # libraries need the column, not just fresh `_ensure_table` schemas.
         if "exclude_from_search" not in columns:
             logger.info("Migrating documents table: adding exclude_from_search column...")
-            conn.execute("""
-                ALTER TABLE documents
-                ADD COLUMN exclude_from_search BOOLEAN DEFAULT FALSE
-            """)
+            alter_table(conn.execute, "documents", "ADD COLUMN exclude_from_search BOOLEAN DEFAULT FALSE", checkpoint=_after_open)
 
         # Listing hot path (perf audit 2026-08-19): every folder browse and
         # child-count aggregate filters on parent_id; without an index each
@@ -411,11 +381,11 @@ def migrate_document_language_fields(
 
         if "language" not in columns:
             logger.info("Migrating documents table: adding language column...")
-            conn.execute("ALTER TABLE documents ADD COLUMN language VARCHAR")
+            alter_table(conn.execute, "documents", "ADD COLUMN language VARCHAR", checkpoint=_after_open)
 
         if "language_meta" not in columns:
             logger.info("Migrating documents table: adding language_meta column...")
-            conn.execute("ALTER TABLE documents ADD COLUMN language_meta JSON")
+            alter_table(conn.execute, "documents", "ADD COLUMN language_meta JSON", checkpoint=_after_open)
 
         logger.info("Documents language migration completed")
 
@@ -445,33 +415,21 @@ def migrate_saved_search_table(
 
         if "folder_path" not in columns:
             logger.info("Migrating saved_searches table: adding folder_path column...")
-            conn.execute("""
-                ALTER TABLE saved_searches
-                ADD COLUMN folder_path VARCHAR DEFAULT '/'
-            """)
+            alter_table(conn.execute, "saved_searches", "ADD COLUMN folder_path VARCHAR DEFAULT '/'", checkpoint=_after_open)
 
         if "sort_order" not in columns:
             logger.info("Migrating saved_searches table: adding sort_order column...")
-            conn.execute("""
-                ALTER TABLE saved_searches
-                ADD COLUMN sort_order INTEGER DEFAULT 0
-            """)
+            alter_table(conn.execute, "saved_searches", "ADD COLUMN sort_order INTEGER DEFAULT 0", checkpoint=_after_open)
 
         if "sort_direction" not in columns:
             logger.info(
                 "Migrating saved_searches table: adding sort_direction column..."
             )
-            conn.execute("""
-                ALTER TABLE saved_searches
-                ADD COLUMN sort_direction VARCHAR DEFAULT 'desc'
-            """)
+            alter_table(conn.execute, "saved_searches", "ADD COLUMN sort_direction VARCHAR DEFAULT 'desc'", checkpoint=_after_open)
 
         if "name" not in columns:
             logger.info("Migrating saved_searches table: adding name column...")
-            conn.execute("""
-                ALTER TABLE saved_searches
-                ADD COLUMN name VARCHAR
-            """)
+            alter_table(conn.execute, "saved_searches", "ADD COLUMN name VARCHAR", checkpoint=_after_open)
 
         logger.info("Saved searches table migration completed")
 
@@ -960,7 +918,7 @@ def migrate_spatial_node_layout_fields(
         for col, col_def in NEW_COLUMNS:
             if col not in existing:
                 logger.info("Migrating spatialnode: adding %s column", col)
-                conn.execute(f"ALTER TABLE spatialnode ADD COLUMN {col} {col_def}")
+                alter_table(conn.execute, "spatialnode", f"ADD COLUMN {col} {col_def}", checkpoint=_after_open)
 
         logger.info("spatialnode layout fields migration completed")
 
@@ -1234,7 +1192,7 @@ def migrate_kept_exports_table(
             "rel_path VARCHAR NOT NULL, sha256 VARCHAR, written_at TIMESTAMP, state VARCHAR NOT NULL, "
             "PRIMARY KEY (export_id, rel_path))"
         )
-        conn.execute("ALTER TABLE kept_exports ADD COLUMN IF NOT EXISTS keep_up_to_date BOOLEAN DEFAULT TRUE")
+        alter_table(conn.execute, "kept_exports", "ADD COLUMN IF NOT EXISTS keep_up_to_date BOOLEAN DEFAULT TRUE", checkpoint=_after_open)
 
     _run_atomic_migration(conn, "migrate_kept_exports_table", _step, failures)
 

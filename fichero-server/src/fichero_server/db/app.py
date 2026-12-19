@@ -26,7 +26,7 @@ from pathlib import Path
 
 import duckdb
 
-from fichero_server.core.duckdb_session import checkpoint_tolerating_writers, connect_utc, rebuild_secondary_indexes
+from fichero_server.core.duckdb_session import alter_table, checkpoint_tolerating_writers, connect_utc, rebuild_secondary_indexes
 from pydantic import BaseModel
 from fichero_server.db.storage import settings
 from fichero_server.models import (
@@ -445,13 +445,13 @@ class AppDatabase:
         # no existing row is rewritten.
         _client_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(clients)").fetchall()}
         if "key_algorithm" not in _client_cols:
-            self.conn.execute("ALTER TABLE clients ADD COLUMN key_algorithm VARCHAR")
+            alter_table(self.conn.execute, "clients", "ADD COLUMN key_algorithm VARCHAR")
             checkpoint_tolerating_writers(self.conn, "app database")  # an ALTER must not sit in the WAL (see below, #8041)
         _device_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(devices)").fetchall()
         }
         if "expires_at" not in _device_cols:
-            self.conn.execute("ALTER TABLE devices ADD COLUMN expires_at TIMESTAMP")
+            alter_table(self.conn.execute, "devices", "ADD COLUMN expires_at TIMESTAMP")
             self.conn.execute(
                 "UPDATE devices SET expires_at = created_at + INTERVAL 90 DAY "
                 "WHERE expires_at IS NULL"
@@ -466,38 +466,38 @@ class AppDatabase:
 
         # Revoke cascades (#5351): which paired device minted the code that paired this one.
         if "paired_by_device_id" not in _device_cols:
-            self.conn.execute("ALTER TABLE devices ADD COLUMN paired_by_device_id VARCHAR")
+            alter_table(self.conn.execute, "devices", "ADD COLUMN paired_by_device_id VARCHAR")
             self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see above)
 
         # Which route the device paired over ("lan" or "tailnet"); unset for devices paired before this existed.
         if "paired_route" not in _device_cols:
-            self.conn.execute("ALTER TABLE devices ADD COLUMN paired_route VARCHAR")
+            alter_table(self.conn.execute, "devices", "ADD COLUMN paired_route VARCHAR")
             self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see above)
 
         # The client a session was signed in through (multiuser-always-on); NULL for password and device sessions.
         _session_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "client_id" not in _session_cols:
-            self.conn.execute("ALTER TABLE sessions ADD COLUMN client_id VARCHAR")
+            alter_table(self.conn.execute, "sessions", "ADD COLUMN client_id VARCHAR")
             self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see above)
 
         # Who made an account change, and from which paired device (review 76): the app audit rows kept neither.
         _audit_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(actionaudits)").fetchall()}
         for _col, _type in (("client", "VARCHAR"), ("device", "JSON")):
             if _col not in _audit_cols:
-                self.conn.execute(f"ALTER TABLE actionaudits ADD COLUMN {_col} {_type}")
+                alter_table(self.conn.execute, "actionaudits", f"ADD COLUMN {_col} {_type}")
                 self.conn.execute("CHECKPOINT")
 
         # An external MCP server's tools reach the in-app chat only when the owner switches this on (#5761).
         _mcp_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(mcp_servers)").fetchall()}
         if "available_to_chat" not in _mcp_cols:
-            self.conn.execute("ALTER TABLE mcp_servers ADD COLUMN available_to_chat BOOLEAN DEFAULT FALSE")
+            alter_table(self.conn.execute, "mcp_servers", "ADD COLUMN available_to_chat BOOLEAN DEFAULT FALSE")
             self.conn.execute("CHECKPOINT")
 
         _invite_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(invites)").fetchall()
         }
         if "channel" not in _invite_cols:
-            self.conn.execute("ALTER TABLE invites ADD COLUMN channel VARCHAR DEFAULT 'qr'")
+            alter_table(self.conn.execute, "invites", "ADD COLUMN channel VARCHAR DEFAULT 'qr'")
             self.conn.execute("UPDATE invites SET channel = 'qr' WHERE channel IS NULL")
             self.conn.execute("CHECKPOINT")
 
