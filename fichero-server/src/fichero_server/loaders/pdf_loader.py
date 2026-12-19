@@ -1,5 +1,5 @@
 """
-PDF loader using pypdfium2 (pages) and pypdf (text, metadata).
+PDF loader using pypdfium2 (pages, text) and pypdf (metadata).
 
 Primary use: Convert PDF pages to images for VLM processing.
 Secondary use: Extract text from digital PDFs (selectable text).
