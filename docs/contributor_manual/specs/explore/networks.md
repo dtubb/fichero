@@ -53,6 +53,30 @@ sources.
   truthful for machine claims (→ #4868, → #4869).
 - RDF export (Turtle, JSON-LD) and a SPARQL console exist. **No GEXF or GraphML exporter.**
 
+## What the person sees (the Drawing view, #8145)
+
+Written for the Drawing view only; the working graph view's screens are described when its slice is specified.
+
+- **Where it opens.** In the Library's network view mode, one control in the view's bar switches between "Graph"
+  and "Drawing". On one entity, "Show as Drawing" in the entity's menu opens the same view on that entity's
+  neighbourhood. "Export Drawing" is in the File menu's export group and in the view's bar.
+- **What is on the sheet.** A paper-coloured sheet with the drawing, the caption block in a corner, and above it
+  the controls the two views share (the set, the edge rule, the period, the confidence control) and the layout
+  choice (Timeline or Radial).
+- **Empty.** A set with no edge under the chosen rule, period and confidence draws an empty sheet with the caption
+  block and one line saying which of the three removed the edges and how many are undated, with "Include undated"
+  and "Widen the period" beside it. A set over the size limit is not empty: it says it is too large
+  (`explore.network.drawing.too-large-says-so`).
+- **Loading.** While the route answers and the layout runs, the sheet shows the previous drawing dimmed, or, the
+  first time, the blank sheet with "Drawing N nodes and M edges". Nothing moves into place: the drawing appears
+  whole. The controls stay usable and a new choice cancels the run in progress.
+- **Error.** When the route fails, the sheet says so in one sentence with the engine's reason and "Try Again"; the
+  last drawing is not left on the sheet as if it were current. A failed export names the file and the reason and
+  leaves no partial file.
+- **Acceptance.** On the demo project, a person opens one entity's network, switches to "Drawing", sees names
+  beside circles and labelled arcs with a caption that says "from N documents", chooses an arc and reads its
+  passage in the Source view, and exports a PDF that prints on one A4 sheet with every name readable.
+
 ## Behaviors
 
 What a network is
