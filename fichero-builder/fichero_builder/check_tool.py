@@ -4664,14 +4664,32 @@ def _added_lines(root, since: str, head: str, dirs: tuple[str, ...]) -> list[tup
     return out
 
 
-def _issue_is_approved(n: int) -> bool:
-    """The issue carries the `security-waiver-approved` label (only the owner or the manager applies it). `gh` unavailable, unauthenticated
-    or any error = not approved: a lookup that cannot answer never approves."""
+def _repo_slug(root) -> str:
+    """`owner/repo` from the git remote `origin` (https or ssh form): never written in code."""
+    url = "".join(_lines(root, "remote", "get-url", "origin") or [])
+    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", url.strip())
+    if not m:
+        raise LookupError(f"no github.com remote 'origin' ({url.strip() or 'none'})")
+    return m.group(1)
+
+
+def _issue_is_approved(n: int, root=None, why: dict | None = None) -> bool:
+    """The issue carries the `security-waiver-approved` label (only the owner or the manager applies it), read with an unauthenticated
+    GET of the public REST API (a token from GH_TOKEN or GITHUB_TOKEN is sent when set). Any error, timeout, 403 or rate limit = not
+    approved: a lookup that cannot answer never approves, and `why[n]` then holds the reason ("not labelled" leaves it unset)."""
+    import urllib.request
     try:
-        r = subprocess.run(["gh", "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name"], capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
+        req = urllib.request.Request(f"https://api.github.com/repos/{_repo_slug(root or Path.cwd())}/issues/{n}",
+                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "fichero-builder"})
+        if token := os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            labels = [x.get("name") for x in json.load(resp).get("labels", [])]
+    except Exception as e:  # noqa: BLE001 - fail closed on anything
+        if why is not None:
+            why[n] = f"{type(e).__name__}: {e}"
         return False
-    return r.returncode == 0 and APPROVED_LABEL in r.stdout.split()
+    return APPROVED_LABEL in labels
 
 
 def _entries(doc) -> int:
@@ -4688,7 +4706,9 @@ def security_lints(root, since: str, head: str, approved=None, dirs: tuple[str, 
     base_c, base_lines = _grep_waivers(root, since, dirs)
     head_c, head_lines = _grep_waivers(root, head, dirs)
     issues = sorted({int(i) for line in head_lines if line not in set(base_lines) for i in re.findall(r"\(#(\d+)\)", line)})
-    out += sr.waiver_ratchet(base_c, head_c, issues, approved or _issue_is_approved)
+    why: dict[int, str] = {}
+    out += sr.waiver_ratchet(base_c, head_c, issues, approved or (lambda i: _issue_is_approved(i, root, why)))
+    out += [f"could not ask GitHub: issue #{i}: {r}" for i, r in sorted(why.items())]  # apart from "not labelled"
     for f in ("scripts/bandit_baseline.json", "scripts/gitleaks_baseline.json"):
         old, new = _lines(root, "show", f"{since}:{f}"), _lines(root, "show", f"{head}:{f}")
         if old is not None and new is not None:

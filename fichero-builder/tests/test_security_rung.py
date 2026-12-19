@@ -420,3 +420,41 @@ def test_with_the_train_on_a_step_runs_only_the_added_line_lints_and_a_scanner_f
                           rung=lambda n, c, only=(): (n != "security", "added by: b\nbandit B605 scripts/a.py:2"),
                           rungs_for=lambda hs: train.names_for(["scripts/a.py"], (), lambda f: False, scans=True), tid="t")
     assert set(res.back) == {"l/b"} and res.landed == ["l/a", "l/c"], "the other steps go on"
+
+
+def _fake_issue(monkeypatch, body=None, exc=None):
+    import io
+    import urllib.request
+    seen = []
+
+    def fake(req, timeout=None):
+        seen.append(req.full_url)
+        if exc:
+            raise exc
+        return io.BytesIO(json.dumps(body).encode())
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    return seen
+
+
+def test_the_label_lookup_reads_the_rest_api_with_no_gh(repo, monkeypatch):
+    _g(repo, "remote", "add", "origin", "https://github.com/acme/widgets.git")
+    seen = _fake_issue(monkeypatch, {"labels": [{"name": "bug"}, {"name": check_tool.APPROVED_LABEL}]})
+    assert check_tool._issue_is_approved(7, repo)
+    assert seen == ["https://api.github.com/repos/acme/widgets/issues/7"]
+    _fake_issue(monkeypatch, {"labels": [{"name": "bug"}]})
+    why = {}
+    assert not check_tool._issue_is_approved(7, repo, why) and not why  # not labelled: no could-not-ask reason
+
+
+def test_a_lookup_that_cannot_ask_is_not_approved_and_says_so(repo, monkeypatch):
+    import urllib.error
+    _g(repo, "remote", "add", "origin", "git@github.com:acme/widgets.git")
+    _fake_issue(monkeypatch, exc=urllib.error.HTTPError("u", 403, "rate limit exceeded", {}, None))
+    why = {}
+    assert not check_tool._issue_is_approved(7, repo, why)
+    assert "403" in why[7]
+    base = _g(repo, "rev-parse", "HEAD")
+    head = _commit(repo, "scripts/a.py", "import os\nos.system(x)  # nosec B605 -- fixed argv, no user text (#7)\n")
+    out = check_tool.security_lints(repo, base, head, dirs=("scripts",))
+    assert any("could not ask GitHub: issue #7" in p and "403" in p for p in out)
+    assert any("raises the nosec waivers" in p for p in out)
