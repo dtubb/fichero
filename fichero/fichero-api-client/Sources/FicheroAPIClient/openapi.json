@@ -108713,6 +108713,8 @@
         "properties": {
           "tool_name": {
             "type": "string",
+            "maxLength": 100,
+            "pattern": "^[a-z0-9_-]+$",
             "title": "Tool Name",
             "description": "The tool's registry name, as `GET /api/workflows/tools` lists it."
           },
@@ -108723,6 +108725,7 @@
           "config": {
             "additionalProperties": true,
             "type": "object",
+            "maxProperties": 64,
             "title": "Config",
             "description": "The tool's settings; its defaults where not given."
           }
