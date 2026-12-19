@@ -2014,3 +2014,30 @@ def test_a_known_red_never_excuses_a_test_under_a_touched_directory():
     changed = ["fichero-server/src/fichero_server/db/store.py"]
     assert affected.under_touched_dir("fichero-server/tests/unit/db/test_x.py", changed)
     assert not affected.under_touched_dir("fichero-server/tests/unit/media/test_x.py", changed)
+
+
+def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_incompatible_steps(world):
+    """train-fill (#6589): a memory of size 1 does not make a train of one; a step of another area in its check is not waited for."""
+    tmp, clock = world
+    for n in ("1", "2", "3", "4"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    for i in range(3):
+        lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=clock.t - 3600, train_area="app", train_area_head=f"h{i}")
+    queue.save(lanes)
+    queue.TRAIN[0] = train.Cfg(min_steps=3, size_min=3, max_steps=8, by_area=True)
+    queue.TRAIN_SIZE[0] = 1
+    queue.MEMORY_READ[0] = True
+    assert queue._pick_train("")[2] == 3
+    lanes = queue.load()
+    lanes[2]["steps"][0].update(state="checking", train_area="docs")
+    lanes[3]["steps"][0].update(state="checking", train_area="app")
+    for s in lanes[0]["steps"] + lanes[1]["steps"]:
+        s["train_since"] = clock.t
+    queue.save(lanes)
+    queue.TRAIN[0] = train.Cfg(min_steps=1, size_min=1, max_steps=8, by_area=True, gather_min=5)
+    waiting = [(queue.load()[i], queue.load()[i]["steps"][0]) for i in range(2)]
+    queue._gathering(waiting)
+    row = [r for r in journal.read() if r.get("state") == "train-gathering"][-1]
+    assert row["near"] == ["l4/4"]
