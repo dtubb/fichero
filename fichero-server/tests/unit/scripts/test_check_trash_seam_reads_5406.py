@@ -81,3 +81,13 @@ def test_the_graph_rankings_and_merge_candidates_are_not_listed_as_gaps():
     }
     assert not graph_reads & set(found)
     assert not graph_reads & set(guard.load_known_gaps())
+
+
+def test_the_graph_rankings_and_merge_candidates_read_names_through_the_seam_itself(monkeypatch):
+    monkeypatch.setattr(guard, "SEAM", tuple(t for t in guard.SEAM if not t.startswith("build_full")))
+    _examined, found = guard.scan()
+    graph_reads = {
+        "kg/graph.py::pagerank", "kg/graph.py::communities", "kg/graph.py::clustering", "kg/graph.py::similar",
+        "kg/review.py::graph_candidates",
+    }
+    assert not graph_reads & set(found)

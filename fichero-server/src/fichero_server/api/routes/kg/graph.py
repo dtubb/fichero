@@ -732,6 +732,7 @@ def pagerank(
 ) -> KGGraphListResponse:
     import networkx as nx
     from fichero_server.knowledge.graph import build_full_graph
+    from fichero_server.knowledge.trash_visibility import visible_entities
     from fichero_server.models.knowledge import KnowledgeEntity
 
     g = build_full_graph(db)
@@ -739,7 +740,7 @@ def pagerank(
         return KGGraphListResponse(items=[], count=0)
     scores = nx.pagerank(g)
     entities_by_id: dict[str, KnowledgeEntity] = {
-        ent.id: ent for ent in db.query(KnowledgeEntity)
+        ent.id: ent for ent in visible_entities(db, db.query(KnowledgeEntity))
     }
 
     rows: list[PageRankRow] = []
@@ -791,6 +792,7 @@ def communities(
 ) -> KGGraphListResponse:
     import networkx as nx
     from fichero_server.knowledge.graph import build_full_cooccurrence
+    from fichero_server.knowledge.trash_visibility import visible_entities
     from fichero_server.models.knowledge import KnowledgeEntity
 
     # Use the undirected co-occurrence graph — community detection
@@ -810,7 +812,7 @@ def communities(
         for node_id in members:
             entity_to_cid[node_id] = cid
 
-    entities = db.query(KnowledgeEntity)
+    entities = visible_entities(db, db.query(KnowledgeEntity))
     rows = [
         CommunityRow(
             entity_id=ent.id,
@@ -860,6 +862,7 @@ def similar(
 ) -> KGGraphListResponse:
     import networkx as nx
     from fichero_server.knowledge.graph import build_full_cooccurrence
+    from fichero_server.knowledge.trash_visibility import visible_entities
     from fichero_server.models.knowledge import KnowledgeEntity
 
     focus = db.get(KnowledgeEntity, entity_id)
@@ -878,7 +881,7 @@ def similar(
         scored = nx.preferential_attachment(g, candidate_pairs)
 
     entities_by_id: dict[str, KnowledgeEntity] = {
-        ent.id: ent for ent in db.query(KnowledgeEntity)
+        ent.id: ent for ent in visible_entities(db, db.query(KnowledgeEntity))
     }
     rows: list[SimilarEntityRow] = []
     for _, other_id, score in scored:
@@ -1008,6 +1011,7 @@ def clustering(
 ) -> KGGraphListResponse:
     import networkx as nx
     from fichero_server.knowledge.graph import build_full_cooccurrence
+    from fichero_server.knowledge.trash_visibility import visible_entities
     from fichero_server.models.knowledge import KnowledgeEntity
 
     g = build_full_cooccurrence(db)
@@ -1015,7 +1019,7 @@ def clustering(
         return KGGraphListResponse(items=[], count=0)
     cc = nx.clustering(g)
     entities_by_id: dict[str, KnowledgeEntity] = {
-        ent.id: ent for ent in db.query(KnowledgeEntity)
+        ent.id: ent for ent in visible_entities(db, db.query(KnowledgeEntity))
     }
     rows = [
         ClusteringRow(
