@@ -6,7 +6,6 @@ functions on the same text. A language the free tier has no model for is reporte
 """
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from fichero_server.knowledge.bench import datasets, scorer
@@ -44,16 +43,11 @@ def _unavailable(language: str, step: str) -> str | None:
 
 
 def name_only(triples: list[dict[str, Any]]) -> dict[str, Any]:
-    """The sentences the paragraph renderer writes for these statements, and how many say only an entity's name."""
-    from fichero_server.knowledge.paragraph import render_paragraph_claims
-    from fichero_server.models.knowledge import KnowledgeClaim
+    """The sentence a stored claim's text takes from each statement, and how many say only an entity's name."""
+    from fichero_server.knowledge._common import compose_claim_sentence
 
     names = [t[k] for t in triples for k in ("subject", "object") if t[k]]
-    sentences = [
-        render_paragraph_claims([KnowledgeClaim(text=t["subject"] or t["object"], svo_subject=t["subject"], svo_verb=t["relation"],
-                                                svo_object=t["object"])]).text.translate(_MARKERS)
-        for t in triples
-    ]
+    sentences = [compose_claim_sentence(t["subject"], t["relation"], t["object"]).translate(_MARKERS) for t in triples]
     return scorer.name_only_share(sentences, names)
 
 
