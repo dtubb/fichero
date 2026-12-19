@@ -265,6 +265,27 @@ def _clean(log: str) -> list[str]:
     return [_STAMP.sub("", _LOG_PREFIX.sub("", ln)) for ln in log.splitlines()]
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+_ECHO = re.compile(r"^\x1b\[36;1m")  # GitHub's log echoes a step's script lines in cyan: the command, never its output
+SWIFT_RED = re.compile(r"^\S+:\d+(?::\d+)?: error: |Test Case '.*' failed|✘ Test .*(?:failed|recorded an issue)|\*\* (?:BUILD|TEST) FAILED")
+
+
+def swift_reds(lines: list[str]) -> list[str]:
+    """A red swift.yml run's compiler errors and failed cases, as written: the `Failing tests:` ids first, then the issue lines of the
+    `issues` group swift.yml prints (or, with no group, of the whole log). Never a line GitHub echoes from the step's script (the grep
+    command itself) and never an app log line that only mentions an error."""
+    from fichero_builder import check_tool
+    raw = [_ANSI.sub("", ln) for ln in lines if not _ECHO.match(ln)]
+    kept = [ln.strip() for ln in raw]
+    if "##[group]issues" in kept:
+        start = kept.index("##[group]issues") + 1
+        end = next((i for i in range(start, len(kept)) if kept[i] == "##[endgroup]"), len(kept))
+        body = kept[start:end]
+    else:
+        body = kept
+    return list(dict.fromkeys([*check_tool.failing_cases("\n".join(raw)), *(ln for ln in body if SWIFT_RED.search(ln))]))
+
+
 def details(h, run_id, kind: str) -> list[dict]:
     """What a red run says, for a worker with no gh: each red guard with the last TAIL_LINES lines of its own output (guards.yml prints
     `== <name>` before a guard and `GUARD <name> red` after it), or each failing test id with its error line (pytest -rfE)."""
@@ -279,8 +300,7 @@ def details(h, run_id, kind: str) -> list[dict]:
                     start = max((k for k in range(i) if lines[k] == f"== {m.group(1)}"), default=i)
                     out.append({"guard": m.group(1), "tail": "\n".join(lines[start + 1:i][-TAIL_LINES:] or [ln])})
         elif kind in SWIFT:  # xcodebuild: each compiler error and each failed test case, as written
-            hits = [ln.strip() for ln in lines if re.search(r"(?:^|\s)error: |Test Case .* failed|✘ Test .* failed|\*\* (?:BUILD|TEST) FAILED", ln)]
-            out += [{"test": h_[:300], "error": "", "job": j.get("name", "")} for h_ in dict.fromkeys(hits)][:TAIL_LINES]
+            out += [{"test": h_[:300], "error": "", "job": j.get("name", "")} for h_ in swift_reds(lines)][:TAIL_LINES]
         else:
             for ln in lines:
                 if m := re.match(r"(?:FAILED|ERROR) (\S+)(?: - (.*))?$", ln):

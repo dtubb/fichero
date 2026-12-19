@@ -305,3 +305,34 @@ def test_a_green_swift_try_the_ladder_fails_on_a_swift_rung_for_the_same_sha_is_
     alerts = [r for r in journal.read() if r["event"] == "alert"]
     assert len(alerts) == 1 and "github" in alerts[0]["what"] and "aaaaaaaaa" in alerts[0]["what"] and alerts[0]["step"] == "try-lies"
     assert try_run.lies_when_due() == [], "never twice"
+
+
+def test_a_red_swift_tests_try_lists_only_the_failed_cases_never_the_steps_echoed_grep_or_an_app_log_line():
+    """2026-12-19 ~02:00: a Swift try's `failed` held the issues step's own command (echoed in cyan, with ANSI codes) and an app log
+    line that only mentioned an error. Only the `Failing tests:` ids and the issues group's issue lines are reds."""
+    p = "swift\tSwift unit tests\t2026-12-19T05:58:00.0Z "
+    log = "\n".join(p + ln for ln in [
+        "\x1b[36;1mecho \"::group::issues\"; grep -E \"recorded an issue|: error: |XCTAssert|✘ Test \" \"$RUNNER_TEMP/tests.log\" | head -n 300 || true\x1b[0m",
+        "2026-12-19 05:57:56.548347+0000 Fichero[12058:36832] [CitationStore] Citations fetch failed: underlying error: DecodingError",
+        "Failing tests:",
+        "\tUsersStoreSpliceTests.inviteSplice()",
+        "",
+        "** TEST EXECUTE FAILED **",
+        "##[group]issues",
+        "✘ Test \"createInvite appends the minted invite\" recorded an issue at UsersStoreSpliceTests.swift:78:6: Caught error",
+        "/w/fichero/Tests/A.swift:60: error: -[FicheroTests.ATests testX] : failed - nope",
+        "##[endgroup]",
+        "##[error]Process completed with exit code 65.",
+    ]) + "\n"
+
+    class H:
+        def jobs(self, run_id):
+            return [{"id": 1, "name": "Swift (tests)", "conclusion": "failure"}]
+
+        def failed_log(self, run_id, job_id):
+            return log
+    got = [f["test"] for f in try_run.details(H(), 5, "swift-tests")]
+    assert got == ["UsersStoreSpliceTests.inviteSplice()",
+                   "✘ Test \"createInvite appends the minted invite\" recorded an issue at UsersStoreSpliceTests.swift:78:6: Caught error",
+                   "/w/fichero/Tests/A.swift:60: error: -[FicheroTests.ATests testX] : failed - nope"]
+    assert not [g for g in got if "\x1b" in g or "grep" in g or "CitationStore" in g]
