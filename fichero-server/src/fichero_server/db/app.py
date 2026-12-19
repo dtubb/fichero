@@ -494,7 +494,6 @@ class AppDatabase:
             self.conn.execute("ALTER TABLE mcp_servers ADD COLUMN available_to_chat BOOLEAN DEFAULT FALSE")
             self.conn.execute("CHECKPOINT")
 
-        mcp_secrets.move_out_of_rows(self.conn)  # rows saved before #8070 (see there)
         _invite_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(invites)").fetchall()
         }

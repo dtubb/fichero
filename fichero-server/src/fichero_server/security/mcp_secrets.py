@@ -15,7 +15,6 @@ import json
 REF_PREFIX = "secret:"
 
 _VALUES: dict[tuple[str, str, str], str] = {}  # (server id, "env" | "headers", name) -> value; never persisted, never logged
-_MIGRATED: dict[str, dict[str, dict[str, str]]] = {}  # server id -> values moved out of the database, until the app takes them
 
 
 def is_ref(value: str) -> bool:
@@ -26,15 +25,16 @@ def to_refs(server_id: str, kind: str, values: dict[str, str]) -> dict[str, str]
     """Hold each real value in memory and return the references the database stores; a reference passes through."""
     refs = {}
     for name, value in values.items():
-        if not is_ref(value):
+        if not is_ref(value) and (value or (server_id, kind, name) in _VALUES):  # "" for a name never supplied is only the name
             _VALUES[(server_id, kind, name)] = value
         refs[name] = f"{REF_PREFIX}{kind}:{name}"
     return refs
 
 
 def resolve(server_id: str, kind: str, refs: dict[str, str]) -> dict[str, str]:
-    """The values for the stored references; a name the app has not supplied is left out."""
-    return {n: _VALUES[(server_id, kind, n)] for n in refs if (server_id, kind, n) in _VALUES}
+    """The values for the stored references. A name the app has not supplied comes back empty, so an update keeps it;
+    a value stored before #8070 is returned as stored."""
+    return {n: (_VALUES.get((server_id, kind, n), "") if is_ref(v) else v) for n, v in refs.items()}
 
 
 def supply(server_id: str, env: dict[str, str], headers: dict[str, str]) -> None:
@@ -45,33 +45,14 @@ def supply(server_id: str, env: dict[str, str], headers: dict[str, str]) -> None
 def forget(server_id: str) -> None:
     for key in [k for k in _VALUES if k[0] == server_id]:
         del _VALUES[key]
-    _MIGRATED.pop(server_id, None)
 
 
-def hold_migrated(server_id: str, env: dict[str, str], headers: dict[str, str]) -> None:
-    """Values moved out of an existing row: kept in memory for this process and offered to the app once."""
-    supply(server_id, env, headers)
-    _MIGRATED[server_id] = {"env": dict(env), "headers": dict(headers)}
-
-
-def take_migrated() -> dict[str, dict[str, dict[str, str]]]:
-    taken = dict(_MIGRATED)
-    _MIGRATED.clear()
-    return taken
-
-
-def move_out_of_rows(conn) -> None:
-    """Rows saved before #8070 hold real values: move them to memory, leave references, note the names, checkpoint."""
-    moved = []
-    for sid, name, env_json, headers_json in conn.execute("SELECT id, name, env, headers FROM mcp_servers").fetchall():
+def legacy_values(conn) -> dict[str, dict[str, dict[str, str]]]:
+    """Rows saved before #8070 still hold real values: server id -> {"env", "headers"}. Read-only; a row stays as it is
+    until the app has taken its values and supplies them (`supply`), so no value is lost while the app half is not there."""
+    found = {}
+    for sid, env_json, headers_json in conn.execute("SELECT id, env, headers FROM mcp_servers").fetchall():
         env, headers = json.loads(env_json or "{}"), json.loads(headers_json or "{}")
-        if all(is_ref(v) for v in (*env.values(), *headers.values())):
-            continue
-        hold_migrated(sid, env, headers)
-        conn.execute("UPDATE mcp_servers SET env = ?, headers = ? WHERE id = ?",
-                     [json.dumps(to_refs(sid, "env", env)), json.dumps(to_refs(sid, "headers", headers)), sid])
-        moved.append(name)
-    if moved:  # names only; the values went to memory for the app to take
-        conn.execute("INSERT INTO settings (key, value) VALUES ('mcp_secrets_migrated', ?) "
-                     "ON CONFLICT (key) DO UPDATE SET value = excluded.value", ["moved out: " + ", ".join(moved)])
-        conn.execute("CHECKPOINT")
+        if not all(is_ref(v) for v in (*env.values(), *headers.values())):
+            found[sid] = {"env": env, "headers": headers}
+    return found

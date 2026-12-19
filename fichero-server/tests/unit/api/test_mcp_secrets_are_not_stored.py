@@ -31,18 +31,51 @@ def test_supplied_values_come_back_after_the_row_loses_them(app_db):
     server = MCPServer(name="s", transport="http", url="http://x", headers={"Authorization": TOKEN})
     app_db.save_mcp_server(server)
     mcp_secrets.forget(server.id)  # an engine restart
-    assert app_db.get_mcp_server(server.id).headers == {}
+    assert app_db.get_mcp_server(server.id).headers == {"Authorization": ""}
     mcp_secrets.supply(server.id, {}, {"Authorization": TOKEN})
     assert app_db.get_mcp_server(server.id).headers == {"Authorization": TOKEN}
 
 
-def test_migration_moves_an_existing_row_out_and_hands_it_over_once(app_db):
+def _legacy_row(app_db):
     app_db.conn.execute(
         "INSERT INTO mcp_servers (id, name, transport, env, headers) VALUES ('old', 'old', 'stdio', ?, ?)",
         [json.dumps({"API_KEY": TOKEN}), json.dumps({"Authorization": TOKEN})])
-    mcp_secrets.move_out_of_rows(app_db.conn)
+
+
+def test_an_old_row_keeps_its_values_until_the_app_supplies_them(app_db, monkeypatch):
+    _legacy_row(app_db)
+    assert mcp_secrets.legacy_values(app_db.conn)["old"] == {"env": {"API_KEY": TOKEN}, "headers": {"Authorization": TOKEN}}
+    assert TOKEN in _all_text(app_db)  # nothing is lost while the app half is absent
+    assert app_db.get_mcp_server("old").env == {"API_KEY": TOKEN}
+
+
+def test_supplying_an_old_rows_values_moves_them_out(app_db, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    from fichero_server.api.routes.mcp import servers
+
+    async def no_resync():
+        return None
+
+    monkeypatch.setattr(servers, "get_app_db", lambda: app_db)
+    monkeypatch.setattr(servers, "get_mcp_manager", lambda: SimpleNamespace(add_server=lambda config: None))
+    monkeypatch.setattr(servers, "_server_to_config", lambda server: None)
+    monkeypatch.setattr(servers, "_resync_registry", no_resync)
+    _legacy_row(app_db)
+    request = servers.MCPSecretsRequest(env={"API_KEY": TOKEN}, headers={"Authorization": TOKEN})
+    asyncio.run(servers.supply_mcp_server_secrets("old", request, None))
     assert TOKEN not in _all_text(app_db)
-    assert "old" in app_db.get_setting("mcp_secrets_migrated") or "old" in app_db.conn.execute(
-        "SELECT value FROM settings WHERE key = 'mcp_secrets_migrated'").fetchone()[0]
-    assert mcp_secrets.take_migrated()["old"] == {"env": {"API_KEY": TOKEN}, "headers": {"Authorization": TOKEN}}
-    assert mcp_secrets.take_migrated() == {}
+    assert "old" in app_db.get_setting("mcp_secrets_moved_out")
+    assert mcp_secrets.legacy_values(app_db.conn) == {}
+    assert app_db.get_mcp_server("old").env == {"API_KEY": TOKEN}
+
+
+def test_an_update_after_a_restart_keeps_the_names_the_app_has_not_supplied_yet(app_db):
+    server = MCPServer(name="s", transport="http", url="http://x", headers={"Authorization": TOKEN, "X-Other": "v"})
+    app_db.save_mcp_server(server)
+    mcp_secrets.forget(server.id)  # an engine restart
+    again = app_db.get_mcp_server(server.id)
+    again.description = "edited"
+    app_db.save_mcp_server(again)
+    assert set(json.loads(app_db.conn.execute("SELECT headers FROM mcp_servers").fetchone()[0])) == {"Authorization", "X-Other"}
