@@ -362,7 +362,7 @@ the output, not a rule about any language. "Measure to add" is the score the con
 | Check, find where readers disagree | its own result | a list | none | none | none needed | share of flagged lines a person changed (is the flag useful) |
 | Export, publish | exceptions; a missing folder pauses | row | none | continue after the folder returns | the file exists, opens and holds as many records as were sent | none beyond the failure rate |
 | Train a model | exceptions; the gate | row; the card | the gate's score | run again | the held-out set shares no page with the training set; the score is on at least the minimum lines | the gate's score over rounds |
-| The runner itself | 17 kinds; systemic abort; quit recovery | rows; the pause sentence | none over time | pause, resume, retry | the items in section 2.5 | runs finished without a person's help, of runs started; mean pages between failures |
+| The runner itself | 17 kinds; systemic abort; quit recovery | rows; the pause sentence | none over time | pause, resume, retry | the reliability gaps listed in `compute/runner-reliability.md` | runs finished without a person's help, of runs started; mean pages between failures |
 
 **What exists for every step already:** an exception in a tool is one of the 17 failure kinds; the page's row says failed
 with the kind's sentence and its fix; a call is retried with backoff; one automatic re-read happens for passing causes;
@@ -408,7 +408,7 @@ One parametrised test per step kind over the five families, each asserting thing
 | 14 | Export | every format round-trips the text and its direction |
 | 15 | Training and evaluation | character error rate is computed on grapheme clusters; word error rate is skipped where there are no spaces |
 | 16 | Set Up's defaults | for the family's script and language a reader is chosen and a reason given, or "nothing fits" is said |
-| 17 | The runner and the error checks | each generic check of section 6.4 fires on a bad output and is silent on a good one |
+| 17 | The runner and the error checks | each generic check of `stepcontract.errors.generic-checks` (empty, repetition, script mismatch, refusal, anchoring, length ratio) fires on a bad output and is silent on a good one |
 
 Tests 6, 9, 11 and 12 are expected to fail today where the code assumes a language
 (`processing-model.md`, section L); they are written first as strict expected failures naming the line to fix, so each
