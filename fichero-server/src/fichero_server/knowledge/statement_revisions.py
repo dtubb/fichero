@@ -66,10 +66,14 @@ def record_change(db: Any, previous: KnowledgeClaim, new: KnowledgeClaim) -> Sta
     if shape_of(previous) == shape_of(new):
         return None
     change = _current.get()
-    earlier = history(db, previous.id)
+    latest = db._execute(
+        f"SELECT id FROM {db._table_name(StatementRevision)} WHERE claim_id = $c "
+        "ORDER BY created_at DESC, (revision_of IS NOT NULL) DESC LIMIT 1",
+        {"c": previous.id}, fetch="one",
+    )
     revision = StatementRevision(
         claim_id=previous.id,
-        revision_of=earlier[-1].id if earlier else None,
+        revision_of=latest[0] if latest else None,
         kind=change.kind,
         before=previous.model_dump(mode="json"),
         changed_by=change.by,
