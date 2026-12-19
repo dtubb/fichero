@@ -197,12 +197,12 @@ Each of these is two live paths doing one job. The first stage keeps one and del
 
 ### Every operation has its store
 
-- `data.store-wraps-app-endpoints` — **[PARTIAL]** (#3677) every operation the app's views reach has a store
+- `data.store-wraps-app-endpoints` — **[PARTIAL]** (#8141) every operation the app's views reach has a store
   accessor, and an operation no view reaches says so. *Built:* `scripts/check_endpoint_coverage_matrix.py` holds the
   operations no Swift code names to a ledger (`scripts/check_endpoint_coverage_matrix_known_gaps.json`) in which every
   entry has a class (`app-todo`, `not-for-app`, `merge`, `remove`) and the fields that class needs
-  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 113 `app-todo` entries have no
-  store accessor yet, so no view reaches them; wrapping them is open under #3677.
+  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 110 `app-todo` entries have no
+  store accessor yet, so no view reaches them; wrapping them is open under #8141.
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
@@ -317,7 +317,7 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 ### Stage 4 — Every operation has its store
 
-#### Step 4.1 — the store-missing operations are sorted: engine-only says why, the rest are wrapped (#3677)
+#### Step 4.1 — the store-missing operations are sorted: engine-only says why, the rest are wrapped (#8141)
 - Behaviours: `data.store-wraps-app-endpoints`
 - Tests: fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py
 - Size: M
