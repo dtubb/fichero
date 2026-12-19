@@ -2405,5 +2405,29 @@
     "surface": "Segment editor and Reader context menus; Inspector",
     "action": "reading.ground_truth",
     "surface_home": "drafted"
+  },
+  "POST /api/research/search-log": {
+    "class": "app-todo",
+    "area": "research",
+    "why": "writing a search-log row; the Searches view of the Plan pane is #6955",
+    "spec": "docs/contributor_manual/specs/ui/research.md",
+    "surface": "Plan pane, Searches view (+ in the bottom bar)",
+    "surface_home": "drafted"
+  },
+  "DELETE /api/research/search-log/{entry_id}": {
+    "class": "app-todo",
+    "area": "research",
+    "why": "deleting a search-log row; the Searches view of the Plan pane is #6955",
+    "spec": "docs/contributor_manual/specs/ui/research.md",
+    "surface": "Plan pane, Searches view (+ in the bottom bar)",
+    "surface_home": "drafted"
+  },
+  "GET /api/research/projects/{project_id}/search-log": {
+    "class": "app-todo",
+    "area": "research",
+    "why": "listing a project's search log; the Searches view of the Plan pane is #6955",
+    "spec": "docs/contributor_manual/specs/ui/research.md",
+    "surface": "Plan pane, Searches view (+ in the bottom bar)",
+    "surface_home": "drafted"
   }
 }

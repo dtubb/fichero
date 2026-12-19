@@ -1762,7 +1762,6 @@ class Database(DatabaseEmbeddingMixin):
             ResearchProject,
             ResearchStep,
             ResearchTask,
-            SearchLogEntry,
             SearchSource,
         )
         from fichero_server.models.canvas import (
@@ -1883,7 +1882,6 @@ class Database(DatabaseEmbeddingMixin):
             ResearchTask,
             Run,
             SavedSearch,
-            SearchLogEntry,
             SearchSource,
             # Source-model slice 3 (#4921), slice 4 (#4922) and slice 5
             # (#4923): registered here so the empty tables and their
