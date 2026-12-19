@@ -135,7 +135,10 @@ def test_confirmed_merge_persists_and_is_idempotent(tmp_path):
             db, EntityMergeRequest(absorbing_entity_id=survivor.id, absorbed_entity_ids=[absorbed.id])
         )
         assert db.get(KnowledgeEntity, absorbed.id).merged_into_id == survivor.id
-        assert db.get(type(first_audit), first_audit.id) is not None
-        assert db.get(type(second_audit), second_audit.id) is not None
+        # The impl returns the record the calling action stores in its ActionAudit row (#7229).
+        assert first_audit["target_entity_id"] == survivor.id
+        assert first_audit["source_entity_ids"] == [absorbed.id]
+        assert second_audit["target_entity_id"] == survivor.id
+        assert second_audit["source_entity_ids"] == []
     finally:
         db.conn.close()
