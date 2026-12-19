@@ -46,6 +46,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+REQUIRES_MACOS = "xcrun xctrace"  # the hosted Linux Guards job skips this guard by name (guards.yml); the Macs run it
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASELINE_PATH = REPO_ROOT / "scripts" / "hang_baseline.json"
 STALL_BASELINE_PATH = REPO_ROOT / "scripts" / "stall_baseline.json"

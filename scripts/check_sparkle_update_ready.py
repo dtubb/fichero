@@ -76,6 +76,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
+REQUIRES_MACOS = "xcrun stapler"  # the hosted Linux Guards job skips this guard by name (guards.yml); the Macs run it
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_APP_PATH = ROOT / "build" / "releases" / "dmg-stage" / "Fichero.app"
 DEFAULT_DMG_PATH = ROOT / "build" / "releases" / "Fichero.dmg"

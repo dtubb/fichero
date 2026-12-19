@@ -87,6 +87,9 @@ jobs:
                       f"sys.path[i:i] = {paths!r}; runpy.run_path({str(s)!r}, run_name='__main__')")
               b = tempfile.mkdtemp()
               env = {**os.environ, **({c["base_path_env"]: b} if c.get("base_path_env") else {})}
+              if re.search(r"^REQUIRES_MACOS = ", s.read_text(), re.M):
+                  print(f"== {n} SKIPPED on this Linux runner: it declares REQUIRES_MACOS; the Macs run it", flush=True)
+                  continue
               print(f"== {n}", flush=True)
               try:
                   ok = subprocess.run([sys.executable, "-I", "-c", code], cwd=root, env=env, timeout=c.get("guard_timeout_s", 60)).returncode == 0
