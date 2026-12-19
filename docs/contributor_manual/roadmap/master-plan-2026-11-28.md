@@ -59,6 +59,8 @@ others, delete the old source plans and build notes, and give about twenty sourc
 runner-audit-1 (no commits yet). Their counts are not used below; each milestone says what it waits on. Sections 2 to
 6 and 8 to 15 still describe the 2026-11-28 phases.
 
+(Historical, of 2026-11-29. Superseded on 2026-12-19 by 9.3: the spec lines end between late January and mid-June
+2027, about April in the middle, and no release date is worked to.)
 **The new 1.0 date: planned for on or about Sunday 23 May 2027. The range is late April to mid-July 2027.** It was
 18 April. Four answers moved scope into 1.0 (the Models window searching online for every step, training on Hugging
 Face Jobs and a cluster as well as this Mac, sharing between two Macs as Beta, the Research window as Alpha), the
@@ -1206,7 +1208,11 @@ the tip watch run every marker; a nightly red opens an issue. In the tree, #8048
 
 ## 9. The pace, and how long each phase is
 
-Measured from `journal.jsonl` (event `queue`, state `landed`) and GitHub:
+**The pace now (measured 2026-12-19; 9.3): 30 landings a day on average, and 86 a day the target.** Those two
+numbers replace the 22, 15 and 25 a day of this section, the 12.5, 21 and 33 of 9.1 and 9.2, and every date worked
+out from them. What follows in 9, 9.1 and 9.2 is kept as the estimates of 2026-11-28, 2026-11-29 and 2026-12-18.
+
+Measured on 2026-11-28 from `journal.jsonl` (event `queue`, state `landed`) and GitHub:
 
 | Measure | Value |
 |---|---|
@@ -1315,6 +1321,74 @@ Three things lower the cost without lowering the rate, and each is a choice:
 3. **Capacity** (8.1) raises the rate only where checks or Swift builds are the measured limit; it does nothing
    for the owner's testing, which gates every rung.
 
+### 9.3 Measured 2026-12-19: the pace, the remaining lines and the calendar
+
+From the timeline review of 2026-12-19, read from `origin/integration`. It is re-measured weekly, and this section
+is replaced each time; the rates, the counts and the dates below are that day's.
+
+**The pace.** 30 landings a day is the measured average. 86 a day (3.6 an hour) is the target and has not been
+held: 21 landings in 6 hours came on one night, 2026-12-19. The median train took 8 minutes, and between 45 and 95
+per cent of trains were green on the days since 2026-12-14. The rates are per calendar day.
+
+**How the lines were counted.** A remaining line is a spec bullet tagged `[GAP]`, `[PARTIAL]` or `[BROKEN]`, counted
+by script over every spec under `specs/`: 1,875 lines are `[OK]` and 6,348 are not. About 4,390 of those are in
+the eleven milestones below. `[PARTIAL]` is about 40 per cent of the remainder and is mostly tests owed; it is not
+discounted. The 1,900 of 9.1 and the 2,285 of 9.2 were estimates that were never recounted, and this count replaces
+them. A step is taken as 0.5 to 1.0 of a line (the owner's estimate), which by itself doubles the answer. Step
+headings in the specs cannot be used: 9 of 2,149 are marked built, and many specs have no build order.
+
+**How to read the weeks.** Every lane lands through one pool, so lanes set the order, not the total. A row's weeks
+are the pool's time if that milestone had all of it, and the rows add up. The exception is the two Opus lanes (0.3,
+row 7), which go at their own pace: about 4 steps a day each is a guess, and nothing has measured it.
+
+| Milestone | Remaining lines | Steps, low to high | Weeks at 30 a day | Weeks at 86 a day |
+|---|---|---|---|---|
+| 0 Builder speed (1.0a): 9 of 13 items not landed. The `Builder` milestone's own 402 lines are not on the critical path | about 15 items | 8 to 15 | sets the rate; a guess of 1 to 2 weeks to reach 86 a day | the same |
+| 1 Foundations, tier 1 (9 specs) | 148 | 74 to 148 | 0.4 to 0.7 | 0.1 to 0.2 |
+| 2 Source model (9 specs) | 269 | 134 to 269 | 0.6 to 1.3 | 0.2 to 0.4 (its Opus lane: 5 to 10 weeks at 4 a day) |
+| 3 Runner and Activity | 374 | 187 to 374 | 0.9 to 1.8 | 0.3 to 0.6 |
+| 4 Segments | 320 | 160 to 320 | 0.8 to 1.5 | 0.3 to 0.5 |
+| 5 Structured data and entity cards | 97 | 48 to 97 | 0.2 to 0.5 | 0.1 to 0.2 |
+| 6 Knowledge graph and languages (the `kg` specs 573, the umbrella's parts 1 to 3 236; they overlap, and the consolidation will replace both) | 809 | 404 to 809 | 1.9 to 3.9 | 0.7 to 1.3 (the statements Opus lane: 5 to 10 weeks at 4 a day) |
+| 7 Recipes and the Recipes window | 370 | 185 to 370 | 0.9 to 1.8 | 0.3 to 0.6 |
+| 8 Training, step by step (458 spec lines, and 9.2's estimate of about 385 with no spec yet) | 843 | 422 to 843 | 2.0 to 4.0 | 0.7 to 1.4 |
+| 9 Search, export, sharing, the shell and the rest of tier 7 (sharing is 138 lines, 130 of them `[PARTIAL]`) | 1,009 | 504 to 1,009 | 2.4 to 4.8 | 0.8 to 1.7 |
+| 10 Research | 134 | 67 to 134 | 0.3 to 0.6 | 0.1 to 0.2 |
+| **All** | **about 4,390** | **about 2,190 to 4,390** | **10.4 to 20.9** | **3.6 to 7.3** |
+
+**Not counted, because no spec holds the lines yet.** The knowledge-graph scope of 0.3, row 6: the three layers,
+every language from the source model's language registry, RDF and RDF-star with SPARQL, the Wikibase export
+(FactGrid first), cited statements from outside the library, and AI interpretations shown and marked. Its size is
+unknown until the step `kg-review-land` has consolidated the knowledge-graph, language, date and translation specs.
+The plan of 2026-12-18 grew by a fifth in three weeks, and more growth is to be assumed.
+
+**The calendar, from 2026-12-19.** It is when the spec lines end, not a release (0.3, row 5).
+
+| Case | Rate | Steps a line | Days of work | The lines end |
+|---|---|---|---|---|
+| Low | 86 a day from about 2 January (a guess), about 45 a day before | 0.5 | about 26 | mid to late January 2027; with the holiday and the owner's testing, the end of January |
+| | 86 a day | 1.0 | 51 | 8 February 2027; with the ramp, mid-February |
+| | 30 a day | 0.5 | 73 | 2 March 2027 |
+| | 30 a day | 1.0 | 146 | 14 May 2027 |
+| High | 30 a day, and a fifth more scope | 1.0 | about 175 | 12 June 2027 |
+| Middle | 30 to 60 a day, a tenth more scope | about 0.75 | | about April 2027 |
+
+"On or about 23 May 2027" (9.1) sits inside the 30-a-day range and was never tied to a measured rate. Alpha 1 has
+had no date since 2026-12-15, and `roadmap.yaml` no longer dates the phases before the last.
+
+**Three risks to these dates.**
+
+1. The backlog and the scope grow faster than they close: 442 issues opened against 171 closed in the 7 days to
+   2026-12-19, 2,687 open. A fifth more scope moves the high date by a month.
+2. 86 a day is a target, not a measure. Items 7 to 11 of 1.0a are still queued or next; if the rate stays near 30,
+   the lines end between March and June.
+3. Segments, the library, sidebar and search specs, the readers and the twelve explore specs have no build order,
+   so their steps cannot be placed. The source model and statements lanes at about 4 steps a day take 5 to 10 weeks
+   by themselves, so they, not the pool, date the foundation the rest stands on.
+
+**"Training window".** Where the training rows of sections 2 and 9 say "training window", read the step's Inspector
+in the Recipes window: training is per step (0.2, direction 4).
+
 ---
 
 ## 10. The roadmap as data the builder runs from
@@ -1376,6 +1450,10 @@ The file exists (`docs/contributor_manual/specs/roadmap.yaml`). It has no `publi
 ---
 
 ## 11. The backlog to zero
+
+**The numbers on 2026-12-19:** 2,687 open issues; 442 opened and 171 closed in the 7 days before, a net growth of
+about 39 a day. The paragraph and the tables below are of 2026-11-28, and 11.1's estimates were never replaced by
+a triage's counts.
 
 **The numbers.** 2,235 open issues in 101 milestones (108 milestones exist); 235 in no milestone; 235 labelled
 `needs-your-test`; 201 `needs-spec`; 37 `needs-your-decision`; 536 not updated since 1 November; 136 are spec build
@@ -1447,6 +1525,10 @@ batch, the phase's lanes ridden in one train. Six lanes. The `owner-bugs` lane t
 batched 3 to 5, and is the only lane allowed outside the phase.
 
 ### 11.4 The burn-down
+
+Re-measured 2026-12-19 (9.3): the burn-down starts from 2,687 open, growing by about 271 a week, and from about
+4,390 spec lines not `[OK]` in the plan's milestones; no date for zero is planned to. The paragraph below is of
+2026-11-29.
 
 After triage, about 1,000 issues stood between 2026-11-28 and 1.0 (targets 1 to 9), plus the builder's 170. The
 answers add targets 11 (the Research window's part) and 12 (sharing) and the whole of `remote-compute`: about 140
