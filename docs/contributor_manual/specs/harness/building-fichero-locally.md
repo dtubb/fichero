@@ -6812,8 +6812,8 @@ target is 7 landings an hour, sustained.** These lines add to the train and thro
 
 - Written by the GitHub agent's step of the same day, and cited here, not restated:
   `local.train.swift-rung-also-on-github`, `local.train.second-train-on-github`, `local.train.depth-three-per-area`.
-  On 2026-12-18 those three are not yet in this file on the land branch; until their step lands, the built part of
-  a second train on GitHub is `local.throughput.hosted-train-track` (`builder-throughput.md`).
+  All three are [GAP]; the built part of a second train on GitHub is `local.throughput.hosted-train-track`
+  (`builder-throughput.md`).
 - Already here: one train per area at a time (`local.train.one-area-per-train`), the trains of different areas
   running at once (`local.train.areas-run-at-once`), the Mac build kept warm (`local.train.build-reuses-derived`),
   the Swift suites a train picks (`local.train.swift-affected-suites`), a flaky case in a train
