@@ -121,7 +121,11 @@ jobs:
           [ ${#args[@]} -gt 0 ] || args=("-only-testing:FicheroTests")
           xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             "${args[@]}" -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
-            -clonedSourcePackagesDirPath "$PACKAGES" CODE_SIGNING_ALLOWED=NO | tail -n 200
+            -clonedSourcePackagesDirPath "$PACKAGES" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/tests.log" 2>&1 || rc=$?
+          tail -n 200 "$RUNNER_TEMP/tests.log"
+          # the tail names the failing tests, not why: every issue line, so a red says what broke (try_run.details reads these)
+          echo "::group::issues"; grep -E "recorded an issue|: error: |XCTAssert|✘ Test " "$RUNNER_TEMP/tests.log" | head -n 300 || true; echo "::endgroup::"
+          exit "${rc:-0}"
       - name: Minutes
         if: always()
         run: |
