@@ -403,7 +403,7 @@ Proposed tier of each area at the end of each phase (D Dev, A Alpha, B Beta, R R
 | Set Up (recipe designer), Compare on your pages | D (`wideSetUp`) | D | **A** | **B** | B | **R** |
 | Cloud permission and caps | D | **A** | **B** | B | B | **R** |
 | Training on this Mac: YOLO regions, Kraken readers, spaCy names, MLX vision readers | D (no window) | D | D | **A** | **B** | B (badged) |
-| Training on this Mac, every other step that runs a model (owner 2026-12-18, 0.2; the steps are 3.6's table). Entities and modernization first; each step climbs by itself once it has a measure, a teacher and a student. The tiers are proposed: question 54 | D (no trainer; 15 steps) | D | D | D | **A** (entities, modernization) | A or B, step by step (badged) |
+| Training on this Mac, every other step that runs a model (owner 2026-12-18, 0.2; the steps are 3.6's table). In 4.7.1's order (owner 2026-12-19, 0.2), entities and statements leading; each step climbs by itself once it has a measure, a teacher and a student. No tier is tied to a release (question 54, answered 2026-12-19); the tiers shown are the recommendation the answer replaced | D (no trainer; 15 steps) | D | D | D | **A** (entities, modernization) | A or B, step by step (badged) |
 | Training on Hugging Face Jobs (proposed tier) | D | D | D | **A** | **B** | B (badged) |
 | Training on a cluster (proposed tier) | D | D | D | D | **A** | A (badged) |
 | Search (keyword, semantic) | R (listed) | R | R | R | **polish** | R |
@@ -821,7 +821,7 @@ Specs: `compute/distillation.md` 4 OK / 49 not; `jobs-and-fine-tuning.md` 24 / 7
   (extraction precision and recall are #5545, spec only).
 
 **Every step (owner 2026-12-18; 0.2, direction 1).** The "In 1.0" item above is superseded: every step that runs a
-model is to have a specialised local model, entities and modernization first. Step by step, with each one's measure,
+model is to have a specialised local model, in 4.7.1's order (owner 2026-12-19). Step by step, with each one's measure,
 teacher, candidate student, trainer place and `DISTIL` entry, the state is 3.6's table. In short: 2 of 22 steps
 have a student, 1 has a trainer nothing starts, 14 have none, and only reading and Find Regions are scored by code.
 
@@ -1340,7 +1340,8 @@ Three things lower the cost without lowering the rate, and each is a choice:
    `knowledge` already has entity lanes.
 2. **Ship students step by step.** If Beta 3 asks for entities and modernization only, and the other 13 follow as
    badged steps when each passes its gate, Beta 3 carries about 160 of the 385 (the fix, the measures, the loop,
-   the MLX text family, two steps) and moves by about 8 working days at the middle rate. That is question 54.
+   the MLX text family, two steps) and moves by about 8 working days at the middle rate. That was question 54;
+   the owner's answer of 2026-12-19 (0.2) ties no student to a release, so this choice is not taken.
 3. **Capacity** (8.1) raises the rate only where checks or Swift builds are the measured limit; it does nothing
    for the owner's testing, which gates every rung.
 
