@@ -46,7 +46,8 @@ async def list_claim_revisions(
     claim = db.get(KnowledgeClaim, claim_id)
     if claim is None:
         raise HTTPException(status_code=404, detail=f"Claim not found: {claim_id}")
-    if claim.source_document_id and not document_reader(request, optional_library_path(request))(claim.source_document_id):
+    may_read = document_reader(request, optional_library_path(request))
+    if may_read is not None and claim.source_document_id and not may_read(claim.source_document_id):
         raise HTTPException(status_code=403, detail="You may not read the page this claim rests on")
     items = history(db, claim_id)
     return StatementRevisionList(items=items[offset:offset + limit], count=len(items))

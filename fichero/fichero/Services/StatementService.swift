@@ -116,14 +116,22 @@ struct StatementService {
 /// the claim's revisions with the statement itself, and the revert (an audited, undoable action in the engine).
 extension StatementService {
     func history(claimId: String) async throws -> (revisions: [StatementHistory.Revision], current: [String: StatementHistory.JSONValue]) {
-        let listed = try await client.api.listClaimRevisionsApiClaimsClaimIdRevisionsGet(path: .init(claimId: claimId))
-        let revisions: Components.Schemas.StatementRevisionList
-        switch listed {
-        case .ok(let okResponse): revisions = try okResponse.body.json
-        case .unprocessableContent(let error):
-            throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The history was refused")
-        case .undocumented(let statusCode, let payload):
-            throw await SegmentServiceError.refused(statusCode, payload)
+        // The list is paged; the versions are compared with each other and with the statement, so all of them are needed.
+        var items: [Components.Schemas.StatementRevision] = []
+        while true {
+            let listed = try await client.api.listClaimRevisionsApiClaimsClaimIdRevisionsGet(
+                path: .init(claimId: claimId), query: .init(limit: 500, offset: items.count)
+            )
+            let page: Components.Schemas.StatementRevisionList
+            switch listed {
+            case .ok(let okResponse): page = try okResponse.body.json
+            case .unprocessableContent(let error):
+                throw SegmentServiceError.serverError((try? error.body.json)?.detail?.description ?? "The history was refused")
+            case .undocumented(let statusCode, let payload):
+                throw await SegmentServiceError.refused(statusCode, payload)
+            }
+            items += page.items
+            if page.items.isEmpty || items.count >= page.count { break }
         }
         let read = try await client.api.getClaimApiClaimsClaimIdGet(path: .init(claimId: claimId))
         let claim: Components.Schemas.KnowledgeClaim
@@ -135,7 +143,7 @@ extension StatementService {
             throw await SegmentServiceError.refused(statusCode, payload)
         }
         return (
-            try revisions.items.map(StatementHistory.Revision.init),
+            try items.map(StatementHistory.Revision.init),
             try StatementHistory.JSONValue.fields(of: claim)
         )
     }
