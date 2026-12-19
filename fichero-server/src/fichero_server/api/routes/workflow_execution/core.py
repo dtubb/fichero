@@ -523,7 +523,7 @@ async def execute_workflow(
         raise workflow_internal_error("Failed to start workflow")
 
 
-def _missing_model_reason(tool_name: str, display_name: str, model_kind: str, config: dict[str, Any]) -> str | None:
+def _missing_model_reason(display_name: str, model_kind: str, config: dict[str, Any]) -> str | None:
     """In words, why the kind of model this tool needs is not installed; None when it is, or needs none.
     ponytail: only a speech model is looked for on disk; a text or vision model is refused by the run's own preflight
     (no key, no model configured), and an embedding or line reader kind is not yet a `model_kind`."""
@@ -604,7 +604,7 @@ async def run_tool_alone(
         raise HTTPException(status_code=400, detail=f"{tool.display_name or tool.name} writes to a path or runs a program, so it cannot be run alone on pages. Use it in a recipe.")
     _refuse_wide_config(tool, request.config)
     config = {**(tool.config_defaults or {}), **request.config}
-    if missing := _missing_model_reason(tool.name, tool.display_name, model_kind(tool), config):
+    if missing := _missing_model_reason(tool.display_name, model_kind(tool), config):
         raise HTTPException(status_code=400, detail=missing)
     workflow = _one_tool_recipe(tool, config)
     execute = ExecuteWorkflowRequest(workflow_id=workflow.id, selection=request.selection)
