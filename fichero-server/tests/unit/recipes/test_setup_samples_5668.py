@@ -149,7 +149,6 @@ def test_names_is_tried_on_a_copy_of_the_samples_and_the_project_is_untouched(cl
     jobs.KINDS[samples.TRY_KIND].run(db, job["subject"])
 
     result = client.get("/api/recipes/stages/names/try").json()
-    print("DBG", result.get("error"), result.get("ran"))
     assert result["state"] == "done" and result["names"] == [{"name": "Juan de la Cruz", "type": "person"}]
     (where, documents, steps), = ran_in
     assert where.name == "names.fichero" and where.parent == library / "recipe" / "samples"

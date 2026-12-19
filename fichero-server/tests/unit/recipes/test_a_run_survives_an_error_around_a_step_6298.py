@@ -96,7 +96,8 @@ def test_a_run_that_finished_stays_done_when_only_its_summary_fails(client, db, 
 def test_an_error_in_the_plan_ends_the_run_in_plain_words_with_its_work_kept(client, db, pages, steps, with_material, monkeypatch):  # noqa: F811
     run_ = _run_with(client, monkeypatch, "_tree")
     assert run_["state"] == "failed"
-    assert "stopped on an error in Fichero" in run_["reason"] and "kept" in run_["reason"], run_["reason"]
+    assert run_["reason"] == ("The run stopped on an error in Fichero. What it finished is kept, and Start carries on from there; "
+                              "the log has the detail."), run_["reason"]
     _plain(run_)
 
 
@@ -182,3 +183,23 @@ def test_a_job_that_failed_or_stopped_still_overrides_a_stored_partial_6319(clie
     run_ = _run_with(client, monkeypatch, "_after_the_step")
     db.execute("UPDATE jobs SET state = ? WHERE id = ?", (state, _stored(db, run_)[("correct",)]["child_id"]))
     assert _states(client.get(f"/api/recipes/project/runs/{run_['job_id']}").json())[("correct",)]["state"] == state
+
+
+def test_pages_a_step_worked_stay_available_to_the_step_after_when_its_check_fails():
+    from fichero_server.recipes import runner
+
+    step = {"state": "done", "failed_ids": []}
+    runner._check_failed(step, {}, "done", None, ["p1", "p2"], "correct", [], "checking its pages")
+    assert step["state"] == "partial" and step["failed_ids"] == ["p1", "p2"] and step["unchecked_ids"] == ["p1", "p2"]
+    cards = [{"steps": ["correct"], "card": "workflow"}, {"steps": ["names"], "card": "workflow"}]
+    assert runner._held_for_inputs(cards, [step, {}], 1, ["p1", "p2"]) == (["p1", "p2"], {})
+    step["unchecked_ids"] = []  # without the mark the pages are held back for the step that failed them
+    assert runner._held_for_inputs(cards, [step, {}], 1, ["p1", "p2"])[0] == []
+
+
+def test_a_failed_step_leaves_no_page_unchecked():
+    from fichero_server.recipes import runner
+
+    step = {"state": "failed", "failed_ids": []}
+    runner._check_failed(step, {}, "failed", None, ["p1"], "correct", [], "checking its pages")
+    assert step["unchecked_ids"] == [] and step["failed_ids"] == ["p1"]
