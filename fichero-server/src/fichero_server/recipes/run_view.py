@@ -450,11 +450,6 @@ async def with_accounts(db: Any, status: dict[str, Any]) -> dict[str, Any]:
             said = account.waiting_reason
             status["reason"] = f"{said if said.startswith('Waiting') else 'Waiting: ' + said} ({pages})"
         else:
-            at_once = status.get("pages_at_once")
-            if at_once and at_once > 1:  # the gate's number, in words (#7335)
-                from fichero_server.llm.kraken_batch import pages_at_a_time_words
-
-                pages = f"{pages}, {pages_at_a_time_words(at_once)}"
             status["reason"] = f"{running.get('doing') or 'Running'}: {pages}"
     return status
 
