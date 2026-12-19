@@ -13,6 +13,7 @@ import sys
 import time
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # #8032: run from a pinned tree, it leaves no __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder holding fichero_builder
 from fichero_builder import jail as J  # noqa: E402
 from fichero_builder.client import CHECKOUT as ROOT  # noqa: E402

@@ -133,7 +133,7 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
                            capture_output=True, text=True, check=True).stdout.strip()
     cm = Path(hooks) / "commit-msg"
     cm.parent.mkdir(parents=True, exist_ok=True)
-    cm.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(client.script(root, "harness_policy_hook.py", _HOOK)))} --root {shlex.quote(str(root))} --commit-msg "$1"\n')
+    cm.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -B {shlex.quote(str(client.script(root, "harness_policy_hook.py", _HOOK)))} --root {shlex.quote(str(root))} --commit-msg "$1"\n')
     cm.chmod(cm.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     (scratch / "prompt.md").write_text(profiles.assemble(root, worktree=worktree, scratch=scratch, harness=adapters.ClaudeCode.harness, model=model,
                                role=role, stack=stack, project=project, servers=list(servers)))  # a file, never the text on tmux's line

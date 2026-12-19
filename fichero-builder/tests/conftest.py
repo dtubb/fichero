@@ -45,4 +45,5 @@ def pytest_sessionfinish(session, exitstatus):
     new = sorted(set(p.name for p in REAL_STATE.iterdir()) - _BEFORE)
     if new:
         print(f"\nthe builder tests wrote into the real state dir {REAL_STATE}: {new[:10]}", file=sys.stderr)
+        print(f"ERROR tests/conftest.py::real_state_dir_hygiene - wrote {new[:10]}")  # a named case, so a canary run names it, not "no result"
         session.exitstatus = 1

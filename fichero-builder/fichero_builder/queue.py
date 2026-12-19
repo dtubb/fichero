@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
+from fichero_builder.queue_merge import _merge_outside, claimed, snapshot
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -361,38 +362,6 @@ def save(lanes: list[dict]) -> None:
     # one lane a line, by the C encoder (#7762: `indent=1` is the pure-Python encoder, 0.28 s for the 3.7 MB file, 10 to 14 times a tick)
     tmp.write_text('{"lanes": [\n' + ",\n".join(json.dumps({k: v for k, v in x.items() if k != "_base"}) for x in lanes) + "\n]}\n")
     tmp.replace(path())
-
-
-def snapshot(lane: dict) -> None:
-    """What the file held for this lane when the tick took its copy (kept in the copy as `_base`, never written): `store` tells a change
-    made from outside since then from the tick's own."""
-    lane["_base"] = {"cursor": lane["cursor"], "order": [x["step"] for x in lane["steps"]],
-                     "steps": {x["step"]: json.dumps(x, sort_keys=True) for x in lane["steps"]}}
-
-
-def _merge_outside(lane: dict, fresh: dict) -> None:
-    """#6589 reliab-1: a `queue park`, `move` or `drop` made while the tick held its copy is kept: a step the tick left as it loaded
-    it takes the file's version, goes when the file dropped it, and the file's order and cursor stand when the tick did not move them."""
-    base = lane.get("_base")
-    if base is None:
-        return
-    theirs = {x["step"]: x for x in fresh["steps"]}
-    mine = []
-    for x in lane["steps"]:
-        was = base["steps"].get(x["step"])
-        if was is not None and json.dumps(x, sort_keys=True) == was:  # the tick did not touch it
-            if x["step"] not in theirs:
-                continue  # dropped from outside
-            x = theirs[x["step"]]
-        mine.append(x)
-    names = {x["step"] for x in mine}
-    mine += [x for x in fresh["steps"] if x["step"] not in names]  # a step added from outside
-    if [x["step"] for x in lane["steps"]] == base["order"]:  # the tick did not reorder: the file's order stands
-        rank = {x["step"]: i for i, x in enumerate(fresh["steps"])}
-        mine.sort(key=lambda x: rank.get(x["step"], len(rank)))
-    lane["steps"][:] = mine
-    if lane["cursor"] == base["cursor"]:
-        lane["cursor"] = fresh["cursor"]
 
 
 def store(lane: dict, expect: tuple | None = None) -> bool:
@@ -721,7 +690,7 @@ def claim(lane: dict, s: dict) -> bool:
             return False
         f["state"], s["state"], s["issues"] = "sent", "sent", f["issues"]
         save(lanes)
-    return True
+    return claimed(lane, s["step"], f["issues"])
 
 
 ACTIVE = ("sent", "said-done", "done", "checking", "reviewing", "fixing", "done-not-landed")  # a step state in which a worker or a check is at work

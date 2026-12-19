@@ -124,7 +124,7 @@ def start(ssh, cfg: Cfg, host: str, worktree, pinned, brief_text: str, name: str
     if r.returncode:
         raise OSError(f"{host}: tree or brief not ready: {r.stderr.decode(errors='replace').strip()[-300:]}")
     py = f"{q(pin)}/fichero-builder"
-    r = _sh(ssh, cfg, host, f"cd {q(pin)} && PYTHONPATH={py} {q(cfg.python)} {py}/fichero_builder/scripts/harness_start.py --root {q(pin)} "
+    r = _sh(ssh, cfg, host, f"cd {q(pin)} && PYTHONDONTWRITEBYTECODE=1 PYTHONPATH={py} {q(cfg.python)} {py}/fichero_builder/scripts/harness_start.py --root {q(pin)} "
                             f"--worktree {q(wt)} --brief {q(bf)} --name {q(name)} --model {q(model)} --session {q(session_name)}", 300)
     if r.returncode:
         raise OSError(f"{host}: {r.stderr.decode(errors='replace').strip()[-400:] or 'harness_start failed'}")

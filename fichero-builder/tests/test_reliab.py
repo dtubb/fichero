@@ -204,3 +204,24 @@ def test_two_parked_steps_whose_queued_tails_wait_on_each_other_stop_in_one_tick
     fake = Fake()
     _tick(fake)
     assert [s[1] for s in fake.starts] == ["3.1"]
+
+
+def test_a_manager_edit_under_the_lock_between_the_ticks_load_and_save_survives_8034(state):
+    """The manager's hand edit of queue.json under journal.Lock (a step's state, a lane field) between the loop's load and its next
+    save was overwritten by the loop's whole-row write, even on a step the tick had changed another field of."""
+    queue.add("m1", "/w/m1", "1.1", str(state / "b1.1"), [1], alone=True)
+    lane = queue.load()[0]
+    queue.snapshot(lane)  # the tick took its copy
+    with journal.Lock("queue"):  # the manager's edit
+        lanes = queue.load()
+        lanes[0]["steps"][0]["state"] = "parked"
+        lanes[0]["steps"][0]["manager_note"] = "hold for the release"
+        lanes[0]["feed"] = "manager-feed"
+        queue.save(lanes)
+    lane["steps"][0]["why"] = "the tick touched the same step"
+    lane["seen"] = "tick"
+    queue.store(lane)
+    saved = queue.load()[0]
+    assert saved["steps"][0]["state"] == "parked" and saved["steps"][0]["manager_note"] == "hold for the release", "the manager's step edits stand"
+    assert saved["steps"][0]["why"] == "the tick touched the same step", "and so does the tick's own"
+    assert saved["feed"] == "manager-feed" and saved["seen"] == "tick"
