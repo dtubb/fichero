@@ -2,9 +2,9 @@ import Foundation
 
 /// recipe-tools.surface.run-alone-from-the-bar-and-the-menu: when "Run Alone" is offered, and why not.
 enum RunAToolAlone {
-    static let title = "Run Alone"
-    static let nothingSelected = "Select a page"
-    static let needsReading = "Needs a reading"
+    static let title = String(localized: "Run Alone", comment: "Runs one recipe tool alone on the selected pages")
+    static let nothingSelected = String(localized: "Select a page", comment: "Why Run Alone is dimmed: no page is selected")
+    static let needsReading = String(localized: "Needs a reading", comment: "Why Run Alone is dimmed: no selected page has been read")
 
     /// Why the tool cannot run alone on this selection, or nil when it can. A tool whose required input is
     /// text has nothing to read until a selected page has a reading.
