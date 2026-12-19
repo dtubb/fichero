@@ -31,6 +31,10 @@
 > table "Measured a third time". It is written from the Fichero Server surface review of 2026-12-10 (its section
 > "Server code layout") and recounted on the tree; it is a **DRAFT until the owner rules**, and no line of sections A
 > to I changed its acceptance text. The Swift core module (section H, Stage 0) stays first in the order.
+>
+> Added 2026-12-19: section K, views in the core module rendered to images (snapshot tests and the manuals'
+> screenshots from one mechanism), with Stage 7 of the build order, from the owner's word of that day (#7513). It is a
+> **DRAFT until the owner rules** its two questions, and no line of sections A to J changed its acceptance text.
 
 ## Intent
 
@@ -914,6 +918,64 @@ package of the models area is named `ai/` in code, because `models/` is the pack
 - Moving code the removal batches delete (about 8,100 lines of route modules and what only they reach). The moves
   come after the removals, and `check_vulture_ratchet` (Step 1.3) finds the rest.
 
+### K. Views rendered to images in the core module (owner 2026-12-19, #7513; DRAFT until the owner rules)
+
+The owner, 2026-12-19: "FicheroCore will also allow screenshots with Xcode." Once views move into the package, a view
+can be drawn to an image by `swift test`, with no app and no screen, on the runner Macs and on GitHub's macOS runners.
+One mechanism has two uses: snapshot tests that catch visual regressions, and the manual's and the website's
+screenshots, generated from fixtures so that they match each release. This section is the one home for both; the
+screenshot lines of `TEST-TEMPLATE.md` §2b, `DOC-TEMPLATE.md` ("Screenshot rule"), `AGENTS.md` ("Screenshots (any
+manual)") and `specs/testing/ui-testing-strategy.md` (layer 4) point here once the owner has ruled the two questions
+below, and keep no copy of the rules.
+
+**Two questions for the owner.** This section conflicts with two rules in force. It changes neither of them until
+the owner rules:
+
+1. `code-org.core.no-ui-imports` refuses `SwiftUI`, `AppKit` and `UIKit` in every file of the package. A view cannot
+   move in under that rule. This section proposes a second target in the same package, `FicheroCoreUI`, which
+   depends on `FicheroCore` and may import the UI frameworks. Rule 3 of `check_swift_core_boundary` keeps holding for
+   `FicheroCore` unchanged and does not apply to `FicheroCoreUI`.
+2. `specs/testing/ui-testing-strategy.md` rules "no pixel-diff, no snapshot dependency" and deleted the hand-written
+   `SnapshotSupport.swift` diff engine. Comparing against a reference image with a tolerance is automatic
+   pixel-regression. This section proposes the comparison as a few lines of test support in the package, with no new
+   dependency. The other way is capture only: the images are drawn and reviewed by eye, and the regression use
+   is dropped.
+
+**Prior art (reuse, do not invent).** `fichero/Tests/Unit/general/Views/Onboarding/OnboardingScreenshotsTests.swift`
+draws every onboarding screen to a PNG from a fixture engine. Its header records that `ImageRenderer` draws
+AppKit-backed controls (`List`, `ScrollView`, text fields, pickers) as empty placeholders, so it draws through
+`NSHostingView`'s `cacheDisplay` instead. That test is hosted by the app. Whether `cacheDisplay` works under
+`swift test` with no window-server session is what Step 7.1 measures first. `Services/FicheroUICapture.swift` (the
+`screenshot` UI verb) draws the running app's window. It stays for the app as a whole and is not this mechanism.
+Xcode's `RenderPreview` needs Xcode open and is not hostless.
+
+- `code-org.snapshot.render-hostless` [GAP] — A view in `FicheroCoreUI` renders to a PNG inside `swift test
+  --package-path fichero/fichero-core`, with no app host and no screen session, on a runner Mac over plain ssh and on
+  a GitHub-hosted macOS runner. A view with plain SwiftUI content uses `ImageRenderer`. A view with AppKit- or
+  UIKit-backed controls is drawn through its hosting view, the way the onboarding test does. A renderer that
+  draws a placeholder fails the test and never passes as an empty image (#7513). Test (to write): the suite
+  `RenderHostlessTests` in the package's UI test target.
+- `code-org.snapshot.regression` [GAP] — Each view in `FicheroCoreUI` that has a fixture is drawn in light and dark
+  mode, at three Dynamic Type sizes (the default, `.xxxLarge` and one accessibility size), right to left, and with
+  vertical text where the view shows text that can run vertically. Each drawing is compared to a reviewed reference
+  image within a stated tolerance: how far one pixel may move, and how many pixels may move. A changed reference image
+  is its own commit and the reviewer looks at it. A missing reference fails the test and is never written silently
+  (#7513). Test (to write): the suite `SnapshotRegressionTests`, with a case that plants a one-pixel change under the
+  tolerance and a case that plants a change over it.
+- `code-org.snapshot.labels-alongside` [GAP] — The same test that draws a variant also reads the view's accessibility
+  elements and checks each control's label and identifier against the fixture's list. A control that has no label
+  fails, in every variant (#7513). Test (to write): the suite `SnapshotLabelsTests`, with a case that plants a
+  control with no label.
+- `code-org.snapshot.doc-shots-from-fixtures` [GAP] — The manual's and the website's screenshots are the reviewed
+  reference images of the views they show, copied into `docs/assets/<milestone>/` under the surface's name by one
+  command and never drawn a second time. The release steps run the command, and a guard fails when a committed doc
+  image differs from its reference (#7513). Test (to write): `check_doc_screenshots_current --self-test`.
+- `code-org.snapshot.fixtures-public` [GAP] — A fixture's text and images are synthetic or in the public domain, and
+  each fixture file carries one provenance line saying which. Real archive material is used only when the owner says
+  so and is never committed to the public repository. An image drawn from it stays on the Mac outside the
+  repository until the owner approves that image (#7513). Test (to write): `check_snapshot_fixture_provenance
+  --self-test`, which plants a fixture with no provenance line.
+
 ## Build order
 
 How a lane works this build order (2026-12-06). The milestone is in tier 1, worked by one lane beside the feature lanes,
@@ -1218,6 +1280,41 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 - Size: S
 Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 
+### Stage 7 — views rendered to images (section K; owner 2026-12-19, #7513; DRAFT until the owner rules)
+
+Starts when the first views are in the package, after Step 0.2, and only after the owner has ruled the two questions
+of section K. Each step is one day of work with its tests.
+
+#### Step 7.1 — one view drawn hostless, on a runner Mac and on a GitHub runner (#7513)
+- Behaviours: `code-org.snapshot.render-hostless`
+- Tests: (to write) the suite `RenderHostlessTests` in the package's UI test target, green under `swift test` in the rung of Step 0.1 and on a GitHub-hosted macOS runner
+- Depends on: 0.2
+- Size: S
+
+#### Step 7.2 — the reference images, the tolerance and the variants (#7513)
+- Behaviours: `code-org.snapshot.regression`
+- Tests: (to write) the suite `SnapshotRegressionTests`, with the planted changes under and over the tolerance
+- Depends on: 7.1
+- Size: M
+
+#### Step 7.3 — the accessibility labels, checked in the same pass (#7513)
+- Behaviours: `code-org.snapshot.labels-alongside`
+- Tests: (to write) the suite `SnapshotLabelsTests`, with the planted control that has no label
+- Depends on: 7.2
+- Size: S
+
+#### Step 7.4 — fixture provenance (#7513)
+- Behaviours: `code-org.snapshot.fixtures-public`
+- Tests: (to write) `check_snapshot_fixture_provenance --self-test`
+- Depends on: 7.1
+- Size: S
+
+#### Step 7.5 — the doc screenshots copied from the references, at each release (#7513)
+- Behaviours: `code-org.snapshot.doc-shots-from-fixtures`
+- Tests: (to write) `check_doc_screenshots_current --self-test`
+- Depends on: 7.2, 7.4
+- Size: M
+
 ## Decisions
 
 - 2026-12-19 manager: Item 1, package boundaries inside fichero-server: extend scripts/check_engine_package_layout.py with a table of package to siblings it may import and a count of imports off the table (only falls). Stage 1 pins the leaves (mcp, resources, search, citations, editorial, integrations, observability, books) at baseline zero; stage 2 makes core, models, db, security import nothing above them (breaks the cycle); stage 3 takes imports of api from 119 to zero. The order inside the base is for code-organization.md. (moved from the master plan of 2026-11-28, §8.2, #8514)
@@ -1231,6 +1328,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 | Pure rule (Swift) | n | — | — |
 | Backend (pytest) | y | every guard's `--self-test` and the builder's build-rung post-step | `fichero-server/tests/unit/scripts/`, `fichero-builder/tests/` |
 | Swift package (`swift test`, no app host) | y | the core module's own tests and every test that moves with its code (section H) | `fichero/fichero-core/Tests/FicheroCoreTests/` |
+| Snapshot (`swift test`, no app host) | y, once section K is ruled | the views of `FicheroCoreUI` drawn per variant, compared to reviewed references, labels checked alongside (section K) | the package's UI test target |
 | MCP / CLI / UI legs | n | contributor tooling, no user surface | — |
 
 ## Rulings (owner, 2026-11-14)
