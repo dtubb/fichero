@@ -106,9 +106,9 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
 - `truth.mark.imports-are-not-truth` — **[OK]** (#4947) an imported PAGE, ALTO or TEI pass keeps its file's provenance
   and counts as truth only once a person marks it; the bake-off names the unmarked imports
   (`recipes/bakeoff.py:324-333` `unmarked_import_pages`). *Test:* `fichero-server/tests/unit/recipes/test_import_ground_truth.py`.
-- `truth.mark.never-by-a-model` — **[OK]** (#5404; `source.check.model-never-a-person` owns it) no model call, check or
+- `truth.mark.never-by-a-model` — **[PARTIAL]** (#5404; `source.check.model-never-a-person` owns it) no model call, check or
   recipe step sets the mark; a model's verdict never outranks a person's (`checking/verdicts.py:18-21`). *Test:*
-  `fichero-server/tests/unit/training/test_person_reject_outranks_model_confirm_6327.py`.
+  `fichero-server/tests/unit/training/test_person_reject_outranks_model_confirm_6327.py`. Not yet: (#8185, source model review 2026-12-19) the cited test pins verdict precedence, a different rule from who may set the mark. The pass mark (`_action_pass_ground_truth`, `api/routes/document/segments.py`) writes `SegmentPass.ground_truth` with no check of who asks, where the region mark refuses a non-person (`ChoiceNeedsAPerson`); a non-person action context reaching the pass action marks a whole pass. Built with `truth.mark.person-only-at-every-grain`.
 - `truth.sidebar.smart-folders-per-kind` — **[GAP]** (#4114; `search.smart-folders-as-sidebar-folders` owns the
   mechanism) every project has a Ground Truth group with Lines, Regions, Pages, Names and Statements smart folders, each
   badged with its count, each a saved search with the `ground_truth` filter the engine seeds; opening one lists the marked

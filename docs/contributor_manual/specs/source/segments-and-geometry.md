@@ -928,19 +928,19 @@ Canvas
   the source model.
 
 Pointing and statements
-- `source.point.by-id-or-span` — **[OK]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_a_stretch_names_the_exact_reading_it_was_measured_on`) a thing points at a segment by id, or at a stretch of one of
-  its readings.
+- `source.point.by-id-or-span` — **[PARTIAL]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_a_stretch_names_the_exact_reading_it_was_measured_on`) a thing points at a segment by id, or at a stretch of one of
+  its readings. Not yet: (#8185, source model review 2026-12-19) `models/anchors.py` accepts a reading span with no reading id and a span with a negative start and no end (probe: segment id, offsets 0–1, no reading id: accepted; start −1, no end: accepted; start 5, end 2: refused). Built with `source.point.span-is-checked`.
 - `source.point.text-is-derived` — **[OK]** (→ #4932; pinned by `tests/unit/api/test_document_derived_text.py::TestTheDerivedText::test_the_page_text_is_the_join_of_its_lines_readings_in_order`) a page's text is worked out from segments and a reading
   order; it is never the master.
 - `source.statement.on-segment` — **[GAP]** (#4932) a claim or mention points at a segment id, keeps a copy of
   its anchor beside it, and survives re-segmentation and re-transcription; a claim on an
   unconverted page points by its anchor alone.
-- `source.point.anchor-names-its-segment` — **[OK]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_all_four_carriers_gain_the_lasting_id_with_no_new_column`) the one anchor every reading, mark and claim
+- `source.point.anchor-names-its-segment` — **[PARTIAL]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_all_four_carriers_gain_the_lasting_id_with_no_new_column`) the one anchor every reading, mark and claim
   carries (three stored kinds), and every supporting source embedded in a claim or an entity,
   gains an optional lasting segment id; the id is the pointer and the
   stored shape is the record of where the ink was; one resolver answers with the live
   segment's current shape, or the stored shape when the segment was deleted. One shape for
-  all four, no new column on any of them; an old record reads as having none.
+  all four, no new column on any of them; an old record reads as having none. Not yet: (#8185, source model review 2026-12-19) the cited test builds the four carriers with the id; nothing checks on persistence that a named reading belongs to the named segment, so the id can point at another document's or a deleted reading. Built with `source.point.span-is-checked`.
 - `source.point.unpointed-anchor-follows-its-box` — **[GAP]** (#4932) an anchor with no segment id, whose
   rectangle equals a box of a converted result, is resolved through that box's segment at
   read time, storing nothing, so a mark drawn before conversion follows its box when it moves.

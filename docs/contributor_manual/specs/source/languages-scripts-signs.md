@@ -264,7 +264,7 @@ Language and script
   falls through the cascade again
   (`tests/unit/api/test_many_languages_per_page.py::TestAFactCanBeClearedNotOnlyCorrected::test_a_cleared_fact_falls_through_the_cascade_again`),
   which is the third state proved live rather than in a resolver.
-- `source.lang.cascade` — **[OK]** (→ #4938) language and script inherit downward and can be
+- `source.lang.cascade` — **[PARTIAL]** (→ #4938) language and script inherit downward and can be
   overridden at any level (direction inherits the same way: see `source.dir.per-segment`). The rungs
   are reading → segment → document → project, with a pinned request above all of them; a character
   is a segment (`source.segment.open-kinds`), so the character level needs no rung of its own.
@@ -273,7 +273,7 @@ Language and script
   `::TestScriptIsItsOwnFact::test_it_falls_back_and_says_which_rung_answered`. The project rung is
   pinned separately at
   `tests/unit/models/test_project_declared_scripts.py` because it is the only rung that can REFUSE
-  a value rather than supply one.
+  a value rather than supply one. Not yet: (#8185, source model review 2026-12-19) the resolver's rungs are tested; inheritance "at any level" is not adopted by every consumer (`source.lang.cascade-walks-the-parent-segments` lists the ones missing), so the resolver is right and the behaviour is partial.
 - `source.lang.says-where-from` — **[OK]** (→ #4938) a shown value says which level it came from
   (`LanguageResolution.level`, the same `LEVEL_*` constants `language_meta` stores). Tested by
   `tests/unit/llm/test_language_cascade_levels.py::TestTheLevelIsTheRungTheAnswerCameFrom::test_a_fallback_reports_the_rung_it_came_from_not_the_one_that_asked`.
@@ -327,14 +327,14 @@ Direction
   (`SourceDirection`, `SourceDirectionMenu`;
   `ImportedPageDrawsItsBoxesTests.testADirectionStatedOnASourceIsOneUndoableSettingThatReReadsTheReader`).
   A segment's own direction is the Segment menu's (`segment.update_many`).
-- `source.dir.logical-order-stored` — **[OK]** (→ #4938) stored text is in reading order; mixed
+- `source.dir.logical-order-stored` — **[PARTIAL]** (→ #4938) stored text is in reading order; mixed
   direction in a line follows the Unicode bidirectional rules on display. Nothing in the engine
   reorders a string: a mixed-direction reading round trips byte for byte and resolving a direction
   does not touch the text
   (`tests/unit/llm/test_direction_cascade.py::TestStoredTextIsNeverReordered`, both tests), and a
   right-to-left line read from PAGE XML is not reordered on the way in
   (`tests/unit/formats/test_pagexml_read.py`). Bidi is a DISPLAY rule, and the test that matters is
-  the one asserting the engine does nothing.
+  the one asserting the engine does nothing. Not yet: (#8185, source model review 2026-12-19) the storage half is pinned (the engine reorders nothing); the display half, a mixed-direction line drawn by the bidirectional rules on every surface, is tested nowhere and is `source.dir.reader-lays-out` [PARTIAL].
 - `source.dir.ttb-lr` — **[PARTIAL]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
   is vertical with columns advancing right to left (Chinese, Japanese, Korean; `vertical-rl`), and
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;

@@ -411,8 +411,8 @@ Readings
 - `source.reading.maker-set-by-engine` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_the_maker_is_the_engines_answer_not_the_callers`) whether a person or a machine made a reading or a pass
   is the existing engine-set `ProvenanceKind` (the one claims use, → #4868, → #4869), not a new
   field, and is never claimed by the sender.
-- `source.reading.stretch-names-its-reading` — **[OK]** (#4934; pinned by `tests/unit/api/test_document_derived_text.py::TestAStretchSurvivesTheReadingChanging::test_the_offsets_move_rather_than_being_kept`) a stretch of text names the exact reading it was
-  measured on; when that reading is replaced it is carried over or reported unplaced.
+- `source.reading.stretch-names-its-reading` — **[PARTIAL]** (#4934; pinned by `tests/unit/api/test_document_derived_text.py::TestAStretchSurvivesTheReadingChanging::test_the_offsets_move_rather_than_being_kept`) a stretch of text names the exact reading it was
+  measured on; when that reading is replaced it is carried over or reported unplaced. Not yet: (#8185, source model review 2026-12-19) `replace_stretch` (`models/readings.py`) counts occurrences with `str.count`, which misses overlapping ones: `aa` in `aaa`, `人人` in `人人人` and `مم` in `ممم` are each placed at 0 where the stretch is ambiguous and must be reported unplaced. No production code calls `replace_stretch`; the cited test calls the helper. Built with `source.reading.correction-moves-its-stretches`.
 - `source.reading.written-read-pair` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_written_and_read_pair_is_joined_and_can_be_undone`) two readings can be joined as written and read, apart
   from error and correction.
 - `source.reading.char-confidence-on-line` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestPerCharacterDetailRidesOnTheLine::test_a_character_can_be_pointed_at_with_no_character_segment`) per-character positions and confidence ride on a

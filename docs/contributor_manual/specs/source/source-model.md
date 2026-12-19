@@ -1024,13 +1024,13 @@ identity and storage* (slices 1 to 6); *source-model: shapes and readings* (7 to
 
 The foundation has two of its own. Everything else is in the slices.
 
-- `source.one-store` — **[OK]** (#4919; engine half pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`, app half by `fichero/Tests/Unit/general/Models/SegmentMappingTests.swift` (52 passing)) only one engine call returns a segment's shape, and only one returns
+- `source.one-store` — **[PARTIAL]** (#4919; engine half pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`, app half by `fichero/Tests/Unit/general/Models/SegmentMappingTests.swift` (52 passing)) only one engine call returns a segment's shape, and only one returns
   its picture; the Source view, Reader, Inspector, agents, training and export all use them,
-  and the app keeps no second store of segments.
-- `source.builds-on-the-anchor` — **[OK]** (#4925 closed; `test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt`) a segment's place is a `SourceAnchor`, and the other three
+  and the app keeps no second store of segments. Not yet: (#8185, source model review 2026-12-19) the cited tests prove that provisional boxes map to segments and that the app's mapping keeps their values; neither shows that every consumer reads the one store, and `segment-editor.md` still keeps an artifact fallback. The two halves are `source.store.authoritative-record` (where a segment is kept) and `source.store.read-through-one-resolver` (how every consumer reaches it).
+- `source.builds-on-the-anchor` — **[PARTIAL]** (#4925 closed; `test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt`) a segment's place is a `SourceAnchor`, and the other three
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
-  migration, the largest in the programme, and each slice that retires one says so.
+  migration, the largest in the programme, and each slice that retires one says so. Not yet: (#8185, source model review 2026-12-19) the cited test builds an anchor that names a reading; the type exists. It does not show `OCRGeometryBox`'s own box or `AgentNoteSourceAnchor` retired, and the migration is that retirement.
 
 - `source.model.one-line-pass` — **[PARTIAL]** (#5487, #5444; ruled 2026-10-05, #5467) *Built
   (2026-10-06): a reader of lines (`read-a-line`: a Kraken reader, or a vision model reading line by line)
