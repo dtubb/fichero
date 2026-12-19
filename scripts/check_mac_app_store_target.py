@@ -19,12 +19,14 @@ Run: python3 scripts/check_mac_app_store_target.py
 
 from __future__ import annotations
 
-import json
 import plistlib
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import _pbxproj  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 PROJ = REPO / "fichero/fichero.xcodeproj/project.pbxproj"
@@ -46,13 +48,8 @@ def fail(msg: str) -> None:
 
 
 def load_project() -> dict:
-    """project.pbxproj is an old-style plist; plutil converts it to JSON for us."""
-    raw = subprocess.run(
-        ["plutil", "-convert", "json", "-o", "-", str(PROJ)],
-        capture_output=True,
-        check=True,
-    ).stdout
-    return json.loads(raw)["objects"]
+    """project.pbxproj is an old-style plist, read without plutil so Linux gives the same verdict."""
+    return _pbxproj.load_objects(PROJ)
 
 
 def targets(objects: dict) -> dict[str, dict]:
