@@ -38,7 +38,7 @@ def _make_migration_result(
 
 def _runs(MockRunner, result):
     """The route calls `run_command` and saves a run result only when the run changed rows."""
-    _runs(MockRunner, result)
+    MockRunner.return_value.run_command.return_value = result
     MockRunner.return_value.mutations = []
 
 
