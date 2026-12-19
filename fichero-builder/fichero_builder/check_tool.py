@@ -2327,15 +2327,15 @@ def _project_blob(src: str, cmd: list) -> str:
 
 
 def _security_push(root, host: str, rbase: str) -> bool:
-    """The batch's history to the runner's persistent bare repo `<rbase>/security.git` (ref `scan`): only the objects it lacks travel, so no full clone a run (the scratch tree's own .git is a worktree link or a --shared clone, pointing back at this machine's repo, so rsync would ship no history). Done BEFORE the build lock is taken: it is local prep, not a heavy job. False when the runner refused."""
+    """The batch's history to the runner's persistent bare repo `<rbase>/security.git` (ref `refs/scan/<sha>`, the newest 200 kept; #8091: one shared `scan` ref failed two pushes at once with "incorrect old value provided"): only the objects it lacks travel, so no full clone a run (the scratch tree's own .git is a worktree link or a --shared clone, pointing back at this machine's repo, so rsync would ship no history). Done BEFORE the build lock is taken: it is local prep, not a heavy job. False when the runner refused."""
     head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     bare = f"{rbase}/security.git"
-    init = _ssh(host, f"git init --bare -q {shlex.quote(bare)}", 60)
+    init = _ssh(host, f"{{ test -d {shlex.quote(bare)}/objects || git init --bare -q {shlex.quote(bare)}; }} && git --git-dir={shlex.quote(bare)} for-each-ref --sort=-committerdate --format='%(refname)' refs/scan | tail -n +201 | while read r; do git --git-dir={shlex.quote(bare)} update-ref -d \"$r\"; done", 60)
     if not head or init.returncode:
         journal.append("check", state="build-remote-down", rung="security", runner=host, detail=init.stderr.decode(errors="replace")[-200:] or "no HEAD")
         return False
     env = {**_git_env(), "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=10"}
-    push = run_command("security-push", _git_argv(root, ("push", "-q", "--force", f"{host}:{bare}", f"{head}:refs/heads/scan")), root, SCRATCH_CHECKOUT_S, env, as_jail=False)
+    push = run_command("security-push", _git_argv(root, ("push", "-q", "--force", f"{host}:{bare}", f"{head}:refs/scan/{head}")), root, SCRATCH_CHECKOUT_S, env, as_jail=False)
     if not push["ok"]:
         journal.append("check", state="build-remote-down", rung="security", runner=host, detail=f"push: {push['stderr_tail'][-200:]}")
     return push["ok"]

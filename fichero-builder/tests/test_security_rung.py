@@ -233,8 +233,8 @@ def _runner(monkeypatch, tmp_path, calls, slow=False, rival=None):
             argv = [x.removeprefix("m4:") for x in argv]  # `host:path` is the local path here
             return real_run(name, argv, cwd, timeout_s, env, *a, **k)
         if name == "security-checkout":
-            if rival:  # another ladder's push lands between this run's push and its checkout, moving the shared `scan` ref
-                _g(rival[0], "push", "-q", "--force", str(runner / "security.git"), f"{rival[1]}:refs/heads/scan")
+            if rival:  # another ladder's push lands between this run's push and its checkout (its own refs/scan/<sha>, #8091)
+                _g(rival[0], "push", "-q", "--force", str(runner / "security.git"), f"{rival[1]}:refs/scan/{rival[1]}")
             return real_run(name, ["sh", "-c", local(argv[-1])], cwd, timeout_s, None, *a, **k)
         if name == "security":
             return {"name": name, "ok": not slow, "exit_code": 1 if slow else 0, "timed_out": slow, "seconds": timeout_s, "stdout_tail": "", "stderr_tail": ""}
@@ -312,8 +312,38 @@ def test_a_rival_push_between_the_push_and_the_checkout_cannot_change_the_commit
     runner = _runner(monkeypatch, tmp_path, [], rival=(other, theirs))
     cfg = check_tool.Config(security={"dirs": ["."]}, build_remote="m4:/gate")
     assert check_tool._remote_build(wt, cfg, ("true",), "security", False, 77.0)["ok"]
-    assert _g(runner / "security.git", "rev-parse", "refs/heads/scan") == theirs  # the rival really did move the ref
+    assert _g(runner / "security.git", "rev-parse", f"refs/scan/{theirs}") == theirs  # the rival's push landed
+    assert _g(runner / "security.git", "rev-parse", f"refs/scan/{mine}") == mine, "each head its own ref: no push can be refused for another's"
     assert _g(runner / "security-tree", "rev-parse", "HEAD") == mine  # and this run still scanned its own commit
+
+
+def test_two_scans_pushing_at_once_never_refuse_each_other_and_only_the_newest_200_refs_are_kept(tmp_path, monkeypatch):
+    """#8091, 2026-12-19 02:00-03:30: about 5 tries an hour were refused "not pushed: ... (unreachable)" because two push scans forced
+    one shared `scan` ref at once ("incorrect old value provided"). Each head now pushes refs/scan/<sha>; the bare repo keeps 200."""
+    import threading
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    wt, since = _worktree_repo(tmp_path)
+    runner = _runner(monkeypatch, tmp_path, [])
+    bare = runner / "security.git"
+    _g(tmp_path, "init", "--bare", "-q", str(bare))
+    heads = []
+    for i in range(6):
+        other = tmp_path / f"o{i}"
+        _g(tmp_path / "main", "worktree", "add", "-q", "--detach", str(other), since)
+        (other / "a.py").write_text(f"x = {i + 10}\n")
+        _g(other, "commit", "-qam", f"c{i}")
+        heads.append(other)
+    oks = []
+    ts = [threading.Thread(target=lambda t=t: oks.append(check_tool._security_push(t, "m4", str(runner)))) for t in heads]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert oks == [True] * 6, [r.get("detail") for r in journal.read()]  # nor an init racing on the existing repo's config lock
+    assert len(_g(bare, "for-each-ref", "refs/scan").splitlines()) == 6
+    sha = _g(heads[0], "rev-parse", "HEAD")  # old refs pile up; the next push keeps the newest 200
+    subprocess.run(["git", "-C", str(bare), "update-ref", "--stdin"], input="".join(f"create refs/scan/old{i} {sha}\n" for i in range(205)),
+                   text=True, check=True)
+    assert check_tool._security_push(heads[1], "m4", str(runner))
+    assert len(_g(bare, "for-each-ref", "refs/scan").splitlines()) <= 201
 
 
 def test_the_security_rung_s_real_script_text_runs_on_the_runner_and_its_result_line_reaches_the_row(tmp_path, monkeypatch):
