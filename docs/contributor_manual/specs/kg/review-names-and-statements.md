@@ -143,6 +143,17 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
 - `review.edit-subject-from-the-scope` — **[GAP]** (#4833) editing a statement's subject offers
   the scope's names (and "new name…"), writes `subject_entity_id`, and a date or place edit
   writes the value fields, never the subject slot.
+- `review.findings-are-this-list` — **[GAP]** (#6957) the Research window's Findings view
+  (`research.window.findings-in-the-sidebar`, `ui/research-agent.md`) is this review list scoped
+  to one research folder, adding only a column for the finding's rung and one for its cost; skip,
+  undo and "not sure" work as here. Accepting a document from Staged stays apart from accepting a
+  statement here. *Tests:* ReviewListFindingsScopeTests.swift (the scope is one folder; the two
+  added columns; no second list type).
+- `review.no-bulk-accept-for-judgements` — **[GAP]** (#6957) ⌘A then confirm applies to verbatim
+  statements only: an interpretation, a merge of two names, and a statement that contradicts a
+  recorded one each take their own decision, stay selected and unchanged, and the bar says how
+  many were left for one-by-one. *Tests:* ReviewNoBulkJudgementTests.swift (a mixed selection
+  confirms only the verbatim rows).
 
 ## Build order
 
@@ -170,6 +181,12 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
 - Tests: fichero/Tests/Unit/general/Views/Preview/ReviewMarksStateStyleTests.swift, fichero/Tests/Unit/general/Models/ClaimSourceRequestTests.swift, fichero/Tests/Unit/general/Views/Inspector/StatementSubjectEditorTests.swift
 - Depends on: 6.1
 - Size: M
+
+#### Step 6.5 — Findings are this list; no bulk accept for judgements (#6957)
+- Behaviours: `review.findings-are-this-list`, `review.no-bulk-accept-for-judgements`
+- Tests: fichero/Tests/Unit/general/Views/Inspector/ReviewListFindingsScopeTests.swift, fichero/Tests/Unit/general/Views/Inspector/ReviewNoBulkJudgementTests.swift
+- Depends on: 6.2
+- Size: S
 
 ## Test matrix (legs this surface touches)
 
