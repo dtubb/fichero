@@ -152,6 +152,23 @@ def test_the_repair_reads_the_pdf_text_layer_without_pymupdf(db, monkeypatch):
     assert done["restored"] == [page.id] and db.get(Document, page.id).page_content == "Page 1 of 3"
 
 
+def test_the_repair_restores_the_page_text_the_import_read(db, tmp_path):
+    """The repair reads the page through `PdfPages.text`, the reader the import uses (#4609). The page draws
+    "gamma  delta" with two spaces: pdfium reads one, pypdf keeps both."""
+    from fichero_server.media.pdf_render import PdfPages
+    from tests.pdf_writer import PdfPage, write_pdf
+
+    pdf = write_pdf(tmp_path / "spaced.pdf", [PdfPage(texts=[(72, 100, "gamma  delta")]), ""])
+    page = _overwritten(db, transcript=False)
+    parent = db.get(Document, page.parent_id)
+    parent.path = str(pdf)
+    db.save(parent)
+    with PdfPages(pdf) as pages:
+        imported = pages.text(0)
+    page_text_repair.repair_on_open(db)
+    assert db.get(Document, page.id).page_content == imported == "gamma delta"
+
+
 def test_a_real_text_that_mentions_script_type_is_not_a_classification():
     assert not page_text_repair.is_classification_json("the script_type of this hand is secretary")
     assert not page_text_repair.is_classification_json(json.dumps({"script_type": "x", "confidence": 1, "chapter": 2}))

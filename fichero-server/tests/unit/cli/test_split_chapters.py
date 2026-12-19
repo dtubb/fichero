@@ -81,6 +81,15 @@ def test_a_large_heading_starts_a_chapter_without_pymupdf(tmp_path: Path, monkey
     ]
 
 
+def test_the_chapter_split_reads_each_pages_text_as_the_import_does(tmp_path: Path):
+    """Without an outline, each page's text comes from `PdfPages.text`, the import's reader (#4609): the drawn double
+    space in "gamma  delta" reads as one."""
+    from fichero_server.workflows.tools.split_chapters import _page_texts_from_pdf
+
+    pdf_path = write_pdf(tmp_path / "spaced.pdf", [PdfPage(texts=[(72, 100, "gamma  delta")])])
+    assert [page.text for page in _page_texts_from_pdf(pdf_path)] == ["gamma delta"]
+
+
 def test_heading_heuristic_detects_chapter_and_roman_starts():
     pages = [
         PdfPageText(1, "preface", ("Preface",)),
