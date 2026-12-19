@@ -409,8 +409,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `RefusedMintAtLibraryOpenTests`).
 - `importer.originals.one-is-it-there-test` — **[PARTIAL]** (#6828) one test of "is this original there?" serves
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
-  (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`). *Not built:* the sheet's counts ("All N
-  originals were found.") and Retry using it.
+  (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`); when none is missing the engine's answer
+  has `pages` 0 and the sentence "All N originals were found.", N the linked pages it asked about, which the sheet
+  prints as it prints the missing sentence (same test file; a project that links no original answers null).
+  *Not built:* no Swift test shows the sheet printing that sentence, and with no answer the sheet still says a
+  fixed "All originals were found."; Retry using the one test is Step 6.1.
 - `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
   one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
