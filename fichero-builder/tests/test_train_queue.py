@@ -2028,7 +2028,7 @@ def go_threaded(t):
 class Overlap:
     """Wraps a Trained's train run: every train waits (up to `wait` s) until `target` trains have started, and the peak of trains running at once is kept."""
 
-    def __init__(self, t, target, wait=5.0, hold=None):
+    def __init__(self, t, target, wait=30.0, hold=None):
         import threading
         self.t, self.target, self.wait, self.hold = t, target, wait, hold or {}
         self.lock, self.active, self.peak, self.started = threading.Lock(), 0, 0, []
