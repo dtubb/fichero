@@ -1419,7 +1419,7 @@ def _run(db: Any, job_id: str) -> dict[str, Any]:
         if failure.kind_of(exc)[0] == "library-closed":  # its project closed under it: the job's end pauses it in those words (#7088)
             raise
         logger.exception("run %s: stopped on an error", job_id)
-        raise RuntimeError("The run stopped on an error in Fichero. What it finished is kept, and Start carries on from there; "
+        raise RunEnded("The run stopped on an error in Fichero. What it finished is kept, and Start carries on from there; "
                            "the log has the detail.") from exc
     finally:  # stopped, failed, paused or done: a page saved before Search got to it is embedded after all (#6126)
         if not deferred:
