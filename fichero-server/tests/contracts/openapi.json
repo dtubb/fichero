@@ -84800,38 +84800,6 @@
         ],
         "title": "FormMethod"
       },
-      "FormRow": {
-        "properties": {
-          "form": {
-            "type": "string",
-            "title": "Form"
-          },
-          "count": {
-            "type": "integer",
-            "title": "Count"
-          },
-          "state": {
-            "type": "string",
-            "title": "State"
-          },
-          "term": {
-            "type": "string",
-            "nullable": true,
-            "title": "Term"
-          },
-          "lines": {
-            "$ref": "#/components/schemas/TermLines"
-          }
-        },
-        "type": "object",
-        "required": [
-          "form",
-          "count",
-          "state",
-          "lines"
-        ],
-        "title": "FormRow"
-      },
       "FormatInfo": {
         "properties": {
           "name": {
@@ -84904,7 +84872,7 @@
           },
           "forms": {
             "items": {
-              "$ref": "#/components/schemas/FormRow"
+              "$ref": "#/components/schemas/TermFormRow"
             },
             "type": "array",
             "title": "Forms"
@@ -118104,6 +118072,38 @@
           "kind"
         ],
         "title": "TemplateColumn"
+      },
+      "TermFormRow": {
+        "properties": {
+          "form": {
+            "type": "string",
+            "title": "Form"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "term": {
+            "type": "string",
+            "nullable": true,
+            "title": "Term"
+          },
+          "lines": {
+            "$ref": "#/components/schemas/TermLines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "form",
+          "count",
+          "state",
+          "lines"
+        ],
+        "title": "TermFormRow"
       },
       "TermLines": {
         "properties": {
