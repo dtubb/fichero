@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from fichero_server.models import Artifact, DocType, Document
-from fichero_server.recipes import chain, done, runner, start
+from fichero_server.recipes import answers, chain, done, runner, start
 from tests.fixture_paths import sample_file
 
 
@@ -33,16 +33,16 @@ def test_a_translation_is_never_asked_with_the_levels_before_it():
 
 
 def test_a_translation_follows_the_last_level_asked():
-    assert start.predecessor_level(["expanded", "modernised", "translation:en"], "translation:en") == "modernised"
-    assert start.predecessor_level(["expanded", "modernised", "translation:en"], "modernised") is None
-    assert start.predecessor_level(["translation:en"], "translation:en") is None
+    assert answers.predecessor_level(["expanded", "modernised", "translation:en"], "translation:en") == "modernised"
+    assert answers.predecessor_level(["expanded", "modernised", "translation:en"], "modernised") is None
+    assert answers.predecessor_level(["translation:en"], "translation:en") is None
 
 
 def test_the_translation_run_names_its_predecessor(client, db, with_material):
     from fichero_server.recipes.answers import normalise_levels
 
     asked, _ = normalise_levels(["modernised", "translation:en"])
-    assert start.predecessor_level(asked, asked[-1]) == asked[0]
+    assert answers.predecessor_level(asked, asked[-1]) == asked[0]
 
 
 def test_the_translation_prompt_carries_the_corrected_modernised_word(db, test_package, monkeypatch):
