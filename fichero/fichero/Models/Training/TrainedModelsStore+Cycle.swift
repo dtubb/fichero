@@ -168,6 +168,8 @@ extension TrainedModelsStore {
             case .ok(let success):
                 if let facts = TrainingRunFacts(answer: try success.body.json) { trainingRuns[modelId] = facts }
                 trainingNotes[modelId] = nil
+            case .notFound(let refused):
+                trainingNotes[modelId] = try refused.body.json.detail.sentence
             case .unprocessableContent:
                 trainingNotes[modelId] = "The engine did not accept this run's id."
             case .undocumented(let code, let payload):
@@ -203,6 +205,8 @@ extension TrainedModelsStore {
             switch try await client.api.cancelTrainingJobApiTrainingJobsJobIdCancelPost(path: .init(jobId: run.jobId)) {
             case .ok:
                 await refreshTraining(modelId)
+            case .notFound(let refused):
+                trainingNotes[modelId] = try refused.body.json.detail.sentence
             case .unprocessableContent:
                 trainingNotes[modelId] = "The engine did not accept this run's id."
             case .undocumented(let code, let payload):
