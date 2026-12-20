@@ -1026,11 +1026,16 @@ The foundation has two of its own. Everything else is in the slices.
 
 - `source.one-store` — **[PARTIAL]** (#4919; engine half pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`, app half by `fichero/Tests/Unit/general/Models/SegmentMappingTests.swift` (52 passing)) only one engine call returns a segment's shape, and only one returns
   its picture; the Source view, Reader, Inspector, agents, training and export all use them,
-  and the app keeps no second store of segments. Not yet: (#8185, source model review 2026-12-19) the cited tests prove that provisional boxes map to segments and that the app's mapping keeps their values; neither shows that every consumer reads the one store, and `segment-editor.md` still keeps an artifact fallback. The two halves are `source.store.authoritative-record` (where a segment is kept) and `source.store.read-through-one-resolver` (how every consumer reaches it).
+  and the app keeps no second store of segments. Not yet: (#8185, source model review 2026-12-19) the cited tests prove that provisional boxes map to segments and that the app's mapping keeps their values; neither shows that every consumer reads the one store, and `segment-editor.md` still keeps an artifact fallback. Its parts are `source.store.authoritative-record` (where a segment is kept), `source.store.one-resolver` (the engine's one way to reach it) and `source.store.read-through-one-resolver` (every consumer, the app's included, reaching it that way and no other).
 - `source.builds-on-the-anchor` — **[PARTIAL]** (#4925 closed; `test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt`) a segment's place is a `SourceAnchor`, and the other three
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
   migration, the largest in the programme, and each slice that retires one says so. Not yet: (#8185, source model review 2026-12-19) the cited test builds an anchor that names a reading; the type exists. It does not show `OCRGeometryBox`'s own box or `AgentNoteSourceAnchor` retired, and the migration is that retirement.
+  Acceptance of the migration (#8185, source-ready edits 2026-12-20): a library holding a box addressed by
+  `OCRGeometryBox`'s own box and an agent note addressed by `AgentNoteSourceAnchor` is migrated; afterwards each is
+  addressed by a `SourceAnchor` naming the same segment and the same span, no record keeps the old address, the
+  migration run a second time changes nothing, and a reopened library answers the same. *Test (to write):*
+  `test_anchor_migration_8185.py`.
 - `source.store.authoritative-record` — **[GAP]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
   two lines) a segment's shape, kind, parent, order and readings are kept in the engine's segment records and nowhere
   else. A reader's page artifact is an input: converting the page turns its boxes into segments, and once a page is
@@ -1038,13 +1043,24 @@ The foundation has two of its own. Everything else is in the slices.
   why, and writes no part of it. Acceptance: a page whose conversion is made to fail has no segment records and its
   artifact unchanged; the same page converted has segment records and nothing reads the artifact's boxes for it.
   *Test (to write):* `test_one_store_authoritative_record_8185.py`.
-- `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer (the Source view, the
-  Reader, the Inspector, agents, export and training) gets a page's segments from the one engine resolver, a page not
-  yet converted included (the resolver serves its provisional segments); no consumer keeps a fallback of its own, and
-  the artifact fallback `segment-editor.md` describes is removed. Acceptance: open an imported page, edit a shape,
-  change the working pass, undo and reopen; the segment ids, the geometry and the chosen readings are the same in the
-  Inspector's answer, the Reader's, the page export and the training set, and stay the same for a page whose
-  conversion failed and a page whose artifact is older than its segments. *Test (to write):*
+- `source.store.one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19; split from
+  `source.store.read-through-one-resolver` by the source-ready edits 2026-12-20) the engine has one resolver that
+  returns a page's segments: their ids, geometry, kinds, parents, order and chosen readings. A page not yet converted
+  is served its provisional segments, a page whose conversion failed its provisional segments and the reason, and a
+  page whose artifact is older than its segments its segment records. The engine's own consumers (the routes the
+  Inspector and the Reader call, agents, the page export and the training set) read through it and nowhere else.
+  Acceptance: on a truth-eligible fixture page (one whose every line has a human-chosen reading, so the training set
+  admits it), edit a shape, change the working pass, undo and reopen the library; every segment record that the
+  segments route, the page export and the training set each return is matched by id, and for each id the geometry and
+  the chosen reading are the same in every one of them. The training set may hold fewer records, never other values.
+  The same holds for a page whose conversion was made to fail and a page whose artifact is older than its segments.
+  *Test (to write):* `test_one_resolver_engine_8185.py`.
+- `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
+  the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
+  and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the
+  fixture of `source.store.one-resolver`, after the same edit, pass change, undo and reopen, the records the app's
+  Source view draws, the Reader lists and the Inspector shows are matched by id to the engine's export, and for each id
+  the geometry and the chosen reading are the same; no app code path reads an artifact's boxes. *Test (to write):*
   `test_one_resolver_every_consumer_8185.py`.
 
 - `source.model.one-line-pass` — **[PARTIAL]** (#5487, #5444; ruled 2026-10-05, #5467) *Built
@@ -1087,6 +1103,9 @@ that day). How to read it:
   behaviour line those issues are cited on. Its `Behaviours` line names at most five of them (the build-order guard's
   cap), the first line of each issue first; `Lines in` names the files that hold the rest. No step adds a behaviour:
   each id is a line of the file named.
+- **#8185 is a tracking reference, not a scope.** It is the source model review, cited on Steps 1.1, 1.2, 3.2, 4.3,
+  5.1, 5.3, 6.2, 6.3 and 7.1. For those steps the behaviour ids on the `Behaviours` line are the step: a step citing
+  #8185 builds those ids and nothing else that cites #8185, and it is complete when they are.
 - **`Tests`** are the files those lines name; where they name none the step writes the test first.
 - **Size** is M throughout: the steps were not sized one by one. The steps split or added on 2026-12-19 from the
   source model review (#8185) are Size S, one day each.
@@ -1123,14 +1142,14 @@ that day). How to read it:
 ### Stage 1 — The foundation
 
 #### Step 1.1 — One store: the authoritative record, read through one resolver (#8185)
-- Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.read-through-one-resolver`
-- Tests: test_one_store_authoritative_record_8185.py (to write), test_one_resolver_every_consumer_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
-- Lines in: `source-model.md` (the engine's store; Step 7.1 is only the app reading through it)
+- Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.one-resolver`
+- Tests: test_one_store_authoritative_record_8185.py (to write), test_one_resolver_engine_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
+- Lines in: `source-model.md` (the engine's persistence and its one resolver; the app's fallback removal and the cross-surface acceptance are Step 7.1)
 - Size: S
 
 #### Step 1.2 — The anchor migration: every reading and fact anchored to its segment (#8185)
 - Behaviours: `source.builds-on-the-anchor`
-- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py
+- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, test_anchor_migration_8185.py (to write)
 - Lines in: `source-model.md`
 - Depends on: 1.1
 - Size: S
@@ -1364,10 +1383,10 @@ that day). How to read it:
 
 ### Stage 7 — The segment editor (slices 12, 13 and 13b)
 
-#### Step 7.1 — The speed trial (a hard gate), the app's one store of segments, redo (#4940, #5142, #4954, #4957, #5020)
-- Behaviours: `source.editor.smooth-when-dense`, `source.editor.overlay-moves-with-the-image`, `source.app.overlays-draw-from-the-seam`, `source.editor.redo-works`, `source.editor.highlight-on-its-box`
-- Tests: fichero/Tests/Unit/general/Views/Preview/DocumentBoxMappingTests.swift, fichero-server/tests/unit/api/test_segment_undo_refuses_after_others_edit.py, fichero-server/tests/unit/api/test_segment_redo_of_delete_translate_simplify.py, fichero/Tests/Unit/general/Models/RegionSelectionPerPaneTests.swift
-- Lines in: `segment-editor.md`
+#### Step 7.1 — The speed trial (a hard gate), the app's one store of segments, redo (#4940, #5142, #4954, #4957, #8185)
+- Behaviours: `source.editor.smooth-when-dense`, `source.editor.overlay-moves-with-the-image`, `source.app.overlays-draw-from-the-seam`, `source.editor.redo-works`, `source.store.read-through-one-resolver`
+- Tests: fichero/Tests/Unit/general/Views/Preview/DocumentBoxMappingTests.swift, fichero-server/tests/unit/api/test_segment_undo_refuses_after_others_edit.py, fichero-server/tests/unit/api/test_segment_redo_of_delete_translate_simplify.py, test_one_resolver_every_consumer_8185.py (to write)
+- Lines in: `segment-editor.md`, `source-model.md` (the app's fallback removal and the cross-surface acceptance; `source.editor.highlight-on-its-box` moved to Step 7.5 to keep five)
 - Size: M
 
 #### Step 7.2 — The editor in the Source view: one overlay, selection and handles, what is drawn at rest (#4941, #5215, #5207, #5236, #5288)
@@ -1388,10 +1407,10 @@ that day). How to read it:
 - Lines in: `segment-editor.md`, `segment-editor-crud.md`
 - Size: M
 
-#### Step 7.5 — What the Preview shows: the PDF page, one selection at every level, the path, kind icons (#6520, #6516, #6510, #6519)
-- Behaviours: `source.display.bounding-box-switch-works-on-a-pdf-page`, `source.select.one-selection-at-every-level`, `source.display.preview-path-ends-with-the-artefact`, `source.editor.kind-has-its-own-icon`
-- Tests: fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift, fichero/Tests/Unit/general/Models/SegmentKindSymbolTests.swift, SegmentKindIconTests.swift
-- Lines in: `segments-bar-and-display.md`, `segment-editor-crud.md`
+#### Step 7.5 — What the Preview shows: the PDF page, one selection at every level, the path, kind icons, the highlight on its box (#6520, #6516, #6510, #6519, #5020)
+- Behaviours: `source.display.bounding-box-switch-works-on-a-pdf-page`, `source.select.one-selection-at-every-level`, `source.display.preview-path-ends-with-the-artefact`, `source.editor.kind-has-its-own-icon`, `source.editor.highlight-on-its-box`
+- Tests: fichero/Tests/Unit/general/Models/RegionSelectionPerPaneTests.swift, fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift, fichero/Tests/Unit/general/Models/SegmentKindSymbolTests.swift, SegmentKindIconTests.swift
+- Lines in: `segments-bar-and-display.md`, `segment-editor-crud.md`, `segment-editor.md`
 - Size: M
 
 #### Step 7.6 — The Segments bar: every verb shown, the pair, the shortcuts, regions on another rendition (#6511, #6522, #6514, #6523, #6509)
