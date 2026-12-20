@@ -257,9 +257,10 @@ Rules for every format
   Pinned by `fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py` (the real mm10
   ALTO through the import route, the segment list and the readings route; a line with its own PAGE
   TextEquiv unchanged; the words' boxes; a right-to-left line; the page text and ALTO/TEI/hOCR
-  exports hold each word once; the conversion on open, in chunks, twice; a stop between chunks).
-  **Why PARTIAL:** not yet checked on screen on the paderov page; hOCR and PAGE words-only files
-  take the same path but are not pinned by their own fixture; and the page's derived text still
+  exports hold each word once; the conversion on open, in chunks, twice; a stop between chunks;
+  a PAGE file with text only on its Words, `::test_a_page_xml_file_with_text_only_on_its_words_gives_every_line_a_reading`;
+  Tesseract's hOCR, `::test_an_hocr_file_with_text_only_on_its_words_gives_every_line_a_reading`).
+  **Why PARTIAL:** not yet checked on screen on the paderov page; and the page's derived text still
   reads a right-to-left line through its words in the file's order. Not yet: (#8185, source model review 2026-12-19) the order of the words is source.dir.order-follows-the-resolved-direction and the characters between them source.reading.composed-keeps-the-separators.
 - `source.reading.composed-keeps-the-separators` — **[GAP]** (#8185, #5433; source model review 2026-12-19) a line composed from its words, and
   a region from its lines, is joined with the separators its words' readings recorded, or, where none is recorded,
