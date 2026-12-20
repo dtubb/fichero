@@ -37,6 +37,15 @@ from fichero_server.models.knowledge import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _a_model_is_installed(monkeypatch):
+    """The stubs stand in for the extractors, but `run_nlp_draft` asks first whether a model is installed.
+    Say it is, so these tests do not depend on the machine; the tests of the missing-model state say otherwise."""
+    from fichero_server.knowledge import spacy_ner
+
+    monkeypatch.setattr(spacy_ner, "is_pipeline_available", lambda lang: True)
+
+
 def _drain(futures, timeout: float = 30) -> None:
     """Wait for every future with a HARD per-future timeout that RAISES on
     a hang (team-lead review, 2026-09-18): the old `concurrent.futures.wait
