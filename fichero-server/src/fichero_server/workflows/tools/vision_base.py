@@ -5419,7 +5419,6 @@ async def process_vision(
             # re-sending only page 0 would not help a multi-page failure.
             # Carries WHY the call failed, if it failed, across the retry
             # ladder and onto the step's error payload as `error_kind`.
-            # a provider filter/refusal repeats deterministically: typed refusal, no retry
             _empty_failure_kind: str | None = VISION_ERROR_REFUSAL if re.search("content_filter|refus", finish_reason_of(text) or "", re.I) else None
             _empty_failure_detail: str | None = None
             # An empty transcript is a FAILURE only for the LLM path. Apple OCR
