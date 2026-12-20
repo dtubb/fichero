@@ -75,3 +75,10 @@ def test_a_red_that_is_red_on_base_too_is_left_out(tmp_path, monkeypatch):
     monkeypatch.setattr(check_tool, "green_runs", green)
     r = check_tool.unit(repo, ["eng/src/eng/plugins.py"], _cfg(preboard_affected=True), base=lambda files: {f: True for f in files})
     assert r["ok"] and "known red" in r["stdout_tail"]
+
+
+def test_a_mixed_change_with_one_unplaced_path_runs_the_whole_suite_not_one_area(tmp_path, monkeypatch):
+    repo = _repo(tmp_path, monkeypatch)
+    ran = _runs(monkeypatch)
+    check_tool.unit(repo, ["pyproject.toml", "eng/src/eng/core.py"], _cfg(preboard_affected=True))
+    assert ran == [(["web/tests"], ("eng/tests",))], "the whole suite (eng/tests as a whole dir), not one area: a root file can break every package"

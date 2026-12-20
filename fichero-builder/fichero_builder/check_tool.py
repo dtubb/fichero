@@ -3616,12 +3616,12 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     sel = ({"whole": "the merge train runs the full unit tier", "tests": [], "changed_tests": [], "always": []} if everything
            else affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE))
     if sel["whole"]:
-        whole = () if (area := affected.area_suites(root, changed, _whole_tests(changed, cfg)) if cfg.preboard_affected and not everything else []) else tuple(sorted({v for v in cfg.whole_tests.values() if isinstance(v, str)}))
+        area = affected.area_suites(root, changed, _whole_tests(changed, cfg), cfg.preboard_affected and not everything)  # #6589
+        whole = () if area else tuple(sorted({v for v in cfg.whole_tests.values() if isinstance(v, str)}))
         files, why = area or sorted(f"{p.parent.name}/tests" for p in Path(root).glob("*/tests") if p.is_dir() and f"{p.parent.name}/tests" not in whole), f"the {'area' if area else 'whole'} suite: {sel['whole']}"
     else:
         whole = ()
-        files = [t for t in sel["tests"] if not (tests_run_elsewhere and t in sel["changed_tests"])]
-        why = f"{len(sel['tests'])} affected test files ({len(sel['changed_tests'])} changed, {len(sel['always'])} always-run)"
+        files, why = [t for t in sel["tests"] if not (tests_run_elsewhere and t in sel["changed_tests"])], f"{len(sel['tests'])} affected test files ({len(sel['changed_tests'])} changed, {len(sel['always'])} always-run)"
     if not files:
         journal.append("check", state="unit-selection", rung="unit", files=0, tests=0, why=why)
         return {"ok": True, "skipped": True, "stdout_tail": f"not required: {why}, none left to run here", "stderr_tail": "", "results": []}
