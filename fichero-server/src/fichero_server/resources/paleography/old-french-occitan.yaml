@@ -1,0 +1,81 @@
+# Directions for reading Old French, Anglo-Norman and Old Occitan in medieval book and documentary hands.
+id: old-french-occitan
+title: Old French, Anglo-Norman and Old Occitan
+scripts: [Latn]
+languages: [Old French, Anglo-Norman, Old Occitan, Franco-Italian, "Latin in the same documents"]
+periods_and_styles:
+  - name: Protogothic and early Gothic book hands
+    period: 12th to 13th century
+    region: northern France, England, Occitania
+    features: "Romance epics and lyrics in textualis; troubadour chansonniers in Italian and Occitan rotunda; two columns, verse often one line per verse, initials marking laisses or stanzas."
+  - name: Gothic cursiva and bastarda (lettre bâtarde)
+    period: 14th to 15th century
+    region: France and Burgundy
+    features: "Looped ascenders, pointed descenders on f and long s; Burgundian bâtarde with sharp angles and swelling strokes."
+  - name: Charter and notarial hands
+    period: 13th to 16th century
+    region: royal and municipal chanceries, Occitan consulates
+    features: "Vernacular charters from the 13th century; heavy use of Latin abbreviation signs for French and Occitan words."
+direction_and_layout: "Left to right. Verse is usually one verse per line in books, but in some manuscripts runs on as prose separated by points; keep what the page does. Rubrics, stanza initials and music staves in chansonniers; keep their place."
+look_for:
+  - "Latin abbreviation signs reused for vernacular words: macron for n/m (bõ = bon), the 9 for con/com, p-forms (p[ar], p[ro]), the -us sign for -os/-us."
+  - "Tironian ⁊ for et/e (French et, Occitan e/et)."
+  - "Superscript letters (q with superscript e/a)."
+  - "Occitan graphies: lh and nh for palatals, -tz and -z endings, o/ue diphthongs."
+  - "Anglo-Norman graphies: -aun, -oun, ou for u, w for gu."
+  - "No apostrophes, accents or cedillas in the manuscripts: elision and agglutination are written (lamor, quil)."
+keep_exactly:
+  - "The scribe's spelling and dialect forms; do not normalise to Francien or to modern French/Occitan."
+  - "u/v and i/j as written; no apostrophes, accents, diaeresis or cedilla added unless {editorial_policy} adopts the Roques-style editorial conventions; then mark them as editorial."
+  - "Word division as on the page unless policy asks for modern division (never move letters)."
+  - "Roman numerals with their points."
+may_expand:
+  - what: "Nasal macron, p-forms, 9 (con/com), -us sign, q with superscript"
+    how_marked: "supplied letters in square brackets: bo[n], p[ar], [com]ant"
+  - what: "Abbreviations whose spelling is uncertain in a dialect (e.g. a macron that could be n or m, cõme = come or comme)"
+    how_marked: "expand to the spelling the scribe uses in full elsewhere; if none, [UNCERTAIN: ...]"
+  - what: "Tironian ⁊"
+    how_marked: "keep ⁊, or expand to the form the scribe writes in full (et or e)"
+abbreviations_ligatures_diacritics:
+  - "Ch'r = chevalier, chlr; ml't / mlt = mult/molt; nre/vre = nostre/vostre; s' = seignor; dz = diz/dit."
+  - "-9 raised = -us/-os (Occitan nos, vos)."
+  - "Ligatures: st, ct, ss with long s; final -z resembling a 3."
+  - "No diacritics in medieval Romance manuscripts; any accent added is editorial."
+common_misreadings:
+  - seen: "u and n"
+    often_misread_as: "each other"
+    how_to_tell: "count minims and check joins at top (n) vs bottom (u); test both against the dialect"
+  - seen: "c and t (tz, -cion/-tion)"
+    often_misread_as: "each other"
+    how_to_tell: "t's crossbar crosses the stem; follow the scribe's own habit elsewhere"
+  - seen: "final z (3-shape)"
+    often_misread_as: "3, ʒ, or the -us sign"
+    how_to_tell: "sits on or below the line at word end after t or a vowel"
+  - seen: "long s and f"
+    often_misread_as: "each other"
+    how_to_tell: "f's crossbar runs through the stem"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading]; [ILLEGIBLE] or [ILLEGIBLE: about n letters]; [deleted: ...] for expunction dots or strike-through."
+  - "Do not restore a lost verse from another manuscript of the work as if read; note it."
+review_checklist:
+  - "Spelling and dialect forms unnormalised."
+  - "No apostrophes or accents unless the policy adds them as editorial."
+  - "Every abbreviation sign accounted for, brackets only around supplied letters."
+  - "Verse lineation and stanza initials as on the page."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Mario Roques
+    title: "Établissement de règles pratiques pour l'édition des anciens textes français et provençaux"
+    year: 1926
+    publisher_or_series: "Romania 52"
+    note: "The classic conventions for adding apostrophes, accents and word division to Old French and Occitan."
+  - author: École nationale des chartes
+    title: "Conseils pour l'édition des textes médiévaux (3 fascicules)"
+    publisher_or_series: "Comité des travaux historiques et scientifiques / École nationale des chartes, Paris"
+    note: "Current French editorial guidance for documents and literary texts; fascicule I general, II archives, III literary texts."
+  - author: Albert Derolez
+    title: "The Palaeography of Gothic Manuscript Books"
+    year: 2003
+    publisher_or_series: "Cambridge University Press"
+    note: "Gothic book hands, including the French and Burgundian bastarda."
+measured: null

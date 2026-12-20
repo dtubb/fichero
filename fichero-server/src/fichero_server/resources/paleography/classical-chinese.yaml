@@ -1,0 +1,86 @@
+# Directions for reading Chinese characters in manuscripts, rubbings and woodblock prints: seal, clerical, regular, running and grass scripts.
+id: classical-chinese
+title: Classical Chinese, from seal script to grass script
+scripts: [Hani, Hant]
+languages: [Literary (Classical) Chinese, "Early vernacular Chinese (baihua)", "Literary Chinese written in Korea (hanmun) and Vietnam (Hán văn)", "Chữ Nôm (Vietnamese) where characters are coined"]
+periods_and_styles:
+  - name: Seal script (large seal, small seal)
+    period: Zhou to Qin, later on seals and titles
+    region: China
+    features: "Even-width curving strokes, symmetrical; small seal standardised under Qin; on seals, stele headings and in the Shuowen; often reversed on seals."
+  - name: Clerical script (lishu)
+    period: Han dynasty onward
+    region: China
+    features: "Flattened, wide characters with the wave-like flaring horizontal stroke (silkworm head, swallow tail); bamboo slips and steles."
+  - name: Regular script (kaishu)
+    period: from late Han, standard from Tang
+    region: China, Korea, Japan, Vietnam
+    features: "Separate strokes, square frame; the basis of woodblock printing; variant forms (yitizi) common."
+  - name: Running script (xingshu)
+    period: from Jin
+    region: everywhere
+    features: "Semi-cursive: strokes connected, some components simplified; letters and drafts."
+  - name: Grass script (caoshu)
+    period: from Han
+    region: everywhere
+    features: "Highly cursive; whole components reduced to conventional sweeps; characters linked; many forms that look like other characters."
+direction_and_layout: "Vertical columns, top to bottom, columns right to left. Elevation (taitou) and spacing (nuotai) honour the emperor or ancestors: a column broken early or a raised character is meaningful layout. Commentary in double small columns under the main text; seals stamped on the work; colophons at the end. Rubbings: white on black."
+look_for:
+  - "Variant characters (yitizi) and taboo-avoidance forms (a stroke omitted in a ruler's name)."
+  - "Repetition mark (two short strokes or 々-like sign) for a repeated character."
+  - "Punctuation: usually none in the original; later readers add circles or dots (quandian) in red; keep these as added marks if present."
+  - "Raised characters and blank spaces of respect; small double-column commentary."
+  - "Seals (red, square) and their seal-script legends; colophons with era names and cyclical (ganzhi) dates."
+  - "Counting rods, Suzhou numerals (huama) in accounts, and the formal anti-fraud numerals (壹貳叁)."
+keep_exactly:
+  - "Traditional and variant forms exactly as written; never simplify to modern simplified characters, and never normalise a variant unless {editorial_policy} asks; then keep the original in a note."
+  - "Taboo forms with their missing strokes (use the nearest Unicode character and note the omission)."
+  - "No added punctuation: transcribe only the marks on the page; punctuation by a later hand marked as such."
+  - "Column order, elevations and respect spaces."
+may_expand:
+  - what: "Repetition marks"
+    how_marked: "keep the mark; resolve only in a reading version"
+  - what: "Grass-script forms that resolve to a standard character"
+    how_marked: "transcribe the standard (traditional) character; mark [UNCERTAIN: ...] where the grass form fits more than one"
+abbreviations_ligatures_diacritics:
+  - "Grass-script conventional component reductions (e.g. the 言 radical as a dot and stroke); read them by the convention, not by shape alone."
+  - "Characters missing from Unicode: describe by components ⿰ ⿱ ideographic description sequences (e.g. ⿰木女)."
+  - "Seal legends read in their own order (often right column first, top to bottom)."
+common_misreadings:
+  - seen: "grass forms of different characters (e.g. 為 / 馬, 之 / 也, 不 / 下)"
+    often_misread_as: "each other"
+    how_to_tell: "context and the conventional sweep; check a grass-script dictionary of the hand's period"
+  - seen: "己 / 已 / 巳, 未 / 末, 土 / 士"
+    often_misread_as: "each other"
+    how_to_tell: "the closure of the top stroke; the relative length of horizontal strokes"
+  - seen: "a respect space or elevation"
+    often_misread_as: "a gap or lost text"
+    how_to_tell: "it precedes words for the ruler, heaven, ancestors"
+  - seen: "a later reader's punctuation circles"
+    often_misread_as: "original text marks or 〇 (zero)"
+    how_to_tell: "different ink or colour, beside not inside the column"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading]; [ILLEGIBLE: about n characters] counted from the column grid (□ per lost character if {editorial_policy} uses the Chinese convention); [deleted: ...]."
+  - "Bamboo slips: keep slip numbers and breaks; never reorder or fill from the received text as if read."
+review_checklist:
+  - "Columns in order; elevations and spaces kept."
+  - "Traditional and variant forms kept; nothing simplified."
+  - "No punctuation added; later punctuation marked."
+  - "Seals and colophons transcribed separately with their dates."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Qiu Xigui
+    title: "Chinese Writing"
+    year: 2000
+    publisher_or_series: "Society for the Study of Early China and Institute of East Asian Studies, Berkeley (Early China Special Monograph Series 4; trans. Gilbert L. Mattos and Jerry Norman)"
+    note: "The development of the script, seal to regular, and variant forms."
+  - author: Tsuen-hsuin Tsien
+    title: "Written on Bamboo and Silk: The Beginnings of Chinese Books and Inscriptions"
+    year: 1962
+    publisher_or_series: "University of Chicago Press"
+    note: "Early materials and formats: slips, silk, inscriptions."
+  - author: Endymion Wilkinson
+    title: "Chinese History: A New Manual"
+    publisher_or_series: "Harvard University Asia Center (Harvard-Yenching Institute Monograph Series)"
+    note: "Dating, taboo characters, era names and reference works for reading sources."
+measured: null

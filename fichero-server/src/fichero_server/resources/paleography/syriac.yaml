@@ -1,0 +1,76 @@
+# Directions for reading Syriac-script manuscripts: Estrangela, Serto (West Syriac) and East Syriac, and Garshuni.
+id: syriac
+title: Syriac script, Estrangela, Serto and East Syriac
+scripts: [Syrc, Syre, Syrj, Syrn]
+languages: [Syriac (Classical), Christian Palestinian Aramaic, "Garshuni (Arabic in Syriac letters)", "Malayalam in Syriac letters (Karshon)", "Neo-Aramaic (Sureth, Turoyo)", "Sogdian in Syriac script"]
+periods_and_styles:
+  - name: Estrangela (Syre)
+    period: 1st to 12th century, later as display script
+    region: Edessa and the whole Syriac world
+    features: "Formal, upright, angular-rounded; the oldest dated manuscripts (5th–6th c.); vowels rarely written; used later for titles."
+  - name: Serto / West Syriac (Syrj)
+    period: 8th century onward
+    region: Syrian Orthodox, Maronite (Syria, Lebanon, Tur Abdin)
+    features: "Cursive, slanted, compact; vowels as small Greek letters (alpha, epsilon, eta, omicron, upsilon) written above or below the consonant."
+  - name: East Syriac / Madnhaya (Syrn)
+    period: 8th century onward
+    region: Church of the East, Chaldeans, India (St Thomas Christians), Central Asia
+    features: "Rounded, upright; distinctive taw and aleph; vowels as dot combinations (the East Syriac dot system)."
+direction_and_layout: "Right to left, top to bottom; letters join within a word. Two columns common in Estrangela books; colophons at the end give date (often by the Seleucid 'Greek' era, AG) and scribe. Lectionary rubrics in red."
+look_for:
+  - "Seyame: two dots above a word marking the plural."
+  - "Diacritic points distinguishing letters: dalath (dot below) vs resh (dot above); the single dots of tense and mood (qushshaya/rukkakha below or above for hard/soft begadkepat)."
+  - "Vowel systems: West Syriac Greek-letter vowels, East Syriac dots; often absent."
+  - "Punctuation dots (a single or multiple dots, sometimes in a cross or rosette pattern) and section markers."
+  - "Linea occultans (a line over or under a letter that is not pronounced)."
+  - "Numerals as letters with a mark; the Seleucid year in colophons."
+keep_exactly:
+  - "The script variant as written; do not convert Serto to Estrangela or the reverse; use Unicode Syriac with the matching font noted."
+  - "Seyame, diacritic points and vowel marks only where written; never add vowels."
+  - "Garshuni stays Arabic in Syriac letters; never transliterate to Arabic script."
+  - "Punctuation dots and their arrangement."
+may_expand:
+  - what: "Fixed abbreviations of the liturgy and of sacred names"
+    how_marked: "keep as written; expand in square brackets only if policy asks"
+abbreviations_ligatures_diacritics:
+  - "Lamadh-aleph ligature (ܠܐ) and taw-aleph in Serto; read as two letters."
+  - "The dalath/resh distinction lives only in the dot: if the dot is lost, mark [UNCERTAIN: ...]."
+  - "Seyame placed over one letter of the word, sometimes merged with the dot of resh."
+common_misreadings:
+  - seen: "dalath ܕ and resh ܪ"
+    often_misread_as: "each other"
+    how_to_tell: "dot below = dalath, dot above = resh; no dot means uncertain"
+  - seen: "nun, yudh and beth in medial position; waw and qoph"
+    often_misread_as: "each other"
+    how_to_tell: "height of the tooth and the tail; compare clear forms in the same hand"
+  - seen: "seyame dots"
+    often_misread_as: "vowel signs or the resh dot"
+    how_to_tell: "two dots side by side above, once per plural word"
+  - seen: "Serto aleph (vertical stroke)"
+    often_misread_as: "lamadh or a word divider"
+    how_to_tell: "lamadh rises with a hook; aleph is a straight line, joined only on the right"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading] in Syriac letters; [ILLEGIBLE: about n letters]; [deleted: ...]."
+  - "Palimpsests: say which layer is read; do not mix the upper and lower texts."
+review_checklist:
+  - "Every dalath/resh decided by its dot or marked uncertain."
+  - "Seyame and vowels only where present."
+  - "Script variant and language (Syriac, Garshuni, Neo-Aramaic) kept."
+  - "Colophon date read with its era."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: William Henry Paine Hatch
+    title: "An Album of Dated Syriac Manuscripts"
+    year: 1946
+    publisher_or_series: "American Academy of Arts and Sciences, Boston (Monumenta Palaeographica Vetera 2)"
+    note: "Plates of dated Syriac hands, the basis of Syriac palaeography."
+  - author: Sebastian P. Brock
+    title: "An Introduction to Syriac Studies"
+    publisher_or_series: "Gorgias Press, Piscataway (revised edition)"
+    note: "Orientation to the scripts, tools and manuscript collections."
+  - author: J. F. Healey
+    title: "Leshono Suryoyo: First Studies in Syriac"
+    year: 2005
+    publisher_or_series: "Gorgias Press, Piscataway"
+    note: "Grammar with the three scripts and the vowel systems."
+measured: null

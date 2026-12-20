@@ -1,0 +1,90 @@
+# Directions for reading Nahuatl written in Latin letters (16th to 18th century) and the pictorial and glyphic
+# writing of the central Mexican codices. Glyphs are described and named, never "translated".
+id: nahuatl
+title: Nahuatl in Latin letters and the glyphs of the codices
+scripts: [Latn]
+# The pictorial and glyphic writing of the codices has no ISO 15924 code; it is read against {sign_list}.
+languages: [Classical Nahuatl, "Colonial Nahuatl (regional varieties)", "Spanish glosses in the same documents", "Mixtec, Otomi or other languages in related codices (only if the person says so)"]
+periods_and_styles:
+  - name: Pre-contact and early colonial pictorial codices
+    period: 15th to mid-16th century
+    region: central Mexico (Nahua), with related Mixtec and Borgia-group traditions
+    features: "Screenfolds and lienzos on deer hide, amate or cloth; images of people, places, dates and events; place signs (toponyms) and personal-name glyphs built from pictorial elements that also give sounds (logograms and phonetic signs); day signs with dot numerals; footprints for travel."
+  - name: Colonial annotated pictorials
+    period: 16th to 17th century
+    region: New Spain
+    features: "Pictorial documents (tribute lists, maps, land records, the Codex Mendoza type) with glosses in Nahuatl or Spanish in Latin letters beside the glyphs."
+  - name: Alphabetic Nahuatl documents
+    period: 1540s to 18th century
+    region: New Spain (Tenochtitlan, Tlaxcala, Puebla, Toluca, Cuernavaca...)
+    features: "Testaments, sales, petitions, annals, cabildo records by native notaries in humanistic and procesal-influenced hands; Spanish-style abbreviations; long agglutinated words."
+direction_and_layout: "Alphabetic texts: left to right. Codices: reading paths vary (boustrophedon, around the page, by footprints or lines); describe the path you follow. Glosses may sit beside, over, or below the image they name; transcribe each gloss with where it is."
+look_for:
+  - "16th-century orthography: c, ç, z for /s/; qu and c for /k/; hu, uh, v, u for /w/; tl and tz; x for /ʃ/; o and u interchangeable; doubled or single vowels."
+  - "The tilde over a vowel for an omitted n or m (ã = an), expanded only to the scribe's own full spelling of the word, and q̃ for que in Spanish passages."
+  - "The saltillo (glottal stop): usually unwritten; when written, as h, a grave or circumflex accent, or a doubled vowel (Carochi-style marks in grammars)."
+  - "Long agglutinated words written as one; or split differently from modern editions."
+  - "Spanish loanwords and notarial formulas (ma quimati in ixquich..., nican ipan altepetl...)."
+  - "In codices: day signs (20 signs) with their dot numerals (1–13), year signs (reed, flint, house, rabbit) in a square cartouche, place signs on a hill (tepetl) glyph, name glyphs attached to a person by a line, numeral signs (flag 20, feather/hair 400, bag 8000), and footprints."
+keep_exactly:
+  - "The original spelling (no modern ACK, SEP or Andrews-Campbell respelling unless {editorial_policy} asks; then keep the original too)."
+  - "Word division as written."
+  - "Any written saltillo or length mark as written; never add them."
+  - "Glosses beside glyphs exactly as written, with their position."
+may_expand:
+  - what: "Spanish-style abbreviations (q̃, dho, Xpoual, ss.mo) and tildes for n"
+    how_marked: "supplied letters in square brackets, to the scribe's full spelling elsewhere: Xp[ist]oual"
+  - what: "Codex glyphs"
+    how_marked: "describe the image in plain words: [glyph: hill with a grasshopper on top]. Name it only by the person's catalogue in {sign_list} (e.g. its ID) or by the gloss written beside it. Never give a reading or a 'translation' of a glyph from your own guess."
+  - what: "Dates in codices"
+    how_marked: "[day sign: describe; dots: 7] and, only if {sign_list} identifies the sign, its name (7 Reed)"
+abbreviations_ligatures_diacritics:
+  - "Tilde over vowels for n/m; macron-like strokes; superscript letters as in Spanish notarial hands."
+  - "Diacritics on vowels in grammatical works (Carochi's 1645 system) mark length and saltillo; keep them as written."
+  - "ç and z for /s/; tz written as ts in some hands."
+common_misreadings:
+  - seen: "tl, tz, ch clusters in procesal-like hands"
+    often_misread_as: "a single letter or a different cluster"
+    how_to_tell: "count strokes; tl is very frequent at word end (-tl, -tli)"
+  - seen: "u / v / hu for /w/"
+    often_misread_as: "a vowel or b"
+    how_to_tell: "transcribe the letter shape; do not normalise"
+  - seen: "a glyph element"
+    often_misread_as: "a known glyph reading the model has seen in published codices"
+    how_to_tell: "describe the shapes actually present; if the gloss or {sign_list} names it, use that; otherwise keep it unnamed"
+  - seen: "dot numerals and ornamental dots"
+    often_misread_as: "each other"
+    how_to_tell: "numeral dots are in a row or column beside a day or year sign and are counted; ornament dots follow an outline"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading]; [ILLEGIBLE: about n words]; [deleted: ...]."
+  - "Codex damage: [glyph: lost, traces of red outline]; say what part of the image is missing."
+  - "Never reconstruct a damaged glyph or date from a published edition as if seen."
+review_checklist:
+  - "Spelling kept as written; nothing respelled to a modern orthography."
+  - "Abbreviations expanded only to the scribe's own spellings."
+  - "Every glyph described, not translated; names only from {sign_list} or the written gloss."
+  - "Reading path of the codex stated; glosses placed with their glyphs."
+  - "No language assumed for a codex unless the person says so."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}", "{sign_list}"]
+sources:
+  - author: James Lockhart
+    title: "Nahuatl as Written: Lessons in Older Written Nahuatl, with Copious Examples and Texts"
+    year: 2001
+    publisher_or_series: "Stanford University Press and UCLA Latin American Center Publications (Nahuatl Studies Series 6)"
+    note: "How native notaries spelled and abbreviated Nahuatl, with transcribed examples."
+  - author: Frances Karttunen
+    title: "An Analytical Dictionary of Nahuatl"
+    year: 1983
+    publisher_or_series: "University of Texas Press, Austin"
+    note: "Vowel length and saltillo, and the older spellings of each word."
+  - author: Elizabeth Hill Boone
+    title: "Stories in Red and Black: Pictorial Histories of the Aztecs and Mixtecs"
+    year: 2000
+    publisher_or_series: "University of Texas Press, Austin"
+    note: "How the pictorial histories are structured and read: reading paths, dates, place and name signs."
+  - author: Gordon Whittaker
+    title: "Deciphering Aztec Hieroglyphs: A Guide to Nahuatl Writing"
+    year: 2021
+    publisher_or_series: "Thames and Hudson, London / University of California Press"
+    note: "The sign system of Nahuatl glyphic writing; catalogue-style identifications to name signs against."
+measured: null

@@ -1,0 +1,87 @@
+# Directions for ancient or damaged inscriptions and for undeciphered signs. Leiden conventions are the default here;
+# signs are described and numbered against the person's sign list; no language is ever guessed.
+id: inscriptions-and-undeciphered
+title: Inscriptions, damaged texts and undeciphered signs
+scripts: [Zzzz, Latn, Grek, Ital, Runr, Ogam, Phnx, Xsux, Egyp, Lina, Linb, Inds]
+languages: ["the language the person names, and no other", "unknown (undeciphered)"]
+periods_and_styles:
+  - name: Monumental inscriptions on stone and metal
+    period: any
+    region: any
+    features: "Carved or engraved capitals, often with interpuncts; weathering, breaks and later recutting; ligatures and abbreviation to save space; text laid out to the monument."
+  - name: Graffiti, ostraca, tablets and small objects
+    period: any
+    region: any
+    features: "Scratched, painted or impressed signs; irregular lines; signs reduced by speed or medium (wedges in clay, incisions on bone or bark)."
+  - name: Undeciphered or partly deciphered systems
+    period: any
+    region: e.g. Linear A, Indus, Proto-Elamite, rongorongo, local or private sign systems
+    features: "A sign inventory without agreed values; the only safe reading is a description and a sign number in a list."
+direction_and_layout: "Determine and state the direction before reading: left to right, right to left, boustrophedon (alternate lines reversed, letters mirrored), vertical, spiral or around an object. Number lines as on the object; say where each line runs (face A, rim, side). Sign orientation can show direction: asymmetrical signs face the start of the line."
+look_for:
+  - "The edges of the inscribed field, rulings and guidelines, and where the surface is broken or worn."
+  - "Word dividers: interpuncts, vertical strokes, spaces."
+  - "Sign repetitions and recurring sign groups (they help segment, not translate)."
+  - "Numerical signs (strokes, dots, crescents) distinguished from phonetic or logographic signs."
+  - "Corrections, erasures (rasura, damnatio memoriae), recut letters."
+  - "Light and shadow: raking-light traces may be tool marks or damage; say which you think and how sure."
+keep_exactly:
+  - "Every sign as seen, including mistakes of the carver; corrections are editorial and marked < >."
+  - "Line division and the direction of each line."
+  - "Signs numbered against {sign_list} exactly as the list numbers them (e.g. AB01, *301, a person's S12); a sign not in the list is described and given a new provisional label (X1, X2...) with a description."
+  - "Never assign a language, a phonetic value or a meaning that is not in {sign_list} or given by the person."
+may_expand:
+  - what: "Abbreviations in an inscription of known language (D M, COS, F)"
+    how_marked: "Leiden round brackets around the supplied letters: D(is) M(anibus), co(n)s(ul)"
+  - what: "Signs of an undeciphered system"
+    how_marked: "never expanded or translated; numbered against {sign_list}"
+abbreviations_ligatures_diacritics:
+  - "Ligatures (nexus) written with a ligature mark or underbracket per {editorial_policy}: e.g. A͡E."
+  - "Leiden sigla (Panciera's revision, used by EpiDoc): [abc] letters lost and restored by the editor; [- - -] or [---] lost text of unknown length; [.3.] or [...] three letters lost; [-ca.5-] about five lost; ạ (sublinear dot) letter damaged and uncertain; ( ) expansion of an abbreviation; < > letters added or corrected by the editor (omitted by the carver); { } letters superfluous, written by error and to be deleted; ⟦ ⟧ deliberate erasure (rasura); [[ ]] (alternative for erasure); ` ' or \\ / letters added by the carver above the line; vac. or v. vacat (deliberately blank space); | line break, || column or face change."
+  - "Follow {editorial_policy} if the person gives another system; say which system you use at the top."
+common_misreadings:
+  - seen: "weathering, cracks, tool marks"
+    often_misread_as: "strokes of signs"
+    how_to_tell: "carved strokes have a regular V or U section and consistent depth; damage is irregular; mark doubtful strokes with a sublinear dot or as uncertain"
+  - seen: "similar capitals in damaged stone (E/F, P/R, C/G/O, I/L/T)"
+    often_misread_as: "each other"
+    how_to_tell: "look for the lower bar, the leg, the inner stroke; dot the letter if a stroke may be missing"
+  - seen: "a sign of an undeciphered system"
+    often_misread_as: "the most similar sign of a known script, with its value"
+    how_to_tell: "do not borrow values; describe and number against {sign_list} only"
+  - seen: "mirrored letters in boustrophedon"
+    often_misread_as: "different letters"
+    how_to_tell: "check the line's direction from the other asymmetrical signs"
+damage_gaps_uncertainty:
+  - "Use Leiden: count lost letters where the surface lets you ([.4.]), estimate ([-ca.10-]) or say unknown ([- - -])."
+  - "Restore ([abc]) only where a formula or a duplicate text makes it near certain and {editorial_policy} allows restoration; otherwise leave the gap."
+  - "Every sign you see but cannot identify: give its description and dot it, or label it [?] with a description."
+  - "Describe the physical state first: surface, breaks, legibility by line."
+review_checklist:
+  - "Direction and line order stated and followed."
+  - "Every bracket follows the Leiden meaning (or the stated system): [ ] lost, ( ) expansion, < > editorial addition, { } superfluous, ⟦ ⟧ erased, dot uncertain."
+  - "Gap lengths given in letters wherever measurable."
+  - "Signs numbered against {sign_list}; new signs labelled and described."
+  - "No language, value or meaning assumed beyond what the person gave."
+placeholders: ["{language}", "{period}", "{region}", "{sign_list}", "{editorial_policy}", "{object_description}"]
+sources:
+  - author: Sterling Dow
+    title: "Conventions in Editing: A Suggested Reformulation of the Leiden System"
+    year: 1969
+    publisher_or_series: "Duke University (Greek, Roman and Byzantine Scholarly Aids 2)"
+    note: "Systematic statement of the Leiden brackets and sigla."
+  - author: Hans Krummrey and Silvio Panciera
+    title: "Criteri di edizione e segni diacritici"
+    year: 1980
+    publisher_or_series: "Tituli 2"
+    note: "The revision of the Leiden conventions used in Latin epigraphy."
+  - author: Tom Elliott, Gabriel Bodard et al.
+    title: "EpiDoc Guidelines: Ancient Documents in TEI XML"
+    publisher_or_series: "EpiDoc community (online)"
+    note: "Leiden sigla mapped to TEI markup; current practice for digital editions."
+  - author: Peter T. Daniels and William Bright (eds.)
+    title: "The World's Writing Systems"
+    year: 1996
+    publisher_or_series: "Oxford University Press"
+    note: "Sections on undeciphered scripts and on methods of decipherment."
+measured: null

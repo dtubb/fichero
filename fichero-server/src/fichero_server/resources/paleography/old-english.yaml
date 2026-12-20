@@ -1,0 +1,96 @@
+# Directions for reading Old English (and early Middle English) in Insular and Caroline-influenced hands.
+id: old-english
+title: Old English in Insular and English Caroline hands
+scripts: [Latn]
+languages: [Old English, "early Middle English", "Latin in the same manuscripts"]
+periods_and_styles:
+  - name: Insular half-uncial and set minuscule
+    period: 7th to 9th century
+    region: Ireland, Northumbria, Mercia
+    features: "Wedge-shaped (triangular) serifs on ascenders; open-topped a (like oc or u); low, flat-headed g (3-shaped); long r and s descending below the line; f with its crossbar on the line."
+  - name: Anglo-Saxon (Insular) minuscule, square and round phases
+    period: 9th to 11th century
+    region: England
+    features: "Square minuscule (10th c.) with flat-topped a and broad g; the Old English vernacular kept Insular letter forms even after Latin moved to Caroline: low insular r, low s, f on the line, 3-shaped g (yogh form)."
+  - name: English Caroline and Caroline-influenced vernacular minuscule
+    period: late 10th to 12th century
+    region: England (Benedictine reform houses, then everywhere)
+    features: "Latin written in Caroline with round a, upright r and s, Caroline g; the same scribe switches to insular forms (r, s, f, g) for Old English, so letter forms change mid-page by language."
+  - name: Protogothic and early Middle English
+    period: 12th to 13th century
+    region: England
+    features: "Gothic compression begins; insular g becomes yogh (ȝ) beside Caroline g; wynn gives way to w, eth to thorn; ash fades."
+direction_and_layout: "Left to right. Verse is written out as prose with points (punctus) at half-lines; do not lineate it unless {editorial_policy} says so. Expect Latin glosses between lines, large initials, and ruled single columns; keep line breaks as on the page."
+look_for:
+  - "Thorn þ (ascender and descender, bow on the stem), eth ð (round d with a crossbar through the bent ascender), wynn ƿ (pointed bow, open below, no ascender), ash æ, yogh/insular g ȝ."
+  - "The Tironian nota ⁊ (shaped like 7) for and/ond; þ with a stroke through the ascender for þæt."
+  - "Macron and suspension strokes: a bar over a vowel for m or n (ðā = ðam), over a consonant for a dropped syllable."
+  - "Insular r (descends below the line, like a long-legged n), insular s (low, also descends), insular f (crossbar on the line, descends)."
+  - "Accents (acute marks) over long vowels or monosyllables; keep them where they stand."
+  - "Language switches: Latin and Old English in one line take different letter forms."
+keep_exactly:
+  - "þ, ð, ƿ, æ, ȝ as their own letters; never replace wynn with w, eth with th or thorn with th unless {editorial_policy} asks for it."
+  - "The distribution of þ and ð as the scribe used them (they are not phonemic; do not regularise)."
+  - "Insular g as ȝ only where {editorial_policy} distinguishes it; otherwise g, but never confuse it with yogh in Middle English."
+  - "Word division as on the page (prefixes and prepositions often joined, compounds often split), unless policy asks for modern division."
+  - "Accents and points as written."
+may_expand:
+  - what: "⁊ (and/ond)"
+    how_marked: "keep ⁊, or 'and' in square brackets if policy asks; never silently"
+  - what: "þ with crossed ascender (þæt), macron for m/n"
+    how_marked: "supplied letters in square brackets: þ[æt], ða[m]"
+  - what: "Latin abbreviations inside the Old English text"
+    how_marked: "as in the latin guide: d[omi]n[u]s"
+abbreviations_ligatures_diacritics:
+  - "Few abbreviations in Old English beyond ⁊, þ̵ (þæt), the nasal macron, and -um/-on endings shown by a bar."
+  - "Ligature æ written as one letter or as a and e joined; transcribe æ either way."
+  - "Acute accents over vowels; do not convert to macrons."
+  - "Capitals: often only at section starts; large decorated initials begin texts."
+common_misreadings:
+  - seen: "wynn ƿ"
+    often_misread_as: "p, or thorn þ"
+    how_to_tell: "wynn has no ascender and a pointed, angular bow; p has a round closed bow; þ has an ascender above the bow"
+  - seen: "insular r"
+    often_misread_as: "n or p"
+    how_to_tell: "the first stroke descends below the line, the shoulder is flat; n stays on the line"
+  - seen: "insular s (low s)"
+    often_misread_as: "r or f"
+    how_to_tell: "s has an open top hooked to the right and no crossbar; f has a crossbar at the line"
+  - seen: "insular f"
+    often_misread_as: "r or s"
+    how_to_tell: "the crossbar (tongue) on the baseline"
+  - seen: "eth ð"
+    often_misread_as: "d or o"
+    how_to_tell: "the crossbar through the bent-back ascender"
+  - seen: "open insular a (oc-shaped)"
+    often_misread_as: "u or oc"
+    how_to_tell: "it joins to the next letter at the top; read the word"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading] for a doubtful letter; give the letter in its own form (ƿ, þ)."
+  - "[ILLEGIBLE] or [ILLEGIBLE: about 4 letters] where burned, cropped or rubbed (many Cotton manuscripts are fire-damaged; describe the edge loss)."
+  - "Erasures and later corrections in another hand: [deleted: ...] and a note of the hand."
+  - "Never restore lost verse from another copy as if read."
+review_checklist:
+  - "Every wynn checked against p and thorn; every eth against d."
+  - "Insular r, s, f recognised in vernacular passages."
+  - "No modern letter substitutions (w, th, g) unless policy says."
+  - "⁊ and macrons accounted for; brackets only around supplied letters."
+  - "Verse points and the page's lineation kept."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: N. R. Ker
+    title: "Catalogue of Manuscripts Containing Anglo-Saxon"
+    year: 1957
+    publisher_or_series: "Clarendon Press, Oxford"
+    note: "Describes and dates every manuscript with Old English; the reference for hands and letter forms."
+  - author: Jane Roberts
+    title: "Guide to Scripts Used in English Writings up to 1500"
+    year: 2005
+    publisher_or_series: "British Library, London"
+    note: "Plates with transcriptions from Insular to late medieval; Insular letter forms explained."
+  - author: Bernhard Bischoff
+    title: "Latin Palaeography: Antiquity and the Middle Ages"
+    year: 1990
+    publisher_or_series: "Cambridge University Press"
+    note: "Insular scripts and their relation to Caroline minuscule."
+measured: null
