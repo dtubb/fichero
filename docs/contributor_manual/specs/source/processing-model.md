@@ -1229,11 +1229,9 @@ The app (`fichero/fichero/`):
   step version, model and instructions that made it (`workflows/input_reading.py` is the start;
   `tool_outputs.py` `anchors_at`). Acceptance: from a translated line, follow its input reading to the modernised one
   and to the original segment. *Test (to write):* `test_every_reading_of_a_line_points_at_that_line`.
-- `processing.chain.done-is-per-target-and-source` — **[BROKEN]** (#6212, #6452, #8125) a translation counts as done when
-  the page holds any `translation` artifact by the step's model (`recipes/done.py:547-557`, `_has_rewrite`), so the
-  language and the reading it came from do not count: after English, French is skipped; a corrected source never
-  re-runs. Owned and tested by `recipes-run.translate.done-is-per-language-and-source`; listed here because chains
-  make it matter for every hop.
+A translation counts as done when the page holds any `translation` artifact by the step's model, so the language and
+the reading it came from do not count; with chains this matters for every hop. The behaviour, its fix and its test are
+`recipes-run.translate.done-is-per-language-and-source`, built in build-order step 1.13.
 
 ### Activity, the editor, and the designer end to end
 
