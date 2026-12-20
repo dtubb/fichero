@@ -264,6 +264,15 @@ the record a historian's concept is kept in, and a pattern is that concept's pas
   a claim and do not yet apply the derivation; and "agent" is identified by the surface an
   action came through, not by a verified property of the account.
 
+- `hermeneutic.reading.human-only-written-by-the-server` — **[GAP]** (#8183) an interpretation is a person's: the
+  server refuses to write one whose author is not a signed-in person, whatever the request's `created_by` says (the
+  field's default of "human" in `fichero-server/src/fichero_server/models/hermeneutics.py` is not trusted), and no
+  recipe step, model or import writes one. An interpretation of a stored claim names the claim's id and the revision
+  it read; when the claim's revision changes, the interpretation is shown as reading an earlier revision, never
+  silently moved. Acceptance: a request from a recipe step to write an interpretation is refused with its reason;
+  editing the claim marks the interpretation as reading revision 1 of 2. *Test:*
+  test_interpretation_is_human_only.py.
+
 ### D. The layer after the ruling of 2026-11-21 (built in `explore/concepts-and-terms.md`)
 
 - `hermeneutic.layer.only-a-person-writes` — **[GAP]** (#4692 → #7024) every create, update and delete of a

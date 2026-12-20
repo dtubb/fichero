@@ -496,11 +496,11 @@ marked **Q** waits for an owner answer (section 10). Spec paths are under `docs/
 | # | Step | Spec file | Test | Ratchet |
 |---|---|---|---|---|
 | D1 **Q1** | Spec: a project's translation languages, each with a route; three jobs (translate, transliterate, normalise); a step says from what and into what | `source/models-chains-and-projects.md` (`source.project.translation-language`, `source.recipe.into-what-is-a-multi-select`); `source/recipes-run.md`; `kg/kg-entities-and-statements.md` section K | spec only | |
-| D2 | Translate runs per segment group with the resolved source language; same-language lines skipped and counted; a translation is a reading on its line with its parent named | as D1 | `test_translate_is_per_segment_language.py` (a Latin formula in a Spanish page) | share of translation readings with a parent and a language: 100 per cent |
-| D3 | A route of two hops: each hop kept; a corrected middle reading marks what was made from it stale | as D1 | `test_pivot_route_keeps_every_hop.py` | |
-| D4 | The statement's translation record gains `from` and `via`; amends rows 22.26, 22.27 | `kg/kg-entities-and-statements.md` section K | `test_statement_translation_record.py` (already named) | |
+| D2 | Translate runs per segment group with the resolved source language; same-language lines skipped and counted; a translation is a reading on its line with its parent named (read "on its clause's line range": `kg.lang.translation-follows-clause-alignment`) | as D1 | `test_translate_is_per_segment_language.py` (a Latin formula in a Spanish page) | share of translation readings with a parent and a language: 100 per cent |
+| D3 **Q1** | A route of two hops: each hop kept; a corrected middle reading marks what was made from it stale | as D1 | `test_pivot_route_keeps_every_hop.py` | |
+| D4 **Q1** | The statement's translation record gains `from` and `via`; amends rows 22.26, 22.27 | `kg/kg-entities-and-statements.md` section K | `test_statement_translation_record.py` (already named) | |
 | D5 | The translation measure (chrF on corrected lines) and Compare for direct against a route | `compute/training-and-evaluation.md` | `test_translation_measure.py` | A1 gains a translation row |
-| D6 | App: languages and routes in the Inspector and in "Into what"; the chain side by side in the Reader | `source/recipe-designer.md`; `source/readers.md` | Swift tests for the chooser and the side-by-side | |
+| D6 **Q1** | App: languages and routes in the Inspector and in "Into what"; the chain side by side in the Reader | `source/recipe-designer.md`; `source/readers.md` | Swift tests for the chooser and the side-by-side | |
 
 ### Stage E: dates
 
@@ -512,13 +512,13 @@ marked **Q** waits for an owner answer (section 10). Spec paths are under `docs/
 | E4 | Hijri with its range; a weekday narrows it; the Roman calendar, the Spanish Era, indictions as adapters | as E1 | fixtures with known conversions | date row |
 | E5 | Table calendars (Chinese eras first) behind one interface; what cannot be converted is kept as written with a proposed range (licence read first) | as E1 | `test_era_dates_from_tables.py` | date row |
 | E6 | Reign and office tables imported from Wikidata as sourced data; a project adds its own | `kg/kg-enrichment.md` | `test_regnal_year_from_table.py` | |
-| E7 | App: a date's Inspector shows the words, the calendar, the conversion and its rule, and lets a person correct each | `kg/kg-entity-inspector.md` | Swift tests | |
+| E7 **Q6** | App: a date's Inspector shows the words, the calendar, the conversion and its rule, and lets a person correct each | `kg/kg-entity-inspector.md` | Swift tests | |
 
 ### Stage F: the statement layer and linked data
 
 | # | Step | Spec file | Test | Ratchet |
 |---|---|---|---|---|
-| F1 | The graph has layers (confirmed, proposed, imported, historian) as named graphs; a bare triple only for a confirmed, stated, affirmed statement | `kg/kg-store-and-query.md` section G; part 3, "Data model as RDF" | `test_unconfirmed_is_never_asserted.py` | every served example runs (`test_every_sparql_example_runs`, already named) |
+| F1 **Q5** | The graph has layers (confirmed, proposed, imported, historian) as named graphs; a bare triple only for a confirmed, stated, affirmed statement | `kg/kg-store-and-query.md` section G; part 3, "Data model as RDF" | `test_unconfirmed_is_never_asserted.py` | every served example runs (`test_every_sparql_example_runs`, already named) |
 | F2 | A role may hold "none, the source says so" or "not named" | part 1, "The shape of a statement" | `test_role_no_value_and_unknown_value.py` | |
 | F3 | A statement or entity added by a person: the same shape, the anchor asked for, "from no page" an explicit value | part 1; `kg/kg-tables.md` | `test_hand_made_statement_anchor.py`; a Swift test of the sheet | statements with neither an anchor nor "from no page": 0 |
 | F4 | Constraints on relation types and kinds of event as data; violations are proposals (generalises row 22.18) | `kg/ontological-layer.md`; part 1 | `test_constraints_are_data.py` | |
@@ -528,7 +528,7 @@ marked **Q** waits for an owner answer (section 10). Spec paths are under `docs/
 | F8 | The reconciliation protocol named and versioned; Fichero serves it for its own project | part 3 (`etp.authority.one-interface`) | `test_reconciliation_service_contract.py` | |
 | F9 | A SHACL shape per export profile, checked in tests | `export/open-standards-profile.md` | shapes run on the fixtures | |
 | F10 | A vocabulary brought in: a SKOS file as a category tree, a relation list with inverses, each with its source | `kg/ontological-layer.md` | `test_skos_import_is_a_tree_with_a_source.py` | |
-| F11 **Q6** | "Hermeneutic" means one thing in every spec | `kg/hermeneutic-layer.md`; `ui/write-layer.md` | a word check | |
+| F11 **Q2** | "Hermeneutic" means one thing in every spec | `kg/hermeneutic-layer.md`; `ui/write-layer.md` | a word check | |
 
 ### Stage G: training
 
@@ -536,6 +536,16 @@ marked **Q** waits for an owner answer (section 10). Spec paths are under `docs/
 |---|---|---|---|---|
 | G1 | The distil registry names teacher, student, trainer and measure for review, normalise, translate, names, statements, same-person; one export gives rows at every level, each with its anchor | `compute/distillation.md`; `source/formats-and-training.md` | `test_every_model_step_has_a_method_or_a_reason.py` | steps with "not built yet": only down |
 | G2 to G7 | One trainer per step, in the ruled order: review, names (start the spaCy trainer that exists), normalise, translate, statements, same-person | `compute/jobs-and-fine-tuning.md` | each: a tiny set trains, is measured, and the gate answers | A1 |
+
+**Approved and open (#8183, after the second review of 2026-12-19).** A step marked **Q** waits for the owner's
+answer to that question and is not built before it: D1, D3, D4, D6 (Q1), F11 (Q2), F7 (Q3), F1's default graph (Q5), E7's
+display of a conversion (Q6). F3 does not wait for Q4: `kg/kg-tables.md` already says a hand-made claim may have
+no source and is flagged (`kg.tables.claim.create.source-optional-flagged`); F3 completes that line with
+`kg.tables.claim.unsourced-is-never-an-attestation`. Every other step is approved for building on the manager's authority, which section 10
+names (the offset unit, the fold, the segmenter after measurement, the registry look-ups, the date value type,
+constraints as data); each is written as a behaviour in the spec its row names, and the umbrella's build order points
+to those behaviours. The second review's contracts (evidence anchors, graph projection, the statement's independent
+fields, the date value, translation routes) must land in their specs before B1, E1, F1 and D2 start.
 
 **Order.** A, then B1 and B2, then C1 to C4 in parallel with E1 and F1, then D, then the rest. A1 and A2 come first
 because every later step is judged by them.
@@ -551,10 +561,13 @@ because every later step is judged by them.
 3. **Should Fichero write an export that loads into a Wikibase, FactGrid or Wikidata?** It publishes people found in
    archives. Recommended: yes for a project's own Wikibase and FactGrid, behind the rights check; nothing to Wikidata
    itself without a separate decision.
-4. **May a person add a statement with no page behind it?** Recommended: yes, marked "from no page", never counted as
+4. **May a person add a statement with no page behind it?** (Already answered by `kg/kg-tables.md`,
+   `kg.tables.claim.create.source-optional-flagged`: yes, flagged; kept here for the record.) Recommended: yes, marked "from no page", never counted as
    an attestation.
 5. **Named graphs as layers, with the confirmed layer as the default a query sees?** Recommended: yes. It means the
-   two example queries that ship today return fewer rows until statements are confirmed.
+   two example queries that ship today return fewer rows until statements are confirmed. Until answered, the
+   default is the union of the `asserted`, `claims` and `mentions` graphs (`kg.sparql.named-graphs-are-fixed`); the
+   typed-role rule for bare triples (`kg.sparql.assertions-come-from-typed-roles`) does not wait for this answer.
 6. **A converted date between calendars: shown converted, or as written with the conversion beside it?** Recommended:
    as written first, the conversion beside it with its rule, everywhere including the paragraph.
 

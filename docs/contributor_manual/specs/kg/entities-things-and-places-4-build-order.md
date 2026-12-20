@@ -39,6 +39,12 @@ translation, the recipe's two halves and the views' two halves beside the extrac
 follows in two more cuts, and **rights come before anything leaves** (R25): rows 27 to 32 are above the first
 export (row 37).
 
+**Approved and open (#8183).** The language and statement review of 2026-12-19
+(`agent-work/reviews/kg-languages-review-2026-12-19.md`, sections 9 and 10) amends rows 22.3, 22.4, 22.18 and 22.24
+to 22.27 and adds no row. What it amends is approved for building except where a row says it waits for one of the
+owner's questions of that review (Q1 translation routes, Q5 the default graph a query sees, Q6 showing a converted
+date); a step waiting on a question is not started before the answer.
+
 | # | Step | Owner | Waits for | What a historian gets |
 |---:|---|---|---|---|
 | | **Cut 1: Alpha 1, the first taxonomy and knowledge screens** | | | |
@@ -66,8 +72,8 @@ export (row 37).
 | 22 | **The card** in the Inspector; the category browser (the card at the head of the life page arrives with row 46) | the same, Step 4.1 | 20, 21 | the card seen and edited |
 | 22.1 | The statement shape: evidence and reading, roles in an event, who says so, modality, a denial, the date as written | Step 11.1 here (#7937) | nothing | a sale is one event with its seller, buyer, thing, price and notary, each opening its words |
 | 22.2 | The Inspector shows who says so, how it is said, a denial, the roles of an event and the date as written | Step 11.2 here (#7938) | 22.1 | what the engine now holds about a statement is seen where the statement is |
-| 22.3 | Grounding is a verbatim slice with offsets; old spellings match and are never rewritten | Step 11.3 here (#7939) | 22.1 | a name on the page can no longer be joined to a verb from another sentence |
-| 22.4 | Dates read from words, Roman numerals, feast days and other calendars; the date gate replaced | Step 11.4 here (#7940) | 22.1 | a deed dated in words is dated, and a Hijri date keeps its original |
+| 22.3 | Grounding is a verbatim slice with offsets; old spellings match and are never rewritten. Amended (#8183): the anchor contract first, `etp.statement.evidence-anchors-are-ordered` to `etp.statement.page-only-claims-migrate` in part 1 (review steps B1, B5); the offset conversion is the app's one existing converter | Step 11.3 here (#7939) | 22.1 | a name on the page can no longer be joined to a verb from another sentence |
+| 22.4 | Dates read from words, Roman numerals, feast days and other calendars; the date gate replaced. Amended (#8183): one date value first, the date-value behaviours of `kg/kg-confidence-and-provenance.md` section H (review steps E1 to E5); the gate's year zero is fixed by `kg.qualifier.date-value-year-numbering` before it is replaced; showing a conversion waits for Q6 | Step 11.4 here (#7940) | 22.1 | a deed dated in words is dated, and a Hijri date keeps its original |
 | 22.5 | Amounts and measures read as written; words against figures and lines against totals are cross-checked | Step 11.5 here (#7941) | 22.1 | an account whose words and figures differ is flagged, with both readings |
 | 22.6 | A living person is never sent to a model unasked: the check in the extraction, review and translation path | Step 11.6 here (#7942) | nothing | an interview is not posted to a service by a recipe |
 | 22.7 | The gold set rebuilt across domains and languages, with a held-out third, and a statement scorer | Step 11.7 here (#7943) | 22.1 |  |
@@ -81,16 +87,16 @@ export (row 37).
 | 22.15 | A review model second-guesses every statement of a page in one call: keep, fix or reject, with a reason | Step 11.15 here (#7824) | 22.9 | what the extractor got wrong is caught, and the historian sees why |
 | 22.16 | The parser tier stays as an optional proposer, in the same shape and under the same checks | Step 11.16 here (#7823) | 22.3, 22.4 | a project with no model still gets proposals, and they are honest |
 | 22.17 | Short and repeated mentions in one document are linked as proposals; two people of one name are never merged | Step 11.17 here (#7951) | 8, 22.9 | a life gains the statements that named its subject by a short form |
-| 22.18 | Two once-only events that cannot both hold are proposed as a disagreement | Step 11.18 here (#7952) | 4, 22.4 | two birthplaces read as two sources disagreeing |
+| 22.18 | Two once-only events that cannot both hold are proposed as a disagreement. Amended (#8183): generalised to constraints as data (review step F4, `kg/ontological-layer.md`) | Step 11.18 here (#7952) | 4, 22.4 | two birthplaces read as two sources disagreeing |
 | 22.19 | When the extractor changes, what was decided is kept: new proposals beside old statements, nothing confirmed replaced | Step 11.19 here (#7953) | 6, 22.9 | a better model does not undo a year of decisions |
 | 22.20 | The run says its model, its cost and its fit before it starts: local by default, cloud when chosen, under the cap | Step 11.20 here (#7954) | 22.15 | nobody learns the price of an archive after it is spent |
 | 22.21 | The bake-off on the gold set: the parser tier, a local model with and without review, the cloud models chosen | Step 11.21 here (#7955) | 22.7, 22.15, 22.16 | which model to trust for which language and genre, measured |
 | 22.22 | The paragraph attributes by default, and stays attributed when a person confirms | Step 11.22 here (#7822) | 22.8, 22.12 | "according to the book of miracles, it healed a child", before and after confirmation |
 | 22.23 | Gold pages through extraction, review and the paragraph, scored end to end | Step 11.23 here (#7956) | 22.7, 22.15, 22.22 |  |
-| 22.24 | A language's table is a data file; seams | `kg/kg-paragraph-realisation.md` Step 2.1 (#6842) | nothing |  |
-| 22.25 | The frame's lists, dates and plurals from published locale data; Grammatical Framework measured as a spike | Step 11.24 here (#7957) | 22.24 | French, Portuguese, Italian, German, Latin and Arabic lives join their clauses |
-| 22.26 | A statement keeps its language; the translation is a record on the statement; the English fields migrated | `kg/kg-entities-and-statements.md` Steps 9.1 and 9.2 (#7162) | 8, 22.1 |  |
-| 22.27 | The translate-statements step writes the record; an edited original makes it stale; the living check before it sends | the same, Step 9.3 (#7162) | 22.6, 22.26 |  |
+| 22.24 | A language's table is a data file; seams. Amended (#8183): the table also holds function words, spelling variants, uncertainty markers and quotation marks, from CLDR where it has them (review step C3) | `kg/kg-paragraph-realisation.md` Step 2.1 (#6842) | nothing |  |
+| 22.25 | The frame's lists, dates and plurals from published locale data; Grammatical Framework measured as a spike. Amended (#8183): the same CLDR source as 22.24 (review step C3) | Step 11.24 here (#7957) | 22.24 | French, Portuguese, Italian, German, Latin and Arabic lives join their clauses |
+| 22.26 | A statement keeps its language; the translation is a record on the statement; the English fields migrated. Amended (#8183): the language is the segment's resolved one, never a name cut to two letters (review step C1; `kg.lang.language-tag-resolved` in `knowledge/kg-all-languages.md`); the record's `from` and `via` wait for Q1 | `kg/kg-entities-and-statements.md` Steps 9.1 and 9.2 (#7162) | 8, 22.1 |  |
+| 22.27 | The translate-statements step writes the record; an edited original makes it stale; the living check before it sends. Amended (#8183): each hop names its parent's revision and staleness passes down the route (`kg.lang.translation-hop-names-its-parent-revision`, `kg.lang.translation-stale-passes-down` in `kg/kg-entities-and-statements.md` section K); routes of more than one hop wait for Q1 | the same, Step 9.3 (#7162) | 22.6, 22.26 |  |
 | 22.28 | Two paragraphs from one plan; the second reads stored translations | `kg/kg-paragraph-realisation.md` Step 5.1 (#7162) | 22.24, 22.26 |  |
 | 22.29 | The translated paragraph's label, the name kept, an institution glossed once, a period term in brackets, the same passage opened | Step 11.25 here (#7825) | 22.27, 22.28 | a translation that cannot be mistaken for the record |
 | 22.30 | The knowledge pipeline is a recipe: Extract, Review, Check, Write, Paragraph, each a stage with its settings | Step 11.27 here (#7959) | 22.3, 22.4, 22.5, 22.6, 22.13, 22.15 | the path from a page to a paragraph is seen, and each part can be changed |
