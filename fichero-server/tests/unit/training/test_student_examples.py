@@ -2,7 +2,7 @@
 from fichero_server.training import student_examples as se
 
 TEXT = "Juan de Mena lived in Toledo."
-NAME = {"char_start": 0, "char_end": 13, "entity_type": "person", "excerpt": "Juan de Mena"}
+NAME = {"char_start": 0, "char_end": 12, "entity_type": "person", "excerpt": "Juan de Mena"}
 
 
 def _names(page="p1", teacher="cloud/big", mentions=None, text=TEXT):
@@ -10,7 +10,7 @@ def _names(page="p1", teacher="cloud/big", mentions=None, text=TEXT):
 
 
 def test_names_example_keeps_teacher_and_spans():
-    mention = {**NAME, "char_end": 12}
+    mention = NAME
     rows, left = se.names_examples([_names(mentions=[mention])], is_held_out=lambda p: False)
     assert left == {}
     assert (rows[0].teacher, rows[0].answer, rows[0].origin) == ("cloud/big", ((0, 12, "person"),), "teacher")
@@ -23,7 +23,7 @@ def test_held_out_pages_are_excluded():
 
 
 def test_a_fabricated_span_leaves_the_page_out():
-    bad = {**NAME, "char_end": 12, "excerpt": "Juan de Vega"}
+    bad = {**NAME, "excerpt": "Juan de Vega"}
     outside = {**NAME, "char_start": 20, "char_end": 99, "excerpt": "x"}
     rows, left = se.names_examples([_names(mentions=[bad]), _names("p2", mentions=[outside])], is_held_out=lambda p: False)
     assert rows == [] and left == {"fabricated_span": 2}
