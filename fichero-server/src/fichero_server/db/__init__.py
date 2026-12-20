@@ -85,7 +85,7 @@ from fichero_server.db.busy_evidence import watch_statement
 from fichero_server.db import volume_dropped
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
-from fichero_server.core.duckdb_session import alter_table, fetch_one
+from fichero_server.core.duckdb_session import CLOSE_GATE_WAIT_SECONDS, alter_table, fetch_one, gate_then_lock
 
 logger = logging.getLogger(__name__)
 
@@ -6323,7 +6323,7 @@ class Database(DatabaseEmbeddingMixin):
             raise RuntimeError(f"counting {path} returned no row")
         return int(row[0] or 0)
 
-    def checkpoint(self) -> None:
+    def checkpoint(self, wait: float = 10.0) -> None:
         """Flush this connection's pending writes to the library file (#5070).
 
         A FLUSH, not a close: the connection stays usable afterwards.
@@ -6338,25 +6338,8 @@ class Database(DatabaseEmbeddingMixin):
         TABLES, copying after one produced the full schema. That failure was
         silent — the copy was a valid, non-empty, entirely empty database.
         """
-        self.checkpoint_bounded()
-
-    def checkpoint_bounded(self, wait: float = 10.0) -> None:
-        """CHECKPOINT outside every unit of work: the transaction gate first (an audited action on another thread holds it
-        from BEGIN to COMMIT, and a checkpoint inside it fails with "transaction local changes"), then the lock. Each wait is
-        bounded by `wait` seconds in all; past it a `TimeoutError` names what was held (#8053)."""
-        deadline = time.monotonic() + wait
-        if not self._transaction_gate.acquire(timeout=wait):
-            raise TimeoutError("a transaction did not finish before the checkpoint")
-        try:
-            if not self._lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
-                raise TimeoutError("a statement held the connection's lock before the checkpoint")
-            try:
-                with self._volume_guard():
-                    self.conn.execute("CHECKPOINT")
-            finally:
-                self._lock.release()
-        finally:
-            self._transaction_gate.release()
+        with gate_then_lock(self, wait, "checkpoint"), self._volume_guard():
+            self.conn.execute("CHECKPOINT")
 
     def count(self, model: Type[T], **filters) -> int:
         """Count objects matching filters."""
@@ -9280,8 +9263,6 @@ class Database(DatabaseEmbeddingMixin):
 
         return type_map.get(python_type, "VARCHAR")
 
-    _CLOSE_GATE_WAIT_SECONDS = 5.0
-
     def close(self) -> None:
         """Release database and vector-store handles, and the embedding worker's own connection to this file (#6238: it
         stayed open after the library closed). The worker is closed under its gate and lock, so a statement an embed has
@@ -9292,17 +9273,10 @@ class Database(DatabaseEmbeddingMixin):
                 worker.close()
         # The library's own connection likewise (#6247): a Set Up cancelled mid-import closed it under a running
         # statement, a native crash in the app's engine.
-        # Bounded (#8053): one long transaction must not hold the quit until the hard exit. Past the wait the library is not
-        # closed here (its WAL replays at the next open) and the caller sees the TimeoutError.
-        if not self._transaction_gate.acquire(timeout=self._CLOSE_GATE_WAIT_SECONDS):
-            raise TimeoutError("a transaction did not finish before the library closed")
-        try:
-            with self._lock:
-                self._closed_for_good = True
-                self._lance_db = None
-                self.conn.close()
-        finally:
-            self._transaction_gate.release()
+        with gate_then_lock(self, CLOSE_GATE_WAIT_SECONDS, "close"):
+            self._closed_for_good = True
+            self._lance_db = None
+            self.conn.close()
 
     def _migrate_workflow_table(self) -> None:
         """Delegate to db_migrations.migrate_workflow_table."""

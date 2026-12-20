@@ -1286,7 +1286,6 @@ async def _step(what: str, step) -> None:
 
 
 QUIT_DEADLINE_SECONDS = 10.0
-PAUSE_RUNS_SECONDS = 3.0  # a run that does not pause in this long is left to the reopen sweep (#8053)
 
 
 def _arm_quit_deadline(seconds: float = QUIT_DEADLINE_SECONDS, *, exit=os._exit) -> threading.Timer:
@@ -1320,10 +1319,8 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
 
     logger.warning("Engine exiting: %s", engine_log.exit_reason or "no signal seen")
     await _step("signal the SSE streams", signal_sse_shutdown)
-    # The checkpoints come FIRST (#8053): the app SIGKILLs the engine about two seconds after SIGTERM, and a run still pausing
-    # below outlasted that. Rows a pause writes afterwards replay fine; a WAL that was never checkpointed costs the session.
+    # The checkpoints come FIRST (#8053): the app SIGKILLs the engine ~2 s after SIGTERM; rows a pause writes later replay fine.
     from fichero_server.db.app import checkpoint_app_db
-
     if app_db_started is not None:
         await _step("let the app database finish opening", lambda: app_db_started)  # a seed mid-write is not closed under
     await _step("checkpoint the projects", db_manager.checkpoint_all)
@@ -1336,7 +1333,7 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     from fichero_server.execution.runner import close_all_event_hubs_for_shutdown, pause_live_runs_for_shutdown
 
     async def pause_runs() -> None:
-        paused = await asyncio.wait_for(pause_live_runs_for_shutdown(), PAUSE_RUNS_SECONDS)  # bounded: the quit goes on (#8053)
+        paused = await asyncio.wait_for(pause_live_runs_for_shutdown(), 3.0)  # bounded: a run that will not pause is left to the reopen sweep (#8053)
         if paused:
             logger.info("Shutdown: paused %d live run(s) at their last checkpoint; Resume carries them on (#5357).", paused)
 

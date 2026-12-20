@@ -24,6 +24,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 import weakref
 from datetime import datetime, timezone
 from pathlib import Path
@@ -603,6 +604,28 @@ _WAL_REPLAY_FAILURE = "Failure while replaying WAL file"
 def wal_set_aside_notes() -> list[str]:
     """One sentence per file whose WAL was set aside in this process, for health (names only: it is unauthenticated)."""
     return list(_wal_set_aside.values())
+
+
+CLOSE_GATE_WAIT_SECONDS = 5.0
+
+
+@contextlib.contextmanager
+def gate_then_lock(db: Any, wait: float, what: str):
+    """A library's transaction gate, then its lock, together bounded by `wait` seconds (#8053). An audited action on another
+    thread holds the gate from BEGIN to COMMIT, so a CHECKPOINT or a close under the lock alone ran inside its unit of work;
+    past `wait` a `TimeoutError` names what was held, and the caller carries on (the WAL replays at the next open)."""
+    deadline = time.monotonic() + wait
+    if not db._transaction_gate.acquire(timeout=wait):
+        raise TimeoutError(f"a transaction did not finish before the {what}")
+    try:
+        if not db._lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+            raise TimeoutError(f"a statement held the connection's lock before the {what}")
+        try:
+            yield
+        finally:
+            db._lock.release()
+    finally:
+        db._transaction_gate.release()
 
 
 def _newest_backup_note(path: Path) -> str:

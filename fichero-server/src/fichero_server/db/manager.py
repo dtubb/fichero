@@ -562,19 +562,19 @@ class DatabaseManager:
         with self._lock:
             keys = [k for k in self._databases if k == package_str]
             dbs = [self._databases[k] for k in keys]
-            if close:
-                for key in keys:
-                    self._databases.pop(key)
-        # Outside the manager lock (#8053): a checkpoint waiting on a transaction must not block other libraries' lookups.
-        # `checkpoint_bounded` takes the transaction gate, then the lock, as `copy_database_file` does.
-        for db in dbs:
+        # Outside the manager lock (#8053): a checkpoint waiting on a transaction must not block other libraries' lookups. A
+        # timeout leaves every library registered and open; one is dropped from the table only once its checkpoint succeeded.
+        for key, db in zip(keys, dbs):
             if checkpoint:
                 try:
-                    db.checkpoint_bounded(timeout if timeout is not None else 120.0)
+                    db.checkpoint(timeout if timeout is not None else 120.0)
                 except TimeoutError as exc:
                     raise DatabaseBusy(f"Could not quiesce database before restore: {exc}") from exc
                 logger.info("Checkpointed database: %s", package_str)
             if close:
+                with self._lock:
+                    if self._databases.get(key) is db:
+                        del self._databases[key]
                 db.close()
                 logger.info("Closed database connection: %s", package_str)
 
@@ -766,7 +766,7 @@ class DatabaseManager:
             databases = list(self._databases.items())
         for key, db in databases:
             try:
-                db.checkpoint_bounded(0.2)
+                db.checkpoint(0.2)
             except (TimeoutError, duckdb.Error) as exc:
                 logger.info("Not checkpointed at quit (%s): %s", key, exc)
 
