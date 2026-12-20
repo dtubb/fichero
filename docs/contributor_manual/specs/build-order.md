@@ -66,6 +66,176 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 - track owner-bugs · the owner's bugs · milestone: none · the owner-bugs lane of the queue
 - track engine-bugs · the engine's bugs, log errors and speed · milestone: Bugs - Testing - Lint - Engine, Bugs - Log Errors, Performance - Engine · by bug and priority, one issue at a time, beside every tier (#3929: question 36); speed by the method of harness/performance-sweep.md. Buckets, so no In order line
 
+## Recipes consolidation order (review of 2026-12-19, #8125)
+
+> One order of one-day steps for the recipes, runs, vocabulary, languages, errors and teaching work, from the review of
+> 2026-12-19 (the two reviews are kept with the manager's data). It is not a milestone list and the builder does not read
+> it: `## In order` below is the only order of milestones, and a step here becomes work when an issue for it is filed on
+> its milestone. Parts, not stages, so that no spec's "Stage N" is confused with it. The order puts measurement and the
+> error contract first (part 0: fixtures, the step-outcome ledger, the generic checks), then runner reliability (part 1,
+> with the translation completion fix), the vocabulary and tiers (2), generic chainable steps with no language assumed (3),
+> the collapse of the default workflows into steps with settings (4), the Recipes window (5), one Compare (6) and teaching
+> per step (7). **Lane marks:** **[O]** is for one long-context lane working step after step (the steps share files and each
+> depends on the one before); **[P]** is independent and can go to parallel workers. Test names are proposals except where
+> a spec names them. Steps 0.1 to 0.4 are the brief of #8125 and are not filed twice.
+
+### Part 0: measure, the error contract, the language fixtures
+
+| # | Step | Spec lines | Files | Test | Lane |
+|---|---|---|---|---|---|
+| 0.1 | Shared fixtures for five script families, with provenance and the render script | #8125; add a section to `source/languages-scripts-signs.md` | a new languages folder in the server's test fixtures, one sub-folder per family | `test_every_family_fixture_has_provenance_and_renders` | P |
+| 0.2 | The 17 per-step-kind tests over the five families; known failures as strict expected failures naming their line | `correct-measure-distil.md` section F; `source.onboard.defaults.matrix-measured` (#5969) | a new `test_step_kinds_across_scripts` in the languages unit tests | the 17 tests themselves | O |
+| 0.3 | The ratchet and the generated coverage table | #8125 | `scripts/`, the contributor manual's testing page | `test_no_step_kind_loses_a_script_family` | P |
+| 0.4 | Replace the fixtures that look private or copyrighted (after question 2) | none yet; add to the Testing Constitution | the files in question 2 | `test_every_fixture_has_a_provenance_line` | P |
+| 0.5 | The step contract gains `errors` and `languages`; every step kind declares both and its measure | `correct-measure-distil.md:175` (`stepcontract.every-step-declares-six`), `:189`; #5545; master plan 3.6 | `fichero-server/src/fichero_server/recipes/jobs.py` (the `Job` dataclass, `DISTIL`) | `test_every_step_kind_declares_measure_errors_and_languages` | O |
+| 0.6 | The step-outcome ledger: one row per step per page, written by both the workflow path and the Python-routine path | a new section in `runner-reliability.md`; `recipes-run.md` (what a run records) | `fichero-server/src/fichero_server/recipes/runner.py` (`_run_card`, `_run_workflow`), a new outcomes module in the recipes package, the schema | `test_every_card_kind_writes_one_outcome_row_per_page` | O |
+| 0.7 | Generic output checks: empty, repetition, script mismatch, refusal, anchoring, length ratio; pure functions with no language list | `stepcontract.errors.generic-checks`; `engine-silent-failures.md` (its 13 GAP lines) | a new output-checks module in the recipes package; delete the marker lists in `fichero-server/src/fichero_server/workflows/tools/output_quality.py:49-72` | step 0.2's test 17 turns green in five families | O |
+| 0.8 | Wire the checks into reading, normalise, translate, names and catalogue as row warnings; `extraction_invariants` becomes a warning | the same | `fichero-server/src/fichero_server/recipes/runner.py`, `fichero-server/src/fichero_server/workflows/builder.py` (after `tool_fn`) | `test_a_wrong_script_answer_is_a_warning_on_the_row` | O |
+| 0.9 | Rates over time: error and warning rate per step kind, model and language, served and shown on Activity's Recipes tab | `activity-pane.md` (the Recipes tab lines) | a route under `/api/recipes/`; `fichero/fichero/Views/Activity/Pane/ActivityRecipesView.swift` | `test_rate_by_week_counts_failures_and_warnings` | P |
+| 0.10 | One edit-distance and one error-rate function, on grapheme clusters; word error rate skipped without spaces | `training-and-evaluation.md` (scorers) | `fichero-server/src/fichero_server/workflows/transcription_accuracy.py`; remove the copies in `llm/multilingual.py`, `compare_readings.py:212`, `training/evaluation.py:481` | step 0.2's test 15 | P |
+
+### Part 1: runner reliability
+
+One lane, in this order; each touches `fichero-server/src/fichero_server/recipes/runner.py` or `fichero-server/src/fichero_server/execution/jobs.py`.
+
+| # | Step | Spec lines | Files | Test | Lane |
+|---|---|---|---|---|---|
+| 1.1 | `_did_no_page` counts real pages for every card kind; the three-in-a-row rule reads the ledger | `recipes-run.md` (halting); `compute/runner-reliability.md` | `fichero-server/src/fichero_server/recipes/runner.py:1546-1573` | `test_a_python_step_losing_some_pages_does_not_stop_the_run` | O |
+| 1.2 | Use `MAX_ATTEMPTS` or delete it: a page that fails three times is set aside with a reason | `activity-pane.md:3289` | `fichero-server/src/fichero_server/execution/jobs.py:79`, `:2886` | `test_a_page_failing_three_times_is_set_aside_with_its_reason` | O |
+| 1.3 | Honour or remove `timeout_seconds`; a step that exceeds it fails as a typed kind | `runner-reliability.md` (failure kinds) | `fichero-server/src/fichero_server/workflows/builder.py:639`, `types.py:631` | `test_a_tool_past_its_time_fails_as_timed_out` | O |
+| 1.4 | The automatic re-read decides by failure kind, not by matching message text | `runner-reliability.md` | `fichero-server/src/fichero_server/workflows/page_retry.py:21-34`, `fichero-server/src/fichero_server/llm/failure.py` | `test_retry_is_decided_by_kind_whatever_the_words` | O |
+| 1.5 | A `disk-full` kind; the rate-limited row says paused | `runner-reliability.md:191`, `:864`, `:1098` | `fichero-server/src/fichero_server/llm/failure.py`; the spec line | `test_disk_full_pauses_with_its_sentence` | O |
+| 1.6 | The resume guard holds across processes | `compute/runner-reliability.md` | `fichero-server/src/fichero_server/api/routes/workflow_execution/core.py:573` | `test_two_resumes_of_one_run_start_one` | O |
+| 1.7 | Verify, then fix, a child sub-workflow's checkpoint on resume | `compute/runner-reliability.md` | `fichero-server/src/fichero_server/workflows/subworkflow.py` | `test_a_resumed_parent_does_not_rerun_a_finished_child` | O |
+| 1.8 | A recipe run says paused where a step says paused | `recipes-run.md:907` | `fichero-server/src/fichero_server/recipes/runner.py` | `test_recipe_run_and_step_use_one_word_for_paused` | O |
+| 1.9 | The failure alert is shown by the app | `runner-reliability.md:607-642`, `:849` | the app's `RunFailurePrompt` and its caller | an app test that a failed run presents it | P |
+| 1.10 | A shipped workflow that fails to parse fails the build's test, not silently at launch | `compute/runner-reliability.md` | `fichero-server/src/fichero_server/workflows/default_workflows.py:102-117` | `test_every_shipped_graph_parses` | P |
+| 1.11 | Cloud batch retry is reached from the runner | `recipe-steps-at-scale.md:235`, `:272` | `fichero-server/src/fichero_server/recipes/runner.py` | `test_failed_batch_lines_are_retried_once` | P |
+| 1.12 | The 100-page and 5,000-page runs, on synthetic pages, recording memory and time | `recipes-run.md:272`, `:392`, `:402`; `runner-reliability.md:431-441` | a slow test and its fixture maker | `test_100_pages_finish_and_memory_stays_flat` | P |
+| 1.13 | Translation completion is per language and per source reading: English complete, add French, correct one source segment, and only the necessary outputs rerun (codex review of 2026-12-19) | `recipes-run.translate.done-is-per-language-and-source` [BROKEN] (#6212, #6452); `processing-model.md`, "Steps that chain" | `fichero-server/src/fichero_server/recipes/done.py` | `test_translation_done_is_per_language_and_source` | O |
+
+### Part 2: one vocabulary, and tiers
+
+| # | Step | Spec lines | Files | Test | Lane |
+|---|---|---|---|---|---|
+| 2.1 | (**pointers done 2026-12-19, #8125**; approval of the ruling stays open) Approve `processing-model.md` (question 3); replace the eight vocabulary copies with pointers; fix `workflows.md:54` and question 8, `architecture/vocabulary.md`, the glossary | section 3 | docs only | `test_the_ruling_sentence_appears_in_one_spec` (a docs guard) | O |
+| 2.2 | Names are written into the recipe | `processing-model.md` build order, Stage 1 (Steps 1.1 to 1.3) | `fichero-server/src/fichero_server/recipes/names.py`, `start.py` | `test_step_carriers_name_no_language` (named in the spec) | O |
+| 2.3 | "Stage" leaves the screen: "Choose the Steps", "Skip This Step" | `recipe-designer.md:192`, `:162` | `fichero/fichero/Models/SetupFlow.swift:37` and the stage pages | a string test | P |
+| 2.4 | Activity rows say the step and the tool in words; `ask-a-model` has a name | `activity-pane.md` (`activity.names.*`, `:1391`) | the row naming in the engine and `ActivityMonitorRow` | `test_no_row_is_named_from_a_shipped_graph` | P |
+| 2.5 | Step and tool tiers: `Job.tier`, `ToolDef.tier` from `features.yaml`; lists and the palette filter by them | `release-channels-and-feature-tiers.md:295-312` (#5299); master plan 2.2; `recipe-tools.md:146` | `fichero-server/src/fichero_server/recipes/jobs.py`, `fichero-server/src/fichero_server/workflows/types.py:688`, `features.yaml`, the palette | `test_a_dev_tier_tool_is_not_offered_on_a_release_build` | P |
+| 2.6 | Tiers for the 17 step kinds that have none | the table at `release-channels-and-feature-tiers.md:315-322` | `features.yaml` | `test_every_step_kind_has_a_tier` | P |
+| 2.7 | Delete the dead views and the "Create Chain" placeholder | the review of 2026-12-19, the workflow editor | the four dead view families; `ContentView+DetailLayout.swift:240` | the build passes; a guard that no view is unreferenced | P |
+
+### Part 3: no language assumed, and chainable steps
+
+One lane for 3.1 to 3.6 (they share `start.py`, `answers.py` and the carriers); the sweep in 3.7 to 3.9 is parallel, one worker per file group, each turning expected failures from step 0.2 green.
+
+| # | Step | Spec lines | Files | Test | Lane |
+|---|---|---|---|---|---|
+| 3.1 | Normalise profiles as data; a generic profile; the neutral carrier | `processing-model.md` section G; build order Stage 2 (Steps 2.1, 2.2) | a new folder of normalise profiles under the recipes seed data, `start.py:45-54`, a new `normalise.json` | `test_level_prompts_come_from_a_profile` (named in the spec) | O |
+| 3.2 | Translate as a generic step with `from` and `into`; the neutral carrier; no default target | `recipe-designer.md` section 6b; `:900` | `start.py:787`, `text_translate.py:62`, `translate.py:109`, a new `translate.json` | `test_a_translation_records_its_language` | O |
+| 3.3 | Chains: `translate_into` becomes a list of hops; each hop a step that reads the hop before; a step kind may appear more than once | conflict 8; #7162 | `fichero-server/src/fichero_server/recipes/answers.py:127`, `:220-243`; `stages.py:140-144`; `recipe.py` | step 0.2's test 8 (two hops, each tied to the source line) | O |
+| 3.4 | Every derived reading ties to its source segment | `source.tie.*` (#6415, #6443); `processing-model.md:374-379` | `fichero-server/src/fichero_server/workflows/tool_outputs.py`, the writers of normalise and translate output | `test_every_reading_of_a_line_points_at_that_line` | O |
+| 3.5 | The library's languages (after question 1): one setting; a helper that resolves page, then project, then library | `languages-scripts-signs.md:246-247` | `fichero-server/src/fichero_server/llm/language_policy.py`, `lang_detect.py:66-79` | `test_no_tool_defaults_to_a_language` (a guard over tool signatures) | O |
+| 3.6 | Helpers say which languages they know; none substitutes English | `processing-model.md` build order Stage 2 | `fichero-server/src/fichero_server/knowledge/spacy_ner.py:372`, `spacy_svo.py`, `llm/multilingual.py`, `language_guess.py` | `test_helpers_say_the_languages_they_know` (named in the spec) | O |
+| 3.7 | The sweep, text tools: cleaning, reflow, passes, consistency, entity writer | `processing-model.md` section L | `text_cleaning.py`, `text_passes.py`, `text_reflow.py`, `ocr_cleanup.py`, `consistency_check.py:40`, `_entity_writer.py:296` | step 0.2's tests 6, 9 and 12 | P |
+| 3.8 | The sweep, extraction and dates | `processing-model.md` section L | `extractors.py:1789`, `:2771-2787`, `histdate.py`, `diary_entries.py`, `catalogue_step.py:298-420`, `split_chapters.py:20` | step 0.2's test 11; `test_a_language_name_maps_to_its_registry_code` | P |
+| 3.9 | The sweep, vision and prompts | `processing-model.md` section L | `vision_base.py`, `handwriting.py`, `transcribe_review.py`, `economy_htr.py`, the 15 workflow files | `test_no_shipped_prompt_names_a_language` | P |
+| 3.10 | The bake-off passes every language | `training-and-evaluation.md:824-913` | `fichero-server/src/fichero_server/recipes/bakeoff.py:413` | `test_a_two_language_project_tells_readers_both` | P |
+| 3.11 | The app: translation targets and locales from the engine | `processing-model.md` section L | the three files there | an app test that the list is the engine's | P |
+
+### Part 4: one step for many saved graphs
+
+Depends on Stages 2 and 3. One lane: every step edits the same folder and the same resolver.
+
+| # | Step | Spec lines | Files | Test | Lane |
+|---|---|---|---|---|---|
+| 4.1 | Old ids resolve: a table from each retired id to a step with a setting | `processing-model.md` section J, rules 1 to 3; build order Stage 7 (Step 7.1) | `fichero-server/src/fichero_server/workflows/default_workflows.py`, a new alias table | `test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve` (named in the spec) | O |
+| 4.2 | Readers: the 11 reading graphs become two steps plus profiles | section J rows 1 to 4 | the `transcribe_*` files; `recipes/seed/` profiles | a test that the old graph and the step would send the same request | O |
+| 4.3 | Lines and regions: five graphs become two steps | section J | the `detect_regions*` files | the same comparison | O |
+| 4.4 | Images: seven graphs become operations of one step | section J | the image files; the recipes package's prepare modules | the same comparison | O |
+| 4.5 | The five built-in recipes | section J | `fichero-server/src/fichero_server/recipes/seed/` | `test_built_in_recipes_check_clean` | O |
+| 4.6 | The six step kinds with both a graph and a Python routine keep one; the routine is registered as a Tool | the review of 2026-12-19, the default workflows | `fichero-server/src/fichero_server/recipes/runner.py:2040-2080`, the registry | `test_every_step_kind_has_one_way_to_run` | O |
+| 4.7 | The 16 empty tool definitions (after question 5) | `processing-model.md` section K; `recipe-tools.md` | the registry | `test_every_registered_tool_runs` | P |
+| 4.8 | Place in a Gazetteer runs, using the existing geo tool | the review of 2026-12-19, the default workflows | `start.py` (`WORKFLOW_FOR_JOB`) | `test_gazetteer_step_is_not_by_hand` | P |
+| 4.9 | Remove the test-only executor and the dead `models.Run`; chains have one caller | the review of 2026-12-19, the model | `fichero-server/src/fichero_server/workflows/executor.py`, `fichero-server/src/fichero_server/models/__init__.py:1382` | the suite passes | P |
+
+### Part 5: the Recipes window
+
+| # | Step | Spec lines | Files | Test | Lane |
+|---|---|---|---|---|---|
+| 5.1 | The main window's Workflows mode is hidden | `recipes-window.md` Step 1.1 | `fichero/fichero/App/Menus/ViewMenuCommands.swift:176-185` | an app test | P |
+| 5.2 | The Recipes scene and its ways in | Steps 1.2, 1.3 | the app's scene file; a new Recipes window folder in the app's views | an app test that the window opens | O |
+| 5.3 | The Inspector's groups and words | Step 1.4 | `fichero/fichero/Views/Onboarding/RecipeStepsView.swift` | a string test | O |
+| 5.4 | The engine reads a recipe library; a copy keeps its origin | `recipes-window.md:171-189` | a route under `/api/recipes/` | `test_a_copied_recipe_remembers_its_origin` | O |
+| 5.5 | The step list; List and Canvas for a step | Steps 2.1, 2.2 | the new window; the existing canvas | an app test | O |
+| 5.6 | The server runs one tool alone; the Tools list | Steps 4.1 to 4.3 | a route; the palette | `test_one_tool_runs_alone_on_a_selection` | P |
+| 5.7 | The step's error and warning rate beside it | `stepcontract.errors.generic-checks` | the new window | an app test | P |
+
+Regenerate `specs/_issue-actions/recipes-window.txt` before 5.1: it predates the 12-18 rulings.
+
+### Part 6: one Compare
+
+After the Models window's search is fixed (`models-and-compute-window.md:575`, BROKEN) and "runs on" is honoured (`ai.where.runs-on-is-honoured`, BROKEN).
+
+| # | Step | Spec lines | Files | Test | Lane |
+|---|---|---|---|---|---|
+| 6.1 | Name the three compares in one spec section; rename the surfaces | the review of 2026-12-19, the table of canonical specs | docs; app strings | a docs guard | P |
+| 6.2 | The 8 broken bake-off lines, one a day in the order of the 16-reasons table | `training-and-evaluation.md:459-476`, `:824-913` | `fichero-server/src/fichero_server/recipes/bakeoff.py`, `BakeoffSection.swift` | the tests those lines name | O |
+| 6.3 | Compare on your pages says "agreement" without truth and a score with it, for any step kind with a measure | `recipe-designer.md:1113-1137` | `fichero-server/src/fichero_server/recipes/samples.py` | `test_compare_never_calls_agreement_a_score` | O |
+| 6.4 | Prompt-compare history is stored | the review of 2026-12-19, Compare | `fichero-server/src/fichero_server/workflows/model_comparison.py` | `test_history_survives_a_restart` | P |
+| 6.5 | Compare two runs is reachable or removed | the review of 2026-12-19, Compare | the Activity views | an app test | P |
+
+### Part 7: teaching, per step
+
+| # | Step | Spec lines | Files | Test | Lane |
+|---|---|---|---|---|---|
+| 7.1 | The egress check on every training upload | the master plan, section 4.7 item 1 | `fichero-server/src/fichero_server/training/job.py`, `hf_vision_lora_train.py`, the egress module | `test_no_training_upload_without_the_egress_check` | P |
+| 7.2 | A measure for every step kind is computed from corrections, on held-out pages | #5545; step 0.5 | `fichero-server/src/fichero_server/training/evaluation.py`, `held_out.py` | `test_every_model_step_kind_scores_on_held_out_pages` | O |
+| 7.3 | Fine-tune and Distil are two declared sources; the teacher is a model, a step or a sequence of steps | `recipes-window.md` section D; conflict 5 | `fichero-server/src/fichero_server/recipes/jobs.py:163-186`, `train_offers.py:27-51`, `kraken_set.py:157` | `test_a_teacher_can_be_a_step_or_a_sequence` | O |
+| 7.4 | Adoption is generic: any step kind's trained model can be pinned and undone | `recipes-window.md:419-433` | `fichero-server/src/fichero_server/training/evaluation.py:904`, `fichero-server/src/fichero_server/recipes/cards.py:71`, `model_nodes.py:30-31` | `test_use_this_and_undo_for_a_step_that_is_not_reading` | O |
+| 7.5 | The gate uses the step's own measure | `distillation.md` | `fichero-server/src/fichero_server/training/gate.py:19` | `test_the_gate_reads_the_step_kinds_measure` | O |
+| 7.6 | The Teach tab | `recipes-window.md` Step 3.1, then 5.1 to 5.6 | the Recipes window; retire `TrainingStartSheet` and the `training-window.*` ids | an app test | O |
+| 7.7 | The loop as a recipe step | #5539, #6052; the master plan, section 4.7 item 3 | `fichero-server/src/fichero_server/recipes/` | `test_the_loop_runs_one_round_and_stops_at_the_gate` | O |
+| 7.8 | The first student beyond reading: names (the spaCy trainer is started and adoptable) | #5536; the master plan, section 4.7 item 4 | `fichero-server/src/fichero_server/training/spacy_names_local.py` | `test_a_names_student_trains_gates_and_is_adopted` | P |
+| 7.9 | The second: modernisation, measured by character error rate against corrected normalisations | the master plan, section 4.7 item 4 | a new trainer | the same shape of test | P |
+| 7.10 | Regions: the YOLO student gets a node, an evaluation and a gate | the review of 2026-12-19, per-step training | `fichero-server/src/fichero_server/training/yolo_local.py` | the same shape of test | P |
+
+### Part 8: spec consolidation (docs only; can start on day one beside Stage 0)
+
+One Opus lane, one spec a day, each ending with the builder's spec checks passing and no behaviour id lost (a script compares ids before and after).
+
+| # | Step | Lane |
+|---|---|---|
+| 8.1 | `models-chains-and-projects.md` split into the homes of the review of 2026-12-19, the table of canonical specs; a table of where each section went | O |
+| 8.2 | `activity-pane.md` split into rows and names, the window, throttle and lanes, automatic work, history; runner controls move to `runner-reliability.md` | O |
+| 8.3 | The five teaching specs become three (the contract, the loop, the places); one threshold table | O |
+| 8.4 | `wide-onboarding.md` merged into `recipe-designer.md`; the Train page becomes a pointer; the missing Step 20.4 fixed | O |
+| 8.5 | `training-window.md`, `automation.md`, `windows-models-recipes-training.md` reduced to pointers | O |
+| 8.6 | The step contract's errors and languages sections written into `correct-measure-distil.md` (**done 2026-12-19**, section F, #8125); every spec's test matrix gains a "script families" column | O |
+| 8.7 | `build-order.md`, `roadmap.yaml` and the `_issue-actions/` files regenerated | O |
+
+### Order and lanes in short
+
+- **Opus lane A (specs):** 8.1 to 8.7, then 2.1.
+- **Opus lane B (engine, in order):** 0.2, 0.5 to 0.8, then 1.1 to 1.8, then 2.2, then 3.1 to 3.6, then 4.1 to 4.6, then 7.2 to 7.5 and 7.7.
+- **Opus lane C (app, after lane B reaches Stage 3):** 5.2 to 5.5, 7.6, 6.2 and 6.3.
+
+### Needs an issue
+
+No issue number exists yet for: steps 0.5 to 0.10 (0.1 to 0.4 are #8125); every step of part 1 except those whose spec line
+cites one (1.5 and 1.8 cite `runner-reliability.md` and `recipes-run.md` lines; 1.13 cites #6212); steps 2.2 to 2.4 and
+2.7; steps 3.1 to 3.4 and 3.6 to 3.11 (3.2 and 3.3 cite #7162, 3.4 cites #6415 and #6443); every step of part 4; the 16 tool
+definitions with no code (4.7, after the owner's answer); the replacement of the fixtures that look private or copyrighted
+(0.4, after the owner's answer); steps 5.4 and 5.7; steps 6.1, 6.4 and 6.5; steps 7.1, 7.3, 7.4, 7.5 and 7.7 to 7.10. Step tiers
+(2.5 and 2.6) have an issue already: #5299.
+
+### Work for a long-context Opus lane
+
+Lane A (specs): 8.1 to 8.7, then 2.1. Lane B (engine, in order): 0.2, 0.5 to 0.8, then 1.1 to 1.8 and 1.13, then 2.2, then
+3.1 to 3.6, then 4.1 to 4.6, then 7.2 to 7.5 and 7.7. Lane C (app, after lane B reaches part 3): 5.2 to 5.5, 7.6, 6.2 and
+6.3. Every step marked P goes to a parallel worker as its part opens.
+
 ## Milestone audit (2026-12-03)
 
 Every open GitHub milestone (110), from the manager's export of 2026-12-03, where this file places it, its spec, and

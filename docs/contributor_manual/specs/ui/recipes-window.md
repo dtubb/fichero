@@ -31,8 +31,8 @@
 
 1. **One Recipes window.** The main window's Workflows mode moves there: it is hidden in the main window, and editing
    lives in Recipes. The main window keeps running: the Run Steps bar and the Inspector's Recipe section stay.
-2. **The words** are recipe, step and tool, with **instructions** (a tool's or step's prompt and settings) and
-   **ingredients** (what a step takes in: the pages, lines and readings it needs).
+2. **The words** are defined only in `../source/processing-model.md`, sections A and B (Recipe, Step, Tool, Instructions,
+   Ingredients, Makes).
 3. **Training is part of a step.** A person fine-tunes a step, in the step's Inspector, with its runs and results.
    There is no Training window. Models & Providers keeps the models; a trained model is a model there, with where it
    came from.
@@ -315,6 +315,12 @@ candidate and a comparison's row are scored, shown and taken the same way. The T
 `training-window.actions.distil-fine-tune-evaluate` below carry this ruling in full. The `training-window.switch.*`
 lines, the recipe's lines and the wireframe still say Switch… and Switch Back, and are not rewritten yet.
 
+**Every step that runs a model has its own trainable model** (owner, 2026-12-19, #8125; `processing-model.md`, ruling 11):
+Teach is on each such step, not on a short list of them, and the teacher of a Distil may be any model, any step or a
+sequence of steps (ruling 12). A step kind that runs a model and cannot be taught says why in its contract
+(`../compute/correct-measure-distil.md`) and its Teach tab shows that sentence; none is hidden. The step list's Teach
+column and `training-window.stage.teacher-and-students` read the rule from the contract, not from a fixed list.
+
 **Where.** The step's Inspector, tab Teach, when the step is selected under This Project. Teaching uses a project's
 corrections, so a step under My Recipes, Built-in or Steps shows the one line given under "Empty" above.
 
@@ -510,8 +516,9 @@ is untouched. Today one flag (`isWorkflowsEnabled`) shows all of these; it becom
   hidden mode opens in Library, as a retired mode does on restore, and says nothing. *Test (to write):*
   MainSidebarHasNoWorkflowsTests, aWorkspaceSavedInTheHiddenModeRestoresToLibrary.
 - `recipes-window.words.recipe-step-tool` — **[GAP]** (#6052; app) every label in this window says Recipe, Step or
-  Tool; "workflow", "chain", "node", "stage" and "compound tool" appear in no string the person reads here; a Tool
-  made of other tools is listed as a Tool with "made of N tools" (N its count) as secondary text. *Test (to write):*
+  Tool (the words are `../source/processing-model.md` sections A and B); "workflow", "chain", "node", "stage" and
+  "compound tool" appear in no string the person reads here; a Tool made of other tools is listed as a Tool with "made
+  of N tools" (N its count) as secondary text. *Test (to write):*
   RecipesWindowWordsTests, noLabelSaysWorkflowOrNode (a check over the window's string keys) and
   aToolMadeOfToolsSaysItsCount.
 - `recipes-window.words.instructions-and-ingredients` — **[GAP]** (#6052; app; pending owner ruling, Recipes question

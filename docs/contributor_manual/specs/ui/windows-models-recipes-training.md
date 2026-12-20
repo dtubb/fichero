@@ -24,12 +24,11 @@
 
 Each has a recommended answer; the specs are written to the recommendation and change by one line each.
 
-1. **Answered (owner, 2026-11-28): Tool.** **What is the unit a Step runs called?** Recommended: **Tool**. A Recipe has
-   Steps; a Step runs one or more Tools. The comparison is in "The words" below. A Tool made of other tools is still
-   called "Tool", with "made of 3 tools" as secondary text.
+1. **Answered (owner, 2026-11-28): Tool.** **What is the unit a Step runs called?** Recommended: **Tool**. The
+   words are defined only in `../source/processing-model.md`, sections A and B.
 2. **Answered (owner, 2026-11-28): no.** **Does "workflow" stay a word on screen?** Recommended: no. A workflow a person
-   runs alone becomes a Recipe (often of one Step); a workflow's graph is a Step's wiring. The engine's package and
-   route names stay as they are. "Chain" and "node" leave the screen with it.
+   runs alone becomes a Recipe (often of one Step); what a saved graph is to a Step is `../source/processing-model.md`
+   section B. The engine's package and route names stay as they are.
 3. **Answered (owner, 2026-11-28): Step everywhere; "Stage" is dropped, in Set Up too.** **"Stage" or "Step" in
    Training?** The recommendation was Step on screen everywhere outside Set Up, with Set Up keeping Stage for a page
    that groups steps; the owner dropped Stage there as well: Set Up's pages are pages of steps. The

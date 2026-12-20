@@ -704,14 +704,11 @@ the right; a narrow window keeps the table and drops Time, Cost and the trail fi
   Not built (2026-11-23): a finished job's failed files and a blocker's rows.
 ### Ruled 2026-11-28 (owner, #7118; through the manager): a run opens to its steps, pages and tools
 
-**Words.** A **Recipe** has **Steps** in order; a **Step** runs one or more **Tools** wired together (today's workflow; a tool is
-today's node, with its own settings and prompt, `nodeconfig.*`). "Workflow" leaves the screen. "Action" stays the engine's audited,
-undoable change, so the bottom level of the tree is a **Tool**. Made exact by the owner's answers of 2026-11-28
-(`../../roadmap/questions.yaml`, questions 1 to 4; the full list is "The words" in `windows-models-recipes-training.md`): "chain"
-and "node" leave the screen too; a Tool made of other tools is one **Tool** row, with "made of 3 tools" as secondary text; "Stage"
-is dropped, so where this spec's older lines say "stage" or "stage bar" for a run's steps the screen says **Step**. The `activity.*`
-ids and the engine's names keep theirs, and the older lines keep their wording until the vocabulary step of the roadmap's Phase 2
-rewords the labels they describe. **This SUPERSEDES the 2026-11-14 reading of decision 2 and of
+**Words.** The words (Recipe, Step, Tool; "workflow", "chain", "node" and "Stage" off the screen) are defined only in
+`../source/processing-model.md`, sections A and B. "Action" stays the engine's audited, undoable change, so the bottom level
+of the tree is a **Tool**. The `activity.*` ids and the engine's names keep theirs, and the older lines keep their wording
+until the vocabulary step of the roadmap's Phase 2 rewords the labels they describe; where they say "stage" or "stage bar"
+for a run's steps the screen says **Step**. **This SUPERSEDES the 2026-11-14 reading of decision 2 and of
 `activity.pane.children-are-what-it-works-on` ("steps are the trail cell"):** By Run discloses a run's steps, then each step's
 files; By File keeps its path through the steps (decision 4); versions stay siblings under the step (decision 3). The data is the
 job tree (`GET /api/activity/jobs/{id}`, MCP `fichero_activity_get_job_tree`), the per-page records (decision 7) and the Recipes
