@@ -1219,11 +1219,13 @@ The app (`fichero/fichero/`):
 
 ### Steps that chain, and where a derived reading is anchored (#8125, rulings 13 and 15)
 
-- `processing.chain.a-hop-reads-the-hop-before` — **[GAP]** (#8125; Fichero Server) a translation chain (Nahuatl, then
+- `processing.chain.a-hop-reads-the-hop-before` — **[PARTIAL]** (#8125, #8187; built: a translation run names the level before it and reads that level's current reading, corrections included, right before its call, and fails the page when there is none; the levels alone share a request; an output records `derived_from` {artifact id, revision}; a text correction raises the artifact's revision and marks everything made from it, transitively, out of date, kept for inspection and not counted done; a chain hop is held only on the page its predecessor failed, `recipes/chain.py`; left: a list of translation hops `{kind, from, into}`, and the reading-level anchors of the next line) a translation chain (Nahuatl, then
   Spanish, then English) is a list of hops; hop *n* reads hop *n−1*'s reading, not the page. When a person corrects
   hop *n−1*, hop *n* is marked out of date and is not re-run unasked (Questions for the owner, 4). Acceptance: a
   two-hop chain over three pages makes two readings per line, each with its language, each tied to its source segment,
-  and the second hop's input reading is the first's. *Test (to write):* `test_a_hop_reads_the_hop_before_it`.
+  and the second hop's input reading is the first's. Tests: `fichero-server/tests/unit/recipes/test_chain_hops_8187.py`
+  (corrected word reaches the provider request, hop one of three corrected marks two and three and no other page, a stale
+  output is not done, a hop is held on the failed page alone); *to write:* `test_a_hop_reads_the_hop_before_it` for the list of hops.
 - `processing.anchor.every-derived-reading-points-at-its-segment` — **[GAP]** (#6415, #6443, #8125; Fichero Server)
   every normalisation, translation or hop records its source segment id, its input reading id and revision, and the
   step version, model and instructions that made it (`workflows/input_reading.py` is the start;
