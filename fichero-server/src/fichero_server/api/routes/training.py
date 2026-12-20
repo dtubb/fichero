@@ -154,19 +154,7 @@ def _action_start_regions_here(db: Database, params: TrainRegionsHereRequest, ct
                                emit_type="job.created")
 
 
-from fichero_server.training.spacy_names_local import TrainNamesHereRequest  # noqa: E402
-
-
-@action("training.start_names_here", TrainNamesHereRequest, domains=["job"], undoable=False)
-def _action_start_names_here(db: Database, params: TrainNamesHereRequest, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    """Queue the spaCy names tagger (`kg.teach.spacy-trained-on-this-mac`): trained on the pages checked for names,
-    the whole names set, so no page scope is read; a set too small to teach it is refused in words."""
-    from fichero_server.training import spacy_names_local
-
-    started = spacy_names_local.start(db, params, started_by=started_by_for(ctx))
-    return started, ChangeSpec(domains=["job"], target_ids=[started["job_id"]],
-                               after={"job_id": started["job_id"], "kind": spacy_names_local.KIND},
-                               emit_type="job.created")
+import fichero_server.actions.names_training  # noqa: E402,F401  (registers training.start_names_here)
 
 
 @action("training.cancel", CancelTrainingParams, domains=["job"], undoable=False)
