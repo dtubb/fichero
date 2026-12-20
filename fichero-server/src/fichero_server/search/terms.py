@@ -5,9 +5,14 @@ Every figure is counted from the text of the lines of the set, read at ONE state
 the reading of `kind` (at `level`) that counts for each line (`counting_answers`). No model writes any field here, and no
 list is titled or ranked as important: the rows sort on the columns the caller names.
 
-A term is a word of a line after NFC and case folding, with the punctuation round it stripped; nothing else is
-normalised ("ſ" is not "s"; joining spellings is a person's proposal, a later step). A word is counted once for each place
-it stands. Each term row carries `lines`: the query that returns the lines it counts (the concordance of that term).
+A term is a word of a line after NFC and lower-casing, with the punctuation round it stripped (marks and signs stay,
+#8184); nothing else is normalised: "ſ" is not "s", "ﬀ" is not "ff", "İ" is not "i" and "ß" is not "ss" (lower-casing,
+not Unicode case folding, which joins them); joining spellings is a person's proposal, a later step. A word's form is
+returned as written, never normalised. A word is counted once for each place
+it stands. A term of a script written without spaces (`text_separates_words`, the list in
+`recipes/seed/scripts-without-word-spaces.txt`: Chinese, Japanese, Thai, Tibetan...) is a run between spaces, and it
+is also found inside every other run, so "東京" stands twice in "東京東京"; a hit never ends before a combining mark (in
+Thai "ก" is not inside "กิ"). Its count is those occurrences, the rows its concordance opens to. Each term row carries `lines`: the query that returns the lines it counts (the concordance of that term).
 """
 
 from __future__ import annotations
@@ -15,6 +20,7 @@ from __future__ import annotations
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 VOCABULARY_SORTS = ("count", "rate", "documents", "first", "last", "unevenness", "term")
@@ -34,20 +40,76 @@ class Line:
     order: int = 0
 
 
+# Signs Unicode files as punctuation that stand for a word in a source: Tironian et (#8184 item 9).
+WORD_SIGNS = frozenset("\u204a")
+
+
+def _edge(char: str) -> bool:
+    """True for a character stripped from the edges of a word: punctuation (except WORD_SIGNS), math and modifier
+    symbols. Letters, digits, marks (vowel signs, harakat, combining abbreviation marks), currency and other signs and
+    private-use characters (MUFI) stay."""
+    category = unicodedata.category(char)
+    return (category[0] == "P" and char not in WORD_SIGNS) or category in ("Sm", "Sk")
+
+
 def normalise(word: str) -> str:
-    """The key of a word: NFC, case folded, edge punctuation off. Empty for a token that is only punctuation."""
-    word = unicodedata.normalize("NFC", word).casefold()
+    """The key of a word: NFC, lower-cased, edge punctuation off. Empty for a token that is only punctuation."""
+    word = unicodedata.normalize("NFC", word).lower()
     start, end = 0, len(word)
-    while start < end and not word[start].isalnum():
+    while start < end and _edge(word[start]):
         start += 1
-    while end > start and not word[end - 1].isalnum():
+    while end > start and _edge(word[end - 1]):
         end -= 1
     return word[start:end]
 
 
 def words_of(text: str) -> list[tuple[str, str]]:
     """(as written, key) of each word of the line that has a key, in text order."""
-    return [(token, key) for token in unicodedata.normalize("NFC", text).split() if (key := normalise(token))]
+    return [(token, key) for token in text.split() if (key := normalise(token))]
+
+
+@lru_cache(maxsize=65536)
+def _unspaced(key: str) -> bool:
+    """True for a key of a script written without spaces: it is looked for inside runs, not only as a whole run."""
+    from fichero_server.llm.language_policy import text_separates_words
+
+    return not text_separates_words(key)
+
+
+def _unspaced_hits(words: list[list[tuple[str, str]]], keys: set[str]) -> dict[str, list[tuple[int, int, int, int]]]:
+    """Every occurrence of each unspaced key inside the runs of the tokenised lines `words` (`words_of` of each line):
+    `{key: [(line index, run index, written start, written end), ...]}` in text order. One pass over the text: at each
+    position of a run, the stretches as long as some key are looked up. A key does not overlap itself, and a stretch
+    followed by a combining mark is no hit (it would split a letter from its sign) nor one cutting inside a character
+    NFC changed."""
+    hits: dict[str, list[tuple[int, int, int, int]]] = defaultdict(list)
+    lengths = sorted({len(key) for key in keys})
+    for li, line_words in enumerate(words):
+        for ri, (written, _key) in enumerate(line_words):
+            folded = unicodedata.normalize("NFC", written).lower()
+            cuts = None  # folded offset -> written offset, built only when NFC or lower-casing changed the run
+            if folded != written:
+                cuts = {len(unicodedata.normalize("NFC", written[:i]).lower()): i for i in range(len(written), -1, -1)}
+            free_from: dict[str, int] = {}
+            for start in range(len(folded)):
+                for length in lengths:
+                    end = start + length
+                    if end > len(folded):
+                        break
+                    key = folded[start:end]
+                    if key not in keys or start < free_from.get(key, 0):
+                        continue
+                    if end < len(folded) and unicodedata.category(folded[end])[0] == "M":
+                        continue
+                    if cuts is None:
+                        stretch = (start, end)
+                    elif start in cuts and end in cuts:
+                        stretch = (cuts[start], cuts[end])
+                    else:
+                        continue
+                    hits[key].append((li, ri, *stretch))
+                    free_from[key] = end
+    return hits
 
 
 def _unevenness(used: list[int], dated: int) -> float | None:
@@ -75,12 +137,22 @@ def vocabulary(
     by_document: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     forms: dict[str, set[str]] = defaultdict(set)
     total_words = 0
-    for line in lines:
-        for written, key in words_of(line.text):
+    unspaced: set[str] = set()
+    words = [words_of(line.text) for line in lines]
+    for line, line_words in zip(lines, words):
+        for written, key in line_words:
             total_words += 1
+            if _unspaced(key):
+                unspaced.add(key)
+                continue
             counts[key] += 1
             by_document[key][line.document_id] += 1
             forms[key].add(written)
+    for key, key_hits in _unspaced_hits(words, unspaced).items():
+        for li, ri, start, end in key_hits:
+            counts[key] += 1
+            by_document[key][lines[li].document_id] += 1
+            forms[key].add(words[li][ri][0][start:end])
     dates = {line.document_id: line.date_jdn for line in lines if line.date_jdn is not None}
     rows = []
     for key, count in counts.items():
@@ -123,24 +195,36 @@ def concordance(
         raise ValueError(f"sort must be one of {', '.join(CONCORDANCE_SORTS)}, not {sort!r}")
     key = normalise(term)
     if not key:
-        raise ValueError("term has no letters or digits")
+        raise ValueError("term is only punctuation")
+    tokenised = [words_of(line.text) for line in lines]
+    if _unspaced(key):  # (line, run, stretch of the run as written)
+        hits = [(li, ri, (start, end)) for li, ri, start, end in _unspaced_hits(tokenised, {key})[key]]
+    else:
+        hits = [(li, ri, None) for li, line_words in enumerate(tokenised)
+                for ri, (_w, word_key) in enumerate(line_words) if word_key == key]
     rows = []
-    for line in lines:
-        words = words_of(line.text)
-        for i, (written, word_key) in enumerate(words):
-            if word_key != key:
-                continue
-            rows.append({
-                "segment_id": line.segment_id,
-                "document_id": line.document_id,
-                "page_id": line.page_id,
-                "date_jdn": line.date_jdn,
-                "left": [w for w, _ in words[max(0, i - window):i]],
-                "term": written,
-                "right": [w for w, _ in words[i + 1:i + 1 + window]],
-                "position": i,
-                "order": line.order,
-            })
+    for li, i, stretch in hits:
+        line = lines[li]
+        words = tokenised[li]
+        left = [w for w, _ in words[max(0, i - window):i]]
+        right = [w for w, _ in words[i + 1:i + 1 + window]]
+        written = words[i][0]
+        if stretch:  # the rest of the run stands each side of the term
+            start, end = stretch
+            left += [written[:start]] if start else []
+            right = ([written[end:]] if end < len(written) else []) + right
+            written = written[start:end]
+        rows.append({
+            "segment_id": line.segment_id,
+            "document_id": line.document_id,
+            "page_id": line.page_id,
+            "date_jdn": line.date_jdn,
+            "left": left,
+            "term": written,
+            "right": right,
+            "position": i,
+            "order": line.order,
+        })
     if sort == "left":  # nearest word first
         rows.sort(key=lambda r: ([normalise(w) for w in reversed(r["left"])], r["order"], r["position"]), reverse=descending)
     elif sort == "right":
