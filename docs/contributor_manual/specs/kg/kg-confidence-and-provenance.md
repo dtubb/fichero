@@ -793,15 +793,13 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   `kg.statements.grounded`) before they are scored. The adapter lands as a model the step can choose, merged and
   converted as the vision student is (`training/mlx_landing.py`, `compute.tune.convert-for-mlx`). It is offered when
   the tagger's score on the held-out pages is below the teacher's by more than the bar, never by default: it is the
-  costlier student. *Test (to write):* test_extractor_lora_set_and_landing.py (a recording stand-in for the trainer:
-  the chat lines it is given match the set; the adapter it returns lands with a card; an answer naming a string not
-  on the page is dropped before scoring).
+  costlier student.
  *Built:* `training/extractor_lora_local.py` (kind `train-extractor-on-this-mac`, model `mlx-lm:train`, `Gentle`
-  polled while `mlx_lm.lora` runs as a child under the MLX runtime's Python): writes the set and its chat lines, hands
+  polled while `mlx_lm.lora` runs as a child under the MLX runtime's Python, which exists only outside the app): writes the set and its chat lines, hands
   `train.jsonl` and `valid.jsonl` to the trainer, lands the adapter under `extractor-lora/<name>` in the model store
   with `card.json` (set sha, base, seed, chat line counts, settings); `start` refuses fewer than 30 training pages or
   no validation page holding a name; `ground_answer` places a model's answer on its page and returns the strings the
-  page does not write, which `score_names` takes as `not_on_page`. *Not built:* an action or route that starts it;
+  page does not write, which `score_names` takes as `not_on_page`. *Not built:* running inside the app (in the bundled app the MLX runtime refuses a separate Python, so the job fails at training there; `convert_for_mlx`'s in-process path is not followed); an action or route that starts it;
   merging and converting the adapter as the vision student is; the statements prompt; the offer by the tagger's
   held-out gap; the Hugging Face Job and cluster places; the memory read before it starts; resuming a stopped run.
   *Test:* fichero-server/tests/unit/training/test_extractor_lora_set_and_landing.py (the trainer is given lines that
