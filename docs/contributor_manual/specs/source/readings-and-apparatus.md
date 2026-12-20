@@ -152,7 +152,7 @@ workflow run). Both are kept, separately, always.
 
 - **Opener.** Select one or more lines and open the segment row menu (Order list), the Reader's line menu, or the menu bar's
   Edit › Segments ▸ Hand. The submenu is titled "Hand: <summary>": "No hand", the hand's label, "a + b", or "Mixed".
-  ⌃⌘H attributes the selection to the hand chosen last, without opening a menu.
+  Attribute to Last Hand attributes the selection to the hand chosen last, without opening a menu; it has no chord yet.
 - **Contents.** The project's hands (one button each), then New Hand… (asks for a name, creates the hand, attributes the
   selection to it), then Remove Hand.
 - **Empty.** With no hands in the project the list is just New Hand… and Remove Hand; Remove Hand is dimmed when no selected
@@ -562,15 +562,15 @@ Hands and ink
   does not show either yet.
 - `source.hand.assign-from-every-surface` — **[PARTIAL]** (#5161; owner 2026-11-24) a hand is assigned wherever the text
   is: the selection's hand verbs (a hand from the list, New Hand…, Remove Hand) are in the segment row menu, the Reader's
-  line menu and Edit › Segments ▸ Hand, with ⌃⌘H attributing the selection to the hand last chosen; one segment is
+  line menu and Edit › Segments ▸ Hand, with Attribute to Last Hand attributing the selection to the hand last chosen; one segment is
   `hand.attribute`, several are one `hand.attribute_many`, Remove Hand is `hand.unattribute` or one `hand.unattribute_many`
   (the file's attribution too, kept in the record), each one audit row and one ⌘Z. *Acceptance:* select two lines of an
   imported page, choose a hand from the row menu, and both lines carry it with one ⌘Z taking it back. *Test:*
   `fichero-server/tests/unit/api/test_inspector_batch_actions_6082.py` and `test_hands.py` (the engine calls the surfaces send, on a real imported papyrus; no engine change was needed),
   `fichero/Tests/Unit/general/Models/HandAssignmentTests.swift` (the call each surface builds; Swift, not run by the worker).
-  Built 2026-11-25 (#5161): the row menu and the Reader's line menu (`HandMenu`), Edit › Segments ▸ Hand with ⌃⌘H and
+  Built 2026-11-25 (#5161): the row menu and the Reader's line menu (`HandMenu`), Edit › Segments ▸ Hand with Attribute to Last Hand (⌃⌘H until #8203 gave it to Hide Source; no chord now) and
   Remove Hand. Not built: the Source pane's menu, a hand picker on a shortcut, the toolbar icon, the Inspector's own
-  verbs on a multi-selection, listing a hand's attributions from a menu. ⌃⌘H checked 2026-11-25: no other `keyboardShortcut("h"` in the app uses it.
+  verbs on a multi-selection, listing a hand's attributions from a menu. ⌃⌘H belongs to Hide Source (View menu); Attribute to Last Hand has no chord until the shortcut table assigns one.
 - `source.hand.mixed-selection-shows-mixed` — **[PARTIAL]** (#5161; owner 2026-11-24) the selection's hand is shown: "No hand",
   the hand's label, "a + b" when every segment has the same, "Mixed" when they differ
   (`HandAssignment.summary`, `HandAssignmentTests.swift`). Built in the Hand menu's title; not yet in the Inspector.
