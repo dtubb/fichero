@@ -6,8 +6,6 @@ well over the 10-page one and over the budget. The budgets are the counts measur
 """
 from __future__ import annotations
 
-import pytest
-
 from fichero_server.core.duckdb_session import count_statements
 from fichero_server.models import ContentRepresentation, DocType, Document, FileType, ProvenanceKind, Segment
 from fichero_server.models.anchors import SourceAnchor
