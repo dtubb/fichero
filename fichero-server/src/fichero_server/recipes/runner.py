@@ -1098,11 +1098,14 @@ def could_not_start(card: dict[str, Any], exc: Exception) -> str:
 def run(db: Any, subject: str) -> dict[str, Any]:
     from fichero_server.execution.cancellation import clear_cancellation
 
+    from fichero_server.llm import cloud_pages
+
     job_id = jobs.job_id_for(db, KIND, subject)
     try:
         return _run(db, job_id)
     finally:
         clear_cancellation(job_id)
+        cloud_pages.reset_memo()  # the run's cloud readings are kept only while it runs (#8220)
 
 
 #: Why the steps after a stopped one do not run (#5609).
