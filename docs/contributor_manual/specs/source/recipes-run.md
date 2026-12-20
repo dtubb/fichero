@@ -681,7 +681,7 @@ The behaviours:
 - `recipes-run.steps.a-page-waits-for-its-inputs` — **[OK]** (#6673) a step runs on a page only when every
   step it needs has finished on THAT page. A page whose earlier step failed is held, not passed on: the later
   steps report it as "waiting for <step>" (never done, never failed for a cause that is not theirs).
-  Pages that have their inputs go on: one page's failure never stops the others. Tests: `fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py`.
+  Pages that have their inputs go on: one page's failure never stops the others. A chain hop (Normalise, Translate) is held by the step right before it that gives its input, never met by an earlier one (`processing.chain.a-hop-reads-the-hop-before`, #8187). Tests: `test_chain_hops_8187.py`, `fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py`.
 - `recipes-run.steps.a-failed-page-stops-only-that-page` — **[PARTIAL]** (#7334; built: a step that ends failed but has pages done, or already done, no longer blocks the steps after it, the failed pages are held and the others go on; a failed job's served failure carries the exception type and text its row kept; `test_a_page_waits_for_its_inputs_6673.py`, `test_failed_page_names_its_exception_7334.py`; left: a Read stage whose every page is already done shows Done in the Activity panel, the run ends "done, N pages need you" with Retry, the Log shows the type and text, and the panel says what the recipe lane is waiting for and when) a page that fails one stage stops only that page; the run ends done with the failed pages named and Retry on them.
 - `recipes-run.steps.retry-flows-through` — **[OK]** (#6673) Retry on the run redoes only the failed pages
   of the earliest failed step, and each page that then succeeds flows on through every later step it was
@@ -1016,10 +1016,9 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   prefix first), and the cached tokens and their saving show in Cost. Baseline: the same instructions are resent on every
   page, nothing cached. Test: test_cloud_prompt_cache_marker_7336 (the marker is
   on the shared prefix, never on the page's own part).
-- `recipes-run.speed.one-call-many-outputs` — **[PARTIAL]** (#7336; built: on a cloud model the levels of Normalise and Translate are read in one request per page returning JSON keyed by level, each level's run taking its own, a missing key fails that page, `test_one_call_four_outputs_7336.py`; left: several short pages or lines packed to a request up to a token budget) the four Normalise and Translate outputs (expanded, regularised,
-  modernised, English) come from one request per page, or per few pages, returning all four as structured fields; short
-  pages and line-level jobs are packed several to a request up to a token budget. Baseline: four steps, each reading all
-  92 pages. Test: test_one_call_four_outputs_7336.
+- `recipes-run.speed.one-call-many-outputs` — **[PARTIAL]** (#7336; built: on a cloud model the levels of Normalise and Translate are read in one request per page for the levels only, returning JSON keyed by level, each level's run taking its own, a missing key fails that page, `test_one_call_four_outputs_7336.py`; left: several short pages or lines packed to a request up to a token budget) the independent Normalise outputs (the levels) come from one request per page, or per few pages, returning them as structured fields; a translation is never one of them, it is asked on its own after the level before it, reading that level as a person left it (`processing.chain.a-hop-reads-the-hop-before`); short
+  pages and line-level jobs are packed several to a request up to a token budget. Baseline: one step per level, each reading all
+  92 pages. Test: test_one_call_four_outputs_7336; `test_a_translation_is_never_asked_with_the_levels_before_it` in test_chain_hops_8187.py.
 - `recipes-run.speed.cloud-batch-api` — **[PARTIAL]** (#7336; built: a step setting `cheaper_later` sends its runs to the provider's batch at any size, Normalise and Translate included, `test_cloud_batch_api_7336.py`; left: Activity's waiting-on-the-provider row and the cap counting the batch price for these runs, not checked) a run may choose the provider's batch API (Anthropic Message
   Batches, OpenAI Batch, about half the price, results within hours) as "cheaper, later"; Activity shows the step as waiting
   on the provider, and the cap counts the batch price. Baseline: no batch path. Test:
