@@ -473,6 +473,7 @@ enforce = true  # owner 2026-12-06: perf blocks. The baseline has no figures yet
 timeout_s = 360   # the 6-minute budget
 # swift_test = "FicheroUITests/LaunchPerformanceUITests"   # #6600: left unset until run.swift-tests gives the build remote a GUI session; set, the app half runs it under /usr/bin/time -l on build_remote
 [check.security]
+remote = "m4:~/fichero-gate"  # #6589: its own runner entry, gate dir (security-rung) and build lock, so the scan overlaps the iMac Swift build (it waited 224-263 s for that lock); scanners verified on the M4 Air; a runner without them hands on to the next as before. Unset: [check].build_remote
 # #6600 Step 2.30: the security rung (REPORT-ONLY). Reads only what is NEW in the batch. Runs in the scratch tree because semgrep
 # --baseline-commit and gitleaks need git history. osv-scanner stays OFF until lane deps-security clears the Dependabot alerts.
 enforce = true  # owner 2026-12-06: security blocks; bandit/semgrep/gitleaks verified on the iMac and the M4 Air. Was: manager 2026-11-27 11:55: off until bandit/semgrep/gitleaks are installed on every runner (train-111606 went red only on "not installed on the runner"); was true  # owner 2026-11-27: a NEW finding in a step's added lines is red and goes back to that step (was report-only)
