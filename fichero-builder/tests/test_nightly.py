@@ -2,6 +2,7 @@
 runners; nothing builds."""
 from __future__ import annotations
 
+import json
 from datetime import datetime
 
 import pytest
@@ -90,10 +91,35 @@ class Night:
         return run
 
 
+def perf_line(**res):
+    return "pytest exit 0\nPERF-RESULT " + json.dumps({"ok": False, "reds": [], "void": "", **res}) + "\n"
+
+
+@pytest.mark.parametrize("res, want", [
+    ({"ok": True}, "green"),
+    ({"ok": False, "reds": ["bench_x: 8% over"]}, "red"),
+    ({"ok": True, "void": "VOID: the machine was not idle: neither pass nor fail"}, "void"),
+    ({"ok": False, "reds": ["REFUSED: no benchmark ran"]}, "refused"),
+])
+def test_perf_state_is_the_perf_result_verdict_never_the_exit_code(state, res, want):
+    """The script exits 0 whatever it found: a VOID or REFUSED run is journalled as such and is never perf-green."""
+    n = Night()
+    n.runners.perf = lambda sha: (0, perf_line(**res))
+    nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
+    assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == [f"perf-{want}"]
+
+
+def test_a_perf_run_with_no_result_line_is_refused_not_green(state):
+    n = Night()
+    n.runners.perf = lambda sha: (0, "pytest exit 0\n")
+    nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
+    assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == ["perf-refused"]
+
+
 def test_perf_runs_after_the_parts_and_a_red_perf_never_blocks_the_night(state):
     """#8256: perf is the nightly's (idle machine, its own timeout), never a train's or a check's; its red is a row, not a red night."""
     n = Night()
-    n.runners.perf = n.part("perf")
+    n.runners.perf = lambda sha: n.calls.append(("perf", sha)) or (0, perf_line(ok=True))
     assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
     assert [c[0] for c in n.calls][-1] == "perf" and not n.alerts
     n2 = Night(perf=1)

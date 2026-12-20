@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import statistics
@@ -273,7 +274,25 @@ def _perf_part(r: Runners, sha: str, night: str) -> None:
         log = str(keep_log(night, "perf", out))
     except OSError as e:
         log, out = "", f"{out}\nlog not kept: {e}"
-    journal.append("nightly", state=f"perf-{'green' if rc == 0 else 'red'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
+    verdict = "red" if rc else perf_verdict(out)
+    journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
+
+
+def perf_verdict(out: str) -> str:
+    """green / red / void / refused, read from the PERF-RESULT line (`scripts/perf_engine_run.py` exits 0 whatever it found). A VOID run
+    (busy or throttled machine) and a REFUSED one (nothing measured, or no readable line) are never green."""
+    m = re.search(r"^PERF-RESULT (\{.*\})\s*$", out, re.M)
+    try:
+        res = json.loads(m.group(1)) if m else None
+    except ValueError:
+        res = None
+    if not isinstance(res, dict):
+        return "refused"
+    if any(str(x).startswith("REFUSED") for x in res.get("reds", [])):
+        return "refused"
+    if res.get("void"):
+        return "void"
+    return "green" if res.get("ok") is True else "red"
 
 
 def _run_parts(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
