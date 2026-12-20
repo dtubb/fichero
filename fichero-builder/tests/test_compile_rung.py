@@ -87,3 +87,58 @@ def test_with_one_remote_build_runner_the_compile_never_queues_on_the_trains_hos
     assert out["ok"] and out["skipped"] and not seen and "seconds" not in out
     two = check_tool.Config(build=CFG.build, build_paths=CFG.build_paths, swift_tests=SWIFT, swift_test_target="FicheroTests", build_remotes=["imac:~/g", "m4:~/g"])
     assert "seconds" in _in_train(lambda: check_tool.compile_rung(tmp_path, ["fichero/a.swift"], two)) and len(seen) == 1
+
+# #8257 compile-on-github: with "compile" in [check].actions the rung asks swift.yml (mode compile) first
+
+from fichero_builder import actions, journal  # noqa: E402
+
+HOSTED = check_tool.Config(**{**CFG.__dict__, "actions": ("compile",), "actions_timeout_s": 60})
+
+
+def _hosted(monkeypatch, tmp_path, got, blocker="", cfg=HOSTED):
+    asked, rows = [], []
+    monkeypatch.setattr(actions, "fetch_swift", lambda root, head, branch, land, mode, only, t, **k: asked.append((head, branch, mode, only, t)) or got)
+    monkeypatch.setattr(actions, "lane_branch", lambda root, lane, head: f"lane-{lane}")
+    monkeypatch.setattr(check_tool, "push_blocker", lambda *a: blocker)
+    monkeypatch.setattr(journal, "append", lambda kind, **f: rows.append((kind, f)))
+    build = _spy(monkeypatch, {"ok": True, "results": [{"runner": "imac:~/g"}]})
+    hosted = lambda: check_tool.compile_from_actions(tmp_path, "h1", cfg, tmp_path, "s0", {}, "lane1", "integration")  # noqa: E731
+    out = _in_train(lambda: check_tool.compile_rung(tmp_path, ["fichero/a.swift"], cfg, hosted=hosted))
+    return out, asked, build, rows
+
+
+def test_a_hosted_green_is_the_rung_and_the_imac_builds_nothing(monkeypatch, tmp_path):
+    out, asked, build, _ = _hosted(monkeypatch, tmp_path, {"state": "green", "run": 9})
+    assert out["ok"] and out["runner"] == "github" and out["actions_run"] == 9 and not build
+    assert asked == [("h1", "lane-lane1", "compile", [], 60)]
+
+
+def test_a_hosted_red_none_or_a_push_blocker_builds_on_the_imac(monkeypatch, tmp_path):
+    for got, blocker in (({"state": "red", "run": 9}, ""), ({"state": "none", "why": "timeout"}, ""), ({"state": "green", "run": 9}, "no clean scan")):
+        out, asked, build, rows = _hosted(monkeypatch, tmp_path, got, blocker)
+        assert out["ok"] and len(build) == 1 and out.get("runner") != "github"
+        assert any(f.get("state") == "actions-local" and f.get("rung") == "compile" for _k, f in rows)
+        assert bool(asked) == (not blocker), "a blocked head is never pushed"
+
+
+def test_compile_not_in_actions_never_asks_github(monkeypatch, tmp_path):
+    cfg = check_tool.Config(**{**CFG.__dict__, "actions": ("unit", "guards")})
+    out, asked, build, _ = _hosted(monkeypatch, tmp_path, {"state": "green", "run": 9}, cfg=cfg)
+    assert not asked and len(build) == 1
+
+
+def test_every_ladder_rung_row_names_its_runner(monkeypatch):
+    rows = []
+    monkeypatch.setattr(check_tool, "ACTIVITY", lambda **f: rows.append(f))
+    check_tool.ladder([("a", lambda: {"ok": True, "runner": "github"}), ("b", lambda: {"ok": True, "results": [{"runner": "imac:~/g"}]}), ("c", lambda: {"ok": True})])
+    assert [r["runner"] for r in rows if r["state"] == "rung"] == ["github", "imac:~/g", "local"]
+
+
+def test_a_route_row_names_the_runner(monkeypatch):
+    rows = []
+    monkeypatch.setattr(journal, "append", lambda *a, **f: rows.append((a[0], f)))
+    monkeypatch.setattr(check_tool, "where", lambda *a: ("imac:~/g", "least loaded"))
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: {})
+    check_tool.route(["x"], check_tool.Config(), "build")
+    (_k, f), = [r for r in rows if r[0] == "route"]
+    assert f["runner"] == "imac:~/g" == f["where"]

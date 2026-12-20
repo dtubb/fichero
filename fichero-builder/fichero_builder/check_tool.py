@@ -955,7 +955,7 @@ def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, oth
     (`otherwise` when no runner), why."""
     is_heavy = heavy(argv) if heavy_ is None else heavy_
     place, why = where(argv, cfg, runner_rows(), time.time(), busy, is_heavy, gui)
-    journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, gui=gui, where=place or otherwise, why=why[:300])
+    journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, gui=gui, where=place or otherwise, runner=place or otherwise, why=why[:300])
     return place
 
 
@@ -1345,7 +1345,7 @@ def _run_placed(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
         m, why = machines_.place(cfg.machines, runner_rows(), "check", now, history=_runner_history(now), exclude=exclude,
                                  land_load=_land_load(cfg))
         journal.append("route", kind=name, cmd=shlex.join(map(str, argv))[:300], heavy=True, gui=False,
-                       where=m.name if m else "not run", why=why[:300])
+                       where=m.name if m else "not run", runner=m.name if m else "not run", why=why[:300])
         if m is None:
             return {**not_configured(name, why), "name": name}
         with machines_.take(m, "check", what=f"{_KEY[0]} {name}") as i:
@@ -2050,13 +2050,34 @@ def _build_for_testing_cmd(cfg: Config) -> tuple:
     return (*cfg.swift_tests, *(() if "-derivedDataPath" in cfg.swift_tests else ("-derivedDataPath", "derived")), "build-for-testing")
 
 
-def compile_rung(root, changed: list[str], cfg: Config) -> dict:
+def compile_from_actions(root, head: str, cfg: Config, pinned, since: str, scan: dict | None, lane: str, land: str) -> dict | None:
+    """#8257 compile-on-github: with "compile" in [check].actions, swift.yml's compile mode of `head` on the free xcode-27 runners. The head is
+    pushed only when `push_blocker` is empty. {"ok": True, "runner": "github", ...} on a hosted green; None (one `actions-local` row saying
+    why) on red, no run in actions_timeout_s, a blocker or no lane branch: the rung then builds on the Macs, where a red counts."""
+    if "compile" not in cfg.actions:
+        return None
+    if why := push_blocker(root, pinned, since, head, scan):
+        journal.append("check", state="actions-local", rung="compile", head=head, reason="not pushed: " + why)
+        return None
+    if not (branch := actions.lane_branch(root, lane, head)):
+        journal.append("check", state="actions-local", rung="compile", head=head, reason="the head is not the tip of the lane's work ref")
+        return None
+    res = actions.fetch_swift(root, head, branch, land, "compile", [], cfg.actions_timeout_s)
+    if res["state"] != "green":
+        journal.append("check", state="actions-local", rung="compile", head=head, reason=res.get("why") or f"GitHub run {res.get('run')} red: the compile runs on the Mac, where a red counts")
+        return None
+    return {"ok": True, "skipped": False, "runner": "github", "actions_run": res["run"], "results": [], "stdout_tail": f"compiled in GitHub run {res['run']}"}
+
+
+def compile_rung(root, changed: list[str], cfg: Config, hosted=None) -> dict:
     """local.train.compile-before-train: with the train on (the ladder skips `build`), a step whose diff has a `[check].build_paths` file is
     compiled once before it boards: build-for-testing, no tests, in its own `<gate>/derived-compile` (never the train's `derived`), under the same build lock and slots as
     every build, so one runs at a time. A compile error is this rung's red and sends the step back to its worker; the row carries the seconds."""
     if "build" not in SKIP_RUNGS[0] or not cfg.build or not cfg.swift_tests or not cfg.swift_test_target or not any(f.startswith(cfg.build_paths) for f in changed) or (len(rs := _build_hosts(cfg)) == 1 and rs[0] != "local"):  # #8279: one remote build runner is the train's host; a compile there queues on its lock
         return {"ok": True, "skipped": True, "results": [], "detail": "no per-step compile (no app file, no train, or one remote build runner)"}
     t0 = time.time()
+    if hosted and (r := hosted()):  # `hosted` = compile_from_actions over the batch head
+        return {**r, "seconds": round(time.time() - t0, 1)}
     r = _build_one(root, changed, replace(cfg, parallel_builds=False), _build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
     return {**r, "seconds": round(time.time() - t0, 1)}
 
@@ -2124,7 +2145,7 @@ def _build_placed(root, cfg: Config, cmd: tuple, name: str) -> dict:
         now = time.time()
         m, why = machines_.place(cfg.machines, runner_rows(), "build", now, history=_runner_history(now), exclude=exclude)
         journal.append("route", kind=name, cmd=shlex.join(map(str, cmd))[:300], heavy=True, gui=False,
-                       where=m.name if m else "not run", why=why[:300])
+                       where=m.name if m else "not run", runner=m.name if m else "not run", why=why[:300])
         if m is None:
             return {**not_configured(name, why), "name": name}
         gates = [r for r in _runners(cfg) if r.partition(":")[0] == m.ssh]
@@ -4949,6 +4970,11 @@ def _carried(fn):
     return run
 
 
+def rung_runner(r: dict) -> str:
+    """Where a rung ran, for its row: its own `runner` ("github" for a hosted run), else the first of its results that names one, else this Mac."""
+    return r.get("runner") or next((x["runner"] for x in r.get("results") or [] if isinstance(x, dict) and x.get("runner")), "local")
+
+
 def ladder(rungs: list, together: tuple = ()) -> dict:
     """Run (name, callable) rungs in order. A red stops the ladder, except that the cheap independent rungs (CHEAP_RUNGS) that
     follow a red cheap rung still run, so the worker gets every one of their findings in one fix brief (throughput review
@@ -4997,7 +5023,7 @@ def _ladder(rungs: list, together: tuple, pool) -> dict:
             r = {"name": name, **fn()}
         # every rung row: its own wall time and the machine's load at its start and end (manager 2026-11-04: the ladder-time report
         # had no load and no wall time for the multi-result rungs)
-        ACTIVITY(kind="check", key=_KEY[0], state="rung", rung=name, ok=bool(r.get("ok")), not_run=rung_not_run(r), seconds=r.get("seconds"),
+        ACTIVITY(kind="check", key=_KEY[0], state="rung", rung=name, ok=bool(r.get("ok")), not_run=rung_not_run(r), seconds=r.get("seconds"), runner=rung_runner(r),
                  wall_s=round(time.time() - t0, 1), load=_load())
         out.append(r)
         if ON_RUNG[0]:
@@ -5525,7 +5551,9 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("since-guards", lambda: since_guards(tree, since, names, cfg)),
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
             ("swift-core", lambda: swift_core(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-            ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg)),
+            ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg,
+                                          hosted=lambda: compile_from_actions(root, head, cfg, pinned, since, scan(), lane,
+                                                                              (tomllib.loads((Path(pinned) / "harness.toml").read_text()).get("land") or {})["branch"]))),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
         ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines else ())  # declared machines: on different slots at once (#6887)

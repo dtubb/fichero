@@ -16,10 +16,10 @@ max_commits = 100  # the most commits a lane may be ahead of origin/integration 
 guard_glob = "scripts/check_*.py"
 guard_timeout_s = 60
 # ci.actions-or-local: rungs a GitHub Actions run of the batch head (tests.yml, pushed to the lane's branch) may supply; no run in
-# actions_timeout_s, or Actions down, and the rung runs on the Macs. Swift, red-on-base, perf and security never come from here.
+# actions_timeout_s, or Actions down, and the rung runs on the Macs. "compile" (#8257) asks swift.yml mode compile. Other Swift, red-on-base, perf and security never come from here.
 # "guards" (local.speed.guards-may-come-from-actions, #8091 2026-12-18): the portable guards run in guards.yml on ubuntu (124 of 126
 # green in 3 min, run 50255855948); the Mac-only ones (swiftlint, xcodebuild, xcrun) stay here; a hosted red or no run runs the whole rung here.
-actions = ["unit", "guards"]
+actions = ["unit", "guards", "compile"]
 actions_timeout_s = 1500
 min_guards = 20
 parallel = 8  # owner 2026-12-15 "you have iMac and pro… as fast as you can": iMac 3 gate dirs + the Pro (its hours) = 8. Was 6 (#7762 2026-12-14): the ceiling. With slots_per_runner = 2 the four gate dirs give up to 8; 6 is what the iMac (10 cores, 24 GB) and the Pro at night carry. Was 16: OWNER 2026-12-03 (never reached: the count sat at 1 to 3)
