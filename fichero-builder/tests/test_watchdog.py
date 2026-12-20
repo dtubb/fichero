@@ -178,7 +178,9 @@ def test_the_real_watchdog_builds_from_the_rules_and_does_nothing_with_nothing_s
 
 def test_slow_step_floor_sent_only_and_never_while_a_try_runs_or_the_pane_printed(w):
     """#8256: only a `sent` step is slow; never under 45 min whatever the median; not while the lane's try runs or its pane printed inside SILENT_S."""
-    five = lambda rows, lane: 300.0
+    def five(rows, lane):
+        return 300.0
+
     w.run(lanes(), SENT, T0 + 2600, median=five)
     assert w.alerts == [], "a 5 min median alone would have said slow at 10 min; the floor holds it to 45"
     w.run(lanes("checking"), SENT, T0 + 20000, median=five)
