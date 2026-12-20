@@ -60,3 +60,12 @@ def test_an_unknown_statement_is_not_found(db):
     with pytest.raises(HTTPException) as missing:
         _list(db, "nope")
     assert missing.value.status_code == 404
+
+
+def test_a_page_of_the_history_is_one_window_in_the_history_order(db):
+    from fichero_server.knowledge.statement_revisions import history, history_page
+
+    c = _statement_with_versions(db, 5)
+    whole = [r.id for r in history(db, c.id)]
+    assert [r.id for r in history_page(db, c.id, 2, 1)] == whole[1:3]
+    assert [r.id for r in history_page(db, c.id, 10, 4)] == whole[4:]

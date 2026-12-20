@@ -93,6 +93,16 @@ def history(db: Any, claim_id: str) -> list[StatementRevision]:
     return sorted(db.query(StatementRevision, claim_id=claim_id), key=lambda r: (r.created_at, r.revision_of is not None))
 
 
+def history_page(db: Any, claim_id: str, limit: int, offset: int) -> list[StatementRevision]:
+    """`history(db, claim_id)[offset:offset + limit]`, read as one windowed query in `history`'s order."""
+    rows, columns = db._execute_fetch_with_columns(
+        f"SELECT * FROM {db._table_name(StatementRevision)} WHERE claim_id = $c "
+        "ORDER BY created_at, (revision_of IS NOT NULL) LIMIT $limit OFFSET $offset",
+        {"c": claim_id, "limit": limit, "offset": offset},
+    )
+    return [r for row in rows if (r := db._hydrate_row(StatementRevision, columns, row)) is not None]
+
+
 def revert_statement(db: Any, claim_id: str, revision_id: str, *, by: str, by_kind: str = "person") -> KnowledgeClaim:
     """Make the statement what it was before `revision_id`. A new revision, so the revert can itself be undone."""
     revision = db.get(StatementRevision, revision_id)
