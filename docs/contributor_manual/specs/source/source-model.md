@@ -1037,7 +1037,7 @@ The foundation has two of its own. Everything else is in the slices.
   converted no code reads its segments from the artifact. A conversion that fails leaves the page unconverted, says
   why, and writes no part of it. Acceptance: a page whose conversion is made to fail has no segment records and its
   artifact unchanged; the same page converted has segment records and nothing reads the artifact's boxes for it.
-  *Test (to write):* `fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py`.
+  *Test (to write):* `test_one_store_authoritative_record_8185.py`.
 - `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer (the Source view, the
   Reader, the Inspector, agents, export and training) gets a page's segments from the one engine resolver, a page not
   yet converted included (the resolver serves its provisional segments); no consumer keeps a fallback of its own, and
@@ -1045,7 +1045,7 @@ The foundation has two of its own. Everything else is in the slices.
   change the working pass, undo and reopen; the segment ids, the geometry and the chosen readings are the same in the
   Inspector's answer, the Reader's, the page export and the training set, and stay the same for a page whose
   conversion failed and a page whose artifact is older than its segments. *Test (to write):*
-  `fichero-server/tests/unit/api/test_one_resolver_every_consumer_8185.py`.
+  `test_one_resolver_every_consumer_8185.py`.
 
 - `source.model.one-line-pass` — **[PARTIAL]** (#5487, #5444; ruled 2026-10-05, #5467) *Built
   (2026-10-06): a reader of lines (`read-a-line`: a Kraken reader, or a vision model reading line by line)
@@ -1104,13 +1104,13 @@ that day). How to read it:
 
 #### Step 0.2 — The store survives a spilled query (#6272)
 - Behaviours: `source.store.duckdb-spill-survives-a-query`
-- Tests: fichero-server/tests/unit/core/test_duckdb_spill_survives_a_query_6272.py (to write)
+- Tests: test_duckdb_spill_survives_a_query_6272.py (to write)
 - Lines in: `source-model.md`
 - Size: S
 
 #### Step 0.3 — The store stays small: words packed per line (#5395)
 - Behaviours: `source.words.packed-per-line`
-- Tests: fichero-server/tests/unit/core/test_words_packed_per_line_5395.py (to write)
+- Tests: test_words_packed_per_line_5395.py (to write)
 - Lines in: `segments-and-geometry.md`
 - Size: S
 
@@ -1124,7 +1124,7 @@ that day). How to read it:
 
 #### Step 1.1 — One store: the authoritative record, read through one resolver (#8185)
 - Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.read-through-one-resolver`
-- Tests: fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py, fichero-server/tests/unit/api/test_one_resolver_every_consumer_8185.py, fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
+- Tests: test_one_store_authoritative_record_8185.py (to write), test_one_resolver_every_consumer_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
 - Lines in: `source-model.md` (the engine's store; Step 7.1 is only the app reading through it)
 - Size: S
 
@@ -1209,7 +1209,7 @@ that day). How to read it:
 
 #### Step 3.2 — A point by id or span: the span checked, offsets in UTF-16 (#8185)
 - Behaviours: `source.point.by-id-or-span`, `source.point.anchor-names-its-segment`, `source.point.span-is-checked`, `source.point.offsets-are-utf16`
-- Tests: fichero-server/tests/unit/models/test_reading_span_is_checked_8185.py, fichero-server/tests/unit/core/test_offsets_are_utf16_8185.py, fichero/Tests/Unit/general/Models/TextOffsetUnitTests.swift, fichero-server/tests/unit/api/test_readings_across_split_and_merge.py
+- Tests: test_reading_span_is_checked_8185.py (to write), test_offsets_are_utf16_8185.py (to write), TextOffsetUnitTests.swift (to write), fichero-server/tests/unit/api/test_readings_across_split_and_merge.py
 - Lines in: `segments-and-geometry.md`
 - Size: S
 
@@ -1242,7 +1242,7 @@ that day). How to read it:
 
 #### Step 4.3 — A stretch names its reading; a correction moves its stretches (#8185)
 - Behaviours: `source.reading.stretch-names-its-reading`, `source.reading.correction-moves-its-stretches`
-- Tests: fichero-server/tests/unit/api/test_document_derived_text.py, fichero-server/tests/unit/api/test_correction_moves_its_stretches_8185.py
+- Tests: fichero-server/tests/unit/api/test_document_derived_text.py, test_correction_moves_its_stretches_8185.py (to write)
 - Lines in: `readings-and-apparatus.md`
 - Size: S
 
@@ -1250,7 +1250,7 @@ that day). How to read it:
 
 #### Step 5.1 — One language resolver: the cascade walks the parent segments; unknown stops its own fact (#4938, #5517, #8185)
 - Behaviours: `source.lang.cascade`, `source.lang.cascade-walks-the-parent-segments`, `source.lang.unknown-stops-its-own-fact`, `proto.value.one-resolver-with-language`
-- Tests: fichero-server/tests/unit/llm/test_language_cascade_levels.py, fichero-server/tests/unit/llm/test_unknown_stops_its_own_fact_8185.py, tests/unit/models/test_project_declared_scripts.py
+- Tests: fichero-server/tests/unit/llm/test_language_cascade_levels.py, test_unknown_stops_its_own_fact_8185.py (to write), tests/unit/models/test_project_declared_scripts.py
 - Lines in: `languages-scripts-signs.md`, `attributes-and-prototypes.md`
 - Size: S
 
@@ -1263,7 +1263,7 @@ that day). How to read it:
 
 #### Step 5.3 — Composing a line: order follows the resolved direction, words compose the line, separators kept (#5433, #8185)
 - Behaviours: `source.dir.order-follows-the-resolved-direction`, `source.reading.line-from-its-words`, `source.reading.composed-keeps-the-separators`
-- Tests: fichero-server/tests/unit/llm/test_order_follows_the_resolved_direction_8185.py, fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py, fichero-server/tests/unit/formats/test_composed_keeps_the_separators_8185.py
+- Tests: test_order_follows_the_resolved_direction_8185.py (to write), fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py, test_composed_keeps_the_separators_8185.py (to write)
 - Lines in: `languages-scripts-signs.md`, `formats-and-training.md`
 - Depends on: 5.2
 - Size: S
@@ -1302,27 +1302,27 @@ that day). How to read it:
 
 #### Step 6.1 — The format harness on the one stream; the test corpus and the survey's uncovered libraries (#4943, #5248, #4498)
 - Behaviours: `source.format.reuses-the-one-stream`, `source.format.corpus-fills-the-missing-shapes`, `survey.box-libraries-commentary`
-- Tests: fichero-server/tests/unit/formats/test_formats_reuse_the_one_stream_4943.py (to write)
+- Tests: test_formats_reuse_the_one_stream_4943.py (to write)
 - Lines in: `formats-and-training.md`, `source-survey.md`
 - Size: S
 
 #### Step 6.2 — ALTO in and round trip; malformed geometry refused (#4944, #8185)
 - Behaviours: `source.format.alto-in`, `source.format.round-trip-alto`, `source.format.alto-refuses-malformed-geometry`
-- Tests: tests/unit/formats/test_alto.py, fichero-server/tests/unit/formats/test_alto_malformed_geometry_8185.py
+- Tests: tests/unit/formats/test_alto.py, test_alto_malformed_geometry_8185.py (to write)
 - Lines in: `formats-and-training.md`
 - Depends on: 6.1
 - Size: S
 
 #### Step 6.3 — Every construct classified; the unrecognised kept (#8185)
 - Behaviours: `source.format.keeps-unrecognised`, `source.format.every-construct-is-classified`
-- Tests: fichero-server/tests/unit/formats/test_every_construct_is_classified_8185.py, test_escriptorium.py, test_hocr_and_yolo.py, test_import_into_library.py
+- Tests: test_every_construct_is_classified_8185.py (to write), test_escriptorium.py, test_hocr_and_yolo.py, test_import_into_library.py
 - Lines in: `formats-and-training.md`
 - Depends on: 6.1
 - Size: S
 
 #### Step 6.4 — TEI and MEI round trip (#4945)
 - Behaviours: `source.format.round-trip-tei`
-- Tests: fichero-server/tests/unit/formats/test_round_trip_tei_4945.py (to write)
+- Tests: test_round_trip_tei_4945.py (to write)
 - Lines in: `formats-and-training.md`
 - Depends on: 6.1
 - Size: S
@@ -1336,14 +1336,14 @@ that day). How to read it:
 
 #### Step 6.6 — Columnar formats round trip (#4946)
 - Behaviours: `source.format.round-trip-columnar`
-- Tests: fichero-server/tests/unit/formats/test_round_trip_columnar_4946.py (to write)
+- Tests: test_round_trip_columnar_4946.py (to write)
 - Lines in: `formats-and-training.md`
 - Depends on: 6.1
 - Size: S
 
 #### Step 6.7 — W3C annotations in (#4946)
 - Behaviours: `source.format.w3c-in`
-- Tests: fichero-server/tests/unit/formats/test_w3c_in_4946.py (to write)
+- Tests: test_w3c_in_4946.py (to write)
 - Lines in: `formats-and-training.md`
 - Depends on: 6.1
 - Size: S
@@ -1357,7 +1357,7 @@ that day). How to read it:
 
 #### Step 6.9 — Export Page As offers every choice (#5162)
 - Behaviours: `source.format.export-page-as-offers-every-choice`
-- Tests: fichero-server/tests/unit/formats/test_export_page_as_offers_every_choice_5162.py (to write)
+- Tests: test_export_page_as_offers_every_choice_5162.py (to write)
 - Lines in: `formats-and-training.md`
 - Depends on: 6.2, 6.4, 6.6
 - Size: S

@@ -950,7 +950,7 @@ Pointing and statements
   Acceptance: refused for no reading id, one offset, a negative start, start after end, an end past the text, another
   document's reading and a deleted reading; accepted for a zero-length point; a segment split through a stretch
   carries the stretch to the half that holds all of it or reports it unplaced, never truncated. *Test (to write):*
-  `fichero-server/tests/unit/models/test_reading_span_is_checked_8185.py`.
+  `test_reading_span_is_checked_8185.py`.
 - `source.point.offsets-are-utf16` — **[GAP]** (#8185, #3262, #4932; source model review 2026-12-19: the offset unit, defined here once) every
   text offset that is stored or crosses the engine's boundary (an anchor's stretch, an annotation, a claim, a word's
   span, a mark) counts UTF-16 code units of the reading's text exactly as stored, the contract of
@@ -960,7 +960,7 @@ Pointing and statements
   normalised text keeps the original and maps its offsets back. Acceptance: one fixture per family (MUFI private-use
   letters, NFC beside NFD, Arabic with digits, Chinese, Devanagari conjuncts with vowel signs) round trips a stretch
   between engine and app with the same characters selected. *Test (to write):*
-  `fichero-server/tests/unit/core/test_offsets_are_utf16_8185.py`, `fichero/Tests/Unit/general/Models/TextOffsetUnitTests.swift`.
+  `test_offsets_are_utf16_8185.py`, `TextOffsetUnitTests.swift`.
 - `source.point.unpointed-anchor-follows-its-box` — **[GAP]** (#4932) an anchor with no segment id, whose
   rectangle equals a box of a converted result, is resolved through that box's segment at
   read time, storing nothing, so a mark drawn before conversion follows its box when it moves.

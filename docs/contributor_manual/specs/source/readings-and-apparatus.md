@@ -418,8 +418,8 @@ Readings
   reading; a stretch whose text occurs more than once in the new reading, overlapping occurrences counted (`aa` in
   `aaa`, `人人` in `人人人`, `مم` in `ممم`), is reported unplaced, not placed at the first. Acceptance: a mark on a line
   is corrected, superseded and undone through the routes, and after each the mark names the live reading at the
-  right offsets or is listed unplaced. *Test (to write):* extend `fichero-server/tests/unit/api/test_document_derived_text.py`,
-  `fichero-server/tests/unit/api/test_correction_moves_its_stretches_8185.py`.
+  right offsets or is listed unplaced. *Test:* extend `fichero-server/tests/unit/api/test_document_derived_text.py`,
+  and write `test_correction_moves_its_stretches_8185.py`.
 - `source.reading.written-read-pair` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_written_and_read_pair_is_joined_and_can_be_undone`) two readings can be joined as written and read, apart
   from error and correction.
 - `source.reading.char-confidence-on-line` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestPerCharacterDetailRidesOnTheLine::test_a_character_can_be_pointed_at_with_no_character_segment`) per-character positions and confidence ride on a

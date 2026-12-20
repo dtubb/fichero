@@ -95,7 +95,7 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
   the same kind and level, refuse a model and undo to the previous mark; a marked counting line has the maker `marked` in
   `training/kraken_set.line_makers`. Not built: a correction or a chosen reading marked by that act, the app's control,
   the page's pass mark marking each of its readings. *Test:* `fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py`
-  (marking a reading makes the line count for the person set; a model's write never sets the flag). Not yet: (#8185, source model review 2026-12-19) the transitions, a pass mark's snapshot among them, are `truth.mark.one-transition-table`.
+  (marking a reading makes the line count for the person set; a model's write never sets the flag). Not yet: (#8185, source model review 2026-12-19) the transitions, a pass mark's snapshot among them, are truth.mark.one-transition-table.
 - `truth.mark.on-a-region` — **[PARTIAL]** (#5525) a region or table segment is marked ground truth the same way; the YOLO set
   (`training/yolo_set.py` `persons_regions`) reads the mark beside provenance `human`. Built: the action
   `segment.ground_truth` (#4947) and its route `POST /api/segments/ground-truth` mark one region or many (a page's regions or a
@@ -114,7 +114,7 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
   point (route, CLI, MCP, recipe step, agent) can set or clear a mark for a model. Acceptance: the same actor cases (a
   person, a model, a recipe step, an import, an agent) are run against all three actions; only the person's writes,
   and each refusal leaves the mark as it was. *Test (to write):*
-  `fichero-server/tests/unit/api/test_ground_truth_person_only_every_grain_8185.py`.
+  `test_ground_truth_person_only_every_grain_8185.py`.
 - `truth.mark.one-transition-table` — **[GAP]** (#8185, #4947; source model review 2026-12-19: `truth.mark.on-a-reading` and
   `source.reading.ground-truth-is-a-reading` stated the transitions twice) the transitions of the mark are stated once, in this
   rule, and `source.reading.ground-truth-is-a-reading` points here. A person marking a reading marks it and clears
@@ -127,7 +127,7 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
   after each of these.
   Acceptance: each transition run in turn on one page, the trainer's and the bake-off's sets read after each, a correction
   that adds only a combining mark among them. *Test (to write):*
-  `fichero-server/tests/unit/api/test_ground_truth_transitions_8185.py`.
+  `test_ground_truth_transitions_8185.py`.
 - `truth.sidebar.smart-folders-per-kind` — **[GAP]** (#4114; `search.smart-folders-as-sidebar-folders` owns the
   mechanism) every project has a Ground Truth group with Lines, Regions, Pages, Names and Statements smart folders, each
   badged with its count, each a saved search with the `ground_truth` filter the engine seeds; opening one lists the marked
@@ -162,12 +162,12 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
 
 #### Step 1.1 — One rule for three grains, one transition table (#4947, #8185)
 - Behaviours: `truth.rule.one-function`, `truth.mark.one-transition-table`
-- Tests: fichero-server/tests/unit/recipes/test_import_ground_truth.py (extended), fichero-server/tests/unit/api/test_ground_truth_transitions_8185.py
+- Tests: fichero-server/tests/unit/recipes/test_import_ground_truth.py (extended), test_ground_truth_transitions_8185.py (to write)
 - Size: S
 
 #### Step 1.2 — Ground truth on a reading, a region and a page, marked by a person only (#4947, #5404, #8185)
 - Behaviours: `truth.mark.on-a-reading`, `truth.mark.on-a-region`, `truth.mark.on-a-page`, `truth.mark.never-by-a-model`, `truth.mark.person-only-at-every-grain`
-- Tests: fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py (the reading grain), fichero-server/tests/unit/api/test_ground_truth_is_a_region.py (the region grain), fichero-server/tests/unit/api/test_ground_truth_person_only_every_grain_8185.py, fichero-server/tests/unit/training/test_person_reject_outranks_model_confirm_6327.py
+- Tests: fichero-server/tests/unit/api/test_ground_truth_is_a_reading.py (the reading grain), fichero-server/tests/unit/api/test_ground_truth_is_a_region.py (the region grain), test_ground_truth_person_only_every_grain_8185.py (to write), fichero-server/tests/unit/training/test_person_reject_outranks_model_confirm_6327.py
 - Depends on: 1.1
 - Size: M
 

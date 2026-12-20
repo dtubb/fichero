@@ -283,7 +283,7 @@ Language and script
   language is unknown stops language inheritance for its lines, and their script and direction still resolve from the
   region's script and direction, else further up. Acceptance: a region with language unknown, script `Arab` and nothing
   stated for direction gives its line language unknown, script `Arab` and the direction derived from the script.
-  *Test (to write):* `fichero-server/tests/unit/llm/test_unknown_stops_its_own_fact_8185.py`.
+  *Test (to write):* `test_unknown_stops_its_own_fact_8185.py`.
 - `source.lang.reading-overrides` — **[OK]** (→ #4938) a reading's own language and script win for
   that reading — a transliterated reading of a Latin-script line is in Arabic script and the line is
   not. Tested by
@@ -348,7 +348,7 @@ Direction
   `ttb-lr`. No composer orders by a direction of its own (today the line composer in `segment_readings.py` reorders the words of an `rtl` line only). Acceptance:
   an Arabic line, a Japanese page of right-to-left columns and a Mongolian page of left-to-right columns, each with
   its words stored out of order, compose in reading order. *Test (to write):*
-  `fichero-server/tests/unit/llm/test_order_follows_the_resolved_direction_8185.py`.
+  `test_order_follows_the_resolved_direction_8185.py`.
 - `source.dir.ttb-lr` — **[PARTIAL]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
   is vertical with columns advancing right to left (Chinese, Japanese, Korean; `vertical-rl`), and
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;
