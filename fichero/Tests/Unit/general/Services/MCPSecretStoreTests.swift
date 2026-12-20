@@ -1,4 +1,5 @@
 @testable import Fichero
+import FicheroCore
 import XCTest
 
 /// #8071 — the app holds MCP env and header values in the Keychain; the engine keeps references.

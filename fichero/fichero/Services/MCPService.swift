@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import Foundation
 import Observation
 import OSLog

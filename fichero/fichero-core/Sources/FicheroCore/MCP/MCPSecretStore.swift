@@ -5,17 +5,22 @@ import Security
 /// The app owns the values of an MCP server's `env` and `headers` (#8071); the engine keeps only a
 /// reference per name and is handed the values at connect, the way it is handed provider keys
 /// (`ProviderKeyStore`, #4534). Same `SecItem` shape: one generic-password item per server.
-nonisolated enum MCPSecretStore {
+public enum MCPSecretStore {
 
     private static let logger = Logger(subsystem: "app.fichero.fichero", category: "MCPSecrets")
 
     /// App-owned service, one item per server id, the value a JSON `Values`.
-    static var service = "app.fichero.fichero.mcp-secrets"
+    nonisolated(unsafe) public static var service = "app.fichero.fichero.mcp-secrets"
 
     /// The values of one server.
-    struct Values: Codable, Equatable {
-        var env: [String: String] = [:]
-        var headers: [String: String] = [:]
+    public struct Values: Codable, Equatable, Sendable {
+        public var env: [String: String] = [:]
+        public var headers: [String: String] = [:]
+
+        public init(env: [String: String] = [:], headers: [String: String] = [:]) {
+            self.env = env
+            self.headers = headers
+        }
 
         var isEmpty: Bool { env.isEmpty && headers.isEmpty }
     }
@@ -29,7 +34,7 @@ nonisolated enum MCPSecretStore {
     }
 
     /// The values held for `serverID`, or nil when the app holds none (or the item is unreadable, which is logged).
-    static func values(for serverID: String) -> Values? {
+    public static func values(for serverID: String) -> Values? {
         var query = query(serverID)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -52,7 +57,7 @@ nonisolated enum MCPSecretStore {
 
     /// Store (or replace) the values for `serverID`. Empty values delete the item. Values are never logged.
     @discardableResult
-    static func save(_ values: Values, for serverID: String) -> Bool {
+    public static func save(_ values: Values, for serverID: String) -> Bool {
         guard !values.isEmpty else { return remove(for: serverID) }
         guard let data = try? JSONEncoder().encode(values) else { return false }
 
@@ -77,14 +82,14 @@ nonisolated enum MCPSecretStore {
     }
 
     @discardableResult
-    static func remove(for serverID: String) -> Bool {
+    public static func remove(for serverID: String) -> Bool {
         let status = SecItemDelete(query(serverID) as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
 
     /// Keep the values the engine still held in rows saved before it moved them out. A server the app
     /// already holds is left alone: the app's copy is the newer one. Returns the ids now held.
-    static func adopt(migrated: [String: Values]) -> [String] {
+    public static func adopt(migrated: [String: Values]) -> [String] {
         var adopted: [String] = []
         for (serverID, migratedValues) in migrated.sorted(by: { $0.key < $1.key }) where values(for: serverID) == nil {
             if save(migratedValues, for: serverID) { adopted.append(serverID) }
