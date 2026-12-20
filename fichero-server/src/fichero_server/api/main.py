@@ -1286,6 +1286,7 @@ async def _step(what: str, step) -> None:
 
 
 QUIT_DEADLINE_SECONDS = 10.0
+PAUSE_RUNS_SECONDS = 3.0  # a run that does not pause in this long is left to the reopen sweep (#8053)
 
 
 def _arm_quit_deadline(seconds: float = QUIT_DEADLINE_SECONDS, *, exit=os._exit) -> threading.Timer:
@@ -1318,6 +1319,14 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     from fichero_server.core import engine_log
 
     logger.warning("Engine exiting: %s", engine_log.exit_reason or "no signal seen")
+    # The checkpoints come FIRST (#8053): the app SIGKILLs the engine about two seconds after SIGTERM, and a run still pausing
+    # below outlasted that. Rows a pause writes afterwards replay fine; a WAL that was never checkpointed costs the session.
+    from fichero_server.db.app import checkpoint_app_db
+
+    if app_db_started is not None:
+        await _step("let the app database finish opening", lambda: app_db_started)  # a seed mid-write is not closed under
+    await _step("checkpoint the projects", db_manager.checkpoint_all)
+    await _step("checkpoint the app database", checkpoint_app_db)
     await _step("signal the SSE streams", signal_sse_shutdown)
     # #4553 follow-up: the WORKFLOW SSE stream never participated in shutdown.
     # Its generator loops forever emitting keepalives, so uvicorn's "Waiting for
@@ -1327,7 +1336,7 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     from fichero_server.execution.runner import close_all_event_hubs_for_shutdown, pause_live_runs_for_shutdown
 
     async def pause_runs() -> None:
-        paused = await pause_live_runs_for_shutdown()
+        paused = await asyncio.wait_for(pause_live_runs_for_shutdown(), PAUSE_RUNS_SECONDS)  # bounded: the quit goes on (#8053)
         if paused:
             logger.info("Shutdown: paused %d live run(s) at their last checkpoint; Resume carries them on (#5357).", paused)
 
@@ -1350,12 +1359,6 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     # after Bonjour, Tailscale and unloading local models -- meant most quits never got here, leaving every
     # project with a WAL to replay at the next open (#5644; 2026-10-10).
     logger.info("Fichero API shutting down: closing projects")
-    from fichero_server.db.app import checkpoint_app_db
-
-    if app_db_started is not None:
-        await _step("let the app database finish opening", lambda: app_db_started)  # a seed mid-write is not closed under
-    await _step("checkpoint the projects", db_manager.checkpoint_all)  # first, fast: stopping runs below can outlast the app's wait
-    await _step("checkpoint the app database", checkpoint_app_db)
     await _step("close the projects", db_manager.close_all)
 
     # Await the start before stopping: a short-lived process (a test, a failed

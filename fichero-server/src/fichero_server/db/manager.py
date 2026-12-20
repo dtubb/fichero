@@ -561,18 +561,22 @@ class DatabaseManager:
 
         with self._lock:
             keys = [k for k in self._databases if k == package_str]
-
-            if checkpoint:
-                for key in keys:
-                    db = self._databases[key]
-                    with db._lock, db._volume_guard():
-                        db.conn.execute("CHECKPOINT")
-                    logger.info("Checkpointed database: %s", package_str)
-
+            dbs = [self._databases[k] for k in keys]
             if close:
                 for key in keys:
-                    self._databases.pop(key).close()
-                    logger.info("Closed database connection: %s", package_str)
+                    self._databases.pop(key)
+        # Outside the manager lock (#8053): a checkpoint waiting on a transaction must not block other libraries' lookups.
+        # `checkpoint_bounded` takes the transaction gate, then the lock, as `copy_database_file` does.
+        for db in dbs:
+            if checkpoint:
+                try:
+                    db.checkpoint_bounded(timeout if timeout is not None else 120.0)
+                except TimeoutError as exc:
+                    raise DatabaseBusy(f"Could not quiesce database before restore: {exc}") from exc
+                logger.info("Checkpointed database: %s", package_str)
+            if close:
+                db.close()
+                logger.info("Closed database connection: %s", package_str)
 
     def copy_database_file(
         self,
@@ -761,27 +765,26 @@ class DatabaseManager:
         with self._lock:
             databases = list(self._databases.items())
         for key, db in databases:
-            if not db._lock.acquire(timeout=0.2):
-                logger.info("Not checkpointed at quit (busy): %s", key)
-                continue
             try:
-                db.conn.execute("CHECKPOINT")
-            except duckdb.Error as exc:
+                db.checkpoint_bounded(0.2)
+            except (TimeoutError, duckdb.Error) as exc:
                 logger.info("Not checkpointed at quit (%s): %s", key, exc)
-            finally:
-                db._lock.release()
 
     def close_all(self):
         """Close every package's shared connection."""
         _stop_conversion(None)
         _stop_jobs(None)
         with self._lock:
-            while self._databases:
-                # Out of the table first, as close_database does: a lookup mid-close must open a new one, not get this
-                cache_key, db = self._databases.popitem()
+            databases = list(self._databases.items())
+            self._databases.clear()
+        # Closed outside the manager lock (#8053): a close waiting on a transaction must not block other libraries' lookups.
+        for cache_key, db in databases:
+            try:
                 db.close()
                 logger.info(f"Closed database: {cache_key}")
-            logger.info("All database connections closed")
+            except TimeoutError as exc:
+                logger.warning("Not closed at quit (%s): %s", cache_key, exc)
+        logger.info("All database connections closed")
 
 
 def _stop_conversion(package_path: str | None) -> None:
