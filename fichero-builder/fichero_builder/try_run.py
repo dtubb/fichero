@@ -174,7 +174,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
     from fichero_builder import actions, ci, check_tool, journal, push_gate
     lane, kind, args, t0 = req.get("lane", ""), req.get("kind", ""), list(req.get("args") or []), clock()
     _r, res_path, bundle = paths(state, lane)
-    out = {"lane": lane, "kind": kind, "head": req.get("head", ""), "ok": None, "state": "refused", "run_url": "", "fell_back": "", "why": ""}
+    out = {"lane": lane, "kind": kind, "args": args, "head": req.get("head", ""), "ok": None, "state": "refused", "run_url": "", "fell_back": "", "why": ""}
     try:
         if why := refusal(lane, kind, args):
             raise ValueError(why)
