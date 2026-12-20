@@ -186,31 +186,6 @@ class WorkflowExecutionService {
         return accepted
     }
 
-    /// The answer to a request that starts a run, read the same way for `/execute` and `/run-tool` (both declare the
-    /// same bodies): 202 is the accepted run, 400 a refusal at the door (`WorkflowExecutionError.refusedAtTheDoor`).
-    private func acceptedRun(_ answer: RunStartAnswer, what: String) async throws -> ExecuteAcceptedResponse {
-        switch answer {
-        case .accepted(let payload):
-            return ExecuteAcceptedResponse(
-                threadId: payload.threadId,
-                workflowId: payload.workflowId,
-                workflowName: payload.workflowName,
-                status: (payload.status ?? .accepted).rawValue,
-                streamUrl: payload.streamUrl
-            )
-        case .refused(let body):
-            logger.error("\(what) refused: 400")
-            throw WorkflowExecutionError.refusedAtTheDoor(body, fallback: "\(what) was refused")
-        case .invalid:
-            logger.error("\(what) failed: validation error")
-            throw WorkflowExecutionError.serverError(422, "Validation error")
-        case .undocumented(let statusCode, let payload):
-            let detail = await EngineErrorDetail.message(from: payload)
-            logger.error("\(what) failed: \(statusCode)")
-            throw WorkflowExecutionError.serverError(statusCode, detail ?? "\(what) failed")
-        }
-    }
-
     func executeWorkflow(
         workflowId: String,
         inputs: [String: Any] = [:],
@@ -351,7 +326,6 @@ class WorkflowExecutionService {
             throw WorkflowExecutionError.serverError(422, "Delete thread failed")
         }
     }
-
 }
 
 // MARK: - Pause / Cancel
@@ -483,6 +457,31 @@ extension WorkflowExecutionService {
         case .undocumented(let statusCode, let payload): answer = .undocumented(statusCode, payload)
         }
         return try await acceptedRun(answer, what: "Run alone")
+    }
+
+    /// The answer to a request that starts a run, read the same way for `/execute` and `/run-tool` (both declare the
+    /// same bodies): 202 is the accepted run, 400 a refusal at the door (`WorkflowExecutionError.refusedAtTheDoor`).
+    private func acceptedRun(_ answer: RunStartAnswer, what: String) async throws -> ExecuteAcceptedResponse {
+        switch answer {
+        case .accepted(let payload):
+            return ExecuteAcceptedResponse(
+                threadId: payload.threadId,
+                workflowId: payload.workflowId,
+                workflowName: payload.workflowName,
+                status: (payload.status ?? .accepted).rawValue,
+                streamUrl: payload.streamUrl
+            )
+        case .refused(let body):
+            logger.error("\(what) refused: 400")
+            throw WorkflowExecutionError.refusedAtTheDoor(body, fallback: "\(what) was refused")
+        case .invalid:
+            logger.error("\(what) failed: validation error")
+            throw WorkflowExecutionError.serverError(422, "Validation error")
+        case .undocumented(let statusCode, let payload):
+            let detail = await EngineErrorDetail.message(from: payload)
+            logger.error("\(what) failed: \(statusCode)")
+            throw WorkflowExecutionError.serverError(statusCode, detail ?? "\(what) failed")
+        }
     }
 }
 
