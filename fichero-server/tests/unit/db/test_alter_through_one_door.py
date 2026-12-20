@@ -9,6 +9,7 @@ from pathlib import Path
 
 import duckdb
 import pytest
+from _scan_files import scan_rglob
 
 from fichero_server.core.duckdb_session import alter_table
 
@@ -29,7 +30,7 @@ def _sql_strings(tree: ast.AST):
 
 def test_no_alter_table_string_sits_in_src_outside_the_helper():
     found = []
-    for path in sorted(SRC.rglob("*.py")):
+    for path in sorted(scan_rglob(SRC, "*.py")):
         if path == HELPER:
             continue
         for line, text in _sql_strings(ast.parse(path.read_text(encoding="utf-8"))):
