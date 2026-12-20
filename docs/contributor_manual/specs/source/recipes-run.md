@@ -679,8 +679,9 @@ The behaviours:
   each page "waiting for <model> to download", with Retry on the download; never a step failing on every page with
   "not on this Mac yet". Tests: `fichero-server/tests/unit/recipes/test_models_fetched_before_the_step_6673.py`.
 - `recipes-run.steps.a-page-waits-for-its-inputs` — **[OK]** (#6673) a step runs on a page only when every
-  step it needs has finished on THAT page. A page whose earlier step failed is held, not passed on: the later
-  steps report it as "waiting for <step>" (never done, never failed for a cause that is not theirs).
+  step it needs has finished on THAT page. A page the earlier step really lost is held, not passed on; a page it worked but whose check then failed is passed on, and the later
+  steps run on it. A held page is reported by the later
+  steps as "waiting for <step>" (never done, never failed for a cause that is not theirs).
   Pages that have their inputs go on: one page's failure never stops the others. Tests: `fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py`.
 - `recipes-run.steps.a-failed-page-stops-only-that-page` — **[PARTIAL]** (#7334; built: a step that ends failed but has pages done, or already done, no longer blocks the steps after it, the failed pages are held and the others go on; a failed job's served failure carries the exception type and text its row kept; `test_a_page_waits_for_its_inputs_6673.py`, `test_failed_page_names_its_exception_7334.py`; left: a Read stage whose every page is already done shows Done in the Activity panel, the run ends "done, N pages need you" with Retry, the Log shows the type and text, and the panel says what the recipe lane is waiting for and when) a page that fails one stage stops only that page; the run ends done with the failed pages named and Retry on them.
 - `recipes-run.steps.retry-flows-through` — **[OK]** (#6673) Retry on the run redoes only the failed pages
