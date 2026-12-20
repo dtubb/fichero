@@ -6,6 +6,7 @@ import json
 
 from fichero_server.execution import jobs
 from fichero_server.models import ContentRepresentation, ProvenanceKind, DocType, Document, FileType, Status
+from fichero_server.models.anchors import SourceAnchor
 from fichero_server.recipes import done, runner
 
 NAMES = {"steps": ["names"], "job": "find-names-tag-words", "card": "workflow", "workflow": "w", "workflow_id": "w",
@@ -20,6 +21,7 @@ def _page(db, name):
 
 def _reading(db, page, segment, sure, created_at=None, **more):
     row = ContentRepresentation(document_id=page.id, kind="transcription", content="x", segment_id=segment,
+                                source_anchor=SourceAnchor(document_id=page.id),
                                 machine_confidence=sure, **more)
     if created_at is not None:
         row.created_at = created_at
