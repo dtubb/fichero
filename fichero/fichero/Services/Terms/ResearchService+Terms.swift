@@ -16,6 +16,8 @@ extension ResearchService {
         )
         switch response {
         case .ok(let okResponse): return try okResponse.body.json
+        case .notFound(let refused):
+            throw APIError.httpError(statusCode: 404, message: try refused.body.json.detail.sentence)
         case .unprocessableContent: throw ServiceError.unexpectedResponse
         case .undocumented(let statusCode, let payload): throw await Self.refusal(statusCode, payload)
         }
@@ -34,6 +36,8 @@ extension ResearchService {
         )
         switch response {
         case .ok(let okResponse): return try okResponse.body.json
+        case .notFound(let refused):
+            throw APIError.httpError(statusCode: 404, message: try refused.body.json.detail.sentence)
         case .unprocessableContent: throw ServiceError.unexpectedResponse
         case .undocumented(let statusCode, let payload): throw await Self.refusal(statusCode, payload)
         }
