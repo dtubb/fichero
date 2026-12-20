@@ -64,3 +64,17 @@ def test_a_queued_step_carries_its_kind_and_size(tmp_path, monkeypatch):
     assert (s["kind"], s["sized"]) == ("guard", "haiku")
     queue.add("m2", str(tmp_path), "1.1", str(b), [7], role="opus-builder")
     assert queue.load()[1]["steps"][0]["sized"] == "", "a role that asks for its model is never sized down"
+
+
+def test_a_sized_steps_fix_round_after_a_red_goes_to_a_new_session_on_the_model_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(queue.journal, "STATE", tmp_path)
+    def run():
+        lane = {"id": "a", "seq": 0, "feed": ""}
+        s = {"step": "1.1", "rounds": 0, "brief": str(tmp_path / "b"), "head": "abc", "sized": "haiku", "ran_on": "haiku"}
+        (tmp_path / "b").write_text("brief")
+        sent, moves = [], []
+        procs = queue.Procs(start=None, alive=lambda h: True, send=lambda ln, t: sent.append(t), rebase=None, row=None, chain=None, landed=None, end_of=None, stop=None)
+        queue.send_fix(lane, s, "fix it", "f", "red", procs, {"a": "live"}, lambda x, st, why: moves.append(st))
+        return sent, moves
+    sent, moves = run()
+    assert sent == [] and moves == ["queued"], "a red check moves the sized step one model up: a new session"
