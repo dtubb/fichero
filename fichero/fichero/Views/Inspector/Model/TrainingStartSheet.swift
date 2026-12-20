@@ -26,34 +26,11 @@ struct TrainingStartSheet: View {
                 if let note = store.startSheetNotes[modelId] {
                     Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
                 }
-                if let facts = store.startSheets[modelId] {
-                    Section {
-                        LabeledContent("Recipe", value: facts.recipe)
-                        LabeledContent("Base Model", value: facts.baseModel)
-                        LabeledContent("Training Set", value: facts.setSize)
-                    }
-                    Section("Where It Can Train") {
-                        ForEach(facts.places) { place in
-                            VStack(alignment: .leading) {
-                                Text(place.name).font(.headline)
-                                LabeledContent("Time", value: place.time)
-                                LabeledContent("Cost", value: place.cost)
-                                if let refusal = place.refusal {
-                                    Label(refusal, systemImage: "lock").font(.caption).foregroundStyle(.secondary)
-                                } else if teaches, let sheet = store.startSheets[modelId],
-                                          TrainingRunFacts.startAction(recipe: sheet.recipe, place: place.id) != nil {
-                                    Button("Start") { start(place.id) }
-                                        .disabled(running)
-                                        .accessibilityIdentifier("\(Self.accessibilityId).start.\(place.id)")
-                                }
-                            }
-                            .accessibilityElement(children: .contain)
-                        }
-                    }
-                    if teaches { runSection }
-                } else if store.startSheetNotes[modelId] == nil {
-                    ProgressView().controlSize(.small)
-                }
+                TrainingStartSheetSections(
+                    facts: store.startSheets[modelId],
+                    hasNote: store.startSheetNotes[modelId] != nil,
+                    run: TrainingStartSheetSections.RunControls(store: store, modelId: modelId, start: start)
+                )
             }
             .formStyle(.grouped)
             .confirmationDialog(
@@ -81,8 +58,6 @@ struct TrainingStartSheet: View {
         .task(id: store.trainingRuns[modelId]?.jobId) { if teaches { await store.watchTraining(modelId) } }
     }
 
-    private var running: Bool { store.trainingRuns[modelId].map { !$0.isFinished } ?? false }
-
     private func start(_ place: String) {
         if TrainingRunFacts.sendsPagesAway(place: place) {
             askingAbout = place
@@ -90,25 +65,81 @@ struct TrainingStartSheet: View {
             Task { await store.startTraining(modelId, place: place, pagesMayLeave: false) }
         }
     }
+}
+
+/// The start sheet's facts as form sections, shared by the sheet and the selected step's Teach content
+/// (`recipes-window.teach.tab`, #8125). A spinner while there is neither facts nor a note.
+struct TrainingStartSheetSections: View {
+    /// The sheet's run controls: Start on each allowed place, the run's words and Stop, and the held-out score.
+    /// Nil in the Teach content, which starts and watches no run.
+    struct RunControls {
+        let store: TrainedModelsStore
+        let modelId: String
+        let start: (String) -> Void
+    }
+
+    let facts: TrainingStartSheetFacts?
+    let hasNote: Bool
+    var run: RunControls?
+
+    private var teaches: Bool { TrainingRunFacts.isShown(on: FeatureManager.shared.activeBuildTier) }
+
+    var body: some View {
+        if let facts {
+            Section {
+                LabeledContent("Recipe", value: facts.recipe)
+                LabeledContent("Base Model", value: facts.baseModel)
+                LabeledContent("Training Set", value: facts.setSize)
+            }
+            Section("Where It Can Train") {
+                ForEach(facts.places) { place in
+                    VStack(alignment: .leading) {
+                        Text(place.name).font(.headline)
+                        LabeledContent("Time", value: place.time)
+                        LabeledContent("Cost", value: place.cost)
+                        if let refusal = place.refusal {
+                            Label(refusal, systemImage: "lock").font(.caption).foregroundStyle(.secondary)
+                        } else if let run, teaches, let sheet = run.store.startSheets[run.modelId],
+                                  TrainingRunFacts.startAction(recipe: sheet.recipe, place: place.id) != nil {
+                            Button("Start") { run.start(place.id) }
+                                .disabled(isRunning(run))
+                                .accessibilityIdentifier("\(TrainingStartSheet.accessibilityId).start.\(place.id)")
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                }
+            }
+            if let run, teaches { runSection(run) }
+        } else if !hasNote {
+            ProgressView().controlSize(.small)
+        }
+    }
+
+    private func isRunning(_ run: RunControls) -> Bool {
+        run.store.trainingRuns[run.modelId].map { !$0.isFinished } ?? false
+    }
 
     /// The run: its words, Stop while it goes, and the held-out score at the end.
-    @ViewBuilder private var runSection: some View {
-        if let note = store.trainingNotes[modelId] {
+    @ViewBuilder private func runSection(_ run: RunControls) -> some View {
+        if let note = run.store.trainingNotes[run.modelId] {
             Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
         }
-        if let run = store.trainingRuns[modelId] {
+        if let state = run.store.trainingRuns[run.modelId] {
             Section("Training") {
                 HStack {
-                    if !run.isFinished { ProgressView().controlSize(.small) }
-                    Text(run.words)
+                    if !state.isFinished { ProgressView().controlSize(.small) }
+                    Text(state.words)
                     Spacer()
-                    if !run.isFinished {
-                        Button("Stop") { Task { await store.stopTraining(modelId) } }
-                            .accessibilityIdentifier("\(Self.accessibilityId).stop")
+                    if !state.isFinished {
+                        Button("Stop") { Task { await run.store.stopTraining(run.modelId) } }
+                            .accessibilityIdentifier("\(TrainingStartSheet.accessibilityId).stop")
                     }
                 }
-                if run.isDone {
-                    LabeledContent("Held-Out Score", value: store.trainingScore(modelId) ?? TrainingStartSheetFacts.notMeasured)
+                if state.isDone {
+                    LabeledContent(
+                        "Held-Out Score",
+                        value: run.store.trainingScore(run.modelId) ?? TrainingStartSheetFacts.notMeasured
+                    )
                 }
             }
         }
