@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
+from fichero_server.api.errors import ErrorDetail
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.main import assert_library_reads_every, documents_under, get_library_database
 from fichero_server.core.off_loop import off_loop
@@ -105,7 +106,8 @@ def _lines(db: Database, http: Request, library_path: str, folder_id: str, kind:
     return _lines_of(db, scope, kind=kind, level=level)
 
 
-@router.get("/vocabulary", response_model=VocabularyResponse, operation_id="terms_vocabulary")
+@router.get("/vocabulary", response_model=VocabularyResponse, operation_id="terms_vocabulary",
+            responses={404: {"model": ErrorDetail, "description": "The folder is not a live document of this project."}})
 @off_loop
 def vocabulary(
     http: Request,
@@ -130,7 +132,8 @@ def vocabulary(
     return VocabularyResponse(kind=kind, level=level, **body)
 
 
-@router.get("/concordance", response_model=ConcordanceResponse, operation_id="terms_concordance")
+@router.get("/concordance", response_model=ConcordanceResponse, operation_id="terms_concordance",
+            responses={404: {"model": ErrorDetail, "description": "The folder is not a live document of this project."}})
 @off_loop
 def concordance(
     http: Request,
