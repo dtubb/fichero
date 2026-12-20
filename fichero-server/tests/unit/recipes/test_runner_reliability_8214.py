@@ -90,8 +90,8 @@ def test_a_run_stopped_after_page_247_recovers_those_pages_once_each_and_never_r
     assert "ran_on" not in json.loads(jobs.detail_text(db, job_id)).get("steps", [{}])[0], "the detail did not grow"
     # the engine died: the next run of the step reads the rows back as its own, and the history scan sees them too
     step = {"state": "running"}
-    runner._fold_noted(db, job_id, 0, step)
-    runner._fold_noted(db, job_id, 0, step)
+    done.fold_noted(db, job_id, 0, step)
+    done.fold_noted(db, job_id, 0, step)
     assert step["ran_on"] == [p.id for p in pages[:247]]
     db.execute("UPDATE jobs SET state = 'failed' WHERE id = ?", [job_id])
     assert done.pages_a_run_did(db, "find-names-tag-words") == {p.id for p in pages[:247]}
