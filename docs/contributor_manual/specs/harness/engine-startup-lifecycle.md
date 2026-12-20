@@ -1,9 +1,9 @@
-# Engine startup and shutdown — Design Spec (#3947)
+# Engine startup and shutdown — Design Spec (#3947, #8258)
 
 > Milestone: engine-startup-lifecycle
 > Manual: docs/contributor_manual/guide/16-the-embedded-engine.md
 
-> Design-led (Testing Constitution). **Status: APPROVED - 2026-12-06, reviewed by Fable, approved by the manager on the owner's delegation**
+> Design-led (Testing Constitution). **Status: APPROVED - 2026-12-06, reviewed by Fable, approved by the manager on the owner's delegation; revised 2026-12-19 for #8258 (the instant window), on the owner's request**
 > Tags: **[OK]** built and tested · **[PARTIAL]** built in part, the rest named · **[GAP]** wanted, not built ·
 > **[BROKEN]** the code contradicts the intent (two paths do one job, or a check is missing).
 >
@@ -15,7 +15,12 @@
 > - `ai/ai-settings.md` (section K): provider keys, their storage and their push to the engine on connect (#4819).
 > - `source/engine-silent-failures.md`: what the engine log says when something fails (#6311).
 > - `ui/activity-pane.md` and `compute/runner-reliability.md`: what a restart or a quit does to running work.
-> - `harness/performance-sweep.md`: the method for every perf test; this spec only names the launch budgets.
+> - The perf method (`harness/performance-sweep.md`, superseded: its `perf-sweep.*` ids now live in
+>   `harness/building-fichero-locally.md`): how a launch is captured (`perf-sweep.source.app-log-phases`: the
+>   `LaunchProfile` lines read live with `log stream`), the W6 launch workload (`perf-sweep.workload.set`: cold, to
+>   `launch-to-engine-ready`, on W1's library) and how a budget becomes a ratcheted figure (`perf-sweep.ratchet.budgets`,
+>   `scripts/perf_baseline.json`). This spec names the launch budgets and the milestones they are read from; that spec
+>   owns how they are run and held.
 
 ## Intent (the design)
 
@@ -26,9 +31,17 @@ when the app quits (never kept warm between launches: question 35). A window wat
 starts, stops or reconnects it. There is one engine per socket: an engine left by an earlier run is ended at launch,
 and an engine that belongs to someone else is the person's choice, never taken or killed silently.
 
-Launch takes seconds and is measured: every launch step has a budget, a launch writes one summary line, and a step
-over budget on a release build is a failing test. Nothing calls the engine before it is ready, and a launch asks
-only for what the first window shows.
+**Show, then refresh (#8258).** The window opens at once with the last-known projects, sidebar and open document,
+drawn from a local snapshot the app wrote the last time it had live data; the engine starts in parallel. Each panel
+shows its cached content, marked as cached, and swaps to live data panel by panel as the engine answers. There is
+never a blank window or a blocking "connecting" screen, and an action that needs the engine waits in a queue or shows
+a small inline state on its control, never a modal. Activity Monitor and Mail work this way: they draw what they
+had, then refresh it. No model loads at startup; the time to live data is the engine's own start and the front
+project's open, and both are cut to what the first window needs.
+
+Launch is measured: every launch step has a budget (the window within 300 ms of process start; live front-project
+data within 1.5 s warm and 4 s cold), a launch writes one summary line, and a step over budget on a release build is
+a failing test. Nothing calls the engine before it is ready, and a launch asks only for what the first window shows.
 
 The rule for all work in this milestone: one path for each job. A step that needs a start, a restart, a readiness
 check or a library close uses the one that exists; no step adds a second one beside it.
@@ -39,7 +52,12 @@ check or a library close uses the one that exists; no step adds a second one bes
   backoff, and the child exits when its parent is gone (`FICHERO_PARENT_PID`). We adopt this and do not use a
   launch agent, because the engine must never outlive the app (question 35, #5272).
 - **Readiness is not liveness** (the Kubernetes probe split): `GET /api/health` answering is "alive"; ready means an
-  authenticated `GET /api/registry` also answers. The app has one probe type for both (`EngineReadinessProbe`).
+  authenticated call also answers. The app has one probe type for both (`EngineReadinessProbe`). Today that call is
+  `GET /api/registry`, which opens `global.fichero`; `engine.launch.ready-without-global-library` makes it a call
+  that opens no database (#8258).
+- **Show, then refresh** (Activity Monitor, Mail, and the stale-while-revalidate cache rule of HTTP): draw the last
+  known state at once, mark it as such, and replace it when fresh data arrives. Adopted for the window (#8258); the
+  snapshot is the app's own file, never a copy of a project's database.
 - **Budgets held by a ratchet**, as Xcode's launch metrics and web performance budgets do: a number per step, checked
   on a release build, never on a debug build.
 - **Folded in from earlier work** (all now deleted or closed; this spec is the one place): the app-owns-the-engine
@@ -47,23 +65,32 @@ check or a library close uses the one that exists; no step adds a second one bes
   Connection & Startup Bulletproofing" (#110), the startup series (#3111, #3945, #4057), the engine start speed-up
   plan, the engine sandbox entitlements plan and the signing ladder (agent-work notes), and the provisioning modes
   review. The launch findings of 2026-11 (#6371, #6372, #6375, #7078, #7105) are the source of the launch behaviours.
+  The startup findings of #8258 (two static reviews of the launch path, 2026-12-19, with their file:line evidence
+  cited in each behaviour below as "Found") are the source of the instant-window section.
 - **Not carried forward:** showing the engine's `starting` list as progress in the connection view (the budgets
   make a multi-second wait the failure, not something to decorate); a three-way ownership type (the two cases cover
   every button that exists); a 1,000-page health perf test (the existing test fails when health waits on a library).
 
 ## What the person sees
 
-- **Where it opens:** nothing to open. The main window appears, and its content pane shows the connection view until
-  the engine is ready, then the project. Settings › Engine has Restart and the log. A conflict (another engine holds
-  the socket or the port) is an alert on the window with its choices.
-- **Empty:** a first launch with no project opens My Project; the connection view is never shown once the engine is
-  ready.
-- **Loading:** "Starting…" in the connection view while the engine starts; a project that is still loading says so
-  in its pane and never stays there for good.
-- **Error:** an engine that cannot start names why in words and offers Retry and Quit, only after the automatic
-  restarts are spent; a conflict names who holds the socket and waits for the choice.
-- **Acceptance:** on a release build with three projects, the window's first frame is within 1.5 s of process start
-  and all three projects are ready within 9 s; the launch summary line names every step with its time and budget.
+- **Where it opens:** nothing to open. The main window appears at once with the projects, sidebar and open document
+  of the last session, drawn from the launch snapshot; the engine's state is the toolbar item, never a screen over
+  the content. Settings › Engine has Restart and the log. A conflict (another engine holds the socket or the port) is
+  an alert on the window with its choices.
+- **Empty:** a first launch (no snapshot) opens My Project's empty shell at once; its sidebar fills when the engine
+  answers. There is no connection view.
+- **Loading:** each panel drawn from the snapshot carries a small "cached" mark (the sidebar, the document list, the
+  open document's header) and swaps to live data on its own as the engine answers; a panel with nothing cached shows
+  its own inline placeholder. An action that needs the engine shows a small spinner on its control and runs when the
+  engine is ready. A project that is still loading says so in its pane and never stays there for good.
+- **Error:** the cached window stays usable in every failure. An engine past its budget says "Still starting" in the
+  toolbar; one that cannot start names why in words in an inline bar with Retry and Quit, only after the automatic
+  restarts are spent; a project on a drive that is not connected stays in the sidebar, dimmed, and opens when the
+  drive appears; a conflict names who holds the socket and waits for the choice.
+- **Acceptance:** on a release build with three projects, the window's first frame, with the snapshot drawn, is within
+  300 ms of process start; the front project's live data replaces the cached panels within 1.5 s warm and 4 s cold;
+  all three projects are ready within 9 s; no frame of the launch shows a blank content pane or a connecting screen;
+  the launch summary line names every step with its time and budget.
 
 ## Behaviors
 
@@ -112,7 +139,7 @@ check or a library close uses the one that exists; no step adds a second one bes
 - `engine.launch.saved-libraries-probed-off-main` — **[OK]** (#7105) saved project paths are checked off the main thread, all at once, for at most 1 s; a path on a volume that has not answered stays saved and opens when it answers. Test: `fichero/Tests/Unit/general/Models/SavedLibraryProbeTests.swift`.
 - `engine.launch.tool-stack-not-before-ready` — **[OK]** (#7105, #4690) the engine imports at most 823 modules to answer health; the tools package, the saved MCP servers' tools and the warm-up all load after the readiness signal. Tests: `fichero-server/tests/unit/api/test_lazy_engine_imports.py`, `fichero-server/tests/unit/mcp/test_mcp_tools_load_at_start.py`.
 - `engine.launch-path-never-blocks-main` — **[PARTIAL]** (#3979, #3980, #3928) built: the port poll, the sweep and the TLS preparation run off the main thread (`fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift`). Not done: the two main-thread hangs (601 ms, 991 ms) and the 729 ms static-init cost of the 2026-07 trace have not been traced again on a release build; each is fixed or closed with the new trace.
-- `engine.launch.budgets-per-step` — **[PARTIAL]** (#7262, #4538, #4441) a launch writes one summary line (`LaunchProfile`, "launch summary": each step's ms against its budget, slowest first), and a step over budget on a release build fails the launch perf test, which runs in the release gate and never in the builder's ladder. Starting budgets (release build, warm disk, three projects), each then held by the ratchet: first frame 1,500 ms from process start; engine spawned 500 ms later; first health 2,000 ms after spawn; ready 1,000 ms later; front project 1,500 ms; all projects 3,000 ms. Built: `LaunchSummary` formats the line and `LaunchProfile` logs it once at `all libraries ready` (`fichero/Tests/Unit/general/App/LaunchSummaryTests.swift`); `scripts/perf_launch_check.py` is red when the log's `launch summary:` line marks a step OVER (`fichero-builder/tests/test_launch_budgets.py`). Not built: the nightly step that launches a release build and hands its log to the script, and the line read on a release build.
+- `engine.launch.budgets-per-step` — **[PARTIAL]** (#7262, #4538, #4441) a launch writes one summary line (`LaunchProfile`, "launch summary": each step's ms against its budget, slowest first), and a step over budget on a release build fails the launch perf test, which runs in the release gate and never in the builder's ladder. Starting budgets (release build, warm disk, three projects), each then held by the ratchet: first frame 1,500 ms from process start; engine spawned 500 ms later; first health 2,000 ms after spawn; ready 1,000 ms later; front project 1,500 ms; all projects 3,000 ms. Built: `LaunchSummary` formats the line and `LaunchProfile` logs it once at `all libraries ready` (`fichero/Tests/Unit/general/App/LaunchSummaryTests.swift`); `scripts/perf_launch_check.py` is red when the log's `launch summary:` line marks a step OVER (`fichero-builder/tests/test_launch_budgets.py`). Not built: the nightly step that launches a release build and hands its log to the script, and the line read on a release build. Was the starting set: #8258 tightens the first frame to 300 ms and adds the live front-project budgets (1.5 s warm, 4 s cold) in `engine.launch.instant-budgets`, which the same summary line and script hold.
 - `engine.launch.app-budgets-from-launch-profile` — **[PARTIAL]** (#4441) built: `scripts/perf_launch_check.py` reads one launch log and holds the first window to 3,000 ms, `connect() entry` to 1,000 ms after `applicationWillFinishLaunching`, the ContentView first frame to 1,500 ms from process start, and the front project (1,500 ms) and every project (3,000 ms) after `markReady`; a launch that did not log a milestone is red (`fichero-builder/tests/test_launch_budgets.py`). Not done: the nightly step that launches a build on a check runner and hands its log to the script.
 - `engine.launch.engine-health-budget` — **[PARTIAL]** (#7262) built: a perf test starts `main()` twice and holds first health to 8 s and the CPU spent to 1.6 times the import cost (`fichero-server/tests/perf/test_engine_launch_budget_perf.py`). Not done: a green wall-clock figure read on a quiet check runner, and the 2 s first-health budget on a release build.
 - `engine.adopting-a-live-engine-is-instant` — **[PARTIAL]** (#5257) built: adopting a running dev engine has no fixed wait, and health answers while a library opens (`fichero-server/tests/unit/api/test_health_while_a_library_opens_5257.py`). Not done: the launch measured again with a dev engine already up (6.1 s before the fix).
@@ -131,6 +158,42 @@ check or a library close uses the one that exists; no step adds a second one bes
 - `engine.log-rotates-by-size` — **[OK]** (#3947) `engine.log` rotates at 10 MB keeping five, by the engine itself, given its path in `FICHERO_ENGINE_LOG_PATH`; a rotated file is never replaced. Test: `fichero-server/tests/unit/core/test_engine_log.py`.
 - `engine.logs-pruned-at-launch` — **[OK]** (#3947) at start, rotations past five and logs older than 14 days are deleted, only inside a real `Logs/Fichero` folder. Test: `fichero-server/tests/unit/core/test_engine_log.py`.
 - `engine.repeated-log-line-collapses` — **[OK]** (#3947) a repeating log line is written once with a count. Tests: `fichero-server/tests/unit/core/test_log_throttle.py`, `fichero-server/tests/unit/core/test_failure_ledger.py`.
+
+### The instant window, then live data (#8258)
+
+Found by #8258's two reviews (estimates, not a measured launch; each fix is measured by `engine.launch.instant-budgets`):
+no model loads at startup; the time to live data goes to the engine's imports before its socket binds, a second
+engine process for TLS on a cache miss, a health answer that opens the shared database and imports scipy, a readiness
+call that opens `global.fichero`, a project open that redoes its migrations, and a serial chain after ready.
+
+#### The window from a snapshot
+
+- `engine.launch.window-from-snapshot` — **[GAP]** (#8258) Why: the window is the app's, not the engine's; it can draw what it showed last time before any process starts. The first frame draws the last session from a launch snapshot and waits on nothing else. What is snapshotted, per open project: its name, colour and place in the project list; the sidebar's roots and the children of each expanded folder (id, title, kind, child count); the selected folder's first screen of document rows (id, title, kind, page count, modified date); the open document's tabs, its id, title and last page number; and the selection. Never page text, OCR, entities, conversations, thumbnails of page content, tokens or keys. Where: one file per project under the app's own `Application Support/Fichero/LaunchSnapshots/` (the container's in the App Store build), mode 0600, excluded from backups, never inside the `.fichero` package and never sent to the engine. Fresh: written after a live load of the sidebar or the visible folder (at most once every 5 s) and at quit, atomically (write then rename); it records the app version, the engine's schema version and the time it was taken; one from another app version, or that will not decode, is deleted and the window opens as a first launch, never half-drawn; closing or removing a project deletes its snapshot. Acceptance: with a snapshot on disk and the engine binary missing, the window draws the project list, the sidebar and the open document's header within 300 ms of process start, each marked cached; a snapshot file holds none of the excluded fields (a test decodes it and checks the keys).
+- `engine.launch.saved-projects-never-block-first-frame` — **[GAP]** (#8258, #7105) Why: a disconnected drive or a slow cloud volume must not cost the window a second. The first frame takes the saved project list from the snapshot and never waits on the saved-volume probe or a security-scoped bookmark; the probe and the bookmark resolution run after the first frame, off the main thread, and dim a project whose drive does not answer. Found: `FicheroApp.swift:260` runs `restoreSavedLibraries()` in `FicheroApp.init` on the main actor, and `SavedLibraryProbe.swift:37` waits up to 1 s on the caller (`engine.launch.saved-libraries-probed-off-main` moved the checks off the main thread, not the wait); `restoreSavedLibraries()` runs a second time after ready (`LibraryManager+Helpers.swift:127`). Acceptance: with a saved project on a volume that never answers, the first frame is within 300 ms and that project shows dimmed; restore runs once per launch.
+- `engine.launch.no-connecting-screen` — **[GAP]** (#8258) Why: a screen that says "connecting" is a blank window with words on it. No pane is ever replaced by a connection or starting view: the engine's state lives in the toolbar item, and each panel shows its cached content with a small "cached" mark, or its own inline placeholder when nothing is cached, and swaps to live data on its own as its first engine answer arrives, one panel at a time. A cached row the live answer no longer has is removed in that swap, never left. Acceptance: a UI test that starts the app against an engine stub which answers 3 s late sees the sidebar and document list drawn (marked cached) before the stub's first answer, no frame with an empty content pane, and each mark gone after its panel's live answer.
+- `engine.launch.actions-queue-not-modal` — **[PARTIAL]** (#8258, #6375) Why: a click during launch is the person's intent; it must not be lost or met with a dialog. An action that needs the engine while it starts waits and shows a small spinner on its control; it runs when the engine is ready, and fails inline on that control (with Retry) when the wait ends. Built: `EngineReadyMiddleware` holds every request except health, pairing and sign-in until `EngineReadyGate` opens, for at most 45 s, then fails as `EngineNotReadyError` (`fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineReadyGateTests.swift`). Not built: the spinner on the control, and the inline failure in place of each caller's own alert; no action started during launch shows a modal.
+
+#### The engine's start budget
+
+- `engine.launch.socket-bound-before-routes` — **[GAP]** (#8258, #7105) Why: the client waits on the socket, not on route modules it will not call for seconds. The engine binds its socket and answers `/api/health` ("starting", with the route groups still loading named) before it imports the route groups; the groups the first window calls (registry, library open, documents, auth) mount first and the rest after, and a route group the build's tier hides is never imported. A request to a group still loading waits for it, never 404s. Found: `__main__.py` imports `fichero-server/src/fichero_server/api/main.py` and its about 95 route modules before `uvicorn.Server` takes the socket (`__main__.py:637`), including the release-hidden groups that `register_tiered_routes()` then drops (estimated 1 to 5 s). Acceptance: the engine imports no `fichero_server.api.routes` module before its socket accepts; a release-tier engine never imports a hidden group; `engine.readiness-probe-proves-routes` still holds once every group has loaded.
+- `engine.launch.no-tls-prep-in-local-mode` — **[GAP]** (#8258) Why: the local transport is a Unix socket; certificates are for Sharing. With Sharing off, a launch starts one engine process and prepares no TLS material, so a TLS cache miss never delays the window or the engine; TLS is prepared when Sharing is turned on, off the launch path. Found: a cache miss runs a second engine process, `Fichero Server --prepare-local-access` (`EmbeddedBackendService+TLS.swift:146`), before the real engine, and turns the ahead-of-window start off (2.7 to 4.7 s on a first run or after each update). Acceptance: with the TLS cache deleted and Sharing off, a launch spawns exactly one engine process and the launch summary has no TLS step.
+- `engine.launch.health-opens-nothing` — **[GAP]** (#8258, #6371) Why: health is the first answer the app waits on; it must cost microseconds. `/api/health` never opens a database (the shared database, `global.fichero` or a project), never imports scipy, numpy or a model runtime, and never runs a subprocess on the event loop; facts that need one of those are computed in the background and reported as "starting" until they are known. The shared database opens without rebuilding its indexes, which are rebuilt only after a WAL replay or a schema change (`engine.unique-indexes-rebuilt-after-wal-replay` keeps that case). Found: every health answer passes `_with_server_proof`, which calls `_sharing_health()` and so `get_app_db()` (`fichero-server/src/fichero_server/api/main.py:2654`), waiting on the open that `engine.launch.health-answers-before-the-rest` meant to keep out of it; the Kraken version check imports `scipy.ndimage` (`fichero-server/src/fichero_server/llm/kraken_runtime.py:819`, reached from `fichero-server/src/fichero_server/api/main.py:2369`); the sharing report runs tailscale (`fichero-server/src/fichero_server/security/sharing_report.py:49-51`); the shared database rebuilds its secondary indexes on every open (`fichero-server/src/fichero_server/db/app.py:201`). Acceptance: the first `/api/health` answer of a fresh engine leaves `scipy` out of `sys.modules`, has opened no DuckDB file and started no subprocess.
+- `engine.launch.ready-without-global-library` — **[GAP]** (#8258) Why: readiness proves the engine answers and the token works; it needs no project. Ready is health plus one authenticated call that opens no database; `global.fichero` opens in the background, after the front project's open has started, and a request that needs it waits for it. Found: `EngineReadinessProbe` reads `GET /api/registry` (`EngineReadinessProbe.swift:211`), which waits on the shared database and opens `global.fichero` with its migrations and CHECKPOINT (0.5 to 2 s). Acceptance: a stub that delays the opening of `global.fichero` by 5 s does not delay the readiness probe; the probe's authenticated leg is the one existing probe type (`EngineReadinessProbe`), not a second one.
+- `engine.launch.app-store-starts-ahead` — **[GAP]** (#8258, #3749) Why: the App Store build's person waits for the same engine; it should start as early. The App Store build starts its engine ahead of the first window as the DMG build does, without the orphan sweep it may not run; its socket check runs off the main actor. Found: `launchesAheadOfTheWindow` is `false` under `FICHERO_APP_STORE` (`EmbeddedBackendService+Ports.swift:237`), so the engine spawns behind the first window's layout (estimated 2 to 2.6 s). Acceptance: an App Store build's launch summary shows the engine spawned before the first frame, as the DMG build's does; `check_mas_flag_containment` still holds.
+
+#### Opening the front project
+
+- `engine.launch.library-open-skips-done-work` — **[GAP]** (#8258) Why: a project opened yesterday needs no migration today. A project records the schema and maintenance version it was last brought to; an open that finds it current runs no migration, no repair or relativize scan and no open-time CHECKPOINT; each migration runs once per open (none twice); the synced-folder rescan, which hashes files, runs after the open has returned, in the background. An old project still migrates in full, and `engine.unreplayable-wal-is-set-aside`'s rule (a migration run ends in a CHECKPOINT) still holds for the opens that migrate. Found: `migrate_workflow_table`, `migrate_saved_search_table` and `migrate_provider_refs_table` run in `fichero-server/src/fichero_server/db/__init__.py:1188` and again in `fichero-server/src/fichero_server/db/manager.py:289-291`; the open-time CHECKPOINT (`fichero-server/src/fichero_server/db/__init__.py:1233`); `sync_folder.rescan` inside the open (`fichero-server/src/fichero_server/db/manager.py:452`) (0.5 to 6 s, with the size of the project). Acceptance: the second open of an unchanged project runs zero migrations and zero CHECKPOINTs (counted by the test) and returns before the rescan starts; a project at the previous schema version is migrated once.
+- `engine.launch.progressive-load-order` — **[PARTIAL]** (#8258, #5228) Why: the person looks at the front project's sidebar first. After ready, work runs in the order the eye reaches it: the front project's roots, then its visible folder's rows, then the side panels (conversations, comparisons, trained models, knowledge counts, saved searches, trash), then the other projects; sign-in, token renewal and the session and identity loads run beside the front project's open, not before it; the sidebar draws as soon as its roots answer, without waiting on the side panels; the readiness poll stays at 50 to 100 ms until ready. Built: the front project loads first and the others after it, concurrently, and the side panels' fetches run concurrently after the visible folder (`LibraryManager+Helpers.swift`, per #8258's reviews); `engine.launch.library-lists-load-on-demand` keeps the workflows out of a launch (`fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift`). Not built: sign-in, renewal, session and identity run in series before the front project's open (`EngineLifecycleController.swift`, `AppState+Readiness.swift`); the front project is marked loaded only after all side-panel fetches; the poll backs off to 250 ms after 1 s (`EmbeddedBackendService+Readiness.swift`).
+
+#### When something goes wrong
+
+- `engine.launch.cached-ui-survives-engine-trouble` — **[GAP]** (#8258, #4064) Why: a slow or crashed engine must not take the person's window away. In every failure the cached window stays drawn and browsable (the sidebar can be expanded as far as the snapshot reaches, the open document's header stays): an engine past its budget shows "Still starting" in the toolbar and nothing else changes; an engine that crashes is restarted by `engine.auto-respawn-bounded-backoff` while the cached panels stay, and only when the restarts are spent an inline bar (not a sheet or a modal) names why with Retry and Quit; a project on a drive that is not connected stays in the list, dimmed, with "Drive not connected", and loads when the drive appears; a panel whose live load fails keeps its cached content with the mark and says so inline. Acceptance: a UI test with an engine stub that exits after its first answer sees the cached sidebar stay drawn through five restarts and then the inline bar, with no modal; a snapshot project on a missing volume is listed dimmed.
+
+#### Measured
+
+- `engine.launch.instant-budgets` — **[GAP]** (#8258, #7262) Why: "instant" is a number or it drifts. `LaunchProfile` emits one signpost per milestone: `window first frame`, `snapshot drawn`, `engine spawned`, `engine socket bound`, `engine healthy`, `engine ready`, `front project roots live`, `front project live` and one `panel live (<name>)` per panel; the launch summary line holds them against these budgets (release build, three projects): first frame with the snapshot drawn under 300 ms from process start; front project live under 1,500 ms warm and under 4,000 ms cold (the first launch after a reboot); all projects under 9,000 ms. `scripts/perf_launch_check.py` is red on a step over budget, as `engine.launch.budgets-per-step` describes, and the perf method (`perf-sweep.ratchet.budgets`) holds the figures as they fall. Acceptance: a launch log missing any of these milestones is red; a log over a budget is red with the step named.
+- `engine.launch.startup-timing-test` — **[GAP]** (#8258) Why: the builder cannot launch the Mac app, but it can start the engine; most of #8258's seconds are on the engine side. A pytest the builder's ladder runs starts `python -m fichero_server` on a temporary socket with a small fixture project and checks, in one engine start: no route module is imported before the socket accepts; the first health answer has opened no database and imported no scipy; readiness needs no `global.fichero`; the second open of the project runs no migration and no CHECKPOINT; and wall-clock socket-bound and front-project-open times under ceilings generous enough for a shared runner (the release figures are held by `engine.launch.instant-budgets`, not here). Acceptance: each check fails today on the base for its Found above, and is green once its behaviour is built; a check that cannot run fails, never skips.
 
 ## Build order
 
@@ -226,6 +289,57 @@ Stage 1 comes first because every later step would otherwise be done once per pa
 - Depends on: 2.1
 - Size: S
 
+### Stage 4 — The instant window (#8258)
+
+Measurement first, so every later step shows its seconds; then the engine's start, then the window.
+
+#### Step 4.1 — the instant budgets and the engine startup-timing test (#8258)
+- Behaviours: `engine.launch.instant-budgets`, `engine.launch.startup-timing-test`
+- Tests: fichero-builder/tests/test_launch_budgets.py (new cases in that file: the new milestones and budgets), test_engine_startup_timing_8258.py (new, under fichero-server/tests/perf)
+- Size: M
+
+#### Step 4.2 — health opens nothing, readiness opens no project (#8258)
+- Behaviours: `engine.launch.health-opens-nothing`, `engine.launch.ready-without-global-library`
+- Tests: test_health_opens_nothing_8258.py (new, under fichero-server/tests/unit/api), fichero/Tests/Unit/general/App/HeartbeatRetriesClosedConnectionTests.swift
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.3 — the socket binds before the route groups import (#8258)
+- Behaviours: `engine.launch.socket-bound-before-routes`
+- Tests: fichero-server/tests/unit/api/test_lazy_engine_imports.py (new cases in that file: no route module before the socket accepts; no hidden-tier group in a release tier), fichero-server/tests/unit/api/test_health_proves_routes_4874.py
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.4 — one engine process, started ahead of the window in both builds (#8258)
+- Behaviours: `engine.launch.no-tls-prep-in-local-mode`, `engine.launch.app-store-starts-ahead`
+- Tests: fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift (new cases in that file: no TLS step with Sharing off; the App Store build launches ahead of the window)
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.5 — a current project opens without redoing its migrations (#8258)
+- Behaviours: `engine.launch.library-open-skips-done-work`
+- Tests: test_library_open_skips_done_work_8258.py (new, under fichero-server/tests/unit/db), fichero-server/tests/unit/db/test_wal_poison_recovery.py
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.6 — the window from a snapshot, never waiting on a drive (#8258)
+- Behaviours: `engine.launch.window-from-snapshot`, `engine.launch.saved-projects-never-block-first-frame`
+- Tests: LaunchSnapshotTests.swift (new, under fichero/Tests/Unit/general/Models), fichero/Tests/Unit/general/Models/SavedLibraryProbeTests.swift
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.7 — panels show cached, then live; no connecting screen (#8258)
+- Behaviours: `engine.launch.no-connecting-screen`, `engine.launch.progressive-load-order`
+- Tests: fichero/Tests/UI/general/Launch/ColdLaunchReachesLibraryUITests.swift (new cases in that file: a late stub sees cached panels first), fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift
+- Depends on: 4.6
+- Size: M
+
+#### Step 4.8 — actions queue inline, and the cached window survives engine trouble (#8258)
+- Behaviours: `engine.launch.actions-queue-not-modal`, `engine.launch.cached-ui-survives-engine-trouble`
+- Tests: fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineReadyGateTests.swift, fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift, fichero/Tests/UI/general/Launch/LaunchStabilityUITests.swift (new cases in that file: a crashing stub keeps the cached sidebar)
+- Depends on: 4.7
+- Size: M
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -238,7 +352,7 @@ Stage 1 comes first because every later step would otherwise be done once per pa
 | Click-around (XCUITest, Mac) | y | a cold launch reaches the project inside its budgets | `fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift` |
 | iPhone (iOS) | n | iPhone runs no engine (`transport/transport-http-uds.md`, Stage 3) | n/a |
 | iPad | n | as iPhone | n/a |
-| Load (#4634) | y | first health, CPU at ready, idle footprint | `fichero-server/tests/perf/test_engine_launch_budget_perf.py`, `test_engine_cold_start_perf.py` |
+| Load (#4634) | y | first health, CPU at ready, idle footprint; the engine startup-timing test (#8258, Step 4.1) | `fichero-server/tests/perf/test_engine_launch_budget_perf.py`, `test_engine_cold_start_perf.py`, `test_engine_startup_timing_8258.py` (Step 4.1) |
 
 ## Documentation matrix
 
@@ -256,6 +370,10 @@ Stage 1 comes first because every later step would otherwise be done once per pa
   current macOS, or ship a guard around move-transitioned AppKit controls now? Recommended: wait; keep the issue open
   at P0 with `needs-your-test`, and Step 3.6 starts when a report names the control. A guard written without the
   control is a guess.
+- **#8258, a shared project in the launch snapshot.** A project served by another person's Mac shows titles that are
+  theirs. Snapshot it like a local project (the titles already reach this Mac's screen and memory), or leave it out
+  so nothing of theirs rests on this disk? Recommended: leave it out; it draws from live data only, with its own
+  inline placeholder. `engine.launch.window-from-snapshot` covers local projects until this is answered.
 
 Answered from the master plan and the rulings, no longer open: the engine is never kept warm between launches
 (question 35, #5272 closed); `litellm` and `botocore` leave the bundle if unused (question 36, Step 3.4); UDS at rest
