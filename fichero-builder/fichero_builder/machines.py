@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import functools
 import json
 import os
 import shutil
@@ -294,6 +295,7 @@ def eligible(cfg, names: tuple) -> tuple:
 def pytest_row(run):
     """Decorates check_tool._run: an engine pytest run (`remote`) writes one `check` row `pytest-run` with host, gate dir, backend
     (`ssh` or `local`) and outcome (#8091: a remote run left no row naming where it ran)."""
+    @functools.wraps(run)
     def wrapped(*a, **k):
         res = run(*a, **k)
         if k.get("remote") or (len(a) > 7 and a[7]):

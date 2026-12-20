@@ -1544,7 +1544,7 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
 
 - `local.flow.check-slots-from-runners` [OK] (#6589; built 2026-11-26; on with [check].slots_from_runners (default off: [check].parallel, as before); the count reads the pinned copy's [check], as the ladders do; a host with two gate dirs is probed once) — the number of ladders that run at once is counted each tick from
   the runners, not read as a fixed number. Each runner in `[check].remote` writes one `runner` row a tick (reachable,
-  cores, 1-minute load, free memory, free disk, free `/tmp`, swap in use). A runner gives `[check].slots_per_runner` slots (default 1) while its
+  cores, 1-minute load, free memory, free disk, free `/tmp`, swap in use). A host gives `[check].slots_per_runner` slots (default 1) once, however many of its gate dirs are listed in `[check].remote` and count (they share one CPU, #8091), while its
   row is under three ticks old (#7760: the loop's measured interval between ticks, 100-170 s in practice; the nominal sleep only on the first tick, when nothing is measured yet (the larger of the two is used); at most `ROUTE_ROW_S` / 3 a tick, so a runner that stopped answering stops counting), its load for each core is at most `[check].runner_max_load` (default 1.0), its free
   memory is at least `[check].runner_min_free_ram_gb` (default 4), its free disk at least `remote_min_free_gb`, its free `/tmp` at least 1 GiB (#7193; measured apart, so a small internal disk does not hide a big gate dir) and its
   swap not tight (#7762, `budget.swap_tight`: swap in use over `budget.SWAP_MB_MAX` refuses the runner only when its memory pressure (`kern.memorystatus_vm_pressure_level`, read by the probe) is warn or critical, or the swap grew over `SWAP_GROWTH_MB` since its row before, or the row carries neither reading; over `SWAP_MB_HARD` it always refuses, and so does critical pressure; the total in use alone refuses nothing, since macOS keeps old pages in swap for days); else it gives none and a ladder already on it finishes. `[check].parallel`, when set, is a ceiling and `[check].slots_min` (default 1) a floor (#7762: the count never goes under it, since a ladder is mostly light rungs and a heavy command still waits for its gate dir's own lock; the `slots` row still names why each runner does not count; the count reads the pinned copy's `[check]`, so a live edit of these keys does nothing until it is committed, as the `live-differs` rows say); with no runner counted
@@ -5841,7 +5841,12 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   tree is shipped, a python word becomes the runner's gate python, the runner's heavy lock is held and the copy is removed
   after; in place (light, none fits, or the runner is down) a heavy command holds this machine's heavy lock. One `ran` row
   (where, exit code); the command's exit code is the CLI's. ponytail: GitHub Actions as a place to run, once
-  ci-actions-2 is in. Tests: `fichero-builder/tests/test_route.py`.
+  ci-actions-2 is in. #8091: an engine pytest rung's fallback order (the router's pick first, then the slot's ring, then the retry
+  after a red) leaves out every runner whose fresh row does not fit (`runner_unfit`; a runner with no fresh row stays), so an
+  overloaded runner is never tried after a failed first choice; when every runner is left out the rung runs in place, or is NOT RUN
+  under `[train].infra_is_not_red`. Every engine pytest rung writes one `check` row, state `pytest-run`: `rung`, `host` (`here` when
+  it ran in place), `gate` dir, `backend` (`ssh` or `local`), `ok`, `exit_code` and `not_run`. Tests: `fichero-builder/tests/test_route.py`,
+  `fichero-builder/tests/test_runner_fallback_8091.py`.
 - `local.throughput.idle-while-waiting-is-a-row` [OK] (#6887) — with role entries the loop writes one `capacity` row a minute
   (per Mac: check and build slots running / declared, load per core, free GiB; and how many steps and proofs wait for a slot),
   which the status text and the console's Machines card read; and one `idle-while-waiting` row per 10 minutes while something
