@@ -114,7 +114,9 @@ def train(data: Path, adapter: Path, request: TrainExtractorHereRequest, gentle:
     command = lora_command(str(get_mlx_runtime().require_python_path()), request, data, adapter)
     log = adapter.parent / "mlx_lm.log"
     with log.open("wb") as sink:
-        child = subprocess.Popen(command, stdout=sink, stderr=subprocess.STDOUT)
+        # The command is an argument list without a shell; `base` is matched by the request's pattern and the
+        # interpreter path comes from the MLX runtime.
+        child = subprocess.Popen(command, stdout=sink, stderr=subprocess.STDOUT)  # nosemgrep: python.django.security.injection.command.subprocess-injection.subprocess-injection
         try:
             while child.poll() is None:
                 gentle.on_batch()  # raises the stop; a hold blocks here
