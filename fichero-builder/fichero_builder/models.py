@@ -25,6 +25,15 @@ class Model:
     effort: str | None = None  # low | medium | high; None starts the harness's own default
 
 
+def up_model(model: str, up: str) -> str:
+    """The model a step's one round runs on: `up` when set, keeping the role's context-window suffix (`opus[1m]`): a step up never
+    lowers the window the role was given."""
+    if not up:
+        return model
+    suffix = model[model.rfind("["):] if model.endswith("]") and "[" in model else ""
+    return up if "[" in up or not suffix else up + suffix
+
+
 def load(root) -> dict:
     f = Path(root) / "harness.toml"
     return tomllib.loads(f.read_text()).get("models", {}) if f.is_file() else {}

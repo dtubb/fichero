@@ -155,7 +155,7 @@ def test_handoff_ready_ends_the_worker_and_starts_a_successor_with_the_handoff_b
 def test_the_generation_cap_parks_instead_of_starting_another(root):
     (root / "wt").mkdir()
     ready = {**HEALTHY, "idle": True, "last_text": "HANDOFF READY"}
-    fake = Fake([ready, ready, ready])
+    fake = Fake([ready, {**ready, "turns": 2, "tokens": 500}, ready])
     assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, max_generations=2) == "parked"
     assert [e["what"] for e in journal.read() if e["event"] == "watch"][-1] == "park: 2 generations, the cap"
 
@@ -916,3 +916,34 @@ def test_a_step_is_recorded_at_the_head_the_prediction_left(root, tmp_path):
     fake.procs.read = read
     run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed)
     assert [r["sha"] for r in journal.read() if r["event"] == "step"] == ["cccc333"]
+
+
+def _handoff_run(root, states):
+    (root / "wt").mkdir(exist_ok=True)
+    fake = Fake(states)
+    end = run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None)
+    return end, [e for e in journal.read() if e["event"] in ("cost", "watch")]
+
+
+def test_the_ended_session_s_figures_are_not_recorded_again_for_its_successor(root):
+    ready = {**HEALTHY, "idle": True, "turns": 160, "tokens": 900, "last_text": "HANDOFF READY"}
+    end, rows = _handoff_run(root, [ready, ready, ready, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    assert end == "done"
+    costs = [(e["generation"], e["end"], e["turns"]) for e in rows if e["event"] == "cost"]
+    assert costs == [(1, "handoff", 160), (2, "done", 1)], "one cost row per real session: the old file read again is skipped"
+
+
+def test_two_handoffs_in_a_row_with_no_new_commit_park_the_lane_in_plain_words(root):
+    end, rows = _handoff_run(root, [{**HEALTHY, "idle": True, "turns": 5, "last_text": "HANDOFF READY"},
+                                    {**HEALTHY, "idle": True, "turns": 3, "tokens": 500, "last_text": "HANDOFF READY"}, HEALTHY])
+    assert end == "parked"
+    assert [(e["generation"], e["end"]) for e in rows if e["event"] == "cost"] == [(1, "handoff"), (2, "parked")], "the parked session is recorded once"
+    assert "2 handoffs in a row with no new commit" in [e["what"] for e in rows if e["event"] == "watch"][-1]
+
+
+def test_a_step_up_keeps_the_role_s_context_window():
+    from fichero_builder import models
+    assert models.up_model("opus[1m]", "opus") == "opus[1m]"
+    assert models.up_model("claude-fable-5-2[1m]", "claude-opus-5-5") == "claude-opus-5-5[1m]"
+    assert models.up_model("sonnet", "opus") == "opus" and models.up_model("sonnet", "") == "sonnet"
+    assert models.up_model("opus[1m]", "opus[200k]") == "opus[200k]"  # a window the step names itself is its own
