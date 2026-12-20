@@ -13,7 +13,11 @@ struct MissingLibraryRow: View {
             )
             Text(notice.message(for: path)).font(.caption).foregroundStyle(.secondary)
             if case .driveNotConnected = notice.cause(of: path) {
+                #if os(macOS)
                 Button("Look Again") { notice.lookAgain() }.buttonStyle(.link)
+                #else
+                Button("Look Again") { notice.lookAgain() }.buttonStyle(.borderless)
+                #endif
             }
         }
     }
