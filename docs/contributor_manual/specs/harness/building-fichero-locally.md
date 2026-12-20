@@ -7161,6 +7161,17 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   journal gets one `watch` row `nudge: reads: ...`; fewer reads get none. Test: `fichero-builder/tests/test_token_brief.py`
   (`test_many_whole_file_reads_before_a_first_commit_nudge_once_toward_the_index`, `test_few_reads_are_not_nudged`).
   Serves: fast.
+- `local.pace.smallest-model-starts-the-step` [OK] (#8216, #8188) — a step is sized when it is queued: its kind (test-fix,
+  guard, rename, doc-spec, builder-code or feature) from its brief, and a brief of 6,000 characters or less naming at
+  most 3 files. A small kind on the default Sonnet builder starts on Haiku; every other kind, and every role that asks for
+  its model (opus-builder, opus-long, spec review), runs on its role's model. A kind whose last 10 sized, landed steps were
+  first-time-green under 60% of the time starts one model up. After a red check, or two rounds with no commit, the step
+  runs one model up (Haiku, Sonnet, Opus); it never goes down mid-step, and a role's window suffix is never shortened.
+  Tests: `fichero-builder/tests/test_model_ladder.py`. Serves: fast.
+- `local.pace.model-report-per-kind` [OK] (#8216, #8188) — `builder model-report` prints, for each step kind and model, the
+  landed steps, the first-time-green rate, mean rounds, seconds, USD and tokens before the first commit, from the queue's
+  steps (the step row carries the USD, seconds and tokens a step took). Test:
+  `test_the_report_gives_each_kind_and_model_its_rate_rounds_time_cost_and_reading`. Serves: fast.
 - `local.pace.index-rule-is-replaced-in-every-brief` [BROKEN] (#8216) — when the code index does not answer, the grep
   line replaces the index rule in whatever brief the session gets (`local.speed.worker-starts-with-the-code-index-loaded`).
   Today `run.without_index_rule` replaces only a line that starts with the rule's first words, and

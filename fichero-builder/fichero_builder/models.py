@@ -3,6 +3,7 @@ a provider and a model; a role whose provider is not in [models].providers is a 
 silent fallback. A role changes model only by someone editing the file. Imports nothing from the engine."""
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,3 +63,70 @@ def _for_role(cfg: dict, role: str) -> Model:
     if effort is not None and effort not in EFFORTS:
         raise Question(f"harness.toml [models].{role} effort {effort!r} must be one of {list(EFFORTS)}")
     return Model(row["provider"], row["model"], int(row.get("context", Model.context)), effort)
+
+
+# The model ladder (#8216, #8188): the smallest model that lands a step starts it, one model up when it fails, never down mid-step.
+LADDER = ("haiku", "sonnet", "opus")
+SMALL_KINDS = ("test-fix", "guard", "rename", "doc-spec")  # these start on Haiku where the lane's model is Sonnet
+SMALL_BRIEF = 6000  # characters: a longer brief points at more than a small model reads
+SMALL_FILES = 3  # code and doc files a small step may name
+MIN_STEPS, MIN_GREEN = 10, 0.6  # a kind whose first-time-green rate over its last 10 sized steps is under 60% starts one model up
+_FILE = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+\.(?:py|swift|md|toml|json|html|sh|txt))\b")
+
+
+def kind_of(text: str) -> str:
+    """A step's kind from its brief: builder-code, guard, rename, test-fix, doc-spec, else feature."""
+    low, files = text.lower(), set(_FILE.findall(text))
+    if "scripts/check_" in low or re.search(r"\bguard\b", low):
+        return "guard"
+    if re.search(r"\brename\b", low):
+        return "rename"
+    if files and all("test" in f.rsplit("/", 1)[-1] for f in files) or re.search(r"\b(fix the (failing |flaky )?test|test fix)\b", low):
+        return "test-fix"
+    if any(f.startswith(("fichero-builder/", "scripts/harness_")) for f in files):
+        return "builder-code"
+    if (files and all(f.endswith(".md") for f in files)) or ("spec" in low and not files):
+        return "doc-spec"
+    return "feature"
+
+
+def _first_green(s: dict) -> bool:
+    return not s.get("fix_rounds", 0) and (not s.get("sized") or s.get("ran_on") == s["sized"])
+
+
+def sized_start(text: str, lane_model: str, steps: list[dict]) -> str:
+    """'haiku' for a small kind of step on a Sonnet lane, else '' (the lane's model). A kind whose last 10 sized, landed steps were
+    first-time-green under 60% of the time is not small any more."""
+    kind = kind_of(text)
+    if kind not in SMALL_KINDS or "sonnet" not in lane_model or len(text) > SMALL_BRIEF or len(set(_FILE.findall(text))) > SMALL_FILES:
+        return ""
+    last = [s for s in steps if s.get("kind") == kind and s.get("sized") and s.get("state") == "landed"][-MIN_STEPS:]
+    if len(last) >= MIN_STEPS and sum(_first_green(s) for s in last) / len(last) < MIN_GREEN:
+        return ""
+    return "haiku"
+
+
+def step_model(step: dict, lane_model: str) -> str:
+    """The model a sized step runs on now: its start model, one up once a check was red (`fix_rounds`) or two rounds went by with no commit;
+    never lower than the start, never past the top. An unsized step runs on its lane's model."""
+    start = step.get("sized")
+    if not start or start not in LADDER:
+        return lane_model
+    up = bool(step.get("fix_rounds") or (step.get("rounds", 0) >= 2 and not step.get("head")))
+    return LADDER[min(LADDER.index(start) + up, len(LADDER) - 1)]
+
+
+def report(steps: list[dict]) -> list[dict]:
+    """One row per (kind, model) over landed steps: steps, first-time-green rate, mean rounds, mean seconds, mean USD and mean tokens before
+    the first commit (the steps that recorded them)."""
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for s in steps:
+        if s.get("state") == "landed" and s.get("kind") and s.get("ran_on"):
+            groups.setdefault((s["kind"], s["ran_on"]), []).append(s)
+
+    def mean(g, k):
+        v = [x[k] for x in g if x.get(k) is not None]
+        return round(sum(v) / len(v), 4) if v else None
+    return [{"kind": k, "model": m, "steps": len(g), "first_green": round(sum(_first_green(x) for x in g) / len(g), 2),
+             "rounds": mean(g, "rounds"), "seconds": mean(g, "seconds"), "usd": mean(g, "usd"), "tokens_first": mean(g, "tokens_first")}
+            for (k, m), g in sorted(groups.items())]
