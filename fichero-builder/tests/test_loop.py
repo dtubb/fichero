@@ -3377,3 +3377,24 @@ def test_the_worker_journal_is_parsed_once_and_only_its_new_rows_after(tmp_path,
     with (tmp_path / "journal.jsonl").open("a") as f:
         f.write('{"event": "step", "n": 2}\n')
     assert [r["n"] for r in work._shared_rows(types.SimpleNamespace())] == [1, 2]
+
+
+def _ticks_every(gap_s, n=6):
+    """n tick rows `gap_s` apart written straight to the journal; returns the last one's epoch seconds."""
+    import time
+    base = int(time.time()) - n * gap_s
+    p = journal.path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a") as f:
+        for k in range(n):
+            ts = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(base + k * gap_s))
+            f.write(json.dumps({"ts": ts, "event": "loop", "state": "tick", "lanes": [], "busy": False}) + "\n")
+    return base + (n - 1) * gap_s
+
+
+@pytest.mark.parametrize("gap, limit", [(10, 90), (120, 360), (500, 600)])
+def test_the_heartbeat_limit_is_three_measured_ticks_between_90_s_and_10_min(state, gap, limit):
+    """#8259: a loop whose tick is work + sleep = `gap` s is silent only past max(3 x gap, 90 s), never past 10 min."""
+    last = _ticks_every(gap)
+    assert queue.heartbeat_check(30, 3, now=last + limit) is None
+    assert queue.heartbeat_check(30, 3, now=last + limit + 1) is not None

@@ -2525,14 +2525,23 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
     return 0, f"{alert_id}: {action}"
 
 
+HEARTBEAT_MIN_S, HEARTBEAT_MAX_S, HEARTBEAT_RECENT = 90.0, 600.0, 20  # the alert limit never under 90 s nor over 10 min; the last 20 ticks are "recent"
+
+
 def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = None) -> str | None:
     """The watchdog (dev-workflows.run.loop-alerts): reads only the journal. No `loop` tick row for more than `ticks` ticks
-    is an alert, once per silence (a later tick row ends it). Returns the new alert's id, or None."""
+    is an alert, once per silence (a later tick row ends it). The tick is the MEASURED one (work + sleep, the gap between the last
+    HEARTBEAT_RECENT tick rows, gaps over HEARTBEAT_MAX_S left out as not healthy): the limit is max(`ticks` x its median, 90 s),
+    never over HEARTBEAT_MAX_S; with no gap to measure it is `ticks` x `tick_s`. Returns the new alert's id, or None."""
     rows = journal.read()
     i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "loop" and rows[k].get("state") == "tick"), -1)
-    last = time.mktime(time.strptime(rows[i]["ts"], "%Y-%m-%dT%H:%M:%S")) if i >= 0 else None
+    at = [time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S")) for r in rows if r.get("event") == "loop" and r.get("state") == "tick"][-HEARTBEAT_RECENT:]
+    gaps = [y - x for x, y in zip(at, at[1:]) if 0 < y - x <= HEARTBEAT_MAX_S]
+    tick_s = statistics.median(gaps) if gaps else tick_s
+    limit = min(HEARTBEAT_MAX_S, max(ticks * tick_s, HEARTBEAT_MIN_S))
+    last = at[-1] if at else None
     age = (now or time.time()) - last if last is not None else None
-    if age is not None and age <= ticks * tick_s:
+    if age is not None and age <= limit:
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
         for r in rows[:i]:  # the silence ended: its alert is answered, so it never hangs around (owner 2026-11-04)
             if r.get("event") == "alert" and r.get("step") == "heartbeat" and r.get("id") not in answered:
@@ -2540,7 +2549,7 @@ def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = No
         return None
     if any(r.get("event") == "alert" and r.get("step") == "heartbeat" for r in rows[i + 1:]):
         return None  # already said for this silence
-    what = f"no loop tick for {int(age)} s (> {ticks} ticks of {tick_s:g} s)" if age is not None else "no loop tick in the journal"
+    what = f"no loop tick for {int(age)} s (> {limit:g} s: {ticks} measured ticks of {tick_s:g} s, 90 s to 10 min)" if age is not None else "no loop tick in the journal"
     # ponytail: no action to answer: KeepAlive restarts a dead loop; a wedged one needs the owner (launchctl kickstart -k)
     return alert("loop", "heartbeat", what, str(journal.path()), [])
 
