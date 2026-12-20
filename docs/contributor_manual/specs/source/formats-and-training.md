@@ -260,7 +260,14 @@ Rules for every format
   exports hold each word once; the conversion on open, in chunks, twice; a stop between chunks).
   **Why PARTIAL:** not yet checked on screen on the paderov page; hOCR and PAGE words-only files
   take the same path but are not pinned by their own fixture; and the page's derived text still
-  reads a right-to-left line through its words in the file's order.
+  reads a right-to-left line through its words in the file's order. Not yet: (#8185, source model review 2026-12-19) the order of the words is source.dir.order-follows-the-resolved-direction and the characters between them source.reading.composed-keeps-the-separators.
+- `source.reading.composed-keeps-the-separators` — **[GAP]** (#8185, #5433; source model review 2026-12-19) a line composed from its words, and
+  a region from its lines, is joined with the separators its words' readings recorded, or, where none is recorded,
+  the separator the language registry gives the line's resolved script and language; no composer inserts a space of
+  its own (today `segment_readings.py` joins every piece with `" "`). Each piece's offsets in the composed text are
+  recorded in the unit of `source.point.offsets-are-utf16`. Acceptance: Chinese and Thai words compose with no added
+  character, Latin words with one space, and each word's offsets select that word. *Test (to write):*
+  `test_composed_keeps_the_separators_8185.py`.
 - `source.format.file-on-its-own-is-a-document` — **[OK]** (→ #5143, ruled 2026-10-01; on-screen check of the app's report pending) a TEI, PAGE
   or ALTO file imported **on its own** (File › Import, or a drop of the file alone: no folder of
   scans, no page to put it on) becomes **one document holding every page of the file**, in the
@@ -291,7 +298,7 @@ Rules for every format
   that already holds them, a **renamed** copy is still recognised (the hash is of content), a
   different file is accepted, and the same file on another document is accepted because the hash is
   scoped to the document.
-- `source.format.keeps-unrecognised` — **[OK]** (→ #4943) content the model has no field for is kept,
+- `source.format.keeps-unrecognised` — **[PARTIAL]** (→ #4943) content the model has no field for is kept,
   labelled, and written back on export to that format — **in a format's own round trip and through a
   library**. PAGE XML's `custom` and hOCR's `x_wconf` / baseline polynomial are read into `foreign`
   and written back, pinned by
@@ -304,7 +311,15 @@ Rules for every format
   It was `[PARTIAL]` until 2026-09-27 because the library-page builder mapped columns and not
   `metadata["foreign"]`: the write-back half was true format-to-format and **false
   library-to-format**, which is how it passed every round trip — a round trip never puts a library in
-  the middle.
+  the middle. Not yet: (#8185, source model review 2026-12-19) pinned for PAGE XML's `custom` and hOCR's `x_wconf` and baseline only. ALTO keeps `TYPE` on a `ComposedBlock` alone (`formats/alto.py`), so a `TextBlock`'s unfamiliar attribute is lost, and `segment-metadata.md` lists six attributes PAGE and ALTO import drops (`source.metadata.import-keeps-what-the-file-said`). The general contract is `source.format.every-construct-is-classified`.
+- `source.format.every-construct-is-classified` — **[GAP]** (#8185, #4943, #6551; source model review 2026-12-19) every element and attribute an
+  importer meets is in one of four classes, written in the importer's own table: kept (on the segment, with its element's
+  identity, and written back), turned into a field, reported lost (named in the import's loss report), or refused.
+  Kept means the same structured content comes back, not the same bytes. A `TextBlock`, a `TextLine` and a `String`
+  keep their unfamiliar attributes as a `ComposedBlock` does. Acceptance: the six attributes of
+  `source.metadata.import-keeps-what-the-file-said` go through import into a library and export, and each is in the
+  exported file or named in the loss report. *Test (to write):*
+  `test_every_construct_is_classified_8185.py`.
 - `source.format.export-validated` — **[OK]** (→ #4943) an export is validated against its schema; an invalid
   one is a reported failure — **and no file**, because a file that exists and does not validate is
   one somebody sends to a colleague. Validation lives in the harness, so no format implements it and
@@ -382,13 +397,13 @@ what the loss report named), one for each format that goes both ways:
   A later reader should not conclude that PAGE XML carries everything. Pinned by
   `tests/unit/formats/test_pagexml_round_trip.py` (11 tests) and, against a file another tool wrote,
   `test_pagexml_real_file.py::TestWritingItBackDeclaresWhatItLost::test_the_losses_are_the_ones_we_declared_and_nothing_silent`.
-- `source.format.round-trip-alto` — **[OK]** (#4943, #6799) the ALTO round trip holds, now that the xlink
+- `source.format.round-trip-alto` — **[PARTIAL]** (#4943, #6799) the ALTO round trip holds, now that the xlink
   schema ALTO imports is vendored (#5082). Structure, nesting, words, their text, a BCP 47 language
   and boxes to a pixel of the declared page; script, direction and alternative readings are named by
   the writer and subtracted, because ALTO carries geometry and text and little else. Pinned by
   `tests/unit/formats/test_alto.py::TestTheAltoRoundTrip` (5 tests). Outlines held since #6799
   (measured 2026-11-20, before it: a Kraken line whose outline has a median of 71 points came back as
-  a 4-point box, with nothing named); see `source.format.alto-out-outlines`.
+  a 4-point box, with nothing named); see `source.format.alto-out-outlines`. Not yet: (#8185, source model review 2026-12-19) malformed geometry is not refused: a polygon on a page of width zero raises `ZeroDivisionError`, and seven coordinate numbers become three points with the seventh dropped (`formats/alto.py`). Built with `source.format.alto-refuses-malformed-geometry`.
 - `source.format.round-trip-tei` — **[GAP]** (#4945) the TEI round trip holds.
 - `source.format.round-trip-hocr` — **[OK]** (→ #4944) the HOCR round trip holds, to a pixel of the
   page's own declared `bbox`, with hOCR's own properties written back rather than declared lost.
@@ -545,11 +560,17 @@ Each format (one import and one export behaviour each)
   `test_pagexml_real_file.py::TestReadingARealFile` (13 tests) against **OCR-D ground truth**, not a
   file we wrote: a lookalike would test our idea of the format. Reading 2013 and 2019 namespaces,
   writing 2019 (the choice is empirical — see the note at the writer).
-- `source.format.alto-in` — **[OK]** (→ #4944), pinned by `test_alto.py::TestReadingARealAltoFile` against a
+- `source.format.alto-in` — **[PARTIAL]** (→ #4944), pinned by `test_alto.py::TestReadingARealAltoFile` against a
   real file from the ALTO project's own corpus, in the **v2** namespace with `MeasurementUnit`
   `mm10`. Normalised coordinates are unit-free (the page declares its size in the same unit); a
   non-pixel page reports **no** pixel grid rather than a wrong one, and an unknown unit is refused
-  rather than assumed.
+  rather than assumed. Not yet: (#8185, source model review 2026-12-19) a real file is read; a malformed one is not refused in the format's words (a zero page size divides by zero, an odd coordinate count drops a number). Built with `source.format.alto-refuses-malformed-geometry`.
+- `source.format.alto-refuses-malformed-geometry` — **[GAP]** (#8185, #4944; source model review 2026-12-19) an ALTO file with a page of no or
+  zero width or height, a `POINTS` list with an odd count of numbers, or a coordinate that is not a finite number is
+  refused with an ALTO error naming the element and the attribute; nothing divides by zero and no number is dropped.
+  Acceptance: three malformed fixtures beside `tests/unit/formats/test_alto.py`, each refused with its own message,
+  and the import route answers each as a refused import. *Test (to write):*
+  `test_alto_malformed_geometry_8185.py`.
 - `source.format.alto-out` — **[PARTIAL]** (#4943, #6799, → #6800, → #6801, → #6802): the writer emits and validates against **ALTO 4.4**,
   the latest release (ruled 2026-09-27), declaring it (`SCHEMAVERSION` and the schema file, since
   4.x shares one namespace), and names what it cannot carry. (Measured 2026-11-20: valid against

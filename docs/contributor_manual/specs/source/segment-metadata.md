@@ -325,7 +325,18 @@ rest are proposed, and their names are checked by `source.metadata.each-field-ha
 - `source.metadata.icon-says-its-value` — **[GAP]** (#6482; owner 2026-11-28: "with the value in a tooltip and in the Inspector") every icon has a tooltip and an accessibility label that give the field's name and value in words ("Hand: the notary's", "Created 3 March, edited 12 March"), and the Inspector shows the same value for the selected segment. An icon never stands for a value the person cannot read. *Test:* `SegmentFieldIconTests.swift` (not yet written).
 - `source.metadata.shape-carries-the-chosen-icons` — **[GAP]** (#6482; owner 2026-11-28: "what each row and shape displays") on the Source canvas the selected and the hovered segment draw the chosen fields' icons above the shape's leading corner, after the order number, at a fixed size on screen whatever the zoom; no other segment draws them, except "not part of the text", which every such segment shows by its dashed grey outline. *Test:* `DocumentOverlayTests.swift` (a case not yet written).
 - `source.metadata.part-of-the-text-is-shown-and-toggled` — **[GAP]** (#6070; owner 2026-11-28: every segment carries whether it counts as text, "set by the step, shown as an icon, and toggled by hand in Source, the outline and the Inspector") every segment of every level says whether it is part of the text. The Leave Out step sets it; a segment that is not is drawn with the icon and the step's reason on its row, dashed on the image, and as a switch in the Inspector; a person turns it on or off from the Source canvas, the outline row and the Inspector, each one audited action with one undo, and a segment a person brought back is not left out again by a later run. Acceptance: a line the step left out as "off the page" shows the icon with that reason in all three places, and switching it on in any one updates the other two. *Test:* `SegmentPartOfTextTests.swift` (not yet written).
-- `source.metadata.left-out-is-excluded-everywhere` — **[GAP]** (#6070; owner 2026-11-28: "left-out segments are kept, but excluded from the reading, the search, the export text and the training lines") a segment that is not part of the text keeps its row and its readings and is skipped by the Read step, the page's text, the search index, every text export and every training set; a PAGE, ALTO or TEI export that keeps the segment says in the file that it is not text. Acceptance: a page with one left-out line is read, exported and made into a training set, and that line is in none of the three texts and is still in the library. *Test:* `test_left_out_is_excluded_everywhere.py` (not yet written).
+- `source.metadata.left-out-is-excluded-everywhere` — **[GAP]** (#6070; owner 2026-11-28: "left-out segments are kept, but excluded from the reading, the search, the export text and the training lines") a segment that is not part of the text keeps its row and its readings and is skipped by the Read step, the page's text, the search index, every text export and every training set; a PAGE, ALTO or TEI export that keeps the segment says in the file that it is not text. Acceptance: a page with one left-out line is read, exported and made into a training set, and that line is in none of the three texts and is still in the library. *Test:* `test_left_out_is_excluded_everywhere.py` (not yet written). Not yet: (#8185, source model review 2026-12-19) the one function every consumer calls is source.metadata.left-out-one-predicate; what a parent's flag does to its children, a split, a merge and a rerun is source.metadata.left-out-follows-the-parent.
+- `source.metadata.left-out-one-predicate` — **[GAP]** (#8185, #6070; source model review 2026-12-19) one engine function answers whether a
+  segment is part of the text, and the Read step, the page's text, the search index, every export and every training
+  set call it; a grep of the engine for a second test of the flag finds none. *Test (to write):*
+  `test_left_out_one_predicate_8185.py`.
+- `source.metadata.left-out-follows-the-parent` — **[GAP]** (#8185, #6070; source model review 2026-12-19) a segment is part of the text only
+  when it and every parent are: leaving a region out leaves out its lines, words and characters, and turning one of
+  them on under a left-out parent is refused in words naming the parent. A split gives both halves the segment's flag;
+  a merge is part of the text when any of its parts was; a rerun never overrides a person's choice
+  (`source.metadata.part-of-the-text-is-shown-and-toggled`). Acceptance: a left-out region holding lines in two scripts
+  is in none of search, export, training and the Reader, and one undo brings all of it back. *Test (to write):*
+  `test_left_out_follows_the_parent_8185.py`.
 - `source.metadata.api-returns-every-kept-field` — **[GAP]** (#6551) the engine's answer for a page's segments carries every field of the field table that is not marked engine-only, among them part of the text or not, the check mark, the created date, who made it and where its language, script and direction came from; the app's segment model keeps every field the answer carries, among them the edited date, the line progression, who read the shown reading and why it counts. *Test:* `test_segment_read_returns_kept_fields.py` (not yet written), `SegmentModelKeepsEveryFieldTests.swift` (not yet written).
 - `source.metadata.every-kept-field-can-be-shown` — **[GAP]** (#6551; owner 2026-11-28: "in Source, make sure we can show everything we keep") for the selected segment the Inspector has an All Fields group that lists every field of the field table with its value, read-only where the table says engine-only: the id, the coordinates, the baseline, the shape confidence as a number, the dates, who made it, the version, and what a file or a tool left. Acceptance: no field of the table is absent from the group. *Test:* `InspectorAllFieldsTests.swift` (not yet written).
 - `source.metadata.made-by-and-dates-are-shown` — **[GAP]** (#6551; owner 2026-11-28) a segment says who or what made it, whether a person has changed it since, and when it was created and last edited: one icon for "made or edited by hand" and the dates in its tooltip and in the Inspector. *Test:* `SegmentFieldIconTests.swift` (not yet written).
@@ -334,7 +345,7 @@ rest are proposed, and their names are checked by `source.metadata.each-field-ha
 - `source.metadata.tags-and-notes-ride-on-annotations` — **[GAP]** (#6551; owner 2026-11-28; awaits question 4) a segment's tags and notes are the tags and text of the annotations and comments that target it; the row shows a tag icon and a note icon, the Inspector lists them, and a tag or a note is added and removed from the Inspector and the row's menu as one audited action each. *Test:* `SegmentTagsAndNotesTests.swift` (not yet written).
 - `source.metadata.check-mark-is-shown-or-retired` — **[GAP]** (#4928; awaits question 5) the check mark a segment stores is either shown on its row and set from the Inspector and the row's menu, or the column is retired with its API field; it is never kept and unseen. *Test:* `SegmentCheckMarkTests.swift` (not yet written).
 - `source.metadata.custom-attributes-are-shown` — **[GAP]** (#6551; owner 2026-11-28: "PAGE/ALTO custom attributes") what a file said and Fichero has no field for, and what a tool left, is listed for the selected segment in the Inspector by its own name and value, read-only, and a row with any carries the "from a file" icon. Acceptance: a PAGE region imported with `custom="structure {type:marginalia;} myProject {folio:12r;}"` shows `myProject {folio:12r;}`. *Test:* `InspectorAllFieldsTests.swift` (not yet written).
-- `source.metadata.import-keeps-what-the-file-said` — **[GAP]** (#6551; owner 2026-11-28: "what PAGE XML and ALTO import bring in (custom attributes, TextStyle, @conf and the rest)") an attribute of a PAGE or ALTO element that has no field is kept under the file's own name and written back on export: a PAGE region's `@type`, `@production`, `TextStyle` and `UserDefined` attributes; an ALTO element's `@STYLEREFS` and a text block's `@TYPE`. Acceptance: each of those six, imported and exported, is in the exported file. *Test:* `test_import_keeps_what_the_file_said.py` (not yet written).
+- `source.metadata.import-keeps-what-the-file-said` — **[GAP]** (#6551; owner 2026-11-28: "what PAGE XML and ALTO import bring in (custom attributes, TextStyle, @conf and the rest)") an attribute of a PAGE or ALTO element that has no field is kept under the file's own name and written back on export: a PAGE region's `@type`, `@production`, `TextStyle` and `UserDefined` attributes; an ALTO element's `@STYLEREFS` and a text block's `@TYPE`. Acceptance: each of those six, imported and exported, is in the exported file. *Test:* `test_import_keeps_what_the_file_said.py` (not yet written). Not yet: (#8185, source model review 2026-12-19) `source.format.keeps-unrecognised` was [OK] while this line listed six losses; the contract both rest on is `source.format.every-construct-is-classified` (`formats-and-training.md`).
 - `source.metadata.file-confidence-is-kept` — **[GAP]** (#6551) a confidence a file states is kept, not dropped: a PAGE `Coords@conf` as the shape's, a `TextEquiv@conf` and an ALTO `@WC` as the reading's, an ALTO `@CC` and `@GC` per character; and the shape's confidence and the reading's are two stored numbers, so a reader's line confidence is never written as the shape's. *Test:* `test_file_confidence_is_kept.py` (not yet written).
 - `source.metadata.orientation-is-imported-and-has-an-icon` — **[GAP]** (#7108) a PAGE region's `@orientation` and an ALTO element's `@ROTATION` are read into the segment's rotation and written back; a segment turned from upright shows the orientation icon with its angle. Turning one by hand is `source.editor.rotate-a-segment-as-one-action`. *Test:* `test_orientation_round_trips.py` (not yet written).
 - `source.metadata.script-and-language-have-a-step` — **[GAP]** (#4938) Find the Script writes what it finds on the regions it looked at, with its confidence and "detected" as the source, and never over a value a person set; a row then shows it as any other. Today no step writes a segment's language, script or direction. *Test:* `test_find_the_script_writes_segments.py` (not yet written).
@@ -377,20 +388,36 @@ producer and surface below wants its own issue on milestone `segment-editor`:
 `SegmentRead` gains the fields the table marks A; the OpenAPI, MCP and CLI files are regenerated; `Segment.swift`
 keeps what it drops today.
 
-#### Step 1.2 — left out means left out
+#### Step 1.2 — left out: one predicate, following the parent (#8185)
+- Behaviours: `source.metadata.left-out-one-predicate`, `source.metadata.left-out-follows-the-parent`
+- Tests: test_left_out_one_predicate_8185.py (to write), test_left_out_follows_the_parent_8185.py (to write)
+- Depends on: 1.1
+- Size: S
+
+#### Step 1.3 — left out means left out
 - Behaviours: `source.metadata.left-out-is-excluded-everywhere`
 - Tests: test_left_out_is_excluded_everywhere.py
-- Depends on: 1.1
+- Depends on: 1.2
 - Size: M
 
 `ordered_lines` skips a left-out line; the page export marks one; the training set skips one. Each reader of
 `ordered_lines` is listed and its tests run.
 
-#### Step 1.3 — a file's facts survive import
+#### Step 1.4 — a file's facts survive import
 - Behaviours: `source.metadata.import-keeps-what-the-file-said`, `source.metadata.file-confidence-is-kept`, `source.metadata.orientation-is-imported-and-has-an-icon`
 - Tests: test_import_keeps_what_the_file_said.py, test_file_confidence_is_kept.py, test_orientation_round_trips.py
 - Depends on: 1.1
 - Size: M
+
+After `source-model.md` Step 6.3, which classifies every construct a file carries.
+
+#### Step 1.5 — producers for what has none
+- Behaviours: `source.metadata.script-and-language-have-a-step`, `source.metadata.every-level-says-its-producer`
+- Tests: test_find_the_script_writes_segments.py, test_every_level_has_a_step.py
+- Depends on: 1.1
+- Size: M
+
+Find Words itself is #7111 part 14 and is not rebuilt here.
 
 ### Stage 2 — the Metadata control
 
@@ -404,19 +431,19 @@ The existing five facts first, moved; new fields join the menu as their steps la
 #### Step 2.2 — one icon per field, its value in words
 - Behaviours: `source.metadata.each-field-has-one-icon`, `source.metadata.icon-says-its-value`, `source.metadata.made-by-and-dates-are-shown`, `source.metadata.other-readings-are-counted`
 - Tests: SegmentFieldIconTests.swift, fichero/Tests/Unit/general/Models/SegmentOtherReadingsTests.swift
-- Depends on: 1.1, 2.1
+- Depends on: 1.1, 1.5, 2.1
 - Size: M
 
 #### Step 2.3 — part of the text, on the row, the shape and the Inspector
 - Behaviours: `source.metadata.part-of-the-text-is-shown-and-toggled`, `source.metadata.shape-carries-the-chosen-icons`
 - Tests: SegmentPartOfTextTests.swift, fichero/Tests/Unit/general/Views/Preview/DocumentOverlayTests.swift
-- Depends on: 1.2, 2.2
+- Depends on: 1.3, 2.2
 - Size: M
 
 #### Step 2.4 — everything kept, in the Inspector
 - Behaviours: `source.metadata.every-kept-field-can-be-shown`, `source.metadata.custom-attributes-are-shown`
 - Tests: InspectorAllFieldsTests.swift
-- Depends on: 1.3
+- Depends on: 1.4
 - Size: M
 
 #### Step 2.5 — the other panes' one place
@@ -434,14 +461,6 @@ The existing five facts first, moved; new fields join the menu as their steps la
 - Size: M
 
 Waits on questions 3, 4 and 5.
-
-#### Step 3.2 — producers for what has none
-- Behaviours: `source.metadata.script-and-language-have-a-step`, `source.metadata.every-level-says-its-producer`
-- Tests: test_find_the_script_writes_segments.py, test_every_level_has_a_step.py
-- Depends on: 1.1
-- Size: M
-
-Find Words itself is #7111 part 14 and is not rebuilt here.
 
 ## Test matrix
 
