@@ -68,7 +68,7 @@ def record_change(db: Any, previous: KnowledgeClaim, new: KnowledgeClaim) -> Sta
     change = _current.get()
     latest = db._execute(
         f"SELECT id FROM {db._table_name(StatementRevision)} WHERE claim_id = $c "
-        "ORDER BY created_at DESC, (revision_of IS NOT NULL) DESC LIMIT 1",
+        "ORDER BY created_at DESC, (revision_of IS NOT NULL) DESC, id DESC LIMIT 1",
         {"c": previous.id}, fetch="one",
     )
     revision = StatementRevision(
@@ -90,14 +90,14 @@ def record_change(db: Any, previous: KnowledgeClaim, new: KnowledgeClaim) -> Sta
 
 def history(db: Any, claim_id: str) -> list[StatementRevision]:
     """The statement's revisions, oldest first."""
-    return sorted(db.query(StatementRevision, claim_id=claim_id), key=lambda r: (r.created_at, r.revision_of is not None))
+    return sorted(db.query(StatementRevision, claim_id=claim_id), key=lambda r: (r.created_at, r.revision_of is not None, r.id))
 
 
 def history_page(db: Any, claim_id: str, limit: int, offset: int) -> list[StatementRevision]:
     """`history(db, claim_id)[offset:offset + limit]`, read as one windowed query in `history`'s order."""
     rows, columns = db._execute_fetch_with_columns(
         f"SELECT * FROM {db._table_name(StatementRevision)} WHERE claim_id = $c "
-        "ORDER BY created_at, (revision_of IS NOT NULL) LIMIT $limit OFFSET $offset",
+        "ORDER BY created_at, (revision_of IS NOT NULL), id LIMIT $limit OFFSET $offset",
         {"c": claim_id, "limit": limit, "offset": offset},
     )
     return [r for row in rows if (r := db._hydrate_row(StatementRevision, columns, row)) is not None]
