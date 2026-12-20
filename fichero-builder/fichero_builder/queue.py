@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -1492,7 +1492,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s["waiting"] = row["waiting"]
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"))
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
-            return land_read_only(procs, lane, s, row, handles, chains, block, move)
+            return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
         if not row.get("moved") and not procs.ahead_of_origin(lane):  # #6507: a retried batch's commits predate this session; the tree past origin counts
             return block(s, "the worker said DONE with no commit on this step")
         s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: row[k] for k in ("usd", "seconds", "tokens_first") if row.get(k) is not None})  # #8216: usd, seconds and tokens_first feed `builder model-report`
@@ -1710,14 +1710,14 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if push and not off_cursor and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
             # dev-workflows.run.verify-all (owner 2026-11-03): a MILESTONE's last step landed (a worker lane has no step left) and some step touched the product: ONE verify-all once every lane is idle
             (journal.STATE / VERIFY_PENDING).write_text(r["head"])
-        if procs.reconcile and not lane["id"].startswith("burn-"):  # a burn step's issues are settled by its verdicts (burn_landed): the old closer never sees them
+        if procs.reconcile and not lane["id"].startswith("burn-"):  # a burn step's issues are settled by its verdicts (burn.landed): the old closer never sees them
             reconcile_landed(procs, lane, s, r["head"], chains)  # owner 2026-11-14: an issue closes when it is done
         elif left:
             journal.append("queue", lane=lane["id"], step=s["step"], state="issue-open", detail=", ".join(left))
         file_simplify_notes(lane, s, r, chains)
         milestone_review(procs, lane, s, r, chains)
         milestone_review_landed(procs, lane, s, r, chains)
-        burn_landed(procs, lane, s, r["head"], chains)
+        burn.landed(procs, lane, s, r["head"], chains, BUILDS)
         issue_actions_landed(procs, lane, r["head"])
         return True
     if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed); a worker lane's step with no commits over origin is never landed (#6589, catalogue-1): it falls to the block below
@@ -2917,48 +2917,6 @@ def milestone_review_landed(procs: Procs, lane: dict, step: dict, r: dict, chain
             journal.append("queue", lane=lane["id"], step=step["step"], state="milestone-review-filing-failed", detail=f"{type(e).__name__}: {e}"[:300])
             alert(lane["id"], step["step"], f"the report of the review of milestone {ms} was not filed: {e}"[:300], "", [])
     _off_loop(f"milestone-review-landed-{area}", run_it, chains)
-
-
-def land_read_only(procs: Procs, lane: dict, s: dict, row: dict, handles: dict, chains: dict | None, block, move) -> bool:
-    """A `read_only` step (a burn triage, dev-workflows.tool.burn) said DONE: it is landed with the tree's head as it is, never checked, never on a
-    train; with a loop root it needs its verdict file first, else it is blocked (a triage with no verdicts would be queued again for ever)."""
-    from fichero_builder import burn
-    if root := getattr(procs, "root", ""):
-        workroot = tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"]
-        if not burn.verdict_file(workroot, lane["id"], s["step"]).is_file():
-            return block(s, f"the triage step said DONE but wrote no {burn.verdict_file(workroot, lane['id'], s['step']).name}", ("send-back", "retry", "park"))
-    s["context"], s["window"], s["model"] = row.get("context") or 0, row.get("window") or 0, row.get("model") or ""
-    head = procs.head_of(lane)
-    close_alerts(lane["id"], s["step"], "the read-only step is done")
-    lane["cursor"] += 1
-    end_session(lane, s, handles, procs)
-    moved_on(lane, s["step"])
-    move(s, "landed", "read-only step done: no commit")
-    burn_landed(procs, lane, s, head, chains)
-    return True
-
-
-def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | None) -> None:
-    """dev-workflows.tool.burn: a burn-<milestone> step landed: its verdicts are applied (the loop has the GitHub token, the worker has none), then
-    burn-<N+1> is queued while the milestone has open issues nobody holds. Off the queue's loop, like the reconcile; a failure is a row."""
-    from fichero_builder import burn
-    root = getattr(procs, "root", "")
-    if not root or not lane["id"].startswith(burn.PREFIX) or burn.step_n(step["step"]) is None:
-        return
-
-    def run_it():
-        try:
-            workroot = tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"]
-            rows = burn.apply_step(lane, step, head, root=root, workroot=workroot)
-            burn.continue_lane(lane, step["step"], root=root, workroot=workroot, built=[r["issue"] for r in rows if r["verdict"] == "never-done" and r["applied"]])
-        except Exception as e:  # noqa: BLE001 - the step has landed; a broken burn follow-up is a row, never a crash
-            journal.append("burn", lane=lane["id"], step=step["step"], state="failed", detail=str(e)[:300])
-    if chains is None:
-        run_it()
-    else:
-        t = threading.Thread(target=run_it, name="burn-landed", daemon=True)
-        BUILDS.append(t)
-        t.start()
 
 
 def issue_actions_landed(procs: Procs, lane: dict, head: str) -> None:

@@ -10,6 +10,8 @@ import datetime as dt
 import json
 import re
 import subprocess
+import threading
+import tomllib
 from pathlib import Path
 
 from fichero_builder import journal
@@ -389,3 +391,45 @@ def main(a) -> int:
     except (ValueError, RuntimeError, OSError, KeyError) as e:
         print(f"REFUSED: {e}")
         return 1
+
+
+def land_read_only(procs, lane: dict, s: dict, row: dict, handles: dict, chains: dict | None, block, move) -> bool:
+    """A `read_only` step (a triage) said DONE: it is landed with the tree's head as it is, never checked, never on a train. With a loop root it
+    needs its verdict file first, else it is blocked (a triage with no verdicts would be queued again for ever)."""
+    from fichero_builder import queue
+    if root := getattr(procs, "root", ""):
+        f = verdict_file(tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"], lane["id"], s["step"])
+        if not f.is_file():
+            return block(s, f"the triage step said DONE but wrote no {f.name}", ("send-back", "retry", "park"))
+    s["context"], s["window"], s["model"] = row.get("context") or 0, row.get("window") or 0, row.get("model") or ""
+    head = procs.head_of(lane)
+    queue.close_alerts(lane["id"], s["step"], "the read-only step is done")
+    lane["cursor"] += 1
+    queue.end_session(lane, s, handles, procs)
+    queue.moved_on(lane, s["step"])
+    move(s, "landed", "read-only step done: no commit")
+    landed(procs, lane, s, head, chains, queue.BUILDS)
+    return True
+
+
+def landed(procs, lane: dict, step: dict, head: str, chains: dict | None, builds: list) -> None:
+    """dev-workflows.tool.burn: a burn-<milestone> step landed: a triage step's verdicts are applied (the loop has the GitHub token, the worker has
+    none), then its coding steps and burn-<N+1> are queued while the milestone has open issues nobody holds. Off the queue's loop, like the
+    reconcile; a failure is a row."""
+    root = getattr(procs, "root", "")
+    if not root or not lane["id"].startswith(PREFIX) or step_n(step["step"]) is None:
+        return
+
+    def run_it():
+        try:
+            workroot = tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"]
+            rows = apply_step(lane, step, head, root=root, workroot=workroot)
+            continue_lane(lane, step["step"], root=root, workroot=workroot, built=[r["issue"] for r in rows if r["verdict"] == "never-done" and r["applied"]])
+        except Exception as e:  # noqa: BLE001 - the step has landed; a broken burn follow-up is a row, never a crash
+            journal.append("burn", lane=lane["id"], step=step["step"], state="failed", detail=str(e)[:300])
+    if chains is None:
+        run_it()
+    else:
+        t = threading.Thread(target=run_it, name="burn-landed", daemon=True)
+        builds.append(t)
+        t.start()

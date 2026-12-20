@@ -184,10 +184,10 @@ def test_landing_a_burn_step_applies_and_continues(state, monkeypatch):
     verdicts(burn.verdict_file(state / "w", "burn-m1", "burn-1"), {"issue": 1, "verdict": "done", "evidence": "e"})
     procs = type("P", (), {"root": str(state)})()
     lane = {"id": "burn-m1", "milestone": "m1", "steps": [{"step": "burn-1"}]}
-    queue.burn_landed(procs, lane, {"step": "burn-1", "issues": [1]}, "abc1234", None)
+    burn.landed(procs, lane, {"step": "burn-1", "issues": [1]}, "abc1234", None, [])
     assert ("issue", "close", "1") == next(a for a in fake.calls if a[:2] == ("issue", "close"))[:3]
     assert [s["step"] for s in queue.load()[0]["steps"]] == ["burn-2"]
-    queue.burn_landed(procs, {"id": "fixes", "steps": []}, {"step": "fix-1", "issues": [1]}, "abc", None)  # not a burn lane: nothing
+    burn.landed(procs, {"id": "fixes", "steps": []}, {"step": "fix-1", "issues": [1]}, "abc", None, [])  # not a burn lane: nothing
     assert len(queue.load()) == 1
 
 
@@ -238,7 +238,7 @@ def test_never_done_issues_get_one_issue_coding_steps_before_the_next_triage(sta
 
 def test_a_coding_step_landing_queues_nothing(state):
     procs = type("P", (), {"root": str(state)})()
-    queue.burn_landed(procs, {"id": "burn-m1", "milestone": "m1", "steps": []}, {"step": "burn-1-7", "issues": [7]}, "abc", None)
+    burn.landed(procs, {"id": "burn-m1", "milestone": "m1", "steps": []}, {"step": "burn-1-7", "issues": [7]}, "abc", None, [])
     assert queue.load() == []
 
 
