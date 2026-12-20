@@ -202,11 +202,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--engine", required=True, help="`src` or a Fichero Server.app")
     ap.add_argument("--mode", choices=("launch", "kill", "both"), default="both")
     ap.add_argument("--budget", type=float, default=120)
-    ap.add_argument("--wal", choices=build_fixture.WAL_MODES, default="replayable")
+    ap.add_argument("--wal", choices=build_fixture.WAL_MODES, default=None,
+                    help="one WAL case; by default `--mode both` runs replayable and poisoned, otherwise replayable")
     args = ap.parse_args(argv)
     problems: list[str] = []
     if args.mode in ("launch", "both"):
-        problems += launch_check(args.engine, args.wal, args.budget)
+        wals = [args.wal] if args.wal else (["replayable", "poisoned"] if args.mode == "both" else ["replayable"])
+        for wal in wals:
+            problems += launch_check(args.engine, wal, args.budget)
     if args.mode in ("kill", "both"):
         problems += kill_check(args.engine, args.budget)
     for p in problems:
