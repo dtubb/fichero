@@ -423,10 +423,15 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                        **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
+    stale, idle_handoffs = None, 0  # stale: the last session's (turns, tokens) until the successor's own file reads differently; idle_handoffs: in a row, no new commit
     while True:
         procs.sleep(tick_s)
         now = procs.now()
         st = procs.read()
+        if st is not None and stale is not None and (st.get("turns"), st.get("tokens")) == stale:
+            st = None  # the ended session's file read again: its figures are not the successor's (a cost row once per real session)
+        elif st is not None:
+            stale = None
         if st is not None:
             key = (st.get("turns"), st.get("tokens"), st.get("idle"))
             if key != seen:
@@ -574,6 +579,12 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
                            tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(now - started), end="handoff",
                            generation=gen, **label, **reading_of(first_commit))
+            idle_handoffs = idle_handoffs + 1 if procs.head() == base0 else 0
+            if idle_handoffs >= 2:
+                end = "parked"
+                journal.append("watch", task=name, what=f"park: {idle_handoffs} handoffs in a row with no new commit; another generation would only repeat the same context")
+                break
+            stale = (state.get("turns"), state.get("tokens"))
             _live(name, 0.0)  # the cost row now holds it; the successor starts from nothing
             gen += 1
             b = Path(worktree) / f".builder-brief-{name}-{gen}.txt"
