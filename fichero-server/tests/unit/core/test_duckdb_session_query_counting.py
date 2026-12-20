@@ -108,3 +108,32 @@ class TestTheBlindnessSelfCheck:
         monkeypatch.setenv("FICHERO_PERF_RATCHET", "1")
         monkeypatch.setattr(duckdb_session, "_counting_enabled", lambda: False)
         assert duckdb_session.self_test_counting() == 0
+
+
+class TestCountStatements:
+    """`count_statements(db)` (#8214): counts a library's statements on its connection, its read cursor and other threads."""
+
+    def test_counts_executes_cursors_and_other_threads_then_puts_the_connection_back(self, db):
+        import threading
+
+        real = db.conn
+        with duckdb_session.count_statements(db) as seen:
+            db.conn.execute("SELECT 1").fetchall()
+            db.conn.cursor().execute("SELECT 2").fetchall()
+            t = threading.Thread(target=lambda: db.conn.execute("SELECT 3").fetchall())
+            t.start()
+            t.join()
+            assert seen.count == 3
+        assert db.conn is real and db.duck is real
+        db.conn.execute("SELECT 4").fetchall()
+        assert seen.count == 3
+
+    def test_a_read_through_the_database_is_counted(self, db):
+        from fichero_server.models import DocType, Document
+
+        doc = Document(name="d", doc_type=DocType.file)
+        db.save(doc)
+        with duckdb_session.count_statements(db) as seen:
+            db.get(Document, doc.id)
+            db.get_committed(Document, doc.id)
+        assert seen.count >= 2

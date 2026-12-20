@@ -17,6 +17,7 @@ Every ``duckdb.connect`` in server source goes through here.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import logging
 import os
@@ -25,7 +26,7 @@ import threading
 import weakref
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Iterator, Sequence
 
 import duckdb
 
@@ -59,6 +60,7 @@ __all__ = [
     "get_query_count",
     "reset_query_count",
     "self_test_counting",
+    "count_statements",
 ]
 
 # Per-request SQL query counter (#4443). A context var, not a plain module
@@ -122,21 +124,64 @@ class _QueryCountingConnection:
     `.fetchall()` runs on it directly and needs no wrapping of its own.
     """
 
-    __slots__ = ("_conn",)
+    __slots__ = ("_conn", "_box")
 
-    def __init__(self, conn: duckdb.DuckDBPyConnection) -> None:
+    def __init__(self, conn: duckdb.DuckDBPyConnection, box: list[int] | None = None) -> None:
         object.__setattr__(self, "_conn", conn)
+        # With a box of its own (`count_statements`) the wrap counts into it, whichever thread or context runs the
+        # statement, and wraps the cursors it hands out; without one it counts into the request's context var.
+        object.__setattr__(self, "_box", box)
+
+    def _bump(self) -> None:
+        if self._box is None:
+            _bump_query_count()
+        else:
+            self._box[0] += 1
 
     def execute(self, *args: Any, **kwargs: Any) -> Any:
-        _bump_query_count()
+        self._bump()
         return self._conn.execute(*args, **kwargs)
 
     def executemany(self, *args: Any, **kwargs: Any) -> Any:
-        _bump_query_count()
+        self._bump()
         return self._conn.executemany(*args, **kwargs)
+
+    def cursor(self) -> Any:
+        cur = self._conn.cursor()
+        return cur if self._box is None else _QueryCountingConnection(cur, self._box)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._conn, name)
+
+
+class StatementCount:
+    """The statements `count_statements` has seen so far."""
+
+    def __init__(self, box: list[int]) -> None:
+        self._box = box
+
+    @property
+    def count(self) -> int:
+        return self._box[0]
+
+
+@contextlib.contextmanager
+def count_statements(db: Any) -> Iterator[StatementCount]:
+    """Count every SQL statement `db` runs inside the block, on its connection and on the read cursor it opens.
+
+    For engine tests that hold a hot path to a statement budget that does not grow with the data (#8214). It wraps the
+    already-open connection, so it needs no `FICHERO_PERF_RATCHET`, and it counts into its own box, so a statement run on
+    a request thread is counted too. The connection and the read cursor are put back on exit.
+    """
+    box = [0]
+    real, real_read = db.conn, db._read_conn
+    db.conn = db.duck = _QueryCountingConnection(real, box)
+    db._read_conn = None  # opened again from the counting wrap, on first use
+    try:
+        yield StatementCount(box)
+    finally:
+        db.conn = db.duck = real
+        db._read_conn = real_read
 
 
 def self_test_counting() -> int:
