@@ -116,3 +116,26 @@ def test_the_memo_keeps_a_digest_of_the_page_never_its_image(provider):
     big = "data:image/png;base64," + "A" * 100_000
     _read(start.LEVEL_PROMPTS["expanded"] + TAIL, images=(big,))
     assert cloud_pages._MEMO and all(isinstance(k, str) and len(k) < 200 for k in cloud_pages._MEMO)
+
+
+def test_two_targets_over_500_pages_ask_the_cloud_500_times():
+    """The memo holds every page of a 500-page batch for the whole run (#8220); it is no 256-entry FIFO."""
+    cloud_pages.reset_memo()
+    asked: list[str] = []
+
+    async def ask(combined: str) -> str:
+        asked.append(combined)
+        return json.dumps({k: f"text at {k}" for k in LEVELS})
+
+    async def go():
+        for level in LEVELS[:2]:  # one card per target, one after another
+            for page in range(500):
+                t = cloud_pages.together.set(TOGETHER)
+                try:
+                    got = await cloud_pages.read_together(ask, start.LEVEL_PROMPTS[level] + TAIL + f"\n\npage {page}", lambda rest: rest)
+                finally:
+                    cloud_pages.together.reset(t)
+                assert got == f"text at {level}"
+
+    asyncio.run(go())
+    assert len(asked) == 500
