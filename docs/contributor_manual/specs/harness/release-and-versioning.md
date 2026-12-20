@@ -111,7 +111,7 @@ The logic lives in `scripts/release_guard.py` (one subcommand per point) so it i
   local `CURRENT_PROJECT_VERSION` and every published build (the live appcast's
   `sparkle:version` values, the `(build N)` anywhere in each release tag's whole annotation, the
   name and body of every GitHub release, drafts included, and the builds in the withdrawn-builds
-  ledger, the `withdrawn-builds.txt` file the first withdrawal creates in the app's Configs folder). A build pulled from the appcast stays counted:
+  ledger, the `withdrawn-builds.txt` file the first withdrawal creates under the Configs folder). A build pulled from the appcast stays counted:
   `release_guard.py withdraw-build N` appends N to the ledger (commit that file), so a withdrawn
   build N with an appcast topping at N-1 gives N+1 (#8095). Before anything is built it refuses a
   build number not above every published one, and refuses when the live appcast or the GitHub
