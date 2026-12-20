@@ -279,9 +279,9 @@ def test_with_the_train_on_perf_runs_once_on_the_candidate_and_sends_no_step_bac
     r = check_tool.perf(tmp_path, "b", ["fichero-server/src/x.py"], check_tool.Config(perf={"enforce": False}))
     assert r["ok"] and r["skipped"] and "owed to the train" in r["stdout_tail"]
     names = train.names_for(["fichero-server/src/x.py"], (), lambda f: False, scans=True)
-    assert names[-2:] == ["security", "perf"]
+    assert names[-1] == "security" and "perf" not in names, "a train never runs perf (#8256)"
     calls = []
     res = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}),
                           rung=lambda n, c, only=(): calls.append(n) or (True, "perf (report-only) for train t; steps touching what it measured: a"),
                           rungs_for=lambda hs: names, tid="t")
-    assert calls.count("perf") == 1 and not res.back and res.landed == ["l/a", "l/b"]
+    assert "perf" not in calls and not res.back and res.landed == ["l/a", "l/b"]

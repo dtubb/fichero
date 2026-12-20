@@ -5357,7 +5357,7 @@ def _no_red_row(tree, whole: tuple, cfg: Config) -> dict:
     return {**_skipped("red-on-base"), "stdout_tail": "not required: no changed path is under [check].red_paths"}
 
 
-RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui", "perf")  # the ladder below, in order
+RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui")  # the ladder below, in order; perf is the nightly's (#8256)
 
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
@@ -5519,7 +5519,6 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("swift-core", lambda: swift_core(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg, hosted=lambda: hosted_compile.run(root, head, cfg, lambda: push_blocker(root, pinned, since, head, scan()), lane, client.land_branch(root)))),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-            ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
         ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines or len(_free_runners(cfg)) >= 2 else ())  # declared machines: on different slots at once (#6887)
     finally:
         drop_tree(root, tree)

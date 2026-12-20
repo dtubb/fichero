@@ -90,6 +90,18 @@ class Night:
         return run
 
 
+def test_perf_runs_after_the_parts_and_a_red_perf_never_blocks_the_night(state):
+    """#8256: perf is the nightly's (idle machine, its own timeout), never a train's or a check's; its red is a row, not a red night."""
+    n = Night()
+    n.runners.perf = n.part("perf")
+    assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
+    assert [c[0] for c in n.calls][-1] == "perf" and not n.alerts
+    n2 = Night(perf=1)
+    n2.runners.perf = n2.part("perf")
+    assert nightly.run_night(CFG, n2.runners, "a" * 40, "2026-11-19", n2.alerts.append) and not n2.alerts
+    assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == ["perf-green", "perf-red"]
+
+
 def test_at_the_freeze_the_integration_head_is_the_candidate_once_a_night(state):
     n = Night()
     before, at = datetime(2026, 11, 17, 23, 59), datetime(2026, 11, 18, 0, 0, 5)

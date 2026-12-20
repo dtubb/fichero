@@ -25,6 +25,7 @@ BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app bu
 KEYS = ("no_new_steps_at", "freeze_at", "check_runner", "build_machine", "smoke_machine", "publish", "check_footprint_mb")
 OPTIONAL = {"notarize_timeout_min": 90, "smoke_fallbacks": ()}  # local.nightly.notarize-own-timeout
 BUILD_S = 7200  # the DMG part's build budget; notarization (the app and the DMG, two round trips) gets its own on top (notarize_budget_s)
+PERF_S = 1800  # the engine perf run's own timeout (#8256); a timeout is a red perf row, never a red night
 TIP_S = 10800  # one plan of the tip run's budget
 NOTARY_POLL_S = 20  # scripts/notarize.sh polls `notarytool info` this often (FICHERO_NOTARY_POLL_SECONDS)
 
@@ -243,6 +244,7 @@ class Runners:
     tip: Callable[[str, str, str], tuple] | None = None  # (plan, sha, night) -> one plan of tip_full.PLANS on the frozen sha; None = off
     probe: Callable[[str, str], bool] | None = None  # (sha, pytest id) -> the test fails at that sha, in its own clone (the tip watch's bisect)
     tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
+    perf: Callable[[str], tuple] | None = None     # sha -> the engine perf run on check_runner, after the night's other work (#8256); None = off
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
 
@@ -253,10 +255,25 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
     if tip:
         tip.start()
     try:
-        return _run_parts(cfg, r, sha, night, alert)
+        published = _run_parts(cfg, r, sha, night, alert)
     finally:
         if tip:
             tip.join()
+    if r.perf:  # perf needs an idle machine (it is VOID under load): it runs last, when the parts and the tip run are done; a red is a row, never a red night
+        _perf_part(r, sha, night)
+    return published
+
+
+def _perf_part(r: Runners, sha: str, night: str) -> None:
+    try:
+        rc, out = r.perf(sha)
+    except (RuntimeError, OSError, ValueError) as e:
+        rc, out = 1, f"{type(e).__name__}: {e}"
+    try:
+        log = str(keep_log(night, "perf", out))
+    except OSError as e:
+        log, out = "", f"{out}\nlog not kept: {e}"
+    journal.append("nightly", state=f"perf-{'green' if rc == 0 else 'red'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
 
 
 def _run_parts(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
@@ -436,6 +453,10 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
             return rc, out
         return _on(cfg.smoke_machine, f"cd {_q(here)} && APP_SRC={_q(here)}-app/Fichero.app scripts/smoke-release-embedded-backend.sh", 3600, tail=None)
 
+    def perf(sha):  # a clone of its own on the check runner's Python gate: never the build lock, never the build tree
+        t = tree(cfg.check_runner, "perf")
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && python3 scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
+
     def publish(sha):
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)
 
@@ -475,7 +496,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
     return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
-                   tip=tip, probe=probe, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
+                   tip=tip, probe=probe, perf=perf, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
 
 
 def project_venv(root) -> str:

@@ -1160,7 +1160,7 @@ def test_a_docs_step_alone_starts_a_train_at_once_and_its_rungs_hold_no_build_un
     assert names == ["guards", "whole-tests", "security"], "the scanners still read a token in a .md"
     assert train.names_for(["docs/a.md"], ("fichero/",), lambda f: True, scans=True, area="docs") == ["guards", "security"]
     assert "build" in train.names_for(["fichero/a.swift"], ("fichero/",), lambda f: False, scans=True, area="app")
-    assert train.names_for(["scripts/x.py"], ("fichero/",), lambda f: False, scans=True, area="other") == ["guards", "unit", "security", "perf"]
+    assert train.names_for(["scripts/x.py"], ("fichero/",), lambda f: False, scans=True, area="other") == ["guards", "unit", "security"]
 
 
 def test_a_red_app_train_leaves_the_other_and_docs_size_and_recent_list_unchanged(world):

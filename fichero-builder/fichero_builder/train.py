@@ -26,15 +26,15 @@ from fichero_builder import journal, work
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
-RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
+RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security")  # perf is the nightly's, never a train's (#8256)
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
         "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "areas_at_once", "infra_is_not_red", "python_at_once",
         "overlap_min_green", "gather_min", "lone_wait_min", "hosted_track", "hosted_min_steps", "reds_list", "reds_never", "reds_fix_after_min", "reds_max", "reds_expire_h"}
-REUSED_RUNGS = ("guards", "whole-tests", "unit", "security", "perf")  # the rungs with no app build: a green one says the same of the same tree
+REUSED_RUNGS = ("guards", "whole-tests", "unit", "security")  # the rungs with no app build: a green one says the same of the same tree
 TRAIN_GREENS = "train-greens.json"  # {key: {train, rung, ts, dirs...}}: the green rungs of the last trains, by tree, base, steps and rules
 TRAIN_GREENS_KEPT, GREEN_EVIDENCE = 200, ("dirs", "reach", "known_reds", "base_runs")  # the entries kept; the coverage a green stores with it
 SWIFT_CHAIN = ("build", "swift-compile", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
-LONGEST_FIRST = ("whole-tests", "unit", "guards", "security", "perf")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
+LONGEST_FIRST = ("whole-tests", "unit", "guards", "security")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
 
 
@@ -1178,12 +1178,12 @@ def swift_changed(files: list[str], build_paths: tuple) -> bool:
 
 def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False, area: str = "") -> list[str]:
     """The rungs a train over `files` runs: the Swift build and tests when Swift changed, the UI pass when the segment editor did, the
-    whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners and perf, last."""
+    whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners, last. Perf never runs on a train (#8256)."""
     if area == "docs":  # no build, Swift tests, UI, unit tier or perf: the guards its diff touches, the scanners (a token in a .md) and the whole-tests dirs its paths map to
         return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
     swift = work.app_changed(files, build_paths)
     return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and swift_changed(files, build_paths)) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
-            or (n == "whole-tests" and bool(whole)) or (n in ("security", "perf") and scans)]
+            or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
 
 
 def _git(repo, *args, cwd=None) -> subprocess.CompletedProcess:
@@ -1424,7 +1424,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
             if name == "whole-tests":
                 return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()))
-            if name in ("security", "perf"):
+            if name == "security":
                 return scans_on(name, tree, cand, files)
             if name == "guards":
                 return guards_against_base(check_tool.guards(tree, replace(cfg, guards_by_diff=True), files),
@@ -1594,12 +1594,6 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def scans_on(name: str, tree, cand: str, files: list[str]) -> tuple[bool, str]:
         """local.train.security-and-perf-once: the security scanners and perf, once over base...candidate. A scanner finding names the
         head of each step whose diff added that line (`added by:`); perf stays report-only and names the steps touching what it measured."""
-        from fichero_builder import perf_rung
-        if name == "perf":
-            r = check_tool.perf(tree, base, files, cfg)
-            touching = [h for h in heads_now if any(f.startswith(perf_rung.ENGINE_PATHS + perf_rung.APP_PATHS) for f in files_changed(repo, base, h))]
-            facts.last = {"steps": touching}
-            return True, f"perf (report-only) for train {tid}; steps touching what it measured: {', '.join(h[:9] for h in touching) or 'none'}\n{r.get('stdout_tail') or ''}"[-3000:]
         r = check_tool.security(tree, base, cand, files, cfg)
         out = r.get("stdout_tail") or ""
         if r.get("ok"):
