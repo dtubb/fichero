@@ -307,7 +307,7 @@ def test_a_red_train_that_named_its_culprit_and_landed_the_rest_keeps_the_size(w
     assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 4
 
 
-def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gate=None, between=None, build_free=None):
+def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gate=None, between=None, build_free=None, at_once=False):
     """Two lanes waiting for a train; the first train blocks until released; then two more lanes wait (the second train)."""
     import threading
     tmp, _clock = world
@@ -318,7 +318,7 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gat
     monkeypatch.setattr(queue, "RECENT", list(recent) if recent else ["green"] * greens)
     monkeypatch.setattr(queue, "GATE", {"app": list(gate)} if gate else {}, raising=False)
     monkeypatch.setattr(train, "CAND", {})
-    queue.TRAIN[0] = train.Cfg(overlap=2, min_steps=2)
+    queue.TRAIN[0] = train.Cfg(overlap=2, min_steps=2, by_area=at_once, areas_at_once=at_once)
 
     def wait(names):
         for n in names:
@@ -331,7 +331,7 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gat
         queue.save(lanes)
     release, calls = threading.Event(), []
 
-    def train_run(spec, tid, base=""):
+    def train_run(spec, tid, base="", **_kw):
         calls.append((tid, base, [x["key"] for x in spec]))
         keys = [x["key"] for x in spec]
         if not base:
@@ -344,6 +344,7 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gat
     fake.procs.train_run = train_run
     if build_free:
         fake.procs.build_free = build_free
+    fake.procs.area_of = lambda head: "app"
     fake.procs.touches_app = lambda lane, step: False  # no app path: only the gate can stop the second train
     wait(["1", "2"])
     queue.train_when_due(fake.procs, {})
@@ -380,6 +381,12 @@ def test_with_two_build_remotes_and_one_locked_a_second_train_starts_on_the_firs
         calls = _two_trains(world, monkeypatch, build_free=lambda: check_tool.build_lock_free(cfg))
     finally:
         held.close()
+    assert [(c[1], c[2]) for c in calls] == [("", ["l1/1", "l2/2"]), ("cand1", ["l3/3", "l4/4"])]
+
+
+def test_with_areas_at_once_on_and_no_other_area_waiting_the_second_train_still_runs_on_the_first(world, monkeypatch):
+    """local.train.areas-run-at-once: the key takes the beside path only when a step of another area waits; steps of one area keep overlap = 2."""
+    calls = _two_trains(world, monkeypatch, at_once=True)
     assert [(c[1], c[2]) for c in calls] == [("", ["l1/1", "l2/2"]), ("cand1", ["l3/3", "l4/4"])]
 
 

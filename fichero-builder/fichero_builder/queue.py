@@ -4186,9 +4186,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     _train_memory()
     _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
-    base_tid, hpick, beside = "", None, False
-    if first and not (SECOND.get("thread") and SECOND["thread"].is_alive()) and (area_trains.on(TRAIN[0]) or FIRST_TID[0] == PROBE_TID[0] and check_tool.swift_down()):
-        # local.train.swift-down-probe-train (#7815: 9 steps with no Swift path waited behind a probe that cannot land) or local.train.areas-run-at-once (ponytail: one train beside the running one): a train on no base, of another area when the key is on
+    base_tid, hpick, beside, early = "", None, False, None
+    if first and not (SECOND.get("thread") and SECOND["thread"].is_alive()) and (FIRST_TID[0] == PROBE_TID[0] and check_tool.swift_down() or area_trains.on(TRAIN[0]) and (early := _pick_train("", procs, beside=True, busy=area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is not None):
+        # local.train.swift-down-probe-train (#7815: steps waited behind a probe that cannot land) or local.train.areas-run-at-once (one train beside the running one): a train on no base, of another area, only when one is waiting
         first, beside = False, True
     if first:
         hpick = _hosted_track(procs)
@@ -4217,7 +4217,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         RESUME.pop(tid)
         spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs, beside=beside, busy=area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is None:
+    elif (pick := hpick[1] if hpick else early or _pick_train(base_tid, procs, beside=beside, busy=frozenset() if base_tid else area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is None:
         return
     else:
         tid, spec, size, left, area = pick
