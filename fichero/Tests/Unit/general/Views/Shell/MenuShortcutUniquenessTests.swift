@@ -98,7 +98,7 @@ struct MenuShortcutUniquenessTests {
     /// below learned to track `#if`/`#elseif`/`#else` branches itself (#4693 follow-up) and now
     /// proves the two mints mutually exclusive without help.
     private static let allowedSharedChords: Set<String> = [
-        "9-command",
+        "9-command"
     ]
 
     /// macOS chords the app must never claim as its own `NSMenuItem` key equivalent — either because
@@ -135,7 +135,7 @@ struct MenuShortcutUniquenessTests {
         "s-command+control": "Show/Hide Sidebar (reserved, unwired — see ViewMenuLayoutSections.swift)",
         "h-command": "Hide Fichero",
         "q-command": "Quit Fichero",
-        ",-command": "Preferences…",
+        ",-command": "Preferences…"
     ]
 
     @Test("no two different commands claim the same shortcut, across the whole app")
@@ -211,7 +211,7 @@ struct MenuShortcutUniquenessTests {
         "a-command+shift": "Applications / Select All variants",
         "m-command": "Minimize",
         "m-command+option": "Minimize All",
-        "f-command": "Find",
+        "f-command": "Find"
     ]
 
     /// `file|chord` of every menu item that takes a chord in `hig` today. A new entry fails the test; an
@@ -223,7 +223,7 @@ struct MenuShortcutUniquenessTests {
         "App/Menus/ImagePreviewMenuCommands.swift|m-command+option",
         "App/Menus/FocusedCommands/SegmentMenuCommands.swift|w-command+shift",
         // Find in Page is ⌥⌘F with no ⌘F beside it (the pairing rule); the check below.
-        "App/Menus/ViewMenuPaneSections.swift|f-command+option",
+        "App/Menus/ViewMenuPaneSections.swift|f-command+option"
     ]
 
     @Test("no menu item takes a standard macOS chord beyond the baseline, and the baseline only falls")
@@ -272,7 +272,7 @@ struct MenuShortcutUniquenessTests {
             "g-command+control": commands + "DoubtfulWordCommands.swift",
             "g-command+control+shift": commands + "DoubtfulWordCommands.swift",
             "l-command": commands + "RotateImageCommands.swift",
-            "r-command": commands + "RotateImageCommands.swift",
+            "r-command": commands + "RotateImageCommands.swift"
         ]
         for (chord, home) in homes {
             let sites = mints.filter { "\($0.key)-\($0.modifiers)" == chord }
