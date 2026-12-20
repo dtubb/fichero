@@ -5421,11 +5421,17 @@ async def process_vision(
             # ladder and onto the step's error payload as `error_kind`.
             _empty_failure_kind: str | None = None
             _empty_failure_detail: str | None = None
+            # An empty answer whose finish reason is a provider filter/refusal repeats deterministically:
+            # no retry (it would only raise the token ceiling), a typed refusal instead.
+            _fr = (_finish_reason or "").lower()
+            _provider_refused = "content_filter" in _fr or "refus" in _fr
             # An empty transcript is a FAILURE only for the LLM path. Apple OCR
             # and Kraken segmentation both legitimately produce empty text (a
             # blank page; a segmenter that reads nothing), so neither triggers
             # the LLM retry.
-            if not (text or "").strip() and vision_mode not in ("apple", "kraken") and not _llm_multipage and image_uri is not None:
+            if _provider_refused and not (text or "").strip() and vision_mode not in ("apple", "kraken") and not _llm_multipage:
+                _empty_failure_kind = VISION_ERROR_REFUSAL
+            elif not (text or "").strip() and vision_mode not in ("apple", "kraken") and not _llm_multipage and image_uri is not None:
                 logger.warning(
                     f"Vision LLM returned empty for {Path(file_path).name}; "
                     f"retrying once before declaring failure"
