@@ -24,10 +24,10 @@ import os
 import re
 import tempfile
 import threading
-from types import SimpleNamespace
 import weakref
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Iterator, Sequence
 
 import duckdb

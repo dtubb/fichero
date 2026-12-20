@@ -1536,7 +1536,10 @@ def apply_added_columns(execute: Callable[..., Any], path: str) -> bool:
     done = True
     for statement in (*_ADDED_COLUMNS, _RESET_FOREGROUND_RANK):
         try:
-            execute(statement) if statement is _RESET_FOREGROUND_RANK else alter_table(execute, "jobs", statement)
+            if statement is _RESET_FOREGROUND_RANK:
+                execute(statement)
+            else:
+                alter_table(execute, "jobs", statement)
         except Exception as exc:
             done = False
             if f"{path}|{statement}" not in _ALTER_FAILURES_LOGGED:
