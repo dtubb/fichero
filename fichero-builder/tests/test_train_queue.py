@@ -2028,8 +2028,8 @@ def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_in
         lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=clock.t - 3600, train_area="app", train_area_head=f"h{i}")
     queue.save(lanes)
     queue.TRAIN[0] = train.Cfg(min_steps=3, size_min=3, max_steps=8, by_area=True)
-    queue.TRAIN_SIZE[0] = 1
-    queue.MEMORY_READ[0] = True
+    (tmp / "s").mkdir(exist_ok=True)
+    (tmp / "s" / "train-memory.json").write_text('{"size": 1, "recent": []}')
     assert queue._pick_train("")[2] == 3
     lanes = queue.load()
     lanes[2]["steps"][0].update(state="checking", train_area="docs")
@@ -2038,7 +2038,8 @@ def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_in
         s["train_since"] = clock.t
     queue.save(lanes)
     queue.TRAIN[0] = train.Cfg(min_steps=1, size_min=1, max_steps=8, by_area=True, gather_min=5)
-    waiting = [(queue.load()[i], queue.load()[i]["steps"][0]) for i in range(2)]
+    lanes = queue.load()
+    waiting = [(lanes[i], lanes[i]["steps"][0]) for i in range(2)]
     queue._gathering(waiting)
     row = [r for r in journal.read() if r.get("state") == "train-gathering"][-1]
     assert row["near"] == ["l4/4"]

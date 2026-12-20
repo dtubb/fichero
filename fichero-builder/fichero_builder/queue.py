@@ -3858,10 +3858,10 @@ def _train_memory(save_it: bool = False) -> None:
     MEMORY_READ[0] = True
     with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
         d = json.loads(f.read_text())
-        TRAIN_SIZE[0], RECENT[:] = int(d.get("size", 0)), [str(r) for r in d.get("recent", [])][-5:]
+        TRAIN_SIZE[0], RECENT[:] = (lift := lambda n: max(n, min(TRAIN[0].size_min, TRAIN[0].max_steps)) if n else n)(int(d.get("size", 0))), [str(r) for r in d.get("recent", [])][-5:]
         for a in ("docs", "other"):
             m = (d.get("areas") or {}).get(a) or {"size": TRAIN_SIZE[0], "recent": RECENT}
-            AREA_MEM[a] = ([int(m.get("size", 0))], [str(r) for r in m.get("recent", [])][-5:])
+            AREA_MEM[a] = ([int(m.get("size", 0)) if a == "docs" else lift(int(m.get("size", 0)))], [str(r) for r in m.get("recent", [])][-5:])
         GATE.update({str(a): [str(r) for r in g][-5:] for a, g in (d.get("gate") or {}).items()})
 
 
@@ -3894,9 +3894,7 @@ def _gathering(waiting: list, base_tid: str = "") -> bool:
     if _now() - oldest >= g * 60:
         return False
     have = {x["id"] for x, _s in waiting}
-    areas = {s.get("train_area") for _l, s in waiting} if TRAIN[0].by_area else set()  # only a step of a compatible (same or not yet classified) area can ride along
-    near = [f"{x['id']}/{s['step']}" for x in load() if _ours(x) and x["id"] not in have and not x.get("paused") for s in x["steps"]
-            if s["state"] in GATHERING and (not areas or s.get("train_area") in (None, *areas))]
+    near = [f"{x['id']}/{s['step']}" for x in load() if _ours(x) and x["id"] not in have and not x.get("paused") for s in x["steps"] if s["state"] in GATHERING and (not TRAIN[0].by_area or s.get("train_area") in (None, *{w.get("train_area") for _l, w in waiting}))]  # by area, only a same or unclassified one rides along
     if near and GATHER_TOLD[0] != oldest:
         GATHER_TOLD[0] = oldest
         journal.append("train", state="train-gathering", waiting=len(waiting), near=near[:8],
@@ -4001,8 +3999,6 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
         return None
     sizes = _mem(area)[0]
     size = min(sizes[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
-    if area != "docs":  # restored capacity under size_min (a memory file from before it) is lifted to it; docs trains are cheap
-        size = max(size, min(TRAIN[0].size_min, TRAIN[0].max_steps))
     if TRAIN[0].size_floor:  # the floor: the memory's size never leaves green, cleared steps waiting (one named in a red rides alone or waits)
         eligible = [p for p in waiting if p[1].get("train_red_head") != p[1].get("head")]
         floor = min(TRAIN[0].size_floor, TRAIN[0].max_steps, len(eligible))

@@ -170,7 +170,7 @@ def test_the_cfg_and_when_a_train_is_due():
 
 def test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains():
     """Speed idea 12 (#6589): min_steps and max_wait_min are scaled by 2**(1 - 2 * green share of the last results): all green
-    starts a train at half of each, all red waits for twice (min_steps never past max_steps, never under 1)."""
+    starts a train at half of each, all red waits for twice (min_steps never past max_steps, and never adapted under min(min_steps, 3))."""
     cfg = train.load({})  # min_steps 4, max_steps 6, max_wait_min 45
     assert train.due([0, 1, 2], 10, cfg, recent=["green", "conflict"]), "all green: half of four is two, held at the clamp of three (#6589)"
     assert not train.due([0, 1], 10, cfg, recent=["green", "conflict"])

@@ -215,7 +215,7 @@ and a new file for the rollback. Serves: reliable.
   under min(`size_min`, `max_steps`): a red, unresolved, timed-out or error train halves the size only down to the floor, and
   a green one doubles it as before (`train.next_size`). The search inside a red train still names its culprit and sends it
   back, and a step an unresolved train left unjudged still boards alone next (`local.train.unresolved-rides-alone`): neither
-  reads the size. A size typed with `queue train-size` under the floor stands until the next train's result. Unlike
+  reads the size. A size typed with `queue train-size` under the floor stands until the next train's result; a size read from the memory file under the floor (written before it) is lifted to it once, on that read, except the docs area's (#6589). Unlike
   `[train].size_floor` (which lifts one pick and leaves the memory at 1), this floor is the memory itself, so the writers'
   pace (`landing_rate`) and the train row's `size` read it too. Measured 2026-12-15 and 12-16: 21 of 103 trains took every
   seat their size allowed while more steps waited; a floor of 4 would have given them 41 more seats. 34 of the 67
