@@ -1,5 +1,8 @@
 # Segment Editor Tools — the Source pane and segment lines — Design Spec (#TBD)
 
+> **A slice, not the owner (2026-12-20, #8203).** The segment editor has one owner spec, `source/segment-editor.md`; this file is its tools slice (what each correction does under the hand).
+> Read the owner first; the chords are `ui/keyboard-shortcuts.md` and the menu bar is `ui/menus-and-commands.md`.
+
 > Milestone: source-model
 > Manual: TBD — the "Editing the layout of a page" section tracked by `../source/segment-editor.md`
 > must also tell a researcher how to merge, split, reassign and redraw lines, how to cut words,
