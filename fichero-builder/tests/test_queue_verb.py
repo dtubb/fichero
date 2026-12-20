@@ -965,3 +965,14 @@ def test_redeliver_text_names_the_inbox_copy_of_a_sendback_never_the_state_path(
     text = jail.redelivery_text(str(feed), queue.brief_of({"brief": str(brief), "resume_brief": str(fix)}))
     assert str(feed / "ref-sendback-3.txt") in text and str(state) not in text
     assert (feed / "ref-sendback-3.txt").read_text() == fix.read_text()
+
+
+def test_close_alerts_and_dismiss_all_skip_an_alert_row_without_an_id(state):
+    """#8147: an old id-less alert row must not raise KeyError in the readers that collect alert ids."""
+    journal.path().parent.mkdir(parents=True, exist_ok=True)
+    with journal.path().open("a") as f:
+        f.write('{"event": "alert", "ts": "2026-11-15T00:00:00", "lane": "x", "step": "1.1", "what": "old"}\n')
+    journal.append("alert", id="a-1", lane="x", step="1.1", what="boom")
+    assert queue.close_alerts("x", "1.1", "new head") == ["a-1"]
+    journal.append("alert", id="a-2", lane="y", step="1.1", what="other")
+    assert queue.answer("all", "dismiss")[0] == 0
