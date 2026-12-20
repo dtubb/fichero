@@ -736,11 +736,12 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   person's corrected lines: precision and recall of lines at a stated overlap of their outlines, and the CER of reading
   the lines it found with the step's reader against the checked text, so a finder that splits or merges lines shows in
   both. *Test (to write):* test_lines_found_score.py (a finder that merges two lines loses recall and CER).
-- `training.eval.names-precision-recall` — **[GAP]** (#5545, #5536) a names model is scored by precision,
+- `training.eval.names-precision-recall` — **[PARTIAL]** (#5545, #5536) a names model is scored by precision,
   recall and F1 per kind of name against confirmed mentions on held-out pages. The scorer is ONE function, defined in
   `kg.teach.names-scorer` (start, end and kind all match; the overlap figures beside; a kind with fewer than 20 checked
   mentions is not judged), with its error table (`kg.teach.names-error-table`); statements and links are scored by
   `kg.teach.statements-set-and-scorer` and `kg.teach.linking-set-and-scorer`.
+  Built: the spaCy names trainer's held-out score on landing is `knowledge/names_scorer.score_names` (`spacy_names_local._held_out`), tested by fichero-server/tests/unit/training/test_names_landing_score.py. Not built: the same score at the bake-off and for any other names candidate.
 - `training.eval.fields-exact-and-cer` — **[GAP]** (#5545) a structured-fields model is scored by exact
   match per field and the CER of each field's text.
 - `training.eval.boundaries` — **[GAP]** (#5550) a document-finding model is scored by boundary precision

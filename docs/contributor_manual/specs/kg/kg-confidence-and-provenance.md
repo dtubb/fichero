@@ -755,7 +755,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   boundary habit is told from a miss. The spread of F1 over three held-out splits is the names noise band, as the
   readers' is (`training.regression.noise-band-one-number`). *Test (to write):* test_names_scorer.py (a perfect, a
   boundary-off-by-one, a wrong-kind and an empty prediction each give their known figures; a kind with five
-  mentions reads too few). Built: tested by fichero-server/tests/unit/knowledge/test_names_scorer.py: `knowledge/names_scorer.score_names` and `noise_band`; `ranking_f1` is the strict F1 over the judged kinds only.
+  mentions reads too few). Built: tested by fichero-server/tests/unit/knowledge/test_names_scorer.py: `knowledge/names_scorer.score_names` and `noise_band`; `ranking_f1` is the strict F1 over the judged kinds only. The spaCy names trainer's card scores the landed tagger with it (`training/spacy_names_local._held_out`), tested by fichero-server/tests/unit/training/test_names_landing_score.py.
 - `kg.teach.names-error-table` — **[OK]** (#5545) engine. With every names score comes a table of what went wrong,
   each row with its count and three examples a person can open on the page: the wrong kind (the right stretch, named a
   place when it is a person); the wrong boundary (a title or an office taken into the name, a surname cut); invented
