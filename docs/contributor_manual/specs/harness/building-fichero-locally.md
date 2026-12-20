@@ -7118,6 +7118,143 @@ Who answers an alert (owner ruling, 2026-12-18: "you do design stuff"):
   owner per week. Test: owed, in the builder's loop tests (a routine alert has no manager row; a spec-conflict
   question is one manager alert; a product question the specs leave open is one owner question). Serves: fast.
 
+### Token plan: as fast, on smaller models, with fewer tokens (owner, 2026-12-19; #8216, #8188)
+
+The owner asked on 2026-12-19 for the same speed on smaller models and with fewer tokens. The figures of 434 worker
+sessions of 2026-12-18 and 2026-12-19, from the journal's `cost` rows: a median of 0.9 million tokens and 32 turns
+before the first commit (the 90th percentile 3.1 million); 45% of sessions made no code-index call before the first
+commit; 48% of sessions ended in a handoff; about $12 a session on Opus and about $3.3 on Sonnet. The token counts are
+cumulative: a `cost` row adds cache reads and cache writes to fresh input, so 0.9 million is tokens processed, not
+tokens of distinct text. The four numbered parts below are the plan. The targets in part 4 are this spec's position,
+not ruled. The landings-an-hour target of this section stands: a line of this plan that lowers it is switched off.
+
+**1. What a worker starts with, and what a handoff passes on.**
+
+- `local.pace.worker-start-is-three-parts-with-a-budget` [GAP] (#8216) — the builder gives a new session three things
+  and nothing else: the standing prompt, the brief, and pointers. Each has a size limit in the rules file, and a
+  start over a limit is refused with the part and its size, never cut silently. (a) The standing prompt
+  (`fichero-builder/agents/common/common.md` with the policy lines filled in): 8,000 bytes before the policy lines;
+  it is 7,528 on 2026-12-19. (b) The brief: the 120 lines of `agent-profiles.worker.small`, and also 8,000 bytes. A
+  standing rule is in the prompt or in the brief, never in both: on 2026-12-19 `[brief].rules` is 3,217 bytes that
+  `brief_tool.py` writes into every cluster brief, and several of its rules are also in the prompt. (c) Pointers,
+  not pasted text: the spec is a path with its behaviour ids and their line numbers; code is the symbols with their
+  spans (`local.small.brief-carries-the-symbols`); an earlier check's full output is a file path. The issue text
+  stays in the brief (`local.flow.brief-carries-the-issue`); when the issue text would take the brief past its
+  bytes, the body and the newest trusted comments stay and the older comments go to a file in the worktree that the
+  brief names, with their count. Measure: bytes of prompt and of brief per session start, on the `cost` row; the
+  median tokens before the first commit. Test: owed, in the builder's brief tests (a rule present in both the prompt
+  and `[brief].rules` refuses the rules file; a brief of 9,000 bytes is refused with its size; an issue with 30 long
+  comments gives a brief under the limit that names the file holding the rest). Serves: fast.
+- `local.pace.brief-names-the-first-read-and-the-one-test` [GAP] (#8216) — a code brief names where the worker starts:
+  one entry symbol with its file and span, and the one command that runs the step's focused test. With
+  `local.small.brief-carries-the-symbols` this is what replaces the reading before a first commit; the prompt
+  already tells a worker to read a symbol before a file. A brief whose step names a test file and has no such
+  command is refused as that line's briefs are. Measure: median turns and tokens before the first commit; whole-file
+  reads before the first commit, per session. Test: owed, in the builder's brief tests (a step citing one function
+  in a 3,000-line file gets a brief with that function's span and the test command, and holds no line of the file's
+  text). Serves: fast.
+- `local.pace.index-rule-is-replaced-in-every-brief` [BROKEN] (#8216) — when the code index does not answer, the grep
+  line replaces the index rule in whatever brief the session gets (`local.speed.worker-starts-with-the-code-index-loaded`).
+  Today `run.without_index_rule` replaces only a line that starts with the rule's first words, and
+  `brief_tool.py` joins `[brief].rules` into one line, so in a cluster brief the rule sits mid-line and stays. Until
+  this is fixed, the count of sessions with no index call does not separate a worker that ignored the rule from one
+  that was told to use tools it did not have. Measure: sessions started with no index server whose brief still
+  names the index tools, which is 0. Test: owed, in `fichero-builder/tests/test_codemap.py` (a brief written by
+  `brief_tool` and passed through `without_index_rule` holds the grep line and no index tool name). Serves: reliable.
+- `local.pace.handoff-passes-on-what-is-left` [GAP] (#8216) — a handoff passes on what the successor needs to finish
+  and points at the rest. It holds: the branch head; the acceptance lines not yet met; the next command to run;
+  the files in flight with line numbers; the open failure's tail, 20 lines at most; the decisions and the do-not
+  list. Finished items are one line each with a sha. The limit is the 2,000 tokens of `dev-workflows.worker.handoff`,
+  and it holds at every generation: a later handoff replaces the earlier one's notes and does not append to them.
+  The successor's brief is the first brief's pointers and this file
+  (`local.perf.successor-brief-names-its-place`), in both restart paths, the context handoff and the queue's reopen.
+  Every restart writes its reason on the `cost` row (context, idle, queue recycle, provider limit, silent), so the
+  handoff share is read per reason. Measure: handoff bytes by generation; a successor's turns and tokens to its
+  first edit; the share of sessions that end in a context handoff. Test: owed, in the builder's run tests (three
+  generations and two idle reopens of one step leave a successor brief under the limit that names the newest head
+  once; each restart's row carries its reason). Serves: fast, reliable.
+
+**2. The model ladder.**
+
+- `local.pace.starting-model-by-kind` [GAP] (#8216) — a step's starting model comes from its kind
+  (`local.small.step-kind-is-recorded`) by one table in the rules file, `[models.kinds]`: `lint`, `mechanical` and
+  `tests` start on Haiku (the `haiku-trial` role), and `docs` and `feature` start on Sonnet (the `builder` role). No
+  kind maps to Opus or Fable: those models run only the roles that name them (the reviewers, the spec writers, the
+  manager session) and the escalation of the next line. A `design` step goes to a spec-writer role. A kind on Haiku
+  starts as the trial of `local.small.kind-has-its-lane-and-role` and stays or goes back by the figure of
+  `local.pace.cheap-models-for-mechanical-steps`; this line adds the table's defaults and no second rule for
+  passing. The `cost` row records the model that ran, not only the role: on 2026-12-19 the role `opus-builder` runs
+  Sonnet. Measure: cost per landed step and first-time-green share, by kind and model; the share of steps started
+  on Haiku. Test: owed, in `fichero-builder/tests/test_model_config.py` (a `lint` step resolves to the Haiku role
+  and a `feature` step to Sonnet; a `[models.kinds]` row naming an Opus or Fable role refuses the rules file; the
+  cost row holds the resolved model). Serves: fast.
+- `local.pace.escalation-is-early-one-tier-and-never-a-smaller-window` [GAP] (#8216) — a step that started below its
+  lane's model moves up one tier, Haiku to Sonnet, on the first of two triggers: a red check of the step, or two
+  rounds without a commit (a round is one message the loop sent the session, the brief or a nudge, whose turn ended
+  with no new commit on the branch). A red that is not the step's own is no trigger: a runner outage, a try that
+  said NOT RUN, a provider limit, a red already on the base. This is earlier than the two failed fix rounds of
+  `local.escalation-triggers`, and only for a step on a cheaper model than its lane's; a step that started on
+  Sonnet moves to Opus by `local.pace.stronger-model-for-the-hard-step`, unchanged. Today `sweep_parked.py` moves
+  Haiku to Sonnet to Opus only after the fix rounds are used up. The move never lowers the context window: the
+  model moved to declares a window (`local.handoff-per-model`) at least as large as the one left, and a ladder
+  whose upper tier has the smaller window refuses the rules file. The move goes through the handoff
+  (`local.escalation-by-handoff`), is one row (`local.escalation-row`), and the lane's next step starts on its own
+  kind's model again. Measure: escalations per 100 steps started on Haiku, by trigger; cost per landed step of
+  escalated steps beside steps of the same kind started on Sonnet. Test: owed, in the builder's queue tests (a Haiku
+  step's first red check starts the next session on Sonnet with one row; two rounds with no commit do the same; a
+  runner outage does not; a tier with a smaller window refuses the rules file; the next step is back on Haiku).
+  Serves: fast.
+
+**3. Output budgets.**
+
+- `local.pace.check-output-is-cut-to-the-failing-parts` [GAP] (#8216) — everything the builder feeds a worker from a
+  test, a build, a guard or a review is cut to what failed, under one limit for the whole message,
+  `[brief].finding_chars` (a new setting, 6,000). In order: the name of every failing test, guard or file, up to 50
+  and then a count; for each, its first error with at most 20 lines (the `SAID` of
+  `local.small.fix-brief-has-one-form`); a line over 500 characters cut with its length; and on the last line the
+  path of a file holding the whole output. A green run is one line. Nothing passing is repeated. Today a red
+  finding is the last 3,000 characters of the output (`work.py`), which can cut the failing name away; `builder try`
+  keeps 40 lines for each guard and each test error with no limit on their sum (`try_run.py`); the queue takes
+  findings of any length and joins review text whole. Measure: bytes of check output fed to a worker, per session
+  and per landed step; fix rounds on the same failing name, which shows a cut that hid the cause. Test: owed, in
+  `fichero-builder/tests/test_try_run.py` and the builder's loop tests (100 failing tests with one line of 20,000
+  characters render under the limit with the first 50 names, the count of the rest and the log's path; a green run
+  renders one line; a review of five findings sent to a worker is under the same limit). Serves: fast.
+
+**4. The measures, and the target for each.**
+
+- `local.pace.token-measures-by-kind-and-model` [GAP] (#8216) — the nightly report gives the measures below for each
+  kind and each model that ran, joined by step across every session of the step (the first-commit counters start
+  again at a handoff, so a per-session median hides a step that took three sessions). The baseline column is the
+  434 sessions of 2026-12-18 and 2026-12-19, and "week before" where those rows do not hold the figure. A target is
+  met when a week of steps holds it; the last two rows are the conditions under which the others count.
+
+  | Measure | Baseline | Target | Proves |
+  |---|---|---|---|
+  | Tokens before the first commit, median and 90th percentile | 0.9 million and 3.1 million | 0.45 million and 1.5 million | part 1 |
+  | Fresh input tokens before the first commit (cache reads apart) | not recorded | recorded, and halved from its first week | part 1 |
+  | Turns before the first commit, median | 32 | 16 | part 1 |
+  | Sessions with no index call before the first commit | 45% | under 10% | `local.pace.index-rule-is-replaced-in-every-brief`, part 1 |
+  | Sessions that end in a context handoff | 48% of sessions ended in a handoff, reasons not separated | under 20% | part 1 |
+  | Bytes of check output fed to a worker, per landed step | not recorded | recorded, and halved from its first week | part 3 |
+  | Steps started on Haiku, share of `lint`, `mechanical` and `tests` steps | week before | over 80% | part 2 |
+  | Dollars per landed step, all sessions, escalations and reviews of the step | about $12 a session on Opus, $3.3 on Sonnet; per landed step, week before | half of the week before | parts 1 to 3 |
+  | Tokens per landed step | week before | half of the week before | parts 1 to 3 |
+  | First-time-green: landed steps whose first check was green | week before | not lower, for each kind | condition |
+  | Landings an hour; review rounds per landing | week before | not lower; not higher | condition |
+
+  One line is switched on at a time for a kind, so a change in a figure has one cause. Measure: the table itself.
+  Test: owed, in the builder's report tests (rows of two kinds on two models, one step of three sessions with a
+  handoff and an escalation, read back as that table with the step counted once and its dollars summed over its
+  sessions). Serves: fast.
+
+**Which step builds which line.** Step `token-brief` builds part 1's first two lines
+(`local.pace.worker-start-is-three-parts-with-a-budget`, `local.pace.brief-names-the-first-read-and-the-one-test`)
+and the left part of `local.small.brief-carries-the-symbols`. Step `model-ladder` builds part 2
+(`local.pace.starting-model-by-kind`, `local.pace.escalation-is-early-one-tier-and-never-a-smaller-window`) with
+`local.pace.cheap-models-for-mechanical-steps`; it needs `local.small.step-kind-is-recorded`. The other four lines
+have no step yet: the index rule, the handoff, the output budget and the report.
+
 ## Build order
 
 Each step is one issue under the one milestone (`builder steps` files them from the headings below). Sonnet builds and Opus reviews
