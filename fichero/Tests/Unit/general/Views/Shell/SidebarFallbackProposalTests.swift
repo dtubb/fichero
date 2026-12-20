@@ -68,8 +68,11 @@ struct SidebarFallbackProposalTests {
     func pagesAndItemsSelectAlike() {
         let items: [SidebarDestination] = [.document("i1"), .document("i2"), .document("i3"), .document("i4")]
         let pages: [SidebarDestination] = [.document("p1"), .document("p2"), .document("p3"), .document("p4")]
-        let clicks: [(index: Int, shift: Bool, command: Bool)] = [
-            (0, false, false), (2, true, false), (3, false, true), (1, false, true), (0, true, false)
+        struct Click { let index: Int; let shift: Bool; let command: Bool }
+        let clicks = [
+            Click(index: 0, shift: false, command: false), Click(index: 2, shift: true, command: false),
+            Click(index: 3, shift: false, command: true), Click(index: 1, shift: false, command: true),
+            Click(index: 0, shift: true, command: false)
         ]
         func run(_ rows: [SidebarDestination]) -> [Set<Int>] {
             var current: Set<SidebarDestination> = []
