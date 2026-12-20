@@ -10,6 +10,7 @@ import pytest
 from fichero_server.execution import jobs
 from fichero_server.knowledge.names_scorer import score_names
 from fichero_server.llm import local_models
+from fichero_server.training import job as remote_job
 from fichero_server.training import extractor_lora_local as trainer
 from tests.unit.jobs.test_training_on_this_mac import mac  # noqa: F401  (fixture)
 from tests.unit.knowledge.test_spacy_names_trainer import _twelve_pages
@@ -28,6 +29,7 @@ class RecordingTrainer:
         self.train, self.valid, self.request = read("train.jsonl"), read("valid.jsonl"), request
         adapter.mkdir(parents=True)
         (adapter / "adapters.safetensors").write_bytes(b"adapter")
+        (adapter / "0000100_adapters.safetensors").write_bytes(b"checkpoint")
         return {"trainer": "recording"}
 
 
@@ -70,6 +72,8 @@ def test_the_trainer_is_given_the_sets_chat_lines_and_the_adapter_lands_with_a_c
     card = json.loads((landed / "card.json").read_text())
     assert card["base"] == "some-org/small-model" and card["seed"] == 7 and len(card["set_sha256"]) == 64
     assert card["set_pages"] == 12
+    assert not (landed / "0000100_adapters.safetensors").exists()
+    assert not remote_job._work_dir(row["id"]).exists()
     assert card["chat_lines"] == {"train": len(recording.train), "validation": len(recording.valid)}
 
 

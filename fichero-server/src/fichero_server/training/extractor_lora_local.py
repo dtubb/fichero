@@ -153,22 +153,28 @@ def run(db: Any, subject: str) -> str:
     directory, adapter = work / "set", work / "adapter"
     remote_job._save(db, job_id, detail, phase="preparing", reason="Preparing the checked names")
     shutil.rmtree(work, ignore_errors=True)
-    manifest = write_names_set(db, directory)
-    manifest["writers"] = write_writers(directory, lang=request.language)
-    lines = write_mlx_lines(directory)
-    settings, gentle = run_gentle(
-        db, job_id, detail, lambda gentle: TRAINER(directory / "mlx", adapter, request, gentle), device="mps",
-        training_reason="Teaching the language model on this Mac",
-        # ponytail: a stopped run starts again from the base; resuming needs mlx_lm's --resume-adapter-file
-        restart_note="starts again when the Mac is free")
+    try:
+        manifest = write_names_set(db, directory)
+        manifest["writers"] = write_writers(directory, lang=request.language)
+        lines = write_mlx_lines(directory)
+        settings, gentle = run_gentle(
+            db, job_id, detail, lambda gentle: TRAINER(directory / "mlx", adapter, request, gentle), device="mps",
+            training_reason="Teaching the language model on this Mac",
+            # ponytail: a stopped run starts again from the base; resuming needs mlx_lm's --resume-adapter-file
+            restart_note="starts again when the Mac is free")
 
-    remote_job._save(db, job_id, detail, phase="landing", reason="Adding the adapter to the model store")
-    target = local_models.MODELS_BASE / "extractor-lora" / request.name
-    card = {"name": request.name, "kind": "extractor-lora", "base": request.base, "seed": request.seed,
-            "set_sha256": manifest["set_sha256"], "set_pages": manifest["pages"],
-            "set_per_split": manifest["per_split"], "chat_lines": lines, "settings": settings,
-            "target": "this-mac", "measured": dict(gentle.measured)}
-    land_folder(target, adapter, card)
+        remote_job._save(db, job_id, detail, phase="landing", reason="Adding the adapter to the model store")
+        target = local_models.MODELS_BASE / "extractor-lora" / request.name
+        card = {"name": request.name, "kind": "extractor-lora", "base": request.base, "seed": request.seed,
+                "set_sha256": manifest["set_sha256"], "set_pages": manifest["pages"],
+                "set_per_split": manifest["per_split"], "chat_lines": lines, "settings": settings,
+                "target": "this-mac", "measured": dict(gentle.measured)}
+        for checkpoint in adapter.glob("*_adapters.safetensors"):
+            checkpoint.unlink()
+        land_folder(target, adapter, card)
+    finally:
+        # the folder holds the checked page texts; a stopped run starts again from the base
+        shutil.rmtree(work, ignore_errors=True)
     detail["adapter"] = request.name
     remote_job._save(db, job_id, detail, phase="done", reason=f"Done: {request.name} is in the model store")
     return request.name
