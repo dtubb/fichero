@@ -12,6 +12,12 @@
 > `source-model.md` first. Behaviours are tagged with their issue; the write half of a made folder is
 > built (2026-10-04), the rest is not. Reorganised on 2026-10-01; no behaviour id was removed or renamed.
 >
+> **Extended 2026-12-19 (#8125): the project as text.** The vault (a folder of Markdown a person, Obsidian or an
+> agent can work in), its sync rules, optional local git and the Tinderbox mapping are section "The project as
+> text: the vault" and Stage 5, all DRAFT; the manager gets an independent review of them before any is
+> APPROVED. The standard exports derived from the same model (RDF and RDF-star, SPARQL, TEI, PAGE, CSV, the
+> Wikibase export) are `export/open-standards-profile.md` Part 9, not here.
+>
 > **Owners, and do not duplicate.** Writing a project's outputs to disk as the work goes on is the
 > exporter's planned continuous export (`export/exporter.md`, its continuous-sync behaviour,
 > #4640): the **out** half of this file states what the source model needs from that, and is not
@@ -163,6 +169,93 @@ lasting id), so two projects' folders look alike and a file can always be matche
   changed outside and not read back, files deleted outside, and files in the way that Fichero did
   not write.
 
+### The project as text: the vault (owner 2026-12-19, #8125)
+
+The owner's words: a native, agent-friendly text form of a project, "like an Obsidian vault format, something an
+agent could work with, or Tinderbox, easily usable", beside the database, git-friendly and private on the device
+by default.
+
+**One more synced folder, not a second exporter.** The vault is a made folder whose format is `vault`: it is
+written by the mechanism above (out as you go, whole-file writes, recorded checksums, never over a stranger,
+Rebuild Folder, the status) and is a view of the one record stream, as every format is
+(`export/open-standards-profile.md`, ruling 1 and `profile.views.vault-is-a-view`). Its default place is a
+`vault/` folder beside the library's database on the engine's disk; the person may tie it anywhere else. Nothing
+in it leaves the Mac unless the person copies or pushes it.
+
+**The layout.** One file per record, in one folder per kind, named `<label>--<lasting id>.md` like the fixed
+layout's files (the label kept in its own script, with only the characters a file name cannot hold replaced):
+
+| Folder | One file per |
+|---|---|
+| `entities/` | entity: person, place, organisation, thing, concept |
+| `statements/ontological/`, `statements/source/`, `statements/hermeneutic/` | statement, in its layer (`kg/ontological-layer.md`, `kg/hermeneutic-layer.md`) |
+| `sources/` | source or document, with its catalogue fields |
+| `pages/` | page, with its working pass's text in reading order |
+| `briefs/`, `leads/`, `findings/` | research folder brief, lead and finding (`ui/research-agent.md`, `research.vault.project-as-text`) |
+
+Each file is CommonMark with YAML front matter. The front matter holds the record's fields in the order the
+kinds table of `export/open-standards-profile.md` gives them, starting with `id`, `kind`, `label` and the https
+form of its link (`profile.links.one-link-two-forms`); the body is what a person reads (an entity's paragraph, a
+page's text, a statement's sentence and its quote). Every reference to another record, in the front matter
+(quoted) and in the body, is a wikilink `[[<file stem>|<label>]]`, so the folder opens as it is in Obsidian and
+reads as plain Markdown in any other tool.
+
+A **statement's file** carries its anchor (`source`, `page`, `segment`, and `span` as offsets in logical order,
+grapheme-safe as `knowledge/kg-all-languages.md` sets them) and its citations (each the cited record's wikilink
+and the quote; an outside statement's address, date read, quote and snapshot hash, as
+`research.cite.outside-statement-anchored` requires), with its layer, its maker (a person, or a model or agent by
+its card id) and whether it is proposed or confirmed.
+
+**Images are never copied.** A page or source file names its image by checksum, its path on the engine's disk
+and its IIIF URL when it has one; a Markdown image link, where one is written, points at the IIIF URL.
+
+**Deterministic.** The same project state writes the same bytes: UTF-8 in NFC, LF line ends, one YAML style,
+lists sorted by id, no write time in any file, and a write that changes nothing rewrites nothing. A git diff of
+the vault shows only what changed in the project.
+
+**Private by default.** Restricted material stays out (`source.sync.restricted-stays-out`); a link to a record
+left out is written as its label in plain text, never as a link to a file that is not there, and the folder's
+loss report names it.
+
+**The sync rules.**
+
+- While the app is open the database is the record; the vault is written beside it after each change, as every
+  synced folder is.
+- A file changed or added in the vault, by a person in any editor or by an agent with access to the folder, is
+  read back by the folder's watcher, or on the next start if the engine was off. Each changed field, against
+  the file Fichero last wrote, becomes a **proposal** in the review list (`kg/review-names-and-statements.md`),
+  made by "edited outside Fichero" (open question 2); nothing goes straight into the record. A new file in
+  `statements/` is a proposed statement and is refused, with the reason in the folder's status, when it has
+  neither an anchor nor a citation. A changed page text comes in as a pass (`source.sync.outside-edits-are-passes`).
+  A deleted file deletes nothing (`source.sync.deleted-outside`). A file whose front matter does not parse is
+  listed in the status with its line, and nothing is proposed from it.
+- When the record and the file both changed since Fichero last wrote the file, the two values are a
+  **contradiction** row in the review list, side by side, decided one by one (`review.no-bulk-accept-for-judgements`);
+  the file is not rewritten until it is decided.
+- An agent that wants its interpretation marked as its own proposes it through MCP
+  (`hermeneutic.layer.agent-proposes-marked`); an edit through the vault carries no author.
+
+**Git, optional and local.**
+
+- The person may keep the vault under git: Fichero makes the repository only when asked, commits each write as
+  one commit with a summary of what changed, adds only the files it wrote, and does nothing when the folder is
+  not a repository. Fichero never adds a remote and never pushes; a remote, and any push, is the person's own
+  act, so a private archive never leaves the Mac without one.
+- **Branches are alternative interpretations.** Fichero writes to the branch the vault was tied on; while another
+  branch is checked out it pauses writing and the status says so. The changes on a branch the person marks as an
+  interpretation in the folder's status are read back as proposals in the hermeneutic layer, grouped as one
+  interpretation named by the branch (open question 5).
+- **A findings train is a reviewable merge.** Research writes a lead's findings on a branch of their own, one
+  commit per finding; landing them is one merge commit into the tied branch with the landing's summary, which is
+  the commit `research.vault.optional-local-git` describes.
+
+**Tinderbox maps onto the same model.** The Tinderbox integration (`fichero-server/src/fichero_server/integrations/tinderbox.py`,
+by AppleScript: `export_item` makes a note with a name, text, prototype and container; `set_attributes` and
+`get_attributes` write and read its attributes) writes the vault's records, not a model of its own: a note per
+vault file in a container per vault folder, its attributes the front matter keys, its links the wikilinks
+(a Tinderbox link typed by the key that holds it). A note is matched by the record's id held in an attribute,
+so a second export updates it. Notes read back from Tinderbox come in as proposals by the vault's path.
+
 ## Behaviors (each cites its issue on milestone `source-model`, 322; the write half of a made folder is built)
 
 Out
@@ -201,7 +294,8 @@ In
   run the recipe of the folder they land in.
 - `source.sync.read-back-formats` — **[PARTIAL]** (#4952) *Built: a file that arrives in another format is listed (`not_read_back`) and not taken in; a synced folder writes no out-only format yet, so "the next rewrite asks first" has nothing to ask about (`fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py`).* only files in a format Fichero can import
   (PAGE, ALTO, TEI) are read back; a change to any other file is listed as "changed outside; not
-  read back", and the next rewrite of it asks first.
+  read back", and the next rewrite of it asks first. Amended (owner 2026-12-19, #8125): a vault's Markdown is read
+  back too, as proposals (`source.sync.vault.edits-come-back-as-proposals`); other Markdown stays out only.
 - `source.sync.outside-edits-are-passes` — **[PARTIAL]** (#4952) *Built for files Fichero wrote or adopted: a changed one comes in through `format.import` as a new pass made by "edited outside Fichero", named with the file's time, which the working-pass ladder passes over until a person chooses it. The folder is watched while the engine runs, and read when the library opens, when intake is switched on, and when a write finds a file changed (`fichero-server/tests/unit/jobs/test_synced_folder_intake.py`).* a changed or new read-back file comes
   in as a new pass with provenance ("edited outside Fichero", the file's time) and overwrites
   nothing.
@@ -237,6 +331,61 @@ Ownership and layout
 - `source.sync.status-in-inspector` — **[PARTIAL]** (#4952) *Built: `GET /api/sync-folders` gives place, formats, last write, pending, and files written, in the way, changed and deleted outside, conflicts, and whether intake is on; the Inspector is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`). **Built 2026-10-05 (app), not yet seen** (#5480): a folder's Inspector (Source › Info) shows that it is synced (its own layout or Fichero's), its place, formats, files waiting to be written, conflicts, files changed or deleted outside, files in the way and files not read back, with Untie…; a folder that is not synced shows nothing (`SyncFolderStore`, `SyncedFolderSection`; `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift`). **Built 2026-10-05 (app), not yet seen** (#5480): the section shows how the folder is kept, Index or Keep arranged, and switches it; Keep arranged first shows the dry run (how many files would move, three of the new paths, or the engine's refusal) with Arrange and Cancel, and nothing moves until Arrange (`SyncFolderStore.choose`, `confirmKeepArranged`; `fichero/Tests/Unit/general/Models/KeepArrangedTests.swift`). *Not built: last write shown.* the Inspector shows each synced folder's
   place, formats, last write, pending files, conflicts, files changed or deleted outside, and files
   in the way that Fichero did not write.
+
+The project as text (the vault, #8125)
+- `source.sync.vault.one-more-synced-folder` — **[GAP]** (#8125) the vault is a synced folder of format `vault`,
+  written by this mechanism from the one record stream; its default place is `vault/` beside the library's
+  database on the engine's disk. *Tests:* test_vault_written.py (tying a vault writes it through the synced
+  folder's job; no second writer).
+- `source.sync.vault.file-per-record` — **[GAP]** (#8125) one Markdown file with YAML front matter per entity,
+  statement (in `statements/<layer>/`), source, page, brief, lead and finding, named `<label>--<lasting id>.md`;
+  every reference to another record is a wikilink `[[<file stem>|<label>]]`. *Tests:* test_vault_written.py (a
+  fixture project gives one file per record in its folder; every reference is a wikilink).
+- `source.sync.vault.opens-as-markdown` — **[GAP]** (#8125) the vault opens as it is in Obsidian: every file parses
+  as CommonMark with YAML front matter, and every wikilink names a file in the vault. *Tests:*
+  test_vault_opens_as_markdown.py (every file parses; every wikilink resolves; no file needs a Fichero-only
+  syntax).
+- `source.sync.vault.deterministic` — **[GAP]** (#8125) the same project state writes byte-identical files (NFC,
+  LF, one YAML style, lists sorted by id, no write time), and a write that changes nothing rewrites no file.
+  *Tests:* test_vault_deterministic.py (written twice, and from records loaded in another order: the same
+  bytes; a no-op write leaves every file's time alone).
+- `source.sync.vault.images-referenced` — **[GAP]** (#8125) no image is copied into the vault; a page or source
+  names its image by checksum, engine path and IIIF URL. *Tests:* test_vault_written.py (no image file in the
+  vault; each page file has the three references).
+- `source.sync.vault.statement-anchor-and-citations` — **[GAP]** (#8125) every statement file carries its anchor
+  (source, page, segment, span in logical order), its citations, its layer, its maker and its state. *Tests:*
+  test_vault_written.py (a statement from a right-to-left page keeps its logical-order span; an outside
+  statement's file has its address, date, quote and snapshot hash).
+- `source.sync.vault.private-by-default` — **[GAP]** (#8125) restricted records are left out, a link to one is
+  written as plain text, the loss report names it, and Fichero sends nothing from the vault off the Mac.
+  *Tests:* test_vault_written.py (a restricted page is absent; no wikilink names it; the loss report lists it).
+- `source.sync.vault.edits-come-back-as-proposals` — **[GAP]** (#8125) a changed or new vault file comes back as
+  proposals in the review list, one per changed field, made by "edited outside Fichero"; a new statement with
+  neither anchor nor citation is refused with its reason; a file whose front matter does not parse is listed
+  and proposes nothing; nothing is written straight into the record. *Tests:* test_vault_edits_are_proposals.py
+  (round trip: an edited label is a proposal; accepted, the next write gives the edited file back byte for byte;
+  a broken front matter proposes nothing).
+- `source.sync.vault.conflict-is-a-contradiction` — **[GAP]** (#8125) a field changed in both the record and the
+  file since the last write is a contradiction row in the review list, both values shown, and the file waits
+  until it is decided. *Tests:* test_vault_conflict_contradiction.py (both changed: one contradiction row, the
+  file unchanged until the decision).
+- `source.sync.vault.git-optional-and-local` — **[GAP]** (#8125) with git turned on, Fichero commits each write as
+  one commit of only the files it wrote, makes no repository unasked, adds no remote and never pushes. *Tests:*
+  test_vault_git_local.py (one commit per write; a file the person changed and did not commit is left out of
+  it; no remote and no push after a run; no repository, no commit).
+- `source.sync.vault.branches-are-interpretations` — **[GAP]** (#8125) Fichero writes only to the tied branch and
+  pauses while another is checked out; a branch the person marks as an interpretation reads back as one
+  hermeneutic interpretation named by the branch. *Tests:* test_vault_git_branches.py (another branch checked out: no write and the status
+  says so; a branch's changes are proposals grouped under its name).
+- `source.sync.vault.findings-train-is-a-merge` — **[GAP]** (#8125, #6957) a lead's findings are written on a branch
+  of their own, one commit per finding, and landing them is one merge commit with the landing's summary.
+  *Tests:* test_vault_findings_train.py (three findings: three commits on the lead's branch; landing: one merge
+  commit on the tied branch).
+- `source.sync.vault.tinderbox-same-model` — **[GAP]** (#8125) the Tinderbox integration writes the vault's records:
+  a note per file in a container per folder, attributes from the front matter, links from the wikilinks, a note
+  matched by the record id it holds; notes read back come in as proposals. *Tests:*
+  test_tinderbox_maps_vault_model.py (the AppleScript built for a fixture record names its front matter keys and
+  its links; a second export updates the note with that id; no Tinderbox needed in the test).
 
 ## Build order
 
@@ -298,6 +447,53 @@ and the folder's Inspector section. Step 2.2 also needs the exporter's one filte
 - Tests: fichero/Tests/Unit/general/Models/RecipeSetupFlowTests.swift (extended)
 - Size: S
 
+### Stage 5 — The project as text: the vault (#8125)
+
+Each step is about one day. The vault's writer is one more format behind the synced folder's write job, fed by the
+record stream; Step 5.1 also gives `export/open-standards-profile.md` its `profile.views.vault-is-a-view`.
+
+#### Step 5.1 — The vault written: a file per record, wikilinks, images referenced, statements anchored, private left out (#8125)
+- Behaviours: `source.sync.vault.one-more-synced-folder`, `source.sync.vault.file-per-record`, `source.sync.vault.images-referenced`, `source.sync.vault.statement-anchor-and-citations`, `source.sync.vault.private-by-default`
+- Tests: test_vault_written.py (not yet written)
+- Depends on: 2.2
+- Size: M
+
+#### Step 5.2 — The same project writes the same bytes, and the folder opens as Markdown (#8125)
+- Behaviours: `source.sync.vault.deterministic`, `source.sync.vault.opens-as-markdown`
+- Tests: test_vault_deterministic.py (not yet written), test_vault_opens_as_markdown.py (not yet written)
+- Depends on: 5.1
+- Size: S
+
+#### Step 5.3 — Vault edits come back as proposals: the round trip vault to database and back (#8125)
+- Behaviours: `source.sync.vault.edits-come-back-as-proposals`, `source.sync.read-back-formats`
+- Tests: test_vault_edits_are_proposals.py (not yet written)
+- Depends on: 5.2, 1.3
+- Size: M
+
+#### Step 5.4 — A field changed on both sides is a contradiction in the review list (#8125)
+- Behaviours: `source.sync.vault.conflict-is-a-contradiction`
+- Tests: test_vault_conflict_contradiction.py (not yet written)
+- Depends on: 5.3
+- Size: S
+
+#### Step 5.5 — Optional local git: one commit per write, no remote, no push (#8125)
+- Behaviours: `source.sync.vault.git-optional-and-local`
+- Tests: test_vault_git_local.py (not yet written)
+- Depends on: 5.2
+- Size: S
+
+#### Step 5.6 — Branches as interpretations, and a findings train as a merge (#8125)
+- Behaviours: `source.sync.vault.branches-are-interpretations`, `source.sync.vault.findings-train-is-a-merge`
+- Tests: test_vault_git_branches.py (not yet written), test_vault_findings_train.py (not yet written)
+- Depends on: 5.3, 5.5
+- Size: M
+
+#### Step 5.7 — Tinderbox writes and reads the vault's model (#8125)
+- Behaviours: `source.sync.vault.tinderbox-same-model`
+- Tests: test_tinderbox_maps_vault_model.py (not yet written)
+- Depends on: 5.3
+- Size: S
+
 ## Test matrix
 
 To be filled at approval. The legs it will need: backend tests on a temporary folder (write, edit
@@ -309,7 +505,16 @@ adoption of a TEI folder written by another tool); a load test on a folder of th
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: out only for now. **Markdown both ways?** An Obsidian vault is edited by hand, and people will expect edits to
    come back. *Recommend:* out only until `formats-and-training.md` defines how Markdown maps to
-   readings; then it joins the read-back formats with no change here.
+   readings; then it joins the read-back formats with no change here. **Changed for the vault** (owner
+   2026-12-19, #8125): a vault's Markdown comes back, as proposals through the review list, never straight to the
+   record (`source.sync.vault.edits-come-back-as-proposals`); any other Markdown stays out only.
+4. **Open** (#8125). **A vault file's name: label and id, or id alone?** `<label>--<id>.md` reads well in Obsidian
+   but renaming a name renames its file and rewrites every file that links it; `<id>.md` with the label in the
+   front matter's `aliases` keeps diffs small but shows ids as titles. *Recommend:* label and id, as the fixed
+   layout does.
+5. **Open** (#8125). **Branches as interpretations: only marked branches, or every branch?** *Recommend:* only a
+   branch the person marks in the folder's status as an interpretation (as written); other branches are the
+   person's own drafts and are left alone.
 2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: "edited outside Fichero", never assumed to be a person's. **Who made an outside edit, in a relaxed project?** A file's edit carries no author.
    *Recommend:* "edited outside Fichero", counted as a person's only when the person says it was
    theirs (as written); never assumed.
