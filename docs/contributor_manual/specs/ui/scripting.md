@@ -74,7 +74,7 @@ can do; the table names each such exclusion with its reason.
   the CLI and MCP), so `open node (id of item 1 of (search documents "x"))` opens the first hit. Today they answer
   names (`AppleScriptSupport.swift:242`, :201) or a name with the id only when the name is absent (:260), and `open node`
   takes an id, so a script cannot get from a search to a page. *Test:*
-  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift` (the new case not yet written).
+  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift` (a new case for this line).
 - `scripting.list-documents-works` — **[BROKEN]** (#8208) `list documents` answers the project's documents on the
   shipped build. Today it fails with error 1: every refusal in `Services/AppleScriptCommands.swift` (:101, :120, :142)
   sets `NSInternalScriptError`, so the engine's reason never reaches the script. Acceptance: on the installed App Store
@@ -83,12 +83,12 @@ can do; the table names each such exclusion with its reason.
   reason (as `AppleScriptBridgeError.engineRefused` already carries, `AppleScriptSupport.swift:15`), and its number
   tells the kinds apart (no project open, not found, refused, engine down) instead of 1 for all. The CLI and MCP give
   the same words. Acceptance: `open node "missing"` fails with a message naming the id and "not found". *Test:*
-  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift` (the new case not yet written).
+  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift` (a new case for this line).
 - `scripting.screenshot-whole-window` — **[BROKEN]** (#8208) `screenshot` with no pane saves the window as a person
   sees it: the toolbar, the sidebar and the title bar included. Today `render` draws `window.contentView` only
   (`Services/FicheroUICapture.swift:101`), which leaves out the toolbar and the sidebar's title-bar area. Acceptance:
   the PNG's height equals the window frame's, and the toolbar's pixels are in it. *Test:*
-  `fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift` (the new case not yet written).
+  `fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift` (a new case for this line).
 - `scripting.files.written-where-the-caller-reads` — **[BROKEN]** (#8208) a command that writes a file (screenshot,
   export) writes it at the path the script gave when that path is in a folder the person has granted, and answers the
   real absolute path. When the path is outside every grant, the app asks once with a save panel opened on that folder,
@@ -100,7 +100,7 @@ can do; the table names each such exclusion with its reason.
   `fichero import`, `fichero_page_import`) reads any file in a folder the person has granted (an open project, a
   folder chosen in an open panel and kept as a bookmark); a path outside every grant fails with a message naming the
   path and saying how to grant it (open the folder once in Fichero), never a bare permission error. *Test:*
-  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift` (the new case not yet written).
+  `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift` (a new case for this line).
 - `scripting.permissions.explained` — **[GAP]** (#8209) each prompt a script can cause is named before it appears and
   explained when it is refused: the system's Automation prompt ("Terminal wants to control Fichero", the first time a
   terminal or an agent host sends Fichero an Apple Event), and Fichero's own save and open panels for files. The
@@ -108,7 +108,7 @@ can do; the table names each such exclusion with its reason.
   Settings ▸ Privacy & Security ▸ Automation, not `osascript`'s stderr (today `AppleScriptError` passes stderr through,
   `fichero-mcp/src/fichero_mcp/ui_control.py:39`). A protected decision is asked in the app, as
   `automation.applescript.protected-decisions-ask-in-the-app` sets out. *Test:*
-  `fichero-mcp/tests/test_mcp_ui_control.py` (the new case not yet written).
+  `fichero-mcp/tests/test_mcp_ui_control.py` (a new case for this line).
 - `scripting.install.default-folder-on-path` — **[BROKEN]** (#8205) the Install window's save panel opens in
   `~/.local/bin` under the real home, creating the folder first when it is missing, and after the install says whether
   that folder is on the person's PATH, with the line to add when it is not. Today the panel is pointed at that folder
