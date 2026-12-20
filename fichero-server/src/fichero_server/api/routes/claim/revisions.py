@@ -41,7 +41,7 @@ async def list_claim_revisions(
     db: Database = Depends(get_library_database),
 ) -> StatementRevisionList:
     """The statement's earlier versions, oldest first, `limit` at a time from `offset`; `count` is all of them: each the whole earlier shape, who changed it, the verdict and the reason."""
-    from fichero_server.knowledge.statement_revisions import history
+    from fichero_server.knowledge.statement_revisions import history_page
 
     claim = db.get(KnowledgeClaim, claim_id)
     if claim is None:
@@ -49,8 +49,7 @@ async def list_claim_revisions(
     may_read = document_reader(request, optional_library_path(request))
     if may_read is not None and claim.source_document_id and not may_read(claim.source_document_id):
         raise HTTPException(status_code=403, detail="You may not read the page this claim rests on")
-    items = history(db, claim_id)
-    return StatementRevisionList(items=items[offset:offset + limit], count=len(items))
+    return StatementRevisionList(items=history_page(db, claim_id, limit, offset), count=db.count(StatementRevision, claim_id=claim_id))
 
 
 @router.post("/{claim_id}/revert", dependencies=[Depends(whole_library_reader_only)], response_model=RevertedClaim)
