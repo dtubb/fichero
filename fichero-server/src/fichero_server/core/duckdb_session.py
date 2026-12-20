@@ -605,6 +605,14 @@ def wal_set_aside_notes() -> list[str]:
     return list(_wal_set_aside.values())
 
 
+def _newest_backup_note(path: Path) -> str:
+    """For the health note: the newest `app.duckdb` backup, which the person can restore by hand (#8052)."""
+    if path.name != "app.duckdb":
+        return ""
+    newest = max(path.parent.glob(f"{path.name}.last-good-*"), default=None)
+    return f" The newest backup is {newest.name}." if newest else ""
+
+
 def _connect_or_set_wal_aside(database: Any, kwargs: dict, key: str) -> duckdb.DuckDBPyConnection:
     """``duckdb.connect``; when DuckDB cannot replay the file's WAL, move the WAL aside and open again (#8041).
 
@@ -625,7 +633,7 @@ def _connect_or_set_wal_aside(database: Any, kwargs: dict, key: str) -> duckdb.D
         name = Path(key).name
         _wal_set_aside[key] = (
             f"The last session's un-checkpointed changes to {name} could not be read and were set aside "
-            f"as {aside.name}."
+            f"as {aside.name}." + _newest_backup_note(Path(key))
         )
         logger.error(
             "DuckDB could not replay the WAL of %s (%s); set it aside at %s and opened the file without it. "
