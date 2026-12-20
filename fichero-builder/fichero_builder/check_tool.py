@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, journal, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -1167,14 +1167,12 @@ _LOCK_CODE = (
     "    except BlockingIOError:\n"
     "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
     "        time.sleep(1)\n"
-    "print('heavy-lock-waited %.1f' % (time.time() - t), file=sys.stderr, flush=True)\n"
-    "p = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
-    "try:\n    sys.exit(p.wait(None if limit is None else max(1, limit - (time.time() - t))))\n"
+    "got = time.time() - t\np = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
+    "try:\n    rc = p.wait(None if limit is None else max(1, limit - (time.time() - t)))\n    print('heavy-lock-waited %.1f' % got, file=sys.stderr, flush=True)\n    sys.exit(rc)\n"
     "except subprocess.TimeoutExpired:\n"
     "    try:\n        os.killpg(p.pid, signal.SIGKILL)\n    except ProcessLookupError:\n        pass\n"
     "    p.wait()\n    print(f'the run holding the heavy lock passed {limit:g} s and was killed', file=sys.stderr)\n    sys.exit(76)")
-LOCK_WAITED = re.compile(r"heavy-lock-waited ([0-9.]+)")
-LOCK_GRACE_S = 30 # the ssh outlives the wrapper's limit by this much, so the wrapper's own exit code reaches the caller
+LOCK_GRACE_S = 30  # the ssh outlives the wrapper's limit by this much, so the wrapper's own exit code reaches the caller
 LOCK_BUSY = 75  # #7274: the wrapper with a wait limit gave up on the heavy lock (EX_TEMPFAIL); the script never ran
 LOCK_HELD_TOO_LONG = 76  # the script held the lock past the wrapper's limit: its process group was killed and the lock freed
 
@@ -2375,9 +2373,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     b = [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"]  # that flag goes: its first build there resolves the packages into its own derived data
     i = b.index("-derivedDataPath") if "-derivedDataPath" in b[:-1] else 1 if Path(b[0]).name == "xcodebuild" else -1  # #8039: without one, Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
     if i >= 0:
-        b[i:i + 2 * (b[i] == "-derivedDataPath")] = ["-derivedDataPath", derived]
-    if Path(b[0]).name == "xcodebuild" and "-clonedSourcePackagesDirPath" not in b:  # SwiftPM checkouts outside every derived dir: a derived-data clean never refetches them
-        b[1:1] = ["-clonedSourcePackagesDirPath", f"{rbase}/SourcePackages"]
+        b[i:i + 2 * (b[i] == "-derivedDataPath")] = ["-derivedDataPath", derived, "-clonedSourcePackagesDirPath", f"{rbase}/SourcePackages"]  # SwiftPM checkouts outside every derived dir: a derived-data clean never refetches them
     bundle = f"{rbase}/results/{name}.xcresult"  # a build only: Xcode refuses a bundle path that exists, so it is removed first
     b = with_result_bundle(b, bundle)
     pre = f"rm -rf {shlex.quote(bundle)} && mkdir -p {shlex.quote(rbase + '/results')} && " if "-resultBundlePath" in b else ""
@@ -2414,11 +2410,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if watch:
         watch.start()
     try:
-        r = run_command(name, [*SSH_RUN, host, script], src, timeout_s or cfg.build_timeout_s, None, as_jail=False, log=log)
-        if m := LOCK_WAITED.search(r.get("stderr_tail") or "") or (LOCK_WAITED.search(log.read_text(errors="replace")[:20000]) if log.exists() else None):
-            r["lock_wait_s"] = float(m.group(1))  # the heavy lock's wait, apart from the command's own seconds
-            r["seconds"] = round(max(0.0, (r.get("seconds") or 0) - r["lock_wait_s"]), 1)
-            journal.append("check", state="heavy-lock-got", rung=name, runner=host, waited_s=r["lock_wait_s"])
+        r = lock_wait.seen(run_command(name, [*SSH_RUN, host, script], src, timeout_s or cfg.build_timeout_s, None, as_jail=False, log=log), name, host)
     finally:
         stop.set()
         if watch:
