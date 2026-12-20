@@ -67,3 +67,14 @@ def test_few_reads_are_not_nudged(tmp_path, monkeypatch):
     few = {**HEALTHY, "tool_calls": Counter({"Read": run.READ_NUDGE})}
     told, _ = _watch(tmp_path, monkeypatch, [few, few])
     assert told == []
+
+
+def test_a_brief_with_where_to_start_gets_no_block_a_dotted_path_counts_and_a_path_outside_the_worktree_never_does(tmp_path):
+    wt = _repo(tmp_path)
+    (tmp_path / "outside.py").write_text("def secret():\n    pass\n")
+    b = tmp_path / "b.txt"
+    b.write_text("## Where to start\n- src/m.py: alpha (1)\nDONE <sha>\n")
+    assert run.with_done_line(b, wt, "w") == b
+    b.write_text("Fix src/m.py. Also ../outside.py and ../../wt/../outside.py\n")
+    text = run.with_done_line(b, wt, "w").read_text()
+    assert "- src/m.py: alpha (1)" in text and "secret" not in text and "outside" not in text.split("## Likely code")[1]

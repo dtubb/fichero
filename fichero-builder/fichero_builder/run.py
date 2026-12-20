@@ -282,6 +282,7 @@ DONE_INSTRUCTION = "When every item is committed, end your turn with the exact l
 
 
 LIKELY = "## Likely code"
+WHERE = "## Where to start"  # a cluster brief already lists its files with their symbols
 LIKELY_MAX = 8  # files listed in the block
 READ_NUDGE = 8  # whole-file Reads before a first commit that earn one nudge toward the code index
 DOCS = (".md", ".txt", ".json", ".toml")
@@ -290,12 +291,13 @@ DOCS = (".md", ".txt", ".json", ".toml")
 def likely_block(text: str, worktree, binary: str = "") -> str:
     """The brief's `## Likely code` block: the files its text names that exist in the worktree (docs and data left out), each with its
     symbols from the code index (else by regex), so the first turns open the right code. '' when it names none."""
-    wt = str(worktree)
-    files = [f for f in dict.fromkeys(milestone._PATH.findall(text)) if not f.endswith(DOCS) and not milestone.NEVER.match(f) and (Path(wt) / f).is_file()]
-    files = files[:LIKELY_MAX]
+    root = Path(worktree).resolve()
+    names = (f.rstrip(".") for f in dict.fromkeys(milestone._PATH.findall(text)))  # a path ending a sentence keeps its dot in the match
+    files = [f for f in dict.fromkeys(names) if not f.endswith(DOCS) and not milestone.NEVER.match(f)
+             and (p := (root / f).resolve()).is_file() and p.is_relative_to(root)][:LIKELY_MAX]  # never a file outside the worktree
     if not files:
         return ""
-    found = (codemap.outlines(binary, wt, files) if binary else None) or {f: milestone._outline(wt, f) for f in files}
+    found = milestone.outlined(str(root), files, binary)
     return "\n".join([LIKELY + " (found by the builder from this brief's paths; open these with the code index first)",
                       *(f"- {f}: {', '.join(found.get(f) or []) or '(no symbols)'}" for f in files)])
 
@@ -307,7 +309,7 @@ def with_done_line(brief, worktree, name: str, binary: str = ""):
     if not p.is_file():
         return p
     text = p.read_text()
-    add = ([] if "DONE <" in text else [DONE_INSTRUCTION]) + ([b] if LIKELY not in text and (b := likely_block(text, worktree, binary)) else [])
+    add = ([] if "DONE <" in text else [DONE_INSTRUCTION]) + ([b] if LIKELY not in text and WHERE not in text and (b := likely_block(text, worktree, binary)) else [])
     if not add:
         return p
     copy = Path(worktree) / f".builder-brief-{name}-1.txt"

@@ -1105,7 +1105,10 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   million. Built: a milestone brief's where list gives each file found by the step's words with the first twelve
   symbols of its outline and a line each (`milestone.write_briefs` and `codemap.outlines`; test
   `fichero-builder/tests/test_milestone_verb.py::test_the_where_list_is_the_spec_the_designs_directory_and_the_files_found_by_the_steps_words_with_their_outlines`).
-  Left: the symbols the spec bullets cite come first, the spans, the list on a hand-queued brief, and the measure in
+  Built (#8216): a brief with no `## Where to start` list and no `## Likely code` block, sent to a worker, gets a
+  `## Likely code` block: the code files its text names that exist inside the worktree (8 at most, docs and data left
+  out), each with its symbols (`run.with_done_line`, `run.likely_block`; tests `fichero-builder/tests/test_token_brief.py`).
+  Left: the symbols the spec bullets cite come first, the spans, and the measure in
   the report; an owed test in `test_codemap.py` (a step citing two functions lists both with spans; the list never
   passes the cap). Serves: local.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
@@ -7153,6 +7156,11 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   reads before the first commit, per session. Test: owed, in the builder's brief tests (a step citing one function
   in a 3,000-line file gets a brief with that function's span and the test command, and holds no line of the file's
   text). Serves: fast.
+- `local.pace.many-reads-before-a-commit-are-nudged` [OK] (#8216) — a worker with more than 8 whole-file Reads and no
+  commit yet is told once to use the code index (`search_symbols`, `get_file_outline`, `get_symbol_source`), and the
+  journal gets one `watch` row `nudge: reads: ...`; fewer reads get none. Test: `fichero-builder/tests/test_token_brief.py`
+  (`test_many_whole_file_reads_before_a_first_commit_nudge_once_toward_the_index`, `test_few_reads_are_not_nudged`).
+  Serves: fast.
 - `local.pace.index-rule-is-replaced-in-every-brief` [BROKEN] (#8216) — when the code index does not answer, the grep
   line replaces the index rule in whatever brief the session gets (`local.speed.worker-starts-with-the-code-index-loaded`).
   Today `run.without_index_rule` replaces only a line that starts with the rule's first words, and
