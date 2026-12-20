@@ -110,7 +110,7 @@ struct ActivityPaneOutlineTests {
                               name: idx % 7 == 0 ? "" : "Run \(idx % 11)", model: idx % 3 == 0 ? nil : "Kraken \(idx % 4)",
                               started: idx % 4 == 0 ? nil : Fix.day.addingTimeInterval(Double(idx % 9)),
                               costUsd: idx % 5 == 0 ? nil : (idx % 13 == 0 ? .nan : Double(idx % 6)))
-            row.seconds = i % 6 == 0 ? nil : (i % 17 == 0 ? .infinity : (i % 19 == 0 ? .nan : Double(i % 8)))
+            row.seconds = idx % 6 == 0 ? nil : (idx % 17 == 0 ? .infinity : (idx % 19 == 0 ? .nan : Double(idx % 8)))
             return row
         }
         let columns: [KeyPathComparator<ActivityMonitorRow>] = [
