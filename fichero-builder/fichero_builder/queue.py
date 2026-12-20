@@ -540,11 +540,11 @@ class Procs:
 QUIET = ("queued", "blocked", "landed", "parked")  # a step state in which the lane's own worker is not moving its tree
 
 
-def _others(lane: dict, handles: dict, procs: Procs) -> list[str]:
+def _others(lane: dict, handles: dict, procs: Procs, lanes: list | None = None) -> list[str]:
     """The jail root and every other lane's worktree that no worker of its own may be moving now. ponytail: a lane with a live
     session (even a blocked one) or an external lane in flight is skipped, so a stray write there is not seen until it is quiet."""
     out = [procs.jail_root] if procs.jail_root else []
-    for x in load():
+    for x in (load() if lanes is None else lanes):  # `lanes`: the tick's own snapshot, so a tick reads the 3.7 MB queue file once, not per lane
         if x["id"] == lane["id"] or x["id"] in handles or x["worktree"] == lane["worktree"]:
             continue
         st = x["steps"][x["cursor"]]["state"] if x["cursor"] < len(x["steps"]) else "landed"
@@ -1042,9 +1042,11 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     return True
 
 
-def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None, off_cursor: bool = False) -> bool:
+def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None, off_cursor: bool = False,
+              lanes: list | None = None) -> bool:
     """One pass over one lane. False when it can do nothing more without a person: finished, blocked or paused.
-    off_cursor: the landing leaves the lane's session record and its moves-on row alone (the off-cursor pass: the live worker is the cursor step's)."""
+    off_cursor: the landing leaves the lane's session record and its moves-on row alone (the off-cursor pass: the live worker is the cursor step's).
+    lanes: the tick's snapshot of every lane, for the read-only look at the other lanes' states (None reads the file)."""
     def move(s, state, detail="", only_head=None):
         s["state"], s["why"], s["entered_at"] = state, detail[-500:], _now()
         s.pop("settling", None)  # a final write ends the claim
@@ -1302,7 +1304,6 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     journal.append("queue", lane=lane["id"], step=s["step"], state="night-hold", detail=why)
                 return False
         s.pop("held", None)
-        s["trees"], s["trees_at"] = procs.trees(_others(lane, handles, procs)), time.strftime("%Y-%m-%dT%H:%M:%S")  # before the worker can move anything
         try:
             if h is None:
                 if _now() < s.get("start_after", 0):  # #6589: a failed start waits out its backoff
@@ -1336,6 +1337,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 THIN_EPISODE[0] = False  # the floor is met: the next low reading is a new episode
             if s.get("rules_wait") == s.get("head", "") and DRAIN[0]:  # refused by newer rules, the re-exec is coming: no start, no row until then
                 return False
+            # #8256: after the slot, in-flight, backoff, disk and claim-free gates, so a lane that cannot start costs no git call; before the claim, so before the worker can move anything
+            s["trees"], s["trees_at"] = procs.trees(_others(lane, handles, procs, lanes)), time.strftime("%Y-%m-%dT%H:%M:%S")  # before the worker can move anything
             if not claim(lane, s):  # sent in the file, under the queue lock, BEFORE the brief is read: `queue add` joins only a queued step
                 return True
             if h is None and s.get("handoff"):
@@ -3406,6 +3409,15 @@ def _remove_tree(lane: dict, step: str, tree: str, repo: str, on_removed: Callab
     return False
 
 
+def needs_clean_up(lane: dict) -> bool:
+    """clean_up has something to look at: a landed step's land tree still on disk, or a finished worker lane's own tree. No git call."""
+    if any(s["state"] == "landed" and s.get("head") and s.get("land_tree") and os.path.isdir(s["land_tree"]) for s in lane["steps"]):
+        return True
+    wt = lane["worktree"]
+    return bool(lane.get("kind") != "external" and lane["steps"] and lane["cursor"] >= len(lane["steps"]) and all(s["state"] == "landed" for s in lane["steps"])
+                and os.path.basename(wt) == f"wt-{lane['id']}" and os.path.isdir(wt))
+
+
 def clean_up(lane: dict, ref: str, on_removed: Callable[[str], None] = lambda tree: None) -> None:
     """#6589 item 16 (dev-workflows.run.loop-cleanup): a landed step whose head is an ancestor of `ref` loses its land-<lane> snapshot; a
     worker lane with no step left also loses its tree wt-<lane> and, when merged into `ref`, its branch. Never --force; one row each."""
@@ -4560,7 +4572,9 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(requeue_stranded_trains)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    for lane in sorted(filter(_ours, load()), key=_green_first):
+    WINDOWS.clear()  # one `tmux list-windows` per tick (session_live)
+    lanes = load()
+    for lane in sorted(filter(_ours, lanes), key=_green_first):
         try:
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
@@ -4572,12 +4586,11 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                 lane = next(x for x in load() if x["id"] == lane["id"])
                 snapshot(lane)
             busy = _land_cleared_off_cursor(lane, procs, workers_n, push, out) or busy
-            busy = tick_lane(lane, procs, handles, workers_n, push, out, chains) or busy
-            if procs.cleanup_ref:
-                with journal.Lock("queue"):  # a concurrent `builder done` resets land-<lane>; re-read the lane inside the lock, so HEAD is checked against the current queue
-                    cur = next((x for x in load() if x["id"] == lane["id"]), None)
-                    if cur is not None:
-                        clean_up(cur, procs.cleanup_ref, procs.drop_index)
+            busy = tick_lane(lane, procs, handles, workers_n, push, out, chains, lanes=lanes) or busy
+            if procs.cleanup_ref and needs_clean_up(lane):  # #8256: git calls only for a lane with something to remove, and not under the queue lock
+                cur = next((x for x in load() if x["id"] == lane["id"]), None)  # the file, not this tick's copy: a `builder done` may have reset land-<lane>
+                if cur is not None:
+                    clean_up(cur, procs.cleanup_ref, procs.drop_index)
         except Exception as e:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
             if rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse
                 continue
@@ -5883,6 +5896,10 @@ def thin_snapshots(nbytes: int) -> str:
     return "" if r.returncode == 0 else (r.stderr or r.stdout).strip()[-150:] or f"exit {r.returncode}"
 
 
+WINDOWS: dict = {}  # the jail user -> (when, `tmux list-windows` output); the tick clears it
+WINDOWS_TTL_S = 5.0  # outside a tick the listing is not reused for long
+
+
 def session_live(j, lane: dict):
     """True: the lane's window runs more than a shell; False: a successful listing shows only a shell or no such window;
     None: the list could not be read (no jail user, or tmux failed or printed nothing), so nothing is known."""
@@ -5890,7 +5907,9 @@ def session_live(j, lane: dict):
         return remote_lane.session_live(check_tool._ssh, remote_lane.lane_cfg(lane), lane["host"], lane["id"])
     if j is None or not j.user:
         return None
-    out = tmux_as_worker(j, "list-windows", "-a", "-F", "#{window_id}\t#{window_name}\t#{pane_current_command}")
+    if j.user not in WINDOWS or time.monotonic() - WINDOWS[j.user][0] > WINDOWS_TTL_S:  # #8256: one listing for every sent lane of the tick
+        WINDOWS[j.user] = (time.monotonic(), tmux_as_worker(j, "list-windows", "-a", "-F", "#{window_id}\t#{window_name}\t#{pane_current_command}"))
+    out = WINDOWS[j.user][1]
     if not out.strip():  # ponytail: a server with no window at all reads as unknown too; the sent_hours alert still covers it
         return None
     return remote_lane.running(out, lane["id"])

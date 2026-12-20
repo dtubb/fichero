@@ -3289,3 +3289,44 @@ def test_a_train_send_back_that_only_an_autofix_class_explains_is_one_commit_and
     s = steps()["1.1"]
     assert s["state"] == "done" and not s.get("fix_rounds"), "back to its check, no round counted"
     assert not [r for r in journal.read() if r.get("event") == "queue" and r.get("state") == "sent"], "nothing sent to the worker"
+
+
+def test_a_queued_lane_that_cannot_start_snaps_no_trees_and_a_lane_with_nothing_to_clean_runs_no_clean_up(state, monkeypatch):
+    """#8256: the git storm: the snapshot of every quiet tree came before the slot gate; clean_up ran git for every lane."""
+    lane(state)
+    fake = Fake()
+    snapped, cleaned = [], []
+    fake.procs.jail_root, fake.procs.trees = "/jr", lambda paths: snapped.append(paths) or {}
+    fake.procs.cleanup_ref = "origin/integration"
+    monkeypatch.setattr(queue, "clean_up", lambda *a, **k: cleaned.append(a))
+    busy = {"id": "other", "worktree": "/nowhere"}
+    handles = {"x": object(), "y": object()}  # two live workers: the slot gate holds
+    monkeypatch.setattr(queue, "_working", lambda h: 2)
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert snapped == [] and steps()["1.1"]["state"] == "queued", "no slot: no git call"
+    assert cleaned == [], "a lane with no landed step and no finished tree is not cleaned"
+    assert busy
+
+
+def test_the_tmux_window_list_is_read_once_for_every_sent_lane_of_a_tick(monkeypatch):
+    import types
+    calls = []
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: calls.append(a) or "@1\tm1\tnode\n@2\tm2\tnode\n")
+    j = types.SimpleNamespace(user="w", sudo="sudo")
+    queue.WINDOWS.clear()
+    assert queue.session_live(j, {"id": "m1"}) and queue.session_live(j, {"id": "m2"}) and queue.session_live(j, {"id": "zz"}) is False
+    assert len(calls) == 1
+    queue.WINDOWS.clear()
+    queue.session_live(j, {"id": "m1"})
+    assert len(calls) == 2, "the next tick lists again"
+
+
+def test_the_worker_journal_is_parsed_once_and_only_its_new_rows_after(tmp_path, monkeypatch):
+    import types
+    from fichero_builder import work
+    monkeypatch.setattr(work, "shared_state", lambda a: tmp_path)
+    (tmp_path / "journal.jsonl").write_text('{"event": "step", "n": 1}\nnot json\n')
+    assert [r["n"] for r in work._shared_rows(types.SimpleNamespace())] == [1]
+    with (tmp_path / "journal.jsonl").open("a") as f:
+        f.write('{"event": "step", "n": 2}\n')
+    assert [r["n"] for r in work._shared_rows(types.SimpleNamespace())] == [1, 2]
