@@ -179,6 +179,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/actions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/actions_registry.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/activity.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/activity_history.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/activity_model_holds.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/activity_pages.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/agent_memory.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/bookmarks.py
@@ -273,6 +274,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/dataset_query.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/document_paths.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/document_tree.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/embed_process.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/embedder_hold.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/embedding_choice.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/embeddings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/kg_mentions.py
@@ -957,7 +959,9 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/land_tool.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/library_sync.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/library_sync_db.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/library_sync_io.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/model_actions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/model_comparison.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/model_hold.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/model_record.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/ner/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/ner/providers.py
@@ -965,6 +969,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/node_context.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/page_retry.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/policy_hook.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/preset_manifest.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/provider_account.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/provider_preview.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/registry.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/registry_builtins.py
