@@ -124,6 +124,18 @@ them; it never adds a fourth for the same thing.
 | `panes.head.drag-to-rearrange` | `ui/panes-workspaces.md` | dragging a pane by its head |
 | `segment-editor.reassign-by-drag`, `source.editor.order-list-drag-reorders-and-reparents` | `ui/segment-editor.md`, `source/segment-editor-crud.md` | segment drags |
 
+## What the person sees
+
+- **Where it opens:** a drag starts in a pane (the sidebar, Items, Source, Reader), in the Finder or on the Dock icon;
+  the drop lands on a pane, a folder row, a pane head's path or the Dock icon.
+- **Empty:** a drag over a target that will not carry it out lights nothing, and the cursor shows no badge
+  (`dnd.no-silent-swallow`).
+- **Loading:** an import from a Dock or Finder drop shows its progress as a job in Activity, as any import does.
+- **Error:** a drop that fails says so on screen, naming the file and the reason, not only in the log
+  (`dnd.dock-drop-says-what-happened`).
+- **Acceptance:** between projects a plain drag copies, within a project it moves and ⌥ copies; a PDF, image or folder
+  dropped on the Dock asks Link, Copy or Move and imports into the front project.
+
 ## Build order
 
 The drag and drop step is in `build-order.md`, section "Mac interface quality (#8203)": the between-projects grammar

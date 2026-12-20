@@ -221,6 +221,18 @@ list or canvas) are not chords and are not in this table; they follow the platfo
   table and a check fails on drift. Rewritten by hand to the chords as built on 2026-12-20. *Test:*
   `test_shortcut_appendix_current.py` (not yet written).
 
+## What the person sees
+
+- **Where it opens:** a chord shows beside its item in the menu bar and in a control's tooltip, from the same table;
+  the reference manual's appendix C lists the whole table, and Help › Keyboard Shortcuts will (decided in
+  `ui/menus-and-commands.md`, "The menu bar"; not built). There is no window of its own.
+- **Empty:** a command with no chord shows no chord and no empty parentheses in its menu item or tooltip.
+- **Loading:** none: the table is a value compiled into the app; no chord waits on the engine.
+- **Error:** a chord whose command is disabled does nothing and the menu item is dimmed with the reason under it; the
+  app never answers one chord with two commands (`shortcuts.minted-once`).
+- **Acceptance:** each chord in the menu bar, in every tooltip and in the manual's appendix C is the table's "Decided"
+  column, and pressing it runs that one command in the focused pane.
+
 ## Build order
 
 The steps are cut in `build-order.md`, section "Mac interface quality (#8203)"; the chord steps are its steps 1 to 5.
