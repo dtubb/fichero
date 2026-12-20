@@ -1,6 +1,5 @@
 """#8091: the heavy pytest fallback leaves out overloaded runners, a host counts once for the slots, and every pytest run leaves a row."""
 import time
-from dataclasses import replace
 
 from fichero_builder import check_tool, journal
 

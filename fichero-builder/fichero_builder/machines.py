@@ -279,3 +279,27 @@ def idle_while_waiting(machines, waiting: list, now: float) -> dict | None:
     return journal.append("idle-while-waiting", at=now, idle=idle,
                           waited="; ".join(f"{w['what']} {int(now - w['since']) // 60} min" for w in long),
                           why="; ".join(dict.fromkeys(w.get("why") or "no reason recorded" for w in long)))
+
+
+def eligible(cfg, names: tuple) -> tuple:
+    """`names` without the runners whose fresh row says they do not fit a heavy run (check_tool.runner_unfit): the router's own test,
+    applied to the fallback order too (#8091: the iMac at load 86-106 kept taking runs the router had refused). A runner with no
+    fresh row stays: unknown is not unfit."""
+    from . import check_tool
+    rows, now = check_tool.runner_rows(), time.time()
+    return tuple(x for x in names if not ((r := rows.get(x)) is not None and now - (r.get("at") or 0) < check_tool.ROUTE_ROW_S
+                                          and check_tool.runner_unfit(r, cfg, now)))
+
+
+def pytest_row(run):
+    """Decorates check_tool._run: an engine pytest run (`remote`) writes one `check` row `pytest-run` with host, gate dir, backend
+    (`ssh` or `local`) and outcome (#8091: a remote run left no row naming where it ran)."""
+    def wrapped(*a, **k):
+        res = run(*a, **k)
+        if k.get("remote") or (len(a) > 7 and a[7]):
+            runner = res.get("runner") or ""
+            journal.append("check", state="pytest-run", rung=a[0], host=runner.partition(":")[0] or "here", gate=runner.partition(":")[2],
+                           backend="ssh" if res.get("remote") else "local", ok=bool(res.get("ok")), exit_code=res.get("exit_code"),
+                           not_run=bool(res.get("not_run")))
+        return res
+    return wrapped

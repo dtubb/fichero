@@ -855,7 +855,7 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
             why[name] = "no row in three ticks"
         else:
             why[name] = runner_unfit(r, cfg, now) or f"counts {cfg.slots_per_runner}"
-    n = cfg.slots_per_runner * len({k.partition(":")[0] for k, w in why.items() if w.startswith("counts")})  # a host's gate dirs share one CPU: it counts once (#8091)
+    n = cfg.slots_per_runner * len({k.partition(":")[0] for k, w in why.items() if w.startswith("counts")})  # one CPU a host (#8091)
     return max(1, min(max(n, cfg.slots_min), cfg.parallel)), why
 
 
@@ -1273,27 +1273,8 @@ def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     return None
 
 
-def _eligible(cfg: Config, names: tuple) -> tuple:
-    """`names` without the runners whose fresh row says they do not fit a heavy run (runner_unfit: load, memory, disk, swap, hours): the
-    router's own test, applied to the fallback order too (#8091: the iMac at load 86-106 kept taking the runs the router had refused).
-    A runner with no fresh row stays: unknown is not unfit."""
-    rows, now = runner_rows(), time.time()
-    return tuple(x for x in names if not ((r := rows.get(x)) is not None and now - (r.get("at") or 0) < ROUTE_ROW_S and runner_unfit(r, cfg, now)))
-
-
+@machines_.pytest_row
 def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cwd=None, remote: bool = False, log=None) -> dict:
-    """`_pick_run`, then one `check` row `pytest-run` for an engine pytest run: host, gate dir, backend (`ssh` or `local`) and outcome (#8091:
-    a remote run left no row naming where it ran)."""
-    res = _pick_run(name, argv, root, timeout_s, cfg, extra, cwd, remote, log)
-    if remote:
-        runner = res.get("runner") or ""
-        journal.append("check", state="pytest-run", rung=name, host=runner.partition(":")[0] or "here", gate=runner.partition(":")[2] or "",
-                       backend="ssh" if res.get("remote") else "local", ok=bool(res.get("ok")), exit_code=res.get("exit_code"),
-                       not_run=bool(res.get("not_run")))
-    return res
-
-
-def _pick_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cwd=None, remote: bool = False, log=None) -> dict:
     """run_command with a fresh scratch env, its HOME and base dirs removed afterwards (no litter per rung). `remote`: an
     engine pytest run, sent to the first reachable of [check].remote when one is set; a red that appears only because the runner
     changed (the first choice was down, or the run fell back here) is retried ONCE on a runner it did not run on before it counts
@@ -1307,8 +1288,7 @@ def _pick_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = Non
     if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()
-    fit = set(_eligible(cfg, _runners(cfg)))  # the fallback order never holds a runner the router refused (#8091)
-    order = lambda: tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731
+    order = lambda: machines_.eligible(cfg, _runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick)))  # noqa: E731  # #8091: never a runner the router refused
     runners, res, used, tried = order(), None, "", set()
     while (rem := next((x for x in order() if x not in tried and not _dead(x)), None)) is not None:  # re-read: a runner that just failed
         tried.add(rem)  # moves its slot to the next free gate dir
@@ -1318,8 +1298,7 @@ def _pick_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = Non
     if res is None and getattr(TRAIN_LIMIT, "no_local", False):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
                 "stdout_tail": "NOT RUN: no check runner answered: " + "; ".join(_DOWN[-3:]), "stderr_tail": "", "runner": ",".join(tried)}
-    if res is None:
-        res = _local(name, argv, root, timeout_s, cfg, extra, cwd)
+    res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
     # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
     if runners and not BASE_RUN[0] and not res.get("ok") and (used != runners[0] or runner_trouble(res)) and _KEY[0] not in RED_STOOD:
