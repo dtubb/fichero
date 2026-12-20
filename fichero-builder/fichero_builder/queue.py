@@ -3872,23 +3872,24 @@ def _area(procs: Procs, s: dict) -> str:
     return s["train_area"]
 
 
-def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0) -> bool:
-    return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], recent)
-                or lone.left(TRAIN[0], waiting, _now(), base_tid, need,
+def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str = "") -> bool:
+    cfg = TRAIN[0].for_area(area)  # local.train.settings-per-area: the area's own min_steps, max_wait_min, gather_min and lone_wait_min
+    return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), cfg, recent)
+                or lone.left(cfg, waiting, _now(), base_tid, need,
                 lambda: lone.near(waiting, load(), _ours, TRAIN[0].by_area))) \
-        and not (base_tid and len(waiting) < (need or TRAIN[0].min_steps)) and not _gathering(waiting, base_tid)
+        and not (base_tid and len(waiting) < (need or cfg.min_steps)) and not _gathering(waiting, base_tid, area)
 
 
 GATHER_TOLD: list = [0.0]  # the oldest wait a `train-gathering` row was written for: one row a spell
 
 
-def _gathering(waiting: list, base_tid: str = "") -> bool:
+def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     """local.train.gathers-what-is-near (#7762: 163 of 226 trains carried one step while the fixed rungs, 13 min a green train, were
     paid per train). With `[train].gather_min`, a train that is due but has room (fewer steps than `max_steps`) does not start
     while a step of another lane is in its check or review now and the oldest waiting step has waited under gather_min minutes: the
     steps about to pass ride with it. Never for a second train, a step marked `train_due`, or with nothing in a check. One
     `train-gathering` row a spell."""
-    g = TRAIN[0].gather_min
+    g = TRAIN[0].for_area(area).gather_min
     if g <= 0 or base_tid or not waiting or len(waiting) >= TRAIN[0].max_steps or any(s.get("train_due") for _l, s in waiting):
         return False
     oldest = min(s.get("train_since", 0) for _l, s in waiting)
@@ -3914,7 +3915,7 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs) -> tuple[str, list]
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
     ready = {a: g for a, g in groups.items() if a == "docs" or AREA_SKIPS.get(a, 0) >= 3 or (a == "other" and LAST_AREA[0] == "app" and not base_tid)
-             or _is_due(g, _mem(a)[1][-5:], base_tid)}
+             or _is_due(g, _mem(a)[1][-5:], base_tid, 0, a)}
     if not ready:
         return None
     oldest = lambda a: min(s.get("train_since", 0) for _l, s in ready[a])  # noqa: E731

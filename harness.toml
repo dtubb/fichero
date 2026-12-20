@@ -632,6 +632,17 @@ overlap_min_green = 4  # manager 2026-12-06 21:35: two trains at once collide on
 python_at_once = true  # manager 2026-12-06 16:31: each Python rung on its own runner slot (owner: use every machine)
 size_floor = 0  # manager 2026-12-07 Fable landing review: small light trains, one at a time; was 4
 
+[train.other]  # manager 2026-12-19 OWNER (#8219, local.train.settings-per-area): Python and other steps are cheap to run: a pair leaves fast, a lone one after 2 min
+min_steps = 2
+max_wait_min = 5
+gather_min = 0.5
+lone_wait_min = 2
+
+[train.app]  # same: a Swift build is paid per train, so app steps keep batching (these are [train]'s values, now this area's own)
+min_steps = 3
+max_wait_min = 15
+gather_min = 3
+
 [review]
 beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap rungs, not after them (sink 3)
 
