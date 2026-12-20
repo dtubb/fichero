@@ -78,3 +78,14 @@ def test_a_sized_steps_fix_round_after_a_red_goes_to_a_new_session_on_the_model_
         return sent, moves
     sent, moves = run()
     assert sent == [] and moves == ["queued"], "a red check moves the sized step one model up: a new session"
+
+
+def test_an_unsized_step_on_a_non_sonnet_lane_gets_its_fix_round_in_the_live_session(tmp_path, monkeypatch):
+    monkeypatch.setattr(queue.journal, "STATE", tmp_path)
+    (tmp_path / "b").write_text("brief")
+    lane = {"id": "a", "seq": 0, "feed": ""}
+    s = {"step": "1.1", "rounds": 0, "brief": str(tmp_path / "b"), "head": "abc", "ran_on": "opus"}
+    sent, moves = [], []
+    procs = queue.Procs(start=None, alive=lambda h: True, send=lambda ln, t: sent.append(t), rebase=None, row=None, chain=None, landed=None, end_of=None, stop=None)
+    queue.send_fix(lane, s, "fix it", "f", "red", procs, {"a": "live"}, lambda x, st, why: moves.append(st))
+    assert sent == ["fix it"] and moves == ["sent"]

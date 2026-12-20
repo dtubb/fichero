@@ -7166,7 +7166,7 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   most 3 files. A small kind on the default Sonnet builder starts on Haiku; every other kind, and every role that asks for
   its model (opus-builder, opus-long, spec review), runs on its role's model. A kind whose last 10 sized, landed steps were
   first-time-green under 60% of the time starts one model up. After a red check, or two rounds with no commit, the step
-  runs one model up (Haiku, Sonnet, Opus); it never goes down mid-step, and a role's window suffix is never shortened.
+  runs one model up (Haiku, Sonnet, Opus); it never goes down mid-step.
   Tests: `fichero-builder/tests/test_model_ladder.py`. Serves: fast.
 - `local.pace.model-report-per-kind` [OK] (#8216, #8188) — `builder model-report` prints, for each step kind and model, the
   landed steps, the first-time-green rate, mean rounds, seconds, USD and tokens before the first commit, from the queue's

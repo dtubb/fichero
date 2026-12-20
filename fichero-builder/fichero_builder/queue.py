@@ -437,9 +437,10 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             save(lanes)
             journal.append("queue", lane=lane_id, step=target["step"], state="part-added", detail=f"part {n} (#{issues[0]}) joined from {step}")
             return target["step"]
+        btext = Path(brief).read_text() if Path(brief).is_file() else ""
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
                               "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
-                              **({"milestone": milestone} if milestone else {}), **models.size_step(Path(brief), role or lane.get("role", ""), [x for y in lanes for x in y["steps"]])})  # #7769: burn.continue_lane reads it when the lane lost its own
+                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]]) if (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
     return ""
@@ -944,7 +945,7 @@ def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Pro
     s["fix_rounds"] = s.get("fix_rounds", 0) + 1
     s.setdefault("fix_findings", []).append(findings[-1500:])
     live = handles.get(lane["id"])
-    if live is not None and procs.alive(live) and not s.get("model_up") and models.step_model(s, "sonnet") == s.get("ran_on", models.step_model(s, "sonnet")):  # the findings into the running session (never when the step runs on the model up, nor a sized step whose model moved up after this red: a session of its own) (dev-workflows.run.loop-tell)
+    if live is not None and procs.alive(live) and not s.get("model_up") and (not s.get("sized") or models.step_model(s, "sonnet") == s.get("ran_on")):  # the findings into the running session (never when the step runs on the model up, nor a sized step whose model moved up after this red: a session of its own) (dev-workflows.run.loop-tell)
         lane["seq"] += 1
         procs.send(lane, text)
         move(s, "sent", f"fix brief, round {s['rounds']}: {why}")

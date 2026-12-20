@@ -106,11 +106,6 @@ def sized_start(text: str, lane_model: str, steps: list[dict]) -> str:
     return "haiku"
 
 
-def size_step(brief, role: str, steps: list[dict]) -> dict:
-    """The `kind` and `sized` fields of a step queued on `brief` (a path): sized only on the default builder role, whose model is Sonnet."""
-    text = Path(brief).read_text() if Path(brief).is_file() else ""
-    return {"kind": kind_of(text), "sized": sized_start(text, "sonnet", steps) if role in ("", "builder") else ""}
-
 
 def step_model(step: dict, lane_model: str) -> str:
     """The model a sized step runs on now: its start model, one up once a check was red (`fix_rounds`) or two rounds went by with no commit;
