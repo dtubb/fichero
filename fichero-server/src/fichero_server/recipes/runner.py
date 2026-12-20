@@ -1072,7 +1072,8 @@ def _check_failed(step: dict[str, Any], batch: dict[str, Any], state: str, child
     words = f"Fichero hit an error {what} after the step ended, so its pages are not counted as done (the log has the detail)"
     if state == "done" and step["state"] == "done":
         step.update(state="partial", why=words)
-    step["unchecked_ids"] = sorted({*(step.get("unchecked_ids") or []), *(set(documents) - set(step.get("failed_ids") or []) if state == "done" else ())})  # worked pages stay available to later steps (`_held_for_inputs`)
+    worked = set(documents) - set(step.get("failed_ids") or []) if state == "done" else set()  # worked pages stay available to later steps (`_held_for_inputs`)
+    step["unchecked_ids"] = sorted({*(step.get("unchecked_ids") or []), *worked})
     step["failed_ids"] = sorted({*(step.get("failed_ids") or []), *documents})
     if state in ("done", "failed"):
         _note_batch(step, batch, "partial" if state == "done" else "failed", child, words)
@@ -1745,7 +1746,7 @@ def _step_pages(db: Any, card: dict[str, Any], step: dict[str, Any], batch: dict
         documents = pages_for(db, card, detail.get("documents"), within)
         index = detail["steps"].index(step)
         scratch["readers_unfinished"] = _readers_unfinished(detail["runs"][:index], detail["steps"][:index], card)
-        scratch["failed_ids"] = sorted({i for s in detail["steps"][:index] for i in s.get("failed_ids") or []})
+        scratch["failed_ids"] = sorted({i for s in detail["steps"][:index] for i in set(s.get("failed_ids") or []) - set(s.get("unchecked_ids") or ())})
     elif not redo.intersection(card["steps"]):
         documents, scratch["already_done"] = split_done(db, card, documents, own=set(step.get("ran_on") or []))
     if documents and _reads_page_images(card.get("job")):
@@ -1828,7 +1829,8 @@ def _held_for_inputs(cards: list[dict[str, Any]], steps: list[dict[str, Any]], i
     for givers in takes:
         missing: list[dict[str, str]] = []
         for c, s in givers:
-            gone = {page: ", ".join(c["steps"]) for page in s.get("failed_ids") or [] if page not in (s.get("unchecked_ids") or ())}
+            unchecked = set(s.get("unchecked_ids") or ())
+            gone = {page: ", ".join(c["steps"]) for page in s.get("failed_ids") or [] if page not in unchecked}
             missing.append({**(s.get("waiting_on") or {}), **gone})
         for page, cause in (missing[0] if missing else {}).items():
             if all(page in m for m in missing[1:]):
