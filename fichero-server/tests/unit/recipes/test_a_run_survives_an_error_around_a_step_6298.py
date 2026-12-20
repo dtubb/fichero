@@ -203,3 +203,19 @@ def test_a_failed_step_leaves_no_page_unchecked():
     step = {"state": "failed", "failed_ids": []}
     runner._check_failed(step, {"folder": "f"}, "failed", None, ["p1"], "correct", [], "checking its pages")
     assert step["unchecked_ids"] == [] and step["failed_ids"] == ["p1"]
+
+
+def test_the_catalogue_is_not_told_a_page_the_step_worked_but_could_not_check_is_lost(monkeypatch):
+    """The Catalogue skips the folders of the pages it is told failed (`unread_pages`); a page worked before its step's check
+    raised is passed on and its folder described, a page the step really lost is still told."""
+    from fichero_server.recipes import done, runner
+
+    monkeypatch.setattr(runner, "_card_pages", lambda *a, **k: ["p1", "p2"])
+    monkeypatch.setattr(done, "pages_for", lambda *a, **k: ["p1", "p2"])
+    monkeypatch.setattr(runner, "_readers_unfinished", lambda *a, **k: False)
+    card = {"card": "catalogue", "steps": ["catalogue"]}
+    earlier = {"state": "partial", "failed_ids": ["p1", "p2"], "unchecked_ids": ["p1"]}
+    step = {"state": "waiting"}
+    detail = {"steps": [earlier, step], "runs": [{}, {}], "redo": []}
+    _documents, scratch, _kinds = runner._step_pages(None, card, step, {"units": []}, None, detail)
+    assert scratch["failed_ids"] == ["p2"], scratch
