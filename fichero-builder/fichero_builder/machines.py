@@ -5,11 +5,13 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import functools
+import inspect
 import json
 import os
 import shutil
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from fichero_builder import journal
@@ -282,26 +284,29 @@ def idle_while_waiting(machines, waiting: list, now: float) -> dict | None:
                           why="; ".join(dict.fromkeys(w.get("why") or "no reason recorded" for w in long)))
 
 
-def eligible(cfg, names: tuple) -> tuple:
-    """`names` without the runners whose fresh row says they do not fit a heavy run (check_tool.runner_unfit): the router's own test,
-    applied to the fallback order too (#8091: the iMac at load 86-106 kept taking runs the router had refused). A runner with no
-    fresh row stays: unknown is not unfit."""
+def eligible(cfg, names: tuple, rows: dict) -> tuple:
+    """`names` without the runners whose row in `rows` (check_tool._runner_rows: the fresh ones) does not fit a heavy run
+    (check_tool.runner_unfit): the router's own test, applied to the fallback order too (#8091: the iMac at load 86-106 kept taking
+    runs the router had refused). A runner with no fresh row stays: unknown is not unfit."""
     from . import check_tool
-    rows, now = check_tool.runner_rows(), time.time()
-    return tuple(x for x in names if not ((r := rows.get(x)) is not None and now - (r.get("at") or 0) < check_tool.ROUTE_ROW_S
-                                          and check_tool.runner_unfit(r, cfg, now)))
+    return tuple(x for x in names if not ((r := rows.get(x)) is not None and check_tool.runner_unfit(r, cfg)))
 
 
-def pytest_row(run):
+def pytest_row(run: Callable) -> Callable:
     """Decorates check_tool._run: an engine pytest run (`remote`) writes one `check` row `pytest-run` with host, gate dir, backend
-    (`ssh` or `local`) and outcome (#8091: a remote run left no row naming where it ran)."""
+    (`ssh`, `local`, or `none` when nothing ran it) and outcome (#8091: a remote run left no row naming where it ran)."""
+    sig = inspect.signature(run)
+
     @functools.wraps(run)
-    def wrapped(*a, **k):
+    def wrapped(*a, **k) -> dict:
         res = run(*a, **k)
-        if k.get("remote") or (len(a) > 7 and a[7]):
-            runner = res.get("runner") or ""
-            journal.append("check", state="pytest-run", rung=a[0], host=runner.partition(":")[0] or "here", gate=runner.partition(":")[2],
-                           backend="ssh" if res.get("remote") else "local", ok=bool(res.get("ok")), exit_code=res.get("exit_code"),
-                           not_run=bool(res.get("not_run")))
+        bound = sig.bind(*a, **k)
+        bound.apply_defaults()
+        if bound.arguments["remote"]:
+            ssh, none = bool(res.get("remote")), bool(res.get("not_run")) and not res.get("remote")  # a not-run row names no host it never reached
+            runner = res.get("runner") or "" if ssh else ""
+            journal.append("check", state="pytest-run", rung=bound.arguments["name"], host=runner.partition(":")[0] if ssh else ("" if none else "here"),
+                           gate=runner.partition(":")[2], backend="ssh" if ssh else ("none" if none else "local"), ok=bool(res.get("ok")),
+                           exit_code=res.get("exit_code"), not_run=bool(res.get("not_run")))
         return res
     return wrapped

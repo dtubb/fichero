@@ -1288,7 +1288,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()
-    order = lambda: machines_.eligible(cfg, _runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick)))  # noqa: E731  # #8091: never a runner the router refused
+    order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
     runners, res, used, tried = order(), None, "", set()
     while (rem := next((x for x in order() if x not in tried and not _dead(x)), None)) is not None:  # re-read: a runner that just failed
         tried.add(rem)  # moves its slot to the next free gate dir

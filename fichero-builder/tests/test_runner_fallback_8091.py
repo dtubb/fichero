@@ -56,3 +56,13 @@ def test_a_host_with_three_gate_dirs_counts_its_slots_once():
     assert n == 6, "three hosts, two slots each (not six iMac slots out of eight)"
     rows.update({n: {**_row(n, 100.0), "at": now} for n in IMACS})
     assert check_tool.runner_slots(rows, CFG, now, 30.0)[0] == 4
+
+
+def test_a_not_run_rung_names_no_host(tmp_path, monkeypatch):
+    _world(tmp_path, monkeypatch)
+    monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool.TRAIN_LIMIT, "no_local", True, raising=False)
+    res = check_tool._run("pytest", ["python", "-m", "pytest", "tests/"], tmp_path, 5, CFG, remote=True)
+    assert res["not_run"]
+    row = [r for r in journal.read() if r.get("state") == "pytest-run"][-1]
+    assert (row["host"], row["gate"], row["backend"], row["not_run"]) == ("", "", "none", True)

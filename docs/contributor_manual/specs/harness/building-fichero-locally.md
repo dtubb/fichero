@@ -5845,7 +5845,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   after a red) leaves out every runner whose fresh row does not fit (`runner_unfit`; a runner with no fresh row stays), so an
   overloaded runner is never tried after a failed first choice; when every runner is left out the rung runs in place, or is NOT RUN
   under `[train].infra_is_not_red`. Every engine pytest rung writes one `check` row, state `pytest-run`: `rung`, `host` (`here` when
-  it ran in place), `gate` dir, `backend` (`ssh` or `local`), `ok`, `exit_code` and `not_run`. Tests: `fichero-builder/tests/test_route.py`,
+  it ran in place, empty when no runner or place ran it), `gate` dir, `backend` (`ssh`, `local`, or `none`), `ok`, `exit_code` and `not_run`. Tests: `fichero-builder/tests/test_route.py`,
   `fichero-builder/tests/test_runner_fallback_8091.py`.
 - `local.throughput.idle-while-waiting-is-a-row` [OK] (#6887) — with role entries the loop writes one `capacity` row a minute
   (per Mac: check and build slots running / declared, load per core, free GiB; and how many steps and proofs wait for a slot),
