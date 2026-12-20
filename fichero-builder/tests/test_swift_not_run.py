@@ -936,3 +936,24 @@ def test_a_canary_whose_test_host_ran_no_case_marks_the_runner_stale_for_the_nex
     _canary_run(monkeypatch, "Could not launch FicheroTests", code=65)
     assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
     assert check_tool.STALE_TEST_HOSTS == {"m4"}
+
+
+def test_a_runner_fault_bench_starts_a_recovery_canary_at_cooldown_without_a_down_fact(state, monkeypatch):
+    """#8259: a runner-fault NOT RUN benches the machine for 2 h unless a fit canary newer than the fault lifts it; the loop tick runs that
+    canary (one thread, the due runners only) while the bench holds, not only while a swift-down fact stands."""
+    journal.append("check", state="not-run", rung="swift-tests", reason="the test host never connected", runner="imac:~/g", runner_fault=True)
+    assert "imac" in check_tool.swift_benched() and check_tool.swift_down() is None
+    ran = []
+    monkeypatch.setattr(check_tool, "swift_canaries", lambda root, cfg, force=False: ran.append(root) or {})
+    monkeypatch.setattr(check_tool, "swift_probe_tick", lambda *a: None)
+    check_tool._CANARY_TICK[0] = None
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    check_tool._CANARY_TICK[0].join(5)
+    assert ran == [state]
+    ran.clear()
+    journal.append("check", state="swift-tests", rung="swift-tests", ok=True, runner="imac:~/g")  # a real run there lifts the bench
+    assert not check_tool.swift_benched()
+    check_tool._CANARY_TICK[0] = None
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    assert check_tool._CANARY_TICK[0] is None
+    assert not ran, "no bench, no down fact: no tick canary"

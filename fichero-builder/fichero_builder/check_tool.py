@@ -4445,10 +4445,10 @@ def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
 
 
 def swift_canary_tick(root, cfg: Config) -> None:
-    """Each loop tick: while Swift is down, the canary of each runner that is due (every SWIFT_CANARY_DOWN_S) runs in the background;
-    a fit one ends the down fact. One at a time. The probe (swift_probe_tick) runs beside it."""
+    """Each loop tick: while Swift is down or a machine is benched after a runner fault (#8259: a fit canary lifts the bench), the canary of each runner
+    that is due (every SWIFT_CANARY_DOWN_S) runs in the background; a fit one ends the down fact. One at a time. The probe (swift_probe_tick) runs beside it."""
     t = _CANARY_TICK[0]
-    if (swift_down() or {}).get("down") and cfg.swift_tests and cfg.swift_canary and not (t and t.is_alive()):
+    if ((swift_down() or {}).get("down") or swift_benched()) and cfg.swift_tests and cfg.swift_canary and not (t and t.is_alive()):
         _CANARY_TICK[0] = threading.Thread(target=swift_canaries, args=(root, cfg), name="swift-canary-tick", daemon=True)
         _CANARY_TICK[0].start()
     swift_probe_tick(root, cfg)
