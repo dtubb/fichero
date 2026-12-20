@@ -52,7 +52,8 @@
     "scripts/slow_path_baseline.json": "Named by a GAP behaviour in the spec as a file its step will add; the step that builds it writes it. the slow-path ratchet baseline (#6391).",
     "fichero/fichero-logic/": "a trial branch's folder (wip/host-less-logic-tests), cited as evidence in specs/harness/code-organization.md; never on integration",
     "build/releases/ios-launch-crash": "A build output directory, gitignored: release-and-versioning.md names it as where the iOS launch-crash check copies a crash log; it exists only after that check has failed on this checkout.",
-    "fichero-server/tests/unit/arch": "A test folder data-layer.md names for the native-seam guard it specifies and the step has not built yet; the step creates it."
+    "fichero-server/tests/unit/arch": "A test folder data-layer.md names for the native-seam guard it specifies and the step has not built yet; the step creates it.",
+    "fichero/fichero-api-client/Sources/FicheroAPIClient/InMemory": "The in-memory transport sources, deleted in #7309; the 2026-11-30 duplicate-and-dead-code review and the one-path leftovers entry name the directory they proposed to remove."
   },
   "known_absent_paths": [
     "build/verify_all_needs_fixing.json",
