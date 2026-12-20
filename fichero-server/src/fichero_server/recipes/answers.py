@@ -283,3 +283,12 @@ def normalise_run_titles(target: Any) -> list[str]:
     asked, _ = normalise_levels(target or ["regularised"])
     return [f"Translation into {language_name(t[len(TRANSLATION_PREFIX):])}" if t.startswith(TRANSLATION_PREFIX)
             else NORMALISE_TITLES[t] for t in asked if t.startswith(TRANSLATION_PREFIX) or t in NORMALISE_TITLES]
+
+
+def predecessor_level(asked: list[str], target: str) -> str | None:
+    """The level whose current reading a run reads before its call: a translation follows the last level asked (None when
+    none was asked); a level reads the page's own text."""
+    if not target.startswith(TRANSLATION_PREFIX):
+        return None
+    levels = [t for t in asked if not t.startswith(TRANSLATION_PREFIX)]
+    return levels[-1] if levels else None

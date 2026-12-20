@@ -44,6 +44,9 @@ def corrected(db: Any, artifact: Any, new_content: str) -> list[str]:
     out of date. Returns the ids marked."""
     from fichero_server.models import Artifact
 
+    if new_content == artifact.content:
+        return []
+    artifact.content = new_content
     artifact.data = {**(artifact.data or {}), "revision": revision_of(artifact) + 1}
     marked: list[str] = []
     frontier = [artifact]
@@ -58,3 +61,14 @@ def corrected(db: Any, artifact: Any, new_content: str) -> list[str]:
             marked.append(child.id)
             frontier.append(child)
     return marked
+
+
+#: The jobs whose input is one particular predecessor's output: the page waits for that step alone
+#: (`processing.chain.a-hop-reads-the-hop-before`).
+CHAIN_HOPS = frozenset({"translate-transliterate-normalise"})
+
+
+def held_by_the_step_before(card: dict, takes: list[list]) -> list[list]:
+    """The givers a card's page is held for: a chain hop is held by the step right before it that gives its input, never
+    met by an earlier one; any other card by every giver."""
+    return [givers[-1:] for givers in takes] if card.get("job") in CHAIN_HOPS else takes

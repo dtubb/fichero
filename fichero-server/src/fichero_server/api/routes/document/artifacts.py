@@ -22,9 +22,9 @@ from pydantic import BaseModel, Field
 
 from fichero_server.api.main import get_library_database, get_library_database_for_write
 from fichero_server.db import Database
-# NOTE: fichero_server.llm is imported inside the one handler that translates (#3950).
-# It pulls langchain_core -> transformers. Every other endpoint in this module
-# is plain artifact CRUD and paid that cost for nothing.
+# NOTE: fichero_server.llm is imported inside the one handler that translates (#3950): it pulls langchain_core ->
+# transformers, and every other endpoint here is plain artifact CRUD.
+from fichero_server.recipes.chain import corrected
 from fichero_server.models.segments import (
     ProvisionalSegmentIdError,
     assert_not_provisional,
@@ -290,11 +290,7 @@ def _update_artifact_impl(
         )
     before = artifact.model_dump(mode="json")
     if update.content is not None:
-        if update.content != artifact.content:
-            from fichero_server.recipes import chain
-
-            chain.corrected(db, artifact, update.content)  # what was made from it is out of date, never silently redone
-        artifact.content = update.content
+        corrected(db, artifact, update.content)  # sets the text; what was made from it is out of date, never silently redone
     if update.reviewed is not None:
         artifact.reviewed = update.reviewed
     db.save(artifact)

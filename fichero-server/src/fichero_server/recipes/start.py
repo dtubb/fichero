@@ -69,23 +69,9 @@ def _level_prompt(target: str) -> str | None:
 
 def together_for(asked: list[str]) -> list[dict] | None:
     """The levels one page is read at in a single request (`recipes-run.speed.one-call-many-outputs`): each with its key
-    and prompt. Only independent outputs share a request: a translation reads the level before it as a person left it, so
-    it is asked on its own (`processing.chain.a-hop-reads-the-hop-before`). Fewer than two readings are a plain run."""
-    from fichero_server.recipes.answers import TRANSLATION_PREFIX
-
-    group = [{"key": t, "prompt": p} for t in asked if not t.startswith(TRANSLATION_PREFIX) and (p := _level_prompt(t))]
+    and prompt. A translation is never one (`processing.chain.a-hop-reads-the-hop-before`); fewer than two readings run alone."""
+    group = [{"key": t, "prompt": p} for t in asked if t in LEVEL_PROMPTS and (p := _level_prompt(t))]
     return group if len(group) > 1 else None
-
-
-def predecessor_level(asked: list[str], target: str) -> str | None:
-    """The level whose current reading a run reads before its call: a translation follows the last level asked (None when
-    none was asked); a level reads the page's own text."""
-    from fichero_server.recipes.answers import TRANSLATION_PREFIX
-
-    if not target.startswith(TRANSLATION_PREFIX):
-        return None
-    levels = [t for t in asked if not t.startswith(TRANSLATION_PREFIX)]
-    return levels[-1] if levels else None
 
 
 #: Kraken finds the lines and the step's vision model (a cloud or MLX pin) reads each one (the line reader).
@@ -790,16 +776,14 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
         if job == "translate-transliterate-normalise":
             # One run per level asked under "Into what" (a list; a project saved with one value reads as one), each
             # writing its reading level; a translation is a reading of kind translation (#5660 item 1).
-            from fichero_server.recipes.answers import TRANSLATION_PREFIX, normalise_levels
+            from fichero_server.recipes.answers import TRANSLATION_PREFIX, normalise_levels, predecessor_level
 
             asked, _ = normalise_levels(settings.get("target") or ["regularised"])
             together = together_for(asked)  # the independent levels: one request per page answers them all
             for target in asked:
                 run = entry
                 if target.startswith(TRANSLATION_PREFIX):
-                    config = {"reading_kind": "translation", "reading_level": None, "prompt": _level_prompt(target)}
-                    if after := predecessor_level(asked, target):
-                        config["after"] = after
+                    config = {"reading_kind": "translation", "reading_level": None, "prompt": _level_prompt(target), "after": predecessor_level(asked, target)}
                     run = {**entry, "translation": target[len(TRANSLATION_PREFIX):], **dict(zip(("workflow", "workflow_id"), _shipped("paleo_translate_english")))}  # Translate's own run (#6452), never Modernización's (#8114)
                 elif target in LEVEL_PROMPTS:
                     config = {"reading_kind": "transcription", "reading_level": target, "prompt": _level_prompt(target)}

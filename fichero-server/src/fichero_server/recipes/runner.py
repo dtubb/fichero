@@ -49,7 +49,7 @@ from fichero_server.db import document_tree
 from fichero_server.execution import jobs
 from fichero_server.llm import cloud_pages, run_overrides, spend
 from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused, clear_cancellation
-from fichero_server.recipes import step_memory
+from fichero_server.recipes import chain, step_memory
 from fichero_server.recipes.assemble import PURPOSES, TOOL_PURPOSES
 
 KIND = "run-a-recipe"
@@ -1806,9 +1806,6 @@ def _step_pages(db: Any, card: dict[str, Any], step: dict[str, Any], batch: dict
     return documents, scratch, kinds
 
 
-#: The jobs whose input is one particular predecessor's output: the page waits for that step alone
-#: (`processing.chain.a-hop-reads-the-hop-before`).
-CHAIN_HOPS = frozenset({"translate-transliterate-normalise"})
 #: The cards that work over the whole run, not page by page: they are not held back for a page.
 _WHOLE_RUN_CARDS = frozenset({"catalogue", "publish", "export", "embed"})
 
@@ -1819,15 +1816,12 @@ def _held_for_inputs(cards: list[dict[str, Any]], steps: list[dict[str, Any]], i
     a page that an earlier step this one takes from failed on, or is itself waiting on, is held back, named for the step
     that failed it. A take is met by any one of its givers (its kinds joined by "|", as `_blocked` reads it): a page is held
     for a take only when every step that gives it failed the page or holds it (#5684: Names reads Read's lines when Correct
-    failed). A card queued before cards declared their inputs takes from every card before it. A chain hop (`CHAIN_HOPS`) is held by
-    the step right before it that gives its input, never met by an earlier one."""
+    failed). A card queued before cards declared their inputs takes from every card before it."""
     card = cards[index]
     before = list(zip(cards[:index], steps[:index]))
     if "takes" in card:
-        takes = [[(c, s) for c, s in before if set(take.split("|")).intersection(c.get("gives") or ())]
-                 for take in card["takes"]]
-        if card.get("job") in CHAIN_HOPS:  # a hop reads the step right before it, not any step that gave the kind
-            takes = [givers[-1:] for givers in takes]
+        takes = chain.held_by_the_step_before(card, [[(c, s) for c, s in before if set(take.split("|")).intersection(c.get("gives") or ())]
+                                                     for take in card["takes"]])
     else:
         takes = [[given] for given in before]
     waiting: dict[str, str] = {}
