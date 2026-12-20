@@ -253,6 +253,12 @@ def typed_kind(exc: BaseException | None, text: str = "") -> tuple[str, CloudRef
     return None
 
 
+def declined(text: str) -> bool:
+    """True for a page's error text that says the provider declined it: the vision step's `[refusal]` kind or a `content_filter` finish."""
+    low = (text or "").lower()
+    return "[refusal]" in low or "finish reason: content_filter" in low
+
+
 def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusal | None]:
     """The failure kind, and the typed refusal a refusal kind carries. The type of the exception decides first; then words about
     the FILES, before any status or provider word (a missing `401.jpg` is a file, not a refused key)."""
@@ -272,6 +278,8 @@ def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusa
         return "model-error", None
     if (status is not None and status >= 500) or "internal server error" in low or any(w in low for w in _NETWORK):
         return "network", None
+    if declined(text):
+        return "model-error", None  # the provider declined this page: another model, never a bug in Fichero (#8268)
     return "unexpected", None
 
 
@@ -381,7 +389,7 @@ def _build(kind: str, refusal: CloudRefusal | None, exc: BaseException | None, t
     return RunFailure(kind=kind, words=words, fix=fix, actions=acts, provider=prov, model=mdl, step=step, pages_done=done,
                       pages_total=total, row_words=row_words(kind, name=name, model=shown_model),
                       exception_type=type(exc).__name__ if exc is not None else None, detail=detail, refusal=refusal,
-                      pauses=kind in PAUSES, engine_retries=kind in ENGINE_RETRIES)
+                      pauses=kind in PAUSES, engine_retries=kind in ENGINE_RETRIES and not declined(detail))
 
 
 def credit_pause_failure(paused: dict, *, step: str | None = None, done: int | None = None,
@@ -463,8 +471,9 @@ _WORDS: dict[str, Any] = {
     "cap-refused": lambda **_: _row("A cloud spend cap stopped this run.", "Raise the cap, or run past it once.", _a("resume")),
     "images-refused": lambda **_: _row("This project keeps its pages on this Mac.",
                                        "Allow cloud models for the project, or choose a model on this Mac.", _a("resume")),
-    "model-error": lambda *, name, model, detail, **_: _row(
-        f"{model} at {name} could not do this step" + (f": {detail}." if detail else "."),
+    "model-error": lambda *, name, model, detail, step, **_: _row(
+        f"{name} declined to read a page with {model} while it ran {step}. The text already on the page is unchanged."
+        if declined(detail) else f"{model} at {name} could not do this step" + (f": {detail}." if detail else "."),
         "Choose another model for this step, then run it again.", _a("choose-model"), _a("retry")),
     "model-missing": lambda *, model, **_: _row(
         f"{model} is not downloaded to this Mac.", "Download it in Settings › AI › Local models, or choose another model.",

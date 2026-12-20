@@ -10,7 +10,7 @@ from fichero_server.execution.runner import _classify_provider_error
 from fichero_server.llm import (
     AppleUnavailableError, EgressRefusedError, StructuredCallEmptyError, StructuredDecodeError,
 )
-from fichero_server.llm.failure import classify, redact
+from fichero_server.llm.failure import classify, page_reason, redact
 from fichero_server.llm.local_inference import LocalModelNotInstalledError
 from fichero_server.workflows import circuit_breaker as cb
 
@@ -199,3 +199,16 @@ def test_a_file_missing_inside_the_librarys_own_storage_is_a_fichero_bug():
     original = FileNotFoundError(2, "No such file or directory", "/Volumes/D/Scans/page 1.jpg")
     assert _kind(original) == "files-unavailable"
     assert _kind(FileNotFoundError(2, "No such file or directory", "/Volumes/D/My.fichero/files/page.jpg")) == "files-unavailable"
+
+
+def test_a_provider_refusal_on_a_page_says_choose_another_model_not_a_bug_8268():
+    """#8268: the vision step's typed refusal reaches the UI as a declined page, not 'a bug in Fichero'."""
+    text = ("Vision LLM returned no transcription for page.png after retries [refusal]: the provider refused to answer "
+            "(safety or content policy) (finish reason: content_filter). Model vendor/model, provider openrouter. "
+            "No transcription artifact saved.")
+    failure = classify(None, text, step="Review", provider="openrouter", model="vendor/model", done=36, total=153)
+    assert failure.kind == "model-error" and not failure.engine_retries
+    assert "declined" in failure.words and "Review" in failure.words and "unchanged" in failure.words
+    assert "bug" not in failure.words.lower() + failure.fix.lower()
+    assert [a.kind for a in failure.actions][0] == "choose-model"
+    assert page_reason(None, text)["kind"] == "model-error"
