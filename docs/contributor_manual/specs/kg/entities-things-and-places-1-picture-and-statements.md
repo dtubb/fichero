@@ -486,6 +486,15 @@ document says it (provider, model, the reviewer).
   rule. This contract lands before grounding (row 22.3) and date extraction (row 22.4). Acceptance: on a fixture
   library of three page-only claims, one unique, one repeated and one absent, migration gives one exact anchor, one
   ambiguous and one unplaced, and a second run changes nothing. *Test:* test_page_only_claims_migrate.py.
+- `etp.statement.mention-index-is-not-the-evidence` — **[GAP]** (#8183) the `kg_mentions` table
+  (`fichero-server/src/fichero_server/db/__init__.py`) is the graph's index from an entity to the pages that name it,
+  rebuilt from the record; the evidence is the record's anchors (claims, entity name forms, evidential dates), which
+  the page export already writes with their reading and span (`fichero-server/src/fichero_server/page_export.py`).
+  No second mention store is made: the anchors of `etp.statement.evidence-anchors-are-ordered` extend the record's
+  existing spans, and the index is derived from them. The date words a date claim keeps today (`date_text`,
+  `date_normalized`) are migrated into the date value (`kg.qualifier.date-value-precedence-and-migration`), not
+  dropped. Acceptance: dropping and rebuilding `kg_mentions` from the record gives the same rows, and the page export
+  of a page is unchanged by the rebuild. *Test:* test_mention_index_rebuilds_from_record.py.
 - `etp.statement.five-independent-fields` — **[GAP]** (#8183) a statement carries five fields that never stand in for
   one another: **evidence** (the state of its anchors: grounded when every component is exact, otherwise ambiguous or
   unplaced, per `etp.statement.ambiguous-and-unplaced-are-outcomes`; or "from no page", explicit, for a hand-made
