@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Language bench: score Fichero's own reading against ground-truth sets, through its own CLI (#8272, #8277, #8280).
 
-  python scripts/fichero_language_bench.py --sets DIR --history FILE.jsonl --mode fake-cloud [--only slug,slug]
+  python -m fichero_server.evaluation.language_bench --sets DIR --history FILE.jsonl --mode fake-cloud [--only slug,slug]
          [--pages-per-set 3] [--threshold 0.02] [--work DIR]
 
 One reusable harness for every language and script: nothing here names one, they appear only as ground-truth data.
@@ -259,7 +259,7 @@ class ScratchEngine:
         self.work, self.ep, self.env = work, None, {}
 
     def __enter__(self) -> "ScratchEngine":
-        scripts = Path(__file__).resolve().parent.parent / "fichero-server" / "scripts"
+        scripts = Path(__file__).resolve().parents[3] / "scripts"
         sys.path.insert(0, str(scripts))
         from _engine_harness import start_engine
 

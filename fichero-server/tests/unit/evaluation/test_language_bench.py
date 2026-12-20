@@ -1,17 +1,13 @@
-"""The language bench (scripts/fichero_language_bench.py, #8272): ground-truth parsing, the sample, the scores, the history
+"""The language bench (fichero_server/evaluation/language_bench.py, #8272): ground-truth parsing, the sample, the scores, the history
 diff and the regression flag, and a whole run through a fake engine and a fake CLI (no engine is started)."""
 from __future__ import annotations
 
-import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location(
-    "fichero_language_bench", Path(__file__).resolve().parents[4] / "scripts" / "fichero_language_bench.py")
-bench = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(bench)
+from fichero_server.evaluation import language_bench as bench
 
 LINES = ["alpha beta gamma delta", "epsilon zeta eta theta iota"]
 PAGE = ('<?xml version="1.0"?><PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15"><Page>'
