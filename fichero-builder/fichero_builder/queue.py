@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
-from fichero_builder.queue_merge import _merge_outside, claimed, snapshot
+from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -1042,11 +1042,9 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     return True
 
 
-def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None, off_cursor: bool = False,
-              lanes: list | None = None) -> bool:
+def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: bool, out, chains: dict | None = None, off_cursor: bool = False, lanes: list | None = None) -> bool:
     """One pass over one lane. False when it can do nothing more without a person: finished, blocked or paused.
-    off_cursor: the landing leaves the lane's session record and its moves-on row alone (the off-cursor pass: the live worker is the cursor step's).
-    lanes: the tick's snapshot of every lane, for the read-only look at the other lanes' states (None reads the file)."""
+    off_cursor: the landing leaves the lane's session record and its moves-on row alone (the off-cursor pass: the live worker is the cursor step's). lanes: the tick's snapshot (None reads the file)."""
     def move(s, state, detail="", only_head=None):
         s["state"], s["why"], s["entered_at"] = state, detail[-500:], _now()
         s.pop("settling", None)  # a final write ends the claim
@@ -1337,8 +1335,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 THIN_EPISODE[0] = False  # the floor is met: the next low reading is a new episode
             if s.get("rules_wait") == s.get("head", "") and DRAIN[0]:  # refused by newer rules, the re-exec is coming: no start, no row until then
                 return False
-            # #8256: after the slot, in-flight, backoff, disk and claim-free gates, so a lane that cannot start costs no git call; before the claim, so before the worker can move anything
-            s["trees"], s["trees_at"] = procs.trees(_others(lane, handles, procs, lanes)), time.strftime("%Y-%m-%dT%H:%M:%S")  # before the worker can move anything
+            s["trees"], s["trees_at"] = procs.trees(_others(lane, handles, procs, lanes)), time.strftime("%Y-%m-%dT%H:%M:%S")  # #8256: after the slot, in-flight, backoff, disk and claim-free gates (a lane that cannot start costs no git call); before the claim
             if not claim(lane, s):  # sent in the file, under the queue lock, BEFORE the brief is read: `queue add` joins only a queued step
                 return True
             if h is None and s.get("handoff"):
@@ -3409,15 +3406,6 @@ def _remove_tree(lane: dict, step: str, tree: str, repo: str, on_removed: Callab
     return False
 
 
-def needs_clean_up(lane: dict) -> bool:
-    """clean_up has something to look at: a landed step's land tree still on disk, or a finished worker lane's own tree. No git call."""
-    if any(s["state"] == "landed" and s.get("head") and s.get("land_tree") and os.path.isdir(s["land_tree"]) for s in lane["steps"]):
-        return True
-    wt = lane["worktree"]
-    return bool(lane.get("kind") != "external" and lane["steps"] and lane["cursor"] >= len(lane["steps"]) and all(s["state"] == "landed" for s in lane["steps"])
-                and os.path.basename(wt) == f"wt-{lane['id']}" and os.path.isdir(wt))
-
-
 def clean_up(lane: dict, ref: str, on_removed: Callable[[str], None] = lambda tree: None) -> None:
     """#6589 item 16 (dev-workflows.run.loop-cleanup): a landed step whose head is an ancestor of `ref` loses its land-<lane> snapshot; a
     worker lane with no step left also loses its tree wt-<lane> and, when merged into `ref`, its branch. Never --force; one row each."""
@@ -4551,11 +4539,10 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
     with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
         faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
         try:
-            WINDOWS.clear()
-            WINDOWS["on"] = True  # one `tmux list-windows` per tick (session_live)
+            remote_lane.WINDOWS["on"] = True
             return _tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains)
         finally:
-            WINDOWS.clear()
+            remote_lane.WINDOWS.clear()
             faulthandler.cancel_dump_traceback_later()
             if (took := time.monotonic() - t0) > TICK_MAX_S:
                 journal.append("loop", state="tick-slow", detail=f"the tick took {took:.0f} s; the stacks are in tick-stack.txt")
@@ -4589,10 +4576,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                 snapshot(lane)
             busy = _land_cleared_off_cursor(lane, procs, workers_n, push, out) or busy
             busy = tick_lane(lane, procs, handles, workers_n, push, out, chains, lanes=lanes) or busy
-            if procs.cleanup_ref and needs_clean_up(lane):  # #8256: git calls only for a lane with something to remove, and not under the queue lock
-                cur = next((x for x in load() if x["id"] == lane["id"]), None)  # the file, not this tick's copy: a `builder done` may have reset land-<lane>
-                if cur is not None:
-                    clean_up(cur, procs.cleanup_ref, procs.drop_index)
+            if procs.cleanup_ref and needs_clean_up(lane) and (cur := next((x for x in load() if x["id"] == lane["id"]), None)):  # #8256: only a lane with something to remove, not under the queue lock; the file's copy, a `builder done` may have reset land-<lane>
+                clean_up(cur, procs.cleanup_ref, procs.drop_index)
         except Exception as e:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
             if rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse
                 continue
@@ -5898,9 +5883,6 @@ def thin_snapshots(nbytes: int) -> str:
     return "" if r.returncode == 0 else (r.stderr or r.stdout).strip()[-150:] or f"exit {r.returncode}"
 
 
-WINDOWS: dict = {}  # a tick sets "on" and fills user -> `tmux list-windows` output; outside a tick it is empty and nothing is cached
-
-
 def session_live(j, lane: dict):
     """True: the lane's window runs more than a shell; False: a successful listing shows only a shell or no such window;
     None: the list could not be read (no jail user, or tmux failed or printed nothing), so nothing is known."""
@@ -5908,12 +5890,7 @@ def session_live(j, lane: dict):
         return remote_lane.session_live(check_tool._ssh, remote_lane.lane_cfg(lane), lane["host"], lane["id"])
     if j is None or not j.user:
         return None
-    if j.user in WINDOWS:  # #8256: one listing for every sent lane of the tick
-        out = WINDOWS[j.user]
-    else:
-        out = tmux_as_worker(j, "list-windows", "-a", "-F", "#{window_id}\t#{window_name}\t#{pane_current_command}")
-        if WINDOWS.get("on"):
-            WINDOWS[j.user] = out
+    out = remote_lane.cached_listing(j.user, lambda: tmux_as_worker(j, "list-windows", "-a", "-F", "#{window_id}\t#{window_name}\t#{pane_current_command}"))  # one per tick
     if not out.strip():  # ponytail: a server with no window at all reads as unknown too; the sent_hours alert still covers it
         return None
     return remote_lane.running(out, lane["id"])
