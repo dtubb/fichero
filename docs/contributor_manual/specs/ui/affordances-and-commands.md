@@ -836,6 +836,9 @@ records hide-or-grey as undecided (#4856); Q5 settles it.
 
 ### Drag and drop, pane by pane
 
+The rules and the rulings for drag and drop (the grammar between projects, the Dock sheet, the silent targets) are
+`ui/drag-and-drop.md` (#8203); this table stays here as the inventory of what each pane gives and takes.
+
 One grammar for library items: plain is move, ⌥ is copy, ⌘⌥ is alias
 (`Sidebar/ItemRow/SidebarDropOperation.swift:74-81`), with the cursor's badge following the key
 (`Sidebar/ItemRow/LibraryItemDropDelegate.swift:120-129`). Three payloads: `LibraryItemDrag`

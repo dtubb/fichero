@@ -802,7 +802,7 @@ Nothing in the project changes.
   folder row and a project's row start the transfer (`ProjectTransferStore.beginIfAcrossProjects`, called first by
   `handleDropIntoFolder` and `handleLibraryHeaderItemDrop`; a project's row lands in its Sources folder);
   `ProjectTransferStoreTests`, `ProjectTransferDropGrammarTests`. *Not built: the cursor badge across projects (the
-  hover cannot read which project the drag came from, so ⌘⌥ still shows the alias badge until the drop refuses it).*
+  hover cannot read which project the drag came from, so ⌘⌥ still shows the alias badge until the drop refuses it).* *Not built:* (2026-12-20) the owner's #8203 ruling makes a plain drag between projects a copy, not a move: `dnd.between-projects-copies` in `ui/drag-and-drop.md`.
 - `transfer.app.drag-items-and-canvas` — **[PARTIAL]** (#5657) dragging from Items (every mode, the canvas
   included) onto another project's row behaves the same, through the one drop grammar
   (`sidebarDropOperation`) extended with the project check. Built (build order 5): Items' rows drag onto another
