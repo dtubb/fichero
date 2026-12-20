@@ -171,10 +171,10 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   Project: only the jobs columns (`db/__init__.py:1453-1459`). Guard: a test that opens an old-schema file and
   finds no `.wal` holding DDL after the open returns; the jobs columns have a partial one today,
   `fichero-server/tests/unit/jobs/test_added_columns_survive_a_reconnect_5814.py`. Step 1.1, #8041.
-- `data.durability.app-database-wal-is-short` [OK] — an account, device, role or setting change is in the main
+- `data.durability.app-database-wal-is-short` [PARTIAL] — an account, device, role or setting change is in the main
   file after each such write, not at quit. Today the WAL lives all session (default 16 MiB threshold, never reached).
   Guard: a test that pairs a device, kills the engine, removes the `.wal`, and still finds the device.
-  Step 1.11, #8052. Built: `checkpoint_threshold` is 256 KB on the app connection. Test: `fichero-server/tests/unit/db/test_app_db_backup.py`.
+  Step 1.11, #8052. Built: `checkpoint_threshold` is 256 KB on the app connection. Test: `fichero-server/tests/unit/db/test_app_db_backup.py`. Not built: no Swift test cites it.
 - `data.durability.quit-checkpoints-first` [PARTIAL] — at quit the first thing the engine does to its databases is
   checkpoint them, before it stops runs or closes streams. Today four steps come first (`api/main.py:1308-1322`).
   Guard: a test that holds a run paused for longer than the app's wait and finds no `.wal` after the kill.
@@ -407,12 +407,12 @@ imported and its tests were not run.
   `fichero-server/tests/unit/maintenance/test_conversion_snapshot_reads_back.py`). Not held: no test found gives
   a scheduled or asked-for snapshot a copy that lost some of its rows.
   Step 4.3, #8080.
-- `data.backup.app-database` [OK] — `app.duckdb` is copied at each start that opened it cleanly, a few are kept,
+- `data.backup.app-database` [PARTIAL] — `app.duckdb` is copied at each start that opened it cleanly, a few are kept,
   and recovery offers the newest (P4). Step 1.11, #8052. Built: the copy is written under a temporary name, mode
-  0600, renamed; the newest 3 are kept; the health note for a set-aside WAL names the newest. Test: `fichero-server/tests/unit/db/test_app_db_backup.py`.
-- `data.backup.before-a-migration` [OK] — the first open by a new release copies the database before it
+  0600, renamed; the newest 3 are kept; the health note for a set-aside WAL names the newest. Test: `fichero-server/tests/unit/db/test_app_db_backup.py`. Not built: no Swift test cites it.
+- `data.backup.before-a-migration` [PARTIAL] — the first open by a new release copies the database before it
   migrates, so a bad migration can be undone. Step 1.11, #8052. Built: the copy is `app.duckdb.before-<release>`.
-  Test: `fichero-server/tests/unit/db/test_app_db_backup.py`.
+  Test: `fichero-server/tests/unit/db/test_app_db_backup.py`. Not built: no Swift test cites it.
 - `data.backup.failure-is-said` [PARTIAL] — a scheduled snapshot that fails raises an Activity note. Today it is
   logged (`db/storage_snapshots.py:992`, `logger.exception`). Step 4.3, #8080.
 
