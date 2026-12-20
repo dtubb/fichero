@@ -131,15 +131,23 @@ def train(directory: Path, out: Path, request: TrainNamesHereRequest, gentle: An
                       "labels": sorted(ner.labels)}
 
 
-def _held_out(folder: Path, directory: Path) -> dict[str, float] | None:
+def _held_out(folder: Path, directory: Path) -> dict[str, Any] | None:
+    """The landed pipeline read on the held-out pages by the shared names scorer (`knowledge/names_scorer`): strict
+    start, end and kind, per kind and over all, a kind under `MIN_CHECKED` checked mentions read "too few to judge",
+    with the error table. None when no held-out page has a name."""
     import spacy
+
+    from fichero_server.knowledge.names_scorer import score_names
 
     nlp = spacy.util.load_model_from_path(folder)
     examples = _load(directory, "held_out", nlp)
     if not any(e.reference.ents for e in examples):
         return None
-    scores = nlp.evaluate(examples)
-    return {k: round(float(scores[k] or 0.0), 4) for k in ("ents_p", "ents_r", "ents_f")}
+    checked = {str(i): [(e.start_char, e.end_char, e.label_) for e in x.reference.ents] for i, x in enumerate(examples)}
+    texts = {str(i): x.reference.text for i, x in enumerate(examples)}
+    predicted = {str(i): [(e.start_char, e.end_char, e.label_) for e in doc.ents]
+                 for i, doc in enumerate(nlp.pipe(texts.values()))}
+    return score_names(checked, predicted, texts=texts)
 
 
 def run(db: Any, subject: str) -> str:
