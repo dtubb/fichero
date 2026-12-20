@@ -285,4 +285,5 @@ def test_a_train_never_runs_perf_and_a_step_owes_it_nothing(tmp_path, monkeypatc
                           rung=lambda n, c, only=(): calls.append(n) or (True, "perf (report-only) for train t; steps touching what it measured: a"),
                           rungs_for=lambda hs: names, tid="t")
     assert "perf" not in calls and not res.back
-    assert "perf" not in train.RUNG_ORDER and "perf" not in check_tool.RUNGS, "no train and no ladder lists perf (#8256)" and res.landed == ["l/a", "l/b"]
+    assert "perf" not in train.RUNG_ORDER and "perf" not in check_tool.RUNGS, "no train and no ladder lists perf (#8256)"
+    assert res.landed == ["l/a", "l/b"]
