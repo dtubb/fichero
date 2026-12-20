@@ -3874,8 +3874,7 @@ def _area(procs: Procs, s: dict) -> str:
 
 def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0) -> bool:
     return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], recent)
-                or lone.left(TRAIN[0], waiting, _now(), base_tid, need,
-                lambda: lone.near(waiting, load(), _ours, TRAIN[0].by_area))) \
+                or lone.left(TRAIN[0], waiting, _now(), base_tid, need, lambda: lone.near(waiting, load(), _ours, TRAIN[0].by_area))) \
         and not (base_tid and len(waiting) < (need or TRAIN[0].min_steps)) and not _gathering(waiting, base_tid)
 
 
