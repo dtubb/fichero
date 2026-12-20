@@ -253,14 +253,14 @@ and a new file for the rollback. Serves: reliable.
   state it had and is checked by the new process. Rules that the landed code does not know either are a real error and
   refuse as today. Behind `[loop].follow_before_refuse` (unset = today). Test: owed, in the builder's follow tests (a
   pinned `[check]` with a key only the landed code knows: one `followed` row, a re-exec, no `lane-error`, no blocked
-  step, the slot count unchanged; a key no code knows still refuses). *Tests:* `fichero-builder/tests/test_follow_landed.py`, `fichero-builder/tests/test_loop_survives.py`.
+  step, the slot count unchanged; a key no code knows still refuses).
 - `local.safe.drain-has-a-short-clock` [OK] (#7762) — a drain (new code on disk, `DRAIN`) ends by a re-exec at the
   first of: no chain is running, or `[loop].drain_grace_s` seconds have passed (unset = 900, today's `DRAIN_MAX_S`
   behaviour; the manager sets 120). A check cut by that re-exec goes again from `queue.json` with its remembered rung
   verdicts; a running train is awaited as today and resumes from its `run-<train id>.json` if cut. While a drain lasts
   under the grace, checks that are already queued still start: only a new train does not. Test: owed, in the builder's
   follow tests (chains that never all end: the re-exec comes at the grace, one `loop` row `restarted` naming the cut
-  checks, each goes again once; with the key unset the wait is 900 s). *Tests:* `fichero-builder/tests/test_loop_survives.py`.
+  checks, each goes again once; with the key unset the wait is 900 s).
 - `local.safe.rules-only-edit-no-drain` [GAP] (#7762) — a change to `harness.toml` alone (no `fichero_builder` source
   changed) starts no drain and no re-exec: the loop reads the rules again in place at the next tick (the `[check]`,
   `[jail]`, `[train]`, `[models]`, `[loop].tell` ... it read once at its start), one `loop` row `rules-reread`; a file
@@ -315,7 +315,7 @@ and a new file for the rollback. Serves: reliable.
   `ignored-while-rolled-back` naming it (the only case an unknown key does not refuse). `builder rollback --release`
   removes the pin and the next follow goes to the tip. Test: owed, in a new builder test file (a good sha is recorded
   only after the minutes and a landing; `rollback` moves the checkout and holds it; an unknown key is one row, not a
-  refusal; `--release` follows the tip). *Tests:* `fichero-builder/tests/test_safety.py`.
+  refusal; `--release` follows the tip).
 - `local.safe.canary-reverts` [PARTIAL] (#7762) — for `[loop].canary_min` minutes (unset = 30) after a re-exec onto a code
   sha that is not the known-good one, the loop watches four conditions: a `loop` row `lane-error`; a `slots` row
   `slots-cfg-refused`; three ticks in a row whose `took` is over 60 s; no landing for 90 min while a step waited in
@@ -492,11 +492,11 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   `--json` gives the same as one object; `--against <since> <until>` prints two windows side by side with the change.
   The loop writes one `throughput` journal row at local midnight with the day's numbers. A fixture journal cut from
   2026-12-10 to 12-14 pins the baseline column. This carries `local.throughput.velocity-is-reported`. Test: owed, in a
-  new builder test file (the fixture prints 26.8 landings a day, 44% green, 1.37 steps a train, 3.4 sends). *Tests:* `fichero-builder/tests/test_throughput.py`.
+  new builder test file (the fixture prints 26.8 landings a day, 44% green, 1.37 steps a train, 3.4 sends).
 - `local.throughput.a-train-row-says-why` [OK] (#7762) — every `train` row with `result` carries `cause`, one of
   `green`, `new-red`, `base-red` (the base could not answer), `flaky`, `infra`, `conflict`, `timeout`, `restart`, set
   where the result is made, so the report counts causes without reading `detail`. Test: owed, in the builder's train
-  tests (one train of each cause). *Tests:* `fichero-builder/tests/test_throughput.py`.
+  tests (one train of each cause).
 
 - `local.throughput.hosted-swift-beside-the-macs` [PARTIAL] (#7762) — hosted macOS runners are capacity beside the iMac and the Pro, never a
   replacement. `.github/workflows/swift-shards.yml` (dispatch inputs `sha`, the candidate, and `ref`, the train or branch the cache is keyed
