@@ -118,6 +118,7 @@ class Config:
     perf: dict = field(default_factory=dict)      # [check.perf] (#6600): the engine perf rung: enforce, tests, timeout_s, dirs, declared
     security: dict = field(default_factory=dict)  # [check.security] (#6600): the security rung: enforce, where, pins, timeout_s, dirs
     always_tests: tuple = ()            # test files the unit rung always runs (contract tests, smoke set); () = no unit rung (speed-tests-1)
+    preboard_affected: bool = False     # #6589: the unit rung also runs with no always_tests, and a change reachability cannot place runs its area's suite, not every suite
     tests_by_reach: bool = False        # local.check.tests-by-reach: the train's whole-tests dirs run only the tests the diff can reach; off = whole dirs
     ui_tests: tuple = ()                # -only-testing ids of the segment editor's UI tests; () = no ui rung
     ui_runner: str = ""                 # "host:dir" with a logged-in GUI session; "" = build_remote
@@ -202,7 +203,7 @@ def load(root) -> Config:
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
         build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), measure_folder=c.get("measure_folder", d.measure_folder), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
-        always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
+        always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), preboard_affected=bool(c.get("preboard_affected", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
@@ -3601,6 +3602,14 @@ def reach_plan(root, changed: list[str], dirs: tuple, cfg: Config) -> dict:
             "ran": sum(len(v) for v in only.values()), "left_out": left}
 
 
+def _area_suites(root, changed: list[str], cfg: Config) -> list[str]:
+    """#6589: the tests dirs of the areas `changed` touches: the `[check.whole_tests]` dirs its prefixes map to, else each touched
+    top-level package's `tests` dir. [] when a changed path maps to neither (the caller then runs the whole suite)."""
+    mapped = [d for d in _whole_tests(changed, cfg) if not d.endswith(".py")]
+    pkgs = {c.split("/")[0] + "/tests" for c in changed if "/" in c and (Path(root) / c.split("/")[0] / "tests").is_dir()}
+    return sorted({*mapped, *pkgs})
+
+
 def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True, everything: bool = False, base=None) -> dict:
     """The unit rung (speed-tests-1): the tests this batch can affect (`affected.select`: the importers of every changed source file, the
     changed tests, `[check].always_tests`), or the whole suite when a change cannot be placed. A changed test file already ran in
@@ -3608,13 +3617,15 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     Journals how many test files ran, how many tests passed, and why. Off with no `[check].always_tests`. `everything`: the whole suite
     (the merge train's unit tier, once per train). `base`: files -> {file: red on the lane's base}, for the known reds (#6894)."""
     from . import affected
-    if not cfg.always_tests:
+    if not cfg.always_tests and not cfg.preboard_affected:
         return {"ok": True, "skipped": True, "stdout_tail": ("no full suite: the unit tier ran nothing, " if everything else "skipped: ") + "no [check].always_tests", "results": []}
     _materialize(root)  # the selection reads the tree's files here
     blobs = _py_blobs(root)
     sel = ({"whole": "the merge train runs the full unit tier", "tests": [], "changed_tests": [], "always": []} if everything
            else affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE))
-    if sel["whole"]:
+    if sel["whole"] and cfg.preboard_affected and not everything and (area := _area_suites(root, changed, cfg)):
+        whole, files, why = (), area, f"the area suite {', '.join(area)}: {sel['whole']}"  # #6589: the narrowest mapped suite, not every package's
+    elif sel["whole"]:
         whole = tuple(sorted({v for v in cfg.whole_tests.values() if isinstance(v, str)}))
         dirs = sorted(f"{p.parent.name}/tests" for p in Path(root).glob("*/tests") if p.is_dir() and f"{p.parent.name}/tests" not in whole)
         files, why = dirs, f"the whole suite: {sel['whole']}"
@@ -4812,7 +4823,7 @@ def from_actions(rung: str, root, head: str, cfg: Config, local, pinned, since: 
     or `local()` with one journal row saying why when there is no usable run. Not listed: `local()` and no push. The head is pushed only
     when `push_blocker` is empty (boundary clear, `scan` = the security row shows gitleaks ran clean), to `lane-<lane>` and only when `head`
     is the tip of that lane's `work-<lane>` ref (actions.lane_branch)."""
-    if rung not in cfg.actions or (rung == "unit" and not cfg.always_tests):  # a rung the local run skips is not turned on by Actions
+    if rung not in cfg.actions or (rung == "unit" and not cfg.always_tests and not cfg.preboard_affected):  # a rung the local run skips is not turned on by Actions
         return local()
     if why := push_blocker(root, pinned, since, head, scan):
         journal.append("check", state="actions-local", rung=rung, head=head, reason="not pushed: " + why)
