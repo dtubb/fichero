@@ -400,10 +400,10 @@ def worker_slots(root, lanes_n: int) -> int:
 
 def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], waits: list[str] | None = None, kind: str = "worker",
         hold: bool | None = None, pane: str = "", maintainer: bool | None = None, role: str = "", milestone: str = "",
-        batch: bool = False, alone: bool = False, triage_only: bool = False) -> str:
+        batch: bool = False, alone: bool = False, triage_only: bool = False, read_only: bool = False, model_role: str = "") -> str:
     """A step at the end of its lane (made when new); a step the lane has already keeps its state. `milestone` is the lane's place in the work tree.
     `batch` (queue add): a brief naming one issue joins the lane's next queued step as a new part while that step has fewer than
-    [queue].batch_max issues; `alone` keeps it a step of its own; `triage_only` marks a step that writes no code, ticked before the lanes that do (_green_first). Returns the step it joined, or ''."""
+    [queue].batch_max issues; `alone` keeps it a step of its own; `triage_only` marks a step that writes no code, ticked before the lanes that do (_green_first); `read_only` makes it land on its DONE with no commit and no check (a burn triage); `model_role` is the [models] role this one step runs on instead of the lane's. Returns the step it joined, or ''."""
     with journal.Lock("queue"):
         lanes = load()
         lane = next((x for x in lanes if x["id"] == lane_id), None)
@@ -439,7 +439,8 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             return target["step"]
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
                               "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
-                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]]) if (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
+                              **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
+                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
     return ""
@@ -658,6 +659,8 @@ def end_session(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
         why = "[queue].session = step"
     elif h is None or not procs.alive(h):
         why = "the session is gone"
+    elif s.get("model_role"):
+        why = f"the landed step ran on its own role {s['model_role']}: the next step starts on the lane's model"
     elif s.get("model_up"):  # local.queue.nothing-stays-parked: the model up is that one step's; the lane's next step is on the lane's model
         why = f"the landed step ran its one round on {s['model_up']}: the next step starts on the lane's model"
     elif want and have and want not in have and have not in want:
@@ -1357,16 +1360,17 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                         journal.append("queue", lane=lane["id"], step=s["step"], state="brief-issues", detail="the milestone's issues appended to the brief")
                 except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
                     return block(s, f"the milestone's issues could not be fetched for the brief: {e}"[:300], actions=("retry", "park"))
-            if h is not None and (s.get("model_up") or s.get("sized") or lane.get("session_model_up")):  # a model-up round is a session of its own: never the lane's live one, and never left running for the next step
+            if h is not None and (s.get("model_up") or s.get("sized") or s.get("model_role") or lane.get("session_model_up")):  # a model-up round is a session of its own: never the lane's live one, and never left running for the next step
                 procs.stop(lane)
                 del handles[lane["id"]]
                 lane["feed"], h = "", None
                 journal.append("queue", lane=lane["id"], step=s["step"], state="session-fresh", detail=(f"this step runs on {s.get('model_up') or s['sized']}: a session of its own" if s.get("model_up") or s.get("sized")
+                               else f"this step runs on the {s['model_role']} role: a session of its own" if s.get("model_role")
                                else f"the live session was started for another step's round on {lane['session_model_up']}: this step runs on the lane's model"))
             if h is None:
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
-                lane["session_model_up"] = s.get("model_up") or s.get("sized", "")
+                lane["session_model_up"] = s.get("model_up") or s.get("sized", "") or s.get("model_role", "")
                 lane["session_pid"] = getattr(handles[lane["id"]], "pid", 0)  # #6589: a restarted loop adopts a session whose window was renamed by this pid
                 s["session"], lane["session_steps"] = "fresh", 0
             else:
@@ -1487,6 +1491,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if row.get("waiting"):  # #6855: the worker ended its turn with `WAITING: <question>`: one ask alert, and the step waits for an answer
             s["waiting"] = row["waiting"]
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"))
+        if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
+            return land_read_only(procs, lane, s, row, handles, chains, block, move)
         if not row.get("moved") and not procs.ahead_of_origin(lane):  # #6507: a retried batch's commits predate this session; the tree past origin counts
             return block(s, "the worker said DONE with no commit on this step")
         s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: row[k] for k in ("usd", "seconds", "tokens_first") if row.get(k) is not None})  # #8216: usd, seconds and tokens_first feed `builder model-report`
@@ -2913,6 +2919,25 @@ def milestone_review_landed(procs: Procs, lane: dict, step: dict, r: dict, chain
     _off_loop(f"milestone-review-landed-{area}", run_it, chains)
 
 
+def land_read_only(procs: Procs, lane: dict, s: dict, row: dict, handles: dict, chains: dict | None, block, move) -> bool:
+    """A `read_only` step (a burn triage, dev-workflows.tool.burn) said DONE: it is landed with the tree's head as it is, never checked, never on a
+    train; with a loop root it needs its verdict file first, else it is blocked (a triage with no verdicts would be queued again for ever)."""
+    from fichero_builder import burn
+    if root := getattr(procs, "root", ""):
+        workroot = tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"]
+        if not burn.verdict_file(workroot, lane["id"], s["step"]).is_file():
+            return block(s, f"the triage step said DONE but wrote no {burn.verdict_file(workroot, lane['id'], s['step']).name}", ("send-back", "retry", "park"))
+    s["context"], s["window"], s["model"] = row.get("context") or 0, row.get("window") or 0, row.get("model") or ""
+    head = procs.head_of(lane)
+    close_alerts(lane["id"], s["step"], "the read-only step is done")
+    lane["cursor"] += 1
+    end_session(lane, s, handles, procs)
+    moved_on(lane, s["step"])
+    move(s, "landed", "read-only step done: no commit")
+    burn_landed(procs, lane, s, head, chains)
+    return True
+
+
 def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | None) -> None:
     """dev-workflows.tool.burn: a burn-<milestone> step landed: its verdicts are applied (the loop has the GitHub token, the worker has none), then
     burn-<N+1> is queued while the milestone has open issues nobody holds. Off the queue's loop, like the reconcile; a failure is a row."""
@@ -2924,8 +2949,8 @@ def burn_landed(procs: Procs, lane: dict, step: dict, head: str, chains: dict | 
     def run_it():
         try:
             workroot = tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"]
-            burn.apply_step(lane, step, head, root=root, workroot=workroot)
-            burn.continue_lane(lane, step["step"], root=root, workroot=workroot)
+            rows = burn.apply_step(lane, step, head, root=root, workroot=workroot)
+            burn.continue_lane(lane, step["step"], root=root, workroot=workroot, built=[r["issue"] for r in rows if r["verdict"] == "never-done" and r["applied"]])
         except Exception as e:  # noqa: BLE001 - the step has landed; a broken burn follow-up is a row, never a crash
             journal.append("burn", lane=lane["id"], step=step["step"], state="failed", detail=str(e)[:300])
     if chains is None:
@@ -6040,10 +6065,14 @@ def real_procs(root) -> Procs:
                                      stack_base=(step or {}).get("stack_base", "") if (step or {}).get("stacked_on") else "",
                                      hold_review=bool(PER_STAGE[0] and lane.get("kind") != "external" and not (step or {}).get("stacked_on") and not (step or {}).get("part2") and not TRAIN[0].enabled))
 
-    def model_for(lane) -> tuple[str, dict]:
+    def role_of(lane, step=None) -> str:
+        """The [models] role a start runs on: the step's own `model_role` (a burn triage), else the lane's, else '' = [models].builder."""
+        return (step or {}).get("model_role") or lane.get("role", "")
+
+    def model_for(lane, step=None) -> tuple[str, dict]:
         """The lane's model from the live harness.toml [models], read at each start (2026-11-28 08:20: builder went to sonnet in the
         live file, and the 08:23 starts still ran claude-fable-5-2[1m], read when the loop started); the start's [models] too."""
-        role = lane.get("role", "") or "builder"
+        role = role_of(lane, step) or "builder"
         try:
             m = models.load(root)
             return models.for_role(m, role).model, m
@@ -6051,9 +6080,9 @@ def real_procs(root) -> Procs:
             return models.for_role(mdl, role).model, mdl
 
     def start(lane, step):
-        model, live = model_for(lane)
+        model, live = model_for(lane, step)
         step["ran_on"] = model = models.up_model(models.step_model(step, model), step.get("model_up", ""))  # #8216: a sized step's model, one up after a red; local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
-        kind = worker_kind(live, lane.get("role", ""))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
+        kind = worker_kind(live, role_of(lane, step))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
         a = ns(lane, step)
         a.pinned = work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))  # #6466: the worker imports fichero_builder from here
         step["pinned"] = lane["session_pin"] = a.pinned  # local.pin.prune-keeps-live-pins: a landing's prune keeps the copy this session runs from
@@ -6106,7 +6135,7 @@ def real_procs(root) -> Procs:
         a.brief = str(feed / "brief.txt")
         publish_rules(root, feed)  # #6851: the run's caps, from the live rules, re-read by it every tick
         codemap.provide_all(root)
-        role = lane.get("role", "")  # a lane's [models] role: its model and window; no role = [models].builder
+        role = role_of(lane, step)  # the step's or the lane's [models] role: its model and window; no role = [models].builder
         a.kind, pi = kind
         host = remote_lane.pick(check_tool._ssh, remote_lane.CFG, lane, load(), step["step"]) if kind[0] == "claude" else ""
         lane["host"] = host  # '' = the Pro; a host: the session runs there (remote_lane), the watcher here
@@ -6143,8 +6172,8 @@ def real_procs(root) -> Procs:
         a.pinned = step["pinned"] if Path(step.get("pinned") or "/-").is_dir() else work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))
         a.root, a.brief = a.pinned, str(feed / "brief.txt")
         lane["session_pin"] = a.pinned
-        role = lane.get("role", "")
-        cmd = work.run_cmd(a, model_for(lane)[0], "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
+        role = role_of(lane, step)
+        cmd = work.run_cmd(a, model_for(lane, step)[0], "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
                            "--attach", pane, "--base", lane.get("session_head") or "", *(("--role", role) if role else ()),
                            *(() if step["state"] == "sent" else ("--idle",)))
         return spawn(j, lane, cmd)

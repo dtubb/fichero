@@ -210,3 +210,64 @@ def test_a_lane_without_milestone_reads_it_from_its_steps_and_a_lane_with_none_s
     bare = {"id": "burn-m2", "steps": [{"step": "burn-1"}]}
     assert burn.continue_lane(bare, "burn-1", root=state, workroot=str(state), add=lambda *a, **k: 1 / 0, listing=lambda m, **k: [issue(1)]) == ""
     assert [r["state"] for r in journal.read_cached() if r.get("event") == "burn"][-1] == "no-milestone"
+
+
+def test_a_triage_batch_is_ten_and_its_brief_is_read_only(state):
+    assert burn.BATCH == 10 and len(burn.batch([issue(n) for n in range(100)])) == 10
+    text = burn.brief_text(lane_id="burn-m1", step="burn-1", milestone="m1", spec="", issues=[issue(1)], left=1, workroot=state)
+    assert "triage only" in text and "Do not build it here" in text and "no commit" in text and "Build at most" not in text
+
+
+def test_a_triage_step_is_queued_read_only_on_the_triage_role(state):
+    queue_added = {}
+    burn.queue_step(root=state, lane_id="burn-m1", n=1, milestone="m1", issues=[issue(1)], left=1, gh="gh", workroot=str(state), add=lambda *a, **k: queue_added.update(k))
+    assert (queue_added["read_only"], queue_added["model_role"], queue_added["triage_only"]) == (True, "triage", True)
+
+
+def test_never_done_issues_get_one_issue_coding_steps_before_the_next_triage(state):
+    lane = {"id": "burn-m1", "milestone": "m1", "steps": [{"step": "burn-1"}]}
+    added = []
+    new = burn.continue_lane(lane, "burn-1", root=state, workroot=str(state / "w"), add=lambda *a, **k: added.append((a, k)), built=[7, 9],
+                             listing=lambda m, **k: [issue(7, "seven"), issue(9, "nine"), issue(11, "eleven")])
+    assert new == "burn-2"
+    assert [a[2] for a, _k in added] == ["burn-1-7", "burn-1-9", "burn-2"], "the coding steps come first in the lane, then the next triage"
+    assert [a[4] for a, _k in added] == [[7], [9], [11]], "one issue a coding step; the triage reads only the others"
+    assert all("read_only" not in k and "model_role" not in k for a, k in added[:2]) and added[2][1]["read_only"]
+    assert "Fixes #7" in open(added[0][0][3]).read() and "seven" in open(added[0][0][3]).read()
+
+
+def test_a_coding_step_landing_queues_nothing(state):
+    procs = type("P", (), {"root": str(state)})()
+    queue.burn_landed(procs, {"id": "burn-m1", "milestone": "m1", "steps": []}, {"step": "burn-1-7", "issues": [7]}, "abc", None)
+    assert queue.load() == []
+
+
+def test_queue_add_records_read_only_and_model_role(state):
+    (state / "b").write_text("brief")
+    queue.add("burn-x", "/w/x", "burn-1", str(state / "b"), [1], read_only=True, model_role="triage")
+    s = queue.load()[0]["steps"][0]
+    assert (s["read_only"], s["model_role"]) == (True, "triage")
+
+
+def test_a_read_only_step_lands_on_its_done_with_no_commit_check_or_train(state, monkeypatch):
+    from test_queue_verb import Fake
+    (state / "b").write_text("brief")
+    queue.add("burn-x", "/w/x", "burn-1", str(state / "b"), [1], read_only=True, model_role="triage")
+    fake = Fake(moved=False)
+    h: dict = {}
+    for _ in range(4):  # the start, then its row says DONE with no commit
+        queue.tick(fake.procs, h, workers_n=1, push=False, out=lambda s: None)
+    lane = queue.load()[0]
+    assert (lane["steps"][0]["state"], lane["cursor"]) == ("landed", 1) and fake.landed_calls == []
+
+
+def test_a_step_runs_on_its_own_role_in_a_session_of_its_own(state):
+    from test_queue_verb import Fake
+    for n, kw in (("1", {"model_role": "triage"}), ("2", {})):
+        (state / f"b{n}").write_text("brief")
+        queue.add("burn-x", "/w/x", f"burn-{n}", str(state / f"b{n}"), [int(n)], read_only=bool(kw), **kw)
+    fake = Fake(moved=False)
+    h: dict = {}
+    for _ in range(4):
+        queue.tick(fake.procs, h, workers_n=1, push=False, out=lambda s: None)
+    assert [x[1] for x in fake.starts] == ["burn-1", "burn-2"] and fake.stops, "the triage session is ended; the next step starts fresh on the lane's model"
