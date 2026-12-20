@@ -317,9 +317,12 @@ Rules for every format
   importer meets is in one of four classes, written in the importer's own table: kept (on the segment, with its element's
   identity, and written back), turned into a field, reported lost (named in the import's loss report), or refused.
   Kept means the same structured content comes back, not the same bytes. A `TextBlock`, a `TextLine` and a `String`
-  keep their unfamiliar attributes as a `ComposedBlock` does. Acceptance: the six attributes of
-  `source.metadata.import-keeps-what-the-file-said` go through import into a library and export, and each is in the
-  exported file or named in the loss report. *Test (to write):*
+  keep their unfamiliar attributes as a `ComposedBlock` does. The six attributes of
+  `source.metadata.import-keeps-what-the-file-said` are in the kept class and may not be reported lost; "reported
+  lost" is only for a construct the importer's table names as unsupported. Acceptance: the six go through import into a
+  library and export, and each is in the exported file; an import that drops one of them fails the test even when its
+  loss report names it. A construct the table marks unsupported is named in the loss report and absent from the
+  export. *Test (to write):*
   `test_every_construct_is_classified_8185.py`.
 - `source.format.export-validated` — **[OK]** (→ #4943) an export is validated against its schema; an invalid
   one is a reported failure — **and no file**, because a file that exists and does not validate is
