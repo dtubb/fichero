@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shlex
 import shutil
 import statistics
@@ -19,7 +18,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
-from fichero_builder import client, journal, tip_full
+from fichero_builder import client, journal, perf_rung, tip_full
 
 LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
 BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
@@ -274,25 +273,9 @@ def _perf_part(r: Runners, sha: str, night: str) -> None:
         log = str(keep_log(night, "perf", out))
     except OSError as e:
         log, out = "", f"{out}\nlog not kept: {e}"
-    verdict = "red" if rc else perf_verdict(out)
+    m = perf_rung.PERF_LINE.search(out)
+    verdict = "red" if rc else perf_rung.verdict(json.loads(m.group(1)) if m else None)
     journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
-
-
-def perf_verdict(out: str) -> str:
-    """green / red / void / refused, read from the PERF-RESULT line (`scripts/perf_engine_run.py` exits 0 whatever it found). A VOID run
-    (busy or throttled machine) and a REFUSED one (nothing measured, or no readable line) are never green."""
-    m = re.search(r"^PERF-RESULT (\{.*\})\s*$", out, re.M)
-    try:
-        res = json.loads(m.group(1)) if m else None
-    except ValueError:
-        res = None
-    if not isinstance(res, dict):
-        return "refused"
-    if any(str(x).startswith("REFUSED") for x in res.get("reds", [])):
-        return "refused"
-    if res.get("void"):
-        return "void"
-    return "green" if res.get("ok") is True else "red"
 
 
 def _run_parts(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:

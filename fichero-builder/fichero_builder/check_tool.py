@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, steps, stuck_why, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -3450,7 +3450,7 @@ def _load() -> float | None:
 # findings are the tools', the decision rule is scripts/perf_trial.py's. REPORT-ONLY until real batches have measured the budget
 # (`[check.perf].enforce` / `[check.security].enforce` = false): a red is shown, journalled as an alert, and the rung stays green.
 PERF_MISSING = re.compile(r"No such file or directory: '?((?:\./)?(?:scripts/perf_baseline\.json|(?:fichero-server/)?tests/perf[^\s':]*))")
-PERF_LINE = re.compile(r"^PERF-RESULT (\{.*\})\s*$", re.M)
+PERF_LINE = perf_rung.PERF_LINE  # one reader, perf_rung's (the nightly reads the same line)
 SECURITY_LINE = re.compile(r"^SECURITY-RESULT (\{.*\})\s*$", re.M)
 # the scanned directories are the project's: `[check.security].dirs` in harness.toml
 WAIVER_RE = r"#[[:space:]]*nosec|nosemgrep"
@@ -3477,7 +3477,7 @@ def _report_only(name: str, cfg_table: dict, ok: bool, lines: list[str], extra: 
     enforce = bool(cfg_table.get("enforce", False))
     if not ok and not enforce:
         _rung_alert(name, f"{name} (report-only) would be red: " + "; ".join(lines))
-    refused = any(x.startswith(("REFUSED", "not run", "not-run")) for x in lines)  # a refused rung measured nothing: "not run", never green
+    refused = any(x.startswith(perf_rung.REFUSED_PREFIXES) for x in lines)  # a refused rung measured nothing: "not run", never green
     missing = refused and name == "perf"  # #6600: report-only forgives a slow figure, never a missing one: a perf run that measured nothing is red
     return {"ok": (ok or not enforce) and not missing, "skipped": False, "enforced": enforce, "stdout_tail": "\n".join(lines)[-3500:], "stderr_tail": "",
             "results": [], **({"not_run": True} if refused else {}), **(extra or {})}
@@ -3504,7 +3504,6 @@ def _perf_engine(root, since: str, changed: list[str], cfg: Config) -> dict:
     """The engine half of the perf rung: `scripts/perf_engine_run.py` (pytest-benchmark under pyinstrument and /usr/bin/time -l, du before
     and after) on `[check].build_remote`, NEVER on this Mac, then its figures judged against scripts/perf_baseline.json by perf_trial.
     Skipped as "not required" for a batch with no engine path; skipped as not configured with no `[check.perf]` or no build_remote."""
-    from . import perf_rung
     if not cfg.perf:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: not configured", "results": []}
     if why := perf_rung.required(changed):
@@ -3543,7 +3542,6 @@ def _perf_swift(root, cfg: Config) -> dict:
     """The Swift half of the perf rung (#6600): `[check.perf].swift_test` run under `/usr/bin/time -l` on `[check].build_remote` (never here),
     recording wall seconds and the largest process's peak RSS. No `swift_test` is a "no workload yet" row and one alert a day; a run that
     exits non-zero or prints no readable figure is REFUSED."""
-    from . import perf_rung
     test = cfg.perf.get("swift_test")
     if not test:
         msg = "Swift perf: no workload yet (#6600)"
@@ -4620,7 +4618,6 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
 def perf(root, since: str, changed: list[str], cfg: Config) -> dict:
     """The perf rung: the engine half, and, when a changed path is under `fichero/`, the Swift half. ok = both ok; a Swift-only batch is
     never "not required"."""
-    from . import perf_rung
     if SCANS_OWED[0]:
         return {"ok": True, "skipped": True, "stdout_tail": "owed to the nightly: perf runs there, on an idle machine (#8256)", "stderr_tail": "", "results": []}
     eng = _perf_engine(root, since, changed, cfg)

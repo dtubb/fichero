@@ -968,10 +968,6 @@ def main(argv=None) -> int:
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
 
 
-def kind_given(asked: list) -> bool:
-    return any(k != "collect" for k, _ in asked)
-
-
 def _try(a) -> int:
     """`builder try` (try_run.py): the worker's side. Prints the run's URL and verdict, or FELL BACK and the local run's."""
     import subprocess
@@ -980,9 +976,10 @@ def _try(a) -> int:
     root = Path(a.root).resolve()
     wait_min = min(a.wait_min, try_run.WAIT_MAX_MIN)
     asked = [(k, list(v)) for k, v in (("tests", a.tests or None), ("guards", a.guards or None), ("compile", [] if a.compile else None), ("swift-tests", a.swift_tests)) if v is not None]
+    refuse = a.collect and asked  # --collect stands alone
     if a.collect and not asked:
         asked = [("collect", [])]
-    if (a.collect and kind_given(asked)) or len(asked) != 1:
+    if refuse or len(asked) != 1:
         print("REFUSED: builder try --tests PATH... | --guards check_x... | --compile | --swift-tests [FicheroTests/Suite...] | --collect (alone)")
         return 2
     kind, args = asked[0]

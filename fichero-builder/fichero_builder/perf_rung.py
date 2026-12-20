@@ -12,6 +12,20 @@ from pathlib import Path
 
 from fichero_builder import client
 
+PERF_LINE = re.compile(r"^PERF-RESULT (\{.*\})\s*$", re.M)
+REFUSED_PREFIXES = ("REFUSED", "not run", "not-run")  # a line that says nothing was measured
+
+
+def verdict(res) -> str:
+    """green / red / void / refused of one PERF-RESULT dict (None or not a dict: refused). The nightly's row state and the rung's
+    not-run rule both read it, so a run is judged one way."""
+    if not isinstance(res, dict) or any(str(x).startswith(REFUSED_PREFIXES) for x in res.get("reds", [])):
+        return "refused"
+    if res.get("void"):
+        return "void"
+    return "green" if res.get("ok") is True else "red"
+
+
 ENGINE_PATHS = ("fichero-server/", "fichero-cli/", "fichero-mcp/", "pipeline/")
 APP_PATHS = ("fichero/",)
 # #7762 (0 reds in 235 train runs, 12 h in 5 days): the engine paths no perf workload runs or imports. A unit, integration or contract test and a
