@@ -5,7 +5,7 @@ import importlib.util
 import time
 from pathlib import Path
 
-_SPEC = importlib.util.spec_from_file_location("bench_recipe_runner", Path(__file__).parents[4] / "scripts" / "bench_recipe_runner.py")
+_SPEC = importlib.util.spec_from_file_location("bench_recipe_runner", Path(__file__).parents[3] / "scripts" / "bench_recipe_runner.py")
 bench = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(bench)
 

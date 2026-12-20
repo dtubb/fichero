@@ -3,7 +3,7 @@
 CPU, GPU, peak memory and swap growth. Settings are the Kraken device (cpu or gpu, `FICHERO_COMPUTE_DEVICE`) and how many pages
 are read at once. Numbers are for the Mac it runs on; nothing here picks a setting.
 
-    PYTHONPATH=fichero-server/src python scripts/bench_recipe_runner.py --model MODEL_PATH --pages 100 --concurrency 1,2,4 --device cpu,gpu
+    PYTHONPATH=fichero-server/src python fichero-server/scripts/bench_recipe_runner.py --model MODEL_PATH --pages 100 --concurrency 1,2,4 --device cpu,gpu
 """
 from __future__ import annotations
 
