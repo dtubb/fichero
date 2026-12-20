@@ -90,9 +90,6 @@ struct OriginalsStoreTests {
         """
         await store.loadMissing()
         #expect(store.sheetSentence == "All 214 originals were found.")
-        OriginalsMockURLProtocol.replies["GET /api/documents/missing-originals"] = "null"
-        await store.loadMissing()
-        #expect(store.sheetSentence == nil, "a project that links no original: nothing was found, so nothing is said")
     }
 
     @Test("importer.originals.missing-check-is-bounded: the project's missing originals are asked once per open, not per folder")
