@@ -79,6 +79,22 @@ struct OriginalsStoreTests {
         #expect(store.isMissing("p1") && !store.isMissing("p9"))
     }
 
+    @Test("importer.originals.one-is-it-there-test: the sheet's sentence is the engine's, and with no answer it says nothing")
+    func theSheetPrintsTheEnginesSentence() async {
+        let store = store()
+        #expect(store.sheetSentence == nil, "not read yet: nothing is claimed")
+        await store.loadMissing()
+        #expect(store.sheetSentence == "92 pages' originals are not where the project says.")
+        OriginalsMockURLProtocol.replies["GET /api/documents/missing-originals"] = """
+        {"pages": 0, "folders": [], "ids": [], "sentence": "All 214 originals were found."}
+        """
+        await store.loadMissing()
+        #expect(store.sheetSentence == "All 214 originals were found.")
+        OriginalsMockURLProtocol.replies["GET /api/documents/missing-originals"] = "null"
+        await store.loadMissing()
+        #expect(store.sheetSentence == nil, "a project that links no original: nothing was found, so nothing is said")
+    }
+
     @Test("importer.originals.missing-check-is-bounded: the project's missing originals are asked once per open, not per folder")
     func askedOncePerOpen() async {
         OriginalsMockURLProtocol.requests = []
