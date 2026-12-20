@@ -3259,9 +3259,8 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
         return "" if rc == 0 else said
 
     def run(lanes):
-        return watchdog.check(lanes, journal.rows(), time.time(), last_output=lambda lane: journal.session_progress(lane["id"]), rung_timeout=lambda r: limits.get(r, 0.0), only=ONLY[0], loop_start=started,
+        return watchdog.check(lanes, journal.rows(), time.time(), last_output=lambda lane: journal.session_progress(lane["id"]), rung_timeout=lambda r: limits.get(r, 0.0), only=ONLY[0], loop_start=started, try_running=lambda lane: lane["id"] in try_run.RUNNING and try_run.RUNNING[lane["id"]].is_alive(),
                               nudge=nudge, pane_text=pane_text, enter=enter, redeliver=redeliver, stop_retry=stop_retry, cancel=lambda head: check_tool.cancel_file(head).write_text("watchdog"),
-                              try_running=lambda lane: lane["id"] in try_run.RUNNING and try_run.RUNNING[lane["id"]].is_alive(),
                               alert=lambda lane, step, why: alert(lane, step, why, str(journal.STATE / "journal.jsonl"), ["retry", "park", "dismiss"]))
     return run
 
