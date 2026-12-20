@@ -599,14 +599,15 @@ See section 7.2 below for what exists. The design:
   *Built (2026-11-13):* `kraken_runtime.char_positions` reads each record's raw cuts (start and end
   along the dewarped line) over the baseline's length; `ReadLine` and the full-page read carry them;
   the read-given-lines path in `vision_base` keeps them (and `char_confidences`) on the box and
-  `write_readings` passes them to `representation.create_many` (*Built 2026-12-19, #8218:* a page's readings are
-  one action: one transaction, one derived refresh, one audit row and one undo step for the page, each reading
-  checked and stored as `representation.create` stores it; a failure halfway writes none of the page), which keeps them on a machine's reading
+  `write_readings` passes them to `representation.create`, which keeps them on a machine's reading
   when there is one per character. `segment.split(at_offset)` cuts at the position and marks
   `cut: measured` (not for right-to-left lines yet: their positions run along the baseline as
   drawn). *Built 2026-11-21:* the full-page read's writer: `recognize_to_geometry` keeps each line's positions on
   its box (trimmed with the text), and converting the result into a pass puts them on the line's reading when there
   is one per character (`fichero-server/tests/unit/llm/test_full_page_read_keeps_char_positions.py`).
+  *Built 2026-12-19 (#8218):* `write_readings` now sends a page's readings to `representation.create_many` (not one
+  `representation.create` per line): one transaction, one derived refresh, one audit row and one undo step for the page, each
+  reading checked and stored as `representation.create` stores it; a failure halfway writes none of the page.
   *Left:* `segment-editor.char-positions-on-the-reading-model`. *Tests:* `fichero-server/tests/unit/llm/test_kraken_char_positions.py`.
 - `segment-editor.char-positions-on-the-reading-model` — **[GAP]** (→ #5154; app) split from `segment-editor.char-positions-kept`
   (manager 2026-11-27 retag); what that line left: the app's `Reading` model. Not built: no Swift file names `char_positions`.
