@@ -69,17 +69,17 @@ def _leave_wal(state: Path, mode: str) -> None:
     os.kill(os.getpid(), signal.SIGKILL)  # no close, no checkpoint: the ALTER stays in the WAL
 
 
-def build(home: Path, wal: str = "none", python: str = sys.executable) -> Path:
-    """Make the fixture under HOME and return the state dir. `python` must import fichero_server's dependencies."""
+def build(home: Path, wal: str = "none") -> Path:
+    """Make the fixture under HOME and return the state dir (the running Python must import fichero_server's dependencies)."""
     if wal not in WAL_MODES:
         raise ValueError(f"wal must be one of {WAL_MODES}, not {wal!r}")
     state = state_dir(home)
     state.mkdir(parents=True, exist_ok=True)
-    subprocess.run([python, str(HERE), "--step", "schema", str(state)], check=True, capture_output=True, text=True)
+    subprocess.run([sys.executable, str(HERE), "--step", "schema", str(state)], check=True, capture_output=True, text=True)
     if wal == "corrupt":
         (state / "app.duckdb").write_bytes(b"not a duckdb file " * 512)
     elif wal != "none":
-        step = subprocess.run([python, str(HERE), "--step", wal, str(state)], capture_output=True, text=True)
+        step = subprocess.run([sys.executable, str(HERE), "--step", wal, str(state)], capture_output=True, text=True)
         if step.returncode != -signal.SIGKILL or not (state / "app.duckdb.wal").exists():
             raise RuntimeError(f"the {wal} step left no WAL (exit {step.returncode}): {step.stderr[-500:]}")
     return state
