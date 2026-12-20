@@ -6,6 +6,12 @@
 > **Status: DRAFT.** Written 2026-12-19 from the owner's words of that day: "french, latin, german, all languages is
 > the goal. how do we get there? some are characters, scripts ... left to right, right to left ... it's as complex as
 > the source model." Every behaviour below is design, tagged **[GAP]** with #8183.
+>
+> **Approved and open (#8183, after the second review of 2026-12-19).** Stage 1 and the measuring steps are approved
+> for building as written. Open, and not built before the owner answers: the floors that make a language Supported
+> (question 1; until then no language is Supported), the page count at which the check set takes over (question 2),
+> offering a non-open model (question 3; until then measured by hand only), and the order of families (e) to (g)
+> (question 4). The translation routes of section K of `kg/kg-entities-and-statements.md` wait for the review's Q1.
 
 ## Intent
 
