@@ -145,6 +145,23 @@ def test_the_parts_run_in_clean_trees_at_the_frozen_sha_and_auto_notes_runs_befo
     assert dmg[1].index("release_guard.py auto-notes") < dmg[1].index("release-all.sh --dev --skip-testflight")
 
 
+def test_the_perf_part_runs_in_a_clone_of_its_own_on_the_check_runner_with_its_own_timeout_and_no_build_lock(monkeypatch, tmp_path):
+    """#8256: never the build lock, never the build tree (the DMG's clone), a timeout of its own."""
+    seen = []
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script, timeout)) or (0, ""))
+    monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    cfg = nightly.Cfg((22, 0), (0, 0), "imac", "local", "local", "dev", 1)
+    r = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s")
+    r.perf("c" * 40), r.dmg("c" * 40)
+    perf, dmg = seen
+    assert perf[0] == "imac" and "scripts/perf_engine_run.py" in perf[1] and perf[2] == nightly.PERF_S
+    assert "build.lock" not in perf[1]
+
+    def tree(script):
+        return script.split("cd ")[1].split(" ")[0]
+    assert tree(perf[1]) != tree(dmg[1]), "a clone of its own, not the build tree"
+
+
 def test_a_remote_check_runner_runs_the_check_over_ssh_as_the_login_user_never_the_jail_user(monkeypatch, tmp_path):
     seen = []
     monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script)) or (0, ""))

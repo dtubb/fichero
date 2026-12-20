@@ -4622,7 +4622,7 @@ def perf(root, since: str, changed: list[str], cfg: Config) -> dict:
     never "not required"."""
     from . import perf_rung
     if SCANS_OWED[0]:
-        return {"ok": True, "skipped": True, "stdout_tail": "owed to the train: perf runs once on its candidate", "stderr_tail": "", "results": []}
+        return {"ok": True, "skipped": True, "stdout_tail": "owed to the nightly: perf runs there, on an idle machine (#8256)", "stderr_tail": "", "results": []}
     eng = _perf_engine(root, since, changed, cfg)
     if not cfg.perf or not any(f.startswith(perf_rung.APP_PATHS) for f in changed):
         return eng

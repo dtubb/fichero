@@ -277,7 +277,7 @@ def test_a_train_never_runs_perf_and_a_step_owes_it_nothing(tmp_path, monkeypatc
     monkeypatch.setattr(check_tool, "SCANS_OWED", check_tool._PerThread(True))
     monkeypatch.setattr(check_tool, "_perf_engine", lambda *a, **k: pytest.fail("no perf run for a step"))
     r = check_tool.perf(tmp_path, "b", ["fichero-server/src/x.py"], check_tool.Config(perf={"enforce": False}))
-    assert r["ok"] and r["skipped"] and "owed to the train" in r["stdout_tail"]
+    assert r["ok"] and r["skipped"] and "owed to the nightly" in r["stdout_tail"]
     names = train.names_for(["fichero-server/src/x.py"], (), lambda f: False, scans=True)
     assert names[-1] == "security" and "perf" not in names, "a train never runs perf (#8256)"
     calls = []
