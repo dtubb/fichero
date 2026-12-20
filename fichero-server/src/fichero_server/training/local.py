@@ -215,12 +215,12 @@ def queue_names_job(db: Any, rows: list[dict], kind: str, card: str, request: An
                                    detail=json.dumps(detail))}
 
 
-def land_folder(target: Path, folder: Path, card: dict[str, Any], card_name: str = "card.json") -> None:
+def land_folder(target: Path, folder: Path, card: dict[str, Any]) -> None:
     """Replace `target` with a copy of `folder` and write `card` beside it."""
     shutil.rmtree(target, ignore_errors=True)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(folder, target)
-    (target / card_name).write_text(json.dumps(card, indent=2), encoding="utf-8")
+    (target / "card.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
 
 
 def ketos_args(request: TrainKrakenHereRequest, data: Path, out: Path, *, base_file: str | None,

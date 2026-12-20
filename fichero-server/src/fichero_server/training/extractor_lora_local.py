@@ -30,7 +30,6 @@ KIND = "train-extractor-on-this-mac"
 MODEL = "mlx-lm:train"
 #: Below this many training pages the offer is refused: an adapter taught less than this is noise.
 MIN_TRAIN_PAGES = 30
-CARD = "card.json"
 POLL_SECONDS = 2.0
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
@@ -169,7 +168,7 @@ def run(db: Any, subject: str) -> str:
             "set_sha256": manifest["set_sha256"], "set_pages": manifest["pages"],
             "set_per_split": manifest["per_split"], "chat_lines": lines, "settings": settings,
             "target": "this-mac", "measured": dict(gentle.measured)}
-    land_folder(target, adapter, card, CARD)
+    land_folder(target, adapter, card)
     detail["adapter"] = request.name
     remote_job._save(db, job_id, detail, phase="done", reason=f"Done: {request.name} is in the model store")
     return request.name

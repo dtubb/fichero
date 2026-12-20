@@ -28,7 +28,6 @@ KIND = "train-names-on-this-mac"
 MODEL = "spacy:train"
 #: Below this many words in the training pages the offer is refused: a tagger taught less than this is noise.
 MIN_TRAIN_WORDS = 5000
-CARD = "card.json"
 #: The language's stock pipeline, when installed (`llm/local_models`); any other language starts empty.
 STOCK = {"en": "en_core_web_sm", "es": "es_core_news_sm", "fr": "fr_core_news_sm", "de": "de_core_news_sm",
          "pt": "pt_core_news_sm"}
@@ -169,7 +168,7 @@ def run(db: Any, subject: str) -> str:
     card = {"name": request.name, "kind": "spacy-ner", "set_sha256": manifest["set_sha256"],
             "set_pages": manifest["pages"], "set_per_split": manifest["per_split"], "base": scores.pop("base"),
             "seed": request.seed, "scores": scores, "target": "this-mac", "measured": dict(gentle.measured)}
-    land_folder(target, best, card, CARD)
+    land_folder(target, best, card)
     local_models.clear_spacy_pipelines()
     detail["pipeline"] = request.name
     remote_job._save(db, job_id, detail, phase="done", reason=f"Done: {request.name} is in the model store")
