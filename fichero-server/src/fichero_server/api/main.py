@@ -1319,6 +1319,7 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     from fichero_server.core import engine_log
 
     logger.warning("Engine exiting: %s", engine_log.exit_reason or "no signal seen")
+    await _step("signal the SSE streams", signal_sse_shutdown)
     # The checkpoints come FIRST (#8053): the app SIGKILLs the engine about two seconds after SIGTERM, and a run still pausing
     # below outlasted that. Rows a pause writes afterwards replay fine; a WAL that was never checkpointed costs the session.
     from fichero_server.db.app import checkpoint_app_db
@@ -1327,7 +1328,6 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
         await _step("let the app database finish opening", lambda: app_db_started)  # a seed mid-write is not closed under
     await _step("checkpoint the projects", db_manager.checkpoint_all)
     await _step("checkpoint the app database", checkpoint_app_db)
-    await _step("signal the SSE streams", signal_sse_shutdown)
     # #4553 follow-up: the WORKFLOW SSE stream never participated in shutdown.
     # Its generator loops forever emitting keepalives, so uvicorn's "Waiting for
     # connections to close" blocked on any live run and the app SIGKILLed us
