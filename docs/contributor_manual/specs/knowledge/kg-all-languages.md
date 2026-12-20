@@ -201,6 +201,16 @@ of about one day.
   mention keeps its written form.
 - `kg.lang.spans-inside-words` — **[GAP]** (#8183) an entity span may start or end inside a whitespace word, and merge
   compares lemmas. Acceptance: a Quechua fixture with `Cuzcopi` and `Cuzco` gives one place with two mentions.
+- `kg.lang.indic-marks-are-kept` — **[GAP]** (#8183) matching keys for merge and dedupe never strip a mark that
+  changes a word in its script: Indic vowel signs, nukta, virama, and the zero-width joiner and non-joiner that
+  choose a conjunct's form. Today `fichero-server/src/fichero_server/knowledge/dedupe.py` strips combining characters
+  and drops marks through a word-character filter, and
+  `fichero-server/src/fichero_server/knowledge/language_tables.py` strips combining characters on its own; both move
+  to the one fold (`historical-text-normalization.md`), whose strip list is per script and data, and which returns a
+  map back to raw offsets. Canonical stored text is never changed; only the matching key is. Acceptance: Devanagari
+  pairs that differ only by a vowel sign, by a nukta, by a virama, by a conjunct written with and without a joiner,
+  each give two keys, not one; a pair that differs only by a Latin accent still meets. *Test:*
+  test_indic_marks_are_kept.py.
 - `kg.lang.matrix-scored` — **[GAP]** (#8183) the bench writes one cell per language, step and dataset, with the model,
   the dataset version and the date. Acceptance: a run over two languages and two steps leaves four cells, each with
   those four facts.
@@ -298,8 +308,8 @@ of about one day.
 ### Stage 5 — Indic abugidas
 
 #### Step 5.1 — Family (e) measured: hi, bn, ta, sa
-- Behaviours: `kg.lang.measured-indic`
-- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
+- Behaviours: `kg.lang.indic-marks-are-kept`, `kg.lang.measured-indic`
+- Tests: test_indic_marks_are_kept.py, test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Depends on: 1.5
 - Size: M
 
