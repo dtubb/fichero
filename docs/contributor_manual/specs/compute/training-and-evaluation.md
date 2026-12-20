@@ -502,7 +502,8 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   normalise and translate by distilling a cloud model (`distill.teacher.*`). *Test (to write):* test_proposal_appears_at_threshold_5941.py
   (199 new lines: no offer; 200: one offer with time, place and cost; after Train, the count restarts).
 - `training.propose.names-tagger` — **[GAP]** (#5536, #5556) the names row trains spaCy on confirmed mentions
-  on this Mac or on Hugging Face, or a Create ML word tagger, and is scored by precision and recall per kind. The set it
+  on this Mac (the Start plan's offer starts `training.start_names_here` once the names set can train a tagger, and
+  says what is missing until then: `test_names_train_offer.py`) or on Hugging Face, or a Create ML word tagger, and is scored by precision and recall per kind. The set it
   trains on, the trainer and the pages that count are `kg.teach.names-set-from-corrections`,
   `kg.teach.spacy-trained-on-this-mac` and `kg.teach.page-is-checked-for-names` (`kg/kg-confidence-and-provenance.md`,
   section K); this line is the row on the sheet.
