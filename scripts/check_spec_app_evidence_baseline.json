@@ -85,6 +85,7 @@
   "docs/contributor_manual/specs/ui/activity-pane.md::activity.run.failed-pages-paged",
   "docs/contributor_manual/specs/ui/activity-pane.md::activity.summary.eta-basis",
   "docs/contributor_manual/specs/ui/activity-pane.md::activity.throttle.use-means-slower",
+  "docs/contributor_manual/specs/ui/automation.md::automation.applescript.debug-dictionary-loads",
   "docs/contributor_manual/specs/ui/library-view-modes.md::library.canvas.positions-persist",
   "docs/contributor_manual/specs/ui/menus-and-commands.md::menus.edit.exclusion-everywhere-one-way",
   "docs/contributor_manual/specs/ui/menus-and-commands.md::menus.edit.item-verbs-one-component",
