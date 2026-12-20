@@ -211,6 +211,20 @@ of about one day.
   pairs that differ only by a vowel sign, by a nukta, by a virama, by a conjunct written with and without a joiner,
   each give two keys, not one; a pair that differs only by a Latin accent still meets. *Test:*
   test_indic_marks_are_kept.py.
+- `kg.lang.language-tag-resolved` — **[GAP]** (#8183) a language is resolved from a BCP 47 tag through one lookup in
+  `language_policy.py`: a two-letter or three-letter code (ISO 639-1, 639-3, and historic codes such as `osp`,
+  `frm`, `lzh`) gives the same profile; region and script subtags are kept, and a script subtag picks the script
+  (`mn-Mong` and `mn-Cyrl` stay two profiles of one language); a private-use tag (`qaa` to `qtz`, `x-`) keeps its
+  tag and has an unset profile beyond what its text's script gives; `und` means not yet known and is detected per
+  span; `zxx` means no linguistic content and the knowledge steps skip it; a mixed span carries each run's tag. A
+  language name is never cut to a code: `fichero-server/src/fichero_server/workflows/tools/extractors.py` makes a
+  code from a language name's first two letters today ("German" becomes "ge"), and resolves the name through the
+  language table instead. An unknown script falls back to the Unicode Script property of the text's letters, not
+  to a guess from character names (`script_of_text` reads Unicode names today). Japanese script runs (Han, Hiragana,
+  Katakana) are script facts of one language and never three languages. Acceptance: "German" gives `de`, "Greek"
+  `el`, "Georgian" `ka`; `deu` and `de` give one profile; `mn-Mong` and `mn-Cyrl` keep their scripts; `zxx` is
+  skipped; a Japanese line of kanji and kana is one `ja` span with three script runs. *Test:*
+  test_language_tag_resolved.py.
 - `kg.lang.matrix-scored` — **[GAP]** (#8183) the bench writes one cell per language, step and dataset, with the model,
   the dataset version and the date. Acceptance: a run over two languages and two steps leaves four cells, each with
   those four facts.
@@ -237,8 +251,8 @@ of about one day.
 ### Stage 1 — The profile, the matrix, the tier (with family a)
 
 #### Step 1.1 — The language profile, resolved from data
-- Behaviours: `kg.lang.profile-resolved`, `kg.lang.no-language-branch`
-- Tests: test_language_profile.py (to write, in the engine's knowledge unit tests)
+- Behaviours: `kg.lang.profile-resolved`, `kg.lang.no-language-branch`, `kg.lang.language-tag-resolved`
+- Tests: test_language_profile.py, test_language_tag_resolved.py (to write, in the engine's knowledge unit tests)
 - Size: S
 
 #### Step 1.2 — The bench writes the matrix (es and en first)
