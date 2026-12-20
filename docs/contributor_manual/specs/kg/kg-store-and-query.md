@@ -380,6 +380,33 @@ an answer uses search and the tables.
   query. Acceptance: a query saved in one session is listed and runs in the next. *Test:* to write,
   SavedQueriesTests (fichero/Tests/Unit/general/Models/).
 
+- `kg.sparql.assertions-come-from-typed-roles` — **[GAP]** (#8183) a bare `subject predicate object` triple is made
+  only from a statement's typed roles: the entity in the subject role, the relation, and the entity or literal in the
+  object role, one triple per subject-object pair the roles name. An entity that is merely associated with the
+  claim (in `entity_ids` with no role, a witness, a notary, a place named in passing) is never a subject or an object
+  of that triple. Today `fichero-server/src/fichero_server/knowledge/triples.py` (`claim_to_triples`) loops over every
+  associated entity as a subject, so a witness of a confirmed sale becomes its seller; that loop is replaced, not
+  kept beside. An event with roles gives one event node and one edge per role (`etp.statement.an-event-with-roles-is-the-shape`),
+  never a triple between two participants the source does not join. A statement with no typed subject or no typed
+  object gives no bare triple; it is still reified in the `claims` graph. Acceptance: a confirmed sale with a
+  seller, a buyer and two witnesses gives the seller-to-buyer edge and the event's role edges, and no edge whose
+  subject is a witness; the same claim denied, reported, imported unconfirmed and as an interpretation gives no bare
+  triple in any of the four cases. *Test:* test_assertions_come_from_typed_roles.py.
+- `kg.sparql.incidental-mentions-are-their-own-graph` — **[GAP]** (#8183) that a document names an entity
+  (`schema:about` from the document, today emitted in place of a missing predicate) is written to the `mentions`
+  graph only, from the mention rows, and never stands in for a statement. Acceptance: a claim with one associated
+  entity and no verb gives one `mentions` triple and nothing in `asserted`. *Test:*
+  test_assertions_come_from_typed_roles.py.
+- `kg.sparql.named-graphs-are-fixed` — **[GAP]** (#8183) the graph is built as four named graphs under the
+  project's base: `asserted` (the bare triples the projection of `etp.statement.graph-projection-is-deterministic`
+  allows), `claims` (every statement reified, with its evidence, origin, curation, polarity, modality and
+  interpretation as properties), `mentions` (document-names-entity), `interpretations` (the historian's readings,
+  each pointing at the claim revision it reads). Until the owner answers the review's Q5, the default dataset a
+  query sees without `FROM` is the union of `asserted`, `claims` and `mentions`, which keeps every shipped example
+  answering; whether the default narrows to `asserted` is Q5. A query names any of the four with `FROM` or
+  `GRAPH`. Acceptance: each shipped example runs and returns rows against a fixture library, and a `GRAPH <asserted>`
+  query over a library with only proposed statements returns none. *Test:* test_named_graphs_are_fixed.py.
+
 ### H. Taking the whole graph out, and rebuilding it (#7819)
 
 > Added 2026-12-17, **PROPOSED**: two engine capabilities with no screen (audit of 2026-12-15). The export's format

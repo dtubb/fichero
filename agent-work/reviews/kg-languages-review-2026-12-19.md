@@ -562,7 +562,9 @@ because every later step is judged by them.
 4. **May a person add a statement with no page behind it?** Recommended: yes, marked "from no page", never counted as
    an attestation.
 5. **Named graphs as layers, with the confirmed layer as the default a query sees?** Recommended: yes. It means the
-   two example queries that ship today return fewer rows until statements are confirmed.
+   two example queries that ship today return fewer rows until statements are confirmed. Until answered, the
+   default is the union of the `asserted`, `claims` and `mentions` graphs (`kg.sparql.named-graphs-are-fixed`); the
+   typed-role rule for bare triples (`kg.sparql.assertions-come-from-typed-roles`) does not wait for this answer.
 6. **A converted date between calendars: shown converted, or as written with the conversion beside it?** Recommended:
    as written first, the conversion beside it with its rule, everywhere including the paragraph.
 
