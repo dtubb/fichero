@@ -33,6 +33,8 @@ up; when it cites a heading, read that heading before touching the area.
 
 - Code: jcodemunch. `search_symbols` to locate, `get_file_outline` before opening a file, `get_symbol_source` to read one
   symbol, `find_references` before changing anything shared. Read a whole file only when you are about to edit it.
+- The index is your first move, before any Read: the brief's `## Likely code` block names the files to outline first. More than
+  8 whole-file Reads before your first commit earns a nudge. Your DONE message says how many index calls you made.
 - Docs: jdocmunch, the same way, for the manual and the specs.
 - Without an index, `git grep -n '<name>'` then read the one file, and say so in the DONE message.
 
