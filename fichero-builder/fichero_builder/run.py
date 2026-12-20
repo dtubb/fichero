@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import client, codemap, journal, models, session, watcher
+from fichero_builder import client, codemap, journal, milestone, models, session, watcher
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -281,14 +281,37 @@ def without_index_rule(brief, worktree, name: str) -> Path:
 DONE_INSTRUCTION = "When every item is committed, end your turn with the exact line DONE <short sha of the branch head>."
 
 
-def with_done_line(brief, worktree, name: str):
-    """A brief that does not say how to end (a hand brief; cluster and successor briefs do) is copied into the worktree as
-    `.builder-brief-<name>-1.txt` with the DONE instruction appended, and the worker is started on the copy."""
+LIKELY = "## Likely code"
+LIKELY_MAX = 8  # files listed in the block
+READ_NUDGE = 8  # whole-file Reads before a first commit that earn one nudge toward the code index
+DOCS = (".md", ".txt", ".json", ".toml")
+
+
+def likely_block(text: str, worktree, binary: str = "") -> str:
+    """The brief's `## Likely code` block: the files its text names that exist in the worktree (docs and data left out), each with its
+    symbols from the code index (else by regex), so the first turns open the right code. '' when it names none."""
+    wt = str(worktree)
+    files = [f for f in dict.fromkeys(milestone._PATH.findall(text)) if not f.endswith(DOCS) and not milestone.NEVER.match(f) and (Path(wt) / f).is_file()]
+    files = files[:LIKELY_MAX]
+    if not files:
+        return ""
+    found = (codemap.outlines(binary, wt, files) if binary else None) or {f: milestone._outline(wt, f) for f in files}
+    return "\n".join([LIKELY + " (found by the builder from this brief's paths; open these with the code index first)",
+                      *(f"- {f}: {', '.join(found.get(f) or []) or '(no symbols)'}" for f in files)])
+
+
+def with_done_line(brief, worktree, name: str, binary: str = ""):
+    """A brief that does not say how to end (a hand brief; cluster and successor briefs do) or carries no `## Likely code` block is copied into the
+    worktree as `.builder-brief-<name>-1.txt` with the DONE instruction and the block appended, and the worker is started on the copy."""
     p = Path(brief)
-    if not p.is_file() or "DONE <" in p.read_text():
+    if not p.is_file():
+        return p
+    text = p.read_text()
+    add = ([] if "DONE <" in text else [DONE_INSTRUCTION]) + ([b] if LIKELY not in text and (b := likely_block(text, worktree, binary)) else [])
+    if not add:
         return p
     copy = Path(worktree) / f".builder-brief-{name}-1.txt"
-    copy.write_text(p.read_text().rstrip("\n") + "\n\n" + DONE_INSTRUCTION + "\n")
+    copy.write_text(text.rstrip("\n") + "\n\n" + "\n\n".join(add) + "\n")
     return copy
 
 
@@ -398,7 +421,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         out(f"{name}: the code index did not answer, the brief tells it to grep")
         journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")
         brief = without_index_rule(brief, worktree, name)
-    pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name), name, model, tmux_session, **xs)
+    pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name, codemap.owner_binary(root)), name, model, tmux_session, **xs)
     journal.append("worker", task=name, pane=pane, model=model, kind=kind, worktree=str(worktree), generation=gen, **label, **({"attached": True} if attach else {}),
                    **started_on)
     started = last_change = procs.now()
@@ -441,6 +464,12 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             first_commit = {"turns_before_first_commit": state.get("turns", 0), "tokens_before_first_commit": state.get("tokens", 0),
                            "index_calls_before_first_commit": sum(n for k, n in state.get("tool_calls", {}).items() if "jcodemunch" in k)}
             journal.append("reading", task=name, generation=gen, **first_commit)
+        elif first_commit is None and "reads" not in told and (reads := state.get("tool_calls", {}).get("Read", 0)) > READ_NUDGE:
+            told.add("reads")  # fix 2 of #8216: many whole files read before any commit; one nudge, one row
+            words = (f"{reads} whole files read and nothing committed yet: find code with search_symbols and get_file_outline, "
+                     "read one symbol with get_symbol_source, and open a whole file only to edit it.")
+            journal.append("watch", task=name, what=f"nudge: reads: {words}")
+            procs.tell(pane, words)
         if not procs.alive(pane):
             end = "gone"
             break
