@@ -38,6 +38,7 @@ class LazyRouteModule:
 _HIDDEN_ROUTE_GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "activity": ("system.activity", {"router": "/api/activity"}),
     "activity_history": ("system.activity_history", {"router": "/api/activity"}),
+    "activity_model_holds": ("system.activity_model_holds", {"router": "/api/activity"}),
     "batch": ("workflow.batch", {"router": "/api/batches"}),
     "chains": ("workflow.chains", {"router": "/api/chains"}),
     "chat": ("system.chat", {"router": "/api/chat"}),

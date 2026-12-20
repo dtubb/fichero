@@ -2885,6 +2885,7 @@ from fichero_server.api.lazy_routes import LazyRouter as _LazyRouter, hidden_rou
 if TYPE_CHECKING:
     from fichero_server.api.routes.system import activity
     from fichero_server.api.routes.system import activity_history
+    from fichero_server.api.routes.system import activity_model_holds
     from fichero_server.api.routes.workflow import batch
     from fichero_server.api.routes.workflow import chains
     from fichero_server.api.routes.system import chat
@@ -2926,7 +2927,7 @@ else:
 
 _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (activity.router, "/api", ["activity"]),
-    (activity_history.router, "/api", ["activity"]),
+    *[(r.router, "/api", ["activity"]) for r in (activity_history, activity_model_holds)],
     (agent_memory.router, "/api", ["agent-memory"]),
     (authz.router, "/api", ["authz"]),
     (auth_accounts.auth_router, "/api", ["auth"]),

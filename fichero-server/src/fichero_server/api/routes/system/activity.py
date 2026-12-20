@@ -41,6 +41,7 @@ from fichero_server.api.main import get_library_database, get_library_database_f
 from fichero_server.api.routes.auth.accounts import _require_authenticated_or_bootstrap, _require_owner_or_bootstrap
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.db import Database, committed
+from fichero_server.api.routes.ai.provider_keys import ProviderAccountResponse
 from fichero_server.workflows.activity import (
     Activity,
     ActivityFilter,
@@ -1869,6 +1870,8 @@ class ActivityPlace(BaseModel):
     calls_cap: Optional[int] = Field(default=None, description="how many calls to it may be in flight (lowered by an in-flight-budget answer); null off the cloud")
     credit: Optional[ModelFailure] = Field(
         default=None, description="the newest no-credit, key-refused or rate-limited failure today on one of its models; null when none")
+    probe: Optional[ProviderAccountResponse] = Field(
+        default=None, description="the provider's account from its last probe (balance and limits where its API offers them); null before one")
 
 
 class LaneLoad(BaseModel):
@@ -1905,32 +1908,6 @@ class TrainedModel(BaseModel):
     ground_truth: Optional[dict[str, Optional[int]]] = Field(
         default=None, description="pages, lines, lines_checked_by_a_person and held_out_pages it was trained on; null when its card keeps none")
     not_for_release: bool = Field(description="its training data forbids publishing it")
-
-
-class ActivityModelsResponse(BaseModel):
-    models: list[ActivityModel] = Field(default_factory=list)
-    trained: list[TrainedModel] = Field(default_factory=list, description="the models trained in this project")
-    places: list[ActivityPlace] = Field(default_factory=list, description="every place set up, used or not")
-    this_mac: Optional[ThisMac] = None
-
-
-@router.get("/models", response_model=ActivityModelsResponse)
-async def activity_models(db: Database = Depends(get_library_database)) -> ActivityModelsResponse:
-    """The Models tree (`activity.window.models-tree`, `activity.resources.everything-measured`, #6588): every model this
-    project used today, the engine holds now or this Mac has installed, by place (this Mac, remote, cloud) and provider,
-    loaded or not, active or not, its memory where measured, today's pages, calls and seconds; and every place set up."""
-    from fichero_server.workflows.activity_models import (
-        add_credit, chosen_cloud_models, installed_embedders, models, places, this_mac, trained_rows,
-    )
-
-    listed = await asyncio.to_thread(places)
-    found = await asyncio.to_thread(lambda: models(db, accounts={(p["place"], p["provider"]): p["account"] for p in listed},
-                                                   chosen=chosen_cloud_models(), embedders=installed_embedders()))
-    add_credit(listed, found)
-    return ActivityModelsResponse(models=[ActivityModel(**m) for m in found],
-                                  trained=[TrainedModel(**t) for t in await asyncio.to_thread(trained_rows, db)],
-                                  places=[ActivityPlace(**p) for p in listed],
-                                  this_mac=ThisMac(**await asyncio.to_thread(this_mac, db)))
 
 
 class RunSettingsBody(BaseModel):
