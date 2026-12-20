@@ -66,8 +66,10 @@ final class ModelsProvidersStore {
     /// rows are read again by the caller (`load`). Returns whether it went through; `failure` says why when not.
     func add(type: String, key: String) async -> Bool {
         do {
-            _ = try await service.createProvider(providerType: type)
             let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+            // The engine refuses a cloud provider created without its key ("requires an API key"), so the key goes
+            // with the create (#8111); `setAPIKey` then stores it in the app's Keychain as Settings does.
+            _ = try await service.createProvider(providerType: type, apiKey: trimmed.isEmpty ? nil : trimmed)
             if !trimmed.isEmpty { try await service.setAPIKey(providerType: type, apiKey: trimmed) }
         } catch {
             failure = error.inWords

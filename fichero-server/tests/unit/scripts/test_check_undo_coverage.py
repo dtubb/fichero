@@ -237,3 +237,108 @@ class TestOnlyTheHelperFilesAStepOnAnUndoManager:
         monkeypatch.setattr(sys, "argv", ["check_undo_coverage.py"])
         assert check_undo_coverage.main() == 1
         assert "NewView.swift" in capsys.readouterr().out
+
+
+class TestACallOfAnAuditedActionGoesThroughTheHelper:
+    """`undo.one-path` (#5109): the other half of the axis. A Swift file that invokes an audited action
+    names the helper that registers its row (`UndoableChange`, or `AuditedAction.run` over it), or is
+    listed with the reason it registers no step."""
+
+    _CALL = "func f() async throws { _ = try await actions.invokeAction(name: \"note.delete\", params: p) }\n"
+
+    def test_a_call_with_no_helper_in_its_file_is_found(self, tmp_path):
+        view = tmp_path / "SomeView.swift"
+        view.write_text(self._CALL)
+        assert check_undo_coverage.action_calls_outside_the_helper([view]) == [str(view)]
+
+    def test_the_generated_method_called_directly_is_found_too(self, tmp_path):
+        store = tmp_path / "SomeStore.swift"
+        store.write_text("func f() async throws { _ = try await client.api.invokeActionApiActionsInvokePost(body: b) }\n")
+        assert check_undo_coverage.action_calls_outside_the_helper([store]) == [str(store)]
+
+    def test_a_call_in_a_file_that_uses_the_helper_is_not(self, tmp_path):
+        batch = tmp_path / "Batch.swift"
+        batch.write_text(
+            "func f() async throws { try await UndoableChange.batch(ids, named: n, service: s, steps: w, change: { id in\n"
+            "    [try await actions.invokeAction(name: \"note.delete\", params: id).auditId] }) }\n")
+        verb = tmp_path / "Verb.swift"
+        verb.write_text("func f() async throws { try await AuditedAction.run(\"note.delete\", params: p, actionName: n, "
+                        "actionsService: s, steps: w) }\n")
+        assert check_undo_coverage.action_calls_outside_the_helper([batch, verb]) == []
+
+    def test_the_helper_named_only_in_a_comment_does_not_cover_a_call(self, tmp_path):
+        view = tmp_path / "SomeView.swift"
+        view.write_text("// UndoableChange.run registers this elsewhere\n" + self._CALL)
+        assert check_undo_coverage.action_calls_outside_the_helper([view]) == [str(view)]
+
+    def test_a_call_named_only_in_a_comment_is_not_a_call(self, tmp_path):
+        view = tmp_path / "SomeView.swift"
+        view.write_text("// was: actions.invokeAction(name: n, params: p)\nfunc f() {}\n")
+        assert check_undo_coverage.action_calls_outside_the_helper([view]) == []
+
+    def test_in_the_app_only_the_listed_files_do_and_each_says_why(self):
+        found = check_undo_coverage.action_calls_outside_the_helper(check_undo_coverage.SWIFT_SOURCES)
+        assert set(found) == set(check_undo_coverage.KNOWN_CALLS_OUTSIDE_THE_HELPER)
+        assert not set(found) & set(check_undo_coverage.ACTION_DOORS)
+        assert all(reason.strip() for reason in check_undo_coverage.KNOWN_CALLS_OUTSIDE_THE_HELPER.values())
+
+    def test_a_new_one_fails_the_guard(self, monkeypatch, tmp_path, capsys):
+        view = tmp_path / "NewView.swift"
+        view.write_text(self._CALL)
+        monkeypatch.setattr(
+            check_undo_coverage, "SWIFT_SOURCES", [*check_undo_coverage.SWIFT_SOURCES, view])
+        monkeypatch.setattr(sys, "argv", ["check_undo_coverage.py"])
+        assert check_undo_coverage.main() == 1
+        assert "NewView.swift" in capsys.readouterr().out
+
+
+GENERIC_REASON = "no undo registration in current tree"
+#: #7231: how many baseline entries still carry the generic reason. It may only fall: give an entry its decided
+#: reason (read-only, a setting, a job, not undoable and why, or the undoable action that takes it back) and lower this.
+GENERIC_REASON_CEILING = 263
+#: #7231: decided on 2026-12-15, each read from its handler. {endpoint: (the action its reason names, is it undoable)};
+#: None for a handler that only reads.
+_DECIDED_7231 = {
+    "PATCH /api/kg/pykeen/stored/{prediction_id}/verify": ("pykeen.verify_prediction", True),
+    "POST /api/kg/rebuild": ("kg.rebuild", False),
+    "POST /api/kg/pykeen/train": ("pykeen.train", False),
+    "POST /api/kg/predictions/{run_id}/apply": ("kg.predictions.apply", False),
+    "POST /api/search/saved": ("savedsearch.save", True),
+    "PUT /api/search/saved/{search_id}": ("savedsearch.update", True),
+    "DELETE /api/search/saved/{search_id}": ("savedsearch.delete", True),
+    "POST /api/search/saved/{search_id}/duplicate": ("savedsearch.duplicate", True),
+    "POST /api/search/saved/reorder": ("savedsearch.reorder", True),
+    "POST /api/search": None,
+    "POST /api/search/explain": None,
+    "POST /api/search/reindex": None,
+    "POST /api/multilingual/detect": None,
+    "POST /api/multilingual/transliterate": None,
+    "POST /api/multilingual/normalize": None,
+    "POST /api/multilingual/entities/search": None,
+}
+
+
+def test_the_generic_reason_may_only_fall():
+    """audit.every-mutating-op-has-an-undo-surface-or-says-why-not (#7231)."""
+    generic = [endpoint for endpoint, reason in check_undo_coverage.KNOWN_GAPS.items() if reason.strip().endswith(GENERIC_REASON)]
+    assert len(generic) == GENERIC_REASON_CEILING, (
+        f"{len(generic)} entries carry the generic reason and the ceiling is {GENERIC_REASON_CEILING}: "
+        "give a new entry its decided reason, or lower the ceiling to a count that fell")
+
+
+def test_each_decided_gap_says_what_it_is_and_names_a_true_action():
+    from fichero_server.actions.registry import registry
+    import fichero_server.api.routes.kg.predictions  # noqa: F401 -- these register the actions named below
+    import fichero_server.api.routes.kg.pykeen  # noqa: F401
+    import fichero_server.api.routes.kg.rebuild  # noqa: F401
+    import fichero_server.api.routes.search.core  # noqa: F401
+
+    for endpoint, named in _DECIDED_7231.items():
+        reason = check_undo_coverage.KNOWN_GAPS.get(endpoint, "")
+        assert reason and GENERIC_REASON not in reason, f"{endpoint}: {reason!r}"
+        if named is None:
+            assert reason.startswith(("read-only:", "job:")), f"{endpoint}: {reason!r}"
+            continue
+        action_name, undoable = named
+        assert f"`{action_name}`" in reason, f"{endpoint}: {reason!r}"
+        assert registry.get(action_name).undoable is undoable, action_name

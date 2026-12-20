@@ -90,12 +90,6 @@
     "reason": "ssh-keygen key types offered for a cluster key, limited by what the cluster's ssh makes"
   },
   {
-    "file": "fichero-server/tests/signed_in.py",
-    "pattern": "SECP256R1",
-    "count": 1,
-    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
-  },
-  {
     "file": "fichero-server/tests/unit/api/test_routes_hpc.py",
     "pattern": "ed25519",
     "count": 3,
@@ -126,6 +120,18 @@
     "reason": "a test fixture or a digest the test compares against, not a shipped signature"
   },
   {
+    "file": "fichero-server/tests/unit/security/test_invite_registers_public_key_to_spec.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture: a refused key type the engine's sign-in key check is tested against"
+  },
+  {
+    "file": "fichero-server/tests/unit/security/test_local_client_request_to_spec.py",
+    "pattern": "SECP256R1",
+    "count": 1,
+    "reason": "a test fixture: a refused key type the engine's sign-in key check is tested against"
+  },
+  {
     "file": "fichero-server/tests/unit/security/test_remote_access_tls_p384.py",
     "pattern": "SECP256R1",
     "count": 1,
@@ -134,13 +140,13 @@
   {
     "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
     "pattern": "SECP256R1",
-    "count": 1,
+    "count": 4,
     "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
   },
   {
     "file": "fichero-server/tests/unit/security/test_sign_in_key_algorithms.py",
     "pattern": "ed25519",
-    "count": 3,
+    "count": 4,
     "reason": "a test fixture: keys of refused and accepted types the engine's sign-in key check is tested against"
   },
   {
@@ -150,16 +156,10 @@
     "reason": "the Replace Key test reads the engine's Ed25519 key type in words; the type is the weakest a cluster key may be made with"
   },
   {
-    "file": "fichero/Tests/Unit/general/Services/SyncedKeySignInTests.swift",
+    "file": "fichero/Tests/Unit/general/Services/OwnerKeyStoreAlgorithmTests.swift",
     "pattern": "P256.",
-    "count": 2,
-    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
-  },
-  {
-    "file": "fichero/Tests/Unit/general/Sharing/AppSignInTests.swift",
-    "pattern": "P256.",
-    "count": 12,
-    "reason": "a test fixture or a digest the test compares against, not a shipped signature"
+    "count": 1,
+    "reason": "a test fixture: a refused P-256 key the Keychain item's algorithm record is tested against"
   },
   {
     "file": "fichero/fichero/Models/PaneList.swift",
@@ -172,24 +172,6 @@
     "pattern": "ed25519",
     "count": 1,
     "reason": "Replace Key names the engine's Ed25519 key type in words; the engine makes it only when the cluster's ssh can make nothing stronger"
-  },
-  {
-    "file": "fichero/fichero/Services/Auth/OwnerKeyStore.swift",
-    "pattern": "P256.",
-    "count": 5,
-    "reason": "the P-256 sign-in key held in the Keychain (Secure Enclave keys are P-256 only)"
-  },
-  {
-    "file": "fichero/fichero/Services/Auth/OwnerSignIn.swift",
-    "pattern": "P256.",
-    "count": 1,
-    "reason": "the P-256 sign-in key held in the Keychain (Secure Enclave keys are P-256 only)"
-  },
-  {
-    "file": "fichero/fichero/Services/Auth/SyncedKeySignIn.swift",
-    "pattern": "P256.",
-    "count": 2,
-    "reason": "the P-256 sign-in key held in the Keychain (Secure Enclave keys are P-256 only)"
   },
   {
     "file": "scripts/check_accessibility.py",

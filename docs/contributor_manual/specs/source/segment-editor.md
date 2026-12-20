@@ -945,6 +945,9 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   `languages-scripts-signs.md` `source.dir.ttb-lr`); "a direction the platform cannot lay out is
   labelled" is not built; not run on the screen.
   **Was 2026-12-06 (#7232):** the Reader's re-read no longer comes from a `didChange` post and `SegmentChangeObserver`: the engine's change event reaches `SegmentStore` and the Reader patches that page when the store's revision for it moves (`DocumentKGWebPaneCoordinatorMacOS.followSegmentStore`; `ImportedPageDrawsItsBoxesTests.testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`).
+  **Built 2026-12-15, #5173:** columns that advance left to right are `ttb-lr` in the engine and the served Reader
+  page, on files written for the tests only and not in the app's own direction list; see `languages-scripts-signs.md`
+  `source.dir.ttb-lr`.
 - `source.text.bundled-fonts` — **[PARTIAL]** (#5210, subsumes #5206) a letter the system fonts lack is
   drawn by a bundled open font before it becomes ⍰ or ▦. **Built 2026-09-28 (engine half):** the
   engine ships Junicode (MUFI, medieval Latin), Noto Sans Syriac (Estrangela, Western, Eastern),
@@ -2072,7 +2075,7 @@ the page's working pass, so the page can show one pass's boxes beside another pa
   questions.
 
 ## Triaged from the backlog (2026-10-04)
-- `source.editor.multi-selection-moves-together` **[GAP]** (#5236): with several boxes selected, each shows its marquee without handles, and dragging inside any of them moves the whole set together as one ⌘Z. (Handles only on a single selection landed in 18d1c3b8b.)
+- `source.editor.multi-selection-moves-together` **[PARTIAL]** (#5236): with several boxes selected, each shows its marquee without handles, and dragging inside any of them moves the whole set together as one ⌘Z. (Handles only on a single selection landed in 18d1c3b8b.) **Built** (2026-11-14, under `segment-editor.group-drag` in ui/segment-editor.md): on an image page a drag of one selected box whose selection is all saved segments sends one `segment.translate` for the whole selection, one undo (`fichero-server/tests/unit/api/test_segment_translate.py`, `fichero/Tests/Unit/general/Views/Source/GroupMoveAndNudgeTests.swift`). Not built: the other selected boxes following the pointer while the drag is live (they land on release), the same on a PDF page, and a look in the running app.
 
 - `source.editor.preview-delete-removes-segment` — **[PARTIAL]** (#6419; pinned by `fichero/Tests/Unit/general/Views/Preview/PreviewRegionDeleteTests.swift`) Delete in the Preview on boxes that are all versioned segments is the audited `segment.delete` batch through `SegmentDeleter`, one Cmd-Z, even on a page that also has a result artifact; the artifact-route delete re-reads the segments afterwards so none stays behind. Lines is the only Reader surface with segment rows. Compiled and passing 2026-11-17 (`PreviewRegionDeleteTests`, `BoxKeyIdentityTests`); a selection mixing segments with boxes that have no segment still takes the artifact route for all of it. Not yet seen in the running app.
 - `source.editor.order-list-follows-segment-edits` — **[PARTIAL]** (#6423, #6419; pinned by `aDeletedSegmentLeavesTheList`) a segment edit made on a page (delete, undo of the delete) makes the reading order list read its level again, so a deleted segment leaves the Order and Segments lists and comes back on undo. Compiled and passing 2026-11-17 (`ReadingOrderStoreTests`); every segment delete (Inspector, Preview, Reader, Segment menu) goes through `SegmentEditRunner`, which posts the change the store re-reads on. Not yet seen in the running app.

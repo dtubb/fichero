@@ -68,7 +68,7 @@ while the Mac pages, half the cores while the person works.
 
 ### 1. One table of failure kinds, with three more columns
 
-The kinds are those `llm/failure.py` serves today (the sixteen below); the section "The words, fixes and actions of each
+The kinds are those `llm/failure.py` serves today (the seventeen below); the section "The words, fixes and actions of each
 kind" below keeps the words and the fixes. This spec adds, per kind, **pause-or-fail**, **retryable by the engine**, and **which runners can raise it**. The
 engine owns all three; the app shows only what the row says.
 
@@ -84,6 +84,7 @@ engine owns all three; the app shows only what the row says.
 | `model-broken` | **blocked** under its blocker, fix "Download again" | no | embedder (bge-m3 #6591), Kraken, MLX |
 | `runtime-unavailable` | **fails the step** before it runs, fix "Choose a model that runs another way" | no | MLX/Whisper in a sandboxed build, Apple on an unsupported Mac, Kraken without its runtime |
 | `memory` | **holds** (the throttle), then **pauses** if the hold gives up; never kills the engine | yes (the hold) | Kraken, MLX, embedder, YOLO, a thumbnail |
+| `gpu-memory` | **fails the job** with "Too big for this GPU (<hardware>) at batch N" (`compute.tune.kraken-batch-fits-the-gpu`); a far GPU is not this Mac's memory to wait for (#8121, manager ruling 2026-12-18) | no | a Hugging Face training Job |
 | `model-error` | **fails the page**, the run goes on; the step's summary names it | one page retry (`page_retry`) | cloud, MLX, Apple (a refused page, an empty answer) |
 | `files-unavailable` | **fails the page**, the run goes on; "Reconnect" when a volume or grant is the cause (#6306) | no | every runner that reads an original |
 | `library-closed` | **pauses** ("the project closed") | no | every job of that project |
@@ -91,7 +92,7 @@ engine owns all three; the app shows only what the row says.
 | `interrupted` | **is held at open** and offered in the launch alert (owner 2026-11-13, #6584; ruled again 2026-11-21); Continue there resumes it, gently (`recipes-run.restart.resumes-at-once-gently`); never counted as an attempt | yes | every job (the engine stopped) |
 | `unexpected` | **fails the item**; the run goes on with the others; a bug report is offered | no | anything (a slip in Fichero) |
 
-A remote runner's own states map onto these and never add a kind: Slurm `TIMEOUT`/`OUT_OF_MEMORY` → `memory` with a
+A remote runner's own states map onto these and add no kind but `gpu-memory` (a training Job's GPU ran out): Slurm `TIMEOUT`/`OUT_OF_MEMORY` → `memory` with a
 smaller slice on Retry, `NODE_FAIL`/`PREEMPTED` → `interrupted`, `CANCELLED` → stopped; a Hugging Face Job that cannot
 start for want of a token → `key-refused`; a Job the account cannot pay for → `no-credit`; a provider batch line
 `errored`/`expired` → `model-error` for that page.
@@ -179,7 +180,7 @@ never ids or internals; `N`/`M` are the run's pages done and total.
 Row words (≤ 8 tokens, for the table; the review's column): `no-credit` "Out of credit at <Provider>" · `key-refused` "<Provider>
 refused the key" · `rate-limited` "<Provider> is limiting how fast you send" (the run PAUSES) · `cap-refused` "Paused at the
 spend cap" · `images-refused` "Pages stay on this Mac" · `model-error` "<Model> could not do this step" · `model-missing`
-"<Model> is not downloaded" · `runtime-unavailable` "No runtime for this step" · `memory` "Not enough memory for <Model>" ·
+"<Model> is not downloaded" · `runtime-unavailable` "No runtime for this step" · `memory` "Not enough memory for <Model>" · `gpu-memory` "Too big for this GPU" ·
 `network` "Could not reach <Provider>" · `files-unavailable` "Some pages' files could not be opened" · `unexpected`
 "Something went wrong in Fichero".
 
@@ -194,6 +195,7 @@ spend cap" · `images-refused` "Pages stay on this Mac" · `model-error` "<Model
 | `model-missing` | `LocalModelNotInstalledError` | "<Model> is not downloaded to this Mac." | "Download it in Settings › AI › Local models, or choose another model." | `open-settings` (`settings.ai.localModels`), `choose-model` |
 | `runtime-unavailable` | `LocalInferenceRuntimeMissingError`, `AppleUnavailableError`, `KrakenRuntimeMissingError` | "<the runtime> is not available in this build or on this Mac." | "Choose a model that runs another way." | `choose-model` |
 | `memory` | `MemoryShortError`, `LocalModelMemoryUnavailableError` | "This Mac did not have the memory for <Model> while this ran, so it stopped at page N of M." | "Close other work, or choose a smaller model, then run it again." | `choose-model`, `retry` |
+| `gpu-memory` | a far training Job that failed with an out-of-memory line in its log (`training/job.py`, `ran_out_of_gpu_memory`) | "The GPU this training ran on did not have the memory for it." (the job's reason keeps "Too big for this GPU (<hardware>) at batch N") | "Try a smaller batch or a larger GPU, then train it again." | `retry` |
 | `network` | `transient` after the retries; DNS, connection, timeout words; 5xx (today's `network` and `server`) | "Fichero could not reach <Provider> (<the one-line cause>), so the run stopped at page N of M." | "Check the connection and <Provider>'s status, then run it again." | `retry` |
 | `files-unavailable` | today's `file_unavailable` (iCloud eviction, a missing original) | "N pages' files could not be opened (<the one-line cause>)." | "Reconnect the folder, or download the pages from iCloud, then run it again." | `reconnect`, `retry` |
 | `unexpected` | everything else, including today's `unknown` | "Something went wrong inside Fichero while it ran <step> (<ExceptionType>), so the run stopped at page N of M." | "This is a bug in Fichero, not something you did. Send a bug report so it can be fixed; you can also try the run again." | `report-bug`, `retry` |
@@ -206,7 +208,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 
 - `runner.kinds.one-table` — **[OK]** (#6354, #6597) every runner's failure is classified by `llm/failure.classify`
   and nothing else: the recipe runner, the workflow runner, the lane (`execution/jobs.failed_reason`), the remote-read loop
-  (`remote_read/job.py`), the cloud-batch loop, the training job and the download job. Built: `failure.py` with sixteen
+  (`remote_read/job.py`), the cloud-batch loop, the training job and the download job. Built: `failure.py` with seventeen
   kinds; `jobs.failed_reason` writes the kind's row words; the workflow run row carries `failure`. the per-page `error_category`, hint and action are
   its kind's row (`llm/failure.page_reason`). The remote-read, cloud-batch, training and download paths classify through `failure.classify`. *Test:* `fichero-server/tests/unit/llm/test_run_failure_kinds_6354.py`, `fichero-server/tests/unit/llm/test_runner_failure_paths_6354.py`
   (extend: each runner's failure path through a stub yields a `RunFailure`, never a bare string).
@@ -290,6 +292,12 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/llm/test_kraken_line_without_outline_is_boxed_6673.py`, `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py`.
   Built: #6271's skipped pages are counted and named on the step (`left_out`), never "already done".
   Built: a finished names run's row says the count and the reason ("Partial: 997 pages left out: no text", `run_account.done_row_words`); *test:* `fichero-server/tests/unit/workflows/test_entities_only_left_out_is_counted.py`. Both parts the text calls owed are built.
+- `runner.results.a-vision-call-fails-with-its-cause` — **[OK]** (#8113) a reading or review step's vision call gets an answer or
+  an error that names the cause: an empty image is refused before the model is called ("the image is empty (0 bytes)"), a
+  401/403 says the provider refused the API key, and an empty answer carries the model, the provider and the raw finish reason; one
+  log line per call records the model, the provider, whether a key was found and the image bytes. A failed step never takes the
+  reading before it away: the page's text and its earlier transcription stay as they were. *Test:*
+  `fichero-server/tests/unit/workflows/test_review_step_precise_errors_8113.py`.
 - `runner.results.counted-done-only-with-a-result` — **[OK]** (#6271, #6673; `fichero-server/tests/unit/recipes/test_left_out_is_not_done_6271.py::test_a_page_with_no_lines_and_no_judgement_is_not_done_for_read_a_line_and_is_not_dropped`, `::test_find_lines_is_done_only_on_a_page_that_has_lines_and_a_page_without_them_stays_to_do`, `::test_every_page_left_out_as_blank_is_not_said_to_be_already_done`, `fichero-server/tests/unit/recipes/test_unread_lines_not_read_5758.py`) a page is done for a step only when the
   step's result is there (lines on the working pass, a reading on each line, a judgement "blank"); a page with no result and
   no judgement is neither done nor silent. Built for the steps §13 covers and for `read-a-line`'s done check against pages
@@ -331,6 +339,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/llm/test_kraken_and_embedder_never_resident_together_perf1.py::test_a_recipe_run_between_pages_keeps_kraken_and_the_embedder_waits_7187`,
   `::test_a_hand_started_embed_with_no_run_going_runs_at_once_7187`, `::test_kraken_loads_the_moment_an_embed_lets_go_of_the_embedder_7208`,
   `fichero-server/tests/unit/scripts/test_bench_runner_kraken_7208.py`.
+- `runner.local.embed-once-the-run-settles` — **[OK]** (#8112; owner rulings 2026-12-18; extends `runner.local.embedder-yields-to-the-run`) the unit that triggers an embed is the whole recipe or workflow run, never a step. While a run is writing text, the embeds of the documents it covers are collected, not queued. They are queued once, one per document, on its final text, when the run's LAST step has finished, or when the run stops without completing (it fails, is cancelled or is paused), for each document that has settled text by then. A step's output is never embedded: Read is several steps (find regions, find lines, recognise with Kraken, correct), and none of them queues an embed. This holds for every run, a hand-started Kraken workflow as much as a recipe with a Search stage. *Tests:* `fichero-server/tests/unit/execution/test_embed_once_the_run_settles_8112.py`: `test_a_multi_step_reading_run_over_n_documents_queues_n_embeds_after_its_last_step_and_none_during`, `test_a_twenty_page_run_queues_one_embed_per_document_after_it_ends_not_twenty`, `test_a_run_that_fails_at_step_3_of_5_queues_one_embed_per_settled_document_after_it_stops`, `test_a_cancelled_or_paused_run_queues_the_embeds_of_its_settled_documents`. Built: a workflow save passes its run id to `derivatives.queue_embedding`; a page saved by a recipe step is held under the recipe's run (`recipe_run` on the step's state) and queued when `end_search_watch` ends the recipe, a hand-started workflow's under its own run, queued by the run's `finally`; a failing release is logged and never skips the run's cleanup. A recipe with a Search stage still leaves its covered pages to Search (`runner.leave_embed_to_search`, #6126). Recipe-level case: `test_a_recipe_without_a_search_stage_holds_its_steps_pages_until_its_last_step`.
 - `runner.local.mlx` — **[PARTIAL]** (#5267, #4973, #5221; `ai/local-runtimes.md` §C, `settings.local-model-refused-before-it-loads`)
   a served MLX or oMLX model is refused BEFORE it loads when this Mac cannot hold it (`memory`, with smaller models that fit
   named), is `runtime-unavailable` in a build that cannot install it, is loaded once per engine and released before Kraken;
@@ -394,6 +403,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   the embed lane waits while a run's Kraken stage has pages; Kraken's models are never released for an embed or a thumbnail
   while its stage has pages left. *Tests:* `fichero-server/tests/unit/jobs/test_one_heavy_when_memory_tight.py`,
   `fichero-server/tests/unit/execution/test_one_heavy_model_in_sequence_6673.py`.
+- `runner.memory.background-embed-never-unloads-a-user-run` — **[OK]** (#8112; owner 2026-12-18, build 2026.12.17.2) background embedding never runs while a run a person started with a heavy model (Kraken, a local reader) is going, and never makes that run's model unload: the run's model is loaded once for the whole run, and the embed jobs wait, are shown waiting with the reason (`activity.lane.held-embed-says-why`), and run after it (`runner.local.embed-once-the-run-settles`). This holds whatever the memory budget: an embed never takes a running run's memory, even on a Mac where both would fit. Built: the embed lane is held while a page is in Kraken's gate or a recipe run is running (`jobs._kraken_pages_in_flight`, `runner.local.embedder-yields-to-the-run`). Cause found: a hand-started Kraken workflow is not a recipe run, so between two of its pages the gate was empty and the embed queued by each page's save took the gap. *Test:* `fichero-server/tests/unit/execution/test_background_embed_never_unloads_a_user_run_8112.py`, `test_with_a_fake_kraken_and_a_fake_embedder_under_a_small_budget_kraken_loads_once_and_the_embeds_run_after`. The test drives the real scheduler with a fake Kraken runtime whose resident model is evicted by the lane's release path and by the fake embedder's load, and asserts one load, no eviction while the run's pages go, and the embeds after the last page. Built: each page's embed is collected until the run settles, so none is queued in the gap between two pages.
 - `runner.memory.hold-not-kill` — **[PARTIAL]** (#6075, #4987; `activity.throttle.hold-when-swapping`,
   `recipes-run.memory.hold-when-paging` own it) new heavy work is held while the Mac pages; a hold that outlasts its
   patience becomes a `memory` pause with the row saying so, never a killed engine. Built: the hold; a page of a run held
@@ -722,7 +732,7 @@ open question 3). No test cited any of the twelve ids.
 
 1. The former Activity spec §J's table of thirteen kinds (`out-of-credit`, `cap-reached`, `provider-down`,
    `model-not-found`, `disk-full`, `engine-crashed`, `input-unreadable`, `refused-by-a-rule`, `unknown`, …) is superseded by
-   the sixteen kinds of section F (`run.fail.kinds-table`, carried from the former failure-alerts spec) and `llm/failure.py`; §J's three
+   the seventeen kinds of section F (`run.fail.kinds-table`, carried from the former failure-alerts spec) and `llm/failure.py`; §J's three
    live behaviours (`activity.failure.credit-exhausted-pauses`, `activity.failure.partial-results-kept`,
    `activity.failure.cancelled-is-not-a-failure`) are section K here since 2026-11-18, the rest deleted as superseded (section K says
    by which id). `disk-full` is a wanted kind the code lacks (listed under "New issues to file" in "Issue triage").

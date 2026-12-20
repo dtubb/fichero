@@ -49,3 +49,45 @@ def test_the_2d_cross_is_the_z_of_the_3d_cross_and_3d_vectors_are_untouched(fake
     assert cross(np.array([[1.0, 0.0]]), np.array([[0.0, 1.0]])).tolist() == [1.0]
     assert cross([1, 0, 0], [0, 1, 0]).tolist() == [0, 0, 1]
     assert fake_kraken_segmentation.np.zeros(2).tolist() == [0.0, 0.0]  # everything else is numpy's own
+
+
+class _Reached(Exception):
+    pass
+
+
+@pytest.mark.parametrize("run", [
+    lambda: kraken_runtime._segment_raw("page.png"),
+    lambda: kraken_runtime._recognize_raw("page.png", "reader.mlmodel"),
+    lambda: kraken_runtime._read_given_raw("page.png", "reader.mlmodel", []),
+], ids=["segment", "recognise", "read given lines"])
+def test_each_page_op_reads_with_the_2d_cross(fake_kraken_segmentation, monkeypatch, run):
+    """The page ops are where kraken is used: each has the 2-D cross in place before it reads, whichever caller runs it."""
+    for name in ("blla", "configs", "containers", "tasks"):
+        module = types.ModuleType(f"kraken.{name}")
+        module.__getattr__ = lambda attr: object
+        monkeypatch.setitem(sys.modules, f"kraken.{name}", module)
+        setattr(sys.modules["kraken"], name, module)
+    seen = []
+
+    def page_is(image_path):
+        seen.append(isinstance(fake_kraken_segmentation.np, kraken_runtime._NumpyWith2dCross))
+        raise _Reached
+
+    monkeypatch.setattr(kraken_runtime, "_page_is", page_is)
+    with pytest.raises(_Reached):
+        run()
+    assert seen == [True]
+
+
+def test_a_page_refused_for_memory_imports_no_kraken(monkeypatch):
+    """#4987: the memory check runs before any kraken import, so a refusal costs nothing (the 2-D cross waits for the op)."""
+    monkeypatch.setitem(sys.modules, "kraken", None)  # any kraken import raises
+    monkeypatch.setattr(kraken_runtime, "require_installed", lambda: None)
+    monkeypatch.setattr(kraken_runtime, "_release_when_idle", lambda: None)
+
+    def short():
+        raise kraken_runtime.KrakenMemoryUnavailableError("memory is short")
+
+    monkeypatch.setattr(kraken_runtime, "assert_memory_available_for_kraken", short)
+    with pytest.raises(kraken_runtime.KrakenMemoryUnavailableError):
+        kraken_runtime._kraken_call(lambda: None)

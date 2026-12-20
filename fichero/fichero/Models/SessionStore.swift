@@ -200,8 +200,8 @@ final class SessionStore {
             log.info("Signed in as \(payload.user.username, privacy: .public)")
         case .unprocessableContent:
             throw AuthError.invalidInput
-        case .undocumented(let statusCode, _):
-            throw AuthError.login(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AuthError.login(statusCode: statusCode).orEngineWords(payload)
         }
     }
 
@@ -222,8 +222,8 @@ final class SessionStore {
             try await login(username: username, password: password)
         case .unprocessableContent:
             throw AuthError.invalidInput
-        case .undocumented(let statusCode, _):
-            throw AuthError.createOwner(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AuthError.createOwner(statusCode: statusCode).orEngineWords(payload)
         }
     }
 
@@ -282,8 +282,8 @@ final class SessionStore {
             log.info("Redeemed invite, signed in as \(payload.user.username, privacy: .public)")
         case .unprocessableContent:
             throw AuthError.invalidInput
-        case .undocumented(let statusCode, _):
-            throw AuthError.redeemInvite(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AuthError.redeemInvite(statusCode: statusCode).orEngineWords(payload)
         }
     }
 
@@ -306,7 +306,8 @@ final class SessionStore {
             case .ok(let okResponse):
                 currentUser = try? okResponse.body.json
                 return 200
-            case .undocumented(let statusCode, _):
+            case .undocumented(let statusCode, let payload):
+                await log.refusal("Session probe", statusCode, payload)
                 return statusCode
             }
         } catch {
@@ -362,11 +363,14 @@ enum AuthError: LocalizedError, Equatable {
     case login(statusCode: Int)
     case createOwner(statusCode: Int)
     case redeemInvite(statusCode: Int)
+    /// The engine refused, with a status the app has no sentence for, in its own words (#3931).
+    case engineRefused(statusCode: Int, words: String)
 
     var errorDescription: String? {
         switch self {
         case .invalidInput:
             return "Please enter a valid username and password."
+        case .engineRefused(_, let words): return words
         case .login(let statusCode):
             switch statusCode {
             case 401: return "Incorrect username or password."

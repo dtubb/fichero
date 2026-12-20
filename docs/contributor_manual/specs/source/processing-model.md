@@ -5,7 +5,7 @@
 > step's ingredients and instructions are and what it makes; how a step and a run are named from the project's
 > language, script and targets; what a page holds when its recipe is done; and what each row of Activity says.
 >
-> Design-led (Testing Constitution). **Status: DRAFT, written 2026-12-13 — not approved; the owner approves.** The owner ruled on its seven questions the
+> Design-led (Testing Constitution). **Status: DRAFT, written 2026-12-13 — approval pending (the owner has not ruled on it as a whole; see "Questions for the owner" at the end); it is the one home of the vocabulary since the consolidation of 2026-12-19 (#8125).** The owner ruled on its seven questions the
 > same day ("The owner's rulings" below); the sections are written to those rulings. Asked
 > for by the owner on 2026-12-13 (paraphrased): one canonical spec and system for recipes, steps, tools, ingredients
 > and naming, the taxonomy of what steps make, the entity taxonomy and the node system, tied into the source model,
@@ -57,6 +57,24 @@ follow the seven. One question is open: which of the 16 tool definitions with no
    or a setting. Section J.
 10. **The 16 tool definitions with no implementation**: the owner asked what each is and whether any should be
     built. Section K lists them with a recommendation each; the choice is the owner's and is still open.
+
+### Rulings applied in the consolidation of 2026-12-19 (#8125; owner, paraphrased)
+
+11. **Every model-running step has its own trainable model**, trained per step in the Recipes window's Teach tab
+    (`../ui/recipes-window.md`, section D). A step kind that runs a model and cannot be trained says so in its
+    contract (`../compute/correct-measure-distil.md`) as a gap with its reason; none is excluded by default.
+12. **A teacher is any model, any step, or a sequence of steps.** Fine-tune trains on the person's corrections alone;
+    Distil learns from a teacher's output. They are two declared sources, not one `teacher` field.
+13. **Translation and modernisation are generic, chainable steps.** A step kind may appear more than once in a
+    recipe. `translate_into` becomes an ordered list of hops, each `{kind, from, into}`; each hop is its own step and
+    reads the hop before it (Nahuatl, then Spanish, then English). No carrier, prompt or default names a language
+    (section L).
+14. **A library's languages come from the library's settings** and the source model's language registry
+    (`languages-scripts-signs.md`, `source.lang.library-languages`). This replaces the statement that no library
+    table exists.
+15. **Everything anchors to the source segment.** Every derived reading (a normalisation, a translation, a hop of a
+    chain) records its source segment, the reading it was made from, and the step, model and instructions that made it
+    (section E; `source.tie.*`).
 
 ## Intent (the design)
 
@@ -156,6 +174,31 @@ The words these two meet:
 | Model and Place | Not instructions: instructions are how, Model and Place are who and where, in a group of their own (pending Recipes question 2). |
 | Translate from | It chooses an ingredient, so it sits under Ingredients. |
 | Teach / Fine-tune | Teach names the tab; Fine-tune… and Distil… are its two buttons (pending Recipes question 3). |
+
+**The words no spec used to settle (added 2026-12-19, #8125).** This is the one list the other specs, the app and the
+manual point to. Code names do not change.
+
+| In specs | In code | Meaning |
+|---|---|---|
+| **step kind** | `Job` in `recipes/jobs.py` | What a step asks for: what it takes and makes, how it is measured, how its errors are found. Specs say "step kind" so that "job" means only Activity's row (the `jobs` table). |
+| **saved graph** | `WorkflowDef` | The wiring of a step's tools; to the person, the step's Canvas view. |
+| **node** | `NodeDef` | Where a tool sits in a saved graph. |
+| **unsaved sequence** | `WorkflowChain`, `/api/chains` | The bar's "Run steps…"; saving it makes a Recipe. "Chain" is written in a spec only to name this code. |
+| **tier** | `features.yaml`, to add on `Job` and `ToolDef` | Release tier only: dev, alpha, beta, release. Was also used for model size (say "model size": `$small`, `$large`), reader class (say "reader class") and build order (say "stage"). |
+| **Teach**, **Fine-tune…**, **Distil…**, **Use This** with Undo | `training/`, `DISTIL`, `adopt_trained` | "Train", "Switch…", "Take It" and "Use This One" go. |
+| **Compare on your pages**, **Compare prompts**, **Compare two runs** | `bakeoff.py` + `samples.py`; `model_comparison.py`; `run_comparison.py` | Three different things, three names. |
+| **pass** | `Pass` | One authored set of segments. A review's parts are lenses, each a Tool. |
+| **Set Up** | `recipes/` routes, `FirstRunWindow` | Two words, capitalised. "The recipe designer" names the spec, not the screen. |
+
+Two homonyms stay and are stated here once: build orders say "Stage N" and "Step N.M" for build phases (the builder
+parses them), and Activity says "job" for a row. Neither is on a recipe screen. A saved graph is **not** a Step: a Step
+is carried out by one saved graph or one built-in tool (section B). A step's saved graph, a node and a Tool's id are
+details; the person sees steps and Tools.
+
+**Who points here.** The sentence "a Tool made of other tools is still a Tool" and the Recipe > Step > Tool words are
+defined only in sections A and B. `../ui/workflows.md`, `../ui/recipes-window.md`, `../ui/activity-pane.md`,
+`../ui/windows-models-recipes-training.md`, `models-chains-and-projects.md`, `recipe-designer.md`, `recipe-tools.md`
+and `../../architecture/vocabulary.md` each keep a one-line pointer and their own behaviours.
 
 Why Tool and not another word: Tool is the word the code and the specs already use for exactly this unit (the tool
 registry, the `tool` id on every node, the palette, the tools the MCP server and chat offer). Action is the audited
@@ -719,6 +762,20 @@ format of something that exists (Custom LLM, To PDF, To JSON), Filter becomes a 
 placeholder gives way to the tool that runs. Two pieces of real work fall out, both small: PDF and JSON as formats
 of Export where they are missing, and the shape of the answer as a setting of a person's own instructions.
 
+## L. Where the code still assumes a language (review of 2026-12-19, #8125)
+
+The registry is right and exists: `recipes/names.py` (CLDR, ISO 15924 and Glottolog seeds) and
+`llm/language_policy.py` (`script_of_text`, `text_separates_words`, direction). About 110 places in `recipes/`,
+`workflows/` and the shipped saved graphs go round it, and 15 of the 59 shipped graphs carry a language. Each is
+recorded as one [GAP] line under "Where a language is assumed" in Behaviors, with its one-line fix. The rule behind
+them: **no step, tool, prompt, default or helper names a language, a script or one archive's words.** A language comes
+from the page, then the project, then the library (`source.lang.library-languages`); where none resolves the answer is
+"unknown" and the step fails its ingredients check or says "no model for this language", never a substitute (English,
+Spanish, the English pipeline). Prompts carry no abbreviation examples; those come from a profile chosen by language and
+script (section G), with a generic profile that says it is generic. Spec text follows the same rule: examples such as
+"Modernización (Spanish)" or `transcribe_paleography_es_*` in other specs are replaced by the names section F
+generates.
+
 ## What the person sees
 
 This spec adds no window. Its names and its Makes rows show on screens other specs own.
@@ -1062,6 +1119,120 @@ Paths are under `fichero-server/src/fichero_server/` unless they begin `fichero/
   their steps. *Tests (to write):* `test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve` in
   fichero-server/tests/unit/recipes/.
 
+### Where a language is assumed (#8125; each line is a place to fix, with the fix; tests to write in a new `languages` folder in the server's unit tests)
+
+Recipes (`fichero-server/src/fichero_server/recipes/`):
+
+- `processing.lang.carriers-name-no-language` — **[GAP]** (#8125) `start.py:27-43` runs `paleo_modernizacion` for every
+  normalise and `paleo_translate_english` for every translation (`:787`). Fix: one neutral carrier each (`normalise`,
+  `translate`), language and level passed as settings. *Test (to write):* `test_step_carriers_name_no_language`.
+- `processing.lang.level-prompts-from-a-profile` — **[GAP]** (#8125) `start.py:45-54` (`LEVEL_PROMPTS`) holds "dha ->
+  dicha" and "regularise u/v, i/j and long s". Fix: profile files under `recipes/seed/normalise-profiles/` by language
+  and script, a generic profile when none fits (section G). *Test (to write):* `test_level_prompts_come_from_a_profile`.
+- `processing.lang.translate-into-is-a-list-of-hops` — **[GAP]** (#8125, #7162) `answers.py:127`, `:220-243` hold
+  `translate_into` as one value. Fix: a list of hops `{kind, from, into}`, each hop its own step reading the hop
+  before it (ruling 13). *Test (to write):* `test_a_two_hop_chain_makes_two_readings_each_tied_to_the_source_line`.
+- `processing.lang.bakeoff-tells-every-language` — **[GAP]** (#8125) `bakeoff.py:413` passes `sorted(a.languages)[0]`.
+  Fix: pass every language; a reader that takes one is told per page from the script found. *Test (to write):*
+  `test_a_two_language_project_tells_readers_both`.
+- `processing.lang.language-guess-asks-the-registry` — **[GAP]** (#8125) `language_guess.py` knows 7 languages by word
+  list. Fix: ask `language_policy` and the registry; "unknown" outside them. *Test (to write):*
+  `test_language_guess_says_unknown_outside_the_registry`.
+- `processing.lang.hands-and-discovery-read-the-recipe` — **[GAP]** (#8125) `hands.py` and `discovery.py` hold hand
+  names and searches written for Spanish periods. Fix: read period and hand names from the recipe's `suits` and the
+  registry. *Test (to write):* `test_hand_names_come_from_the_recipe_suits`.
+- `processing.lang.catalogue-tables-by-language` — **[GAP]** (#8125) `catalogue_step.py:298-420` holds Spanish month
+  names and number words. Fix: month and numeral tables from `knowledge/language_tables/*.json` by language. *Test (to
+  write):* `test_catalogue_dates_use_the_language_table`.
+- `processing.lang.seed-recipes-one-per-family` — **[GAP]** (#8125) `seed/spanish-hands/recipe.yaml` is the only seed
+  recipe. Fix: keep it as one example among several; add a neutral seed and one per script family. *Test (to write):*
+  `test_every_seed_recipe_checks_clean`.
+- `processing.lang.stages-do-not-fix-normalise-and-translate` — **[GAP]** (#8125) `stages.py:140-144` makes Normalise
+  and Translate fixed stages over one job. Fix: one chainable step kind each, addable more than once. *Test (to write):*
+  `test_a_step_kind_may_appear_twice_in_a_recipe`.
+
+Tools and helpers (`fichero-server/src/fichero_server/workflows/`, `llm/`, `knowledge/`):
+
+- `processing.lang.no-default-translation-target` — **[GAP]** (#8125) `text_translate.py:62`, `translate.py:109`,
+  `registry_builtins.py:121` and `:406` default the target to English. Fix: no default; the step fails its ingredients
+  check when no target is set. *Test (to write):* `test_no_tool_defaults_to_a_language`.
+- `processing.lang.output-language-defaults-to-the-library` — **[GAP]** (#8125) `summarize.py:290`, `extractors.py:1165`
+  and `catalogue.py:540` default the output language to "English". Fix: the library's working language.
+- `processing.lang.page-language-from-the-source-model` — **[GAP]** (#8125) `extract_svo_only.py:143` and
+  `economy_htr.py` default to `"es"`. Fix: the page's language from the source model; none means unknown.
+- `processing.lang.one-language-resolver` — **[GAP]** (#8125) `vision_base.py` has about 15 `language="en"` defaults and a
+  private table (`:2478-2519`). Fix: one helper that resolves the language from the page, then the project, then the
+  library.
+- `processing.lang.name-to-code-by-registry` — **[GAP]** (#8125) `extractors.py:2771-2787` takes `full[:2]` of a language
+  name as its code ("Portuguese" becomes "po"). Fix: look the name up in the registry. *Test (to write):*
+  `test_a_language_name_maps_to_its_registry_code`.
+- `processing.lang.stop-words-from-tables` — **[GAP]** (#8125) `extractors.py:1789` holds English and Spanish
+  stop-words. Fix: stop-words from `language_tables`; none where the language has no table.
+- `processing.lang.quality-check-names-no-archive` — **[GAP]** (#8125) `output_quality.py:49-72` holds `_EN_MARKERS`,
+  `_ES_MARKERS` and jurisdiction words. Fix: delete the jurisdiction check; match language by `script_of_text` and the
+  registry (this is step 0.7 of `../build-order.md`'s consolidated order).
+- `processing.lang.no-archive-ocr-fixes` — **[GAP]** (#8125) `text_cleaning.py:23-31` holds one archive's OCR fixes.
+  Fix: a per-project corrections list; ship none.
+- `processing.lang.prompts-name-no-language` — **[GAP]** (#8125) `handwriting.py` (`SCRIPT_GUIDANCE`) and
+  `transcribe_review.py` put Spanish abbreviations (`dho`, `q̃`) in generic prompts. Fix: prompts name no language;
+  abbreviation hints come from the profile. *Test (to write):* `test_no_shipped_prompt_names_a_language`.
+- `processing.lang.text-tools-by-script` — **[GAP]** (#8125) `text_passes.py:202` and `:347`, `text_reflow.py:51` and
+  `ocr_cleanup.py` end sentences at `.?!` and join wrapped lines with a space. Fix: terminators and joining by script;
+  `text_separates_words` decides the join. *Test (to write):* the cleaning and reflow tests of the matrix
+  (`../compute/correct-measure-distil.md`, "Languages and scripts").
+- `processing.lang.names-compare-by-unicode` — **[GAP]** (#8125) `consistency_check.py:40` folds names to ASCII, which
+  erases non-Latin letters. Fix: compare by Unicode case-fold and NFKC.
+- `processing.lang.no-length-floor-without-spaces` — **[GAP]** (#8125) `_entity_writer.py:296` drops tokens of two
+  characters or fewer. Fix: apply the floor only where the script separates words.
+- `processing.lang.dates-and-headings-by-table` — **[GAP]** (#8125) `diary_entries.py:249-253` and `histdate.py:179-216`
+  hold English and Spanish month and weekday words; `split_chapters.py:20` holds "Chapter" and "Capítulo". Fix: tables by
+  language from `language_tables`; layout where there is no heading word.
+- `processing.lang.recognisers-get-the-project-languages` — **[GAP]** (#8125) `detect_regions.py`, `classify_script.py`
+  and the audio tools pass `en` to Apple Vision or speech. Fix: pass the project's languages; none lets the recogniser
+  detect.
+- `processing.lang.helpers-fall-back-to-unknown` — **[GAP]** (#8125) `llm/multilingual.py`, `lang_detect.py:18`,
+  `language_coverage.py`, `script_coverage.py`, `language_policy.py:823-852` and `catalogue_lint.py` keep private lists
+  of 7 to 28 languages and fall back to English. Fix: read the registry; fall back to unknown. *Test (to write):*
+  `test_helpers_say_the_languages_they_know`.
+- `processing.lang.no-substitute-pipeline` — **[GAP]** (#8125) `knowledge/spacy_ner.py:372` and `spacy_svo.py` substitute
+  the English pipeline when a language has none. Fix: a typed failure "no model for this language"; never substitute.
+
+Shipped saved graphs (`resources/default_workflows/`, 15 of 59):
+
+- `processing.lang.shipped-graphs-carry-no-language` — **[GAP]** (#8125) the graphs `paleo_modernizacion`,
+  `paleo_translate_english`, `paleo_regesto`, `transcribe_paleography_es_colonial`, `_es_moderna`, `_en_secretary`,
+  `_latin`, `transcribe_paleography_economy` (`language: es`), `transcribe_paleography`, `transcribe_manuscript`,
+  `transcribe_paleography_review` (abbreviation examples), `detect_regions` and `backfill_text_geometry`
+  (`language: en`), `translate` and `translate_reviewed_transcription` (`target_language: English`) each name a
+  language, a period or one archive's words. Fix: the neutral carriers of section J; the language-specific four become
+  reader profiles (data); `paleo_regesto` becomes "Write an Abstract" with the language as a setting; no default target.
+  *Test (to write):* `test_no_shipped_prompt_names_a_language`.
+
+The app (`fichero/fichero/`):
+
+- `processing.lang.translation-targets-from-the-library` — **[GAP]** (#8125) `Views/Onboarding/RecipeSetupPlanFields.swift:15-19`
+  holds a fixed quick list of translation targets and `Stages/StagePictures+Page.swift:124` a "Spanish → English" caption.
+  Fix: the library's languages first, then the registry; a caption with no language, or the project's own.
+- `processing.lang.locales-from-the-engine` — **[GAP]** (#8125) `Views/Workflow/Nodes/NodeConfigs/TranscribeNodeConfig.swift:12-24`
+  holds ten Apple locales, default en-US. Fix: ask the engine which locales the recogniser supports; default to the
+  project's.
+
+### Steps that chain, and where a derived reading is anchored (#8125, rulings 13 and 15)
+
+- `processing.chain.a-hop-reads-the-hop-before` — **[GAP]** (#8125; Fichero Server) a translation chain (Nahuatl, then
+  Spanish, then English) is a list of hops; hop *n* reads hop *n−1*'s reading, not the page. When a person corrects
+  hop *n−1*, hop *n* is marked out of date and is not re-run unasked (Questions for the owner, 4). Acceptance: a
+  two-hop chain over three pages makes two readings per line, each with its language, each tied to its source segment,
+  and the second hop's input reading is the first's. *Test (to write):* `test_a_hop_reads_the_hop_before_it`.
+- `processing.anchor.every-derived-reading-points-at-its-segment` — **[GAP]** (#6415, #6443, #8125; Fichero Server)
+  every normalisation, translation or hop records its source segment id, its input reading id and revision, and the
+  step version, model and instructions that made it (`workflows/input_reading.py` is the start;
+  `tool_outputs.py` `anchors_at`). Acceptance: from a translated line, follow its input reading to the modernised one
+  and to the original segment. *Test (to write):* `test_every_reading_of_a_line_points_at_that_line`.
+A translation counts as done when the page holds any `translation` artifact by the step's model, so the language and
+the reading it came from do not count; with chains this matters for every hop. The behaviour, its fix and its test are
+`recipes-run.translate.done-is-per-language-and-source`, built in build-order step 1.13.
+
 ### Activity, the editor, and the designer end to end
 
 - `processing.activity.a-running-row-says-doing-and-what` — **[GAP]** (#7118, #6052; Fichero Server; ruled
@@ -1230,3 +1401,69 @@ since Set Up and the Recipes window show the steps the engine serves.
 | AI / agent | MCP tool description | y | generated from the route docs |
 | Scripter | CLI `--help` | y | generated from the route docs (`designer.names.help-says-step-and-the-names`) |
 | Reference | capability/endpoint reference | y | generated |
+
+## Conflicts between specs, and the line that wins (review of 2026-12-19, #8125)
+
+The later ruling wins. Each line names where the losing text lives, so the next edit of that spec finishes the change.
+
+1. A workflow is not a Step: it is the saved graph that carries one out (section B). `../ui/workflows.md` was changed.
+2. Presets are retired as section J says. `../ui/workflows.md` question 8 ("none are pruned") is struck.
+3. Training is one design: a step's Teach tab (`../ui/recipes-window.md`, section D). `recipe-designer.md` sections 10 and
+   19 (a Train page) become one line per teachable step in Set Up that links to Teach; the "Train a Model" step kind
+   (`train-a-model` in the job registry, section C) leaves the table.
+4. The Training window is gone (owner, 2026-12-10). Text that still names it, in `../compute/distillation.md`,
+   `../ui/models-and-compute-window.md`, `../compute/jobs-and-fine-tuning.md` and the app's `training-window.*` ids, is read as
+   the Recipes window's Teach tab.
+5. A teacher is any model, step or sequence of steps (ruling 12). `../compute/distillation.md` and
+   `../ui/models-and-compute-window.md` ("a hosted model") are read that way.
+6. When a score may be shown has one table, in the step contract (`../compute/correct-measure-distil.md`). The thresholds in
+   `../compute/training-and-evaluation.md`, `../compute/distillation.md` and the code's 100 lines on 2 pages are read
+   against it.
+7. A language is stored as a tag; a name is for display (`recipes/names.py` registry). `languages-scripts-signs.md` lines
+   that store a name are read as tags.
+8. One translation target per project (`recipes/answers.py`, #7162) is replaced by a list of hops (ruling 13).
+9. A library's languages come from its settings (ruling 14); `languages-scripts-signs.md` no longer says there is no table.
+10. A rate-limited run pauses (`../compute/runner-reliability.md` says "stopped" in one line and "pauses" in its decision;
+    the decision wins).
+11. The one button that adopts a trained model is **Use This**, with Undo (section A, the table of words).
+12. Agreement between two readers is not a score against truth: a spec line that tags it as a comparison result is
+    wrong where corrected lines exist (`../compute/training-and-evaluation.md`, the measures table).
+13. Everything anchors to its source segment (ruling 15), not readings only; the `source.tie.*` lines are gaps (#6415, #6443).
+14. `recipe-designer.md` names a Step 20.4 that does not exist, and `../build-order.md` lists processing-model steps this spec
+    has renumbered. Both are regenerated from the build order below when that file changes.
+15. A spec that names a language as if it were the product ("Modernización (Spanish)", "Translate into English",
+    `transcribe_paleography_es_*` as examples in `recipe-designer.md`, `recipes-run.md`, `../ui/activity-pane.md`) is read
+    with the generated names of section F; no new line names a language that way.
+
+## Questions for the owner
+
+Open after the consolidation of 2026-12-19 (#8125); none is answered here.
+
+1. May this spec be approved as the one home for the words and the step table, with the copies reduced to pointers,
+   question 8 of `../ui/workflows.md` (no preset pruning) struck, and "step kind" adopted in specs for what the code
+   calls a job?
+2. Four fixtures look like private or copyrighted material in a public repository:
+   a route fixture of the app's segment tests that holds transcribed notarial text,
+   `fichero-server/tests/fixtures/text_cleaning/book_pages_raw.txt`,
+   `fichero-server/tests/fixtures/realrun/caciques_run.json` (a username) and
+   a page-split profile fixture named after a person. Are the rights held, or
+   are they replaced with synthetic text and removed from history?
+3. Should a chain hop read the previous hop's corrected text when a person has corrected it, and be marked out of date
+   when that correction changes? (Proposed: yes.)
+4. The 16 tool definitions with no code (section K): approve as written? And for the six step kinds that have both a
+   shipped graph and a Python routine: keep the routine, register it as a Tool, retire the graph?
+5. Errors: is "a wrong-looking output is a warning on the row and never stops a run" right, and should any check fail
+   the page outright (a wrong script for a reading or a translation is the candidate)?
+6. Where a library's languages live: one ordered list of language tags on the library's settings, resolved after the
+   page and the project (ruling 14 says the settings; the shape is proposed).
+7. The spec `test-errors-langs`, named by the work on errors and languages, does not exist in this tree: should it be
+   written as its own spec, or does `../compute/correct-measure-distil.md` section F (the errors table, the five script
+   families and the 17 tests) stay its home? Until answered, section F points to it by name and does not repeat it.
+8. The test that pins the absence of a library language table
+   (`fichero-server/tests/unit/models/test_project_declared_scripts.py`, lines 223 to 227) must change with the table of
+   ruling 14. Is the settings record the whole change, or does the owner also want the project's declared script and
+   language kept as one record?
+9. The "Train a Model" step kind (`train-a-model`) and Set Up's Train page are replaced by a step's Teach tab (conflict 3).
+   Should a recipe saved with that step keep running until the Teach tab ships, or is it removed from the table at once?
+10. `detect_regions_vlm` appears dead (only the preset manifest names it). Proposed: its id stays in the alias table of
+    section J so an old recipe still resolves, and the graph itself is retired. Right?

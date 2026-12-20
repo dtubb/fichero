@@ -54,8 +54,8 @@ final class AuditStore {
             case .unprocessableContent(let error):
                 let detail = try? error.body.json
                 loadError = detail?.detail?.description ?? "Validation error"
-            case .undocumented(let statusCode, _):
-                loadError = "Unexpected response (\(statusCode))"
+            case .undocumented(let statusCode, let payload):
+                loadError = await EngineErrorDetail.message(from: payload) ?? "Unexpected response (\(statusCode))"
             }
         } catch {
             if error.isCancellationError { return }   // superseded — not a failure
@@ -71,8 +71,9 @@ final class AuditStore {
 
     // MARK: - Undo (maps 1:1 to the audited action layer, #1848)
 
-    /// Reverse a recorded action by replaying its inverse. The backend writes a
-    /// *new* audit row for the undo itself, so we simply reload afterwards.
+    /// Reverse a recorded action by replaying its inverse. The undo changes two
+    /// rows, the step (now undone) and the new row the engine wrote for the undo
+    /// (the answer's `audit_id`): both are read by id and spliced.
     @discardableResult
     func undo(_ auditId: String) async -> Bool {
         undoingId = auditId
@@ -83,9 +84,10 @@ final class AuditStore {
                 headers: .init()
             )
             switch response {
-            case .ok:
+            case .ok(let done):
                 statusMessage = "Undo complete"
-                await load()
+                let written = try done.body.json.auditId
+                await splice([auditId, written])
                 return true
             case .unprocessableContent(let error):
                 let detail = try? error.body.json
@@ -97,8 +99,8 @@ final class AuditStore {
             case .conflict(let refusal):
                 statusMessage = (try? refusal.body.json)?.detail ?? "This step cannot be taken back now."
                 return false
-            case .undocumented(let statusCode, _):
-                statusMessage = "Undo failed (\(statusCode))"
+            case .undocumented(let statusCode, let payload):
+                statusMessage = await EngineErrorDetail.message(from: payload) ?? "Undo failed (\(statusCode))"
                 return false
             }
         } catch {
@@ -106,6 +108,27 @@ final class AuditStore {
             statusMessage = "Undo failed"
             log.error("undo(\(auditId, privacy: .public)) failed: \(error.localizedDescription, privacy: .public)")
             return false
+        }
+    }
+
+    /// Read the named rows and put each in its place: a row already listed is
+    /// replaced where it is, a new one goes first (the list is newest first).
+    /// A failed read keeps the rows and says so in `loadError`.
+    private func splice(_ ids: [String]) async {
+        do {
+            let rows = try await client.api.listAuditLogApiActionsAuditGet(query: .init(ids: ids)).ok.body.json.items
+            // Oldest first, so several new rows end up newest first.
+            for row in rows.reversed() {
+                if let index = entries.firstIndex(where: { $0.id == row.id }) {
+                    entries[index] = row
+                } else {
+                    entries.insert(row, at: 0)
+                }
+            }
+        } catch {
+            if error.isCancellationError { return }
+            loadError = error.localizedDescription
+            log.error("splice failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 

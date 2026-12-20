@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import re
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Callable, Iterable
@@ -128,8 +129,63 @@ def as_rung(res: dict) -> tuple[bool | None, str]:
 
 
 def journal_row(res: dict, tid: str, mode: str, local_ok: bool | None = None) -> None:
-    """One `hosted-swift` row: the hosted verdict next to the Mac's (`local` True/False/None) and whether they agree."""
+    """One `hosted-swift` row: the hosted verdict next to the Mac's (`local` True/False/None) and whether they agree. A disagreement
+    of swift.yml's run (local.train.swift-rung-also-on-github) is also an alert: the two ran the same suites on the same candidate."""
     green = {"green": True, "red": False}.get(res["state"])
+    agreed = None if green is None or local_ok is None else green == local_ok
     journal.append("ci", state="hosted-swift", train=tid, mode=mode, result=res["state"], run=res["run_id"], seconds=res["seconds"], tests=res["tests"],
-                   new=res["new"][:20], known=len(res["known"]), local=local_ok, agreed=None if green is None or local_ok is None else green == local_ok,
-                   detail=res["detail"][:300])
+                   new=res["new"][:20], known=len(res["known"]), local=local_ok, agreed=agreed, detail=res["detail"][:300],
+                   **({"workflow": res["workflow"], "selection": res.get("selection")} if res.get("workflow") else {}))
+    if agreed is False and res.get("workflow"):
+        from fichero_builder import queue
+        queue.alert(tid, "hosted-swift", f"the train's Swift rung was {'green' if local_ok else 'red'} on the Mac and {res['state']} on GitHub "
+                    f"({res['workflow']} run {res['run_id']}) for the same suites: {res['detail'][:200]}", str(journal.STATE / "journal.jsonl"), ["dismiss"])
+
+
+YML = "swift.yml"
+YML_ID = re.compile(r"^FicheroTests(/[A-Za-z_][A-Za-z0-9_]*){0,2}(\(\))?$")  # what swift.yml accepts as a test id
+_YML_BUSY = threading.Lock()  # one train's swift.yml run at a time: the integration push keeps 1 running + 1 pending of the 5 macOS jobs
+
+
+def via_swift_yml(repo, pinned, tid: str, base: str, cand: str, land: str, sel, known: Iterable[str], cfg, h=None, wait_s: float = 90 * 60) -> dict:
+    """local.train.swift-rung-also-on-github (#8091), report-only: the train's swift-tests selection `sel` (None: the whole plan, as the
+    Mac then runs) of `cand` on swift.yml (one xcode-27 job, integration's warm DerivedData), dispatched from `land`. Like with like: the
+    same `-only-testing` ids as the Mac, never the whole plan when the Mac ran a selection. The candidate holds commits no one pushed, so
+    it goes to GitHub only after the public-boundary check and a clean gitleaks scan of base..cand (fail closed). The same shape as
+    `check`, plus `workflow` and `selection`."""
+    from fichero_builder import actions, check_tool, push_gate
+    t0 = time.time()
+    ids = sorted(sel or ())
+    base_out = {**empty("wait", ""), "workflow": YML, "selection": ids or "whole"}
+
+    def done(state: str, detail: str, **kw) -> dict:
+        return {**base_out, **kw, "state": state, "detail": detail, "seconds": round(time.time() - t0, 1)}
+    if bad := [i for i in ids if not YML_ID.match(i)]:
+        return done("wait", f"not run: {YML} takes FicheroTests ids only, the selection has {bad[:3]}")
+    if not _YML_BUSY.acquire(blocking=False):
+        return done("wait", f"not run: another train's {YML} run is in flight (one at a time)")
+    try:
+        tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=False)
+        try:
+            scan = push_gate.gitleaks_scan(tree, base, cand, cfg)
+            blocked = check_tool.push_blocker(tree, pinned, base, cand, scan)
+        finally:
+            check_tool.drop_tree(repo, tree)
+        if blocked or scan.get("skipped") or scan.get("not_run") or scan.get("gitleaks_clean") is not True:
+            return done("wait", "not pushed: " + (blocked or "no clean gitleaks scan of the candidate: " + (scan.get("stdout_tail") or ""))[:200])
+        got = actions.fetch_swift(repo, cand, f"train-{tid}", land, "tests", ids, wait_s, h=h)
+        if got["state"] not in ("green", "red"):
+            return done("wait", got.get("why", "") or "no result")
+        run = str(got["run"])
+        if got["state"] == "green":
+            return done("green", f"{YML} run {run}: green", run_id=run)
+        h = h or ci.Hosted(ci.Cfg(), str(repo))
+        log = "\n".join(h.failed_log(run, j["id"]) for j in h.jobs(run) if j.get("conclusion") == "failure")
+        failing = check_tool.failing_cases(log)
+        if not failing:  # a red with no case named: the build broke, or the log was not had; the candidate's own red either way
+            return done("red", f"{YML} run {run}: red with no failing case named (a build error?)", run_id=run, new=["(build or unnamed)"])
+        new, hit, outside = judge(failing, known, ids or None)
+        return done("red" if new else "green", f"{YML} run {run}: {len(failing)} failing, {len(hit)} on the known-reds list", run_id=run,
+                    failing=failing, new=new, known=hit, outside=outside)
+    finally:
+        _YML_BUSY.release()

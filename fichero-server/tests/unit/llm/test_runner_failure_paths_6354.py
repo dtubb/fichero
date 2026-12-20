@@ -30,10 +30,13 @@ def test_a_batch_the_provider_ended_with_a_reason_is_a_run_failure():
     assert cloud_batch.batch_failure(None, "openai") is None
 
 
-def test_a_far_job_that_ran_out_of_gpu_memory_classifies_as_memory():
+def test_a_far_job_that_ran_out_of_gpu_memory_is_gpu_memory_and_fails():
+    """`compute.tune.kraken-batch-fits-the-gpu`: the Job ENDS; a far GPU is not this Mac's memory to pause for."""
     from fichero_server.llm import failure
 
-    assert failure.classify(failure.KindedFailure("Too big for this GPU", "memory")).kind == "memory"
+    ran_out = failure.classify(failure.KindedFailure("Too big for this GPU", "gpu-memory"))
+    assert ran_out.kind == "gpu-memory" and ran_out.pauses is False and ran_out.engine_retries is False
+    assert ran_out.row_words == "Too big for this GPU"
     assert failure.classify(failure.KindedFailure("boom")).kind == "unexpected"
 
 

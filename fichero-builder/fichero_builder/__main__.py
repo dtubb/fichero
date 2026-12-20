@@ -139,6 +139,7 @@ def main(argv=None) -> int:
     ld.add_argument("--keep-worktree", action="store_true", help="leave the worktree the work rows name: the queue's session is still open in it")
     ld.add_argument("--lane", default="", help="the lane the landing is for: named on its spec-ok-proposed rows")
     ld.add_argument("--train", default="", help="a merge train's id: the train's green is the verdict and the check; sha is merged onto the land branch")
+    ld.add_argument("--step", default="", help="the lane/step key being landed, for the issues it owes (else the lane's cursor step)")
     ld.add_argument("--train-step", default="", help="with --train: the lane/step key the train's row must list as landed")
     ld.add_argument("--state", help="where the owner's journal lives (default: the owner's journal dir)")
     tr = sub.add_parser("triage", help="clean up the repo's GitHub metadata directly by the rules in harness.toml [triage]; --dry reads only")
@@ -207,6 +208,12 @@ def main(argv=None) -> int:
     wm = sub.add_parser("worker-measure", help="pages a minute of a worker's tree against the land branch's, on the runner ([check].worker_test_remote, [check].measure_folder) under its heavy lock: --steps regions,segment,read [--pages 30] [--base REF] [--wait-min N]; exit 0 measured, 2 could not run (no figure)")
     wm.add_argument("--steps", default="regions,segment,read"), wm.add_argument("--pages", type=int, default=30), wm.add_argument("--base", default=None, help="the land branch's tree; default origin/<[land].branch>"), wm.add_argument("--root", default="."), wm.add_argument("--state", help="where the journal lives")
     wm.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
+    tr_ = sub.add_parser("try", description=(_TRY_HELP := "run this worktree's committed tests (--tests PATH...) or guards (--guards check_x...) on GitHub's hosted runners, through the loop: "
+                         "no credential here, a push scan first, one try per lane. A try NEVER lands anything: it only reports. When GitHub's share is full it runs here instead and says so (FELL BACK); exit 0 green, 1 red, 2 refused or no result"), help=_TRY_HELP)
+    tr_.add_argument("--tests", nargs="+", default=[]), tr_.add_argument("--guards", nargs="+", default=[]), tr_.add_argument("--lane", default=""), tr_.add_argument("--root", default=".")
+    tr_.add_argument("--compile", action="store_true", help="build the macOS app and its tests on GitHub's xcode-27 runner (you never run xcodebuild yourself)")
+    tr_.add_argument("--swift-tests", nargs="*", default=None, help="the Swift unit tests (FicheroTests, or the given FicheroTests/Suite[/test] ids) on xcode-27")
+    tr_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), tr_.add_argument("--wait-min", type=float, default=60.0)
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
     hv.add_argument("--state", help="where the journal and the lock live"), hv.add_argument("argv", nargs=argparse.REMAINDER)
     hb = sub.add_parser("heartbeat", help="the loop's watchdog: an alert row when the journal has no `loop` tick for more than --ticks ticks (once per silence); exit 1 while stale")
@@ -286,6 +293,8 @@ def main(argv=None) -> int:
     tb.add_argument("--batches", type=int, default=1, help="judge: how many batches of 50 a worker reads (each one's cost is a row)")
     tb.add_argument("--newest", action="store_true", help="judge: the newest issues first")
     tb.add_argument("--cls", default="fixed", choices=("fixed", "residue", "duplicate", "obsolete", "spec-ok"), help="recheck: the held class to read one by one")
+    tb.add_argument("--only", default="", help="plan: keep just these issue numbers (space or comma separated), e.g. the issues cited only by Part-of lines (#8090)")
+    tb.add_argument("--only-class", default="", choices=("", "fixed", "residue", "duplicate", "obsolete", "spec-ok"), help="apply: take this class alone")
     tb.add_argument("--root", default=str(Path.cwd())), tb.add_argument("--gh", default="gh"), tb.add_argument("--state")
     et = sub.add_parser("eta", help="when the backlog reaches zero: each milestone's and the whole backlog's 20/50/80%% dates at the trailing 7- and 14-day net close rate (the console's, else read from GitHub)")
     et.add_argument("--json", action="store_true"), et.add_argument("--line", action="store_true", help="the status text's one line only")
@@ -431,6 +440,8 @@ def main(argv=None) -> int:
             return 2
         with journal.heavy("heavy: " + " ".join(argv)[:80]):
             return subprocess.run(argv, env={**os.environ, journal.HEAVY_ENV: "1"}).returncode
+    if a.cmd == "try":
+        return _try(a)
     if a.cmd == "worker-swift-test":
         journal.STATE = Path(a.state) if a.state else journal.STATE
         rc, msg = check_tool.worker_swift_test(a.root, check_tool.load(Path(a.root)), a.suite, a.wait_min)
@@ -725,11 +736,12 @@ def main(argv=None) -> int:
         journal.STATE = Path(a.state) if a.state else journal.STATE
         try:  # the console's copy, when it runs and has one (worked out hourly); else one gh read here
             v = json.loads(urllib.request.urlopen("http://127.0.0.1:8766/api/roadmap", timeout=3).read())
-            est = v["estimates"]
+            est, flow = v["estimates"], v.get("flow", "")
         except (OSError, ValueError, KeyError):
-            est = eta.estimate(eta.fetch(a.root, a.gh), _t.strftime("%Y-%m-%d"))
+            rows = eta.fetch(a.root, a.gh)
+            est, flow = eta.estimate(rows, _t.strftime("%Y-%m-%d")), eta.flow(rows, _t.strftime("%Y-%m-%d"))
         if a.line:
-            print(eta.line(est))
+            print(eta.line(est, flow))
         elif a.json:
             print(json.dumps(est, indent=1, sort_keys=True))
         else:
@@ -922,6 +934,36 @@ def main(argv=None) -> int:
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
                       provider=a.provider if a.kind == "pi" else "claude-code", attach=a.attach, outstanding=not a.idle, base_sha=a.base)
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
+
+
+def _try(a) -> int:
+    """`builder try` (try_run.py): the worker's side. Prints the run's URL and verdict, or FELL BACK and the local run's."""
+    import subprocess
+    import tomllib
+    from fichero_builder import try_run
+    root = Path(a.root).resolve()
+    asked = [(k, list(v)) for k, v in (("tests", a.tests or None), ("guards", a.guards or None), ("compile", [] if a.compile else None), ("swift-tests", a.swift_tests)) if v is not None]
+    if len(asked) != 1:
+        print("REFUSED: builder try --tests PATH... | --guards check_x... | --compile | --swift-tests [FicheroTests/Suite...]")
+        return 2
+    kind, args = asked[0]
+    lane = a.lane or (root.name[3:] if root.name.startswith("wt-") else "")
+    rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
+    state = Path(a.state or Path(rules.get("jail", {}).get("workroot", "")) / "state")
+    if why := try_run.request(root, state, lane, kind, args, client.land_branch(root)):
+        print(f"REFUSED: {why}")
+        return 2
+    head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    print(f"try {kind} of {head[:9]} sent for lane {lane}; waiting up to {a.wait_min:g} min (a try never lands anything)", flush=True)
+    res = try_run.wait_result(state, lane, head, a.wait_min * 60)
+    if res is None:
+        print(f"NO RESULT within {a.wait_min:g} min: the loop has not answered")
+        return 2
+    if res.get("fell_back") == "local":
+        print(f"FELL BACK: not run on GitHub ({res.get('why')}); running locally in {root}", flush=True)
+        return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1
+    print(try_run.report(res))  # the reds themselves: a worker has no gh to open the run
+    return 0 if res.get("ok") is True else 1 if res.get("ok") is False else 2
 
 
 if __name__ == "__main__":

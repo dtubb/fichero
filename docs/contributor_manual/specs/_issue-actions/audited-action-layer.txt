@@ -1,0 +1,17 @@
+close #4831 done : scripts/check_routes_use_action_layer.py reports 0 violations; rebuild_kg, train and apply_prediction_run start the job-shaped actions kg.rebuild, pykeen.train and kg.predictions.apply, and verify_prediction runs the undoable action pykeen.verify_prediction
+map #4084 Step 1.5
+map #7231 Step 1.7
+map #7230 Step 1.8
+map #1847 Step 2.2
+close #8190 done : actor_from_request answers 401 for a request with no user and a job records "system"; test_an_invoke_whose_request_has_no_user_is_refused_and_writes_no_row and test_a_job_context_records_system
+close #8191 done : no source constructs a MutationLog and its undo route is gone; test_no_source_constructs_a_mutation_log and test_an_owned_operation_writes_one_trail_not_two
+close #8192 done : merge, split and authority link write the action row only and the entity-curation undo routes are gone; test_merge_history_reads_the_action_record.py
+close #8193 done : scripts/check_routes_use_action_layer.py reports 0 violations among 41 routes; test_the_real_allowlist_holds_no_violation
+close #8194 duplicate #4084 : the same step 1.5; #4084 carries what is left, a class or an action for each of 312 handlers
+close #8195 done : a browser save runs research.browser_save and is taken back by document.delete; test_a_browser_save_writes_one_audit_row_and_its_inverse_takes_the_document_back
+close #8196 duplicate #7231 : the same step 1.7; #7231 carries what is left, the guard's refusal and a decided reason for 263 entries
+close #8197 duplicate #7230 : the same step 1.8; #7230 is open and waits on the owner
+close #8198 done : the surface diff is built; test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder
+close #8199 duplicate #1847 : the same step 2.2; #1847 carries what is left, the hold and the confirm
+close #8200 done : artifact.move, annotation.relink and document.move for a page are each undone by the undo route; TestDropMovesAreAuditedAndUndoable
+close #8201 done : the three intents take AppEntity parameters and the delete intent asks first; ActionIntentsTypedEntitiesTests, green on the macOS runner

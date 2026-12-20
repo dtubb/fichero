@@ -35,20 +35,10 @@ from fichero_server.workflows.tools.vision_base import (
 # ---------------------------------------------------------------------------
 
 def _make_pdf(path: Path, n_pages: int, *, with_text: bool = False) -> None:
-    import fitz
+    from tests.pdf_writer import write_pdf
 
-    doc = fitz.open()
-    try:
-        for i in range(n_pages):
-            page = doc.new_page()
-            if with_text:
-                page.insert_text(
-                    (72, 72),
-                    f"This is page {i + 1} with a proper embedded text layer.",
-                )
-        doc.save(str(path))
-    finally:
-        doc.close()
+    text = "This is page {} with a proper embedded text layer."
+    write_pdf(path, [text.format(i + 1) if with_text else "" for i in range(n_pages)])
 
 
 def _make_png(path: Path) -> None:
@@ -358,6 +348,25 @@ class TestPdfTextLayerGeometry:
                 # box↔text link: the span slices the page's own text.
                 assert box.char_start is not None and box.char_end is not None
                 assert geometry.text[box.char_start:box.char_end] == box.text
+
+    def test_the_text_and_word_boxes_are_read_without_pymupdf(self, tmp_path, monkeypatch):
+        """#4609: the vision step reads a PDF's text layer and its words through pypdfium2."""
+        import sys
+
+        from fichero_server.workflows.tools.vision_base import _pdf_text_layer_geometry, _try_pdf_text_layer
+
+        pdf = tmp_path / "digital.pdf"
+        _make_pdf(pdf, 2, with_text=True)
+        monkeypatch.setitem(sys.modules, "fitz", None)
+        monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+        texts = _try_pdf_text_layer(str(pdf))
+        geoms = _pdf_text_layer_geometry(str(pdf))
+
+        assert [text.strip() for text in texts] == [
+            f"This is page {number} with a proper embedded text layer." for number in (1, 2)
+        ]
+        assert [[box.text for box in geometry.boxes] for geometry in geoms] == [text.split() for text in texts]
 
     @pytest.mark.asyncio
     async def test_text_layer_pass_saves_geometry_per_page_child(

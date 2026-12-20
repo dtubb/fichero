@@ -27,6 +27,11 @@
 > **Added 2026-11-22.** What each step must declare to enter this loop (its unit, its correction gestures, its held-out
 > unit, its error measure), the rules of every correction surface and the loop's display in Activity are
 > `compute/correct-measure-distil.md`'s; this file cites it and repeats none of it.
+>
+> **Added 2026-12-19.** The loop below is started by a person, for one step in one project. Running it unattended as a
+> search (agents propose experiments, the engine runs them here or remotely, a result is kept only if it beats the best
+> on a hidden set and no other language gets worse) is `compute/model-quality-loop.md`'s (#8125, DRAFT); it uses this
+> file's gate and evaluation job and adds no second loop.
 
 ## Intent
 
@@ -456,11 +461,12 @@ for the teacher and the trainer.
   why. *Test (to write):* test_step_loop_answer.py (a step with a fake teacher run, 12 corrected pages, one landed
   candidate that lost: every stage reads back, in order, with the verdict).
 - `distill.loop.teacher-any-step` — **[GAP]** (#5337, #5940) any step with a Teacher column in the table can be run on
-  a chosen sample with a hosted model as its teacher: a provider's model, a provider's batch, or a big open model on
-  Hugging Face or a cluster. The result is an ordinary pass or artifact of that step with its maker and cost; the same
+  a chosen sample with a teacher, which is any model, any step or a sequence of steps (`processing-model.md`, ruling 12):
+  a provider's model, a provider's batch, a big open model on Hugging Face or a cluster, a local model, or another
+  step of the recipe. The result is an ordinary pass or artifact of that step with its maker and cost; the same
   input and model are never sent twice (`activity.read.page-read-once`). Built for reading a line
   (`distill.collect.teacher-reads-the-lines`) and for reasons (`distill.reasoning.gather-is-a-job`); not for regions,
-  normalising, names, claims or fields. *Test (to write):* test_teacher_any_step.py (a fake hosted model proposes
+  normalising, names, claims or fields. *Test (to write):* test_teacher_any_step.py (a fake teacher proposes
   regions on five pages: a region pass per page with its maker and cost; a second run sends nothing).
 - `distill.loop.thinking-kept-every-step` — **[GAP]** (#4642, #5337) where a teacher returns reasoning, the episode of
   each call keeps it for every step, not only reading, tied to the unit the step works on (a line, a region, a name);

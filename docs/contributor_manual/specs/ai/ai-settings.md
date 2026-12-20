@@ -579,6 +579,9 @@ the value from the original migration, unaffected by anything Settings has done 
 - `keys.remove-survives-relaunch` — **[OK]** (101a67cde, #4815 closed) removing a key in
   Settings stays removed after the next launch. Pinned:
   `ProviderAPIServiceKeyPersistenceTests.testDeleteAPIKeySuccessRemovesTheKeyAndLeavesNothingForTheNextLaunchPush`.
+- `keys.one-entry-one-save-path` — **[BROKEN]** (#8111; owner 2026-12-18, build 2026.12.17.2; app) a provider's key has ONE key-entry view and ONE save function, and Settings and the Models window both use them (the one-path rule, `architecture/one-path.md`). The shared path is the one Settings uses today, which works; the Models window's own save is deleted. Today there are two. The Models window's `ModelsProvidersStore.keyChanged` and `saveKey` (`Views/ModelsWindow/Providers/ModelsProvidersStore.swift`) save after a pause on a paste or an edit, under the sidebar row's `type`. Settings' `saveAPIKey` (`Views/Settings/AI/AIProviders/ProvidersView+ProviderDetailView.swift`) saves under `provider.providerType`. Each has its own field, and both end in `ProviderAPIService.setAPIKey`. A key pasted in the Models window goes into the field but never reaches the engine, so the red "Provider 'OpenRouter' requires an API key" stays; the same key entered in Settings works. Where the two paths part (the provider id, the field, the timing) is not yet found. *Test (to write):* `ProviderKeyEntryOnePathTests`, `bothWindowsCallTheSameSave` and `aPasteInTheModelsWindowReachesTheSave`. *Not built:* the single view and save function; found in #8111: the add page created the provider without the key and the engine refused it ("requires an API key"); fixed in #8111. The two views and two save functions remain.
+- `keys.either-window-is-the-engines-key` — **[PARTIAL]** (#8111, #5369; app and engine) a key entered in either window is the key the engine then reports as configured for that provider: the provider reads Key saved, the red "requires an API key" clears, and its models run. Today this holds for a key entered in Settings and not for one entered in the Models window (`keys.one-entry-one-save-path`). *Tests (to write):* in `fichero-server/tests/unit/api/`, `test_a_key_saved_for_openrouter_makes_the_provider_ready_8111.py` (a made-up key, never a real one); Swift `ProviderKeyEntryOnePathTests`, `aKeyEnteredInTheModelsWindowIsTheKeyTheEngineReports`. *Built:* the Models window's add page sends the key with the provider's create, because the engine refuses a cloud provider created without one; the engine key-ready test (made-up key) is written; the Swift add-page paste test is `aKeyPastedOnTheAddPageAddsTheProviderAndSavesTheKey` in `ModelsProviderKeyTests`.
+- `keys.only-in-the-keychain` — **[PARTIAL]** (#8111, #4821; app and engine) a provider key is kept only in the Keychain: never in a log, the library, the journal, a run's record or the app's preferences, whichever window it was entered in. Built: the key is never logged (`keys.key-never-in-logs`, `fichero-server/tests/unit/security/test_provider_key_never_logged_4821.py`). Not built: a test that a key saved through the shared path leaves no copy in the library's database, the journal or the app's preferences. *Test owed:* `test_a_saved_key_is_only_in_the_keychain_8111.py`.
 - `keys.launch-supplies-to-engine` — **[PARTIAL]** (#4819, implemented, unpinned) the app supplies
   every candidate provider's app-owned key to the engine on every connect
   (`EngineLifecycleController+ProviderKeys.swift:27-66`,
@@ -1006,6 +1009,115 @@ Watch-outs:
 
 **Verdict:** adopt the island's row + the workflow bar's pure list-builder as the shared spine;
 Settings reuses the row; land subtractively. Ready for CD review, not yet code.
+
+## N. Storage: where Fichero keeps what is not a library (#8204, DRAFT, 2026-12-19)
+
+Owner's ask, 2026-12-19: everything Fichero stores outside a library goes into the app container's Application Support
+folder on the internal disk, which fills up on a small Mac. A person chooses where it goes, for example an external disk,
+and moves it there later. This section extends the one catalog (#1152 the deletable models folder, #1342 one download
+location, #2268 "model location"); it adds no second models screen. Engine paths are under `fichero-server/src/fichero_server/`.
+Related: `ai/local-runtimes.md` (the model store), `architecture/data-layer.md` (step 4.7, model storage),
+`source/engine-silent-failures.md` (`engine.silent.library-volume-dropped`, #6311).
+
+### 1. Inventory: what is written outside a library today
+
+Everything below hangs off one root, `server_state_dir()` (`db/paths.py:39`): `$FICHERO_BASE_PATH` when set, else
+`~/Library/Application Support/Fichero`, which in the sandboxed app is the container's Application Support. The model
+stores hang off `model_store_root()` (`db/paths.py:50`), which is that root unless `$FICHERO_MODEL_STORE_ROOT` is set (a
+harness opt-in, never set by the app). Sizes are **to measure** in step 1.1 on a typical install; the only size on record is
+one comment's figure for the TrOCR reader, 4.2 GB (`db/paths.py`, the `runtime.models-in-the-store` comment), and this spec
+states no other size as fact.
+
+| Kind | Where (under the store or base) | Code |
+|---|---|---|
+| Models: Hugging Face downloads | `models/hf/hub` | `db/paths.py` (`hf_hub_dir`, `pin_hf_caches`) |
+| Models: spaCy pipelines, Whisper, embeddings | `models/<type>/` | `llm/local_models.py:53`, `:190`, `:251`; `workflows/tools/audio_base.py:53` |
+| Models: YOLO weights | `models/yolo` | `llm/yolo_runtime.py:55` |
+| Models: Kraken | `kraken-models` | `llm/kraken_runtime.py:185-195` |
+| Models: MLX | under `models/`, and `mlx-runtime/` | `llm/mlx_model_store.py:252` |
+| Caches: recipe discovery | `discovery` | `recipes/discovery.py:59`, `:88` |
+| Training: a work dir per job (checkpoints, datasets) | `training/<job_id>` | `training/job.py:128` |
+| Other engine state (stays on the internal disk) | `app.duckdb`, `cloud-batch/`, `remote-read/`, `hpc-ssh/`, `hpc-keys/`, `Remote Access/`, `model_prices.json` | `db/storage.py:147`, `remote_read/job.py:70`, `remote_read/cloud_batch.py:103`, `security/remote_access_tls.py:36`, `llm/model_types.py:35` |
+| Outside the store (a leak) | rembg's `.u2net` folder in the person's home | `media/image_ops.py:248-252`, `data.models.every-download-in-the-store` (#8067) |
+| App side | Application Support (mobile capture queue), tmp staging | `Models/MobileCaptureQueue+Persistence.swift:50`, `Services/ExternalFileDropLoader.swift:147`, `Models/Document.swift:92` |
+
+Derived images (renditions, thumbnails) live inside the library's package today (`data-layer.md`, "Files"), so they
+travel with the library. A separate "Derived images" location is offered only if step 1.1 finds a derived-image cache
+outside a package.
+
+### 2. Settings › Storage (one pane, beside the models catalog)
+
+- `settings.storage.shows-what-is-kept` — **[GAP]** (#8204) the pane lists what Fichero keeps in kinds: Models, Caches,
+  Training (checkpoints and datasets), and Derived images only if step 1.1 finds any outside a library. Each row shows its
+  size in words ("12.4 GB"), its folder and the disk it is on. The size comes from one engine call that extends
+  `GET /api/local-models/disk-usage` (`api/routes/ai/local_models.py:195`), not from a second scan in the app.
+- `settings.storage.location-per-kind` — **[GAP]** (#8204) each kind has a location, by default the container's Application
+  Support, set with Choose… (an open panel). The choice is stored as a security-scoped bookmark plus its readable path; the
+  app resolves it and passes the engine one path per kind. `model_store_root()` stays the single resolver on the engine
+  side; a kind with no choice resolves to today's default.
+- `settings.storage.move-with-progress` — **[GAP]** (#8204) Move… copies a kind to the new place and shows bytes done of
+  total; Activity carries it as a job; Cancel leaves the old copy untouched. After the copy a verify step compares file
+  count, sizes and the hashes the store records (`data.models.integrity-by-hash`, #8085). Only a clean verify switches the
+  location, and only then is the old copy offered for deletion; it is never deleted silently.
+- `settings.storage.move-resumes` — **[GAP]** (#8204) a move writes a journal beside the target (source, target, files
+  done). A quit, crash or unplug mid-move leaves the old location in force. At the next launch the pane says "Move
+  interrupted: 9.1 of 12.4 GB copied" with Resume and Discard. Resume skips files that verify; Discard removes the partial copy.
+- `settings.storage.delete-unused` — **[GAP]** (#8204) a model row offers Delete through the existing route
+  (`DELETE /api/local-models/{type}/{id}`, `api/routes/ai/local_models.py:267`); the size freed is the size shown
+  (`data.models.delete-frees-what-it-says`, #8084). Caches and training leftovers offer Clear, the size in its confirmation.
+  A model a running job uses is not deletable, and the row says so.
+- `settings.storage.disk-missing-is-said` — **[GAP]** (#8204, extends `engine.silent.library-volume-dropped`, #6311) when a
+  kind's folder is on a disk that is not connected, the row says "Models are on 'Backup SSD', which is not connected.
+  Connect it, or choose another place." Its models show as unavailable in words; nothing is re-downloaded silently, no
+  error dialog appears and the app does not crash. Reconnecting the disk makes them available again with no restart.
+
+### 3. Sandbox and engine rules
+
+- `storage.bookmark-per-location` — **[GAP]** (#8204) one security-scoped bookmark per kind, made from the open panel,
+  reusing the pattern in `Services/FolderAccessManager.swift:254-281` and `Models/Originals/RememberedOriginalsRoot.swift:21-44`
+  rather than a third copy. The app starts access before it tells the engine the path and stops it when the engine
+  stops. A stale bookmark is refreshed on resolve; one that cannot resolve is the disk-missing case.
+- `storage.engine-reads-one-resolved-path` — **[GAP]** (#8204) the app passes each kind's resolved path at engine launch
+  (an environment variable, as `FICHERO_MODEL_STORE_ROOT` does for the harness) and on a change through one engine call.
+  The engine reads that path and no other, and does not scan volumes. A dev or test engine still refuses real-data paths
+  (`runtime.dev-engine-refuses-real-data`).
+- `storage.launch-with-disk-missing` — **[GAP]** (#8204) at launch an absent location is not created: the engine does not
+  `mkdir` a missing mount point, which would write onto the internal disk under `/Volumes`. That kind's status is
+  `unavailable`, listings keep every model and mark each unavailable, and a request that needs one gets a typed 503 in
+  words, the same shape as the library-volume 503.
+
+### 4. Build steps (one day each, app half and engine half together)
+
+#### Step 1.1 — inventory and sizes: one call says what is kept and how big (#8204)
+- Behaviours: `settings.storage.shows-what-is-kept`
+- Tests: to write: `test_storage_inventory.py` (in the engine's `llm` unit tests) (a base with a models, a caches and a training folder reports each kind's bytes; an empty kind reports 0; the rembg leak is listed as outside the store) and `StorageInventoryRowTests.swift` (in the app's Settings unit tests) (sizes in words, one row per kind).
+- Size: S
+
+#### Step 1.2 — a location per kind, resolved from a bookmark (#8204)
+- Behaviours: `settings.storage.location-per-kind`, `storage.bookmark-per-location`, `storage.engine-reads-one-resolved-path`
+- Tests: to write: `test_storage_locations.py` (in the engine's `llm` unit tests) (each kind resolves from the one path given; with none it resolves to today's default) and `StorageLocationBookmarkTests.swift` (a bookmark round-trips; a stale one refreshes; access starts before the engine is told and stops with it).
+- Size: M
+
+#### Step 1.3 — the disk is missing: said in words, nothing re-downloaded (#8204, #6311)
+- Behaviours: `settings.storage.disk-missing-is-said`, `storage.launch-with-disk-missing`
+- Tests: to write: `test_storage_disk_missing.py` (in the engine's `llm` unit tests) (location absent at launch: no folder created, the kind `unavailable`, a download refused rather than started, the typed 503 names the disk; reappearing makes it available without a restart) and `StorageDiskMissingRowTests.swift` (the row's words; models marked unavailable).
+- Size: M
+
+#### Step 1.4 — move with progress, verify, and resume after interruption (#8204)
+- Behaviours: `settings.storage.move-with-progress`, `settings.storage.move-resumes`
+- Tests: to write: `test_storage_move.py` (in the engine's `llm` unit tests) (copy, verify, switch; a verify mismatch keeps the old location; a move interrupted after N files leaves the old location in force and the journal records N; Resume copies only the rest; Discard removes the partial copy; the disk disappearing mid-move) and `StorageMoveProgressTests.swift` (progress from the job, Cancel, the interrupted row's words).
+- Size: M
+
+#### Step 1.5 — delete what is unused (#8204)
+- Behaviours: `settings.storage.delete-unused`
+- Tests: to write: `test_storage_delete.py` (in the engine's `llm` unit tests) (freed bytes equal the size shown; an in-use model refuses; Clear on caches) and `StorageDeleteConfirmationTests.swift`.
+- Size: S
+
+### Open questions (recommendations, not rulings)
+
+1. Move a kind in use (a running training job)? Recommend Move waits until the lane is idle and says so.
+2. One location for all kinds, or one each? Recommend one each, as asked, all defaulting to the container.
+3. Should the engine's other state (`app.duckdb`, keys) ever move? Recommend no: it stays on the internal disk, and the pane says so.
 
 ## Triaged from the backlog (2026-10-04)
 - `models.curated-catalog-clean-licences` — **[PARTIAL]** (#4611) ruling 2026-10-17: licence decides what

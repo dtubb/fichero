@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, journal, machines as machines_, runner_prep, steps
+from fichero_builder import actions, budget, client, daily_lock, journal, machines as machines_, push_gate, runner_prep, steps
 
 
 @dataclass(frozen=True)
@@ -1431,7 +1431,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
         paths.append(str(root))
     if pkg:
         paths.insert(0, str(pkg))
-        plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p) for x in ("-p", p)]
+        plugins = [x for p in cfg.pytest_plugins if importlib.util.find_spec(p.partition(".")[0]) and importlib.util.find_spec(p) for x in ("-p", p)]  # a dotted name raises when its package is missing
     args = ["-q", "-p", "no:cacheprovider", *(["--continue-on-collection-errors"] if per_file else [] if package or all_reds else ["-x"]), *(["-rp"] if report_passed else []), *cfgfile, *plugins,
             *(f"--deselect={c}" for c in DESELECT[0]), *files]
     # review 5 N5 + review 6 R1: `python -I` (no PYTHONPATH, no cwd); the tree's folders go in RIGHT AFTER the site-packages
@@ -1669,8 +1669,8 @@ def guards_on_current_base(root, since: str, head: str, pinned, cfg: Config, tre
     changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
     by = (changed,) if changed is not None else ()
     r = guards(tree, cfg, *by, **({"force": force} if force else {}))
-    if force and r["ok"]:  # local.train.sent-back-keeps-its-finding: the guards a train was red at run on head merged with the current base too
-        if (red := _forced_on_base(root, head, pinned, cfg, force, **scratch)) is not None:
+    if r["ok"]:  # #8091: the guards the diff selects (every guard without guards_by_diff) also run on head merged with the current base (what the train lands); `force` = the guards a train sent the step back for
+        if (red := _forced_on_base(root, head, pinned, cfg, force, changed, **scratch)) is not None:
             return red
     reds = [x for x in r.get("results") or [] if not x.get("ok")]
     if r["ok"] or not reds or not all(STALE_ENTRY.search(f"{x.get('stdout_tail', '')}\n{x.get('stderr_tail', '')}") for x in reds):
@@ -1706,19 +1706,19 @@ def _merged_with_base(root, head: str, pinned) -> tuple[str, str]:
     return ((_lines(root, *who, "commit-tree", tree_id, "-p", head, "-p", tip, "-m", "check: head merged with the current base") or [""])[0] if tree_id else ""), tip
 
 
-def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, **scratch) -> dict | None:
-    """The guards `force` names, run over head merged with the current base; the red result, or None when green or not runnable."""
+def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, changed: list[str] | None = None, **scratch) -> dict | None:
+    """The guards `force` names (every guard when empty), run over head merged with the current base, selected by `changed` as the first run is; the red result (a conflict or a missing tip is red), or None when green or head already holds the tip."""
     merged, tip = _merged_with_base(root, head, pinned)
-    if not merged:
-        return None
+    if not merged:  # no tip or a conflict is red (#8091); head already holding the tip is not
+        return None if tip and _git(root, "merge-base", "--is-ancestor", tip, head)["ok"] else {"ok": False, "reason": f"head does not merge cleanly with the current base {tip[:9] or '(no tip)'}: the merged-base run could not run", "results": []}
     mtree = _scratch_tree(root, merged, pinned, cfg, **scratch)
     try:
-        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0))
+        r = guards(mtree, replace(cfg, guard_skip=frozenset(cfg.guard_skip) | (frozenset(s.stem for s in Path(mtree).glob(cfg.guard_glob)) - set(force)), min_guards=0), changed, force) if force else guards(mtree, cfg, changed)
     finally:
         drop_tree(root, mtree)
     if r["ok"]:
         return None
-    return {**r, "reason": f"{', '.join(x['name'] for x in r['results'] if not x.get('ok'))}: red on head merged with the current base {tip[:9]}, the guard a merge train sent this step back for"}
+    return {**r, "reason": f"{', '.join(x['name'] for x in r['results'] if not x.get('ok'))}: red on head merged with the current base {tip[:9]}" + (", the guard a merge train sent this step back for" if force else "")}
 
 
 def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[str], force: tuple = ()) -> set[Path]:
@@ -2327,17 +2327,15 @@ def _project_blob(src: str, cmd: list) -> str:
 
 
 def _security_push(root, host: str, rbase: str) -> bool:
-    """The batch's history to the runner's persistent bare repo `<rbase>/security.git` (ref `scan`): only the objects it lacks travel, so
-    no full clone a run (the scratch tree's own .git is a worktree link or a --shared clone, pointing back at this machine's repo, so
-    rsync would ship no history). Done BEFORE the build lock is taken: it is local prep, not a heavy job. False when the runner refused."""
+    """The batch's history to the runner's persistent bare repo `<rbase>/security.git` (ref `refs/scan/<sha>`, the newest 200 kept; #8091: one shared `scan` ref failed two pushes at once with "incorrect old value provided"): only the objects it lacks travel, so no full clone a run (the scratch tree's own .git is a worktree link or a --shared clone, pointing back at this machine's repo, so rsync would ship no history). Done BEFORE the build lock is taken: it is local prep, not a heavy job. False when the runner refused."""
     head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     bare = f"{rbase}/security.git"
-    init = _ssh(host, f"git init --bare -q {shlex.quote(bare)}", 60)
+    init = _ssh(host, f"{{ test -d {shlex.quote(bare)}/objects || git init --bare -q {shlex.quote(bare)}; }} && git --git-dir={shlex.quote(bare)} for-each-ref --sort=-committerdate --format='%(refname)' refs/scan | tail -n +201 | while read r; do git --git-dir={shlex.quote(bare)} update-ref -d \"$r\"; done", 60)
     if not head or init.returncode:
         journal.append("check", state="build-remote-down", rung="security", runner=host, detail=init.stderr.decode(errors="replace")[-200:] or "no HEAD")
         return False
     env = {**_git_env(), "GIT_SSH_COMMAND": "ssh -o BatchMode=yes -o ConnectTimeout=10"}
-    push = run_command("security-push", _git_argv(root, ("push", "-q", "--force", f"{host}:{bare}", f"{head}:refs/heads/scan")), root, SCRATCH_CHECKOUT_S, env, as_jail=False)
+    push = run_command("security-push", _git_argv(root, ("push", "-q", "--force", f"{host}:{bare}", f"{head}:refs/scan/{head}")), root, SCRATCH_CHECKOUT_S, env, as_jail=False)
     if not push["ok"]:
         journal.append("check", state="build-remote-down", rung="security", runner=host, detail=f"push: {push['stderr_tail'][-200:]}")
     return push["ok"]
@@ -2371,10 +2369,10 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if not sync["ok"]:
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=f"{'checkout' if keep_git else 'rsync'}: {sync['stderr_tail'][-200:]}")
         return None
-    b = [a.replace(GATE, rbase) for a in (cmd or cfg.build)]
-    if "-derivedDataPath" in b[:-1]:
-        b[b.index("-derivedDataPath") + 1] = derived
-    b = [a for a in b if a != "-disableAutomaticPackageResolution"]  # its first build there resolves the packages into its own derived data
+    b = [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"]  # that flag goes: its first build there resolves the packages into its own derived data
+    i = b.index("-derivedDataPath") if "-derivedDataPath" in b[:-1] else 1 if Path(b[0]).name == "xcodebuild" else -1  # #8039: without one, Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
+    if i >= 0:
+        b[i:i + 2 * (b[i] == "-derivedDataPath")] = ["-derivedDataPath", derived]
     bundle = f"{rbase}/results/{name}.xcresult"  # a build only: Xcode refuses a bundle path that exists, so it is removed first
     b = with_result_bundle(b, bundle)
     pre = f"rm -rf {shlex.quote(bundle)} && mkdir -p {shlex.quote(rbase + '/results')} && " if "-resultBundlePath" in b else ""
@@ -2447,11 +2445,11 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         return {"ok": False, "skipped": False, "crashed": True, "remote_env_red": True, "remote": host, "results": [r]}
     if not r["ok"] and name != "perf" and not SOURCE_ERROR.search((r.get("errors") or "") + (r.get("stdout_tail") or "")) \
             and not (name in ("test", "ui", "swift-core", WORKER_TEST) and TEST_FAILED.search((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or ""))):
-        # 2026-12-06: Xcode 27 marks a failed Swift Testing run with an SF Symbol, not ✘, and prints `Failing tests:` on stderr;
-        # both were missed, so five real failures read as "the runner could not run the tests" and held every train
-        # a red that names no Swift source error is that Mac's (a missing component, a package fetch, a timeout), never the code's
-        journal.append("check", state="build-remote-env-red", rung=name, runner=host, detail=(r.get("stderr_tail") or "")[-200:])
-        _build_env_red(host, name, (r.get("stderr_tail") or "")[-200:])
+        # 2026-12-06: Xcode 27 marks a failed Swift Testing run with an SF Symbol, not ✘, and prints `Failing tests:` on stderr (TEST_FAILED); both were missed, so five real failures read as "the runner could not run the tests"; a red naming no source error is the Mac's
+        why = ((r.get("stdout_tail") or "") + "\n" + (r.get("stderr_tail") or "")).rpartition("Build complete!")[2].strip()[-300:] if name == "swift-core" else (r.get("stderr_tail") or "")[-200:]  # #8117: swift-core says what the test run printed after its build
+        r = {**r, "stderr_tail": why} if name == "swift-core" else r
+        journal.append("check", state="build-remote-env-red", rung=name, runner=host, detail=why)
+        _build_env_red(host, name, why)
         return {"ok": False, "skipped": False, "remote_env_red": True, "remote": host, "results": [r]}  # the row stays: its stderr says why
     r["remote"] = host
     if shared:
@@ -2595,28 +2593,26 @@ def worker_measure(root, cfg: Config, steps: list[str], pages: int = 30, wait_mi
 
 def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     """#6390 (owner 2026-11-07): what the build rung does not compile (the iOS Simulator app, the Swift test target; the device iOS app is `build_ios`, #7183), built once a day on
-    `[check].build_remote` from the stable tree at the loop's checkout, each with its own derived data there, under the same
-    locks; a green key is reused. None for a name = it could not run there (down, or a red that names no Swift source).
-    Never on this Mac (the owner's): no remote = nothing runs."""
+    `[check].build_remote` from the stable tree at the loop's checkout, each with its own derived data there, under the same locks (each build
+    takes the build lock anew, after any waiting train: #8091); a green key is reused. None for a name = it could not run there. Start/end rows."""
     if not cfg.build_remote:
         return []
-    out, was = [], _KEY[0]
+    out, was, t0, builds = [], _KEY[0], time.time(), {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}
     _KEY[0] = was or "daily-builds"  # #7816: the build lock file names its holder
+    journal.append("daily-builds", state="start", builds=list(builds), detail=f"the daily builds start: {', '.join(builds)}")
     try:
-        for name, argv in {**({"ios": tuple(cfg.build_ios)} if cfg.build_ios else {}), **cfg.daily_builds}.items():
-            r = _remote_build(root, cfg, tuple(argv), name)
-            out.append((name, r))  # an env red (could not run there) is kept, so the verb says why
+        for name, argv in builds.items():
+            out.append((name, daily_lock.hosted(root, cfg, name) or _remote_build(root, cfg, tuple(argv), name)))  # an env red is kept; [ci].daily_hosted: GitHub
     finally:
         _KEY[0] = was
+        journal.append("daily-builds", state="end", took_s=round(time.time() - t0), builds=[n for n, _ in out], freed_mb=daily_lock.drop_derived(cfg, [n for n, _ in out]))
     return out
 
-BUILD_YIELD_S = 2.0  # a lane's build rung that took the build lock while a train waits for it lets go and tries again this much later
+BUILD_YIELD_S, TRAIN_LINGER_S = 2.0, 180.0  # a lane's build rung that took the build lock while a train waits (or ran a rung under it TRAIN_LINGER_S ago, #8107) lets go and tries again BUILD_YIELD_S later
 
 
 def _build_tree_path(cfg: Config) -> str:
-    """The stable build tree of this Config: `[check].build_tree`; with `build_lock_per_runner` and a remote `build_remote`, one per
-    build runner entry (`<build_tree>-<host-and-dir>`), so two builds on two entries never rewrite one tree (2026-12-06: two trains
-    on the one tree failed on its index.lock)."""
+    """The stable build tree of this Config: `[check].build_tree`; with `build_lock_per_runner` and a remote `build_remote`, one per build runner entry (`<build_tree>-<host-and-dir>`), so two builds on two entries never rewrite one tree (2026-12-06: two trains on the one tree failed on its index.lock)."""
     slug = re.sub(r"[^A-Za-z0-9]+", "-", cfg.build_remote).strip("-") if cfg.build_lock_per_runner and cfg.build_remote not in ("", "local") else ""
     return cfg.build_tree + (f"-{slug}" if slug and cfg.build_tree else "")
 
@@ -2648,11 +2644,12 @@ def _build_busy(cfg: Config) -> set:
 
 
 def _train_waiting(lp: Path) -> bool:
-    """A train of a live process waits for the build lock (its `<lock>.train-<pid>-<thread>` file); a dead process's file is removed."""
+    """A train of a live process waits for the build lock (its `<lock>.train-<pid>-<thread>` file), or ran a rung under it less than TRAIN_LINGER_S ago (`-linger`, #8107); a dead process's file is removed."""
     for w in lp.parent.glob(lp.name + ".train-*"):
         try:
             os.kill(int(w.name.rsplit(".train-", 1)[1].split("-")[0]), 0)
-            return True
+            if not w.name.endswith("-linger") or time.time() - w.stat().st_mtime < TRAIN_LINGER_S:
+                return True
         except (ValueError, ProcessLookupError):
             w.unlink(missing_ok=True)
         except PermissionError:
@@ -2662,10 +2659,7 @@ def _train_waiting(lp: Path) -> bool:
 
 @contextlib.contextmanager
 def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = None):  # noqa: D401 - see _build_lock_path for which file
-    """local.train.build-lock-first: `[check].build_lock` held for one build. A merge train's build (its rung key starts `train `) says it
-    waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn.
-    With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken. A train's wait ends
-    at its deadline (`TRAIN_LIMIT.at`) with a TimeoutError too (#7730)."""
+    """local.train.build-lock-first: `[check].build_lock` held for one build. A merge train's build (its rung key starts `train `) says it waits first, so a lane's build rung that gets the lock meanwhile lets go at once and tries again: the train takes the next turn; #8107: for TRAIN_LINGER_S after it too. With `wait_s` (the Swift canary, #7274): a lock still held after that long is a TimeoutError, with no turn taken. A train's wait ends at its deadline (`TRAIN_LIMIT.at`) with a TimeoutError too (#7730)."""
     if not cfg.build_lock:
         yield
         return
@@ -2686,7 +2680,10 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
             while True:
                 try:
                     fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
+                    if train or not (_train_waiting(lp) or daily_lock.due(lp)):  # #8107/#8091: nor a train, nor daily builds waiting FIRST_S
+                        break
+                    fcntl.flock(f, fcntl.LOCK_UN)
+                    raise BlockingIOError
                 except BlockingIOError:
                     if time.time() - t0 >= wait_s:
                         raise TimeoutError(f"the build lock stayed held for {wait_s:g} s") from None
@@ -2694,7 +2691,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
         elif train:
             want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
             want.write_text(str(_KEY[0]))
-            at, t0 = getattr(TRAIN_LIMIT, "at", None), time.time()
+            at, t0 = getattr(TRAIN_LIMIT, "at", None), time.time()  # the wait ends in a build-lock-got row (#8107: the waits measured)
             try:
                 while True:  # #7730: a train rung waits no longer than the train's deadline (TRAIN_LIMIT.at), then a TimeoutError says why
                     try:
@@ -2706,11 +2703,12 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                         time.sleep(max(0.05, min(1.0, at - time.time())))
             finally:
                 want.unlink(missing_ok=True)
+            journal.append("check", state="build-lock-got", rung=str(_KEY[0]), waited_s=round(time.time() - t0, 1), holder=lp.read_text().strip()[:80])
         else:
-            said = False
+            said, daily = False, str(_KEY[0]) == "daily-builds"
             while True:
-                fcntl.flock(f, fcntl.LOCK_EX)
-                if not _train_waiting(lp):
+                daily_lock.take(f, lp, _train_waiting) if daily else fcntl.flock(f, fcntl.LOCK_EX)  # #8091: the daily builds poll, in line
+                if not _train_waiting(lp) and (daily or not daily_lock.due(lp)):
                     break
                 fcntl.flock(f, fcntl.LOCK_UN)
                 if not said:
@@ -2721,6 +2719,8 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
         f.write(f"{os.getpid()} {_KEY[0] or 'unnamed'}")
         f.flush()
         yield
+        if train:  # #8107 (train 044159 waited about 50 of 55 min: checks' Swift runs took the lock between its rungs): its next rung goes first
+            lp.with_name(f"{lp.name}.train-{os.getpid()}-linger").touch()
 
 
 def build_lock_free(cfg: Config) -> bool:
@@ -3454,7 +3454,6 @@ PERF_LINE = re.compile(r"^PERF-RESULT (\{.*\})\s*$", re.M)
 SECURITY_LINE = re.compile(r"^SECURITY-RESULT (\{.*\})\s*$", re.M)
 # the scanned directories are the project's: `[check.security].dirs` in harness.toml
 WAIVER_RE = r"#[[:space:]]*nosec|nosemgrep"
-APPROVED_LABEL = "security-waiver-approved"
 
 
 def _rung_alert(name: str, detail: str) -> None:
@@ -3659,7 +3658,7 @@ def _past_known_reds(run, changed: list[str], tracked: list[str], base, everythi
     and the cases left out.
     ponytail: base is judged per FILE (_base_runs' FILE-RESULTS); a case-level base judge needs per-case results from the base run.
     ponytail: the head run stops at its first red (-x), so k known reds cost k+1 runs; a run without -x would cost one."""
-    from . import ci
+    from . import affected, ci
     known = _known_reds()
     left_out: list[str] = []
     while True:
@@ -3672,7 +3671,7 @@ def _past_known_reds(run, changed: list[str], tracked: list[str], base, everythi
             break
         cases = [c for c in ci.failing("\n".join(x.get("stdout_tail") or "" for x in r.get("runs") or [r])) if c not in left_out]
         files = {c: _tracked_file(c.split("::")[0], tracked) for c in cases}
-        if not cases or any(not f or f in changed for f in files.values()):
+        if not cases or any(not f or f in changed or affected.under_touched_dir(f, changed) for f in files.values()):
             break
         new = [c for c in cases if c not in known]
         red_on_base = base(sorted({files[c] for c in new})) if new and base else {}
@@ -4664,16 +4663,6 @@ def _added_lines(root, since: str, head: str, dirs: tuple[str, ...]) -> list[tup
     return out
 
 
-def _issue_is_approved(n: int) -> bool:
-    """The issue carries the `security-waiver-approved` label (only the owner or the manager applies it). `gh` unavailable, unauthenticated
-    or any error = not approved: a lookup that cannot answer never approves."""
-    try:
-        r = subprocess.run(["gh", "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name"], capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return r.returncode == 0 and APPROVED_LABEL in r.stdout.split()
-
-
 def _entries(doc) -> int:
     """How many findings a baseline file holds: bandit's {"results": [...]} or gitleaks's bare list."""
     return len(doc.get("results", [])) if isinstance(doc, dict) else len(doc)
@@ -4688,7 +4677,9 @@ def security_lints(root, since: str, head: str, approved=None, dirs: tuple[str, 
     base_c, base_lines = _grep_waivers(root, since, dirs)
     head_c, head_lines = _grep_waivers(root, head, dirs)
     issues = sorted({int(i) for line in head_lines if line not in set(base_lines) for i in re.findall(r"\(#(\d+)\)", line)})
-    out += sr.waiver_ratchet(base_c, head_c, issues, approved or _issue_is_approved)
+    why: dict[int, str] = {}
+    out += sr.waiver_ratchet(base_c, head_c, issues, approved or (lambda i: sr.issue_is_approved("".join(_lines(root, "remote", "get-url", "origin") or []), i, why)))
+    out += [f"could not ask GitHub: issue #{i}: {r}" for i, r in sorted(why.items())]  # apart from "not labelled"
     for f in ("scripts/bandit_baseline.json", "scripts/gitleaks_baseline.json"):
         old, new = _lines(root, "show", f"{since}:{f}"), _lines(root, "show", f"{head}:{f}")
         if old is not None and new is not None:
@@ -4765,16 +4756,16 @@ def _runner_alert(why: str) -> None:
 RUNNER_FAULT = re.compile(r"^REFUSED: (\S+) (?:is not installed on the runner|is \S+ on the runner, the pin is)")
 
 
-def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins: dict, osv_on: bool) -> dict:
-    """The scan on cfg.build_remote. A result whose every REFUSED line is the runner's (a tool missing there, or at another version
-    than the pin) carries `_runner_refused` (those tools), so the caller tries the next runner."""
+def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins: dict, osv_on: bool, only: str = "", lock_wait_s: float | None = None) -> dict:
+    """The scan on cfg.build_remote (`only`: that scanner alone, push_gate's). A result whose every REFUSED line is the runner's (a tool
+    missing there, or at another version than the pin) carries `_runner_refused` (those tools), so the caller tries the next runner."""
     # the runner's ssh PATH is only the system dirs; a leading ~/ becomes $HOME/ (expanded there, so it sits inside double quotes), the rest is quoted
     parts = [*(cfg.security.get("path") or SECURITY_PATH), "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     path = ":".join('"$HOME/"' + shlex.quote(d[2:]) if d.startswith("~/") else shlex.quote(d) for d in parts)
-    scan = shlex.join([_gate_python(cfg, GATE), "scripts/security_scan_run.py", "--since", since, "--head", head, "--pins", json.dumps({**pins, "osv-scanner-enabled": osv_on})])
+    scan = shlex.join([_gate_python(cfg, GATE), "scripts/security_scan_run.py", "--since", since, "--head", head, "--pins", json.dumps({**pins, "osv-scanner-enabled": osv_on}), *(("--only", only) if only else ())])
     # the pin check first (its report goes to stderr; a mismatch is the scan's own REFUSED line), then the scan under the same PATH
     script = f"export PATH={path}; scripts/install_security_tools.sh --check >&2; {scan}"
-    rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)))  # the scan keeps its own budget
+    rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)), **({"lock_wait_s": lock_wait_s} if lock_wait_s else {}))  # the scan keeps its own budget
     if rr is None:  # unreachable: the runner's fault too, the next one scans
         return {"_runner_refused": ["(unreachable)"]}
     r = rr["results"][0]
@@ -5514,18 +5505,18 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             if "security" not in seen:
                 seen["security"] = security(tree, since, head, names, cfg)
             return seen["security"]
-
+        gate_scan = lambda: push_gate.gate(seen, tree, since, head, cfg, scan)  # noqa: E731 - the push gate's row: gitleaks alone when the scanners are owed
         def guards_rung() -> dict:
             local = lambda c: guards_on_current_base(root, since, head, pinned, c, tree, force=tuple(train_guards), data_from_head=tuple(guard_data), stricter_from_head=stricter)  # noqa: E731
             if guard_data or stricter or train_guards:  # the hosted overlay is the pinned copy alone: a head's own guard data or stricter guard stays here
                 return local(cfg)
             changed = _lines(root, "diff", "--name-only", "--no-renames", f"{since}...{head}") if cfg.guards_by_diff else None
-            return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, scan, lane,
+            return guards_from_actions(root, head, (_lines(pinned, "rev-parse", "HEAD") or [""])[0], cfg, tree, changed, local, gate_scan, lane,
                                        since=since, pinned=pinned)
         out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
             ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
-            ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), scan, lane,
+            ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), gate_scan, lane,
                                                       lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only))),
             ("guards", guards_rung),
             ("security", scan),

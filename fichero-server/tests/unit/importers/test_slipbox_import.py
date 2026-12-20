@@ -110,7 +110,7 @@ def test_cli_import_slipbox_invokes_importer(monkeypatch, tmp_path):
         cli.app,
         [
             "--base-url",
-            "http://remote-engine.test",
+            "https://remote-engine.test",
             "import-slipbox",
             "--library-path",
             str(tmp_path / "Sample.fichero"),

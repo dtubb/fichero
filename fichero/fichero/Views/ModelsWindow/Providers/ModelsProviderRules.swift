@@ -152,11 +152,21 @@ enum ModelsProviderRules {
 
     /// The sidebar's provider rows split by where they run (owner 2026-12-09): Local holds the catalog's local entries
     /// (runtimes and built-ins), Cloud the rest, each the added rows (needing you first) and, while searching, the available
-    /// ones too. The catalog's own `isLocal` flag decides; nothing else.
-    static func sidebarSplit(_ rows: [Row], query: String) -> (local: [Row], cloud: [Row]) {
+    /// ones too; Cloud also holds every provider that has a model in the cloud list.
+    /// The catalog's own `isLocal` flag decides; nothing else.
+    static func sidebarSplit(
+        _ rows: [Row], query: String, models: [ActivityModelEntry] = []
+    ) -> (local: [Row], cloud: [Row]) {
         let found = groups(rows, query: query)
-        let shown = found.added + (query.trimmingCharacters(in: .whitespaces).isEmpty ? [] : found.available)
-        return (shown.filter(\.isLocal), shown.filter { !$0.isLocal })
+        let searching = !query.trimmingCharacters(in: .whitespaces).isEmpty
+        let shown = found.added + (searching ? found.available : [])
+        // A cloud provider with a model in the cloud list has its row though it is not marked added
+        // (`models.window.cloud-rows-are-the-cloud-lists-providers`, #8110).
+        let listed = found.available.filter { row in
+            !row.isLocal && !shown.contains(where: { $0.type == row.type })
+                && models.contains { $0.place == .cloud && Self.models(of: row, in: [$0]).count == 1 }
+        }
+        return (shown.filter(\.isLocal), (shown + listed).filter { !$0.isLocal })
     }
 
     /// The Add Provider page's providers, Local then Cloud by the catalog's flag, every catalog provider (added ones too, with

@@ -22,6 +22,9 @@ computer has no character for this" never stops the work.
 `historical-text-normalization.md` owns what is *done* with text (normalising, dating,
 matching names across scripts, detecting language, translating). This slice owns how
 language, script, direction and signs are *recorded*.
+`knowledge/kg-all-languages.md` (#8183) owns how the knowledge steps (tokens, entities, merge, statements,
+paragraph) read these records for every language: the language profile, the hard cases, the coverage matrix and the
+order in which script families are brought in.
 
 ## The design
 
@@ -241,10 +244,19 @@ Language and script
   called by `representation.create` and by `segment.update` — refuses a private-use code the
   library has not declared. Tested by
   `tests/unit/models/test_project_declared_scripts.py::TestTheRefusalIsLive` (through the real
-  action) and `::TestADeclaredScriptResolves`. **The language half needs nothing built**: the
-  field holds a name, so the declaration and the value are the same string, and a project
-  working in an unregistered language already writes its name — a `LibraryLanguage` table would
-  be a second place holding one fact, and a test pins its absence.
+  action) and `::TestADeclaredScriptResolves`. **The language half is a library settings record** (owner ruling, 2026-12-19, #8125): the
+  library's languages are an ordered list of language tags, kept in the library's settings and
+  chosen from the registry (`source.lang.library-languages`); they feed Set Up's questions, the
+  language group of the Recipes window's Inspector and the chain of translation hops
+  (`processing-model.md`, rulings 13 and 14). A language not in the registry is declared there, as
+  a script is. The earlier statement that no `LibraryLanguage` table exists, and the test that pins
+  its absence (`fichero-server/tests/unit/models/test_project_declared_scripts.py`, lines 223 to 227),
+  are superseded: that test must change with the table.
+- `source.lang.library-languages` — **[GAP]** (#8125, #7162; engine) a library holds an ordered list of language
+  tags in its settings record; adding one that the registry lacks declares it; Set Up, the Inspector and a translate
+  step read the list, and no step carries a language of its own that the list does not hold. *Test (to write):*
+  `test_library_languages.py` (in the server's models unit tests), aLibraryHoldsOrderedLanguageTags and
+  anUnregisteredLanguageIsDeclaredOnce; and the absence test above is replaced by it.
 - `source.lang.unknown-is-not-unexamined` — **[OK]** (→ #4938) "unknown" and "not yet looked at" are
   different. **This is a rule about CONTROL FLOW and not only about storage**, which is the thing
   a reader of the three states is most likely to miss: examined-and-undetermined must STOP the
@@ -261,7 +273,7 @@ Language and script
   falls through the cascade again
   (`tests/unit/api/test_many_languages_per_page.py::TestAFactCanBeClearedNotOnlyCorrected::test_a_cleared_fact_falls_through_the_cascade_again`),
   which is the third state proved live rather than in a resolver.
-- `source.lang.cascade` — **[OK]** (→ #4938) language and script inherit downward and can be
+- `source.lang.cascade` — **[PARTIAL]** (→ #4938) language and script inherit downward and can be
   overridden at any level (direction inherits the same way: see `source.dir.per-segment`). The rungs
   are reading → segment → document → project, with a pinned request above all of them; a character
   is a segment (`source.segment.open-kinds`), so the character level needs no rung of its own.
@@ -270,11 +282,17 @@ Language and script
   `::TestScriptIsItsOwnFact::test_it_falls_back_and_says_which_rung_answered`. The project rung is
   pinned separately at
   `tests/unit/models/test_project_declared_scripts.py` because it is the only rung that can REFUSE
-  a value rather than supply one.
+  a value rather than supply one. Not yet: (#8185, source model review 2026-12-19) the resolver's rungs are tested; inheritance "at any level" is not adopted by every consumer (`source.lang.cascade-walks-the-parent-segments` lists the ones missing), so the resolver is right and the behaviour is partial.
 - `source.lang.says-where-from` — **[OK]** (→ #4938) a shown value says which level it came from
   (`LanguageResolution.level`, the same `LEVEL_*` constants `language_meta` stores). Tested by
   `tests/unit/llm/test_language_cascade_levels.py::TestTheLevelIsTheRungTheAnswerCameFrom::test_a_fallback_reports_the_rung_it_came_from_not_the_one_that_asked`.
 - `source.lang.cascade-walks-the-parent-segments` — **[PARTIAL]** (engine built 2026-11-11: `resolve_language`, `resolve_script` and `resolve_direction` take `ancestors` (the segment's parents, nearest first) and walk the segment, then each parent, before the document; the answer names the segment that gave it (`LanguageResolution.segment_id`) and says it in its basis ("recorded on its region"); a parent examined and undetermined stops the walk; `GET /api/source-settings/resolve` passes the parents (`segment_ancestors`). *Test:* `tests/unit/llm/test_language_cascade_levels.py::TestTheSegmentRungWalksUpItsParents`. Not built: `segment_id` in the route's answer (the app reads the basis), the page text's spans (`_direction_of`, which `settle_neutral_directions` already covers for direction), one answer per page for every segment; → #4938; owner 2026-11-11: a value set on the page or a region is "inherited by the word", and the user should see where it comes from. Code: `_stated_fact` reads the one holder, so the segment rung asks only the segment itself; only direction for neutral lines takes its block's or page's (`settle_neutral_directions`)) the segment rung walks UP the segment's parents (word → line → region → page segment) before the document rung, and `LanguageResolution` names the segment that answered as well as its level, so the app can say "from region 2". One answer per page carries every segment's resolved script, language and direction with their source (`source.editor.segment-row-shows-its-facts-as-icons`). *Test:* `tests/unit/llm/test_language_cascade_levels.py` (a case per parent level).
+- `source.lang.unknown-stops-its-own-fact` — **[GAP]** (#8185, #4938; source model review 2026-12-19: language, script and direction are three
+  facts) a parent that states one fact as examined and unknown stops the walk for that fact alone: a region whose
+  language is unknown stops language inheritance for its lines, and their script and direction still resolve from the
+  region's script and direction, else further up. Acceptance: a region with language unknown, script `Arab` and nothing
+  stated for direction gives its line language unknown, script `Arab` and the direction derived from the script.
+  *Test (to write):* `test_unknown_stops_its_own_fact_8185.py`.
 - `source.lang.reading-overrides` — **[OK]** (→ #4938) a reading's own language and script win for
   that reading — a transliterated reading of a Latin-script line is in Arabic script and the line is
   not. Tested by
@@ -294,8 +312,8 @@ Direction
 - `source.dir.per-segment` — **[PARTIAL]** (→ #4938; the line/column succession clause is
   **[GAP]** → #5087) direction is set per segment: four straight directions, alternating
   (`boustrophedon`), or follows the baseline. **The six values, the cascade and the refusals are
-  built**: `tests/unit/llm/test_direction_cascade.py::TestTheVocabulary::test_the_six_directions_a_manuscript_needs`
-  names them, `::TestItWalksTheSameRungs` walks the same four rungs language does,
+  built**: `tests/unit/llm/test_direction_cascade.py::TestTheVocabulary::test_the_seven_directions_a_manuscript_needs`
+  names them (seven since `ttb-lr`, `source.dir.ttb-lr`), `::TestItWalksTheSameRungs` walks the same four rungs language does,
   `::TestTheDerivation` works a direction out from the script and reports `level=derived-from-script`
   so a derived answer is never mistaken for a chosen one, and
   `tests/unit/api/test_many_languages_per_page.py::TestTheWritePathRefusesWhatTheReadPathWouldNotUnderstand::test_a_direction_outside_the_six_is_refused`
@@ -324,20 +342,52 @@ Direction
   (`SourceDirection`, `SourceDirectionMenu`;
   `ImportedPageDrawsItsBoxesTests.testADirectionStatedOnASourceIsOneUndoableSettingThatReReadsTheReader`).
   A segment's own direction is the Segment menu's (`segment.update_many`).
-- `source.dir.logical-order-stored` — **[OK]** (→ #4938) stored text is in reading order; mixed
+- `source.dir.logical-order-stored` — **[PARTIAL]** (→ #4938) stored text is in reading order; mixed
   direction in a line follows the Unicode bidirectional rules on display. Nothing in the engine
   reorders a string: a mixed-direction reading round trips byte for byte and resolving a direction
   does not touch the text
   (`tests/unit/llm/test_direction_cascade.py::TestStoredTextIsNeverReordered`, both tests), and a
   right-to-left line read from PAGE XML is not reordered on the way in
   (`tests/unit/formats/test_pagexml_read.py`). Bidi is a DISPLAY rule, and the test that matters is
-  the one asserting the engine does nothing.
-- `source.dir.ttb-lr` — **[GAP]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
+  the one asserting the engine does nothing. Not yet: (#8185, source model review 2026-12-19) the storage half is pinned (the engine reorders nothing); the display half, a mixed-direction line drawn by the bidirectional rules on every surface, is tested nowhere and is `source.dir.reader-lays-out` [PARTIAL].
+- `source.dir.order-follows-the-resolved-direction` — **[GAP]** (#8185, #4938, #5087; source model review 2026-12-19) where text is composed
+  from geometry (a line from its words, a region from its lines, a page with no stated reading order), the order
+  comes from the segment's resolved direction and its lines' succession through the cascade: words right to left in
+  an `rtl` line, top to bottom in a `ttb` or `ttb-lr` column, columns right to left for `ttb` and left to right for
+  `ttb-lr`. No composer orders by a direction of its own (today the line composer in `segment_readings.py` reorders the words of an `rtl` line only). Acceptance:
+  an Arabic line, a Japanese page of right-to-left columns and a Mongolian page of left-to-right columns, each with
+  its words stored out of order, compose in reading order. *Test (to write):*
+  `test_order_follows_the_resolved_direction_8185.py`.
+- `source.dir.ttb-lr` — **[PARTIAL]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
   is vertical with columns advancing right to left (Chinese, Japanese, Korean; `vertical-rl`), and
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;
   `vertical-lr`). A PAGE file's `textLineOrder` maps into it on import; the direction cascade
   derives it from the script (Mongolian script gives `ttb-lr`) when nothing is stated; the write
   path accepts it and the Reader lays it out. (Ruled 2026-10-04.)
+  **Built 2026-12-15, engine:** `ttb-lr` is in `language_policy.DIRECTIONS`, so `segment.update` and
+  `source_setting.set` accept it and the Inspector's direction row lists it; the cascade derives it
+  from `Mong` and `Phag`, and Set Up's default for them is that derivation; inside one line it is
+  top to bottom (`layout_order.line_axis`: the proposed baseline, the estimated cut, the line join)
+  (`fichero-server/tests/unit/llm/test_direction_ttb_lr_5173.py`). PAGE's `readingDirection="top-to-bottom"`
+  with a `textLineOrder` of `left-to-right`, on the element or nearest above it, reads as `ttb-lr`
+  and is written back as the two attributes; a line alone in `ttb-lr` under a region that states
+  nothing is reported in the loss report
+  (`fichero-server/tests/unit/formats/test_pagexml_text_line_order_5173.py`). TEI writes it as
+  `writing-mode: vertical-lr` and reads that back
+  (`fichero-server/tests/unit/formats/test_tei_ttb_lr_5173.py`). The served Reader page draws a
+  page whose lines resolve `ttb-lr` as `vertical-lr`
+  (`fichero-server/tests/unit/api/test_reader_lays_out_ttb_lr_5173.py`, the page's own script run
+  in node).
+  **Built 2026-12-16, app:** the app draws a `ttb-lr` line as a column wherever it draws `ttb` as one:
+  the label on the image, the Inspector's Edit… field, the Reader's row, the magnifier strip, the
+  Segments row and its arrow (`SegmentLabel.isVertical`; `SegmentLabelTests`,
+  `InspectorEditReadingTests`, `PreviewVerticalPageTests`, `SegmentsPaneTests`, `SegmentsFilterTests`,
+  written and not run on the machine that wrote them).
+  **Not built:** every test file is written for its test: the corpus has no Mongolian page with a
+  stated licence, so no real file has been read; the app's own direction list
+  (`SegmentEdit.directions`, the Edit › Segments menu) does not offer `ttb-lr`; the description of
+  `Document.direction` in the contract still lists six values; and the layout has not been seen in the
+  running app.
 - `source.dir.reader-lays-out` — **[PARTIAL]** (#4938) the Reader lays text out in its direction, and
   falls back to reading order plus the shape on the image where it cannot. **App work, and honestly
   untested** — `test_direction_cascade.py` says so in its own header rather than implying coverage.

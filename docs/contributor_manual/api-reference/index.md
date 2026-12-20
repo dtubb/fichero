@@ -1916,6 +1916,7 @@ Spec: `docs/contributor_manual/specs/source/models-chains-and-projects.md` (`sou
 - `POST /api/auth/sign-in-by-key` — sign in with a trusted key from a device the engine has not seen: on the first success the engine registers that device.
 - `GET /api/kg/comments` — the live comments on one node, oldest first; a reply carries its `parent_id`.
 - `GET /api/kg/review-precision` — per maker (provider, model, prompt version) and per kind: how much of what a person reviewed they verified (#7758).
+- `GET /api/pages/{document_id}/checked?work=names|statements` — whether a person has marked the page's names (or statements) checked: `{checked, by, at, cleared}`, where `cleared` says in words that a correction of the reading changed the text under the mark. The mark is written by the audited, undoable actions `page.mark_checked` and `page.unmark_checked` through `POST /api/actions/invoke` (#5545).
 - `PUT /api/pair/own-devices` — turn signing in on your own devices on or off (`signin.own.*`, #6568); turning it on mints a new enrollment secret, stored only as a hash.
 - `POST /api/recipes/candidates/add` — add a model by its id or address (`models.manage.add-by-id-or-url`, #6588): one bookmarked card, filled in from the Hub; never chosen by the recipe rules until it is set up.
 - `POST /api/recipes/candidates/bookmark` — keep a found card without downloading it (`models.bookmark.kept-not-added`, #5460).

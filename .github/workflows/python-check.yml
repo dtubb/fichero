@@ -5,8 +5,10 @@ name: Python check
 # starts it (gh workflow run from builder/guards, the pinned land-branch commit: never the batch's own copy of this file), with the
 # batch head, its base, the test paths to run green on the head, the owed files that must be red on the base, and a key that names
 # the run. Two jobs: "python (base)" runs each owed file, taken from the head over the base tree, and fails naming every one that
-# passes there (OWED-GREEN); "python (head)" runs the paths on the head and fails with pytest's FAILED lines. Read-only token, no
-# secrets, nothing cached (the batch's own code runs here).
+# passes there (OWED-GREEN); "python (head N/M)" runs its share of the paths on the head and fails with pytest's FAILED lines. #8091:
+# the "plan" job deals the paths (dirs file by file) by test count to as few head legs as keep each near 600 tests (at most 12), with
+# this workflow's own scripts/ci_shard_tests.py, so a big owed dir is minutes, not half an hour, and a small check is still one leg.
+# Read-only token, no secrets, nothing cached (the batch's own code runs here).
 on:
   workflow_dispatch:
     inputs:
@@ -32,26 +34,58 @@ permissions:
   contents: read
 
 jobs:
-  python:
-    name: python (${{ matrix.mode }})
+  plan:
+    name: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [base, head]
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     env:
-      MODE: ${{ matrix.mode }}
       SHA: ${{ inputs.sha }}
       BASE: ${{ inputs.base }}
       OWED: ${{ inputs.owed }}
       PATHS: ${{ inputs.paths }}
     steps:
-      - name: Choose the files of this leg
+      - name: Check the inputs
         run: |
-          # no `a && b || c` in the expression language: an empty owed list would fall through to paths
-          if [[ "$MODE" == base ]]; then f="$OWED"; else f="$PATHS"; fi
-          echo "FILES=$(printf '%s' "$f" | tr -s '[:space:]' ' ')" >> "$GITHUB_ENV"  # one line, spaces only, no glob expansion
+          for v in "$SHA" "$BASE"; do
+            [[ "$v" =~ ^[0-9a-f]{40}$ ]] || { echo "not a 40-hex sha: $v"; exit 1; }
+          done
+          for f in $PATHS $OWED; do
+            [[ "$f" =~ ^(fichero-server|fichero-builder)/[A-Za-z0-9_./-]+$ && "$f" != *..* ]] || { echo "not a path this workflow runs: $f"; exit 1; }
+          done
+      - uses: actions/checkout@v7  # this workflow's own commit (the pinned land branch): its shard script, never the batch's
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /fichero-server/tests/perf_ratchet.py
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+          path: head
+          persist-credentials: false
+      - id: plan
+        name: Deal the paths to head legs by test count
+        run: echo "matrix=$(python3 scripts/ci_shard_tests.py --plan head "$PATHS" "$OWED")" >> "$GITHUB_OUTPUT"
+
+  python:
+    name: python (${{ matrix.mode }}${{ matrix.mode == 'head' && format(' {0}/{1}', matrix.shard, matrix.of) || '' }})
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      MODE: ${{ matrix.mode }}
+      SHA: ${{ inputs.sha }}
+      BASE: ${{ inputs.base }}
+      LEG: ${{ matrix.files }}
+    steps:
+      - name: Choose the files of this leg
+        run: echo "FILES=$(printf '%s' "$LEG" | tr -s '[:space:]' ' ')" >> "$GITHUB_ENV"  # one line, spaces only, no glob expansion
       - name: Check the inputs
         run: |
           for v in "$SHA" "$BASE"; do

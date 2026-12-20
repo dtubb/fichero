@@ -208,6 +208,8 @@ def test_a_rules_only_edit_starts_no_drain_and_no_re_exec_and_the_rules_are_read
     monkeypatch.setattr(queue, "reexec", lambda: execs.append(1))
     monkeypatch.setattr(queue, "reread_rules", lambda procs, root: reread.append(root))
     monkeypatch.setattr(queue, "follow_due", lambda: False)
+    from fichero_builder import builder_suite  # its threads ran the real suite on this tmp root and journaled after the teardown
+    monkeypatch.setattr(builder_suite, "tick", lambda root: None)
     n = []
 
     def sleep(s):
@@ -221,6 +223,7 @@ def test_a_rules_only_edit_starts_no_drain_and_no_re_exec_and_the_rules_are_read
     with pytest.raises(SystemExit):
         queue.run(fake.procs, workers_n=1, push=False, forever=True, heartbeat=True, out=lambda s: None)
     assert reread == [str(state)] and execs == [] and not any(drains), "read again once, no drain, no re-exec"
+    assert [r["helper"] for r in journal.read() if r.get("state") == "helper-error"] == [], "no helper ran the real suite on this tmp root"
 
 
 def test_reread_rules_swaps_the_procs_fields_and_a_bad_file_keeps_them(state, monkeypatch):
@@ -506,3 +509,36 @@ def test_the_jail_window_nudge_retries_enter_while_a_collapsed_paste_is_unsent(s
     queue.real_watchdog(state, lambda lane: None, lambda lane, text: "")([])
     assert got["nudge"]({"id": "lane-x"}, "go on") == ""
     assert [c[-1] for c in calls if c[0] == "send-keys"] == ["go on", "Enter", "Enter"], "Enter again while the paste is unsent"
+
+
+def test_a_check_held_for_the_drain_keeps_its_place_and_its_fix_round(state, monkeypatch):
+    """#8091 (manager 2026-12-18): a chain that waited for a ladder slot into a drain starts no ladder on the old code. Its step goes
+    back to `done` and is checked again on the new code: no round counted, no red, no block, no alert."""
+    lane(state)
+    lanes = queue.load()
+    lanes[0]["steps"][0]["rounds"] = 1
+    queue.save(lanes)
+    fake = Fake()
+    real, calls = fake.procs.chain, []
+
+    def chain(lane_, step, stage):
+        calls.append(step["step"])
+        if len(calls) == 1:
+            stage("checking")
+            return {"ok": False, "kind": "drain-held", "why": "new code on disk: the check waits for the loop's re-exec", "findings": "", "evidence": ""}
+        return real(lane_, step, stage)
+    fake.procs.chain = chain
+    monkeypatch.setattr(queue, "count_slots", lambda *a, **k: 0)
+    assert run(fake) == 0
+    assert calls[:2] == ["1.1", "1.1"], "the same step is checked again"
+    assert queue.load()[0]["steps"][0].get("rounds") == 1, "the held check is no fix round"
+    assert not _rows(state) and not [r for r in journal.read() if r["event"] == "alert"]
+    assert "blocked" not in [r.get("state") for r in journal.read() if r["event"] == "queue"]
+
+
+def test_a_ladder_does_not_start_while_the_loop_drains(monkeypatch):
+    from fichero_builder import work
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    assert work.DRAINING[0]() is True
+    monkeypatch.setattr(queue, "DRAIN", [False])
+    assert work.DRAINING[0]() is False

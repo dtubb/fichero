@@ -2,6 +2,8 @@
 
 from unittest.mock import patch, AsyncMock
 
+from fichero_server.api.routes.research import crud
+
 import pytest
 
 
@@ -111,9 +113,11 @@ def test_plan_crud(client, db):
     assert "Updated plan description" in patch_resp.json()["description"]
 
 
-@pytest.mark.asyncio
-async def test_plan_term_planning_generates_metadata(client, db):
+def test_plan_term_planning_generates_metadata(client, db, monkeypatch):
     """Term-driven plan creation stores the agent's planning output."""
+    from fichero_server.execution import jobs
+
+    monkeypatch.setattr(jobs._scheduler, "wake", lambda *_a, **_k: None)  # the test runs the job itself
     mock_agent = AsyncMock(
         return_value={
             "result": (
@@ -145,8 +149,10 @@ async def test_plan_term_planning_generates_metadata(client, db):
         )
 
     assert plan_resp.status_code == 200
-    plan = plan_resp.json()
-    assert plan["metadata"]["research_term"] == "mining term"
+    assert plan_resp.json()["metadata"]["research_term"] == "mining term"
+    with patch("fichero_server.api.routes.research.crud.react_agent", mock_agent):
+        crud._run_plan_job(db, plan_resp.json()["id"])  # the job the route queued (`test_research_runs_are_activity_jobs.py`)
+    plan = client.get(f"/api/research/plans/{plan_resp.json()['id']}").json()
     assert plan["metadata"]["research_plan"]["archives"] == ["national archives"]
     assert plan["metadata"]["research_plan"]["locations"] == ["Bogota", "Medellin"]
     assert plan["metadata"]["research_plan"]["multilingual_terms"]["es"] == [

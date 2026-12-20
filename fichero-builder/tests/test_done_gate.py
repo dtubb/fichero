@@ -1,6 +1,7 @@
 """A worker's DONE is predicted red while its branch holds a merge commit over origin/<land branch>; the fix is named."""
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -90,3 +91,46 @@ def test_predict_red_rewrites_out_of_order_trailers_at_the_worktrees_head_given_
     new = git(w, "rev-parse", "HEAD")
     assert new != old and autofix.trailers_in_order(git(w, "log", "-1", "--format=%B") + "\n")
 
+
+
+def test_a_done_is_refused_while_a_touched_directory_test_or_a_guard_is_red_on_the_branch_merged_with_the_current_base(wt, monkeypatch, tmp_path):
+    """#8091 part 3: the same checks in the DONE hook, model-independent; the red output goes back to the session."""
+    from fichero_builder import check_tool, queue
+    w, pinned = wt
+    commit(w, "b.txt")
+    head = git(w, "rev-parse", "HEAD")
+    cfg = check_tool.Config()
+    stub = tmp_path / "bin"  # the gate's interpreter has no ruff on PATH; a clean one stands in, so the test never depends on the host's
+    stub.mkdir()
+    (stub / "ruff").write_text("#!/bin/sh\nexit 0\n")
+    (stub / "ruff").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{stub}:{os.environ['PATH']}")
+    (w / "srv/src/srv/db").mkdir(parents=True)
+    (w / "srv/src/srv/db/store.py").write_text("X = 1\n")  # ruff lints what the diff names
+    monkeypatch.setattr(queue, "precheck", lambda *a: (0, "all green"))
+    monkeypatch.setattr(queue, "changed_files", lambda *a: (head, "", ["srv/src/srv/db/store.py"]))
+    monkeypatch.setattr(check_tool, "load", lambda p: cfg)
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("m" * 40, "t" * 40))
+    monkeypatch.setattr(check_tool, "_forced_on_base", lambda *a: {"reason": "check_x: red on head merged with the current base", "results": [{"name": "check_x", "ok": False, "stdout_tail": "boom"}]})
+    monkeypatch.setattr(check_tool, "_py_blobs", lambda root: {"srv/tests/unit/db/test_fold.py": "1", "srv/tests/unit/media/test_m.py": "2"})
+    ran = []
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: "/scratch")
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a: None)
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda tree, files, cfg, t: ran.append((tree, files)) or {"ok": False, "stdout_tail": "FAILED test_fold", "stderr_tail": ""})
+    said = run.predict_red(pinned, w, head, pinned)
+    assert "check_x" in said and "FAILED test_fold" in said and ran == [("/scratch", ["srv/tests/unit/db/test_fold.py"])]
+    monkeypatch.setattr(check_tool, "_forced_on_base", lambda *a: None)
+    monkeypatch.setattr(check_tool, "pytest_rung", lambda *a: {"ok": True, "stdout_tail": "1 passed", "stderr_tail": ""})
+    assert run.predict_red(pinned, w, head, pinned) == ""
+
+
+def test_the_done_prediction_passes_the_changed_paths_to_the_merged_base_guard_run(monkeypatch):
+    """#8091: `_on_current_base` hands the diff's paths to `_forced_on_base`, so the merged-base run selects guards like the first run."""
+    from fichero_builder import check_tool
+    seen = []
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("m" * 40, "t" * 40))
+    monkeypatch.setattr(check_tool, "_forced_on_base", lambda root, head, pinned, cfg, force, changed=None, **k: seen.append((force, changed)) or None)
+    monkeypatch.setattr(check_tool, "_py_blobs", lambda root: {})
+    cfg = check_tool.Config(guards_by_diff=True)
+    assert run._on_current_base("/wt", "h" * 40, "/pinned", cfg, [], ["docs/a.md"]) == ""
+    assert seen == [((), ["docs/a.md"])]

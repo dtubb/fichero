@@ -19,7 +19,6 @@
     "to_word": "placeholder palette definition, implementation not written"
   },
   "unnamed_in_specs": {
-    "consistency-check": "registered under a hyphenated name; no spec line names it as its owner",
     "dates_extract": "entity extract tool, no owning spec line yet",
     "dates_folder_cleanup": "entity cleanup tool, no owning spec line yet",
     "dates_page_cleanup": "entity cleanup tool, no owning spec line yet",

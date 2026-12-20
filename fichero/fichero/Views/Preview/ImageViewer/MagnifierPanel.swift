@@ -8,11 +8,11 @@ import SwiftUI
 /// Which way the magnifier strip lies (#5411, `magnifier.strip-follows-line-direction`): along the page's
 /// lines, so it shows a stretch of ONE line -- under the page for horizontal lines, beside it for vertical.
 enum MagnifierStrip {
-    /// Vertical when most of the page's resolved line directions are vertical (`ttb`, `btt`); otherwise,
+    /// Vertical when most of the page's resolved line directions are vertical (`ttb`, `ttb-lr`, `btt`); otherwise,
     /// on a tie, or with nothing resolved, horizontal. The page's majority, not the line under the
     /// pointer, so the strip does not jump sides as the pointer crosses a heading.
     static func axis(forLineDirections directions: [String]) -> Axis {
-        let vertical = directions.filter { $0 == "ttb" || $0 == "btt" }.count
+        let vertical = directions.filter { SegmentLabel.isVertical($0) }.count
         return vertical * 2 > directions.count ? .vertical : .horizontal
     }
 

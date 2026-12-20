@@ -55,7 +55,7 @@ struct UsersStoreSpliceTests {
     private static func invite(_ id: String) -> [String: Any] {
         [
             "id": id, "username": id, "display_name": id, "created_at": "2026-01-01T00:00:00Z",
-            "expires_at": "2026-02-01T00:00:00Z", "channel": "link"
+            "expires_at": "2026-02-01T00:00:00Z", "channel": "qr"
         ]
     }
 

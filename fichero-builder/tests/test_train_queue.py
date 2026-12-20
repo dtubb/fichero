@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import check_tool, journal, queue, train
+from fichero_builder import check_tool, ci, journal, queue, train
 from test_queue_verb import Fake
 
 
@@ -119,6 +119,18 @@ def test_a_merge_conflict_drops_one_step_and_the_train_goes_on(world):
     assert [h for h, _p in t.fake.landed_calls[:3]] == ["h1", "h3", "h4"]
     brief = (journal.STATE / "fix-l2-2-conflict.txt").read_text()  # its train session was closed: the conflict is in the new session's brief
     assert "conflict in h2" in brief and "branch head is h2" in brief, "the lane got the conflict and the head"
+
+
+def test_a_step_reviewed_on_an_old_base_that_no_longer_merges_onto_the_tip_goes_back_to_rebase_as_a_conflict_not_a_red(world):
+    """local.train.no-rebase-before-review: a passed check goes to review and the train at its own head; one the tip moved past and
+    that no longer merges is sent back to rebase (a conflict round), never counted as a red round, and the rest of the train lands."""
+    t = Trained(*world, ["1", "2"], conflict={"h2"})
+    t.go(2)
+    first = [r for r in journal.read() if r["event"] == "train"][0]
+    assert first["back"]["l2/2"]["kind"] == "conflict" and first["landed"] == ["l1/1"]
+    st = queue.load()[1]["steps"][0]
+    assert st.get("conflict_rounds") == 1 and not st.get("rounds"), "a conflict round, not a red round"
+    assert any(r.get("rule") == "rebase-conflict-to-worker" and r.get("lane") == "l2" for r in journal.read() if r["event"] == "auto")
 
 
 def test_max_wait_triggers_a_train_of_two(world):
@@ -1809,7 +1821,7 @@ def test_a_step_a_train_sent_back_does_not_board_again_at_the_same_head_but_does
 def test_a_train_red_at_a_guard_names_it_to_the_lane_check(world):
     """The guards a train was red at (named in its finding) are the lane check's `train_guards`."""
     st: dict = {}
-    queue._keep_finding(st, {"findings": "red at guards\nfailing: check_requirements_matches_pyproject\nx"})
+    ci.keep_finding(st, {"findings": "red at guards\nfailing: check_requirements_matches_pyproject\nx"})
     assert st["train_finding_guards"] == ["check_requirements_matches_pyproject"] and "failing" in st["train_finding"]
 
 
@@ -1918,3 +1930,118 @@ def test_every_train_writes_a_started_row_with_its_id_steps_and_area(world):
     t.go()
     (row,) = [r for r in journal.read() if r["event"] == "train-start"]
     assert row["steps"] == t.trains[0] and row["id"] and "area" in row
+
+
+def test_a_step_that_turns_a_train_red_twice_on_the_same_check_is_parked_with_an_alert(world, monkeypatch):
+    """#8091: deps/ultralytics-floor made five trains red on check_requirements_matches_pyproject."""
+    Trained(*world, ["1"])
+    alerts = []
+    monkeypatch.setattr(queue, "alert", lambda *a: alerts.append(a))
+
+    def red(tid, head, why):
+        lanes = queue.load()
+        lanes[0]["steps"][0].update(state="train", head=head, train_id=tid)
+        queue.save(lanes)
+        spec = [{"key": "l1/1", "head": head}]
+        queue.apply_train(train.Result(id=tid, steps=["l1/1"], back={"l1/1": {"kind": "red", "why": why, "findings": why}}, result="red"), spec)
+        return queue.load()[0]["steps"][0]
+
+    first = red("t1", "h1", "check_requirements_matches_pyproject: red")
+    assert first["state"] == "train" and "train_back" in first and not alerts, "the first red goes back to the lane"
+    lanes = queue.load()
+    lanes[0]["steps"][0].pop("train_back")
+    queue.save(lanes)
+    second = red("t2", "h2", "check_requirements_matches_pyproject: red again")
+    assert second["state"] == "parked" and "train_back" not in second and "second time" in second["why"]
+    assert len(alerts) == 1
+    other = red("t3", "h3", "check_other_guard: a different red")
+    assert other["state"] == "train", "a different failing check is not the same red"
+
+
+def test_a_cleared_step_whose_landing_errored_but_whose_commits_are_on_origin_lands_on_its_next_check(world):
+    """12-18 15:55: the landing push said "RPC failed; HTTP2 framing" yet went through; the step was blocked ("landing refused"), and
+    its retry's "no commits over origin/integration" blocked it again. A step a train cleared that has no commits over origin LANDED."""
+    t = Trained(*world, ["1", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="done", head="h1", train_cleared="train-X")
+    queue.save(lanes)
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (1, "REFUSED (push): push: error: RPC failed; curl 16 Error in the HTTP2 framing layer")
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
+    s = {x["id"]: x for x in queue.load()}["l1"]["steps"][0]
+    assert s["state"] == "blocked" and s["was_cleared"] == "train-X" and "train_cleared" not in s
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "done"  # a retry: the check runs again and finds every commit on origin
+    queue.save(lanes)
+    t.fake.procs.chain = lambda lane, s, cb: {"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}
+    t.fake.procs.landed = lambda *a: pytest.fail("a landed step is never pushed again")
+    t.fake.procs.on_branch = lambda lane, head: False  # the lane's tree has not fetched yet: only the check's own fetch saw origin
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None, chains=None)
+    lane = {x["id"]: x for x in queue.load()}["l1"]
+    assert lane["steps"][0]["state"] == "landed" and lane["cursor"] >= 1 and "was_cleared" not in lane["steps"][0]
+
+
+def test_the_merged_base_guard_run_gets_the_same_changed_paths_as_the_first_run(tmp_path, monkeypatch):
+    """#8091: with guards_by_diff the first guards run and the one over head merged with the base are selected by the same diff."""
+    from fichero_builder import check_tool
+    cfg = check_tool.Config(guard_glob="scripts/check_*.py", guards_by_diff=True)
+    seen = []
+    monkeypatch.setattr(check_tool, "_lines", lambda *a: ["docs/a.md"])
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("m", "tip0000000"))
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: str(tmp_path))
+    monkeypatch.setattr(check_tool, "drop_tree", lambda *a: None)
+    monkeypatch.setattr(check_tool, "guards", lambda tree, c, changed=None, force=(): seen.append(changed) or {"ok": True, "results": []})
+    assert check_tool.guards_on_current_base(tmp_path, "since", "head", tmp_path, cfg, tmp_path)["ok"]
+    assert seen == [["docs/a.md"], ["docs/a.md"]]
+
+
+def test_a_merge_conflict_or_a_missing_tip_in_the_merged_base_run_is_red_not_green(tmp_path, monkeypatch):
+    """#8091 part 4: `_forced_on_base` returned None (green) when head did not merge with the base; a conflict is red, head holding the tip is not."""
+    from fichero_builder import check_tool
+    cfg = check_tool.Config()
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("", "tip0000000"))
+    monkeypatch.setattr(check_tool, "_git", lambda *a: {"ok": False})  # the tip is not an ancestor: a conflict
+    red = check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ())
+    assert red and not red["ok"] and "does not merge cleanly" in red["reason"]
+    monkeypatch.setattr(check_tool, "_git", lambda *a: {"ok": True})  # head already holds the tip
+    assert check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ()) is None
+    monkeypatch.setattr(check_tool, "_merged_with_base", lambda *a: ("", ""))
+    assert not check_tool._forced_on_base(tmp_path, "h", tmp_path, cfg, ())["ok"]
+
+
+def test_a_known_red_never_excuses_a_test_under_a_touched_directory():
+    """#8091 part 4: a red test file under tests/unit/<touched src dir> is the lane's, though it is on the known-reds list."""
+    from fichero_builder import affected
+    changed = ["fichero-server/src/fichero_server/db/store.py"]
+    assert affected.under_touched_dir("fichero-server/tests/unit/db/test_x.py", changed)
+    assert not affected.under_touched_dir("fichero-server/tests/unit/media/test_x.py", changed)
+
+
+def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_incompatible_steps(world, monkeypatch):
+    """train-fill (#6589): a memory of size 1 does not make a train of one; a step of another area in its check is not waited for."""
+    tmp, clock = world
+    monkeypatch.setattr(queue, "GATHER_TOLD", [0.0])  # the told-once marker outlives the test that set it
+    for n in ("1", "2", "3", "4"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    for i in range(3):
+        lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=clock.t - 3600, train_area="app", train_area_head=f"h{i}")
+    queue.save(lanes)
+    queue.TRAIN[0] = train.Cfg(min_steps=3, size_min=3, max_steps=8, by_area=True)
+    (tmp / "s").mkdir(exist_ok=True)
+    (tmp / "s" / "train-memory.json").write_text('{"size": 1, "recent": []}')
+    queue._train_memory()
+    assert queue.TRAIN_SIZE[0] == 3
+    assert queue._pick_train("")[2] == 3
+    lanes = queue.load()
+    lanes[2]["steps"][0].update(state="checking", train_area="docs")
+    lanes[3]["steps"][0].update(state="checking", train_area="app")
+    for s in lanes[0]["steps"] + lanes[1]["steps"]:
+        s["train_since"] = clock.t
+    queue.save(lanes)
+    queue.TRAIN[0] = train.Cfg(min_steps=1, size_min=1, max_steps=8, by_area=True, gather_min=5)
+    lanes = queue.load()
+    waiting = [(lanes[i], lanes[i]["steps"][0]) for i in range(2)]
+    queue._gathering(waiting)
+    row = [r for r in journal.read() if r.get("state") == "train-gathering"][-1]
+    assert row["near"] == ["l4/4"]

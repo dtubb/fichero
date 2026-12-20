@@ -11,14 +11,23 @@ struct RotateImageCommandsTests {
     private let folder = Document(id: "fold", docType: .folder, name: "Test")
     private let pdf = Document(id: "pdf-1", docType: .file, fileType: .pdf, name: "deed.pdf")
 
+    private let pdfPage = Document(id: "pg-2", docType: .page, fileType: .pdf, name: "deed.pdf - Page 2")
+
     private func lookUp(_ id: String) -> Document? {
-        [photo, photo2, folder, pdf].first { $0.id == id }
+        [photo, photo2, folder, pdf, pdfPage].first { $0.id == id }
     }
 
     @Test("only the selected images rotate; folders and PDFs are left alone")
     func onlyImages() {
         let ids = rotatableImageIds(selection: ["img-2", "fold", "pdf-1", "img-1"], canvasFocus: nil, lookUp: lookUp)
         #expect(ids == ["img-1", "img-2"])
+    }
+
+    /// #8109: the engine renders a PDF page from its parent PDF, so Rotate is offered for a page too.
+    @Test("a PDF page is offered Rotate; the whole PDF is not")
+    func pdfPageIsRotatable() {
+        #expect(rotatableImageIds(selection: ["pg-2", "pdf-1"], canvasFocus: nil, lookUp: lookUp) == ["pg-2"])
+        #expect(rotatableImageIds(selection: [], canvasFocus: pdfPage, lookUp: lookUp) == ["pg-2"])
     }
 
     @Test("the card chosen on a folder's canvas is what rotates, not the selected folder")

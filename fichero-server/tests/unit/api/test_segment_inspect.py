@@ -11,7 +11,7 @@ from __future__ import annotations
 import fichero_server.api.main  # noqa: F401  (registers every action)
 from tests.unit.api.test_page_text_follows_the_file import CLM, SYRIAC, _import
 
-DIRECTIONS = ["ltr", "rtl", "ttb", "btt", "alternating", "follows-baseline"]
+DIRECTIONS = ["ltr", "rtl", "ttb", "ttb-lr", "btt", "alternating", "follows-baseline"]
 
 
 def _page(client, doc_id: str) -> list[dict]:

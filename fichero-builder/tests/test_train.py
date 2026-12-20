@@ -170,9 +170,10 @@ def test_the_cfg_and_when_a_train_is_due():
 
 def test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains():
     """Speed idea 12 (#6589): min_steps and max_wait_min are scaled by 2**(1 - 2 * green share of the last results): all green
-    starts a train at half of each, all red waits for twice (min_steps never past max_steps, never under 1)."""
+    starts a train at half of each, all red waits for twice (min_steps never past max_steps, and never adapted under min(min_steps, 3))."""
     cfg = train.load({})  # min_steps 4, max_steps 6, max_wait_min 45
-    assert train.due([0, 1], 10, cfg, recent=["green", "conflict"]), "all green: two of four"
+    assert train.due([0, 1, 2], 10, cfg, recent=["green", "conflict"]), "all green: half of four is two, held at the clamp of three (#6589)"
+    assert not train.due([0, 1], 10, cfg, recent=["green", "conflict"])
     assert not train.due([0], 10, cfg, recent=["green"])
     assert train.due([0], 23 * 60, cfg, recent=["green"]), "all green: half of 45 min"
     assert not train.due(list(range(5)), 10, cfg, recent=["red", "timeout"]), "all red: eight, capped at six"
@@ -180,7 +181,7 @@ def test_when_a_train_is_due_follows_the_green_share_of_the_recent_trains():
     assert not train.due([0], 89 * 60, cfg, recent=["red"]), "all red: up to twice 45 min"
     assert train.due([0, 1, 2, 3], 10, cfg, recent=["green", "red"]), "half green: as set"
     assert not train.due([0, 1, 2], 10, cfg, recent=["green", "red"])
-    assert train.due([0], 10, train.load({"train": {"min_steps": 1}}), recent=["green"]), "never under one"
+    assert train.due([0], 10, train.load({"train": {"min_steps": 1}}), recent=["green"]), "a configured one is never raised"
 
 
 def test_the_rungs_follow_what_the_steps_changed():
@@ -1337,6 +1338,33 @@ def test_an_unreachable_check_remote_on_the_whole_tests_rung_is_infra_with_one_r
     assert r.result in train.NO_VERDICT, "the queue leaves the recent list and the second-train gate's input alone"
 
 
+@pytest.mark.parametrize("second", ["not-run", "red", "green"])
+def test_with_infra_is_not_red_a_base_that_did_not_run_gets_one_retry_and_then_is_infra(second):
+    """#8091 (trains 061414, 063216: "unresolved" twice, no retry): a whole-tests rung held because its base did not run is retried once
+    with infra_is_not_red; a second base-not-run ends the train `infra` (never unresolved), a verdict on the retry stands."""
+    calls = []
+
+    def rung(name, cand, only=(), retry=False):
+        calls.append((name, retry))
+        rung.facts.last = {}
+        if name != "whole-tests":
+            return True, "ok"
+        if not retry or second == "not-run":
+            rung.facts.last = {"base_not_run": True}
+            return None, "whole-tests: the base b did not run: it judges nothing (the base stopped after 0 package(s): Timeout)"
+        return (second == "green"), "FAILED p/tests/test_a.py::t"
+    rung.facts = type("F", (), {"last": {}})()
+    go = lambda infra: train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,  # noqa: E731
+                                       rungs_for=lambda hs: ["whole-tests", "unit"], tid="t", infra=infra)
+    r = go(True)
+    assert [c for c in calls if c[0] == "whole-tests"][:2] == [("whole-tests", False), ("whole-tests", True)] and calls.count(("whole-tests", True)) == 1, "one retry"
+    assert r.result == "infra" if second == "not-run" else r.result != "infra" and (second != "green" or r.result == "green")
+    if second == "not-run":
+        assert "the base did not run" in r.why and r.again == ["l/a"] and not r.back
+    calls.clear()
+    assert go(False).result == "unresolved" and calls.count(("whole-tests", True)) == 0, "off: as before, held and unresolved"
+
+
 def test_a_retry_on_the_second_runner_that_answers_is_a_normal_green():
     w = InfraWorld(infra_runners=())
     assert w.go(["a", "b"]).result == "green"
@@ -1877,3 +1905,13 @@ def test_an_entry_at_121_min_has_one_fix_step_and_a_second_pass_files_none(one_l
     assert train.reds_entries()["tests/test_q.py::test_r"]["fix"] == filed[0]
     queue.reds_tick(str(one_list), now=now + 73 * 3600)
     assert any(r.get("step") == "reds-expired" for r in journal.read() if r["event"] == "alert"), "an entry over 72 h is one alert"
+
+
+def test_adaptive_departure_never_falls_under_a_configured_min_steps_of_three_and_a_singleton_still_times_out():
+    """train-fill (#6589): after five greens one and two ordinary steps wait, three board, a lone step boards when max_wait/2 is up."""
+    cfg = train.Cfg(min_steps=3, max_steps=8, max_wait_min=15)
+    green = ["green"] * 5
+    assert not train.due([0], 10, cfg, recent=green) and not train.due([0, 1], 10, cfg, recent=green)
+    assert train.due([0, 1, 2], 10, cfg, recent=green)
+    assert train.due([0], 7.5 * 60, cfg, recent=green), "the timeout is kept"
+    assert not train.due([0, 1], 10, train.Cfg(min_steps=3, max_steps=8), recent=["green"]), "a green share does not take it under 3"

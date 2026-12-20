@@ -64,6 +64,10 @@ class _FakeTree(placement.Tree):
     def __init__(self, files: dict, dirs: set, old_dirs: set):
         super().__init__(REPO, frozenset(), frozenset(), merge_base="base")
         self._files, self._dirs, self._old = files, {d.rstrip("/") for d in dirs}, {d.rstrip("/") for d in old_dirs}
+        # what check_swift_layer_direction.scan reads from disk: the files that import a UI framework, and the files naming a view type
+        ui = [p[len(_APP):] for p, t in files.items() if "import SwiftUI" in t]
+        named = {"ThingRow": {p[len(_APP):] for p, t in files.items() if "ThingRow" in t and "struct ThingRow" not in t}}
+        self._facts["layer"] = (named, ui, len(files))
 
     def text(self, path: str) -> str:
         return self._files[path]
@@ -77,11 +81,11 @@ def _judge(path: str, text: str = "x\n", dirs=(), old=()):
 
 
 @pytest.mark.parametrize("right, right_text, wrong, wrong_text, fragment", [
-    (_APP + "Models/Library/Thing.swift", "struct Thing {}\n", _APP + "Thing.swift", "struct Thing {}\n", "never at the app root"),
+    (_APP + "Models/Library/Thing.swift", "import SwiftUI\nstruct Thing {}\n", _APP + "Thing.swift", "struct Thing {}\n", "never at the app root"),
     (_APP + "Views/Library/ThingRow.swift", "struct ThingRow: View {}\n", _APP + "Models/Library/ThingRow.swift", "struct ThingRow: View {}\n", "Views/<Feature>/"),
-    (_APP + "Models/Library/Thing.swift", "struct Thing {}\n", _APP + "Models/Library/Other.swift", "struct Elsewhere {}\n", "named for its type"),
+    (_APP + "Models/Library/Thing.swift", "import SwiftUI\nstruct Thing {}\n", _APP + "Models/Library/Other.swift", "struct Elsewhere {}\n", "named for its type"),
     (_APP + "Views/Library/ThingRow.swift", "struct ThingRow: View {}\n", _APP + "Views/Library/Thing.swift", "struct Thing: View {}\n", "shape word"),
-    (_APP + "Models/Library/PaneIOS.swift", "struct PaneIOS {}\n", _APP + "Models/Library/PaneiOS.swift", "struct PaneiOS {}\n", "IOS / MacOS"),
+    (_APP + "Models/Library/PaneIOS.swift", "import SwiftUI\nstruct PaneIOS {}\n", _APP + "Models/Library/PaneiOS.swift", "struct PaneiOS {}\n", "IOS / MacOS"),
 ])
 def test_each_swift_app_rule_has_a_right_and_a_wrong_file(right, right_text, wrong, wrong_text, fragment):
     assert _judge(right, right_text) is None
@@ -110,3 +114,20 @@ def test_a_file_in_a_new_root_folder_is_misplaced_and_one_in_a_product_folder_is
     assert "repo root" in _judge("notes.txt")
     assert _judge("docs/new_note.md") is None
     assert _judge("pipeline/budget.py") is None
+
+
+def test_new_logic_in_models_or_services_goes_into_the_package():
+    """code-org.core.closed-once-moved: the two placement cases."""
+    core = "fichero/fichero-core/Sources/FicheroCore/"
+    # 1. a file that imports no UI framework and names no view type is red, with the package folder it belongs in
+    why = _judge(_APP + "Models/Library/PureLogic.swift", "struct PureLogic {}\n")
+    assert why and core in why and "imports no UI framework" in why, why
+    assert _judge(_APP + "Services/Library/Engine.swift", "struct Engine {}\n")
+    assert _judge(_APP + "Models/Library/Ui.swift", "import SwiftUI\nstruct Ui {}\n") is None
+    assert _judge(_APP + "Models/Library/Names.swift", "struct Names { let r: ThingRow }\n") is None
+    # 2. once the feature has a folder in the package, an added file for it stays red whatever it imports, unless it is the UI half
+    packaged = {core + "Library"}
+    why = _judge(_APP + "Models/Library/Ui.swift", "import SwiftUI\nstruct Ui {}\n", dirs=packaged)
+    assert why and core + "Library/" in why, why
+    assert _judge(_APP + "Models/Library/Thing+SwiftUI.swift", "import SwiftUI\nextension Thing {}\n", dirs=packaged) is None
+    assert _judge(_APP + "Models/Other/Ui.swift", "import SwiftUI\nstruct Ui {}\n", dirs=packaged) is None

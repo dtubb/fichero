@@ -1,0 +1,20 @@
+close #8167 done : `importer.repair-redrop-no-reembed` [OK]; the tests its step names exist.
+close #8160 duplicate #8148 : the same spec step and behaviour; what is left of it is the text of #8148.
+close #8176 duplicate #5544 : the same spec step and behaviour; what is left of it is the text of #5544.
+close #8168 duplicate #1798 : the same spec step and behaviour; what is left of it is the text of #1798.
+close #8174 done : `importer.folder-jsonl-corpus-manifest` [OK]; the tests its step names exist.
+close #8154 done : `importer.pdf.pages-render-through-pdfium`, now [OK] (the line was tagged GAP and said PyMuPDF renders); the tests its step names exist.
+close #8173 duplicate #5818 : the same spec step and behaviour; what is left of it is the text of #5818.
+close #8165 done : `importer.bulk-import-activity-visible` and `importer.scale.prepare-pages-counts-what-lands`, both [OK]; the tests its step names exist.
+close #8175 duplicate #1651 : the same spec step and behaviour; what is left of it is the text of #1651.
+close #8162 duplicate #975 : the same spec step and behaviour; what is left of it is the text of #975.
+close #8161 done : `importer.image-ingest-limit-200-megapixels` [OK]; the tests its step names exist.
+close #8169 done : `importer.resume.held-queue-is-not-stalled`, `importer.resume.no-twin-rows-at-open` and `importer.resume.jobs-are-queued-with-each-batch`, all [OK]; the tests its step names exist.
+close #8156 duplicate #5650 : the same spec step and behaviour; what is left of it is the text of #5650.
+close #8153 done : `importer.language-detection-says-not-reliable` [OK]; the tests its step names exist.
+close #8158 duplicate #4210 : the same spec step and behaviour; what is left of it is the text of #4210.
+close #8152 done : `importer.dead-fe-surface-cleanup` [OK]; the tests its step names exist.
+close #8159 duplicate #4579 : the same spec step and behaviour; what is left of it is the text of #4579.
+close #8171 duplicate #6733 : the same spec step and behaviour; what is left of it is the text of #6733.
+close #8155 duplicate #4609 : the same spec step and behaviour; what is left of it is the text of #4609.
+close #8164 duplicate #4830 : the same spec step and behaviour; what is left of it is the text of #4830.

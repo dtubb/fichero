@@ -9,11 +9,17 @@ enum SidebarFolderDetail: Equatable {
     case keep
     /// The folder is in hand: one write.
     case apply
+    /// The click is a page of the PDF the detail already is: only the page-focus cursor moves, the detail is not
+    /// rewritten (#8108) — the item list's own path (`pageClickMovesCursorOnly`).
+    case moveCursor
     /// The folder must be fetched: clear now, apply when it arrives.
     case clearThenFetch
 
-    static func plan(currentDetailId: String?, folderId: String, inHand: Bool) -> SidebarFolderDetail {
+    static func plan(
+        currentDetailId: String?, folderId: String, inHand: Bool, isPageOfRootedPDF: Bool
+    ) -> SidebarFolderDetail {
         if currentDetailId == folderId { return .keep }
+        if inHand && isPageOfRootedPDF { return .moveCursor }
         return inHand ? .apply : .clearThenFetch
     }
 }

@@ -328,6 +328,17 @@ def test_a_stale_runner_reaps_its_test_host_first_inside_the_locks_and_only_once
     assert check_tool.REAP_TEST_HOST not in dict(fake.argvs)["test"][-1], "once"
 
 
+@pytest.mark.parametrize("argv", [("xcodebuild", "-scheme", "S", "build"), ("xcodebuild", "-xctestrun", "x.xctestrun", "test-without-building"),
+                                  ("xcodebuild", "-scheme", "S", "-derivedDataPath", "elsewhere", "build")])
+def test_every_xcodebuild_run_uses_the_gates_one_derived_dir_so_no_new_derived_data_folder_appears(tmp_path, monkeypatch, argv):
+    """#8039: an Xcode build without `-derivedDataPath` makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run."""
+    fake = Fake(monkeypatch, tmp_path)
+    assert check_tool._remote_build(tmp_path, _cfg(), argv, "test", reuse=False)["ok"]
+    inner = shlex.split(shlex.split(dict(fake.argvs)["test"][-1])[4])
+    assert inner.count("-derivedDataPath") == 1 and inner[inner.index("-derivedDataPath") + 1] == f"{REAL}/derived"
+    assert "elsewhere" not in inner
+
+
 def test_with_a_lock_per_build_runner_the_mac_and_ios_builds_each_hold_their_own_trees_lock(tmp_path, monkeypatch):
     """#7762: side by side with `build_lock_per_runner`, no lock spans both builds; each compile runs under the lock of its own runner
     entry and tree, and the plain build lock stays free for nobody to wait on."""

@@ -47,6 +47,25 @@ class StepTool(str, Enum):
     browser_navigate = "browser_navigate"
     document_fetch = "document_fetch"
     local_search = "local_search"
+    import_records = "import"  # records into Staged
+    read_and_tag = "read_and_tag"
+
+
+# Passes of one lead run in this order; the four search kinds share the first rank.
+STEP_TOOL_RANK: dict[str, int] = {
+    "web_search": 0,
+    "browser_navigate": 0,
+    "document_fetch": 0,
+    "local_search": 0,
+    "import": 1,
+    "read_and_tag": 2,
+}
+
+
+class LeadOutcome(str, Enum):
+    found = "found"
+    not_found = "not_found"
+    requested = "requested"
 
 
 class SearchSourceType(str, Enum):
@@ -108,6 +127,8 @@ class ResearchTask(BaseModel):
     status: TaskStatus = TaskStatus.pending
     priority: int = 0  # lower = higher priority
     assigned_to: str | None = None
+    milestone: str = ""  # an archive phase or a question; leads group by it
+    outcome: LeadOutcome | None = None  # None while the lead is open
     metadata: dict = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)

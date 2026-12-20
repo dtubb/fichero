@@ -43,6 +43,40 @@ pinned copy of the rules (`pinned-<sha7>`, made by `builder landed`) judges ever
 `run --feed` as the worker; per step `work.after_run` then `landed`) → `watch`. `work` and `run` stay the one-brief path. `triage` keeps GitHub current; `landed` is the only closer of
 issues. `scripts/harness_land.py` stays the hand-run ladder path.
 
+## How the builder scales (2026-12-18)
+
+The spec is "Builder speed plan (owner, 2026-12-18)" in the harness spec (the `local.pace.*` lines), with the train
+lines it cites and `docs/contributor_manual/specs/harness/github-ci.md`. The target is 7 landings an hour, sustained.
+
+- **`builder try`** (`try_run.py`): a worker proves its committed work through the loop, and never holds a
+  credential. `--tests <paths>` and `--guards <names>` run on GitHub's hosted runners (`python-check.yml`,
+  `guards.yml`); `--compile` and `--swift-tests [FicheroTests/Suite[/test]]` run `swift.yml`. The loop pushes the
+  work to a try ref only after the public-boundary check and a gitleaks scan pass, and starts only a workflow that
+  reads no secret and deploys nothing. A try never lands anything.
+- **The routes of a try.** GitHub first. Tries hold at most `[ci].try_share` of GitHub's `[ci].max_concurrent` jobs;
+  when the share stays full for `[ci].try_wait_s`, a `--tests` or `--guards` try runs in the worker's own tree and
+  says FELL BACK. A Swift try says NOT RUN: a worker never runs Xcode's tools. Planned, not built
+  (`local.pace.swift-try-routes`): a free Mac gate slot while GitHub's share is full, then Xcode Cloud as paid
+  overflow, at 0 hours unless the owner raises it.
+- **`swift.yml`**: builds and unit-tests the macOS app on a push to the land branch (report-only), and runs one mode
+  (compile, tests, an iOS Simulator build) when the builder dispatches it. It keeps DerivedData and the Swift
+  packages in GitHub's cache, so a warm build is incremental.
+- **The runners** are GitHub's free standard ones (`xcode-27` for macOS): the repository is public, so they have no
+  minutes cap. The paid `-xlarge` runners are never used.
+- **Trains.** A train carries steps of one area (`[train].by_area`: docs, app, other), so a red in one area's train
+  does not turn another area's steps back. A second train may be stacked on the first (`[train].overlap`,
+  `[train].overlap_min_green`). The plan: one train per area running at the same time
+  (`local.train.areas-run-at-once`), trains stacked three deep per area with the extra ones on GitHub's runners, and
+  a second train on GitHub (`hosted_track.py`, `[train].hosted_track`: off, report, on).
+- **The work-in-progress cap and session length.** `[loop].lanes` counts the sessions writing at once;
+  `[loop].max_in_flight` caps the steps past DONE and not yet landed, so finished work does not pile up faster than
+  the checks land it. The cap is planned to rise to 35 to 40 only once checks are cheap
+  (`local.pace.wip-cap-follows-check-minutes`). A lane's session is fed up to `[queue].session_max_steps` steps
+  before a fresh one starts; the context bound starts a fresh one sooner.
+- **The measures**, all from journal rows, never from a model's own report: landings per hour (beside the lane
+  count), review rounds per landing (the `red` rows of a step before its `landed` row), cost per landing, and
+  minutes per check. A change to the builder is judged by its measure in the week before and the week after.
+
 ## Journal rows (event → meaning)
 
 `worker` a generation started · `cost` a generation ended (end: done, done-unsaid, lane-done, handoff, parked, gone) · `step` a lane's step ended (seq, sha, moved) · `reading` turns and tokens before a run's first commit · `watch` a

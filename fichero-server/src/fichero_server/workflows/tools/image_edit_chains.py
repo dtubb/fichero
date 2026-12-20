@@ -81,6 +81,58 @@ def append_image_edit_operations(
     return records
 
 
+_PDF_PAGES = "pdf-pages"
+
+
+def pdf_pages_as_images(files: list[str], inputs: dict[str, Any], state: State) -> list[str]:
+    """Swap each ``.pdf`` path for the picture of the selected page of it (#8109).
+
+    A page reaches an image step as its parent's PDF path. Each selected page of that PDF is rendered
+    from the parent PDF (as `resolve_pdf_render_source` does for the editor) to a PNG named for the
+    page document in the run's scratch, so the step reads an image and `_doc_for_source` pairs its
+    result with that page, not the first page of the PDF. A PDF with no selected page stays as it is.
+    """
+    library_path = state.get("library_path") or inputs.get("library_path")
+    if not library_path or not any(str(f).lower().endswith(".pdf") for f in files):
+        return list(files)
+    from fichero_server.db.storage import resolve_pdf_render_source
+    from fichero_server.media.pdf_render import PdfPages
+    from fichero_server.models import DocType
+    from fichero_server.workflows.tools.run_scratch import run_scratch_dir
+
+    db = db_manager.get_database(library_path)
+    pages: dict[str, list[Document]] = {}
+    for doc_id in _candidate_document_ids(inputs, state):
+        doc = db.get(Document, doc_id)
+        resolved = resolve_pdf_render_source(doc, db=db, library_root=Path(library_path)) if doc else None
+        if doc is not None and doc.doc_type == DocType.page and resolved:
+            pages.setdefault(str(resolved[0]), []).append(doc)
+    out_dir = Path(run_scratch_dir(state, _PDF_PAGES))
+    result: list[str] = []
+    for file in files:
+        selected = pages.get(str(file)) if str(file).lower().endswith(".pdf") else None
+        if not selected:
+            result.append(file)
+            continue
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for doc in selected:
+            _, index = resolve_pdf_render_source(doc, db=db, library_root=Path(library_path))
+            with PdfPages(Path(file)) as pdf:
+                pdf.render(index, 2).save(out_dir / f"{doc.id}.png")
+            result.append(str(out_dir / f"{doc.id}.png"))
+    return result
+
+
+def _doc_for_source(by_path: dict[str, Document], source: Any) -> Document | None:
+    """The document a step's ``source`` file belongs to: by path, or a rendered PDF page by its name."""
+    if not source:
+        return None
+    path = Path(str(source))
+    if path.parent.name == _PDF_PAGES:
+        return by_path.get(f"{_PDF_PAGES}:{path.stem}")
+    return by_path.get(str(path))
+
+
 def _document_by_source_path(
     db, doc_ids: list[str], library_path: str | None = None
 ) -> dict[str, Document]:
@@ -111,6 +163,7 @@ def _document_by_source_path(
         if doc is None:
             continue
         matched = False
+        by_path[f"{_PDF_PAGES}:{doc.id}"] = doc
         for candidate in (doc.path, (doc.metadata or {}).get("source_path")):
             for key in spellings(candidate):
                 by_path[key] = doc
@@ -192,7 +245,7 @@ def persist_workflow_renditions(
         outputs = result.get("outputs") or []
         if not outputs:
             continue
-        doc = by_path.get(str(Path(source))) if source else None
+        doc = _doc_for_source(by_path, source)
         if doc is None:
             # The output exists but we cannot say WHICH node it belongs to.
             # Recorded rather than attached to a guess.
@@ -353,7 +406,7 @@ def persist_workflow_child_regions(
         parts = result.get(part_key) or []
         if not parts:
             continue
-        parent = by_path.get(str(Path(source))) if source else None
+        parent = _doc_for_source(by_path, source)
         if parent is None:
             report["unmatched_sources"].append(str(source))
             continue

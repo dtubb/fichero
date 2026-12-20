@@ -1024,13 +1024,28 @@ identity and storage* (slices 1 to 6); *source-model: shapes and readings* (7 to
 
 The foundation has two of its own. Everything else is in the slices.
 
-- `source.one-store` — **[OK]** (#4919; engine half pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`, app half by `fichero/Tests/Unit/general/Models/SegmentMappingTests.swift` (52 passing)) only one engine call returns a segment's shape, and only one returns
+- `source.one-store` — **[PARTIAL]** (#4919; engine half pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`, app half by `fichero/Tests/Unit/general/Models/SegmentMappingTests.swift` (52 passing)) only one engine call returns a segment's shape, and only one returns
   its picture; the Source view, Reader, Inspector, agents, training and export all use them,
-  and the app keeps no second store of segments.
-- `source.builds-on-the-anchor` — **[OK]** (#4925 closed; `test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt`) a segment's place is a `SourceAnchor`, and the other three
+  and the app keeps no second store of segments. Not yet: (#8185, source model review 2026-12-19) the cited tests prove that provisional boxes map to segments and that the app's mapping keeps their values; neither shows that every consumer reads the one store, and `segment-editor.md` still keeps an artifact fallback. The two halves are `source.store.authoritative-record` (where a segment is kept) and `source.store.read-through-one-resolver` (how every consumer reaches it).
+- `source.builds-on-the-anchor` — **[PARTIAL]** (#4925 closed; `test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt`) a segment's place is a `SourceAnchor`, and the other three
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
-  migration, the largest in the programme, and each slice that retires one says so.
+  migration, the largest in the programme, and each slice that retires one says so. Not yet: (#8185, source model review 2026-12-19) the cited test builds an anchor that names a reading; the type exists. It does not show `OCRGeometryBox`'s own box or `AgentNoteSourceAnchor` retired, and the migration is that retirement.
+- `source.store.authoritative-record` — **[GAP]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
+  two lines) a segment's shape, kind, parent, order and readings are kept in the engine's segment records and nowhere
+  else. A reader's page artifact is an input: converting the page turns its boxes into segments, and once a page is
+  converted no code reads its segments from the artifact. A conversion that fails leaves the page unconverted, says
+  why, and writes no part of it. Acceptance: a page whose conversion is made to fail has no segment records and its
+  artifact unchanged; the same page converted has segment records and nothing reads the artifact's boxes for it.
+  *Test (to write):* `test_one_store_authoritative_record_8185.py`.
+- `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer (the Source view, the
+  Reader, the Inspector, agents, export and training) gets a page's segments from the one engine resolver, a page not
+  yet converted included (the resolver serves its provisional segments); no consumer keeps a fallback of its own, and
+  the artifact fallback `segment-editor.md` describes is removed. Acceptance: open an imported page, edit a shape,
+  change the working pass, undo and reopen; the segment ids, the geometry and the chosen readings are the same in the
+  Inspector's answer, the Reader's, the page export and the training set, and stay the same for a page whose
+  conversion failed and a page whose artifact is older than its segments. *Test (to write):*
+  `test_one_resolver_every_consumer_8185.py`.
 
 - `source.model.one-line-pass` — **[PARTIAL]** (#5487, #5444; ruled 2026-10-05, #5467) *Built
   (2026-10-06): a reader of lines (`read-a-line`: a Kraken reader, or a vision model reading line by line)
@@ -1073,20 +1088,33 @@ that day). How to read it:
   cap), the first line of each issue first; `Lines in` names the files that hold the rest. No step adds a behaviour:
   each id is a line of the file named.
 - **`Tests`** are the files those lines name; where they name none the step writes the test first.
-- **Size** is M throughout: the steps were not sized one by one.
+- **Size** is M throughout: the steps were not sized one by one. The steps split or added on 2026-12-19 from the
+  source model review (#8185) are Size S, one day each.
 - A slice file with a Build order of its own (`segment-metadata.md`, `segment-actions.md`, `ground-truth.md`,
   `segments-bar-and-display.md`, `segment-editor-crud.md`) keeps it for the detail inside one of these steps.
 - The open issues with no step are under "For the owner" and "To the manager" at the end of this file.
 
 ### Stage 0 — Risk to data, first (question 34 of `roadmap/questions.yaml`: #5906 comes first)
 
-#### Step 0.1 — Copy into a project leaves its source alone; the store survives a spilled query and stays small (#5906, #6272, #5395)
-- Behaviours: `source.copy.source-is-read-only`, `source.store.duckdb-spill-survives-a-query`, `source.words.packed-per-line`, `source.copy.copy-into-project-is-not-a-copy-between-projects`
+#### Step 0.1 — Copy into a project leaves its source alone (#5906)
+- Behaviours: `source.copy.source-is-read-only`, `source.copy.copy-into-project-is-not-a-copy-between-projects`
 - Tests: fichero-server/tests/unit/transfer/test_a_copy_leaves_the_source_alone_5906.py
-- Lines in: `models-chains-and-projects.md`, `source-model.md`, `segments-and-geometry.md`
-- Size: M
+- Lines in: `models-chains-and-projects.md`
+- Size: S
 
-#### Step 0.2 — Linked originals stay reachable after a restart, and say why when they are not (#6307, #6308, #6306, #5966)
+#### Step 0.2 — The store survives a spilled query (#6272)
+- Behaviours: `source.store.duckdb-spill-survives-a-query`
+- Tests: test_duckdb_spill_survives_a_query_6272.py (to write)
+- Lines in: `source-model.md`
+- Size: S
+
+#### Step 0.3 — The store stays small: words packed per line (#5395)
+- Behaviours: `source.words.packed-per-line`
+- Tests: test_words_packed_per_line_5395.py (to write)
+- Lines in: `segments-and-geometry.md`
+- Size: S
+
+#### Step 0.4 — Linked originals stay reachable after a restart, and say why when they are not (#6307, #6308, #6306, #5966)
 - Behaviours: `engine.silent.originals-access-restored-after-update`, `engine.silent.originals-reason-is-one-of-three`, `engine.silent.originals-unreachable-shows-thumbnail`, `source.export.unreadable-image-fails-only-its-page`, `engine.silent.originals-one-press-reconnect`
 - Tests: tests/unit/api/test_display_404_names_why_unreachable_original.py, fichero-server/tests/unit/core/test_export_unreadable_image_5966.py, LaunchLoadOrderTests.swift, test_export_service.py
 - Lines in: `engine-silent-failures.md`, `models-chains-and-projects.md`
@@ -1094,43 +1122,58 @@ that day). How to read it:
 
 ### Stage 1 — The foundation
 
-#### Step 1.1 — One store and the anchor (built)
-- Behaviours: `source.one-store`, `source.builds-on-the-anchor`
-- Tests: fichero-server/tests/unit/api/test_segments_route.py, fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
+#### Step 1.1 — One store: the authoritative record, read through one resolver (#8185)
+- Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.read-through-one-resolver`
+- Tests: test_one_store_authoritative_record_8185.py (to write), test_one_resolver_every_consumer_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
+- Lines in: `source-model.md` (the engine's store; Step 7.1 is only the app reading through it)
 - Size: S
 
-#### Step 1.2 — One line pass, and every output comes into the page (#5489, #5488, #4932, #5490)
+#### Step 1.2 — The anchor migration: every reading and fact anchored to its segment (#8185)
+- Behaviours: `source.builds-on-the-anchor`
+- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py
+- Lines in: `source-model.md`
+- Depends on: 1.1
+- Size: S
+
+#### Step 1.3 — One line pass, and every output comes into the page (#5489, #5488, #4932, #5490)
 - Behaviours: `source.model.one-line-pass`, `source.extract.statements-on-segments`, `source.statement.on-segment`, `source.extract.account-lines-are-rows`, `kg.prov.every-row-rests-on-a-stretch`
 - Tests: fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py, test_names_as_mentions.py
 - Lines in: `source-model.md`, `segments-and-geometry.md`, `kg/kg-confidence-and-provenance.md`
-- Depends on: 1.1
+- Depends on: 1.2
 - Size: M
 
-#### Step 1.3 — Extracted data: every output declares its anchor, each fact has one home, a fact is corrected on the page (#5596, #5597, #5602)
-- Behaviours: `source.extract.every-output-declares-its-anchor`, `source.extract.one-fact-one-home`, `source.extract.corrected-in-place`, `source.extract.date-run-artifacts-taken-back`, `source.extract.places-one-home`
-- Tests: fichero-server/tests/unit/scripts/test_check_tool_outputs_declared.py, fichero-server/tests/unit/workflows/test_corrected_in_place.py
+#### Step 1.4 — Extracted data: every output declares its anchor, each fact has one home (#5596, #5597)
+- Behaviours: `source.extract.every-output-declares-its-anchor`, `source.extract.one-fact-one-home`, `source.extract.date-run-artifacts-taken-back`, `source.extract.places-one-home`
+- Tests: fichero-server/tests/unit/scripts/test_check_tool_outputs_declared.py
 - Lines in: `source-model.md`
 - Size: M
 
-#### Step 1.4 — Extracted data: a value cites its words; export and views read the one record (#5600, #5603, #5743)
+#### Step 1.5 — Extracted data: a fact is corrected on the page (#5602)
+- Behaviours: `source.extract.corrected-in-place`
+- Tests: fichero-server/tests/unit/workflows/test_corrected_in_place.py
+- Lines in: `source-model.md`
+- Depends on: 1.4
+- Size: S
+
+#### Step 1.6 — Extracted data: a value cites its words; export and views read the one record (#5600, #5603, #5743)
 - Behaviours: `proto.entity.values-and-sources-as-on-a-node`, `source.format.names-in-every-tei`, `structured.view.saved-views-on-folders`, `source.extract.attributes-cite`, `source.extract.exported`
 - Tests: fichero-server/tests/unit/core/test_export_reads_the_record.py, test_entity_card_values_and_sources.py, test_dataset_query_views.py, test_attributes_cite.py
 - Lines in: `attributes-and-prototypes.md`, `formats-and-training.md`, `structured-data.md`, `source-model.md`
 - Size: M
 
-#### Step 1.5 — Tools run on segments, at any level (#5604, #5230, #5026)
+#### Step 1.7 — Tools run on segments, at any level (#5604, #5230, #5026)
 - Behaviours: `source.extract.run-on-any-level`, `source.tool.run-on-selection`, `source.tool.scope-is-a-segment-selection`, `source.extract.outputs-attach-at-their-level`, `source.tool.picture-is-optional-and-separate`
 - Tests: fichero-server/tests/unit/workflows/test_run_on_any_level_5604.py, fichero-server/tests/unit/workflows/test_a_tool_is_given_the_pages_reading.py
 - Lines in: `source-model.md`, `segments-and-geometry.md`
 - Size: M
 
-#### Step 1.6 — A page that failed, has no lines or was passed over says so (#5745, #5758, #5696, #6303)
+#### Step 1.8 — A page that failed, has no lines or was passed over says so (#5745, #5758, #5696, #6303)
 - Behaviours: `source.read.a-failed-page-says-why-in-words`, `source.read.line-with-no-writing-is-read`, `prep.a-mirrored-page-is-not-clear`, `prep.page.passed-over-renditions-are-shown`, `source.recipe.candidates-fallback-chain`
 - Tests: tests/unit/recipes/test_unread_lines_not_read_5758.py, fichero-server/tests/unit/recipes/test_candidates_fallback_chain.py, fichero-server/tests/unit/recipes/test_next_reader_for_a_hand_5758.py, test_a_failed_page_says_why_in_words.py
 - Lines in: `source-model.md`, `models-chains-and-projects.md`, `image-preparation.md`
 - Size: M
 
-#### Step 1.7 — Readers reuse a saved result, give the same answer twice and run as fast as the machine allows (#6330, #5901, #5854, #5931, #6127)
+#### Step 1.9 — Readers reuse a saved result, give the same answer twice and run as fast as the machine allows (#6330, #5901, #5854, #5931, #6127)
 - Behaviours: `source.read.vision-tools-reuse-a-saved-result`, `source.read.vision-empty-line-says-so`, `source.read.batch-of-one`, `source.read.threads-fit-the-machine`, `source.recipe.hosted-read-failure-fails-the-page`
 - Tests: fichero-server/tests/unit/llm/test_vision_empty_line_says_so_5901.py, fichero-server/tests/unit/llm/test_kraken_batch_bounded_5758.py, fichero-server/tests/unit/core/test_threads_fit_the_machine_5953.py, fichero-server/tests/unit/llm/test_kraken_two_pages_at_once.py
 - Lines in: `source-model.md`, `models-chains-and-projects.md`
@@ -1164,10 +1207,23 @@ that day). How to read it:
 - Lines in: `segments-and-geometry.md`, `segment-metadata.md`
 - Size: M
 
-#### Step 3.2 — One typed link, flows across passes, a segment reference that opens everywhere (#4931, #5091, #4930, #5090, #5164)
-- Behaviours: `source.link.typed`, `source.segment.flow`, `source.segment.reference-opens-on-every-device`, `source.link.end-is-entity`, `source.editor.draw-shapes`
-- Tests: fichero-server/tests/unit/api/test_typed_links.py, fichero-server/tests/unit/api/test_reading_orders.py, fichero-server/tests/unit/api/test_flows_that_could_continue_onto_a_page.py, test_document_derived_text.py
+#### Step 3.2 — A point by id or span: the span checked, offsets in UTF-16 (#8185)
+- Behaviours: `source.point.by-id-or-span`, `source.point.anchor-names-its-segment`, `source.point.span-is-checked`, `source.point.offsets-are-utf16`
+- Tests: test_reading_span_is_checked_8185.py (to write), test_offsets_are_utf16_8185.py (to write), TextOffsetUnitTests.swift (to write), fichero-server/tests/unit/api/test_readings_across_split_and_merge.py
+- Lines in: `segments-and-geometry.md`
+- Size: S
+
+#### Step 3.3 — One typed link, its end an entity (#4931, #5091)
+- Behaviours: `source.link.typed`, `source.link.end-is-entity`
+- Tests: fichero-server/tests/unit/api/test_typed_links.py
+- Lines in: `segments-and-geometry.md`
+- Size: S
+
+#### Step 3.4 — Flows across passes, a segment reference that opens everywhere, shapes drawn (#4930, #5090, #5164)
+- Behaviours: `source.segment.flow`, `source.segment.reference-opens-on-every-device`, `source.editor.draw-shapes`
+- Tests: fichero-server/tests/unit/api/test_reading_orders.py, fichero-server/tests/unit/api/test_flows_that_could_continue_onto_a_page.py, test_document_derived_text.py
 - Lines in: `segments-and-geometry.md`, `segment-editor.md`
+- Depends on: 3.3
 - Size: M
 
 ### Stage 4 — Readings and the apparatus (slices 8 and 14)
@@ -1178,51 +1234,133 @@ that day). How to read it:
 - Lines in: `readings-and-apparatus.md`, `source-model.md`
 - Size: M
 
-#### Step 4.2 — Readings shown: a line composed from its words, hands in the Inspector, a line's versions as a tree (#5433, #5161, #6492)
-- Behaviours: `source.reading.line-from-its-words`, `source.hand.assign-from-every-surface`, `source.reading.chains-and-runs-are-links`, `source.hand.mixed-selection-shows-mixed`, `source.metadata.other-readings-are-counted`
-- Tests: fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py, fichero-server/tests/unit/api/test_inspector_batch_actions_6082.py, fichero/Tests/Unit/general/Models/HandAssignmentTests.swift, test_hands.py
+#### Step 4.2 — Readings shown: hands in the Inspector, a line's versions as a tree (#5161, #6492)
+- Behaviours: `source.hand.assign-from-every-surface`, `source.reading.chains-and-runs-are-links`, `source.hand.mixed-selection-shows-mixed`, `source.metadata.other-readings-are-counted`
+- Tests: fichero-server/tests/unit/api/test_inspector_batch_actions_6082.py, fichero/Tests/Unit/general/Models/HandAssignmentTests.swift, test_hands.py
 - Lines in: `formats-and-training.md`, `readings-and-apparatus.md`, `segment-editor-crud.md`, `segment-metadata.md`
 - Size: M
 
+#### Step 4.3 — A stretch names its reading; a correction moves its stretches (#8185)
+- Behaviours: `source.reading.stretch-names-its-reading`, `source.reading.correction-moves-its-stretches`
+- Tests: fichero-server/tests/unit/api/test_document_derived_text.py, test_correction_moves_its_stretches_8185.py (to write)
+- Lines in: `readings-and-apparatus.md`
+- Size: S
+
 ### Stage 5 — Language, script and direction (slice 9)
 
-#### Step 5.1 — The cascade and direction: per segment, above the line, the order lines run in, kept on import (#4938, #5087, #5173, #5006, #5517)
-- Behaviours: `source.lang.registries`, `source.dir.per-segment`, `source.dir.ttb-lr`, `source.dir.above-the-line`, `proto.value.one-resolver-with-language`
-- Tests: tests/unit/llm/test_direction_cascade.py, tests/unit/api/test_many_languages_per_page.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, fichero-server/tests/unit/llm/test_language_cascade_levels.py
+#### Step 5.1 — One language resolver: the cascade walks the parent segments; unknown stops its own fact (#4938, #5517, #8185)
+- Behaviours: `source.lang.cascade`, `source.lang.cascade-walks-the-parent-segments`, `source.lang.unknown-stops-its-own-fact`, `proto.value.one-resolver-with-language`
+- Tests: fichero-server/tests/unit/llm/test_language_cascade_levels.py, test_unknown_stops_its_own_fact_8185.py (to write), tests/unit/models/test_project_declared_scripts.py
 - Lines in: `languages-scripts-signs.md`, `attributes-and-prototypes.md`
-- Size: M
+- Size: S
 
-#### Step 5.2 — Declared signs and sign lists; the project's language first; mojibake repair (#4939, #5708, #3077)
-- Behaviours: `source.sign.declared`, `source.lang.project-language-first`, `storage.mojibake-surface-only`, `source.sign.list-authority`, `source.sign.project-list`
-- Tests: fichero-server/tests/unit/api/test_declared_signs.py, fichero-server/tests/unit/workflows/test_names_read_in_the_projects_language_5708.py
+#### Step 5.2 — Direction: per segment, top-to-bottom, above the line, logical order stored (#5087, #5173, #5006)
+- Behaviours: `source.dir.per-segment`, `source.dir.ttb-lr`, `source.dir.above-the-line`, `source.dir.logical-order-stored`
+- Tests: tests/unit/llm/test_direction_cascade.py, tests/unit/api/test_many_languages_per_page.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, fichero-server/tests/unit/llm/test_direction_ttb_lr_5173.py, tests/unit/formats/test_pagexml_read.py
+- Lines in: `languages-scripts-signs.md`
+- Depends on: 5.1
+- Size: S
+
+#### Step 5.3 — Composing a line: order follows the resolved direction, words compose the line, separators kept (#5433, #8185)
+- Behaviours: `source.dir.order-follows-the-resolved-direction`, `source.reading.line-from-its-words`, `source.reading.composed-keeps-the-separators`
+- Tests: test_order_follows_the_resolved_direction_8185.py (to write), fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py, test_composed_keeps_the_separators_8185.py (to write)
+- Lines in: `languages-scripts-signs.md`, `formats-and-training.md`
+- Depends on: 5.2
+- Size: S
+
+#### Step 5.4 — Languages kept on import: the registries (#4938)
+- Behaviours: `source.lang.registries`
+- Tests: tests/unit/llm/test_language_cascade_levels.py
+- Lines in: `languages-scripts-signs.md`
+- Size: S
+
+#### Step 5.5 — Declared signs and sign lists (#4939)
+- Behaviours: `source.sign.declared`, `source.sign.list-authority`, `source.sign.project-list`
+- Tests: fichero-server/tests/unit/api/test_declared_signs.py
+- Lines in: `languages-scripts-signs.md`
+- Size: S
+
+#### Step 5.6 — The project's language first; mojibake repair (#5708, #3077)
+- Behaviours: `source.lang.project-language-first`, `storage.mojibake-surface-only`
+- Tests: fichero-server/tests/unit/workflows/test_names_read_in_the_projects_language_5708.py
 - Lines in: `languages-scripts-signs.md`, `build-notes-identity-and-storage.md`
-- Size: M
+- Size: S
 
-#### Step 5.3 — The font of each script, resolved from the source, the recipe and the project (#5210)
+#### Step 5.7 — The font of each script, resolved from the source, the recipe and the project (#5210)
 - Behaviours: `source.fonts.per-script`, `source.fonts.chosen-at-three-levels`, `source.fonts.every-script-of-the-project`
 - Tests: test_font_resolves_source_recipe_project.py (to write), fichero-server/tests/unit/recipes/test_transcription_font_from_script_and_period.py
 - Lines in: `languages-scripts-signs.md` ("Fonts": the engine half; owner 2026-12-13)
 - Size: M
 
-#### Step 5.4 — The font set in Set Up, in the recipe and in the Inspector; no pane chooses one; every surface draws it (#5210)
+#### Step 5.8 — The font set in Set Up, in the recipe and in the Inspector; no pane chooses one; every surface draws it (#5210)
 - Behaviours: `source.fonts.set-in-set-up-recipe-and-inspector`, `source.fonts.pane-keeps-size-only`, `source.fonts.drawn-the-same-everywhere`
 - Tests: FontChoiceSurfacesTests, ReadingFontEverywhereTests (fichero/Tests/Unit/general/Models/, to write); fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift, fichero/Tests/Unit/general/Models/TranscriptionFontWiringShapeTests.swift (changed)
-- Lines in: `languages-scripts-signs.md` ("Fonts": the app half, after Step 5.3's resolver)
+- Lines in: `languages-scripts-signs.md` ("Fonts": the app half, after Step 5.7's resolver)
 - Size: M
 
 ### Stage 6 — Formats (slice 11)
 
-#### Step 6.1 — The format harness, TEI and MEI, a folder of pages with their PAGE or ALTO files; the test corpus and the survey's uncovered libraries (#4943, #4945, #5132, #5248, #4498)
-- Behaviours: `source.format.reuses-the-one-stream`, `source.format.round-trip-tei`, `source.format.package-folder`, `source.format.corpus-fills-the-missing-shapes`, `survey.box-libraries-commentary`
-- Tests: fichero-server/tests/unit/importers/test_pairing_ignores_case.py, fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py, fichero-server/tests/unit/importers/test_folder_of_images_and_layout.py
+#### Step 6.1 — The format harness on the one stream; the test corpus and the survey's uncovered libraries (#4943, #5248, #4498)
+- Behaviours: `source.format.reuses-the-one-stream`, `source.format.corpus-fills-the-missing-shapes`, `survey.box-libraries-commentary`
+- Tests: test_formats_reuse_the_one_stream_4943.py (to write)
 - Lines in: `formats-and-training.md`, `source-survey.md`
-- Size: M
+- Size: S
 
-#### Step 6.2 — W3C, packages, columnar and geographic formats; Export Page As (#4946, #5126, #5125, #5162)
-- Behaviours: `source.format.round-trip-columnar`, `source.format.geo-in`, `source.geo.iiif-georef-in`, `source.format.export-page-as-offers-every-choice`, `source.format.w3c-in`
+#### Step 6.2 — ALTO in and round trip; malformed geometry refused (#4944, #8185)
+- Behaviours: `source.format.alto-in`, `source.format.round-trip-alto`, `source.format.alto-refuses-malformed-geometry`
+- Tests: tests/unit/formats/test_alto.py, test_alto_malformed_geometry_8185.py (to write)
+- Lines in: `formats-and-training.md`
+- Depends on: 6.1
+- Size: S
+
+#### Step 6.3 — Every construct classified; the unrecognised kept (#8185)
+- Behaviours: `source.format.keeps-unrecognised`, `source.format.every-construct-is-classified`
+- Tests: test_every_construct_is_classified_8185.py (to write), test_escriptorium.py, test_hocr_and_yolo.py, test_import_into_library.py
+- Lines in: `formats-and-training.md`
+- Depends on: 6.1
+- Size: S
+
+#### Step 6.4 — TEI and MEI round trip (#4945)
+- Behaviours: `source.format.round-trip-tei`
+- Tests: test_round_trip_tei_4945.py (to write)
+- Lines in: `formats-and-training.md`
+- Depends on: 6.1
+- Size: S
+
+#### Step 6.5 — A folder of pages with their PAGE or ALTO files (#5132)
+- Behaviours: `source.format.package-folder`
+- Tests: fichero-server/tests/unit/importers/test_pairing_ignores_case.py, fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py, fichero-server/tests/unit/importers/test_folder_of_images_and_layout.py
+- Lines in: `formats-and-training.md`
+- Depends on: 6.2
+- Size: S
+
+#### Step 6.6 — Columnar formats round trip (#4946)
+- Behaviours: `source.format.round-trip-columnar`
+- Tests: test_round_trip_columnar_4946.py (to write)
+- Lines in: `formats-and-training.md`
+- Depends on: 6.1
+- Size: S
+
+#### Step 6.7 — W3C annotations in (#4946)
+- Behaviours: `source.format.w3c-in`
+- Tests: test_w3c_in_4946.py (to write)
+- Lines in: `formats-and-training.md`
+- Depends on: 6.1
+- Size: S
+
+#### Step 6.8 — Geographic formats and IIIF georeferencing in (#5125, #5126)
+- Behaviours: `source.format.geo-in`, `source.geo.iiif-georef-in`
 - Tests: fichero-server/tests/unit/formats/test_iiif_georef.py, fichero-server/tests/unit/api/test_a_georeferencing_file_imports_as_a_pass.py
 - Lines in: `formats-and-training.md`, `maps-and-georeference.md`
-- Size: M
+- Depends on: 6.1
+- Size: S
+
+#### Step 6.9 — Export Page As offers every choice (#5162)
+- Behaviours: `source.format.export-page-as-offers-every-choice`
+- Tests: test_export_page_as_offers_every_choice_5162.py (to write)
+- Lines in: `formats-and-training.md`
+- Depends on: 6.2, 6.4, 6.6
+- Size: S
 
 ### Stage 7 — The segment editor (slices 12, 13 and 13b)
 

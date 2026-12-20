@@ -377,9 +377,9 @@ def _action_accept_pair(
     pair_before_snapshot = (
         pair_before.model_dump(mode="json") if pair_before is not None else None
     )
-    from fichero_server.api.routes.kg.entity_curation import _new_audit_id
+    from uuid import uuid4
 
-    audit_id = _new_audit_id()
+    audit_id = uuid4().hex
     result, record = accept_pair_impl(db, params.pair_id, ctx.actor, audit_id)
     spec = ChangeSpec(
         domains=["entity", "claim"],

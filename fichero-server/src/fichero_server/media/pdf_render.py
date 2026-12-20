@@ -40,9 +40,10 @@ class PdfPages:
     def __init__(self, path: str | Path):
         import pypdfium2 as pdfium
 
+        self._path = str(path)
         try:
             with PDFIUM_LOCK:
-                self._pdf = pdfium.PdfDocument(str(path))
+                self._pdf = pdfium.PdfDocument(self._path)
         except (pdfium.PdfiumError, OSError) as exc:
             raise PdfRenderError(f"cannot open {Path(path).name} for rendering: {exc}") from exc
 
@@ -64,7 +65,7 @@ class PdfPages:
         try:
             textpage = page.get_textpage()
             try:
-                return textpage.get_text_bounded().replace("\r\n", "\n")
+                return textpage.get_text_range().replace("\r\n", "\n")
             finally:
                 textpage.close()
         finally:
@@ -120,6 +121,121 @@ class PdfPages:
                 textpage.close()
         finally:
             page.close()
+
+    @_locked
+    def rotation(self, index: int) -> int:
+        """The page's ``/Rotate``: 0, 90, 180 or 270."""
+        return self._pdf[index].get_rotation()
+
+    @_locked
+    def words(self, index: int) -> list[tuple[float, float, float, float, str]]:
+        """The page's text layer as words in file order: (x0, y0, x1, y1, text) in points of the UNROTATED page,
+        origin at its top-left corner, y growing downward. pdfium gives characters; a word is a run of them
+        between the separators it reports (spaces and line ends, those it infers from a gap included), and its
+        box is the union of its characters' boxes."""
+        import pypdfium2.raw as raw
+
+        page = self._pdf[index]
+        try:
+            left, _bottom, _right, top = page.get_cropbox()
+            textpage = page.get_textpage()
+            try:
+                words: list[tuple[float, float, float, float, str]] = []
+                units: list[int] = []
+                box = (0.0, 0.0, 0.0, 0.0)
+                for i in range(textpage.count_chars() + 1):
+                    code = raw.FPDFText_GetUnicode(textpage, i) if i < textpage.count_chars() else 0
+                    if code <= 32 or code >= 0xFFFE or chr(code).isspace():
+                        if units:
+                            # pdfium hands back UTF-16 units: a character outside the basic plane is two of them.
+                            text = "".join(map(chr, units)).encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+                            words.append((box[0] - left, top - box[3], box[2] - left, top - box[1], text))
+                            units = []
+                        continue
+                    x0, y0, x1, y1 = textpage.get_charbox(i, loose=True)
+                    box = (min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y1)) if units else (x0, y0, x1, y1)
+                    units.append(code)
+                return words
+            finally:
+                textpage.close()
+        finally:
+            page.close()
+
+    @_locked
+    def annotations(self) -> list[list[tuple]]:
+        """Each page's annotations in file order, a list for every page. One annotation is (subtype, box, quads,
+        contents, author, created, colour): the PDF's own subtype name; its rectangle and the rectangle around
+        each of its QuadPoints as (x0, y0, x1, y1) in points of the UNROTATED page, origin at its top-left corner,
+        y growing downward; ``/Contents``, ``/T`` and ``/CreationDate`` (an empty string for one the file does not
+        carry); and ``/C`` as (r, g, b) from 0 to 255, None when the annotation has no ``/C`` or pdfium cannot
+        read it (a grey or CMYK ``/C`` comes back as RGB). Only the subtypes named below are given.
+
+        pdfium answers no colour for an annotation that has an appearance stream, so the stream is dropped from
+        the annotation in memory first. That is done on a second open of the file, closed before this returns,
+        so this object's pages render as the file has them; nothing is written to the file."""
+        import ctypes
+
+        import pypdfium2 as pdfium
+        import pypdfium2.raw as raw
+
+        names = {
+            raw.FPDF_ANNOT_TEXT: "Text", raw.FPDF_ANNOT_FREETEXT: "FreeText", raw.FPDF_ANNOT_SQUARE: "Square",
+            raw.FPDF_ANNOT_CIRCLE: "Circle", raw.FPDF_ANNOT_HIGHLIGHT: "Highlight",
+            raw.FPDF_ANNOT_UNDERLINE: "Underline", raw.FPDF_ANNOT_SQUIGGLY: "Squiggly",
+            raw.FPDF_ANNOT_STRIKEOUT: "StrikeOut", raw.FPDF_ANNOT_INK: "Ink",
+        }
+
+        def string(annot, key: bytes) -> str:
+            size = raw.FPDFAnnot_GetStringValue(annot, key, None, 0)
+            buffer = ctypes.create_string_buffer(size)
+            raw.FPDFAnnot_GetStringValue(annot, key, ctypes.cast(buffer, ctypes.POINTER(raw.FPDF_WCHAR)), size)
+            return buffer.raw[: max(size - 2, 0)].decode("utf-16-le", "replace")
+
+        pages: list[list[tuple]] = []
+        scratch = pdfium.PdfDocument(self._path)
+        try:
+            for index in range(len(scratch)):
+                page = scratch[index]
+                try:
+                    left, _bottom, _right, top = page.get_cropbox()
+                    found = []
+                    for position in range(raw.FPDFPage_GetAnnotCount(page)):
+                        annot = raw.FPDFPage_GetAnnot(page, position)
+                        try:
+                            subtype = names.get(raw.FPDFAnnot_GetSubtype(annot))
+                            rect = raw.FS_RECTF()
+                            if subtype is None or not raw.FPDFAnnot_GetRect(annot, rect):
+                                continue
+                            quads = []
+                            for quad_index in range(raw.FPDFAnnot_CountAttachmentPoints(annot)):
+                                quad = raw.FS_QUADPOINTSF()
+                                if raw.FPDFAnnot_GetAttachmentPoints(annot, quad_index, quad):
+                                    xs = (quad.x1, quad.x2, quad.x3, quad.x4)
+                                    ys = (quad.y1, quad.y2, quad.y3, quad.y4)
+                                    quads.append((min(xs) - left, top - max(ys), max(xs) - left, top - min(ys)))
+                            colour = None
+                            if raw.FPDFAnnot_HasKey(annot, b"C"):
+                                raw.FPDFAnnot_SetAP(annot, raw.FPDF_ANNOT_APPEARANCEMODE_NORMAL, None)
+                                red, green, blue, alpha = (ctypes.c_uint() for _ in range(4))
+                                if raw.FPDFAnnot_GetColor(annot, raw.FPDFANNOT_COLORTYPE_Color, red, green, blue, alpha):
+                                    colour = (red.value, green.value, blue.value)
+                            found.append((
+                                subtype,
+                                (rect.left - left, top - rect.top, rect.right - left, top - rect.bottom),
+                                quads,
+                                string(annot, b"Contents"),
+                                string(annot, b"T"),
+                                string(annot, b"CreationDate"),
+                                colour,
+                            ))
+                        finally:
+                            raw.FPDFPage_CloseAnnot(annot)
+                    pages.append(found)
+                finally:
+                    page.close()
+        finally:
+            scratch.close()
+        return pages
 
     @_locked
     def size(self, index: int) -> tuple[float, float]:

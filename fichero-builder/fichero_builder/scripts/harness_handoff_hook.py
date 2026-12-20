@@ -28,6 +28,7 @@ WAIT = "WAITING:"
 ENDED = re.compile(r"^DONE [0-9a-f]{7,40}\b", re.M)  # the brief's own end line, the same shape `builder run` ends on
 NUDGES = 20
 AT = 0.85
+sys.dont_write_bytecode = True  # #8032: run from a pinned tree, it leaves no __pycache__ (the argv keeps the script second)
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("FICHERO_HARNESS_REG") or os.path.expanduser("~/.claude/builders"))
 

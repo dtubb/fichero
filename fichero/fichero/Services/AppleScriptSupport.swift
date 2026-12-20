@@ -12,9 +12,26 @@ private let logger = Logger(subsystem: "app.fichero.fichero", category: "AppleSc
 
 // MARK: - Errors
 
-enum AppleScriptBridgeError: Error {
+enum AppleScriptBridgeError: LocalizedError {
     case validationError(String)
     case unexpectedResponse(Int)
+    /// The engine refused with its own words (#3931).
+    case engineRefused(Int, String)
+
+    /// The error for an undocumented status: the engine's `detail` when it gave one, else the status alone.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> AppleScriptBridgeError {
+        guard let words = await EngineErrorDetail.message(from: payload) else { return .unexpectedResponse(statusCode) }
+        return .engineRefused(statusCode, words)
+    }
+
+    /// What a script reads as the command's error text.
+    var errorDescription: String? {
+        switch self {
+        case .validationError(let message): return message
+        case .unexpectedResponse(let statusCode): return "Unexpected response: HTTP \(statusCode)"
+        case .engineRefused(_, let words): return words
+        }
+    }
 }
 
 // MARK: - Async Helper
@@ -185,8 +202,8 @@ class AppleScriptBridge {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw AppleScriptBridgeError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw AppleScriptBridgeError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AppleScriptBridgeError.refused(statusCode, payload)
         }
     }
 
@@ -206,8 +223,8 @@ class AppleScriptBridge {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw AppleScriptBridgeError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw AppleScriptBridgeError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AppleScriptBridgeError.refused(statusCode, payload)
         }
     }
 
@@ -226,8 +243,8 @@ class AppleScriptBridge {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw AppleScriptBridgeError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw AppleScriptBridgeError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AppleScriptBridgeError.refused(statusCode, payload)
         }
     }
 
@@ -245,8 +262,8 @@ class AppleScriptBridge {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw AppleScriptBridgeError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw AppleScriptBridgeError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AppleScriptBridgeError.refused(statusCode, payload)
         }
     }
 
@@ -275,8 +292,8 @@ class AppleScriptBridge {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw AppleScriptBridgeError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
-            throw AppleScriptBridgeError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await AppleScriptBridgeError.refused(statusCode, payload)
         }
     }
 

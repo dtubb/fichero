@@ -104,6 +104,8 @@ RDF.
   economic ties, as proposals.
 - Graph-augmented retrieval: vector search with multi-hop graph walks, maps through time, and
   network exploration.
+- Searching libraries and archives online: catalogue results combine with the local hybrid and graph retrieval
+  above, so a lead sees what the project holds beside what a source offers (`specs/ui/research-agent.md`).
 
 ## 10. Natural-language generation
 

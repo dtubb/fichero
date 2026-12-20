@@ -48,14 +48,11 @@ Under "**Exists**", an id with no mark is [OK]; **(P)** marks PARTIAL, **(G)** G
 
 ## The words (one meaning each)
 
-**Answered by the owner on 2026-11-28** (`../../roadmap/questions.yaml`, questions 1 to 4): on screen a **Recipe**
-has **Steps** and a Step runs **Tools**. **"Stage" is dropped: a Set Up page is a page of steps.** "Workflow",
-"chain" and "node" appear on no screen: what carries a step out is the step's Tools wired together, and a Tool made
-of other tools is still a "Tool", with "made of 3 tools" as secondary text. The `designer.*` ids, the engine's
-`recipes/stages.py` and the route names keep their names. The lines below this section were written before the
-answer and still say "stage", "stage page" and "workflow"; they are read as "a Set Up page of steps" and "the
-step's Tools" until the vocabulary step of the roadmap's Phase 2 rewords them, and no label is to be built from the
-old words.
+The words (Recipe, Step, Tool; "workflow", "chain", "node" and "stage" off every screen) are defined only in
+`processing-model.md`, sections A and B. The `designer.*` ids, the engine's `recipes/stages.py` and the route names keep
+their names. The lines below were written before the 2026-11-28 answer and still say "stage", "stage page" and
+"workflow"; they are read as "a Set Up page of steps" and "the step's Tools" until the vocabulary step of the roadmap's
+Phase 2 rewords them, and no label is to be built from the old words.
 
 - **Recipe**, **Step**, **Tool**, **Instructions**, **Ingredients**, **Makes**, and how a step relates to the saved
   graph (the workflow) that carries it out: defined once, in `processing-model.md`, sections A and B. In short: the
@@ -360,7 +357,7 @@ what the material is (handwriting, print, typescript, text: `answers.materials`,
 engine measures faded pages from a sample by itself (`source.onboard.auto.prepare-damaged-images` (P),
 `recipes/prepare.py`); nothing asks about damage, and the Prepare Images questions are two with fixed defaults
 (`recipes/stages.py`; `prep.setup.three-questions-suggested-from-a-sample` (G)).
-- `designer.material.condition-asked` [OK] (#6052, #6295; engine built: `recipes/condition.py`, `answers.condition`, `GET /api/recipes/questions`; the app's tick boxes are built behind `wideSetUp`, `RecipeConditionFields`, not yet seen in a build) — About the Material
+- `designer.material.condition-asked` [PARTIAL] (#6052, #6295; engine built: `recipes/condition.py`, `answers.condition`, `GET /api/recipes/questions`; the app's tick boxes are built behind `wideSetUp`, `RecipeConditionFields`, not yet seen in a build) — About the Material
   asks, under the kind of material, "What condition are the pages in?": tick boxes, none ticked by default,
   from one engine list (`GET /api/recipes/questions`): faded ink · torn or missing parts · stains · show-through
   from the other side · water damage · tight binding (text curves into the gutter) · ruled or printed lines
@@ -439,7 +436,7 @@ questions, before the route cards and before Choose the Stages, so the defaults 
 person; the cards (below) become the engine's answer to them, not a choice made cold. What the person has is
 derived, never asked twice (`source.onboard.derives-not-asks` (P): `recipes/derived.py` already reports this
 Mac's chip and memory, the providers with a key and the places work can run).
-- `designer.how.where` [OK] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build) — "Where should the work run?": this Mac · another machine of mine
+- `designer.how.where` [PARTIAL] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build) — "Where should the work run?": this Mac · another machine of mine
   · a cluster · the cloud, each a tick with one sentence of consequence (pages stay here / leave to your own
   machine / to the cluster's administrators / to a company), limited to the places Set Up Fichero allows
   (`source.onboard.places-cap-projects` (P)); a place the app does not allow is shown greyed with the engine's
@@ -456,7 +453,7 @@ Mac's chip and memory, the providers with a key and the places work can run).
 - `designer.how.where-refused-place-has-a-link` [GAP] (#6052; app) — split from `designer.how.where` (manager
   2026-11-27 retag); what that line left: a link beside a place the app does not allow (the reason is a sentence and
   the app draws no link), and a Swift test of the greyed row. Not built.
-- `designer.how.model-kind` [OK] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build) — "Which kind of model?": small local models (Kraken, Apple's
+- `designer.how.model-kind` [PARTIAL] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build) — "Which kind of model?": small local models (Kraken, Apple's
   recognition, small MLX models: read only what is on the line, free, slower, may misread a word) · large
   vision-language models (Claude, Gemini, GPT, or a large local one: read fluently, cost per page, may invent or
   regularise text) · let Fichero compare and choose (the default: the compare of section 8 decides on the
@@ -496,7 +493,7 @@ Mac's chip and memory, the providers with a key and the places work can run).
   (`designer.how.person-chosen-is-kept`); the next pages show it as chosen. Changing Where or What matters recomputes only the rows
   not picked by hand. Mac and iOS use the same rows (a Menu on touch). *Test:* `test_how_defaults.py` (a picked default is saved and
   survives a recompute; an unpicked row follows the answers; a refused card is not offered), `RecipeHowDefaultsTests`; not yet written.
-- `designer.how.what-matters` [OK] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build; extends `designer.path.what-matters-most`) — "What matters
+- `designer.how.what-matters` [PARTIAL] (#6052; engine built in `recipes/how.py` and `GET /api/recipes/questions`; the app's page is built behind `wideSetUp` (`RecipeHowFields`, the How step), not yet seen in a build; extends `designer.path.what-matters-most`) — "What matters
   most?": speed · cost · quality · privacy, one choice, pre-filled from the places answer (privacy when only
   this Mac is ticked). Privacy means nothing leaves this Mac and the cloud question of
   `designer.path.cloud-question-on-the-page` stays unanswered; the other three break ties inside the noise band
@@ -818,8 +815,8 @@ workflow was ever designed to run it. Read from the code at a6114b99b2.
 
 | Part | Today | Where |
 |---|---|---|
-| The choice | Translate is a page of Set Up with one question, "Into which language?", one language, saved as `translate_into` | `recipes/stages.py` |
-| How it runs | it has no step of its own: the language joins Normalise's levels as `translation:<tag>` and runs as one more run of the Normalise step, on the Modernización workflow's one model call with the prompt "Translate this page into <language>." | `recipes/answers.py` `with_translation`, `recipes/start.py` `WORKFLOW_FOR_JOB`, `_level_prompt` |
+| The choice | Translate is a page of Set Up with one question, "Into which language?", one language, saved as `translate_into`; to become an ordered list of hops, each `{kind, from, into}` and each its own chainable step that reads the hop before it (owner ruling, 2026-12-19, #7162, #8125; `processing-model.md`, ruling 13) | `recipes/stages.py` |
+| How it runs | it has no step of its own: the language joins Normalise's levels as `translation:<tag>` and runs as one more run of the Normalise step, on the shipped Translate to English (Historical) workflow's one model call (its `analyze` node, kind `translation`) with the prompt "Translate this page into <language>."; it never runs the Modernización workflow (#8114), pinned by `test_a_translation_run_is_the_translate_workflow_never_modernise` | `recipes/answers.py` `with_translation`, `recipes/start.py` `_level_prompt`, the translation branch of `plan_start` |
 | What it reads | the page's picture and its transcription together; the prompt says to read the picture where the transcription is silent | `recipes/start.py` |
 | What it writes | one reading of kind `translation` on the whole page, and an artifact of type `translation`. Neither records the language. Nothing is on a line or a region unless the run was started on chosen segments | `workflows/tools/analyze.py`, `llm/working_lines.py` `write_readings` |
 | When a page is done | when it holds a `translation` artifact by the step's model, whatever its language | `recipes/done.py` |
@@ -831,7 +828,7 @@ workflow was ever designed to run it. Read from the code at a6114b99b2.
 
 So a language chosen in Set Up does start a run, and the run asks a model for a translation. What is missing is the
 step: its own Tools, the reading it reads, a reading that says its language, a done rule that knows the language, a
-check, a measure, and the name (the run is "Modernización (Spanish)" on every surface outside Set Up).
+check, a measure, and the name (the run is "Translate to English (Historical)" on every surface outside Set Up, since #8114; it was "Modernización (Spanish)").
 
 **Prior art.** A translation is a reading of its source, kept beside it and never in its place (TEI's parallel
 `<div type="translation" xml:lang>` linked by `corresp`; the reading kinds of `readings-and-apparatus.md`). Machine

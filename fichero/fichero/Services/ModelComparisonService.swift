@@ -111,8 +111,8 @@ extension ModelComparisonService {
                 logger.info("Comparison complete: \(result.comparisonId)")
             case .unprocessableContent:
                 self.error = "Validation error"
-            case .undocumented(let statusCode, _):
-                self.error = "Server error: \(statusCode)"
+            case .undocumented(let statusCode, let payload):
+                self.error = await EngineErrorDetail.message(from: payload) ?? "Server error: \(statusCode)"
             }
         } catch {
             // Superseded/cancelled comparison is not a failure — skip logging and
@@ -153,8 +153,8 @@ extension ModelComparisonService {
                 logger.info("Vision comparison complete: \(result.comparisonId)")
             case .unprocessableContent:
                 self.error = "Validation error"
-            case .undocumented(let statusCode, _):
-                self.error = "Server error: \(statusCode)"
+            case .undocumented(let statusCode, let payload):
+                self.error = await EngineErrorDetail.message(from: payload) ?? "Server error: \(statusCode)"
             }
         } catch {
             if !error.isCancellationError {
@@ -206,8 +206,8 @@ extension ModelComparisonService {
                 logger.info("Tool comparison complete: \(result.comparisonId)")
             case .unprocessableContent:
                 self.error = "Validation error"
-            case .undocumented(let statusCode, _):
-                self.error = "Server error: \(statusCode)"
+            case .undocumented(let statusCode, let payload):
+                self.error = await EngineErrorDetail.message(from: payload) ?? "Server error: \(statusCode)"
             }
         } catch {
             if !error.isCancellationError {
@@ -251,7 +251,10 @@ extension ModelComparisonService {
             return try okResponse.body.json
         case .unprocessableContent:
             throw ComparisonError.validation("Validation error")
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
+            if let words = await EngineErrorDetail.message(from: payload) {
+                throw ComparisonError.validation(words)
+            }
             throw ComparisonError.serverError(statusCode)
         }
     }
@@ -284,9 +287,12 @@ extension ModelComparisonService {
     enum ComparisonFetchError: LocalizedError {
         case notFound
         case unexpectedStatus(Int)
+        /// The engine refused with its own words (#3931).
+        case engineRefused(String)
 
         var errorDescription: String? {
             switch self {
+            case .engineRefused(let words): return words
             case .notFound: return "Comparison not found"
             case .unexpectedStatus(let statusCode): return "Server error: \(statusCode)"
             }
@@ -308,7 +314,10 @@ extension ModelComparisonService {
             return try okResponse.body.json
         case .unprocessableContent:
             throw ComparisonFetchError.notFound
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
+            if let words = await EngineErrorDetail.message(from: payload) {
+                throw ComparisonFetchError.engineRefused(words)
+            }
             throw ComparisonFetchError.unexpectedStatus(statusCode)
         }
     }

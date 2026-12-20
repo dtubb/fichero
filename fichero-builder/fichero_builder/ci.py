@@ -17,7 +17,8 @@ from typing import Callable
 from fichero_builder import journal
 
 KEYS = {"train", "nightly", "testflight", "required", "wait_min", "start_min", "xcode_workflow", "xcode_cloud_on", "actions_minutes_month",
-        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python"}
+        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python", "max_concurrent", "try_share", "try_wait_s", "hosted_whole", "daily_hosted"}
+HOSTED_DAILY = {"ios-sim": "ios-sim", "tests": "compile"}  # a daily build -> swift.yml's mode
 TEST_STEP = re.compile(r"test|pytest|shard|xcodebuild|guard", re.I)  # a job step that runs tests: a failure before one is set-up
 INFRA = ("cancelled", "timed_out", "startup_failure", "stale")  # check conclusions that are the runner's, never the code's
 
@@ -41,8 +42,13 @@ class Cfg:
     remote: str = "origin"
     repo: str = ""  # owner/name for the GitHub API; "" = gh's default for the checkout
     workflow: str = "tests.yml"
-    hosted_swift: str = "off"  # off | report | rung (local.throughput.hosted-swift-beside-the-macs)
+    hosted_swift: str = "off"  # off | report | rung (swift-shards.yml) | report-yml (swift.yml, the train's own selection: local.train.swift-rung-also-on-github)
     hosted_python: str = "off"  # off | report | rung: the Python test rungs of a check on hosted Linux (local.throughput.python-rungs-on-hosted-linux)
+    hosted_whole: str = "off"  # off | report: a train's whole-tests also on hosted Linux, journalled beside the Macs' (hosted_whole.py, #8091)
+    max_concurrent: int = 20  # GitHub's concurrent-job cap for the account (more on a paid plan): a worker's try waits under it (try_run.py)
+    try_share: int = 0  # the most of those jobs the workers' tries hold at once; 0 = tries off
+    try_wait_s: float = 600.0  # a try that cannot start on GitHub within this falls back to the worker's own tree, saying so
+    daily_hosted: tuple = ()  # daily builds (names of [check].daily_builds: ios-sim, tests) built by swift.yml on xcode-27, not on the Macs (#8091)
 
 
 def load(rules: dict) -> Cfg:
@@ -58,15 +64,23 @@ def load(rules: dict) -> Cfg:
               macos_multiplier=float(c.get("macos_multiplier", d.macos_multiplier)), testflight_refs=str(c.get("testflight_refs", d.testflight_refs)),
               testflight_wait_min=float(c.get("testflight_wait_min", d.testflight_wait_min)), local_guards=tuple(c.get("local_guards", ())),
               remote=str(c.get("remote", d.remote)), repo=str(c.get("repo", "")), workflow=str(c.get("workflow", d.workflow)), hosted_swift=str(c.get("hosted_swift", d.hosted_swift)),
-              hosted_python=str(c.get("hosted_python", d.hosted_python)))
+              hosted_python=str(c.get("hosted_python", d.hosted_python)), hosted_whole=str(c.get("hosted_whole", d.hosted_whole)),
+              max_concurrent=int(c.get("max_concurrent", d.max_concurrent)), try_share=int(c.get("try_share", d.try_share)), try_wait_s=float(c.get("try_wait_s", d.try_wait_s)),
+              daily_hosted=tuple(c.get("daily_hosted", ())))
+    if bad := sorted(set(cfg.daily_hosted) - set(HOSTED_DAILY)):
+        raise ValueError(f"harness.toml [ci].daily_hosted names daily builds swift.yml cannot build: {bad} (it builds {sorted(HOSTED_DAILY)})")
+    if not 0 <= cfg.try_share <= cfg.max_concurrent:
+        raise ValueError("harness.toml [ci].try_share is between 0 and [ci].max_concurrent")
+    if cfg.hosted_whole not in ("off", "report"):
+        raise ValueError('harness.toml [ci].hosted_whole is "off" or "report"')
     if cfg.hosted_python not in ("off", "report", "rung"):
         raise ValueError("harness.toml [ci].hosted_python is off, report or rung")
     if str(c.get("hosted_red_alerts", "each")) not in ("each", "daily"):
         raise ValueError('harness.toml [ci].hosted_red_alerts is "each" or "daily"')
     if cfg.train not in ("off", "report", "required"):
         raise ValueError("harness.toml [ci].train is off, report or required")
-    if cfg.hosted_swift not in ("off", "report", "rung"):
-        raise ValueError('harness.toml [ci].hosted_swift is "off", "report" or "rung"')
+    if cfg.hosted_swift not in ("off", "report", "rung", "report-yml"):
+        raise ValueError('harness.toml [ci].hosted_swift is "off", "report", "rung" or "report-yml"')
     if cfg.testflight not in ("local", "xcode-cloud"):
         raise ValueError("harness.toml [ci].testflight is local or xcode-cloud")
     return cfg
@@ -484,6 +498,37 @@ def failing(out: str) -> list[str]:
     """The failing cases a job log names: pytest's `FAILED|ERROR path::case` summary lines and XCTest's (check_tool.failing_cases)."""
     from fichero_builder import check_tool
     return sorted(set(check_tool.failing_cases(out)) | set(re.findall(r"\b(?:FAILED|ERROR) (\S+::\S+)", out)))
+
+
+CHECK_NAME = re.compile(r"\bcheck_[a-z0-9_]+\b")  # a guard's name in a finding
+
+
+def keep_finding(st: dict, back: dict) -> None:
+    """local.train.sent-back-keeps-its-finding: what a train said about a step it sent back stays on the step, with the guards it names,
+    until the step's head changes or the manager retries it."""
+    st["train_finding"] = (back.get("findings") or back.get("why") or "")[-3000:]
+    st["train_finding_guards"] = sorted(set(CHECK_NAME.findall(st["train_finding"])))
+
+
+def same_red_again(st: dict, back: dict) -> list[str]:
+    """#8091: the checks and test cases a train named red for this step, when an earlier train named any of them too (else []): a step that
+    turns trains red twice on the same failing check or test is parked, not sent into a third. The names are kept on the step."""
+    text = back.get("findings") or back.get("why") or ""
+    names = sorted(set(CHECK_NAME.findall(text)) | set(failing(text)))
+    again = sorted(set(names) & set(st.get("train_red_names") or ()))
+    st["train_red_names"] = sorted({*(st.get("train_red_names") or ()), *names})
+    return again
+
+
+def park_if_same_red(lane: dict, st: dict, back: dict, train_id: str, park: Callable, alerts: list) -> bool:
+    """#8091: when the train named this step red on a check or test an earlier train named too, the step leaves the train, is parked
+    (`park(lane, st, why)`) and one alert is queued in `alerts`; True when it did."""
+    if not (again := same_red_again(st, back)):
+        return False
+    st.pop("train_id", None)
+    park(lane, st, f"{st['step']} turned {train_id} red a second time on {', '.join(again)}: parked, not sent into the next train")
+    alerts.append((lane["id"], st["step"], st["why"]))
+    return True
 
 
 def local_rungs(cfg: Cfg, names: list[str]) -> list[str]:

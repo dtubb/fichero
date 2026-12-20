@@ -12,6 +12,7 @@ import json
 import os
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 from fichero_builder.jail import real_git
@@ -135,17 +136,31 @@ def resolve_branch(root, branch: str) -> str:
     return _git(root, "rev-parse", "--verify", "--end-of-options", f"refs/heads/{branch}^{{commit}}").strip()
 
 
-def review_base(root, branch: str, head: str = "") -> str:
+def review_base(root, branch: str, head: str = "", trained: bool = False) -> str:
     """The sha a review (and a ladder) starts from: the local land branch's tip, or origin's tip of it when the local branch lags it
     and `head` holds it. A step rebased onto a newer origin tip is judged without the commits that landed since it started
-    (#7322: a commit already on origin/integration with a wrong trailer failed every step whose recorded base predated it)."""
+    (#7322: a commit already on origin/integration with a wrong trailer failed every step whose recorded base predated it).
+    `trained` ([train].enabled, local.train.no-rebase-before-review): the train merges the step onto the tip and judges the merge, so
+    a head the tip moved past is read from where it left the land branch (their merge-base), never refused as "not an ancestor"."""
     tip = resolve_branch(root, branch)
     if head and tip:
         r = subprocess.run([GIT, "-C", str(root), "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}^{{commit}}"], capture_output=True, text=True)
         o = r.stdout.strip()
         if o and o != tip and all(_gitb_ok(root, "merge-base", "--is-ancestor", x, y) for x, y in ((tip, o), (o, head))):
             return o
+        if trained and not _gitb_ok(root, "merge-base", "--is-ancestor", tip, head):
+            mb = subprocess.run([GIT, "-C", str(root), "merge-base", tip, head], capture_output=True, text=True).stdout.strip()
+            return mb or tip
     return tip
+
+
+def train_on(pinned) -> bool:
+    """[train].enabled of the pinned rules, as the queue reads it (train.load); False when they cannot be read."""
+    from fichero_builder import train
+    try:
+        return train.load(tomllib.loads((Path(pinned) / "harness.toml").read_text())).enabled
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def write_verdict(store, root, base: str, head: str, allow_shadow=()) -> str:
@@ -162,11 +177,11 @@ def write_verdict(store, root, base: str, head: str, allow_shadow=()) -> str:
     return key
 
 
-def unreviewed(root, branch: str, head: str, store, base: str = "") -> list[str]:
+def unreviewed(root, branch: str, head: str, store, base: str = "", trained: bool = False) -> list[str]:
     """What stops a land: the range branch..head has no READY verdict for its exact commits, or `branch` is not an
-    ancestor of head. Empty = clear."""
+    ancestor of head (`trained`: the range from their merge-base, see review_base). Empty = clear."""
     try:
-        base = base or review_base(root, branch, head)  # the base its review read (#7322): origin's tip when the local ref lags it
+        base = base or review_base(root, branch, head, trained)  # the base its review read (#7322): origin's tip when the local ref lags it
         if subprocess.run([GIT, "-C", str(root), "merge-base", "--is-ancestor", base, head], capture_output=True).returncode:
             return [f"{branch} is not an ancestor of {head[:10]}: land takes a fast-forward of the land branch only"]
         keys = commit_keys(root, base, head)
@@ -396,11 +411,12 @@ def gate(repo, head: str, pinned, verdicts, log) -> tuple[bool, str]:
     branch = land_cfg["branch"]
     try:
         head = _git(repo, "rev-parse", "--verify", f"{head}^{{commit}}").strip()
-        base = review_base(repo, branch, head)  # 2026-12-07: the review's base, or a READY range read from origin's tip never matches a lagging local ref
+        trained = train_on(pinned)  # local.train.no-rebase-before-review: the train merges a head the tip moved past
+        base = review_base(repo, branch, head, trained)  # 2026-12-07: the review's base, or a READY range read from origin's tip never matches a lagging local ref
     except RuntimeError as e:
         row(refused="ref", detail=str(e))
         return False, f"REFUSED: {e}"
-    if stop := unreviewed(repo, branch, head, verdicts):
+    if stop := unreviewed(repo, branch, head, verdicts, base):
         row(refused="verdict", detail=stop)
         return False, "REFUSED:\n  " + "\n  ".join(stop)
     if hits := boundary(repo, base, head, list(land_cfg.get("boundary", DEFAULT_BOUNDARY))):

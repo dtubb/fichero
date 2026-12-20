@@ -232,7 +232,7 @@ filters Activity by `model:`.
   change, #7184); the context menu offers Unload and Delete over the selection by the Mail rule (`ModelsWindowModel.targets`),
   Delete of several asking once (`ModelsWindowStore.pendingDeletes`). Tested in `ModelsWindowLayoutTests.verbsOverSeveralRows`. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift`.
 - `models.window.needs-you-badge` — **[PARTIAL]** (#6588) each sidebar item is badged with its rows needing you (broken,
-  no credit, needs key, not reachable), and those rows sort first. *Test:* `ModelsWindowNeedsYouTests.swift`. **Built:** the count and the sort (`ModelsWindowModel.badge`, `needsYouFirst`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** the badge drawn on each sidebar item (`ModelsWindowModel.sidebar`), tested in `ModelsWindowSceneTests.swift`. **Not built:** a "no credit" row, which the engine does not yet report.
+  no credit, needs key, not reachable), and those rows sort first. *Test:* `ModelsWindowNeedsYouTests.swift`. **Built:** the count and the sort (`ModelsWindowModel.badge`, `needsYouFirst`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** the badge drawn on each sidebar item (`ModelsWindowModel.sidebar`), tested in `ModelsWindowSceneTests.swift`. **Engine built:** `GET /api/providers` answers `needs_credit` and `over_limit` per row (set when a provider answered 402 or a quota error on its last call, `llm/provider_status.py`), `spend_usd_this_month` and `spend_usd_total` from the cost ledger, and `cloud_allowed`; the catalog answers `takes_api_base`, `default_api_base`, `price_per_mtok_in/out` and `what_it_does`; tested in `test_providers_models_window_6588.py`. **Not built:** the app drawing a "no credit" row from those fields.
 
 ### A2. Search, bookmark, and what a recipe can reach (owner 2026-11-18)
 
@@ -303,6 +303,7 @@ filters Activity by `model:`.
   `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsSidebarTreeTests.swift` (with
   `aRuntimesPageAndCountFindItsModelsThoughTheCatalogNamesItDifferently`);
   `ModelsWindowLayoutTests.swift::placesOrder`.
+- `models.window.cloud-rows-are-the-cloud-lists-providers` — **[OK]** (#8110; owner 2026-12-18, build 2026.12.17.2; app) every cloud provider in the cloud models list (the Cloud rows of All Models, `models.window.every-model-is-listed`), OpenRouter included, has its row under Cloud in the sidebar, and selecting that row lists its models as the other cloud providers' rows do. The sidebar's Cloud rows and the cloud models list's providers come from one source. Today they do not: the sidebar's Cloud rows are the catalog providers marked added (`ModelsProviderRules.sidebarSplit` keeps the added rows, and shows the others only during a search), while the cloud models list is built from the models chosen at each provider. So OpenRouter is in the list and missing under Cloud. A row is added only when the engine's providers answer has a record of the same type, so one leading theory, unconfirmed, is that OpenRouter's provider id differs between the catalog, the providers answer and the models list (#8111). This narrows `models.window.sidebar-is-a-tree-of-places`: a provider with a model in the cloud list is under Cloud. *Built:* the sidebar's Cloud rows are the added cloud providers plus every cloud provider with a model in the cloud list (`ModelsProviderRules.sidebarSplit`, given the models answer). *Test:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProvidersSidebarTests.swift`, `cloudRowsEqualTheProvidersOfTheCloudModelsList` (OpenRouter in the fixture).
 - `models.search.over-every-model` — **[PARTIAL]** (#6588, owner 2026-11-24) the window's search field filters the list shown
   by name, provider, place or licence, every word needed, ignoring case and accents; the finder's Search Online reaches
   further (cards, Hugging Face, Zenodo and the cloud providers' lists: by name, job, script, language or period) through
@@ -531,7 +532,9 @@ Running now and Failed today as filters; Default Models as one table, a row per 
 found that searching for models, measuring their errors and comparing them have not been done well; the lines below
 that are not the two rulings repair what the code shows. The measures and their words are
 `compute/training-and-evaluation.md`'s ("Evaluation: one scorer"), and the comparison is its one flow ("The bake-off,
-end to end"): this window is a door to both and defines neither.
+end to end"): this window is a door to both and defines neither. How a score looks on a row, on a card and in the
+comparison opened from here is that file's "How a score is shown" (#8124; DRAFT 2026-12-18, awaits the owner's
+approval): the lines below say which figure a row shows, never how it is worded.
 
 **What these lines replace.** A4's results listed in the sidebar under the field (`models.sidebar.search-finds-local-and-online`
 keeps its engine half: the finder searches the providers' lists); the Work section of the sidebar; Add Provider at
@@ -597,17 +600,24 @@ toolbar's Search Online, Add Provider and Add by id or URL…; the Add a Cluster
   Automatic clears it. *Today:* row 8 and 9 of the table above. *Tests (to write):* `DefaultModelsTableTests` in
   fichero/Tests/Unit/general/Views/Settings/ (the rows are the engine's kinds, embeddings among them; one write a
   change).
-- `models.row.shows-what-was-measured` — **[GAP]** (#6588, #6817; app) a model's row and its card say how well it
-  reads, in the plain words of the measures: measured on this project's pages when it has been (the figure, its
-  range, the lines and the date), else measured on the test corpus for the script and material, else the figure its
-  makers published, marked as theirs; and Not Measured when none. The table can be sorted by it. Acceptance: a
-  reader with a comparison on the open project shows that figure first; one with only corpus rows shows the row
-  for the project's script; one with neither says Not Measured. *Tests (to write):* `ModelMeasuredWordsTests` in
-  fichero/Tests/Unit/general/Views/ModelsWindow/.
+- `models.row.shows-what-was-measured` — **[GAP]** (#6588, #6817, #8124; app) a model's row and its card say how well
+  it reads, worded by rules 2 and 4 of "How a score is shown" (`compute/training-and-evaluation.md`): the figure in
+  words with its range, what it rests on, and CER, the policy and the date only in its detail. Which figure:
+  measured on this project's pages when it has been ("on your pages: 119 lines of 4 pages"), else measured on the
+  test corpus for the script and material ("on the test corpus, not your pages"), else the figure its makers
+  published, marked as theirs; and Not Measured when none, with the way to get one as its help (Compare…, or, in a
+  project with too few corrected lines, the sentence of rule 8). The table can be sorted by it, Not Measured last.
+  Acceptance: a reader with a comparison on the open project shows that figure first, as "about 4 wrong characters
+  in 100 (between 3 and 6)" on its card and "about 4 (3 to 6)" in the table's column "Wrong characters in 100";
+  one with only corpus rows shows the row for the project's script, said as the corpus's; one with neither says
+  Not Measured; no row or card holds a percent sign or the letters CER outside its help and detail. *Tests (to
+  write):* `ModelMeasuredWordsTests` in fichero/Tests/Unit/general/Views/ModelsWindow/.
 - `models.compare.selected-models` — **[GAP]** (#6588, #5727; app) with two or more models of one kind of work
   selected, Compare… (the toolbar, the context menu) opens the comparison's sheet for the front project's step of
   that kind, with those models named (`training.ab.says-who-and-the-cost-first` in
-  `compute/training-and-evaluation.md`); its result is that flow's table. With no project open it says a project's
+  `compute/training-and-evaluation.md`); its result is that flow's table, with its one sentence, its figures in
+  words and its Use This, which sets the front project's step (rules 1, 2 and 6 of "How a score is shown"; #8124);
+  this window draws no table of its own. With no project open it says a project's
   pages are needed and offers Open a Project…. Acceptance: two installed readers selected, Compare… lists both in
   the sheet at no cost; the comparison it starts is the project's, listed on its reading step. *Tests (to write):*
   `ModelsCompareVerbTests` in fichero/Tests/Unit/general/Views/ModelsWindow/.
@@ -753,7 +763,7 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   cannot be trained says so, with why. The window computes none of it. *Test (to write):* ModelLoopRowTests.swift
   (rows from a stub answer: each state's words; nothing shown that the answer lacks).
 - `models.loop.verbs` — **[GAP]** (#5941, #5440) a step row's verbs, each the existing action and nothing new: **Run
-  with a Teacher…** (the step's run on a chosen sample and hosted model, `distill.loop.teacher-any-step`, with its cost
+  with a Teacher…** (the step's run on a chosen sample and a teacher, any model, step or sequence of steps, `distill.loop.teacher-any-step`, with its cost
   first); **Train…** (the one start sheet, `compute.tune.start-sheet`, with the places compared,
   `training.place.compared`); **Evaluate** (the evaluation job, `distill.eval.job`); **Use for This Step** (enabled
   only when the gate passed; otherwise the button's help says the verdict); **Publish…** (the publish sheet,
@@ -962,6 +972,7 @@ Engine first. The comparison itself is built by `source/readers.md` Stage 0; Ste
 #### Step 7.4 — What was measured on every row and card; Compare… on the selected models (#6817)
 - Behaviours: `models.row.shows-what-was-measured`, `models.compare.selected-models`
 - Tests: ModelMeasuredWordsTests, ModelsCompareVerbTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write)
+- Lines in: `compute/training-and-evaluation.md` ("How a score is shown", rules 1, 2, 4, 6 and 8; #8124)
 - Depends on: 7.2
 - Size: M
 

@@ -8,7 +8,7 @@ import XCTest
 /// `client.requestData(...)` buffered helper that rides the shared
 /// `ClientTransport` + auth/library middleware stack. A raw `URLSession` call
 /// can dial only `.https` (127.0.0.1:8765) and silently fails over the app's
-/// `.uds` / `.inMemory` transports — the original "Loaded 0 entities" symptom.
+/// `.uds` transport — the original "Loaded 0 entities" symptom.
 ///
 /// This complements `EntityServiceTransportTests` (which injects a mock
 /// `URLProtocol` and asserts each method's request flows through the transport)
@@ -78,7 +78,7 @@ final class EntityServiceTransportRoutingTests: XCTestCase {
     // MARK: - No raw network path in any EntityService file
 
     /// Forbidden: a raw `URLSession(` call bypasses the `ClientTransport` and
-    /// breaks over `.uds` / `.inMemory` (no HTTP listener). The call form
+    /// breaks over `.uds` (no HTTP listener). The call form
     /// `URLSession(` is asserted (not the bare word) so the migration doc
     /// comment in `EntityService.swift` is allowed.
     func testNoEntityServiceFileDialsRawURLSession() throws {
@@ -141,7 +141,7 @@ final class EntityServiceTransportRoutingTests: XCTestCase {
         XCTAssertTrue(
             source.contains("client.requestData("),
             "EntityService.endpointData must fetch via FicheroClient.requestData so it "
-                + "rides the active transport (.uds/.https/.inMemory), not a raw network call"
+                + "rides the active transport (.uds/.https), not a raw network call"
         )
         XCTAssertTrue(
             source.contains("let client: FicheroClient"),

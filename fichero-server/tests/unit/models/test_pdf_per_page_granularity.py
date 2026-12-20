@@ -8,7 +8,7 @@ tool with NO page children gets transcribed whole-doc and the combined
 
 Rule: ONE page at a time, page-level FIRST, never whole-doc onto the
 parent (docs up to 500 pages). These tests use REAL multi-page PDFs (built with
-fitz) and a REAL temp DuckDB library, and assert GRANULARITY (per-page child
+`tests.pdf_writer`) and a REAL temp DuckDB library, and assert GRANULARITY (per-page child
 docs + per-page artifact targets), NOT transcription content — the model call is
 stubbed so no LLM / API key is needed.
 """
@@ -25,18 +25,10 @@ import pytest
 # ---------------------------------------------------------------------------
 
 def _make_pdf(path: Path, n_pages: int, *, with_text: bool = True) -> None:
-    """Write a real ``n_pages``-page PDF to ``path`` using fitz (PyMuPDF)."""
-    import fitz
+    """Write a real ``n_pages``-page PDF to ``path`` with the tests' own writer."""
+    from tests.pdf_writer import write_pdf
 
-    doc = fitz.open()
-    try:
-        for i in range(n_pages):
-            page = doc.new_page()
-            if with_text:
-                page.insert_text((72, 72), f"Page {i + 1} body text.")
-        doc.save(str(path))
-    finally:
-        doc.close()
+    write_pdf(path, [f"Page {i + 1} body text." if with_text else "" for i in range(n_pages)])
 
 
 @pytest.fixture
@@ -178,9 +170,8 @@ class TestSplitOnImport:
     ):
         """When BOTH splitters fail on a PDF, fail LOUD + stamp the parent —
         never silently return as if the PDF had no pages (#2430)."""
-        import fitz
-
         import fichero_server.importers.ingest as ingest
+        from fichero_server.media.pdf_render import PdfPages, PdfRenderError
         from fichero_server.models import Document, DocType
 
         library_path, db_manager = temp_library
@@ -191,9 +182,9 @@ class TestSplitOnImport:
         monkeypatch.setattr(ingest, "_kreuzberg_pdf_pages", lambda _p: [])
 
         def _boom(*_a, **_k):
-            raise RuntimeError("fitz cannot open")
+            raise PdfRenderError("pdfium cannot open")
 
-        monkeypatch.setattr(fitz, "open", _boom)
+        monkeypatch.setattr(PdfPages, "__init__", _boom)
 
         parent = Document(name="scan.pdf", doc_type=DocType.file, path=str(pdf))
         db.save(parent)

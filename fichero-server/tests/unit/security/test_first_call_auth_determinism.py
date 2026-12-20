@@ -82,22 +82,21 @@ def paired_device_client(test_package, app_db, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("path", "expects_owner_backfill"),
+    "path",
     [
-        ("/api/chains?limit=50", False),
-        ("/api/authz/libraries", False),
-        ("/api/documents?offset=0", True),
-        ("/api/workflows/tools", False),
-        ("/api/workflows", True),
-        ("/api/chat/conversations", True),
-        ("/api/search/saved", True),
+        "/api/chains?limit=50",
+        "/api/authz/libraries",
+        "/api/documents?offset=0",
+        "/api/workflows/tools",
+        "/api/workflows",
+        "/api/chat/conversations",
+        "/api/search/saved",
     ],
 )
 def test_fresh_paired_device_first_call_never_403s(
     paired_device_client,
     app_db,
     path,
-    expects_owner_backfill,
 ):
     client, device_token, normalized_path, owner = paired_device_client
 
@@ -105,7 +104,6 @@ def test_fresh_paired_device_first_call_never_403s(
 
     assert response.status_code == 200, f"{path} returned {response.status_code}: {response.text}"
     roles = app_db.list_library_roles(normalized_path)
-    if expects_owner_backfill:
-        assert [(row.user_id, row.role) for row in roles] == [(owner.id, authz.ROLE_OWNER)]
-    else:
-        assert roles == []
+    # The pairing redeem gives the owner's device an owner role on the project its link was minted for
+    # (sharing.link-grants-its-project, #6359), so the first call finds the one owner row whichever route it is.
+    assert [(row.user_id, row.role) for row in roles] == [(owner.id, authz.ROLE_OWNER)]

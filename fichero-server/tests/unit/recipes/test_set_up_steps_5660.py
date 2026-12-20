@@ -72,6 +72,20 @@ def test_a_translation_asked_beside_the_levels_is_a_translation_run(mac):  # noq
     assert "into English" in configs[1]["prompt"]
 
 
+def test_a_translation_run_is_the_translate_workflow_never_modernise(mac):  # noqa: F811
+    """#8114: Translate ran as the Modernización workflow, so Activity and the result said Modernise. A translation run
+    carries the Translate workflow and a translation-kind config with the translate prompt; a level run keeps Modernización."""
+    from fichero_server.recipes.start import _shipped
+
+    runs = _level_runs(plan_start(_normalise(["modernised", "translation:en"]), stays_local=True))
+    modern, translate = runs
+    assert (modern["workflow"], modern["workflow_id"]) == _shipped("paleo_modernizacion")
+    assert (translate["workflow"], translate["workflow_id"]) == _shipped("paleo_translate_english")
+    config = translate["tool_config"]["analyze"]
+    assert config["reading_kind"] == "translation" and "Translate this page into English" in config["prompt"]
+    assert "odernis" not in config["prompt"] and config["prompt"] != modern["tool_config"]["analyze"]["prompt"]
+
+
 def test_a_step_run_per_level_is_named_once_where_it_waits_for_its_model(mac):  # noqa: F811
     """Two levels are two runs of one step: the download they wait for, and the refusal that names it, list the
     step once (B found "steps correct, translate-transliterate-normalise, translate-transliterate-normalise")."""

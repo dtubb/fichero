@@ -162,6 +162,7 @@ DIRECTION_TO_STYLE = {
     "ltr": "direction: ltr",
     "rtl": "direction: rtl",
     "ttb": "writing-mode: vertical-rl",
+    "ttb-lr": "writing-mode: vertical-lr",
 }
 
 
@@ -232,6 +233,8 @@ def _direction_in(style: str | None) -> str | None:
         return "rtl"
     if "direction" in lowered and "ltr" in lowered:
         return "ltr"
+    if "vertical-lr" in lowered:
+        return "ttb-lr"
     if "vertical" in lowered:
         return "ttb"
     return None

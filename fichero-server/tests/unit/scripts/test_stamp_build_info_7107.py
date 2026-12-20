@@ -10,6 +10,11 @@ import plistlib
 import subprocess
 from pathlib import Path
 
+import pytest
+
+# the script writes Info.plist through /usr/libexec/PlistBuddy, which only macOS has; the engine-macos job runs these
+pytestmark = pytest.mark.macos_only(reason="stamp_build_info_into_app.sh uses /usr/libexec/PlistBuddy, a macOS tool")
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = REPO_ROOT / "scripts" / "stamp_build_info_into_app.sh"
 

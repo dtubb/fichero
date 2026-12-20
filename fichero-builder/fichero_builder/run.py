@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import client, codemap, journal, models, session, watcher
+from fichero_builder import client, codemap, journal, milestone, models, session, watcher
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -54,7 +54,7 @@ class Procs:
 
 
 def _start(root, worktree, brief, name, model, tmux_session, effort: str | None = None) -> str:
-    r = subprocess.run([sys.executable, str(client.script(root, "harness_start.py", START)), "--root", str(root), "--worktree", str(worktree), "--brief", str(brief),
+    r = subprocess.run([sys.executable, "-B", str(client.script(root, "harness_start.py", START)), "--root", str(root), "--worktree", str(worktree), "--brief", str(brief),
                         "--name", name, "--model", model, "--session", tmux_session, *(["--effort", effort] if effort else [])], capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr.strip() or "harness_start failed")
@@ -155,14 +155,40 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
     tests = [n for n in names if n.endswith(".py") and any(fnmatch.fnmatch(Path(n).name, g) for g in cfg.test_globs)]
-    names = [n for n in names if n.endswith(".py")]
+    changed, names = names, [n for n in names if n.endswith(".py")]
     lint = subprocess.run(["ruff", "check", "--", *names], cwd=worktree, capture_output=True, text=True) if names else None
     parts = ([said] if rc == 1 else []) + ([lint.stdout.strip()] if lint and lint.returncode else [])
     if not parts and tests:  # the step's own tests: the unit rung's changed files; a run that did not finish is the ladder's to judge
         t = check_tool.pytest_rung(worktree, tests, cfg, PREDICT_TEST_S)
         if not t.get("ok") and not t.get("timed_out"):
             parts.append(f"FAIL: the changed tests {', '.join(tests)}\n{(t.get('stdout_tail') or '').rstrip()}\n{(t.get('stderr_tail') or '').rstrip()}".rstrip())
-    return "\n".join(parts)[-3000:]
+    if not parts:
+        parts.append(_on_current_base(worktree, head, pinned, cfg, names, changed))
+    return "\n".join(x for x in parts if x)[-3000:]
+
+
+def _on_current_base(worktree, head: str, pinned, cfg, names: list[str], changed: list[str]) -> str:
+    """#8091 part 3: the DONE is refused until every guard and every test of each touched directory (`affected.touched_dir_tests`) pass on
+    `head` merged with the pinned copy's origin tip, the way the check and the train judge it; the red output goes back in the session.
+    "" when green, when `head` already holds the tip and the plain run above judged it, or when the tests did not finish (the ladder judges)."""
+    from fichero_builder import affected, check_tool
+    merged, tip = check_tool._merged_with_base(worktree, head, pinned)
+    text = ""
+    if merged and (red := check_tool._forced_on_base(worktree, head, pinned, cfg, (), changed)) is not None:
+        text = red.get("reason", "") + "\n" + "\n".join(f"FAIL: {x['name']}\n{(x.get('stdout_tail') or '').rstrip()}\n{(x.get('stderr_tail') or '').rstrip()}".rstrip()
+                                                      for x in red.get("results") or [] if not x.get("ok"))
+    is_test = lambda f: any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs)  # noqa: E731
+    if tests := affected.touched_dir_tests(names, check_tool._py_blobs(worktree), is_test):
+        tree = check_tool._scratch_tree(worktree, merged, pinned, cfg, overlay=False) if merged else str(worktree)
+        try:
+            t = check_tool.pytest_rung(tree, tests, cfg, PREDICT_TEST_S)
+        finally:
+            if merged:
+                check_tool.drop_tree(worktree, tree)
+        if not t.get("ok") and not t.get("timed_out"):
+            text = "\n".join(x for x in [text, f"FAIL: the tests of the touched directories on {head[:9]} merged with the current base {tip[:9]}\n"
+                                          f"{(t.get('stdout_tail') or '').rstrip()}\n{(t.get('stderr_tail') or '').rstrip()}".rstrip()] if x)
+    return text.strip()
 
 
 def real_procs(home, worktree, root=None, pinned=None) -> Procs:
@@ -255,14 +281,39 @@ def without_index_rule(brief, worktree, name: str) -> Path:
 DONE_INSTRUCTION = "When every item is committed, end your turn with the exact line DONE <short sha of the branch head>."
 
 
-def with_done_line(brief, worktree, name: str):
-    """A brief that does not say how to end (a hand brief; cluster and successor briefs do) is copied into the worktree as
-    `.builder-brief-<name>-1.txt` with the DONE instruction appended, and the worker is started on the copy."""
+LIKELY = "## Likely code"
+WHERE = "## Where to start"  # a cluster brief already lists its files with their symbols
+LIKELY_MAX = 8  # files listed in the block
+READ_NUDGE = 8  # whole-file Reads before a first commit that earn one nudge toward the code index
+DOCS = (".md", ".txt", ".json", ".toml")
+
+
+def likely_block(text: str, worktree, binary: str = "") -> str:
+    """The brief's `## Likely code` block: the files its text names that exist in the worktree (docs and data left out), each with its
+    symbols from the code index (else by regex), so the first turns open the right code. '' when it names none."""
+    root = Path(worktree).resolve()
+    names = (f.rstrip(".") for f in dict.fromkeys(milestone._PATH.findall(text)))  # a path ending a sentence keeps its dot in the match
+    files = [f for f in dict.fromkeys(names) if not f.endswith(DOCS) and not milestone.NEVER.match(f)
+             and (p := (root / f).resolve()).is_file() and p.is_relative_to(root)][:LIKELY_MAX]  # never a file outside the worktree
+    if not files:
+        return ""
+    found = milestone.outlined(str(root), files, binary)
+    return "\n".join([LIKELY + " (found by the builder from this brief's paths; open these with the code index first)",
+                      *(f"- {f}: {', '.join(found.get(f) or []) or '(no symbols)'}" for f in files)])
+
+
+def with_done_line(brief, worktree, name: str, binary: str = ""):
+    """A brief that does not say how to end (a hand brief; cluster and successor briefs do) or carries no `## Likely code` block is copied into the
+    worktree as `.builder-brief-<name>-1.txt` with the DONE instruction and the block appended, and the worker is started on the copy."""
     p = Path(brief)
-    if not p.is_file() or "DONE <" in p.read_text():
+    if not p.is_file():
+        return p
+    text = p.read_text()
+    add = ([] if "DONE <" in text else [DONE_INSTRUCTION]) + ([b] if LIKELY not in text and WHERE not in text and (b := likely_block(text, worktree, binary)) else [])
+    if not add:
         return p
     copy = Path(worktree) / f".builder-brief-{name}-1.txt"
-    copy.write_text(p.read_text().rstrip("\n") + "\n\n" + DONE_INSTRUCTION + "\n")
+    copy.write_text(text.rstrip("\n") + "\n\n" + "\n\n".join(add) + "\n")
     return copy
 
 
@@ -372,7 +423,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         out(f"{name}: the code index did not answer, the brief tells it to grep")
         journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")
         brief = without_index_rule(brief, worktree, name)
-    pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name), name, model, tmux_session, **xs)
+    pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name, codemap.owner_binary(root)), name, model, tmux_session, **xs)
     journal.append("worker", task=name, pane=pane, model=model, kind=kind, worktree=str(worktree), generation=gen, **label, **({"attached": True} if attach else {}),
                    **started_on)
     started = last_change = procs.now()
@@ -397,10 +448,15 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                        **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
+    stale, idle_handoffs = None, 0  # stale: the last session's (turns, tokens) until the successor's own file reads differently; idle_handoffs: in a row, no new commit
     while True:
         procs.sleep(tick_s)
         now = procs.now()
         st = procs.read()
+        if st is not None and stale is not None and (st.get("turns"), st.get("tokens")) == stale:
+            st = None  # the ended session's file read again: its figures are not the successor's (a cost row once per real session)
+        elif st is not None:
+            stale = None
         if st is not None:
             key = (st.get("turns"), st.get("tokens"), st.get("idle"))
             if key != seen:
@@ -410,6 +466,12 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             first_commit = {"turns_before_first_commit": state.get("turns", 0), "tokens_before_first_commit": state.get("tokens", 0),
                            "index_calls_before_first_commit": sum(n for k, n in state.get("tool_calls", {}).items() if "jcodemunch" in k)}
             journal.append("reading", task=name, generation=gen, **first_commit)
+        elif first_commit is None and "reads" not in told and (reads := state.get("tool_calls", {}).get("Read", 0)) > READ_NUDGE:
+            told.add("reads")  # fix 2 of #8216: many whole files read before any commit; one nudge, one row
+            words = (f"{reads} whole files read and nothing committed yet: find code with search_symbols and get_file_outline, "
+                     "read one symbol with get_symbol_source, and open a whole file only to edit it.")
+            journal.append("watch", task=name, what=f"nudge: reads: {words}")
+            procs.tell(pane, words)
         if not procs.alive(pane):
             end = "gone"
             break
@@ -545,9 +607,15 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 journal.append("watch", task=name, what=f"park: {gen} generations, the cap")
                 break
             procs.stop(pane)
+            idle_handoffs = idle_handoffs + 1 if procs.head() == base0 else 0
+            if idle_handoffs >= 2:
+                end = "parked"  # the cost row after the loop records this session once, ending parked
+                journal.append("watch", task=name, what=f"park: {idle_handoffs} handoffs in a row with no new commit; another generation would only repeat the same context")
+                break
             journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
                            tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(now - started), end="handoff",
                            generation=gen, **label, **reading_of(first_commit))
+            stale = (state.get("turns"), state.get("tokens"))
             _live(name, 0.0)  # the cost row now holds it; the successor starts from nothing
             gen += 1
             b = Path(worktree) / f".builder-brief-{name}-{gen}.txt"

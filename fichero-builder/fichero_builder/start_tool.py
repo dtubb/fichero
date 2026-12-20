@@ -133,7 +133,7 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
                            capture_output=True, text=True, check=True).stdout.strip()
     cm = Path(hooks) / "commit-msg"
     cm.parent.mkdir(parents=True, exist_ok=True)
-    cm.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(client.script(root, "harness_policy_hook.py", _HOOK)))} --root {shlex.quote(str(root))} --commit-msg "$1"\n')
+    cm.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -B {shlex.quote(str(client.script(root, "harness_policy_hook.py", _HOOK)))} --root {shlex.quote(str(root))} --commit-msg "$1"\n')
     cm.chmod(cm.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     (scratch / "prompt.md").write_text(profiles.assemble(root, worktree=worktree, scratch=scratch, harness=adapters.ClaudeCode.harness, model=model,
                                role=role, stack=stack, project=project, servers=list(servers)))  # a file, never the text on tmux's line
@@ -143,5 +143,5 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     # #6589: CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 removes run_in_background and the timeout move to the background (the binary gates both on it),
     # so a worker never ends its turn waiting on a background task. CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS is not set: the same flag covers it.
     # #6869: PYTEST_ADDOPTS is set by queue.real_procs.start for the lane; a window in a running tmux server gets the server's environment, not ours
-    claude = ["env", "ENABLE_TOOL_SEARCH=false", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1", *(f"{k}={os.environ[k]}" for k in ("TMPDIR", "PYTEST_ADDOPTS") if k in os.environ), *claude]
+    claude = ["env", "ENABLE_TOOL_SEARCH=false", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1", *(f"{k}={os.environ[k]}" for k in ("TMPDIR", "PYTEST_ADDOPTS", "PYTHONPYCACHEPREFIX") if k in os.environ), *claude]
     return ["sh", "-c", _READ_PROMPT, "sh", str(scratch / "prompt.md"), brief, *claude]  # the brief stays the first user message

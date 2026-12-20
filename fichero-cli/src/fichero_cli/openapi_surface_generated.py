@@ -201,12 +201,14 @@ def register_generated_openapi_commands(
     @target_app.command("list-audit-log")
     def actions_list_audit_log_get(
         ctx: typer.Context,
+        ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these audit rows (an undo's step and its new row), 50 at most. A list: repeat the flag, or give the values comma-separated, or as JSON."),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
     ) -> None:
         """List Audit Log (GET /api/actions/audit)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/actions/audit"
             params = {
+                "ids": _list_values(ids),
                 "limit": limit,
             }
             return client.request("GET", endpoint_path, params=params)
@@ -2403,7 +2405,6 @@ def register_generated_openapi_commands(
     def auth_sign_in_post(
         ctx: typer.Context,
         client_id: str = typer.Option(..., '--client-id', help='Client Id.'),
-        message_version: Optional[int] = typer.Option(None, '--message-version', help='Message Version. One of: 1, 2. Default: 1.'),
         nonce: str = typer.Option(..., '--nonce', help='Nonce.'),
         signature: str = typer.Option(..., '--signature', help='Signature.'),
     ) -> None:
@@ -2413,12 +2414,10 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "client_id": client_id,
-                "message_version": message_version,
                 "nonce": nonce,
                 "signature": signature,
             }, {
                 "client_id": {'type': 'string', 'title': 'Client Id', 'x-cli-required': True},
-                "message_version": {'type': 'integer', 'enum': [1, 2], 'title': 'Message Version', 'default': 1, 'x-cli-required': False},
                 "nonce": {'type': 'string', 'title': 'Nonce', 'x-cli-required': True},
                 "signature": {'type': 'string', 'title': 'Signature', 'x-cli-required': True},
             }, required=True)
@@ -2429,7 +2428,6 @@ def register_generated_openapi_commands(
     def auth_sign_in_by_key_post(
         ctx: typer.Context,
         client: str = typer.Option(..., '--client', help='DeviceClientBody. JSON.'),
-        message_version: Optional[int] = typer.Option(None, '--message-version', help='Message Version. One of: 1, 2. Default: 1.'),
         nonce: str = typer.Option(..., '--nonce', help='Nonce.'),
         public_key_pem: str = typer.Option(..., '--public-key-pem', help='Public Key Pem.'),
         signature: str = typer.Option(..., '--signature', help='Signature.'),
@@ -2440,13 +2438,11 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "client": client,
-                "message_version": message_version,
                 "nonce": nonce,
                 "public_key_pem": public_key_pem,
                 "signature": signature,
             }, {
                 "client": {'properties': {'name': {'type': 'string', 'maxLength': 120, 'minLength': 1, 'title': 'Name'}, 'host': {'type': 'string', 'maxLength': 120, 'title': 'Host', 'default': ''}}, 'type': 'object', 'required': ['name'], 'title': 'DeviceClientBody', 'x-cli-required': True},
-                "message_version": {'type': 'integer', 'enum': [1, 2], 'title': 'Message Version', 'default': 1, 'x-cli-required': False},
                 "nonce": {'type': 'string', 'maxLength': 200, 'minLength': 1, 'title': 'Nonce', 'x-cli-required': True},
                 "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
                 "signature": {'type': 'string', 'maxLength': 8000, 'minLength': 1, 'title': 'Signature', 'x-cli-required': True},
@@ -13303,6 +13299,21 @@ def register_generated_openapi_commands(
         root_app.add_typer(target_app, name='pages')
         existing_apps['pages'] = target_app
 
+    @target_app.command("read-checked")
+    def pages_read_checked_get(
+        ctx: typer.Context,
+        document_id: str = typer.Argument(..., help='Document Id'),
+        work: Optional[str] = typer.Option(None, '--work', help='Work.'),
+    ) -> None:
+        """Read Page Checked (GET /api/pages/{document_id}/checked)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/pages/{document_id}/checked"
+            params = {
+                "work": work,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("get-image-chain")
     def pages_get_image_chain_get(
         ctx: typer.Context,
@@ -14599,6 +14610,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         cloud_allowed: Optional[bool] = typer.Option(None, '--cloud-allowed/--no-cloud-allowed', help='Cloud Allowed.'),
         job: Optional[str] = typer.Option(None, '--job', help='Job.'),
+        keys: Optional[list[str]] = typer.Option(None, '--keys', help='Only the cards with these bookmark keys (the key an add by address answers), 50 at most. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         languages: Optional[str] = typer.Option(None, '--languages', help='Languages.'),
         mac_memory_gb: Optional[float] = typer.Option(None, '--mac-memory-gb', help='Mac Memory Gb.'),
         material: Optional[str] = typer.Option(None, '--material', help='Material.'),
@@ -14615,6 +14627,7 @@ def register_generated_openapi_commands(
             params = {
                 "cloud_allowed": cloud_allowed,
                 "job": job,
+                "keys": _list_values(keys),
                 "languages": languages,
                 "mac_memory_gb": mac_memory_gb,
                 "material": material,
@@ -16437,7 +16450,7 @@ def register_generated_openapi_commands(
         label: str = typer.Option(..., '--label', help='Label.'),
         order_index: Optional[int] = typer.Option(None, '--order-index', help='Order Index. Default: 0.'),
         task_id: str = typer.Option(..., '--task-id', help='Task Id.'),
-        tool: str = typer.Option(..., '--tool', help='StepTool. One of: web_search, browser_navigate, document_fetch, local_search.'),
+        tool: str = typer.Option(..., '--tool', help='StepTool. One of: web_search, browser_navigate, document_fetch, local_search, import, read_and_tag.'),
     ) -> None:
         """Create Step (POST /api/research/steps)."""
         def op_call(client: FicheroClient) -> Any:
@@ -16456,7 +16469,7 @@ def register_generated_openapi_commands(
                 "label": {'type': 'string', 'title': 'Label', 'x-cli-required': True},
                 "order_index": {'type': 'integer', 'title': 'Order Index', 'default': 0, 'x-cli-required': False},
                 "task_id": {'type': 'string', 'title': 'Task Id', 'x-cli-required': True},
-                "tool": {'type': 'string', 'enum': ['web_search', 'browser_navigate', 'document_fetch', 'local_search'], 'title': 'StepTool', 'x-cli-required': True},
+                "tool": {'type': 'string', 'enum': ['web_search', 'browser_navigate', 'document_fetch', 'local_search', 'import', 'read_and_tag'], 'title': 'StepTool', 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -16500,6 +16513,7 @@ def register_generated_openapi_commands(
         assigned_to: Optional[str] = typer.Option(None, '--assigned-to', help='Assigned To.'),
         description: Optional[str] = typer.Option(None, '--description', help='Description. Default: "".'),
         metadata: Optional[str] = typer.Option(None, '--metadata', help='Metadata. JSON.'),
+        milestone: Optional[str] = typer.Option(None, '--milestone', help='Milestone. Default: "".'),
         name: str = typer.Option(..., '--name', help='Name.'),
         plan_id: str = typer.Option(..., '--plan-id', help='Plan Id.'),
         priority: Optional[int] = typer.Option(None, '--priority', help='Priority. Default: 0.'),
@@ -16512,6 +16526,7 @@ def register_generated_openapi_commands(
                 "assigned_to": assigned_to,
                 "description": description,
                 "metadata": metadata,
+                "milestone": milestone,
                 "name": name,
                 "plan_id": plan_id,
                 "priority": priority,
@@ -16519,6 +16534,7 @@ def register_generated_openapi_commands(
                 "assigned_to": {'type': 'string', 'nullable': True, 'title': 'Assigned To', 'x-cli-required': False},
                 "description": {'type': 'string', 'title': 'Description', 'default': '', 'x-cli-required': False},
                 "metadata": {'additionalProperties': True, 'type': 'object', 'title': 'Metadata', 'x-cli-required': False},
+                "milestone": {'type': 'string', 'title': 'Milestone', 'default': '', 'x-cli-required': False},
                 "name": {'type': 'string', 'title': 'Name', 'x-cli-required': True},
                 "plan_id": {'type': 'string', 'title': 'Plan Id', 'x-cli-required': True},
                 "priority": {'type': 'integer', 'title': 'Priority', 'default': 0, 'x-cli-required': False},
@@ -16545,7 +16561,9 @@ def register_generated_openapi_commands(
         assigned_to: Optional[str] = typer.Option(None, '--assigned-to', help='Assigned To.'),
         description: Optional[str] = typer.Option(None, '--description', help='Description.'),
         metadata: Optional[str] = typer.Option(None, '--metadata', help='Metadata. JSON.'),
+        milestone: Optional[str] = typer.Option(None, '--milestone', help='Milestone.'),
         name: Optional[str] = typer.Option(None, '--name', help='Name.'),
+        outcome: Optional[str] = typer.Option(None, '--outcome', help='LeadOutcome. One of: found, not_found, requested.'),
         priority: Optional[int] = typer.Option(None, '--priority', help='Priority.'),
         status: Optional[str] = typer.Option(None, '--status', help='TaskStatus. One of: pending, in_progress, completed, blocked, cancelled.'),
     ) -> None:
@@ -16557,14 +16575,18 @@ def register_generated_openapi_commands(
                 "assigned_to": assigned_to,
                 "description": description,
                 "metadata": metadata,
+                "milestone": milestone,
                 "name": name,
+                "outcome": outcome,
                 "priority": priority,
                 "status": status,
             }, {
                 "assigned_to": {'type': 'string', 'nullable': True, 'title': 'Assigned To', 'x-cli-required': False},
                 "description": {'type': 'string', 'nullable': True, 'title': 'Description', 'x-cli-required': False},
                 "metadata": {'additionalProperties': True, 'type': 'object', 'nullable': True, 'title': 'Metadata', 'x-cli-required': False},
+                "milestone": {'type': 'string', 'nullable': True, 'title': 'Milestone', 'x-cli-required': False},
                 "name": {'type': 'string', 'nullable': True, 'title': 'Name', 'x-cli-required': False},
+                "outcome": {'type': 'string', 'enum': ['found', 'not_found', 'requested'], 'title': 'LeadOutcome', 'x-cli-required': False},
                 "priority": {'type': 'integer', 'nullable': True, 'title': 'Priority', 'x-cli-required': False},
                 "status": {'type': 'string', 'enum': ['pending', 'in_progress', 'completed', 'blocked', 'cancelled'], 'title': 'TaskStatus', 'x-cli-required': False},
             }, required=True)

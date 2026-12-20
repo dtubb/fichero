@@ -26,6 +26,7 @@ from fichero_server.workflows.tools.split_images import (
     _same_format_as,
     _save_image,
 )
+from fichero_server.workflows.tools.image_edit_chains import pdf_pages_as_images
 from fichero_server.workflows.types import DataType, PortDef, State
 
 logger = logging.getLogger(__name__)
@@ -115,6 +116,7 @@ async def split_pages(inputs: dict[str, Any], state: State, llm_config: LLMConfi
     files = inputs.get("files") or state.get("input_files", [])
     if isinstance(files, str):
         files = [files]
+    files = pdf_pages_as_images(files, inputs, state)  # a PDF page is read as its picture (#8109)
     output_dir = inputs.get("output_dir") or str(run_scratch_dir(state, "split-pages"))
     use_vision = bool(inputs.get("use_apple_vision", True))
 

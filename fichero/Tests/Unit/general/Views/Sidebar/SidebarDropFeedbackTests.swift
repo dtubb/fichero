@@ -157,12 +157,14 @@ struct SidebarDropFeedbackTests {
         // copy/alias outcomes are AWAITED before the banner claims anything.
         #expect(handlers.contains("let modifiersAtDrop = SidebarDropModifiers.current()"))
         #expect(handlers.contains("finishFolderDrop("))
-        // The audited copy itself moved into the shared drop-operation
-        // executor (SidebarDropOperation) — assert it there, not in the
-        // per-row handlers file.
+        // The drop executor (SidebarDropOperation) hands a copy to the one batch
+        // helper, which calls the audited action through the one undo helper
+        // (#5658, #6543): the same action, now a step ⌘Z takes back.
         let executor = try appSource("Views/Sidebar/ItemRow/SidebarDropOperation.swift")
-        // Through the one undo helper since #5658: the same audited action, now a step ⌘Z takes back.
-        #expect(executor.range(of: #"UndoableChange\.invoke\(\s*"document\.duplicate""#, options: .regularExpression) != nil)
+        #expect(executor.contains("copyLibraryItemsIntoFolder("))
+        let batch = try appSource("Views/Sidebar/Move/LibraryDropResult.swift")
+        #expect(batch.contains(#"invokeAction(name: "document.duplicate""#))
+        #expect(batch.contains("UndoableChange.batch("))
         // The engine owns cycle/lock rules; failures surface on the banner.
         #expect(handlers.contains("sidebarState.dropErrorMessage = error.localizedDescription"))
     }

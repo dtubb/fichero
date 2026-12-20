@@ -36,6 +36,14 @@ MACHINE_STATE = {
 }
 
 
+#: Guards that read the Xcode project through a macOS tool (plutil converts project.pbxproj), so they run only on a Mac:
+#: off-darwin their nodes carry macos_only (skipped there with the reason; the engine-macos job runs them), never a red.
+MACOS_TOOLS = {
+    "check_mac_app_store_target.py": "reads project.pbxproj through plutil, a macOS tool",
+    "check_test_plans_runnable.py": "reads project.pbxproj through plutil, a macOS tool",
+}
+
+
 @pytest.fixture(scope="module")
 def results() -> dict[str, subprocess.CompletedProcess]:
     """Run them all once, concurrently — serially they take over two minutes."""
@@ -44,9 +52,15 @@ def results() -> dict[str, subprocess.CompletedProcess]:
             [sys.executable, str(ROOT / "scripts" / name)],
             cwd=ROOT, capture_output=True, text=True, timeout=600,
         )
-    to_run = [g for g in GUARDS if g not in MACHINE_STATE]
+    to_run = [g for g in GUARDS if g not in MACHINE_STATE and (sys.platform == "darwin" or g not in MACOS_TOOLS)]
     with ThreadPoolExecutor(max_workers=8) as pool:
         return dict(pool.map(run, to_run))
+
+
+def test_each_macos_tools_guard_exists_and_still_needs_plutil():
+    """An entry here takes a guard off the Linux runners: one that no longer names plutil (or is gone) must leave the list."""
+    for guard in MACOS_TOOLS:
+        assert "plutil" in (ROOT / "scripts" / guard).read_text(), f"{guard} no longer needs plutil: drop it from MACOS_TOOLS"
 
 
 def test_the_inventory_is_not_empty():
@@ -54,7 +68,8 @@ def test_the_inventory_is_not_empty():
     assert len(GUARDS) > 50
 
 
-@pytest.mark.parametrize("guard", [g for g in GUARDS if g not in MACHINE_STATE])
+@pytest.mark.parametrize("guard", [pytest.param(g, marks=pytest.mark.macos_only(reason=MACOS_TOOLS[g])) if g in MACOS_TOOLS else g
+                                   for g in GUARDS if g not in MACHINE_STATE])
 def test_every_guard_passes_on_the_real_tree(guard, results):
     result = results[guard]
     tail = "\n".join((result.stdout + result.stderr).splitlines()[-25:])

@@ -88,7 +88,7 @@ struct StoreMutatorSpliceTests {
         let store = ActionStore(service: ActionsService(client: Self.client()))
         SpliceMockURLProtocol.handler = { request in
             if request.httpMethod == "POST" { return (200, Self.json(Self.action("a1"))) }
-            if request.httpMethod == "DELETE" { return (200, Self.json(["deleted": true])) }
+            if request.httpMethod == "DELETE" { return (200, Self.json(["success": true])) }
             return (404, Data())
         }
 

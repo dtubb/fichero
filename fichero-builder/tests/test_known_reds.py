@@ -134,3 +134,23 @@ def test_a_new_known_red_is_listed_under_the_lock_and_the_file_is_replaced_whole
     assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, base=lambda files: dict.fromkeys(files, True))["ok"]
     assert held == [True], "the issue is filed while the list is locked, so two lanes never both file one"
     assert replaced == [str(journal.STATE / "known-reds.json")] and _listed()[OLD]["issue"] == 901
+
+
+def _past(monkeypatch, tmp_path, case):
+    """`_past_known_reds` over a run that fails `case` until it is deselected, the lane having changed pkg/src/pkg/db/store.py."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setattr(steps, "_gh", lambda g, *a: "https://github.com/o/r/issues/901\n")
+
+    def run():
+        bad = case not in check_tool.DESELECT[0]
+        return {"ok": not bad, "stdout_tail": f"FAILED {case} - assert 1 == 2\n1 failed" if bad else "1 passed"}
+    f = case.split("::")[0]
+    return check_tool._past_known_reds(run, ["pkg/src/pkg/db/store.py"], [f], lambda files: dict.fromkeys(files, True), False)
+
+
+def test_a_red_under_a_touched_directory_counts_and_one_outside_is_excused(monkeypatch, tmp_path):
+    """#8091: a failing case red on base too is excused only outside tests/unit/<a touched src directory>."""
+    r, left_out = _past(monkeypatch, tmp_path, "pkg/tests/unit/db/test_store.py::test_x")
+    assert not r["ok"] and left_out == [] and _listed() == {}, "a test of the touched db directory stays red though base is red too"
+    r, left_out = _past(monkeypatch, tmp_path, "pkg/tests/unit/media/test_clip.py::test_y")
+    assert r["ok"] and left_out == ["pkg/tests/unit/media/test_clip.py::test_y"], "a red outside the touched directories is a known red"

@@ -72,3 +72,26 @@ def test_idle_then_a_draft_then_idle_again_does_not_crash(tmp_path, monkeypatch)
     run(tmp_path, monkeypatch, "● done with that\n\n❯ half typed\n", t + 60, log)
     run(tmp_path, monkeypatch, IDLE, t + 120, log)
     assert log == []
+
+
+STACKED = "● DONE cf6847d\n❯ Your branch has commits and your turn ended without the DONE line… Read /x/msg-5.txt and do what it says\n"
+
+
+def test_messages_typed_after_a_turn_ended_and_never_submitted_get_an_enter_then_an_alert_with_the_pane(tmp_path, monkeypatch):
+    """#8092: two typed prompts sat in the input line for 45 minutes against a `sent` step, with no paste marker for the rule to see."""
+    log, t = [], 1000
+    run(tmp_path, monkeypatch, STACKED, t, log)
+    run(tmp_path, monkeypatch, STACKED, t + 6 * 60, log)
+    assert log == [("enter",)]
+    run(tmp_path, monkeypatch, STACKED, t + 12 * 60, log)  # the fake pane swallowed the first Enter: Enter once more, then the pane in an alert
+    assert [x[0] for x in log] == ["enter", "alert", "enter"] and "Read /x/msg-5.txt" in log[1][1]
+    run(tmp_path, monkeypatch, STACKED, t + 20 * 60, log)
+    assert [x[0] for x in log].count("alert") == 1
+
+
+def test_queued_input_while_a_turn_runs_and_a_choice_menu_never_get_an_enter(tmp_path, monkeypatch):
+    for cap in ("✻ Thinking… (esc to interrupt)\n❯ a queued message\n", "Allow?\n❯ 1. Yes\n  2. No\n"):
+        log = []
+        run(tmp_path, monkeypatch, cap, 1000, log)
+        run(tmp_path, monkeypatch, cap, 1000 + 20 * 60, log)
+        assert log == [], cap

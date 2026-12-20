@@ -130,17 +130,21 @@ the other deleted; Stage 1 does that before anything else is built on the import
   own lines (`fichero-server/tests/unit/importers/test_alto_multi_page_reads_every_page.py`).
 - `importer.folder-status-names-its-folder` — **[OK]** (#5584) a folder import's status (`GET /api/ingest/status/{task_id}`) answers the id of the
   folder it made (`_made_folder_id`; `fichero-server/tests/unit/recipes/test_setup_through_mcp_edges.py`).
-- `importer.same-name.files-from-different-folders-both-import` — **[PARTIAL]** (#7241) files of one name from
+- `importer.same-name.files-from-different-folders-both-import` — **[OK]** (#7241) files of one name from
   different folders all come in, each its own page keeping its name, by every way in; a layout file that could
   belong to two images of one name pairs with neither and is listed as unpaired with that reason. *Built:* by
-  path and by upload (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`). *Not built:* a
-  layout file that names its image inside is not matched against the twins; and the behaviour must survive the
-  move to one set importer, which is why it rides that step.
+  path and by upload, through the one set importer; a layout file whose own name matches no image and which
+  names inside an image that is in the drop twice pairs with neither
+  (`fichero-server/tests/unit/importers/test_same_named_uploads_import.py`).
 - `importer.format-coverage-gaps` — **[PARTIAL]** (#7263) every format the importer accepts either yields a page
   with its text or says in words why not. *Built:* the fixture set of accepted formats; a legacy `.doc` lands with
   its text; audio, video and HEIC stills with no text carry `no_text_reason`, a sentence
   (`fichero-server/tests/unit/importers/test_ingest_format_fixtures.py`). Transcribing audio is not this spec's
-  work; the reason on the page is. *Not built:* the Mac app does not yet show `no_text_reason`.
+  work; the reason on the page is. The Reader prints that sentence where the page's text would be: the Mac app's
+  Reader is the engine's document view, so the tests are the engine's
+  (`test_a_page_with_no_text_carries_the_importers_reason` in `fichero-server/tests/unit/api/test_routes_views.py`,
+  `test_an_empty_page_says_the_importers_reason` in `fichero-server/tests/unit/core/test_document_view_template.py`).
+  *Not built:* no Swift test shows the sentence in the app's Reader pane.
 - `importer.image-ingest-limit-200-megapixels` — **[OK]** (#5183) an image up to 200 megapixels imports and
   opens. *Built:* the limit, and the display-size picture an image of 70 megapixels opens from, its original
   untouched (`fichero-server/tests/unit/loaders/test_ingest_limit_200mp.py`). The `derivatives: queue stalled`
@@ -164,13 +168,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
 
 ### PDFs
 
-- `importer.pdf.pages-render-through-pdfium` — **[GAP]** (#7243) every place that turns a PDF page into a picture
-  uses pypdfium2. Today they use PyMuPDF (`import fitz`, 17 places under `fichero-server/src`). Still wanted:
-  PyMuPDF's licence is the one hard block on any build that is not AGPL, and the owner ruled it replaced now
-  (`roadmap/questions.yaml`, question 33).
-  Built: the page renders go through `PdfPages` in `fichero-server/src/fichero_server/media/pdf_render.py`
-  (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`); PDF text and metadata still read through
-  PyMuPDF until #4609.
+- `importer.pdf.pages-render-through-pdfium` — **[OK]** (#7243) every place that turns a PDF page into a picture
+  uses pypdfium2. Why: PyMuPDF's licence is the one hard block on any build that is not AGPL, and the owner ruled
+  it replaced now (`roadmap/questions.yaml`, question 33).
+  *Built:* the page renders go through `PdfPages` in `fichero-server/src/fichero_server/media/pdf_render.py`, at
+  the size and orientation PyMuPDF gave, a rotated page and an encrypted one included, and with PyMuPDF
+  unimportable (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`). PDF text and metadata are
+  `importer.no-agpl-pdf-dependency`.
 - `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
   come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
   build if `fitz` or `pymupdf` is imported again.
@@ -181,13 +185,26 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the chapter split and the book structure
   read the outline, the page labels, each page's text and its heading sizes through pypdfium2 (`PdfPages.outline`,
   `label`, `sized_runs`; `fichero-server/tests/unit/cli/test_split_chapters.py`,
-  `fichero-server/tests/unit/workflows/test_book_structure.py`); the four modules
-  that still import PyMuPDF are a written list a test holds to, which fails for a module added or a listed module
-  that stops (`test_no_other_engine_module_imports_pymupdf` in
-  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`). *Not built:* those four
-  modules (the import's text, page count and word boxes, the text-layer segments, PDF annotations, the vision
-  step's text and word boxes), and the dependency's removal. pypdf is in neither the engine's dependencies nor its lock (only the app
-  bundle lists it), so a read moved to pypdf needs it added there first; tests also build their PDFs with PyMuPDF.
+  `fichero-server/tests/unit/workflows/test_book_structure.py`); a page's words with their boxes are read through
+  pypdfium2 (`PdfPages.words`, which joins pdfium's characters into words, and `rotation`), and the import (page
+  count, page text, page labels, word boxes), the text-layer segments route and the vision step (text, word
+  boxes, page count) read there (`from_pdf_text_layer` in `media/ocr_geometry.py`;
+  `fichero-server/tests/unit/media/test_pdf_text_layer_geometry.py`,
+  `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`,
+  `fichero-server/tests/unit/workflows/test_ocr_geometry_first_pass.py`); a PDF's annotations
+  (kind, rectangle, quads, text, author and colour) are read through pypdfium2 (`PdfPages.annotations`, which reads
+  the colour `/C` after dropping the annotation's appearance stream in memory, because pdfium answers no colour
+  while one is there; `fichero-server/tests/unit/importers/test_pdf_annotations_import.py`); no engine module
+  imports `fitz` or `pymupdf`, held by `test_no_engine_module_imports_pymupdf` in
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`. *Not built:* the
+  dependency's removal: PyMuPDF is still in the engine's `pyproject.toml` (the engine's dependencies and the app
+  bundle's list), its lock and `fichero-server/dependency-exceptions.toml`. No test file imports it: each writes
+  its PDFs (annotations, turned text and an AES-256 encrypted file included) with
+  `fichero-server/tests/pdf_writer.py`, and the two that compared pdfium's output with PyMuPDF's now compare it
+  with written-out sizes and recorded boxes; held by `test_no_test_file_imports_pymupdf`,
+  `fichero-server/tests/unit/media/test_pdf_writer.py`. Nothing reads through pypdf, which is in neither the engine's dependencies nor its lock (only
+  the app bundle lists it). A text-layer artifact still records its provider as `pymupdf`, the value saved rows and
+  the app's menu read.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
   missing library is a PDF with no text and no reason.
@@ -222,8 +239,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero import <folder>` sends the folder in one such request, each file under its path inside the folder, and
   prints the documents made and the folder's id (`FicheroClient.import_folder`;
   `fichero-server/tests/unit/cli/test_cli_client.py`, `fichero-server/tests/unit/cli/test_cli_commands.py`).
+  The command line opens each file only while it is read into the request, so the open-file limit does not bound
+  the folder (`test_import_folder_sends_more_files_than_the_process_may_hold_open` in
+  `fichero-server/tests/unit/cli/test_cli_client.py`).
   *Not built:* the Mac app connected to an engine on another machine sends no folder; the route answers when the
-  import ends, so neither client shows progress; the command line holds every file open for the one request.
+  import ends, so neither client shows progress; the command line sends the folder in one request, bounded by the
+  engine's upload limit.
 
 ### After a page lands
 
@@ -388,8 +409,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `RefusedMintAtLibraryOpenTests`).
 - `importer.originals.one-is-it-there-test` — **[PARTIAL]** (#6828) one test of "is this original there?" serves
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
-  (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`). *Not built:* the sheet's counts ("All N
-  originals were found.") and Retry using it.
+  (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`); when none is missing the engine's answer
+  has `pages` 0 and the sentence "All N originals were found.", N the linked pages it asked about, which the sheet
+  prints as it prints the missing sentence (same test file; a project that links no original answers null).
+  *Not built:* no Swift test shows the sheet printing that sentence, and with no answer the sheet still says a
+  fixed "All originals were found."; Retry using the one test is Step 6.1.
 - `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
   one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the

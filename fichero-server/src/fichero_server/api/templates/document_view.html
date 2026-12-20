@@ -254,12 +254,18 @@
         }
 
         /* The page's directions (#5147 Reader half), from the line map's per-line `direction`.
-           A `ttb` page is columns, right to left (CJK); it scrolls inside its own box so the
-           pane never scrolls sideways (#4385). An `rtl` page is `dir="rtl"`. A run whose
+           A `ttb` page is columns, right to left (CJK), and a `ttb-lr` page columns, left to right
+           (Mongolian, #5173); either scrolls inside its own box so the pane never scrolls sideways
+           (#4385). An `rtl` page is `dir="rtl"`. A run whose
            direction differs from the page's is a `<span dir>` isolate, so the Unicode bidi
            algorithm orders it on its own and it never reorders its neighbours. */
         .transcript-page-body[data-direction="ttb"] {
             writing-mode: vertical-rl;
+        }
+        .transcript-page-body[data-direction="ttb-lr"] {
+            writing-mode: vertical-lr;
+        }
+        .transcript-page-body[data-direction^="ttb"] {
             max-height: 70vh;
             overflow-x: auto;
         }
@@ -1200,7 +1206,7 @@ function regionRuleColour(name) {
 // The leading edge of a block: the left for left-to-right text, the right for right-to-left, the top for
 // a vertical column page (its columns start at the top).
 function regionRuleSide(direction) {
-    return direction === "rtl" ? "right" : direction === "ttb" ? "top" : "left";
+    return direction === "rtl" ? "right" : direction === "ttb" || direction === "ttb-lr" ? "top" : "left";
 }
 
 // Each block's span on each page it reaches: from its first line's start to its last line's end, in the
@@ -1230,7 +1236,7 @@ function applyRegionRules() {
         const rect = range.getBoundingClientRect(), page = article.getBoundingClientRect();
         const text = body.getBoundingClientRect();
         if (!rect.width && !rect.height) continue;
-        const direction = body.dataset.direction === "ttb" ? "ttb" : getComputedStyle(body).direction;
+        const direction = body.dataset.direction || getComputedStyle(body).direction;
         const side = regionRuleSide(direction);
         const rule = document.createElement("div");
         rule.className = "region-rule";
@@ -1404,6 +1410,8 @@ function transcriptPages() {
                 // The line map (3c part c): offsets into `content`, one entry per line. A
                 // sidecar: the page body below is rendered from `content` alone, unchanged.
                 lines: Array.isArray(page.lines) ? page.lines : [],
+                // The importer's sentence for a file nothing here reads (#7263).
+                noTextReason: page.no_text_reason || null,
                 hasContent: page.has_content == null
                     ? content.trim().length > 0
                     : Boolean(page.has_content),
@@ -1584,7 +1592,7 @@ function pageBodyMarkup(page) {
     const content = String(page.content ?? "");
     const runs = directionRuns(content, page.lines);
     const base = pageDirection(runs);
-    const attr = base === "rtl" ? ' dir="rtl"' : base === "ttb" ? ' data-direction="ttb"' : "";
+    const attr = base === "rtl" ? ' dir="rtl"' : base === "ttb" || base === "ttb-lr" ? ` data-direction="${base}"` : "";
     const flow = base === "rtl" ? "rtl" : "ltr";
     const empties = (Array.isArray(page.lines) ? page.lines : []).filter((line) => line.char_end === line.char_start);
     const breaks = lineBreaks(content, page.lines);
@@ -2010,7 +2018,7 @@ function transcriptPageMarkup(page) {
     if (page.id) { pageLineMaps.set(page.id, page.lines || []); pageTexts.set(page.id, String(page.content ?? "")); }
     const placeholder = page.hasContent
         ? ""
-        : `<div class="page-placeholder">No transcription yet</div>`;
+        : `<div class="page-placeholder">${escapeHtml(page.noTextReason || "No transcription yet")}</div>`;
     // The macOS proxy-icon idiom, per page (Daniel, 2026-08-29): every page
     // header carries a small document icon that identifies the page node —
     // click it to reveal that page in the app. Only pages that NAME a node
@@ -2236,22 +2244,22 @@ function patchPageContent(pageNumber, content) {
     const hasContent = text.trim().length > 0;
     article.classList.toggle("empty-page", !hasContent);
     const placeholder = article.querySelector(".page-placeholder");
+    const entry = Array.isArray(documentData.pages)
+        ? documentData.pages.find((item) => Number(item.number) === page)
+        : null;
     if (hasContent && placeholder) {
         placeholder.remove();
     } else if (!hasContent && !placeholder) {
         const empty = document.createElement("div");
         empty.className = "page-placeholder";
-        empty.textContent = "No transcription yet";
+        empty.textContent = (entry && entry.no_text_reason) || "No transcription yet";
         article.appendChild(empty);
     }
     // Keep the payload in step so a later re-render (tab switch) shows the
     // patched text rather than reverting to the load-time content.
-    if (Array.isArray(documentData.pages)) {
-        const entry = documentData.pages.find((item) => Number(item.number) === page);
-        if (entry) {
-            entry.content = text;
-            entry.has_content = hasContent;
-        }
+    if (entry) {
+        entry.content = text;
+        entry.has_content = hasContent;
     }
     return true;
 }

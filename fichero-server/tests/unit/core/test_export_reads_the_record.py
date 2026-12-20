@@ -136,6 +136,10 @@ def library(db, tmp_path):
     for entity in (pedro, quibdo, mena):
         db.save(entity)
     write_mentions(db, pedro.id, doc.id, TEXT, [_span("Pedro Ruiz")], lines, name="Pedro Ruiz")
+    # The writer states no figure it did not have (#6761); the name says how sure it is only when a figure is stored.
+    pedro = db.get(KnowledgeEntity, pedro.id)
+    pedro.source_supports = [s.model_copy(update={"support_confidence": 0.3}) for s in pedro.source_supports]
+    db.save(pedro)
     write_mentions(db, quibdo.id, doc.id, TEXT, [_span("Quibdó")], lines, name="Quibdó")
     write_mentions(db, mena.id, doc.id, TEXT, [], lines, name="Juan de Mena")
 

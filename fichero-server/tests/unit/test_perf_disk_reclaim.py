@@ -31,6 +31,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from _pytest.pathlib import make_numbered_dir
 from _pytest.tmpdir import TempPathFactory
 
 
@@ -113,11 +114,13 @@ class TestNumberedDirectoryReuseIsTheRealTrap:
     required rather than an outright `rmtree` of the numbered directory."""
 
     def test_full_rmtree_of_the_directory_reuses_its_number(self, tmp_path):
-        factory = _factory(tmp_path.resolve())
-        first = factory.mktemp("same_prefix", numbered=True)
+        # `make_numbered_dir` lists the directory for the next number, which is what a session's own factory did before
+        # pytest 9.2 counted per prefix in memory; the listing is still what a fresh session over the same root does.
+        root = tmp_path.resolve()
+        first = make_numbered_dir(root, "same_prefix")
 
         shutil.rmtree(first)
-        second = factory.mktemp("same_prefix", numbered=True)
+        second = make_numbered_dir(root, "same_prefix")
 
         assert second == first, (
             "this test documents the TRAP, not the fix: pytest's own "

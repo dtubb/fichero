@@ -53,6 +53,8 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
+REQUIRES_MACOS = "swiftlint"  # the hosted Linux Guards job skips this guard by name (guards.yml); the Macs run it
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BASELINE = ROOT / "scripts" / "swiftlint_warning_baseline.json"
 SWIFT_DIR = "fichero/fichero"

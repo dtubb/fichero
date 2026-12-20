@@ -17,13 +17,9 @@ WORDS = ["vendió Juan una casa en Andagoya", "la mina de platino del río Condo
 
 
 def _pdf(path: Path) -> Path:
-    import fitz
+    from tests.pdf_writer import PdfPage, write_pdf
 
-    pdf = fitz.open()
-    for words in WORDS:
-        pdf.new_page().insert_text((72, 144), words, fontsize=12)
-    pdf.save(str(path))
-    return path
+    return write_pdf(path, [PdfPage(texts=[(72, 144, words, 12)]) for words in WORDS])
 
 
 def _text_of(db, document: dict) -> str:

@@ -70,12 +70,13 @@ it. Spec-change: owner 2026-11-20.
 
 ## Test workflow
 
-- `ci.test-workflow` [PARTIAL] (#6600; the file and its shape test are in the tree, no run of it on GitHub has been read yet) — `.github/workflows/tests.yml` runs on pull requests to `integration`, on pushes to `lane-*` branches and to
-  `integration`, and by hand; report-only (every job is `continue-on-error`, so a red run blocks nothing until the maintainer
+- `ci.test-workflow` [PARTIAL] (#6600; the file and its shape test are in the tree, no run of it on GitHub has been read yet) — `.github/workflows/tests.yml` runs on pull requests to `integration`, on pushes to `lane-*` branches, hourly against
+  `integration`'s tip (Python tiers only; #8091, 2026-12-18: integration moved every 10-20 minutes, so per-push runs were all
+  cancelled), and by hand; report-only (every job is `continue-on-error`, so a red run blocks nothing until the maintainer
   has read a few weeks of results). The Python tiers (`ci.python-tiers`) run on every trigger; the Swift job
   (`ci.swift-on-actions`) does not run on a lane push, because the Macs own Swift for lane checks. Public repositories pay
-  nothing for these minutes. Acceptance: the workflow triggers on `pull_request` to `integration` and on `push` to `lane-*`
-  and `integration`, has exactly the jobs `engine`, `engine-macos`, `contracts`, `builder` and `swift`, all `continue-on-error`, and the
+  nothing for these minutes. Acceptance: the workflow triggers on `pull_request` to `integration`, on `push` to `lane-*`
+  (never to `integration`) and on an hourly schedule whose run skips the Swift and engine-macos jobs, has exactly the jobs `engine`, `engine-macos`, `contracts`, `cli-mcp`, `builder` and `swift`, all `continue-on-error`, and the
   Python jobs enable the uv cache. Built (2026-11-25): the triggers and jobs above. Test:
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_test_workflow_runs_on_prs_to_integration_report_only_with_a_cached_uv_engine_job_and_a_swift_job` in fichero-server/tests/unit/scripts/.
 
@@ -89,10 +90,11 @@ it. Spec-change: owner 2026-11-20.
 
   | Job | Runner | What it runs |
   |---|---|---|
-  | `engine` (eighteen, `engine (1/18)`..`engine (18/18)`) | ubuntu-latest | the engine's `tests/unit` tier without `macos_only`, split by test file: `scripts/ci_shard_tests.py` deals every `test_*.py` under `tests/unit` to eighteen shards, each file weighed by the stored timings (the perf ratchet's `test::` rows in `tests/perf_baseline.json`, its best time per test at or above the ratchet's noise floor, plus the floor for each `def test_` in the file, since a test with no row ran under it; no baseline file is an error), heaviest first to the lightest shard, so the shards together are the whole tier, are even by recorded time, and a new file or folder needs no workflow edit; each shard has a 15-minute job limit; shard 1 also runs the `check_spec_*` guards from the repo root as its `Spec guards` step, and its `Unit tests` step runs even when a guard is red |
+  | `engine` (thirty-six, `engine (1/36)`..`engine (36/36)`) | ubuntu-latest | the engine's `tests/unit` tier without `macos_only`, split by test file: `scripts/ci_shard_tests.py` deals every `test_*.py` under `tests/unit` to thirty-six shards, each file weighed by the stored timings (the perf ratchet's `test::` rows in `tests/perf_baseline.json`, its best time per test at or above the ratchet's noise floor, plus the floor for each `def test_` in the file, since a test with no row ran under it; no baseline file is an error), heaviest first to the lightest shard, so the shards together are the whole tier, are even by recorded time, and a new file or folder needs no workflow edit; each shard has a 15-minute job limit; shard 1 also runs the `check_spec_*` guards from the repo root as its `Spec guards` step, and its `Unit tests` step runs even when a guard is red |
   | `engine-macos` | macos-26 | exactly the `macos_only` tests of `tests/unit` and `tests/contracts`; when the engine does not install on the hosted runner, the `Install the engine` step says `NOT RUN:` with uv's reason in a notice and the job ends without red, and the tests are skipped (a NOT RUN is not a green; the Macs run these tests either way) |
   | `contracts` | ubuntu-latest | the engine's `tests/contracts` without `macos_only` |
-  | `builder` | ubuntu-latest | the builder's own suite (stdlib plus pytest, and duckdb, its `history` extra, for the history index's tests; uv's cache keyed on `fichero-builder/pyproject.toml`) |
+  | `cli-mcp` (`CLI and MCP suites`) | ubuntu-latest | `fichero-cli/tests` and `fichero-mcp/tests` without `macos_only`, in the engine's environment, with the three `src/` dirs on `PYTHONPATH` as the Macs' gate runs them (#8091, 2026-12-18) |
+  | `builder` (three, `Builder's own suite (1/3)`..`(3/3)`) | ubuntu-latest | the builder's own suite (stdlib plus pytest, and duckdb, its `history` extra, for the history index's tests; uv's cache keyed on `fichero-builder/pyproject.toml`), dealt to three shards by `scripts/ci_shard_tests.py tests N 3 --by-count`: each file weighed by its count of tests, since the builder has no perf baseline (#8091) |
 
   The engine jobs install with `uv sync --frozen --all-extras` from the one `fichero-server/uv.lock` on the engine's
   Python, 3.12 (the repo's `.python-version`; `setup-uv`'s `python-version`), never the runner's default: run 45666948572
@@ -120,7 +122,7 @@ it. Spec-change: owner 2026-11-20.
   gated off a trigger; the Linux jobs exclude `macos_only` and `engine-macos` runs only it or says NOT RUN; the shards
   cover the tier once and are even by recorded time; every pytest run has the per-test timeout. Tests:
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_each_python_tier_is_its_own_job_with_cached_uv_and_the_engine_job_keeps_the_steps_the_builder_reads`,
-  `::test_the_python_tiers_run_on_linux_with_the_unit_tier_in_eighteen_shards_and_macos_runs_only_the_macos_only_tests`,
+  `::test_the_python_tiers_run_on_linux_with_the_unit_tier_in_thirty_six_shards_and_macos_runs_only_the_macos_only_tests`,
   `::test_the_shards_together_are_the_whole_unit_tier_each_entry_once`,
   `::test_a_file_weighs_its_recorded_test_times_plus_the_noise_floor_per_test_and_a_missing_baseline_is_refused`,
   `::test_apple_only_dependencies_carry_a_darwin_marker_so_the_lock_syncs_on_linux`,
@@ -138,7 +140,7 @@ it. Spec-change: owner 2026-11-20.
   (`LastUpgradeCheck = 2700`, deployment targets 27), so the job looks for `/Applications/Xcode_27*.app` and `xcode-select`s it;
   when the hosted image has none, a `Swift NOT RUN` notice names the Xcodes it has and every later step is skipped, so the job is
   not red and not green. DerivedData and the cloned Swift packages are cached under `.ci/`, keyed on the app project's
-  `Package.resolved` and the Xcode major. It runs on pull requests, integration pushes and by hand, never on a lane push.
+  `Package.resolved` and the Xcode major. It runs on pull requests, train pushes, a nightly schedule against integration's tip (06:00 UTC) and by hand, never on a lane or integration push (#8091, 2026-12-18: integration's pushes run the Python tiers only, the newest sha cancelling the run before it, because whole runs queued behind the account's concurrent-job cap; engine-macos runs on the same triggers as this job).
   Acceptance: the shape test below. Test:
   `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`.
   Was: the runner `macos-26` above; the job now runs on `xcode-27` (the hosted image named for its Xcode) and is report-only on every branch, a `train/` branch
@@ -155,6 +157,44 @@ it. Spec-change: owner 2026-11-20.
   Acceptance: the second integration push after this lands shows the build step under 10 minutes. The job stays report-only
   and runs the same test plan. Test: `test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`
   (the cache step keeps its name, its package key and both paths).
+
+- `hosted.swift-on-integration` [PARTIAL] (#8091, manager 2026-12-18; no run of it read yet) — `swift.yml` builds and unit-tests
+  the macOS app on every integration push that touches `fichero/`, report-only (`continue-on-error` on a push) until five green runs
+  are read, beside the iMac and Pro gates, never instead of them. The repo is public, so the standard `xcode-27` runner is free
+  (5 macOS jobs at once); an `-xlarge` runner is billed and never used. Its pushes share one concurrency group that is never
+  cancelled, so integration holds at most 1 running + 1 pending macOS job (the newest pending push replaces an older pending
+  one), leaving 4 of the 5 for tries and trains. A dispatch runs one mode on a given head: `compile` (build-for-testing),
+  `tests` (build-for-testing, then all of `FicheroTests` or the given test ids, each checked against
+  `FicheroTests(/Name){0,2}` before it reaches xcodebuild) or `ios-sim` (a generic iOS Simulator build); each mode has its own
+  DerivedData cache (the steps and the warm-build manifest of `hosted.swift-job-builds-warm`). No secrets, no deploy, read-only
+  contents. The job summary names the cache state (cold or warm) and the build and job minutes. A dispatch is never
+  `continue-on-error`: a try's red build is a red run.
+  Acceptance: the shape test. Test:
+  `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_swift_yml_runs_integration_pushes_report_only_on_free_xcode_27_one_group_never_cancelled_and_three_modes`.
+
+- `hosted.swift-try` [PARTIAL] (#8091, owner design 2026-12-18; routes (a) and (b) built, (c) off at 0 hours) — a worker proves a
+  Swift change with `builder try --compile` (build-for-testing) or `--swift-tests [FicheroTests/Suite[/test] ...]`; it never runs
+  Xcode's tools itself. The loop takes the request as it takes every try (bundle, the public-boundary check and gitleaks, fail
+  closed) and routes it: (b) first, `swift.yml` on GitHub's free `xcode-27` runner, dispatched from the land branch so
+  integration's warm DerivedData cache is read; (a) only while GitHub's Swift share is full or GitHub cannot run it, the first gate
+  (`[check].worker_test_remote`, then `build_remotes`) whose locks come free within 10 s builds the head in its own `worker-tree`
+  and `derived-worker-test`, never a train's tree (an offline or busy Mac is not free); (c) Xcode Cloud only when
+  `[ci].xcode_cloud_hours_month` > 0 (0 today). The order is a manager ruling on velocity (2026-12-18, replacing the owner's
+  a-before-b): the iMac's check slots are the bottleneck, so a try never takes one while a free GitHub Mac exists. Swift tries hold at most 2 of GitHub's 5 macOS
+  jobs, inside `[ci].try_share`. A try's warm build time is its distance from integration's last cache (measured 2026-12-18:
+  cold 39.6 min; warm 11.0 min one push behind; 43.3 min warm but about 2 h of Swift merges behind), so a try builds its head
+  rebased over the land branch's tip, never an old base; `swift.yml`'s summary names the cache's run and the files changed since. The result file gains `where` (imac | pro | github | xcode-cloud) and keeps the head sha; a red
+  lists the compiler errors and failed test cases. A Swift try that cannot start says NOT RUN, never a local fallback. A try is
+  advice, never a landing pass: the review and the train still run the real Swift rung, and when that rung is red on the sha of a
+  green Swift try, the loop raises one `try-lies` alert naming the try's route. Tests:
+  `fichero-builder/tests/test_try_run.py::test_a_swift_try_dispatches_swift_yml_from_the_land_branch_says_where_and_never_falls_back_to_the_workers_tree`,
+  `::test_a_gate_try_takes_the_first_free_gate_and_skips_a_busy_or_offline_one`,
+  `::test_a_swift_try_goes_to_github_first_and_takes_a_gate_only_while_githubs_share_is_full_or_github_cannot_run_it`,
+  `::test_a_green_swift_try_the_ladder_fails_on_a_swift_rung_for_the_same_sha_is_one_alert`.
+- `hosted.daily-on-github` [PARTIAL] (#8091, manager 2026-12-18; built, off until `[ci].daily_hosted` is set) — a daily build named in `[ci].daily_hosted` (`ios-sim`, `tests`)
+  runs as `swift.yml` (mode `ios-sim`, or `compile` for `tests`) on `xcode-27` at the land branch's tip instead of on the iMac; when
+  GitHub cannot run it the Mac builds it as before. Unset, every daily build stays on the Mac. Test:
+  `fichero-builder/tests/test_daily_lock.py::test_a_daily_build_named_in_ci_daily_hosted_is_built_by_swift_yml_on_github_and_the_mac_builds_the_rest`.
 
 ## Xcode Cloud
 
@@ -217,15 +257,15 @@ Still the design and not built (the `ci.builder-reads-actions` bullet below is w
   `[check].actions_timeout_s` (default 1500) is how long it waits. For a listed rung, in the loop with the loop's credentials
   (a worker never calls it): once the land boundary patterns (`[land].boundary`) have no hit over `since..head` and the `security` row shows gitleaks ran over the batch with no new finding (whatever `[check.security].enforce` says; a skipped, not-run or refused `security` row blocks it), the batch head is force-pushed to `refs/heads/lane-<lane>` on origin, where `<lane>` is the lane the loop is checking (`do_check` passes it down; never the HEAD of the engine repo, which judges every lane), and only when the head is the tip of that lane's `work-<lane>` ref (`tests.yml`
   runs its Python jobs on that push; `ci.Hosted.push`), then `ci.wait` polls the check runs of exactly that sha (the commit's `check-runs` endpoint)
-  until all eighteen `engine (N/18)` check runs are `completed`; they must belong to one Actions run, whose jobs are read through `ci.Hosted.jobs` for the conclusions of the
-  step `Unit tests` (rung `unit`) of every `engine (N/18)` job (the `contracts` and `builder` jobs are not read). The rung is green only
-  when all eighteen jobs are present and each `Unit tests` step is `success`; fewer than eighteen jobs is no usable run. The jobs are `continue-on-error`, so the run's own conclusion
+  until all thirty-six `engine (N/36)` check runs are `completed`; they must belong to one Actions run, whose jobs are read through `ci.Hosted.jobs` for the conclusions of the
+  step `Unit tests` (rung `unit`) of every `engine (N/36)` job (the `contracts` and `builder` jobs are not read). The rung is green only
+  when all thirty-six jobs are present and each `Unit tests` step is `success`; fewer than thirty-six jobs is no usable run. The jobs are `continue-on-error`, so the run's own conclusion
   is never read. A green step is the rung's green and its row says `from GitHub run <id>`; a red step is the rung's red, with the
   tail of `gh run view <id> --job <job> --log-failed` of each red job (`ci.Hosted.failed_log`) as the fix brief. No finished run of that sha within the timeout, a run for another sha,
   no `gh`, no network, a boundary hit, a `security` row that is not a clean gitleaks scan (nothing is pushed), a failed push, a bad reply, no lane named, a lane name that is no branch name, a head that is not the tip of `work-<lane>`: the rung runs on the Macs as before and the
   journal gets one `check` row (`state = actions-local`) with the reason, and `unit` runs the selected tests on the Macs. Acceptance (a fake `gh`, a local bare origin; tests in
-  `fichero-builder/tests/test_actions_rungs.py`): a green run (eighteen `engine (N/18)` jobs) supplies the rung and the head is on origin; a red `Unit tests` step
-  in any one shard is the rung's red with the failing lines; eleven shards, no run, a run for another sha, a run `in_progress` and a `gh` that exits non-zero each run locally with the head already on the bare origin (the push comes before the wait); a rung
+  `fichero-builder/tests/test_actions_rungs.py`): a green run (thirty-six `engine (N/36)` jobs) supplies the rung and the head is on origin; a red `Unit tests` step
+  in any one shard is the rung's red with the failing lines; fewer shards, no run, a run for another sha, a run `in_progress` and a `gh` that exits non-zero each run locally with the head already on the bare origin (the push comes before the wait); a rung
   not listed, no lane named, a head that is not the tip of `work-<lane>`, a lane name that is no branch name, a boundary hit, and a `security` row that is report-only with a gitleaks finding, skipped as not required, not run or missing each run locally and leave the bare origin without the head (nothing is pushed). A red already on the base is not told apart: the rung reads the whole engine tier of the head's run with no comparison against the base, so until the tier has a green Linux run (see *Not proved* under `ci.python-tiers`) a `unit` red may be a base red, and the fix brief carries the failing lines for the reader to judge. With the engine repo's HEAD on another lane's branch, only `lane-<lane>` of the checked lane is pushed. With no `[check].always_tests` the `unit` rung is off locally, and Actions does not turn it on: `local()` answers (the rung's skip) and nothing is pushed, whatever `[check].actions` lists. Built: the push and the `unit` rung (`guards` always runs locally), off in this repository: no `.toml` here sets `[check].always_tests`, so the `unit` rung is skipped and never reads Actions; not built: reading the security
   scanners and CodeQL alerts from Actions, and a real run against GitHub (nothing here has run `gh` for real yet).
 
@@ -239,7 +279,7 @@ Still the design and not built (the `ci.builder-reads-actions` bullet below is w
 
 | Rung | Where it runs |
 | --- | --- |
-| `unit` (engine `tests/unit`) | Actions `Unit tests` step of all eighteen `engine` jobs when `[check].actions` lists `unit` and `[check].always_tests` is set (it is not in this repository, so the rung is skipped); no usable run: the selected tests run on the Macs |
+| `unit` (engine `tests/unit`) | Actions `Unit tests` step of all thirty-six `engine` jobs when `[check].actions` lists `unit` and `[check].always_tests` is set (it is not in this repository, so the rung is skipped); no usable run: the selected tests run on the Macs |
 | `guards` (every `scripts/check_*.py`) | the Macs, against the pinned copy; the Actions `Spec guards` step is not the rung |
 | `ready`, `diff-bound`, `red-on-base`, `contract-current`, `since-guards` | the Macs |
 | `security` (bandit, semgrep, gitleaks, osv-scanner) | the Macs; `security.yml` is not read yet |

@@ -571,7 +571,11 @@ extension DocumentService {
         case .undocumented(409, _) where expectedUpdatedAt != nil:
             // #5348: another Mac saved since this editor read the text; nothing was written.
             throw DocumentServiceError.stale
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
+            // #3931: the engine's own words when the refusal has them.
+            if let words = await EngineErrorDetail.message(from: payload) {
+                throw DocumentServiceError.serverError(words)
+            }
             // #4286: never surface the generic "unexpected response" for a
             // SAVE — name the operation and the status so a 409 (concurrent
             // write conflict) or 500 reads as a retryable failure, not a
@@ -917,5 +921,19 @@ extension DocumentService {
         default:
             throw DocumentServiceError.unexpectedResponse
         }
+    }
+}
+
+// MARK: - Checked for names
+
+extension DocumentService {
+    /// Whether a page's names are checked now, who marked it and when, and the words saying a correction cleared the
+    /// mark (`kg.teach.page-is-marked-by-a-person`, #5545). nil when the engine cannot answer.
+    func checkedState(_ documentId: String) async -> PageNamesChecked.State? {
+        guard case .ok(let done)? = try? await client.api.readPageCheckedApiPagesDocumentIdCheckedGet(
+                path: .init(documentId: documentId)),
+              let answer = try? done.body.json else { return nil }
+        return PageNamesChecked.State(
+            checked: answer.checked, markedBy: answer.by, markedAt: answer.at, cleared: answer.cleared)
     }
 }

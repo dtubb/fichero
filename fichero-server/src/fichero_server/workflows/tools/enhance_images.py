@@ -14,6 +14,7 @@ from fichero_server.workflows.tools.image_edit_chains import (
     describe_no_effect,
     persist_workflow_renditions,
 )
+from fichero_server.workflows.tools.image_edit_chains import pdf_pages_as_images
 from fichero_server.workflows.types import DataType, PortDef, State
 from fichero_server.media.image_flatten import flatten_for_opaque_format
 
@@ -214,6 +215,7 @@ async def enhance_images(
     files = inputs.get("files") or state.get("input_files", [])
     if isinstance(files, str):
         files = [files]
+    files = pdf_pages_as_images(files, inputs, state)  # a PDF page is read as its picture (#8109)
 
     output_dir = inputs.get("output_dir") or str(
         run_scratch_dir(state, "enhanced-images")

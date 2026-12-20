@@ -1925,6 +1925,17 @@ class SavedSearchListResponse(BaseModel):
     count: int
 
 
+def _saved_search_ctx(http_request: Request) -> "ActionContext":
+    """The request's action context, built in the handler: `Depends(action_context)` would add its header parameters
+    to the OpenAPI entry of a route that never declared them (`audit.wrapping-a-route-preserves-its-openapi-surface`)."""
+    return action_context(
+        http_request,
+        require_library_path(http_request),
+        http_request.headers.get("X-Fichero-Origin-Window"),
+        http_request.headers.get("X-Fichero-Client"),
+    )
+
+
 def _saved_search_response(saved: SavedSearch) -> SavedSearchResponse:
     """Render a ``SavedSearch`` row as the API response.
 
@@ -2073,15 +2084,13 @@ async def update_saved_search(
     db: Database = Depends(get_library_database_for_write),
 ) -> SavedSearchResponse:
     """Update a saved search."""
-    return _saved_search_response(
-        update_saved_search_impl(
-            db,
-            search_id,
-            request,
-            actor=getattr(getattr(http_request, "state", None), "user", None),
-            is_bootstrap=_request_is_bootstrap(http_request),
-        )
+    result = registry.invoke(
+        db,
+        "savedsearch.update",
+        {"search_id": search_id, **request.model_dump(mode="json")},
+        _saved_search_ctx(http_request),
     )
+    return SavedSearchResponse.model_validate(result.result)
 
 
 def duplicate_saved_search_impl(
@@ -2130,14 +2139,8 @@ async def duplicate_saved_search(
     db: Database = Depends(get_library_database_for_write),
 ) -> SavedSearchResponse:
     """Duplicate a saved search with a new name."""
-    return _saved_search_response(
-        duplicate_saved_search_impl(
-            db,
-            search_id,
-            actor=getattr(getattr(http_request, "state", None), "user", None),
-            is_bootstrap=_request_is_bootstrap(http_request),
-        )
-    )
+    result = registry.invoke(db, "savedsearch.duplicate", {"search_id": search_id}, _saved_search_ctx(http_request))
+    return SavedSearchResponse.model_validate(result.result)
 
 
 def delete_saved_search_impl(
@@ -2172,12 +2175,7 @@ async def delete_saved_search(
     db: Database = Depends(get_library_database_for_write),
 ) -> DeletedResponse:
     """Delete a saved search."""
-    delete_saved_search_impl(
-        db,
-        search_id,
-        actor=getattr(getattr(http_request, "state", None), "user", None),
-        is_bootstrap=_request_is_bootstrap(http_request),
-    )
+    registry.invoke(db, "savedsearch.delete", {"search_id": search_id}, _saved_search_ctx(http_request))
     return DeletedResponse(status="deleted")
 
 
@@ -2229,14 +2227,13 @@ async def reorder_saved_searches(
     db: Database = Depends(get_library_database_for_write),
 ) -> ReorderResponse:
     """Reorder saved searches within a folder."""
-    count, _before, _after = reorder_saved_searches_impl(
+    result = registry.invoke(
         db,
-        search_ids,
-        folder_path,
-        actor=getattr(getattr(http_request, "state", None), "user", None),
-        is_bootstrap=_request_is_bootstrap(http_request),
+        "savedsearch.reorder",
+        {"search_ids": search_ids, "folder_path": folder_path},
+        _saved_search_ctx(http_request),
     )
-    return ReorderResponse(status="reordered", count=count)
+    return ReorderResponse(status="reordered", count=result.result["count"])
 
 
 # The Search Views API (/views, /views/table, /views/map, /views/grid,

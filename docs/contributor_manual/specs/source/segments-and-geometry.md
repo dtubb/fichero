@@ -601,6 +601,7 @@ separate segment search.
 
 Identity and versions
 - `source.image.page-region` — **[OK]** (#6187; built 2026-10-29: document metadata `page_region`, `recipes/page_crop.py`) a page image may carry a `page_region` attribute (outline in fractions of the upright image, frame, method, confidence, settings); every shape measured inside it is still stored in the whole image's fractions, so geometry never changes shape when the region is added or redrawn. Defined in `image-enhancement.md`; test: `tests/unit/media/test_find_page.py`.
+- `source.image.a-pdf-page-is-pictured-from-its-pdf` — **[PARTIAL]** (#8109, #4574) a page of a PDF owns no file: its picture, for every tool that asks for one (the image-enhancement tools and steps included, `image.ops.a-pdf-page-is-an-image`), is that page of its parent PDF rendered, and a shape measured on it (a crop, a page region, a split's halves) is stored in the rendered page's fractions. A split of a PDF page makes two page children under the same parent, each with its `region_in_parent` in the page's frame. Built: the editor's routes render a PDF page from its parent (`fichero-server/tests/unit/api/test_image_editing_pdf_pages.py::test_edit_operations_apply_to_a_pdf_page`). Not built: the split route reads the page's own file and so refuses a PDF page (#8109). *Test owed:* `test_enhance_tools_take_a_pdf_page_8109.py`, `test_a_split_of_a_pdf_page_makes_two_page_children_under_the_same_parent`.
 - `source.segment.check-lines.asked-in-set-up-per-project` — **[GAP]** (#6185; owner 2026-10-29) the Prepare Images card asks "Check for missed lines and words?" per project and folder, suggested yes when the five-page sample's Find Lines leaves over 3 % ink outside on three of five pages or any sample line reads under 60 % of the page's characters per width, else no; the answer switches the step on in the Start plan (`prep.setup.what-runs-by-itself`).
 - `source.segment.check-lines.runs-where-the-reader-runs` — **[GAP]** (#6185; owner 2026-10-29) the checker is a recipe step with the same placement as every other: its card lists this Mac, a cloud provider, a cluster and Hugging Face Jobs as `where_it_runs` does, the app's and the project's places cap it, the per-step override chooses, and the default is the Read step's place and (when that model is a vision model) its model, else the local vision model; a project capped to this Mac sends nothing out and says so.
 - `source.segment.check-lines.ink-outside-measured-free` — **[GAP]** (#6185) after Find Lines, with no model, each page records the fraction of its ink outside every line box (grown by a margin); pages above the project's threshold (default 3 %) are under-segmented and are the check's default scope; the count is shown in Set Up and the figure sorts the Check lens.
@@ -927,19 +928,39 @@ Canvas
   the source model.
 
 Pointing and statements
-- `source.point.by-id-or-span` — **[OK]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_a_stretch_names_the_exact_reading_it_was_measured_on`) a thing points at a segment by id, or at a stretch of one of
-  its readings.
+- `source.point.by-id-or-span` — **[PARTIAL]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_a_stretch_names_the_exact_reading_it_was_measured_on`) a thing points at a segment by id, or at a stretch of one of
+  its readings. Not yet: (#8185, source model review 2026-12-19) `models/anchors.py` accepts a reading span with no reading id and a span with a negative start and no end (probe: segment id, offsets 0–1, no reading id: accepted; start −1, no end: accepted; start 5, end 2: refused). Built with `source.point.span-is-checked`.
 - `source.point.text-is-derived` — **[OK]** (→ #4932; pinned by `tests/unit/api/test_document_derived_text.py::TestTheDerivedText::test_the_page_text_is_the_join_of_its_lines_readings_in_order`) a page's text is worked out from segments and a reading
   order; it is never the master.
 - `source.statement.on-segment` — **[GAP]** (#4932) a claim or mention points at a segment id, keeps a copy of
   its anchor beside it, and survives re-segmentation and re-transcription; a claim on an
   unconverted page points by its anchor alone.
-- `source.point.anchor-names-its-segment` — **[OK]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_all_four_carriers_gain_the_lasting_id_with_no_new_column`) the one anchor every reading, mark and claim
+- `source.point.anchor-names-its-segment` — **[PARTIAL]** (→ #4932; pinned by `tests/unit/api/test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt::test_all_four_carriers_gain_the_lasting_id_with_no_new_column`) the one anchor every reading, mark and claim
   carries (three stored kinds), and every supporting source embedded in a claim or an entity,
   gains an optional lasting segment id; the id is the pointer and the
   stored shape is the record of where the ink was; one resolver answers with the live
   segment's current shape, or the stored shape when the segment was deleted. One shape for
-  all four, no new column on any of them; an old record reads as having none.
+  all four, no new column on any of them; an old record reads as having none. Not yet: (#8185, source model review 2026-12-19) the cited test builds the four carriers with the id; nothing checks on persistence that a named reading belongs to the named segment, so the id can point at another document's or a deleted reading. Built with `source.point.span-is-checked`.
+- `source.point.span-is-checked` — **[GAP]** (#8185, #4932; source model review 2026-12-19) a new stretch of a reading names its reading
+  (`representation_id`) and both offsets, `0 <= char_start <= char_end`; on persistence the engine checks that the
+  reading is live, belongs to the anchor's segment and document, and that `char_end` is within that reading's text,
+  and refuses otherwise in words naming the field. `char_start == char_end` is a point between two characters (an
+  insertion), valid; a missing offset is invalid. An anchor stored before this check keeps loading: an explicit
+  migration resolves it against the reading that counted when it was made, or reports it unplaced, and never guesses.
+  Acceptance: refused for no reading id, one offset, a negative start, start after end, an end past the text, another
+  document's reading and a deleted reading; accepted for a zero-length point; a segment split through a stretch
+  carries the stretch to the half that holds all of it or reports it unplaced, never truncated. *Test (to write):*
+  `test_reading_span_is_checked_8185.py`.
+- `source.point.offsets-are-utf16` — **[GAP]** (#8185, #3262, #4932; source model review 2026-12-19: the offset unit, defined here once) every
+  text offset that is stored or crosses the engine's boundary (an anchor's stretch, an annotation, a claim, a word's
+  span, a mark) counts UTF-16 code units of the reading's text exactly as stored, the contract of
+  `core/utf16_offsets.py`; the engine converts to code points only inside Python and the app reads them as `NSRange`.
+  An offset inside a surrogate pair is refused; an offset between a base letter and its combining mark is valid.
+  Matching compares code points literally: text is never normalised for an offset, and a feature that compares
+  normalised text keeps the original and maps its offsets back. Acceptance: one fixture per family (MUFI private-use
+  letters, NFC beside NFD, Arabic with digits, Chinese, Devanagari conjuncts with vowel signs) round trips a stretch
+  between engine and app with the same characters selected. *Test (to write):*
+  `test_offsets_are_utf16_8185.py`, `TextOffsetUnitTests.swift`.
 - `source.point.unpointed-anchor-follows-its-box` — **[GAP]** (#4932) an anchor with no segment id, whose
   rectangle equals a box of a converted result, is resolved through that box's segment at
   read time, storing nothing, so a mark drawn before conversion follows its box when it moves.

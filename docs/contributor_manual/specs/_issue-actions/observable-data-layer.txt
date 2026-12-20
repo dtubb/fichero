@@ -1,0 +1,1 @@
+close #3677 duplicate #8141 : #8141 is the Step 4.1 issue for the same behaviour, data.store-wraps-app-endpoints; the ledger counts (110 app-todo, 56 merge, 73 remove) are in the spec line and the ledger

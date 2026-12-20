@@ -1230,14 +1230,14 @@ class Database(DatabaseEmbeddingMixin):
         self._checkpoint_after_migrations()
 
     def _checkpoint_after_migrations(self) -> None:
-        """One CHECKPOINT after the open-time migrations (and after a reconnect re-runs them), before the library is handed
-        out: an ALTER left in the WAL cannot be replayed by DuckDB on a table with a non-constant default, so a process
-        killed later would leave a library that never opens again (#8041). A write in flight on another connection
-        delays it for about 2 s and then lets the open succeed with a warning.
+        """One CHECKPOINT after the open-time migrations (and a reconnect's re-run), before the library is handed out: an
+        ALTER left in the WAL cannot be replayed on a table with a non-constant default, so a process killed later
+        would leave a library that never opens again (#8041). A write in flight on another connection delays it about
+        2 s, then the open succeeds with a warning. DuckDB 1.5.6 forgets a checkpointing session's `nextval` values
+        unless a catalog write follows (test_segment_migration). Inside a transaction it waits for the outermost commit."""
+        self.add_after_commit_hook(self._checkpoint_now)
 
-        DuckDB 1.5.6 forgets the `nextval` values of a session that checkpointed and then logged no other write, so the
-        sequences (`segment_forwarding_seq`) restart at 1 after a close and reopen. A catalog write after the
-        checkpoint makes the WAL carry them again (test_segment_migration)."""
+    def _checkpoint_now(self) -> None:
         from fichero_server.core.duckdb_session import checkpoint_tolerating_writers
 
         if checkpoint_tolerating_writers(self.conn, f"library {self.path}"):
@@ -3508,6 +3508,7 @@ class Database(DatabaseEmbeddingMixin):
             status=status,
             priority=priority,
             assigned_to=assigned_to,
+            **{k: attrs[k] for k in ("milestone", "outcome") if k in attrs},
             metadata=metadata,
             created_at=doc.created_at,
             updated_at=doc.updated_at,
@@ -5660,22 +5661,15 @@ class Database(DatabaseEmbeddingMixin):
         from fichero_server.models import DocType, Document
 
         existing = self.get(Document, task.id)
-        metadata = (
-            dict(existing.metadata)
-            if existing is not None and isinstance(existing.metadata, dict)
-            else {}
-        )
+        metadata = dict(existing.metadata) if existing is not None and isinstance(existing.metadata, dict) else {}
         metadata.update({"node_class": "research_task", "research_task_id": task.id})
-        attributes = (
-            dict(existing.attributes)
-            if existing is not None and isinstance(existing.attributes, dict)
-            else {}
-        )
+        attributes = dict(existing.attributes) if existing is not None and isinstance(existing.attributes, dict) else {}
         attributes.update({
             "description": task.description,
             "status": task.status.value,
             "priority": task.priority,
             "assigned_to": task.assigned_to,
+            **task.model_dump(mode="json", include={"milestone", "outcome"}),
             "metadata": task.metadata,
             "completed_at": task.completed_at,
         })

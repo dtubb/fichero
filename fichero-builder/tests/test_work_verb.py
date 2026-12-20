@@ -652,6 +652,7 @@ def test_a_later_red_rung_kills_the_early_review(chain, monkeypatch):
 def test_a_base_that_moved_during_the_check_is_rebased_before_the_review_and_a_disjoint_delta_keeps_the_green(chain, monkeypatch):
     """Manager 2026-11-02 (ie-batch2 lost 55 min): the chain never reviews a range whose base moved; it rebases first, and a
     base delta disjoint from the batch keeps the green check (a row names the new base) instead of a second ladder."""
+    (chain.tmp / "harness.toml").write_text(RULES + "[train]\nenabled = false\n")  # no train: the rebase before the review stays
     import types
     bases, moved = iter(["b" * 40, "c" * 40]), iter([True, False])
     monkeypatch.setattr(work, "r_since", lambda repo, branch: next(bases))
@@ -670,6 +671,7 @@ def test_a_base_that_moved_during_the_check_is_rebased_before_the_review_and_a_d
 
 
 def test_a_kept_rebase_without_the_old_green_rows_runs_the_whole_ladder(chain, monkeypatch):
+    (chain.tmp / "harness.toml").write_text(RULES + "[train]\nenabled = false\n")  # no train: the rebase before the review stays
     bases, moved = iter(["b" * 40, "c" * 40]), iter([True, False])
     monkeypatch.setattr(work, "r_since", lambda repo, branch: next(bases))
     monkeypatch.setattr(work, "_git", lambda repo, *args: types.SimpleNamespace(stdout="fichero-builder/x.py\n", returncode=0))
@@ -1277,3 +1279,22 @@ def test_a_not_red_on_base_alert_names_the_test_file_not_pytests_banner():
     assert why.startswith("NOT RED ON BASE: fichero-server/tests/unit/api/test_chat_provider_model_details.py passes")
     assert len(why) <= 300 and "needs-approval" not in why
     assert work.refusal_why("short reason\nneeds-approval") == "short reason"
+
+
+@pytest.mark.parametrize("trained", [True, False])
+def test_with_a_train_a_passed_check_whose_base_moved_goes_to_review_at_its_own_head(chain, monkeypatch, trained):
+    """local.train.no-rebase-before-review (12-18 11:30-12:56: 10 of 11 passed checks were rebased and checked again before any review,
+    so no step reached `train` for 90 min): with [train].enabled the train merges the step onto the tip; with it off the rebase stays."""
+    (chain.tmp / "harness.toml").write_text(RULES + f"[train]\nenabled = {str(trained).lower()}\n")
+    monkeypatch.setattr(work, "r_since", lambda repo, branch: "b" * 40)
+    monkeypatch.setattr(work, "lane_diff", lambda *a, **k: "f.py")
+    monkeypatch.setattr(work, "keep_green", lambda *a, **k: ("", ()))
+    monkeypatch.setattr(work, "_base_moved", lambda a, branch, head: True)
+    chain()
+    before = [r for r in rows() if r["step"] == "rebase" and "before its review" in r["detail"]]
+    kinds = [c[0] for c in chain.calls]
+    if trained:
+        assert not before and kinds[kinds.index("check"):kinds.index("review") + 1] == ["check", "review"], "reviewed at the head it checked"
+        assert [c for c in chain.calls if c[0] == "review"] and kinds.count("check") == 1
+    else:
+        assert before and kinds.count("check") > 1, "no train: a range that cannot land is rebased and checked again first"

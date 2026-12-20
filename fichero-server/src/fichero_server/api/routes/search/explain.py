@@ -479,8 +479,8 @@ async def _fulltext_search(
 ) -> list[dict[str, Any]]:
     """Perform full-text search."""
     try:
-        # Simple keyword search across documents using folded text.
-        documents = db.all(Document)
+        # Simple keyword search across documents using folded text; a page in the Trash is left out (#5406).
+        documents = [d for d in db.all(Document) if d.deleted_at is None]
         query_folded = _fold_for_search(query)
 
         results = []

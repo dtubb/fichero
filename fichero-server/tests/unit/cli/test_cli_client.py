@@ -774,3 +774,51 @@ def test_import_folder_sends_a_symlinked_file_under_the_name_it_has_in_the_folde
     assert len(seen) == 1
     assert b'filename="Letters/linked.txt"' in seen[0].content
     assert b"linked bytes" in seen[0].content
+
+
+def test_import_folder_sends_more_files_than_the_process_may_hold_open(tmp_path):
+    """#4579: each file is open only while it is read into the request, so the open-file limit does not bound the
+    folder. The limit is lowered here to a few more than what the test run already holds."""
+    import os
+    import resource
+
+    top = tmp_path / "Letters"
+    top.mkdir()
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    lowered = len(os.listdir("/dev/fd")) + 20
+    files = [top / f"{number:03}.txt" for number in range(lowered + 20)]
+    for file in files:
+        file.write_text(f"page {file.stem}")
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"documents": [], "failed": {}, "folder_id": "folder-9"})
+
+    client = _client(handler)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (lowered, hard))
+    try:
+        client.import_folder(top, files)
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+    assert len(seen) == 1
+    assert int(seen[0].headers["content-length"]) == len(seen[0].content)
+    for file in files:
+        assert f'filename="Letters/{file.name}"'.encode() in seen[0].content
+        assert f"page {file.stem}".encode() in seen[0].content
+
+
+def test_import_folder_names_a_listed_file_that_cannot_be_read(tmp_path):
+    """#4579: a listed file that is gone is refused with its path, and no request is sent."""
+    top = tmp_path / "Letters"
+    top.mkdir()
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={})
+
+    with pytest.raises(FicheroError, match="for upload: .*gone.txt"):
+        _client(handler).import_folder(top, [top / "gone.txt"])
+    assert seen == []

@@ -9,12 +9,12 @@ from __future__ import annotations
 import base64
 from typing import NamedTuple
 
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import mldsa
 
 
 def new_key():
-    key = ec.generate_private_key(ec.SECP256R1())
+    key = mldsa.MLDSA65PrivateKey.generate()
     pem = key.public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
     ).decode()
@@ -22,11 +22,11 @@ def new_key():
 
 
 def signature_for(
-    key, client_id: str, issued: dict, *, engine_id=None, expires_at=None, purpose="fichero-sign-in-v1"
+    key, client_id: str, issued: dict, *, engine_id=None, expires_at=None, purpose="fichero-sign-in-v2"
 ) -> str:
-    """Base64 DER signature over the domain-separated message (see multiuser-always-on.md)."""
-    parts = [purpose, engine_id or issued["engine_id"], client_id, issued["nonce"], str(expires_at or issued["expires_at"])]
-    return base64.b64encode(key.sign("\x00".join(parts).encode(), ec.ECDSA(hashes.SHA256()))).decode()
+    """Base64 ML-DSA-65 signature over the domain-separated message (see multiuser-always-on.md)."""
+    parts = [purpose, "ml-dsa-65", engine_id or issued["engine_id"], client_id, issued["nonce"], str(expires_at or issued["expires_at"])]
+    return base64.b64encode(key.sign("\x00".join(parts).encode())).decode()
 
 
 class SignedIn(NamedTuple):

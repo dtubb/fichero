@@ -668,9 +668,9 @@ Formats
   Every write is checked against RFC 7946's rules (`models.geo.geojson_problems`, each rule firing in
   a fixture) (`fichero-server/tests/unit/api/test_place_segments_export_as_geojson.py`). PARTIAL:
   place ENTITIES and entity movements are not written yet.
-- `source.geo.geopackage-out` — **[GAP]** (#4946) the same layers export as a GeoPackage in any
+- `source.geo.geopackage-out` — **[GAP]** (#5126) the same layers export as a GeoPackage in any
   CRS.
-- `source.geo.linked-places-out` — **[PARTIAL]** (#4946) place entities export as Linked Places Format
+- `source.geo.linked-places-out` — **[PARTIAL]** (#5126) place entities export as Linked Places Format
   with names, geometries, time spans and gazetteer links.
   **Built 2026-09-28 (maps D9):** `GET /api/entities/{id}/linked-places` -- a FeatureCollection (the
   LPF v1.1 context) whose Feature has every name as a toponym with its language, citation and
@@ -682,7 +682,7 @@ Formats
   PARTIAL: one place per call (no whole-library export yet), no screen, and not validated against
   the LPF JSON schema -- its repository states no licence, so the schema is not vendored; each
   geometry is checked against RFC 7946 instead.
-- `source.geo.duckdb-spatial` — **[GAP]** (#4946) spatial questions in the engine use DuckDB
+- `source.geo.duckdb-spatial` — **[GAP]** (#5126) spatial questions in the engine use DuckDB
   Spatial shipped at build time, never installed at run time.
 - `source.geo.fixtures-licensed` — **[GAP]** (#4946) every vendored geographic fixture is real
   output from other software with a provenance row naming its source, licence and fetch date, and

@@ -15,8 +15,6 @@ from fastapi import BackgroundTasks
 from PIL import Image
 from unittest.mock import AsyncMock, patch
 
-import fitz
-
 from fichero_server.db import storage as storage_module
 from fichero_server.api.routes.system import storage as storage_routes
 from fichero_server.db import Database
@@ -570,16 +568,14 @@ class TestSnapshotAuditWrapper:
 
 def _write_test_pdf(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    doc = fitz.open()
+    from tests.pdf_writer import PdfPage, write_pdf
+
     colors = ((1, 0.85, 0.85), (0.85, 1, 0.85))
     labels = ("First page", "Second page")
-    for idx, (color, label) in enumerate(zip(colors, labels), start=1):
-        page = doc.new_page(width=300, height=420)
-        page.draw_rect(page.rect, color=color, fill=color)
-        page.insert_text((72, 72), f"{label} {idx}", fontsize=24)
-    doc.save(path)
-    doc.close()
-    return path
+    return write_pdf(path, [
+        PdfPage(texts=[(72, 72, f"{label} {idx}", 24)], size=(300, 420), fill=color)
+        for idx, (color, label) in enumerate(zip(colors, labels), start=1)
+    ])
 
 
 def _assert_valid_jpeg(payload: bytes) -> None:

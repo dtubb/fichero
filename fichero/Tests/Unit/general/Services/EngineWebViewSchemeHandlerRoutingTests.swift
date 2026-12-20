@@ -3,7 +3,7 @@ import Foundation
 import XCTest
 
 /// Regression coverage for #4066: the KG web pane routes through the active
-/// `FicheroClient` transport (`.https` / `.uds` / `.inMemory`), NOT a raw
+/// `FicheroClient` transport (`.https` / `.uds`), NOT a raw
 /// `URLSession` to `https://127.0.0.1:8765` that would fail `-1004` over a
 /// UDS-only or socket-less engine.
 ///
@@ -14,7 +14,7 @@ import XCTest
 /// pin that contract: a regression that reverts the handler to a raw engine
 /// URL or a hand-rolled URLSession fails here, complementing the round-trip
 /// coverage in `EngineWebViewRoutingTests` (FicheroAPIClientTests) over the
-/// `.uds` and `.inMemory` transports.
+/// the `.uds` transport.
 @MainActor
 final class EngineWebViewSchemeHandlerRoutingTests: XCTestCase {
 
@@ -29,7 +29,7 @@ final class EngineWebViewSchemeHandlerRoutingTests: XCTestCase {
     /// The handler's only network path MUST be `client.requestData(...)` — the
     /// method that dials the active `ClientTransport`. If someone re-introduces
     /// a raw `URLSession` / `https://127.0.0.1:8765` / `EngineConfig.host` /
-    /// `RemoteCertificatePinning` fetch, the pane breaks over `.uds`/`.inMemory`
+    /// `RemoteCertificatePinning` fetch, the pane breaks over `.uds`
     /// (no HTTP listener) and this fails.
     func testHandlerRoutesThroughClientRequestDataNotRawNetwork() throws {
         let source = try Self.source("Services/StorageResource/EngineWebViewSchemeHandler.swift")
@@ -37,7 +37,7 @@ final class EngineWebViewSchemeHandlerRoutingTests: XCTestCase {
         XCTAssertTrue(
             source.contains("client.requestData("),
             "EngineWebViewSchemeHandler must fetch via FicheroClient.requestData so it "
-                + "rides the active transport (.uds/.https/.inMemory), not a raw network call"
+                + "rides the active transport (.uds/.https), not a raw network call"
         )
         // Forbidden: any raw HTTP/URLSession path would bypass the transport and
         // silently fail over UDS/in-memory (the original #4066 symptom).
@@ -97,7 +97,7 @@ final class EngineWebViewSchemeHandlerRoutingTests: XCTestCase {
     /// library's `FicheroClient` from `DocumentKGPaneRoute.webViewClient`, using
     /// the active `LibraryManager`. That client's `transportMode` follows
     /// provisioning — `.uds` for the
-    /// release-embedded spawn, `.inMemory` for the python-kit load — so the
+    /// release-embedded spawn — so the
     /// pane rides the right transport automatically.
     func testMacOSPaneRegistersHandlerWithLibraryClient() throws {
         let source = try Self.source("Views/Reader/Knowledge/DocumentKGWebPane.swift")

@@ -150,7 +150,10 @@ extension DocumentService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw DocumentServiceError.serverError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
+            if let words = await EngineErrorDetail.message(from: payload) {
+                throw DocumentServiceError.serverError(words)
+            }
             throw DocumentServiceError.httpStatus(operation: "dataset query", code: statusCode)
         }
     }

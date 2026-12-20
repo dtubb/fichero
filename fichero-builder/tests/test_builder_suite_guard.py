@@ -40,7 +40,7 @@ import subprocess  # noqa: E402
 import pytest  # noqa: E402
 
 
-from fichero_builder import builder_suite, queue  # noqa: E402
+from fichero_builder import builder_suite, journal, queue  # noqa: E402
 
 RED = "FAILED tests/test_a.py::test_x - assert 0\nFAILED tests/test_b.py::test_y\n1 failed"
 
@@ -83,6 +83,30 @@ def test_a_green_base_opens_nothing_and_a_run_that_collected_nothing_is_a_red_ca
     steps, alerts = _lane(monkeypatch, tmp_path)
     assert builder_suite.canary(root, lambda sha: (0, "5 passed"))["new"] == [] and steps == [] and alerts == []
     assert builder_suite.failing_cases(2, "ImportError while collecting") == [builder_suite.NO_RESULT]
+
+
+def test_a_run_red_only_on_the_state_dir_guard_names_the_leaked_files_not_no_result(tmp_path, monkeypatch, capsys):
+    """The canary at 566e9771b and 54e732f3e: every case passed, the conftest's session guard found a `journal.jsonl` in the real
+    state dir and exited 1, and the step said only `builder-suite: no result`. The guard's line is the case, without its scratch path.
+    The line is the real guard's output, so a change to its wording is red here."""
+    import types
+
+    from fichero_builder import builder_suite
+    from tests import conftest
+    state = tmp_path / "check-home-x" / ".local" / "state" / "fichero-builder"
+    state.mkdir(parents=True)
+    (state / "journal.jsonl").write_text("{}")
+    (state / "x.lock").write_text("")
+    monkeypatch.setattr(conftest, "REAL_STATE", state)
+    monkeypatch.setattr(conftest, "_BEFORE", set())
+    session = types.SimpleNamespace(exitstatus=0)
+    conftest.pytest_sessionfinish(session, 0)
+    line = capsys.readouterr().err.strip()
+    assert session.exitstatus == 1
+    out = f"2481 passed, 4 skipped in 1992.46s\n\n{line}\n\n{line}\n"  # xdist: the controller and each worker print it
+    assert builder_suite.failing_cases(1, out) == [f"builder-suite: {builder_suite.LEAKED}: journal.jsonl, x.lock"]
+    assert builder_suite.failing_cases(1, f"FAILED tests/test_a.py::test_x\n{line}") == [
+        "tests/test_a.py::test_x", f"builder-suite: {builder_suite.LEAKED}: journal.jsonl, x.lock"]
 
 
 def test_a_new_red_after_a_red_base_is_a_new_step(tmp_path, monkeypatch):
@@ -274,3 +298,60 @@ def test_the_suites_scratch_home_is_removed_after_each_run(monkeypatch, tmp_path
         builder_suite.run_suite(ROOT)
         made = [seen["env"]["HOME"], *([seen["env"][base_env]] if base_env and seen["env"].get(base_env) else [])]
         assert [d for d in made if Path(d).exists()] == [], outcome
+
+
+def test_a_whole_tests_run_drops_a_dotted_plugin_whose_package_is_not_installed(tmp_path):
+    """#8091 (python-check.yml and tests.yml on Linux: 6 reds, "No module named 'anyio'"): find_spec of `anyio.pytest_plugin` raises
+    when anyio itself is missing; the plugin is left out, as an uninstalled undotted one is."""
+    from fichero_builder import check_tool
+    (tmp_path / "pkg").mkdir()
+    cfg = check_tool.Config(pytest_plugins=("no_such_pkg_8091.pytest_plugin", "no_such_plugin_8091", "pytest_timeout"))
+    argv = check_tool.pytest_argv(tmp_path, ["tests/test_x.py"], cfg, package="pkg")
+    assert "no_such_pkg_8091.pytest_plugin" not in argv and "no_such_plugin_8091" not in argv
+
+
+def test_a_run_naming_no_case_is_run_again_and_a_repeat_is_an_environment_fault_not_a_base_red(tmp_path, monkeypatch):
+    """#8033: `builder-suite: no result` twice in a row queued a base-reds step though the suite passed by hand."""
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    calls = []
+    r = builder_suite.canary(root, lambda sha: calls.append(sha) or (2, "usage error: boom"))
+    assert len(calls) == 2, "re-run once"
+    assert r["env_fault"] and r["new"] == [] and steps == []
+    assert len(alerts) == 1 and alerts[0][0] == "builder-suite-env-fault" and "exit 2 then 2" in alerts[0][1] and "usage error: boom" in alerts[0][1]
+    row = [ln for ln in (journal.STATE / "journal.jsonl").read_text().splitlines() if "env_fault" in ln][-1]
+    assert '"exit_codes": [2, 2]' in row
+    assert builder_suite.canary(root, lambda sha: calls.append(sha) or (0, ""))["ran"] is False, "the sha is judged once"
+
+
+def test_a_no_result_run_that_passes_on_the_rerun_opens_nothing(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    runs = iter([(2, "boom"), (0, "5 passed")])
+    r = builder_suite.canary(root, lambda sha: next(runs))
+    assert r["new"] == [] and steps == [] and alerts == []
+
+
+def test_a_no_result_run_whose_rerun_names_a_case_is_that_base_red(tmp_path, monkeypatch):
+    root = _repo(tmp_path)
+    steps, alerts = _lane(monkeypatch, tmp_path)
+    runs = iter([(2, "boom"), (1, RED)])
+    assert builder_suite.canary(root, lambda sha: next(runs))["new"] == ["tests/test_a.py::test_x", "tests/test_b.py::test_y"] and len(steps) == 1
+
+
+def test_a_write_into_the_real_state_dir_fails_the_session_as_a_named_case(tmp_path):
+    """#8033: the suite passed 2432 and conftest failed the session on a stray journal.jsonl in the real state dir, naming no case:
+    the canary read `builder-suite: no result`. The hygiene failure is now one `ERROR <file>::<case>` line the canary names."""
+    import shutil
+    import sys
+    from fichero_builder import ci
+    proj = tmp_path / "proj"
+    (proj / "tests").mkdir(parents=True)
+    shutil.copy(Path(__file__).with_name("conftest.py"), proj / "tests" / "conftest.py")
+    (proj / "tests" / "test_w.py").write_text("from conftest import REAL_STATE\n\ndef test_w():\n    REAL_STATE.mkdir(parents=True, exist_ok=True)\n    (REAL_STATE / 'journal.jsonl').write_text('x')\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    r = subprocess.run([sys.executable, "-B", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], cwd=proj, capture_output=True, text=True,
+                       env={"PATH": "/usr/bin:/bin", "HOME": str(home), "PYTHONPATH": str(ROOT / "fichero-builder")})
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert ci.failing(r.stdout) == ["tests/conftest.py::real_state_dir_hygiene"]

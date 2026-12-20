@@ -36,7 +36,7 @@ def world(tmp_path, monkeypatch):
     pinned = tmp_path / "pinned"
     g(repo, "worktree", "add", "-q", "--detach", str(pinned), tip)
     # the fake guard: integration's allowlist names b.py; a tree without it says the entry no longer occurs
-    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg: {"ok": True, "reason": "", "results": [{"name": "check_routes", "ok": True}]}
+    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg, changed=None, force=(): {"ok": True, "reason": "", "results": [{"name": "check_routes", "ok": True}]}
                         if (Path(tree) / "b.py").exists() else
                         {"ok": False, "reason": "", "results": [{"name": "check_routes", "ok": False, "stdout_tail": STALE}]})
     return repo, old, tip, head, pinned
@@ -61,11 +61,20 @@ def test_a_stale_allowlist_red_on_an_older_base_is_green_on_the_merge_with_the_c
 def test_a_lane_already_on_the_current_base_keeps_its_red(world, monkeypatch):
     repo, old, tip, head, pinned = world
     g(repo, "checkout", "-q", "lane"), g(repo, "rebase", "-q", tip)
-    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg: {"ok": False, "reason": "", "results": [{"name": "check_routes", "ok": False, "stdout_tail": STALE}]})
+    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg, changed=None, force=(): {"ok": False, "reason": "", "results": [{"name": "check_routes", "ok": False, "stdout_tail": STALE}]})
     assert not _run(world, g(repo, "rev-parse", "HEAD"))["ok"]
 
 
 def test_a_red_of_another_kind_is_never_re_judged(world, monkeypatch):
-    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg: {"ok": False, "reason": "", "results": [{"name": "check_x", "ok": False, "stdout_tail": "a real red"}]})
+    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg, changed=None, force=(): {"ok": False, "reason": "", "results": [{"name": "check_x", "ok": False, "stdout_tail": "a real red"}]})
     r = _run(world)
     assert not r["ok"] and not r.get("stale_base")
+
+
+def test_a_guard_green_on_the_lanes_own_base_but_red_on_head_merged_with_the_current_base_is_red_at_check(world, monkeypatch):
+    """#8091: 11 reds in 24 h were a guard that passed at check and failed on the train candidate."""
+    both = {"ok": False, "reason": "", "results": [{"name": "check_x", "ok": False, "stdout_tail": "b.py and c.py together break check_x"}]}
+    monkeypatch.setattr(check_tool, "guards", lambda tree, cfg, changed=None, force=(): both if (Path(tree) / "b.py").exists() and (Path(tree) / "c.py").exists()
+                        else {"ok": True, "reason": "", "results": [{"name": "check_x", "ok": True}]})
+    r = _run(world)
+    assert not r["ok"] and "red on head merged with the current base" in r["reason"] and world[2][:9] in r["reason"]

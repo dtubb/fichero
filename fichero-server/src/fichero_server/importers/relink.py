@@ -91,8 +91,9 @@ LISTING_DEADLINE_SECONDS = 10.0  # a folder listing that takes longer gives up i
 
 def _present_by_listing(
     db: Any, package: Path, within: set[str] | None, slow: list[str] | None = None
-) -> tuple[list[tuple[str, str]], int]:
-    """The linked pages' (id, path) that are NOT answered present by a listing, and how many were: one `scandir` a
+) -> tuple[list[tuple[str, str]], int, int]:
+    """The linked pages' (id, path) that are NOT answered present by a listing, how many of them are gone, and how
+    many linked pages were checked in all: one `scandir` a
     folder (a file that is listed, not a link, in a folder `resolve_document_source_path` admits, is there), and one
     `stat` a volume under /Volumes (a volume that is not mounted makes all its pages missing, their bookmarks not
     tried). A listing that does not answer within `LISTING_DEADLINE_SECONDS` makes every page on its volume missing
@@ -110,6 +111,7 @@ def _present_by_listing(
         candidates.setdefault(str(Path(raw).parent), []).append((doc_id, raw))
     unsure: list[tuple[str, str]] = []
     gone: list[tuple[str, str]] = []
+    checked = sum(len(pages) for pages in candidates.values())
     mounted: dict[str, bool] = {}
     gave_up: set[str] = set()
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="originals-listing")
@@ -135,6 +137,7 @@ def _present_by_listing(
         if inside is None:
             inside = {package, package.resolve()}
         if any(Path(folder).is_relative_to(root) for root in inside):
+            checked -= len(pages)
             continue  # the project's own copy
         if prepared is None:
             prepared = path_security.prepare_roots(package, storage_base=settings.base_path)
@@ -164,18 +167,23 @@ def _present_by_listing(
                 continue
             unsure.append((doc_id, raw))
     pool.shutdown(wait=False)
-    return unsure + gone, len(gone)
+    return unsure + gone, len(gone), checked
 
 
-def missing_originals(db: Any, within: set[str] | None = None) -> dict[str, Any] | None:
+def missing_originals(
+    db: Any, within: set[str] | None = None, checked: list[int] | None = None
+) -> dict[str, Any] | None:
     """How many linked pages' originals are not where the project says, in one place (#5672); None when none.
     A page a folder listing shows is there costs no call of its own (#6828); one the listing does not show is asked
-    with `original_is_there`, which also follows its bookmark and recorded source paths (#6733)."""
+    with `original_is_there`, which also follows its bookmark and recorded source paths (#6733). `checked`, when
+    given, gets the number of linked pages asked about, for `originals_answer`."""
     from fichero_server.models import Document
 
     package = Path(db.path).parent
     slow: list[str] = []
-    not_listed, gone = _present_by_listing(db, package, within, slow)
+    not_listed, gone, asked = _present_by_listing(db, package, within, slow)
+    if checked is not None:
+        checked.append(asked)
     missing: list[tuple[str, str]] = not_listed[: len(not_listed) - gone] if gone else not_listed
     still = [(i, p) for i, p in missing if (d := db.get(Document, i)) is not None and not original_is_there(package, d)]
     still += not_listed[len(not_listed) - gone :] if gone else []
@@ -190,6 +198,17 @@ def missing_originals(db: Any, within: set[str] | None = None) -> dict[str, Any]
             "sentence": (f"{n} page{'s' if n != 1 else ''}' original{'s are' if n != 1 else ' is'} not where this "
                          f"project says ({roots[0]}{' and elsewhere' if len(roots) > 1 else ''}): Locate Originals… "
                          "to point the project at where they are now." + unanswered)}
+
+
+def originals_answer(db: Any, within: set[str] | None = None) -> dict[str, Any] | None:
+    """What Locate Originals says: `missing_originals`, or, when none is missing, `pages` 0 and how many linked
+    originals were found; None when none is linked."""
+    checked: list[int] = []
+    said = missing_originals(db, within, checked)
+    if said or not checked[0]:
+        return said
+    found = f"All {checked[0]:,} originals were found." if checked[0] > 1 else "The 1 original was found."
+    return {"pages": 0, "folders": [], "ids": [], "sentence": found}
 
 
 def _tail(old: Path, candidate_rel: tuple[str, ...]) -> int:

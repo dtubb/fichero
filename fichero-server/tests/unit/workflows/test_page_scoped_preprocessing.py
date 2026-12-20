@@ -23,16 +23,10 @@ LLM = LLMConfig(provider="test", model="test")
 @pytest.fixture()
 def three_page_pdf(tmp_path):
     """A tiny 3-page PDF written on the spot."""
-    import fitz
+    from tests.pdf_writer import PdfPage, write_pdf
 
-    path = tmp_path / "three_pages.pdf"
-    doc = fitz.open()
-    for index in range(3):
-        page = doc.new_page(width=120, height=160)
-        page.insert_text((20, 40), f"page {index + 1}")
-    doc.save(path)
-    doc.close()
-    return path
+    pages = [PdfPage(texts=[(20, 40, f"page {index + 1}")], size=(120, 160)) for index in range(3)]
+    return write_pdf(tmp_path / "three_pages.pdf", pages)
 
 
 def _page_doc(sequence: int) -> dict:

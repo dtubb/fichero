@@ -29,6 +29,7 @@ ORIENTATIONS: tuple[str, ...] = ("0", "90", "180", "270")
 
 _DIRECTION_LABELS = {
     "ltr": "Left to Right", "rtl": "Right to Left", "ttb": "Top to Bottom", "btt": "Bottom to Top",
+    "ttb-lr": "Top to Bottom, Columns Left to Right",
     "alternating": "Alternating (Boustrophedon)", "follows-baseline": "Follows the Baseline",
 }
 

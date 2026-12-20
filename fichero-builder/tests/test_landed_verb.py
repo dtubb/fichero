@@ -12,7 +12,7 @@ import types
 import pytest
 
 from fichero_builder import __main__ as cli
-from fichero_builder import journal, land_tool, landed
+from fichero_builder import journal, land_tool, landed, release_issues
 
 
 def _g(repo, *args):
@@ -25,6 +25,7 @@ def world(tmp_path, monkeypatch):
                  "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e"}.items():
         monkeypatch.setenv(k, v)
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(release_issues, "ROOT", tmp_path)  # no spec of the real checkout says what a number is about
     seed = tmp_path / "seed"
     seed.mkdir()
     _g(seed, "init", "-q", "-b", "integration")
@@ -260,7 +261,7 @@ def test_the_verdict_store_must_be_owned_and_private(world, capsys):
 
 def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     """issues.harness-closes-after-integration: one comment per cited issue naming each landed commit (sha, subject, its
-    tests); Fixes/Closes label `landed` and never close; Already built comments the proving test and labels needs-your-test."""
+    tests); Fixes/Closes close an issue the person does not see (#8090); Already built comments the proving test and labels needs-your-test."""
     world.ready(), world.green()
     (world.seed / "tests").mkdir()
     (world.seed / "tests" / "test_j.py").write_text("def test_j(): pass\n")
@@ -274,10 +275,10 @@ def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     assert go() == 0
     calls = world.gh_log.read_text().splitlines()
     first = world.sha[:7]
-    assert calls[1:3] == ["label create landed", "label create needs-your-test"], "the labels are created before any issue edit adds them (#7410)"
-    assert calls[3] == "issue edit 7 --add-label landed"
-    assert calls[4] == f"issue comment 7 --body landed on integration at {second[:7]}: {first} feat: g (no test file)"
-    assert not [c for c in calls if c.startswith("issue close")], "a landing never closes: only a release and the owner's OK do"
+    assert calls.index("label create landed") < calls.index("issue edit 9 --add-label needs-your-test"), "the labels are created before any issue edit adds them (#7410)"
+    assert calls[0] == f"issue close 7 --comment landed on integration at {second[:7]}: {first} feat: g (no test file)", "#8090: an internal issue closes on landing"
+    assert not [c for c in calls if c.startswith("issue edit 7")]
+    assert not [c for c in calls if c.startswith("issue close 6116")], "no queue lane: a Part-of issue is never closed on a guess"
     both = [c for c in calls if c.startswith("issue comment 6116 --body ")]
     assert len(both) == 1, "one comment per issue per landing, every citing commit in it"
     assert f"{first} feat: g (no test file)" in both[0] and f"{second[:7]} docs: j (tests/test_j.py)" in both[0]
@@ -399,12 +400,12 @@ def test_a_red_step_after_the_refresh_can_be_run_again_and_finishes_the_rest(wor
     real = landed.as_worker
     monkeypatch.setattr(landed, "as_worker", lambda j, s: subprocess.CompletedProcess(s, 1, "", "sudo: a password is required"))
     assert world.go("--push") == 1 and rows()[-1]["step"] == "jail-root"
-    assert "issue edit 7 --add-label landed" in world.gh_log.read_text().splitlines(), "the push is the landing: labelled before the refresh"
+    assert any(c.startswith("issue close 7 ") for c in world.gh_log.read_text().splitlines()), "the push is the landing: closed before the refresh"
     monkeypatch.setattr(landed, "as_worker", real)
     assert world.go("--push") == 0
     assert rows()[-1]["step"] == "done"
     calls = world.gh_log.read_text().splitlines()
-    assert sum(c == "issue edit 7 --add-label landed" for c in calls) == 1, "the rerun finishes the rest and never labels twice"
+    assert sum(c.startswith("issue close 7 ") for c in calls) == 1, "the rerun finishes the rest and never closes twice"
     assert world.go("--push") == 1, "a finished landing is not run twice"
 
 
@@ -421,7 +422,7 @@ def test_without_push_an_unpushed_sha_is_refused_before_anything_moves_and_a_pus
     assert _g(world.engine, "rev-parse", "integration") != world.sha, "the engine repo's branch stays with origin"
     assert world.go("--push") == 0, "the rerun pushes"
     assert _g(world.origin, "rev-parse", "integration") == world.sha and rows()[-1]["step"] == "done" and rows()[-1]["pushed"] is True
-    assert "issue edit 7 --add-label landed" in world.gh_log.read_text() and wt.is_dir(), "a landed worktree waits out its grace period (#6204)"
+    assert "issue close 7 --comment landed on integration" in world.gh_log.read_text() and wt.is_dir(), "a landed worktree waits out its grace period (#6204)"
 
 
 def test_a_gh_that_times_out_is_a_red_step_never_a_traceback(world, monkeypatch, capsys):
@@ -478,7 +479,7 @@ def test_a_dirty_spec_file_it_would_edit_refuses_before_the_push_and_nothing_els
 
 
 def test_a_fixes_line_naming_several_issues_closes_each_and_the_done_row_names_what_stayed_open(world, capsys):
-    """Owner ruling: nothing is silently left. A row, not a close: an issue a landed commit cites with no Fixes line is named."""
+    """Owner ruling: nothing is silently left. A row, not a close (no queue lane here, so a Part-of issue is never closed on a guess): an issue a landed commit cites with no Fixes line is named."""
     (world.seed / "m").write_text("6")
     _g(world.seed, "add", "m"), _g(world.seed, "commit", "-qm", "feat: m\n\nFixes #20, #21\nCloses #22 (see #30)\nPart of #23, see #31")
     head = _g(world.seed, "rev-parse", "HEAD")
@@ -488,8 +489,8 @@ def test_a_fixes_line_naming_several_issues_closes_each_and_the_done_row_names_w
     assert cli.main(["landed", head, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(world.tmp / "gh"),
                      "--state", str(world.tmp / "s"), "--push"]) == 0
     log = world.gh_log.read_text().splitlines()
-    assert [c.split()[2] for c in log if c.startswith("issue edit") and c.endswith("--add-label landed")] == ["7", "20", "21", "22"]
-    assert not [c for c in log if c.startswith("issue close")]
+    assert [c.split()[2] for c in log if c.startswith("issue close")] == ["7", "20", "21", "22"], "#8090: each Fixes/Closes issue closes on landing"
+    assert not [c for c in log if c.startswith("issue edit") and c.endswith("--add-label landed")]
     assert rows()[-1]["left_open"] == [23, 6116], "#7 has its Fixes line in the first commit; an issue only mentioned in prose is not cited"
     assert "left open: #23, #6116" in capsys.readouterr().out
 
@@ -675,7 +676,7 @@ def test_a_train_landing_cites_only_its_own_commits_never_a_step_that_landed_bef
     journal.append("train", id="train-1", candidate="c" * 40, result="green", landed=["n1/1"], steps=["n1/1"])
     assert world.go("--push", "--train", "train-1", "--train-step", "n1/1") == 0, capsys.readouterr().err
     calls = world.gh_log.read_text()
-    assert "issue edit 7 --add-label landed" in calls and "issue comment 6116 " in calls, calls
+    assert "issue close 7 --comment landed on integration" in calls and "(train train-1)" in calls and "issue comment 6116 " in calls, calls
     assert "4242" not in calls, "a step that landed before this one is never cited again"
 
 
@@ -757,3 +758,115 @@ def test_an_issue_whose_comments_already_name_the_commit_is_not_commented_again(
     gh.chmod(0o755)
     assert cli.main(["landed", sha, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(gh), "--state", str(world.tmp / "s"), "--push"]) == 0
     assert not world.gh_log.exists(), "nothing posted"
+
+
+def test_a_part_of_issue_with_no_later_step_closes_on_landing_with_the_train_in_the_comment():
+    cited = [{"kind": "part of", "number": 5, "rest": "", "commit": {"sha": "abcdef1", "subject": "x", "tests": [], "files": []}}]
+    owed = ({5, 6}, set(), False)
+    closes, extra = landed.closes_on_landing(cited, owed, [cited[0]["commit"]])
+    assert closes == {5, 6} and [e["number"] for e in extra] == [6], "an owed issue no commit cites closes too, listing the landed commits"
+    closes, _ = landed.closes_on_landing(cited, ({5}, {5}, False), [])
+    assert closes == set(), "a later step is queued for #5"
+    closes, _ = landed.closes_on_landing(cited, ({5}, set(), True), [])
+    assert closes == set(), "part 1 of 2 closes nothing"
+    closes, _ = landed.closes_on_landing(cited, None, [])
+    assert closes == set(), "no queue view: a Part-of line is never closed on a guess"
+
+
+def test_the_person_sees_it_gets_the_label_and_stays_open_and_a_train_id_names_the_close(tmp_path, monkeypatch):
+    monkeypatch.setattr(release_issues, "ROOT", tmp_path)
+    gh = tmp_path / "ghv"
+    log = tmp_path / "ghv.log"
+    gh.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {log}\n[ \"$1 $2\" = \"issue view\" ] && [ \"$3\" = 7 ] && echo from-user\nexit 0\n")
+    gh.chmod(0o755)
+    c = {"sha": "abcdef1234", "subject": "fix: x", "tests": ["t.py"], "files": ["a.py"], "message": ""}
+    cited = [{"kind": "fixes", "number": n, "rest": "", "commit": c} for n in (7, 8)]
+    assert landed.visible_issues(str(gh), [7, 8], ["a.py"]) == {7}
+    done = landed.update_issues(str(gh), cited, "integration", "abcdef1234", {7, 8}, {7}, "t-1")
+    calls = log.read_text().splitlines()
+    assert "issue edit 7 --add-label landed" in calls and not [x for x in calls if x.startswith("issue close 7")]
+    assert any(x.startswith("issue close 8 --comment landed on integration at abcdef1 (train t-1): abcdef1") for x in calls), done
+    assert landed.visible_issues(str(gh), [8], ["App/View.swift"]) == {8}, "a Swift change is something the person sees"
+
+
+def test_a_landing_that_leaves_an_owed_issue_open_with_no_step_queued_is_a_row_and_an_alert(world):
+    world.ready(), world.green()
+    assert world.go("--push") == 0
+    row = [r for r in journal.read() if r["event"] == "left-open"]
+    assert row and row[0]["issues"] == [6116], "#6116 is cited only by Part of and no queue lane is known"
+    assert any(r["event"] == "alert" and "#6116" in r["what"] for r in journal.read())
+
+
+def test_a_landing_does_not_close_the_issues_of_the_parts_the_worker_left_and_reads_the_step_it_lands_not_the_cursors(tmp_path, monkeypatch):
+    """#8091 review: PART 2 left owns #22; the landing of step s1 (cursor on another step) must not close #22, and #21 (part 1) closes."""
+    brief = tmp_path / "brief.txt"
+    brief.write_text("## PART 1 (#21)\nFix it.\n\n## PART 2 (#22)\nFix it.\n")
+    other = tmp_path / "other.txt"
+    other.write_text("x\n")
+
+    def step(name, b, issues, **kw):
+        return {"step": name, "brief": str(b), "issues": issues, "state": "sent", **kw}
+    lane = {"id": "L", "cursor": 0, "steps": [step("cur", other, [99]), step("s1", brief, [21, 22], left=[{"part": 2, "why": "no time"}])]}
+    from fichero_builder import queue
+    monkeypatch.setattr(queue, "load", lambda: [lane])
+    owed, held, partial = landed.queue_view("L", "L/s1")
+    assert owed == {21, 22} and 22 in held and 21 not in held and not partial, "the left part's issue is held"
+    assert landed.closes_on_landing([], (owed, held, partial), [])[0] == {21}, "#22 is not closed, #21 is"
+    assert landed.queue_view("L", "")[0] == {99}, "without a step key the cursor step is read"
+    argv = queue.landed_argv(tmp_path, "L", "abc", False, "s1")
+    assert argv[argv.index("--step") + 1] == "L/s1"
+
+
+def test_a_push_that_errors_but_went_through_is_landed_and_one_that_did_not_is_refused(world, monkeypatch, capsys):
+    """12-18 15:55: "RPC failed; curl 16 Error in the HTTP2 framing layer", yet origin had the sha: the landing refused a landed step."""
+    world.ready(), world.green()
+    real = landed._git
+
+    def flaky(repo, *a):
+        r = real(repo, *a)
+        return subprocess.CompletedProcess(r.args, 1, "", "error: RPC failed; curl 16 Error in the HTTP2 framing layer") if a[:1] == ("push",) else r
+    monkeypatch.setattr(landed, "_git", flaky)
+    assert world.go("--push") == 0
+    assert _g(world.origin, "rev-parse", "integration") == world.sha and rows()[-1]["pushed"] is True
+    assert "the push errored, but origin has it" in next(r["detail"] for r in rows() if r["step"] == "push")
+
+
+def test_a_push_that_errors_and_did_not_go_through_is_still_refused(world, monkeypatch, capsys):
+    world.ready(), world.green()
+    real = landed._git
+    monkeypatch.setattr(landed, "_git", lambda repo, *a: subprocess.CompletedProcess(a, 1, "", "error: RPC failed") if a[:1] == ("push",) else real(repo, *a))
+    assert world.go("--push") == 1
+    assert "RPC failed" in capsys.readouterr().err and rows()[-1]["step"] == "push" and rows()[-1]["ok"] is False
+    assert _g(world.origin, "rev-parse", "integration") != world.sha
+
+
+def test_the_worker_script_and_every_jailed_argv_write_no_bytecode(monkeypatch, tmp_path):
+    """#8032: a __pycache__ the worker leaves in a pinned tree blocks the owner's removal of it."""
+    from fichero_builder.jail import Jail
+    jailed = Jail(user="u", workroot=str(tmp_path)).argv(["true"], env={})
+    seen = {}
+    monkeypatch.setattr(landed.subprocess, "run", lambda argv, **k: seen.setdefault("argv", argv) and subprocess.CompletedProcess(argv, 0, "", ""))
+    landed.as_worker(types.SimpleNamespace(sudo="sudo", user="w", workroot="/wr"), "true")
+    assert "PYTHONDONTWRITEBYTECODE=1" in seen["argv"][-1]
+    assert "PYTHONDONTWRITEBYTECODE=1" in jailed
+
+
+def test_a_pinned_tree_removal_that_fails_names_the_files_another_user_owns(monkeypatch, tmp_path):
+    """#8032: the red says which files block the removal, not only that git failed."""
+    tree = tmp_path / "pinned-aaaaaaa"
+    (tree / "__pycache__").mkdir(parents=True)
+    (tree / "__pycache__" / "x.pyc").write_text("")
+    monkeypatch.setattr(landed.os, "getuid", lambda: os.lstat(tree).st_uid + 1)  # every file now looks foreign
+    monkeypatch.setattr(landed, "_git", lambda repo, *a: subprocess.CompletedProcess(a, 1, "", "Directory not empty"))
+    with pytest.raises(landed.Red) as e:
+        landed._remove_worktree(tmp_path, str(tree))
+    assert "owned by another user" in str(e.value) and "x.pyc" in str(e.value)
+
+
+def test_pinned_script_runs_pass_dash_B():
+    """#8032: the worker's hook command and the builder's runs of pinned scripts write no bytecode."""
+    from fichero_builder import start_tool
+    from pathlib import Path
+    scripts_dir = Path(start_tool.__file__).parent / "scripts"
+    for name in ("harness_policy_hook.py", "harness_handoff_hook.py", "harness_start.py"):  # the hooks keep their script second in argv, so they set it themselves
+        assert "sys.dont_write_bytecode = True" in (scripts_dir / name).read_text()

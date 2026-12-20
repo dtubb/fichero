@@ -26,8 +26,13 @@ def _segment_page_finding(monkeypatch, tmp_path, count):
     Image.new("RGB", (40, 40), "white").save(page)
     lines = [SimpleNamespace(baseline=[(0, i), (10, i)], boundary=[(0, 0), (10, 0), (10, 5)], regions=[]) for i in range(count)]
     fake = SimpleNamespace(segment=lambda image, model=None, **kw: SimpleNamespace(lines=lines, regions={}))
-    monkeypatch.setitem(sys.modules, "kraken", SimpleNamespace(blla=fake))
+    import numpy
+
+    segmentation = SimpleNamespace(np=numpy)  # where the op puts its 2-D cross first (#6750)
+    monkeypatch.setitem(sys.modules, "kraken", SimpleNamespace(blla=fake, lib=SimpleNamespace(segmentation=segmentation)))
     monkeypatch.setitem(sys.modules, "kraken.blla", fake)
+    monkeypatch.setitem(sys.modules, "kraken.lib", sys.modules["kraken"].lib)
+    monkeypatch.setitem(sys.modules, "kraken.lib.segmentation", segmentation)
     monkeypatch.setattr(kr, "_segmenter", lambda: object())
     monkeypatch.setattr(kr, "_page_is", lambda path: None)
     said: list[str] = []

@@ -5,7 +5,6 @@ import json
 import sys
 from pathlib import Path
 
-import fitz
 import httpx
 import pytest
 
@@ -19,6 +18,7 @@ from fichero_cli import FicheroClient
 from fichero_server.db import db_manager
 from fichero_server.llm import LLMConfig
 from fichero_server.models import DocType, Document, FileType
+from tests.pdf_writer import PdfPage, write_pdf
 from fichero_server.workflows.tools.split_chapters import (
     ChapterRange,
     PdfPageText,
@@ -69,15 +69,11 @@ def test_the_outline_and_page_count_are_read_without_pymupdf(tmp_path: Path, mon
 def test_a_large_heading_starts_a_chapter_without_pymupdf(tmp_path: Path, monkeypatch):
     """With no outline, a page's text and its large top line are read through pypdfium2 (#4609)."""
     pdf_path = tmp_path / "book.pdf"
-    doc = fitz.open()
-    for heading in ("The Beginning", None, "The Next Part"):
-        page = doc.new_page()
-        if heading:
-            page.insert_text((72, 72), heading, fontsize=24)
-        for row in range(4):
-            page.insert_text((72, 300 + 20 * row), f"body line {row} of the page", fontsize=11)
-    doc.save(pdf_path)
-    doc.close()
+    write_pdf(pdf_path, [
+        PdfPage(texts=[(72, 72, heading, 24)] * bool(heading)
+                + [(72, 300 + 20 * row, f"body line {row} of the page", 11) for row in range(4)])
+        for heading in ("The Beginning", None, "The Next Part")
+    ])
     monkeypatch.setitem(sys.modules, "fitz", None)
     monkeypatch.setitem(sys.modules, "pymupdf", None)
 
@@ -268,15 +264,7 @@ def _write_pdf(
     pages: list[tuple[str, str]],
     toc: list[list[object]] | None = None,
 ) -> None:
-    doc = fitz.open()
-    for heading, body in pages:
-        page = doc.new_page()
-        page.insert_text((72, 72), heading, fontsize=20)
-        page.insert_text((72, 110), body, fontsize=11)
-    if toc:
-        doc.set_toc(toc)
-    doc.save(path)
-    doc.close()
+    write_pdf(path, [PdfPage(texts=[(72, 72, heading, 20), (72, 110, body, 11)]) for heading, body in pages], toc=toc)
 
 
 def test_split_chapters_resolves_a_library_relative_path(tmp_path: Path):

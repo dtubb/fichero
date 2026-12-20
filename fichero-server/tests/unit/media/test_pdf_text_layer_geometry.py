@@ -7,8 +7,8 @@ born-digital PDF (and every scan someone already OCR'd elsewhere) text regions
 need no model, no workflow and no new pipeline.
 
 These run against a REAL PDF built in the fixture, not a stub, because the
-whole point is what PyMuPDF actually returns. Nothing here skips: no network,
-no model, no provider key.
+whole point is what the PDF reader actually returns. Nothing here skips: no
+network, no model, no provider key.
 """
 
 from __future__ import annotations
@@ -17,47 +17,47 @@ from pathlib import Path
 
 import pytest
 
-fitz = pytest.importorskip("fitz", reason="PyMuPDF is a hard dependency of ingest")
-
-from fichero_server.media.ocr_geometry import (  # noqa: E402
+from fichero_server.media.ocr_geometry import (
     PDF_TEXT_LAYER_FLAG,
     OCRGeometryLevel,
-    from_pymupdf_page,
+    from_pdf_text_layer,
 )
+from fichero_server.media.pdf_render import PdfPages
+from tests.pdf_writer import PdfPage, write_pdf
 
 _WORDS = "Marshall surveyed the Choco river in 1842"
+
+#: The box of each word of `_WORDS` set at (72, 144) in 12 pt Helvetica, as PyMuPDF 1.28.2 read it
+#: (`page.get_text("words")`): (x0, y0, x1, y1) in points from the unrotated page's top-left corner. Recorded
+#: when these tests stopped importing PyMuPDF (#4609); it read the same boxes from a page written by
+#: `tests.pdf_writer` as from one it wrote itself.
+_PYMUPDF_WORD_BOXES = [
+    (72.0, 131.1, 117.34, 147.59),
+    (120.67, 131.1, 169.36, 147.59),
+    (172.69, 131.1, 189.37, 147.59),
+    (192.71, 131.1, 227.39, 147.59),
+    (230.72, 131.1, 254.05, 147.59),
+    (257.39, 131.1, 266.72, 147.59),
+    (270.06, 131.1, 296.75, 147.59),
+]
 
 
 @pytest.fixture
 def text_layer_pdf(tmp_path: Path) -> Path:
     """A one-page PDF with a real text layer."""
-    path = tmp_path / "born-digital.pdf"
-    doc = fitz.open()
-    page = doc.new_page()
-    page.insert_text((72, 144), _WORDS, fontsize=12)
-    doc.save(str(path))
-    doc.close()
-    return path
+    return write_pdf(tmp_path / "born-digital.pdf", [PdfPage(texts=[(72, 144, _WORDS, 12)])])
 
 
 @pytest.fixture
 def scanned_pdf(tmp_path: Path) -> Path:
     """A one-page PDF with NO text layer — the scan case."""
-    path = tmp_path / "scanned.pdf"
-    doc = fitz.open()
-    doc.new_page()
-    doc.save(str(path))
-    doc.close()
-    return path
+    return write_pdf(tmp_path / "scanned.pdf", [""])
 
 
 class TestGeometryIsRecovered:
     def test_every_word_gets_a_box(self, text_layer_pdf: Path):
-        doc = fitz.open(str(text_layer_pdf))
-        try:
-            result = from_pymupdf_page(doc[0], page_index=0)
-        finally:
-            doc.close()
+        with PdfPages(text_layer_pdf) as pdf:
+            result = from_pdf_text_layer(pdf, 0)
 
         assert len(result.boxes) == len(_WORDS.split()), (
             "the text layer's words were not recovered as regions — the "
@@ -68,11 +68,8 @@ class TestGeometryIsRecovered:
     def test_boxes_are_word_level_and_provenanced(self, text_layer_pdf: Path):
         """A region's provenance matters as much as the region: a PDF text
         layer is not a recognition result and must not look like one."""
-        doc = fitz.open(str(text_layer_pdf))
-        try:
-            result = from_pymupdf_page(doc[0], page_index=0)
-        finally:
-            doc.close()
+        with PdfPages(text_layer_pdf) as pdf:
+            result = from_pdf_text_layer(pdf, 0)
 
         assert result.provider == "pymupdf"
         for box in result.boxes:
@@ -91,11 +88,8 @@ class TestTheCoordinateSpace:
         """The load-bearing constraint. Image-prep produces several renditions
         of one page, so geometry in any rendition's pixels is wrong against
         all the others. Fractions survive every rendition and zoom level."""
-        doc = fitz.open(str(text_layer_pdf))
-        try:
-            result = from_pymupdf_page(doc[0], page_index=0)
-        finally:
-            doc.close()
+        with PdfPages(text_layer_pdf) as pdf:
+            result = from_pdf_text_layer(pdf, 0)
 
         for box in result.boxes:
             x, y, width, height = box.bbox
@@ -108,16 +102,12 @@ class TestTheCoordinateSpace:
     def test_geometry_is_independent_of_rendition_size(self, text_layer_pdf: Path):
         """The regression this space exists to prevent: rendering the same
         page at a different DPI must not move a single region."""
-        doc = fitz.open(str(text_layer_pdf))
-        try:
-            page = doc[0]
-            baseline = [box.bbox for box in from_pymupdf_page(page).boxes]
+        with PdfPages(text_layer_pdf) as pdf:
+            baseline = [box.bbox for box in from_pdf_text_layer(pdf, 0).boxes]
             # A rendition at 4x — the pixel dimensions change completely.
-            pixmap = page.get_pixmap(matrix=fitz.Matrix(4.0, 4.0))
-            assert pixmap.width > page.rect.width * 3
-            again = [box.bbox for box in from_pymupdf_page(page).boxes]
-        finally:
-            doc.close()
+            picture = pdf.render(0, 4.0)
+            assert picture.width > pdf.size(0)[0] * 3
+            again = [box.bbox for box in from_pdf_text_layer(pdf, 0).boxes]
 
         assert baseline == again, (
             "page-relative geometry changed when a different rendition was "
@@ -128,14 +118,10 @@ class TestTheCoordinateSpace:
         """Top-left origin, y growing downward — the contract the model
         documents and what image/W3C space expects. PDF's native space is
         bottom-left, so getting this backwards is the easy mistake."""
-        doc = fitz.open(str(text_layer_pdf))
-        try:
-            page = doc[0]
-            result = from_pymupdf_page(page)
+        with PdfPages(text_layer_pdf) as pdf:
+            result = from_pdf_text_layer(pdf, 0)
             # Text was inserted at y=144 on a ~792pt-tall page: nearer the top.
-            assert page.rect.height > 400
-        finally:
-            doc.close()
+            assert pdf.size(0)[1] > 400
 
         for box in result.boxes:
             assert box.bbox[1] < 0.5, (
@@ -149,11 +135,8 @@ class TestTextAndBoxesStayLinked:
         """Spans are defined as offsets into the owning artifact's content, so
         building both from the same word stream keeps them exact by
         construction rather than by hoping two extractions agree."""
-        doc = fitz.open(str(text_layer_pdf))
-        try:
-            result = from_pymupdf_page(doc[0])
-        finally:
-            doc.close()
+        with PdfPages(text_layer_pdf) as pdf:
+            result = from_pdf_text_layer(pdf, 0)
 
         assert result.text == _WORDS
         for box in result.boxes:
@@ -169,36 +152,28 @@ class TestNoTextLayerIsReportedHonestly:
         overlay needs that difference to say "geometry unavailable" instead of
         rendering an empty page that implies recognition failed.
         """
-        doc = fitz.open(str(scanned_pdf))
-        try:
-            result = from_pymupdf_page(doc[0], page_index=0)
-        finally:
-            doc.close()
+        with PdfPages(scanned_pdf) as pdf:
+            result = from_pdf_text_layer(pdf, 0)
 
         assert result.boxes == []
         assert result.metadata[PDF_TEXT_LAYER_FLAG] is False
         assert result.text == ""
 
     def test_text_layer_page_reports_the_flag_true(self, text_layer_pdf: Path):
-        doc = fitz.open(str(text_layer_pdf))
-        try:
-            result = from_pymupdf_page(doc[0], page_index=0)
-        finally:
-            doc.close()
+        with PdfPages(text_layer_pdf) as pdf:
+            result = from_pdf_text_layer(pdf, 0)
 
         assert result.metadata[PDF_TEXT_LAYER_FLAG] is True
 
     def test_a_page_without_dimensions_raises(self):
         """Fail loudly rather than emitting geometry normalised against zero."""
 
-        class _NoRect:
-            rect = None
-
-            def get_text(self, _mode):  # pragma: no cover - never reached
-                return []
+        class _NoSize:
+            def size(self, _index):
+                return (0.0, 0.0)
 
         with pytest.raises(ValueError, match="no usable dimensions"):
-            from_pymupdf_page(_NoRect())
+            from_pdf_text_layer(_NoSize(), 0)
 
 
 class TestGeometryIsPersistedAtIngest:
@@ -322,47 +297,44 @@ class TestRotatedPages:
 
     @staticmethod
     def _rotated_pdf(tmp_path: Path, rotation: int) -> Path:
-        path = tmp_path / f"rotated-{rotation}.pdf"
-        doc = fitz.open()
-        page = doc.new_page(width=400, height=600)
-        page.insert_text((72, 144), _WORDS, fontsize=12)
-        page.set_rotation(rotation)
-        doc.save(str(path))
-        doc.close()
-        return path
+        page = PdfPage(texts=[(72, 144, _WORDS, 12)], size=(400, 600), rotation=rotation)
+        return write_pdf(tmp_path / f"rotated-{rotation}.pdf", [page])
 
     @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
     def test_boxes_land_inside_the_rendered_page(self, tmp_path: Path, rotation: int):
-        doc = fitz.open(str(self._rotated_pdf(tmp_path, rotation)))
-        try:
-            page = doc[0]
-            assert page.rotation == rotation
-            result = from_pymupdf_page(page, page_index=0)
-            # The picture the overlay is drawn on.
-            display_w, display_h = page.rect.width, page.rect.height
-            # Every box, mapped back to display points, must match the rect
-            # PyMuPDF itself produces for that word through rotation_matrix.
-            words = [w for w in page.get_text("words") if w[4]]
-            assert len(result.boxes) == len(words)
-            for box, word in zip(result.boxes, words):
-                expected = fitz.Rect(word[:4]) * page.rotation_matrix
-                x, y, w, h = box.bbox
-                assert x * display_w == pytest.approx(min(expected.x0, expected.x1), abs=0.5)
-                assert y * display_h == pytest.approx(min(expected.y0, expected.y1), abs=0.5)
-                assert w * display_w == pytest.approx(abs(expected.width), abs=0.5)
-                assert h * display_h == pytest.approx(abs(expected.height), abs=0.5)
-        finally:
-            doc.close()
+        path = self._rotated_pdf(tmp_path, rotation)
+        with PdfPages(path) as pdf:
+            result = from_pdf_text_layer(pdf, 0)
+            assert pdf.rotation(0) == rotation
+        # The picture the overlay is drawn on: the 400 x 600 page as a viewer shows it.
+        display_w, display_h = (600, 400) if rotation in (90, 270) else (400, 600)
+        # Where a point of the unrotated page is on that picture.
+        turned = {
+            0: lambda x, y: (x, y),
+            90: lambda x, y: (600 - y, x),
+            180: lambda x, y: (400 - x, 600 - y),
+            270: lambda x, y: (y, 400 - x),
+        }[rotation]
+        # Every box, mapped back to display points, must match the rect
+        # PyMuPDF read for that word, turned with the page.
+        # Along the line the two agree to half a point; across it pdfium's
+        # box is the shorter one (about 2 pt at this size: the two read the
+        # font's ascent and descent differently), so it lies inside PyMuPDF's.
+        assert len(result.boxes) == len(_PYMUPDF_WORD_BOXES)
+        for box, (x0, y0, x1, y1) in zip(result.boxes, _PYMUPDF_WORD_BOXES):
+            (ax, ay), (bx, by) = turned(x0, y0), turned(x1, y1)
+            x, y, w, h = (side * scale for side, scale in zip(box.bbox, (display_w, display_h) * 2))
+            left, top = min(ax, bx), min(ay, by)
+            assert left - 0.5 <= x <= left + 2.5 and top - 0.5 <= y <= top + 2.5
+            assert abs(bx - ax) - 4 <= w <= abs(bx - ax) + 0.5
+            assert abs(by - ay) - 4 <= h <= abs(by - ay) + 0.5
 
     def test_rotation_changes_the_answer(self, tmp_path: Path):
         """Guard against a fix that is a no-op: 90° must NOT equal 0°."""
         boxes = {}
         for rotation in (0, 90):
-            doc = fitz.open(str(self._rotated_pdf(tmp_path, rotation)))
-            try:
-                boxes[rotation] = [tuple(b.bbox) for b in from_pymupdf_page(doc[0]).boxes]
-            finally:
-                doc.close()
+            with PdfPages(self._rotated_pdf(tmp_path, rotation)) as pdf:
+                boxes[rotation] = [tuple(b.bbox) for b in from_pdf_text_layer(pdf, 0).boxes]
         assert boxes[0] and boxes[90]
         assert boxes[0] != boxes[90]
 
@@ -371,3 +343,51 @@ class TestRotatedPages:
 
         with pytest.raises(ValueError, match="multiple of 90"):
             pdf_rect_to_display(45, 400.0, 600.0, 1.0, 2.0, 3.0, 4.0)
+
+
+class TestWordsAreReadThroughPdfium:
+    """#4609: the words and their rectangles come from pypdfium2, which gives characters, not words."""
+
+    def test_the_words_and_their_boxes_are_read_without_pymupdf(self, text_layer_pdf: Path, monkeypatch):
+        import sys
+
+        from fichero_server.media.pdf_render import PdfPages
+
+        monkeypatch.setitem(sys.modules, "fitz", None)
+        monkeypatch.setitem(sys.modules, "pymupdf", None)
+        with PdfPages(text_layer_pdf) as pdf:
+            words = pdf.words(0)
+            assert pdf.rotation(0) == 0
+
+        assert [word[4] for word in words] == _WORDS.split()
+        # Inserted at x=72 with its baseline 144 pt below the top: top-left origin, in points.
+        x0, y0, x1, y1, _text = words[0]
+        assert x0 == pytest.approx(72, abs=1) and x0 < x1
+        assert y0 < 144 < y1 and y1 - y0 < 20
+        assert [word[0] for word in words] == sorted(word[0] for word in words)
+
+    def test_a_rotated_page_gives_its_rotation_and_unrotated_boxes(self, tmp_path: Path):
+        from fichero_server.media.pdf_render import PdfPages
+
+        with PdfPages(TestRotatedPages._rotated_pdf(tmp_path, 0)) as upright:
+            want = upright.words(0)
+        with PdfPages(TestRotatedPages._rotated_pdf(tmp_path, 90)) as turned:
+            assert turned.rotation(0) == 90
+            assert turned.words(0) == want
+
+    def test_a_page_with_no_text_layer_has_no_words(self, scanned_pdf: Path):
+        from fichero_server.media.pdf_render import PdfPages
+
+        with PdfPages(scanned_pdf) as pdf:
+            assert pdf.words(0) == []
+
+
+def test_a_turned_page_whose_text_reads_upright_keeps_every_line_end(tmp_path: Path):
+    """A landscape page stored turned (/Rotate 90) with its text drawn to read upright: pdfium's read of the
+    text inside the page box lost the end of a line there and joined two words ("betaline2")."""
+    lines = [(x, 300, f"line{number} alpha beta", 12, 90) for number, x in enumerate((100, 140, 180))]
+    path = write_pdf(tmp_path / "landscape.pdf", [PdfPage(texts=lines, size=(400, 600), rotation=90)])
+
+    with PdfPages(path) as pdf:
+        assert pdf.text(0).splitlines() == ["line0 alpha beta", "line1 alpha beta", "line2 alpha beta"]
+        assert [word[4] for word in pdf.words(0)] == ["line0", "alpha", "beta", "line1", "alpha", "beta", "line2", "alpha", "beta"]

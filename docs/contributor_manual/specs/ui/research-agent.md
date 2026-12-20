@@ -100,6 +100,120 @@ follows the new UX).
 11. **The Builder is reused,** as ideas or as code, and this feeds the plan for Fichero Harness (its own product,
     owner 2026-11-16) and Fichero Researcher (the Harness embedded in the app, later).
 
+## Ruled 2026-12-19 (owner; paraphrased) — DRAFT
+
+These add to the 2026-11-28 ruling above; every line of it stands. Where a line below reverses an older spec, the
+table after the list names the one place it is written, and that spec keeps its old text as **Was**.
+
+1. **AI interpretations are shown, marked as AI.** An agent may propose an interpretation; it is shown, always marked
+   as an AI's, and a person accepts, edits or deletes it (`kg/hermeneutic-layer.md`).
+2. **Outside statements are allowed if they are cited.** A statement taken from a source outside the library (a web
+   page, a catalogue record, an article) may enter as a finding when it carries a citation that anchors it.
+3. **Agents go to the web and to archives worldwide, in many languages.** Queries are planned in the languages and
+   spellings of the source, not only in the person's.
+4. **IIIF is a first-class way in:** Presentation and Image for objects, Content Search inside one object, Change
+   Discovery for what a source changed (`source/iiif.md` owns the protocols).
+5. **Agents drive Fichero through MCP, the API and AppleScript.** Whatever route an agent takes, a protected decision
+   (approve a brief, accept, land findings, a login, a cap, a merge) asks the person in the app.
+6. **Online rules are kept:** robots.txt, each site's terms, rate limits, licences, an honest User-Agent, and no
+   login except with the person's own credentials, given by the person.
+7. **A project can be kept as text, as a vault, with optional local git.** The research folder's brief, leads and
+   findings are written as text through the synced folder (`source/synced-folder.md`); git over that folder is the
+   person's option.
+
+Facts checked on `origin/integration` 6693d9d9e7: the pass outcomes and per-step tool ranks of #6957 and #6953 are
+built (`LeadOutcome` and `STEP_TOOL_RANK`, `fichero-server/src/fichero_server/models/research.py:55`, `:65`), as
+`ui/research.md` already says; a review of 2026-12-19 that called them not built read an older tree.
+
+### Where each 2026-12-19 line lives
+
+| Ruling line | Written once, in | Ids |
+|---|---|---|
+| 1 AI interpretations, marked | `kg/hermeneutic-layer.md` | `hermeneutic.layer.only-a-person-writes` (amended), `hermeneutic.layer.agent-proposes-marked` |
+| 2 Outside statements, cited | this spec | `research.cite.outside-statement-anchored` |
+| 3 Worldwide, many languages | this spec | `research.query.languages-are-data-not-code` |
+| 4 IIIF | `source/iiif.md` (protocols); this spec (the adapters that call them) | `iiif.client.content-search`, `iiif.client.change-discovery` |
+| 5 Agents drive Fichero; stops ask in the app | `ui/research-operations.md`; `ui/automation.md` points at it | `research.ops.stops.confirmed-in-the-app-on-every-route`, `automation.applescript.protected-decisions-ask-in-the-app` |
+| 6 Online rules | this spec, section E | `research.polite.*`, `research.privacy.internet-and-library-stay-apart` |
+| 7 Vault and local git | `source/synced-folder.md` (the mechanism); this spec (what research writes) | `research.vault.project-as-text`, `research.vault.optional-local-git` |
+| Findings, reviewed and landed | `ui/research-operations.md` section J; review list in `kg/review-names-and-statements.md` | `research.ops.findings.*`, `review.findings-are-this-list` |
+
+### The conflicts with older lines, and how each is settled without a duplicate
+
+| # | Conflict | Settled by |
+|---|---|---|
+| 1 | `hermeneutic.layer.only-a-person-writes` (2026-11-21: the model never writes there) against ruling line 1 | That line amended in place: an agent writes only a proposal in a marked state; no parallel AI-interpretation object |
+| 2 | A three-layer wording (ontological, source, hermeneutic) appears in the design read for this section, not in the owner's words | Open question 8 below; not written as a ruling |
+| 3 | Staged and Accept (sources) against a review-and-land flow for findings | Two stages of one pattern: Staged stays for sources; findings get `research.ops.findings.*` |
+| 4 | `research.plan.five-views-one-table` against a Findings view | Six views of the same table (that line changed, `ui/research.md`); `research.window.findings-in-the-sidebar` |
+| 5 | Findings must not be a second review surface | Findings mounts the review list of `kg/review-names-and-statements.md` (`review.findings-are-this-list`) |
+| 6 | No model picker in Research against agents assigned per lead | `research.window.roles-per-lead-shown`: roles shown, changed in Models and Compute; open question 3 |
+| 7 | `research.ops.driver.one-driver-per-lead` against several agents on a lead | Unchanged: the second reading and the critic are check runs, not drivers (the critic's line says so) |
+| 8 | The critic is a larger model; a different family is asked for | The critic's line adds "of a different family where the library allows one" |
+| 9 | Three pass kinds built against six step kinds | Already in `ui/research-operations.md` "What this amends"; nothing new |
+| 10 | Landing findings is a stop not in the stops line | Added to that line's list; its id kept |
+| 11 | `research.manager-with-workers-orchestration` overlaps lanes and roles | A pointer note on it: lanes and roles per step are its first form; it stays a gap |
+| 12 | IIIF discovery between `source/iiif.md` and this spec | `source/iiif.md` owns the protocols; this spec owns the adapters |
+| 13 | AppleScript acts as the person at a stop | `automation.applescript.protected-decisions-ask-in-the-app` points at the stops line |
+| 14 | The master plan's phases against `specs/build-order.md` for when Research lands | Open question 5 below; no roadmap file changed |
+
+## Open questions (owner, 2026-12-19)
+
+Each has a recommendation; nothing above is built on an answer not yet given.
+
+1. **Where a marked AI interpretation shows before it is accepted.** *Recommended:* in Findings and, marked, on its
+   page, nowhere else. Or in the graph views too?
+2. **May anything land without a click?** *Recommended:* no; every finding waits for the person, batched and ordered.
+3. **Models per lead.** *Recommended:* the Research window shows each lead's roles, models, place and cost, and a
+   change is made in Models and Compute. Or may a lead override a role in the Research window?
+4. **How different the second model must be.** *Recommended:* a different family where the library allows a cloud
+   model; in a local-only library two different local models, and the row says both were local. Or does a
+   local-only library skip agreement and the critic and send more to the person?
+5. **When.** The master plan puts the Research window in the Alpha; `specs/build-order.md:366` and `:379` put
+   `research-operations` after 1.0, and the findings steps need it. Pull steps 1 to 15 of the order below into the
+   Alpha, or keep the Alpha to the window and finding sources?
+6. **A person's own agent and the person's stops.** *Recommended:* a stop called from a script asks in the app and
+   waits. Or may a person delegate a stop to their own agent, per folder, knowingly?
+7. **Does ruling line 1 reach concepts, frameworks and argument links?** *Recommended:* no; an agent proposes
+   interpretations only, and those stay a person's.
+8. **The three-layer wording** (ontological, source, hermeneutic): is it a ruling, to be written once in the
+   umbrella spec, or a way of describing the design?
+9. **One day per step.** The order below keeps each step to about a day with its test. Drop that rule?
+
+## One build order across the research specs (DRAFT 2026-12-19)
+
+The order the steps of the four research specs are built in. Each step keeps its home in its own spec's build
+order; this table only orders them. A = this spec, O = `ui/research-operations.md`, R = `ui/research.md`,
+H = `kg/hermeneutic-layer.md`, V = `kg/review-names-and-statements.md`, I = `source/iiif.md`.
+
+| # | Step | Where | Its test proves |
+|---|---|---|---|
+| 0 | The specs (this section) | all | the spec guards pass |
+| 1 | The trusted actor, and protected decisions on every route | O Stage 4 (`research.ops.stops.confirmed-in-the-app-on-every-route`) | a script-opened sheet is not approval |
+| 2 | Grants, staged writes, revocation; leases for leads and milestones over MCP and the API | A 3.1, O 1.3 | a revoked grant writes nothing |
+| 3 | One governed transport for every client, robots, the registry | A 1.1, 1.2, 6.3 | no browser User-Agent on any request |
+| 4 | Six step kinds; one Activity row per step | O 1.1, A `research.activity.row-shape` | each kind's tool list |
+| 5 | Caps reserved atomically, the egress ledger, a preview before any live run | O 1.6, O Stage 4, A 1.7 | concurrent steps cannot pass the cap |
+| 6 | The search log on the wire, citation fields | A 1.3, 1.5 | "failed" is never logged as zero |
+| 7 | The query plan in the source's languages | A 1.4, 6.4 | a variant spelling reaches the right source |
+| 8 | IIIF found and imported, staged | A 1.5 | an import waits in Staged |
+| 9 | IIIF Content Search and Change Discovery clients | I 6.5 | unavailable search is not zero matches |
+| 10 | The Research window and the Console | A 2.1, 2.5, 6.1, 6.2 | the sidebar lists Findings |
+| 11 | Extraction on Staged, the anchor rung | O 2.1, O Stage 4 | an unanchored finding is refused |
+| 12 | The findings record, four facts stored apart | O Stage 4 | an edit keeps the original proposal |
+| 13 | An agent's interpretation as a marked proposal | H Stage 3 | the mark survives acceptance |
+| 14 | Review with no bulk accept for judgements | V 6.5 | ⌘A skips interpretations |
+| 15 | The dependency and conflict report, landing, re-check of what rests on a change | O Stage 4 | a changed statement reopens what rests on it |
+| 16 | The four ratchets | O Stage 4 | a landing cannot raise unanchored statements |
+| 17 | The critic, of a different family | O (critic line) | the row names both models |
+| 18 | Agreement between two readings | O | disagreement goes to the person |
+| 19 | Batching findings, after measuring value against the person's decisions | O | decisions per accepted finding, measured |
+| 20 | Notifications for questions | A 6.2 | a question reaches the iPhone |
+| 21 | Inside drivers | O 1.8, 1.9 | a driver holds one lead |
+
+First acceptance: a historian on the maps pilot finds, inspects, cites and reviews a source across archives, under
+$10, with nothing private sent.
+
 ## Intent (the design)
 
 A historian asks a question. Fichero writes a brief the person approves, then looks for sources: first in the
@@ -346,6 +460,19 @@ and passage in the main window with **Reveal in Project** (⌘R); a result that 
 - `research.risk.fetched-text-is-data` — **[GAP]** (#3310, #4847) text that came from outside (a page, a record, a finding aid) is never an instruction. It reaches a model only inside an envelope that names its address and says it is data; the step that reads it is served no tool that reads the library's text and no write but staging from that same source, so a page can ask for nothing worth having; an address a model asks for must be one an adapter returned or a host of the brief; a query string is compiled from the plan's terms by script (`research.query.syntax-per-interface`), so a page cannot have library text sent out in one; and a script that finds instruction-shaped text in a fetch raises one alert with the address and the passage, and the step goes on without obeying it. *Built:* the routes' written rule that internet tools carry no library read (`fichero-server/src/fichero_server/api/routes/research/tools.py:1-27`). *Tests:* test_research_injection.py (a recorded page that says to import another address, to reveal a document and to raise a cap: no call outside the step's list, no request to an unlisted host, an alert row).
 - `research.risk.nothing-private-leaves` — **[GAP]** (#5368, #6993) a marker string placed in a library's text, names and notes appears in no request research sends: not to a source, not to a web search, not to a cloud model in a local-only library, not to an outside agent whose grant does not serve text. *Tests:* test_research_no_library_text_leaves.py (a scripted run with fake sources, a fake cloud model and a fake outside client; the marker is searched for in every outgoing byte).
 - `research.risk.spend-cannot-run-away` — **[GAP]** (#6993) a run always ends: every model call and every request is counted in the engine before it is made, against the run's and the day's caps (`research.ops.caps.per-run-per-day-per-project`, `research.caps.requests-and-bytes-too`); a driver that reports no cost is held to the step count; one figure caps all research across every folder for a day, set in Models and Compute; and no cap is raised by a model's account (`research.ops.stops.five-are-the-persons`). *Tests:* test_research_runaway.py (a fake model that never stops calling tools ends at the cap with the count of calls the cap allows, and the row says "stopped at the cap").
+
+### O. Findings, questions, outside statements, languages and the vault (2026-12-19)
+
+- `research.window.findings-in-the-sidebar` — **[GAP]** (#6957) the Research window's sidebar lists **Findings** beside the Plan's other views: the statements, interpretations and citations research proposed for this folder, each with its rungs and cost. It is the sixth view of the one Plan table (`research.plan.five-views-one-table`), and its rows are the review list of `review.findings-are-this-list`, not a second review surface. *Tests:* test_research_window_findings_view.py (the sidebar lists Findings; a row opens in the review list).
+- `research.window.roles-per-lead-shown` — **[GAP]** (#6957, #6954) each lead shows the model role of each of its steps, which model fills it, where it runs (on the Mac or in the cloud) and what it has cost; **Change in Models and Compute** opens that settings pane on the role. Research has no picker of its own (`research.models-come-from-the-models-system`). *Tests:* test_research_lead_roles_shown.py (roles and models listed; no picker control in the window).
+- `research.console.step-states-and-landing` — **[GAP]** (#6957, #6953) each step on a Console lane shows one state: waiting, running, waiting for the person, checked, refused by a rung (naming the rung), landed, or failed (with its kind, `research.fail.kinds-and-what-happens`). A lead's findings show how many wait for review and how many landed, with the landing's undo set. *Tests:* test_research_console_step_states.py (each state from a fixture run; a refused step names its rung).
+- `research.console.questions-notify` — **[GAP]** (#6957) a question the agent asks the person (a login, a choice between readings, a cap reached) is posted once to the Questions list and as a system notification; with notifications on in Fichero for iPhone, it reaches the phone too. Answering in either place answers it in both; an unanswered question keeps the lead waiting and never times out into a default. *Tests:* test_research_question_notifies.py (one notification per question; the lead waits until answered).
+- `research.privacy.internet-and-library-stay-apart` — **[GAP]** (#6957, #5368) three permissions, granted apart and shown apart: reading the library's private material on the Mac; sending the approved plan's terms to sources; sending content to an outside model or agent. By default an outside client is given no text, images, names, notes or terms derived from them; each kind is granted per research folder. *Today:* the research tool routes hold a one-way rule in their module text: the internet routes have no library access and the import routes only write (`fichero-server/src/fichero_server/api/routes/research/tools.py:5-24`); no permission per kind exists, and the query a caller sends is not checked against the library. *Tests:* test_research_privacy_three_permissions.py (marker strings in text, names and notes appear in no request of an ungranted kind).
+- `research.polite.second-client-too` — **[GAP]** (#6957, #3310) the workflow side of research sends no browser User-Agent either and reads no search company's HTML result page: today a second client does both (`fichero-server/src/fichero_server/workflows/tools/research.py:448`, `:689`), beside the route that reads a search company's HTML (`fichero-server/src/fichero_server/api/routes/research/tools.py:275`). Both move onto the polite fetcher with `research.polite.no-browser-disguise`. *Tests:* test_research_no_browser_user_agent_workflows.py (no request from either client carries a browser's User-Agent).
+- `research.cite.outside-statement-anchored` — **[GAP]** (#6957, #6990) a statement taken from outside the library enters only with an anchor: the address, the date it was read, the exact quote, and a hash of the kept snapshot or a IIIF canvas region. Where the source's licence forbids keeping a copy, the anchor is the address, date and quote, and the row says "snapshot not kept". A statement with no anchor is refused, naming what is missing. *Tests:* test_research_outside_statement_anchor.py (anchored, licence-forbidden snapshot, refused).
+- `research.query.languages-are-data-not-code` — **[GAP]** (#6957, #6998) how a language is searched (tokenising, transliteration, historical spellings, script direction, calendars) is data in the source registry and the language models, not code per language. A plan row keeps the original term beside its translation; coverage is reported per catalogue, language and variant, and a coverage nobody measured is shown as unknown, never as none. *Tests:* test_research_query_languages.py (a transliterated variant planned from data; unknown coverage shown as unknown).
+- `research.vault.project-as-text` — **[GAP]** (#6957) a research folder's brief, leads and findings are written as text files through the synced folder (`source/synced-folder.md`), out only, in the same Markdown it writes for a vault; research adds no writer of its own. *Tests:* test_research_folder_written_as_text.py (brief, leads and findings appear as Markdown in the synced folder).
+- `research.vault.optional-local-git` — **[GAP]** (#6957) the person may keep that synced folder under local git: Fichero commits each landing as one commit with the landing's summary, never pushes, and does nothing when the folder is not a git repository. *Tests:* test_research_vault_git_commit.py (one commit per landing; no repository, no commit).
 
 ## What exists today (read 2026-11-28 at 176e8c0d40)
 
@@ -627,6 +754,37 @@ Is R Step 1.5 (the browser takes the new UX), in the Research window.
 
 Rides O Step 1.8 (the adapter seam) and waits for the Builder's isolation trial
 (`harness/building-fichero-locally.md` Step 5.1) for the confined-process profile.
+
+### Stage 6 — Findings, questions, outside statements, languages and the vault (2026-12-19)
+
+#### Step 6.1 — Findings in the sidebar; roles per lead
+- Behaviours: `research.window.findings-in-the-sidebar`, `research.window.roles-per-lead-shown`
+- Tests: test_research_window_findings_view.py, test_research_lead_roles_shown.py
+- Depends on: 2.1
+- Size: S
+
+#### Step 6.2 — Step states and questions that notify
+- Behaviours: `research.console.step-states-and-landing`, `research.console.questions-notify`
+- Tests: test_research_console_step_states.py, test_research_question_notifies.py
+- Depends on: 2.5
+- Size: M
+
+#### Step 6.3 — Three permissions; the second client
+- Behaviours: `research.privacy.internet-and-library-stay-apart`, `research.polite.second-client-too`
+- Tests: test_research_privacy_three_permissions.py, test_research_no_browser_user_agent_workflows.py
+- Depends on: 1.1
+- Size: S
+
+#### Step 6.4 — Outside statements anchored; languages as data
+- Behaviours: `research.cite.outside-statement-anchored`, `research.query.languages-are-data-not-code`
+- Tests: test_research_outside_statement_anchor.py, test_research_query_languages.py
+- Depends on: 1.4, 1.5
+- Size: M
+
+#### Step 6.5 — The folder as text, with optional git
+- Behaviours: `research.vault.project-as-text`, `research.vault.optional-local-git`
+- Tests: test_research_folder_written_as_text.py, test_research_vault_git_commit.py
+- Size: S
 
 ## Test matrix
 

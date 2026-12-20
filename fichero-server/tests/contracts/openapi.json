@@ -3843,6 +3843,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -3896,6 +3906,26 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No key sign-in, an unknown nonce, or a signature that does not verify.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The client is revoked or has no key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -3957,6 +3987,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -4010,6 +4050,16 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -4103,7 +4153,7 @@
           "auth"
         ],
         "summary": "Migrate Owner",
-        "description": "Give an existing owner row its first key, once (multiuser.migrate-owner).\n\nSame guards as first-run. The key goes to the owner row only, never to another person.",
+        "description": "Give an existing owner row its first key, once (multiuser.migrate-owner).\n\nAn owner whose only clients are P-256 counts as keyless (only live ML-DSA-65 clients count), so the app's new key is registered.\n\nSame guards as first-run. The key goes to the owner row only, never to another person.",
         "operationId": "migrate_owner_api_auth_migrate_owner_post",
         "parameters": [
           {
@@ -4539,6 +4589,16 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in refused, or the key's algorithm is no longer accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -17070,6 +17130,63 @@
         }
       }
     },
+    "/api/pages/{document_id}/checked": {
+      "get": {
+        "tags": [
+          "pages"
+        ],
+        "summary": "Read Page Checked",
+        "description": "Whether this page's names (or statements) are checked now, who marked it and when, and, once a correction of the\nreading changed the text under the mark, the words saying so (`kg.teach.page-is-marked-by-a-person`, #5545).",
+        "operationId": "read_page_checked_api_pages__document_id__checked_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "work",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "names",
+                "statements"
+              ],
+              "type": "string",
+              "default": "names",
+              "title": "Work"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageCheckedState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/{doc_id}/import": {
       "post": {
         "tags": [
@@ -22606,7 +22723,7 @@
           "recipes"
         ],
         "summary": "Model Candidates",
-        "description": "Every candidate for a step's job (a reader's by default; any job a card can name, #5619) for these scripts\nand languages (comma-separated codes or names), from the shipped cards, the models on this Mac (and the\nperson's own Ollama and LM Studio servers), Kraken's model repository and Hugging Face, each as a\ncard saying where it came from and why it is offered, ranked by the rules' fixed order (#5519,\n`source.find.by-need`). The network is never reached inside this call: with `online=true` the search is\nthe open project's Activity job (`search_job`, #5594), and this call answers at once with what the earlier\nsearches kept; a later call lists what the job found. Never searched when this engine works offline. The\nsearch is the step's own (#5668): readers for a reading job, and for another job Hugging Face by that job's\npipeline and Hub tags (`STEP_SEARCHES`); a job with no search of its own says so. With `step` (a step of the open project's recipe), the\nstep's reader now is marked `chosen` and listed first, the person's choice included when the finder would not\nlist it for these answers (#5660 item 8). Each candidate says plainly whether it ships with Fichero, is on this\nMac or can be downloaded, with its size (`availability`). With `period` (\"16th century\", \"1650\u20131700\"), a reader\nmade for it ranks first (#5683). For `read-a-line`, the page readers (Apple Vision, a vision model) are listed\ntoo, the person's to choose with no rule rank: a line step reads Kraken's lines with them, as the bake-off\ncounts them. With none, `period` is the open project's saved one (#7085). A card whose script, language, material and\nperiod all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and\n`q` keeps the candidates whose name, id or short name contains it (any case). Refused (422), in words, for an unknown\nscript, language, material or job.",
+        "description": "Every candidate for a step's job (a reader's by default; any job a card can name, #5619) for these scripts\nand languages (comma-separated codes or names), from the shipped cards, the models on this Mac (and the\nperson's own Ollama and LM Studio servers), Kraken's model repository and Hugging Face, each as a\ncard saying where it came from and why it is offered, ranked by the rules' fixed order (#5519,\n`source.find.by-need`). The network is never reached inside this call: with `online=true` the search is\nthe open project's Activity job (`search_job`, #5594), and this call answers at once with what the earlier\nsearches kept; a later call lists what the job found. Never searched when this engine works offline. The\nsearch is the step's own (#5668): readers for a reading job, and for another job Hugging Face by that job's\npipeline and Hub tags (`STEP_SEARCHES`); a job with no search of its own says so. With `step` (a step of the open project's recipe), the\nstep's reader now is marked `chosen` and listed first, the person's choice included when the finder would not\nlist it for these answers (#5660 item 8). Each candidate says plainly whether it ships with Fichero, is on this\nMac or can be downloaded, with its size (`availability`). With `period` (\"16th century\", \"1650\u20131700\"), a reader\nmade for it ranks first (#5683). For `read-a-line`, the page readers (Apple Vision, a vision model) are listed\ntoo, the person's to choose with no rule rank: a line step reads Kraken's lines with them, as the bake-off\ncounts them. With none, `period` is the open project's saved one (#7085). A card whose script, language, material and\nperiod all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and\n`q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those bookmark keys, each\nas it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown script, language, material or job.",
         "operationId": "model_candidates_api_recipes_candidates_get",
         "parameters": [
           {
@@ -22717,6 +22834,22 @@
               "nullable": true,
               "title": "Q"
             }
+          },
+          {
+            "name": "keys",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "nullable": true,
+              "description": "Only the cards with these bookmark keys (the key an add by address answers), 50 at most",
+              "title": "Keys"
+            },
+            "description": "Only the cards with these bookmark keys (the key an add by address answers), 50 at most"
           }
         ],
         "responses": {
@@ -27965,7 +28098,7 @@
           "documents"
         ],
         "summary": "Missing Originals",
-        "description": "Linked pages whose originals are not where the project says, in one place with the folders they were in\n(#5672): what the app shows with a Locate\u2026 button, instead of each step failing page by page. Null when none.",
+        "description": "Linked pages whose originals are not where the project says, with the folders they were in (#5672): what\nthe app shows with a Locate\u2026 button. None missing: `pages` 0 and how many were found; null when none is linked.",
         "operationId": "missing_originals_api_documents_missing_originals_get",
         "parameters": [
           {
@@ -37734,6 +37867,36 @@
               }
             }
           },
+          "400": {
+            "description": "The key's format is not valid for this provider, or the provider is local",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such provider type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The keychain is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderKeyError"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -41696,7 +41859,7 @@
           "sources"
         ],
         "summary": "List Sources",
-        "description": "List all source documents.",
+        "description": "List the source documents; one in the Trash is left out (#5406).",
         "operationId": "list_sources_api_sources_get",
         "responses": {
           "200": {
@@ -57147,7 +57310,7 @@
           "actions"
         ],
         "summary": "List Audit Log",
-        "description": "Recent action-audit rows, newest first \u2014 the UI's undo-stack history.\n\n``before``/``after`` payloads are deliberately omitted (they can be large and\nare only needed server-side for inversion); this returns the lightweight\nactor/action/target/timestamp/undone shape the undo stack reads.",
+        "description": "Recent action-audit rows, newest first \u2014 the UI's undo-stack history.\n\nWith ``ids`` (repeated, 50 at most), only the named rows, each read by its id, newest first; an unknown id matches nothing.\n\n``before``/``after`` payloads are deliberately omitted (they can be large and\nare only needed server-side for inversion); this returns the lightweight\nactor/action/target/timestamp/undone shape the undo stack reads.",
         "operationId": "list_audit_log_api_actions_audit_get",
         "parameters": [
           {
@@ -57159,6 +57322,22 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "nullable": true,
+              "description": "Only these audit rows (an undo's step and its new row), 50 at most",
+              "title": "Ids"
+            },
+            "description": "Only these audit rows (an undo's step and its new row), 50 at most"
           }
         ],
         "responses": {
@@ -68948,14 +69127,12 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
-            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -68973,7 +69150,6 @@
           "files": {
             "items": {
               "type": "string",
-              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -70883,8 +71059,6 @@
             "type": "array",
             "title": "Algorithms",
             "default": [
-              "ecdsa-p256-sha256",
-              "ecdsa-p384-sha384",
               "ml-dsa-65"
             ]
           }
@@ -89752,15 +89926,6 @@
           },
           "client": {
             "$ref": "#/components/schemas/DeviceClientBody"
-          },
-          "message_version": {
-            "type": "integer",
-            "enum": [
-              1,
-              2
-            ],
-            "title": "Message Version",
-            "default": 1
           }
         },
         "type": "object",
@@ -91180,6 +91345,15 @@
         "type": "object",
         "title": "LayerChangeRequest",
         "description": "Layers and languages to add to the project (or, with `remove`, to take out)."
+      },
+      "LeadOutcome": {
+        "type": "string",
+        "enum": [
+          "found",
+          "not_found",
+          "requested"
+        ],
+        "title": "LeadOutcome"
       },
       "LeftAsItWas": {
         "properties": {
@@ -98089,6 +98263,35 @@
         ],
         "title": "OwnerPasswordRequest"
       },
+      "PageCheckedState": {
+        "properties": {
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "by": {
+            "type": "string",
+            "nullable": true,
+            "title": "By"
+          },
+          "at": {
+            "type": "string",
+            "nullable": true,
+            "title": "At"
+          },
+          "cleared": {
+            "type": "string",
+            "nullable": true,
+            "title": "Cleared"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked"
+        ],
+        "title": "PageCheckedState",
+        "description": "What `checked_state` answers: checked only while the page's text is the one the mark was made on."
+      },
       "PageExportResponse": {
         "properties": {
           "format": {
@@ -101182,6 +101385,31 @@
             "type": "string",
             "nullable": true,
             "title": "Homepage Url"
+          },
+          "takes_api_base": {
+            "type": "boolean",
+            "title": "Takes Api Base",
+            "default": false
+          },
+          "default_api_base": {
+            "type": "string",
+            "nullable": true,
+            "title": "Default Api Base"
+          },
+          "price_per_mtok_in": {
+            "type": "number",
+            "nullable": true,
+            "title": "Price Per Mtok In"
+          },
+          "price_per_mtok_out": {
+            "type": "number",
+            "nullable": true,
+            "title": "Price Per Mtok Out"
+          },
+          "what_it_does": {
+            "type": "string",
+            "title": "What It Does",
+            "default": ""
           }
         },
         "type": "object",
@@ -101235,6 +101463,20 @@
         "title": "ProviderCreate",
         "description": "Create a new provider configuration."
       },
+      "ProviderKeyError": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ProviderKeyError",
+        "description": "The body of a refused key request: `{\"detail\": \"<why, in words>\"}`, as FastAPI's HTTPException writes it."
+      },
       "ProviderKeyState": {
         "type": "string",
         "enum": [
@@ -101258,6 +101500,11 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "cloud_allowed": {
+            "type": "boolean",
+            "nullable": true,
+            "title": "Cloud Allowed"
           }
         },
         "type": "object",
@@ -101411,6 +101658,26 @@
             "type": "string",
             "title": "Place",
             "default": "provider"
+          },
+          "spend_usd_this_month": {
+            "type": "number",
+            "nullable": true,
+            "title": "Spend Usd This Month"
+          },
+          "spend_usd_total": {
+            "type": "number",
+            "nullable": true,
+            "title": "Spend Usd Total"
+          },
+          "needs_credit": {
+            "type": "boolean",
+            "title": "Needs Credit",
+            "default": false
+          },
+          "over_limit": {
+            "type": "boolean",
+            "title": "Over Limit",
+            "default": false
           }
         },
         "type": "object",
@@ -106754,6 +107021,15 @@
             "nullable": true,
             "title": "Assigned To"
           },
+          "milestone": {
+            "type": "string",
+            "title": "Milestone",
+            "default": ""
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LeadOutcome",
+            "nullable": true
+          },
           "metadata": {
             "additionalProperties": true,
             "type": "object",
@@ -107933,6 +108209,7 @@
               "model-missing",
               "runtime-unavailable",
               "memory",
+              "gpu-memory",
               "network",
               "files-unavailable",
               "model-broken",
@@ -113278,15 +113555,6 @@
             "type": "string",
             "title": "Nonce"
           },
-          "message_version": {
-            "type": "integer",
-            "enum": [
-              1,
-              2
-            ],
-            "title": "Message Version",
-            "default": 1
-          },
           "signature": {
             "type": "string",
             "title": "Signature"
@@ -116677,7 +116945,9 @@
           "web_search",
           "browser_navigate",
           "document_fetch",
-          "local_search"
+          "local_search",
+          "import",
+          "read_and_tag"
         ],
         "title": "StepTool"
       },
@@ -117293,6 +117563,11 @@
             "nullable": true,
             "title": "Assigned To"
           },
+          "milestone": {
+            "type": "string",
+            "title": "Milestone",
+            "default": ""
+          },
           "metadata": {
             "additionalProperties": true,
             "type": "object",
@@ -117571,6 +117846,15 @@
             "type": "string",
             "nullable": true,
             "title": "Assigned To"
+          },
+          "milestone": {
+            "type": "string",
+            "nullable": true,
+            "title": "Milestone"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LeadOutcome",
+            "nullable": true
           },
           "metadata": {
             "additionalProperties": true,

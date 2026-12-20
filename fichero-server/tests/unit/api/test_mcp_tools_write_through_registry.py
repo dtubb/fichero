@@ -137,6 +137,9 @@ _ROUTES = _REPO / "fichero-server" / "src" / "fichero_server" / "api" / "routes"
 _BASELINE = (
     _REPO / "fichero-server" / "scripts" / "routes_outside_action_layer_baseline.json"
 )
+_CLASSES = (
+    _REPO / "fichero-server" / "scripts" / "routes_outside_action_layer_classes.json"
+)
 _ALLOWLIST = _REPO / "scripts" / "routes_action_layer_allowlist.json"
 _MUTATING = ("post", "put", "patch", "delete")
 
@@ -229,6 +232,10 @@ def _route_inputs() -> tuple[set[str], set[str], set[str]]:
     }
     remainder |= {
         e["function"] for e in json.loads(_ALLOWLIST.read_text(encoding="utf-8"))
+    }
+    # A handler classed with its reason (read-only, setting, job, owner-question) is reviewed, like an allowlisted one.
+    remainder |= {
+        e["function"] for e in json.loads(_CLASSES.read_text(encoding="utf-8"))
     }
     return route_names, bare_names, remainder
 

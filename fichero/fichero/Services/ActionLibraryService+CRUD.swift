@@ -32,11 +32,11 @@ extension ActionLibraryService {
         switch response {
         case .ok:
             logger.info("Deleted action: \(actionId)")
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
             if statusCode == 403 {
                 throw ActionLibraryError.cannotDeleteBuiltin
             }
-            throw ActionLibraryError.serverError
+            throw await ActionLibraryError.refused(payload)
         case .unprocessableContent:
             throw ActionLibraryError.serverError
         }

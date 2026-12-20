@@ -84,6 +84,7 @@ private final class HistoryEngine: URLProtocol {
 }
 
 @MainActor
+@Suite("ModelComparison history load", .serialized)  // the stub engine counts asks in shared statics
 struct ModelComparisonHistoryLoadTests {
     private func store(statuses: [Int]) -> ModelComparisonStore {
         HistoryEngine.reset(statuses)

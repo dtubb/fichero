@@ -5,11 +5,14 @@
 > ingredients and instructions are, how to reuse a step, how to use a recipe in another project, how a step is taught
 > from the project's corrections, and that built-in recipes are copied before they are changed.
 >
-> Design-led (Testing Constitution). **Status: DRAFT, revised 2026-12-11 — not approved; the owner approves.** First
+> Design-led (Testing Constitution). **Status: DRAFT, revised 2026-12-18 — Stages 1 and 3 of the build order are
+> approved to build (owner, 2026-12-18: Stage 1, the window, and Step 3.1, the first cut of the Teach tab); the rest
+> stays DRAFT, not approved; the owner approves.** First
 > written 2026-11-27. Revised from the owner's rulings of 2026-12-10 (paraphrased, listed under "Rulings") and the
-> design review of that day. Six questions of that review are not ruled; each is written here as the spec's position
-> and marked "pending owner ruling (Recipes question N)", so a ruling is a one-line edit. The questions are listed
-> once, in `windows-models-recipes-training.md`.
+> design review of that day. Of that review's six questions, the owner ruled question 4 and part of question 3 on
+> 2026-12-18 (the table under "Positions pending the owner"); the others are not ruled, and each is written here as
+> the spec's position and marked "pending owner ruling (Recipes question N)", so a ruling is a one-line edit. The
+> questions are listed once, in `windows-models-recipes-training.md`.
 >
 > **Owns / Does not own.** This spec OWNS the Recipes window: its sidebar, the editor (a recipe's step list, a step's
 > List, Canvas and Teach views, a tool's page), its Inspector, where recipes and steps are kept, teaching a step (the
@@ -28,8 +31,8 @@
 
 1. **One Recipes window.** The main window's Workflows mode moves there: it is hidden in the main window, and editing
    lives in Recipes. The main window keeps running: the Run Steps bar and the Inspector's Recipe section stay.
-2. **The words** are recipe, step and tool, with **instructions** (a tool's or step's prompt and settings) and
-   **ingredients** (what a step takes in: the pages, lines and readings it needs).
+2. **The words** are defined only in `../source/processing-model.md`, sections A and B (Recipe, Step, Tool, Instructions,
+   Ingredients, Makes).
 3. **Training is part of a step.** A person fine-tunes a step, in the step's Inspector, with its runs and results.
    There is no Training window. Models & Providers keeps the models; a trained model is a model there, with where it
    came from.
@@ -44,8 +47,8 @@
 |---|---|---|
 | 1 | The editor opens on a recipe's step list; the canvas is one view of a step. | `recipes-window.recipe.steps-in-order`, `recipes-window.step.list-canvas-teach` |
 | 2 | Ingredients and Makes replace Reads and Writes; a tool's inputs are called ingredients too; Model and Place are a group of their own, outside Instructions. | `recipes-window.inspector.step-groups`, `recipes-window.words.instructions-and-ingredients` |
-| 3 | The tab is named Teach; Fine-tune… and Distil… are its two buttons. | `recipes-window.teach.tab` |
-| 4 | The long results (the corrected examples, the trend, the full table) open in the editor as the step's Teach view; the Inspector holds the summary and the buttons. | `recipes-window.teach.view-holds-the-long-parts` |
+| 3 | **Ruled in part (owner, 2026-12-18; paraphrased):** training is tied to the Recipes window, and what a person fine-tunes or distils there is a step. **Still open:** the name of the tab and of its buttons. Teach, Fine-tune… and Distil… stay as working names, each "name pending owner". | `recipes-window.teach.tab` |
+| 4 | **Ruled as written (owner, 2026-12-18):** the Inspector holds the step's teaching summary and the buttons; the long parts (the corrected examples, the trend, the full table) open in the editor as the step's own view. | `recipes-window.teach.view-holds-the-long-parts` |
 | 5 | The sidebar has a Tools section, the one place a tool's own instructions are read and set; the palette stays for building a step. | `recipes-window.tools.section-and-page` |
 | 6 | The step rename table and Translate as a step of its own are taken as written (`../source/recipe-designer.md`, questions 10 to 19). | the step names in every row here; `recipes-window.inspector.language-group` |
 
@@ -72,51 +75,53 @@ removed as the Models scene's are: a scene that mounts the File menu a further t
 2026-12-06.
 
 ```
-┌ Recipes ─────────────────────────────────────────────────────────────────────────────────┐
-│ [+ ▾]  [Duplicate]  [Use in This Project]  [Run…]      [☰ List | ◇ Canvas | ✎ Teach] [ⓘ] │
-├─────────────────────┬──────────────────────────────────────────┬─────────────────────────┤
-│ 🔍 Search           │  Parish Registers               In Use   │  Read Each Line         │
-│                     │                                          │ [ Step | Teach | Runs ] │
-│ THIS PROJECT        │     Step                Ingredients  Score│                         │
-│  ▾ Parish Registers●│  ☑ 1 Find Regions       Pages        —   │ INGREDIENTS             │
-│     Find Regions    │  ☑ 2 Find Lines         Regions      91% │  Lines, from Find Lines │
-│     Find Lines      │  ☑ 3 Read Each Line     Lines     4.2% ◀ │  The page's picture     │
-│     Read Each Line ◀│  ☑ 4 Review the Reading A reading    —   │                         │
-│     …               │  ☐ 5 Modernise          A reading    —   │ INSTRUCTIONS            │
-│                     │  ☑ 6 Translate into     A reading    —   │  ┌───────────────────┐  │
-│ MY RECIPES          │       English                            │  │ Read the line as  │  │
-│    Notarial, quick  │  ☑ 7 Find Names         A reading    —   │  │ written. Keep…    │  │
-│                     │                                          │  └───────────────────┘  │
-│ BUILT-IN         🔒 │  [+ Add Step…]                           │  Reset to Built-in      │
-│    Read a hand      │                                          │  Lines at once   [ 8 ]  │
-│                     │  ⚠ Step 6 needs a reading. Read Each     │                         │
-│ STEPS               │    Line makes one.                       │ MODEL AND PLACE         │
-│  ▸ Read             │                                          │  [ … ▾]   This Mac      │
-│  ▸ Translate        │                                          │                         │
-│                     │                                          │ MAKES                   │
-│ TOOLS               │                                          │  A reading on each line │
-│  ▸ Read             │                                          │                         │
-│  ▸ Find             │                                          │ LANGUAGE                │
-│                     │                                          │  Spanish, Latin script  │
-│ [+ New Recipe]      │                                          │  from the project       │
-└─────────────────────┴──────────────────────────────────────────┴─────────────────────────┘
+┌ Recipes ───────────────────────────────────────────────────────────────────────────────────────────┐
+│ [+ ▾]  [Duplicate]  [Use in This Project]  [Run…]      [☰ List | ◇ Canvas | ✎ Teach] [ⓘ]           │
+├─────────────────────┬────────────────────────────────────────────────────┬─────────────────────────┤
+│ 🔍 Search           │  Parish Registers               In Use             │  Read Each Line         │
+│                     │                                                    │ [ Step | Teach | Runs ] │
+│ THIS PROJECT        │     Step                Ingredients  Score          │                         │
+│  ▾ Parish Registers●│  ☑ 1 Find Regions       Pages        Not scored    │ INGREDIENTS             │
+│     Find Regions    │  ☑ 2 Find Lines         Regions      found 57 of 61│  Lines, from Find Lines │
+│     Find Lines      │  ☑ 3 Read Each Line     Lines      about 4 in 100 ◀│  The page's picture     │
+│     Read Each Line ◀│  ☑ 4 Review the Reading A reading    Not scored    │                         │
+│     …               │  ☐ 5 Modernise          A reading    Not scored    │ INSTRUCTIONS            │
+│                     │  ☑ 6 Translate into     A reading    Not scored    │  ┌───────────────────┐  │
+│ MY RECIPES          │       English                                      │  │ Read the line as  │  │
+│    Notarial, quick  │  ☑ 7 Find Names         A reading    Not scored    │  │ written. Keep…    │  │
+│                     │                                                    │  └───────────────────┘  │
+│ BUILT-IN         🔒 │  [+ Add Step…]                                     │  Reset to Built-in      │
+│    Read a hand      │                                                    │  Lines at once   [ 8 ]  │
+│                     │  ⚠ Step 6 needs a reading. Read Each               │                         │
+│ STEPS               │    Line makes one.                                 │ MODEL AND PLACE         │
+│  ▸ Read             │                                                    │  [ … ▾]   This Mac      │
+│  ▸ Translate        │                                                    │                         │
+│                     │                                                    │ MAKES                   │
+│ TOOLS               │                                                    │  A reading on each line │
+│  ▸ Read             │                                                    │                         │
+│  ▸ Find             │                                                    │ LANGUAGE                │
+│                     │                                                    │  Spanish, Latin script  │
+│ [+ New Recipe]      │                                                    │  from the project       │
+└─────────────────────┴────────────────────────────────────────────────────┴─────────────────────────┘
 
   The Inspector's Teach tab, for the same step:
-                                                                 ┌─────────────────────────┐
-                                                                 │ [ Step | Teach | Runs ] │
-                                                                 │ Enough to train         │
-                                                                 │ 312 lines corrected,    │
-                                                                 │ 40 since last time      │
-                                                                 │ Error 4.2% ± 0.6        │
-                                                                 │                         │
-                                                                 │ CANDIDATES              │
-                                                                 │  ● In use      4.2%     │
-                                                                 │  ○ Fine-tuned  3.1% ✓   │
-                                                                 │                         │
-                                                                 │ [Fine-tune…] [Distil…]  │
-                                                                 │ [Evaluate]   [Switch…]  │
-                                                                 │ Show All Results        │
-                                                                 └─────────────────────────┘
+                                                                           ┌─────────────────────────┐
+                                                                           │ [ Step | Teach | Runs ] │
+                                                                           │ Enough to train         │
+                                                                           │ 312 lines corrected,    │
+                                                                           │ 40 since last time      │
+                                                                           │ About 4 wrong characters│
+                                                                           │ in 100 (between 3 and 6)│
+                                                                           │ on 120 held-out lines   │
+                                                                           │                         │
+                                                                           │ CANDIDATES              │
+                                                                           │  ● In use      about 4  │
+                                                                           │  ○ Fine-tuned  about 3 ✓│
+                                                                           │                         │
+                                                                           │ [Fine-tune…] [Distil…]  │
+                                                                           │ [Evaluate]   [Switch…]  │
+                                                                           │ Show All Results        │
+                                                                           └─────────────────────────┘
 ```
 
 | Column | Shows |
@@ -136,7 +141,9 @@ removed as the Models scene's are: a scene that mounts the File menu a further t
   window on that row. The main window has no toolbar button for it.
 - **Empty.** My Recipes, when empty, says "Duplicate a built-in recipe or make a new one" with both buttons. With no
   project open, This Project says to open one; the other sections still list. A step that has no corrections shows its
-  ground truth as zero with a link to where its output is corrected, and its measure as a dash, never a zero. A step
+  ground truth as zero with a link to where its output is corrected, and its measure as "Not scored" with the
+  sentence that says how many corrections give a score ("No corrected lines yet. Correct 20 lines to score."),
+  never a dash and never a zero (#8124; rule 8 of "How a score is shown", `../compute/training-and-evaluation.md`). A step
   outside This Project shows one line in its Teach tab: "Teaching uses a project's corrections. Select this step under
   This Project."
 - **Loading.** The sidebar draws from one read; a step's canvas appears when its definition has loaded, with the
@@ -150,7 +157,8 @@ removed as the Models scene's are: a scene that mounts the File menu a further t
   corrected: the window lists that recipe under This Project as In Use; choosing it shows the two steps in order, each
   with its ingredients; choosing Read Each Line shows its tools as a list, the Canvas control shows them wired, and
   the Inspector's Step tab shows "Lines, from Find Lines" under Ingredients and the prompt under Instructions; the
-  Teach tab says "Enough to train" with the count and the error with its range; Fine-tune… shows an estimate and
+  Teach tab says "Enough to train" with the count and the error in words with its range and the lines it rests on
+  ("About 4 wrong characters in 100 (between 3 and 6), on 120 held-out lines"; #8124); Fine-tune… shows an estimate and
   starts a run that is a row in Activity and in the Runs tab; Duplicate puts a copy of the recipe under My Recipes;
   opening a second project lists that copy there too; the main window has no Workflows mode.
 
@@ -279,20 +287,62 @@ The two rules that held that window hold here: one mechanism for every kind of s
 Providers. The app computes no count, score, verdict or estimate; it draws Fichero Server's one answer per step
 (`distill.loop.one-answer-per-step`).
 
+**A score in this window is drawn the one way (#8124; DRAFT 2026-12-18, awaits the owner's approval).** How a score
+looks is `../compute/training-and-evaluation.md`'s, in "How a score is shown": eight rules that hold on every
+screen. This section restates none of them and says only where each lands here:
+
+| Rule there | Where it lands in this window | Line |
+|---|---|---|
+| 1, the result in one sentence | above the Teach view's table of the current model and its candidates | `training-window.stage.teacher-and-students` |
+| 2, figures in words, CER as a detail | the Teach tab's measure and candidates, the Teach view's table, the Score column, the end score | `recipes-window.teach.tab`, `training-window.stage.measure-fits-the-stage`, `training-window.recipe.pane` |
+| 3, the worst lines beside the truth | Show Errors | `training-window.stage.worst-first` |
+| 4, how many lines and whether that is enough | under every figure of the Teach tab and view, and in the end score's sentence | `training-window.stage.measure-fits-the-stage`, `training-window.recipe.end-score` |
+| 5, time and cost a unit | the table's speed and cost columns | `training-window.stage.teacher-and-students` |
+| 6, the one press that changes the step | Use This on a candidate that passed the gate, with Undo (owner 2026-12-18; the line and the wireframe still say Switch… until the step that carries that ruling rewrites them) | `training-window.switch.offered-within-the-margin` |
+| 7, a wait says why | the Teach tab's state and a running step | `recipes-window.teach.tab`, `training-window.actions.runs-are-activitys` |
+| 8, no figure without truth | the Teach tab's measure and the Score cell | `recipes-window.teach.tab`, `training-window.recipe.pane` |
+
+Comparing a step's readers (Compare Readers… on the step) is that file's one flow and one table, opened from here;
+the Teach view's table is the same rows for the step's current model and its taught candidates, not a second
+design. Ruled by the owner, 2026-12-18 (paraphrased): Fine-tune… trains on the person's corrections and nothing
+else; Distil… trains a small local student on a teacher's output, with the corrections as the held-out test; two
+buttons and two sources of data, and after them one score, one gate and one press, Use This, with Undo. A Distil
+teacher is any model or step (the Paleographer, the Modernizer, the Translator, the Entities step, a cloud model),
+a chain of them, or several: with several, the student trains on the lines where the teachers agree, or on the
+best teacher for each line by its score on the corrections, and that score is the one scorer's, worded as every
+other score here. So a taught
+candidate and a comparison's row are scored, shown and taken the same way. The Teach tab's line and
+`training-window.actions.distil-fine-tune-evaluate` below carry this ruling in full. The `training-window.switch.*`
+lines, the recipe's lines and the wireframe still say Switch… and Switch Back, and are not rewritten yet.
+
+**Every step that runs a model has its own trainable model** (owner, 2026-12-19, #8125; `processing-model.md`, ruling 11):
+Teach is on each such step, not on a short list of them, and the teacher of a Distil may be any model, any step or a
+sequence of steps (ruling 12). A step kind that runs a model and cannot be taught says why in its contract
+(`../compute/correct-measure-distil.md`) and its Teach tab shows that sentence; none is hidden. The step list's Teach
+column and `training-window.stage.teacher-and-students` read the rule from the contract, not from a fixed list.
+
 **Where.** The step's Inspector, tab Teach, when the step is selected under This Project. Teaching uses a project's
 corrections, so a step under My Recipes, Built-in or Steps shows the one line given under "Empty" above.
 
-- `recipes-window.teach.tab` — **[GAP]** (#5941, #6052; app; the name Teach and its two buttons pending owner ruling,
-  Recipes question 3) the Teach tab shows, all from the one answer per step: the state in words ("Enough to train",
+- `recipes-window.teach.tab` — **[GAP]** (#5941, #6052; app; that a step is fine-tuned or distilled here is ruled,
+  owner 2026-12-18, Recipes question 3; Teach, Fine-tune… and Distil… are working names, name pending owner) the
+  Teach tab shows, all from the one answer per step: the state in words ("Enough to train",
   "40 of 100 corrected", "Up to date", "Candidate ready", "Training, epoch 3 of 20", or why the step cannot be
-  taught); ground truth as a count with the number new since the last time; the measure as one figure with its range;
-  the candidates, the model in use first, each with its score and the verdict as a mark, a row opening its card in
-  Models & Providers; Fine-tune…, Distil… and Evaluate, each with its estimate before it starts, and Switch… only
-  when a candidate passed; and Show All Results. *Test (to write):* TeachTabTests, eachStateHasItsWordsAndSwitchShowsOnlyAfterAPass.
-- `recipes-window.teach.view-holds-the-long-parts` — **[GAP]** (#5941, #6052; app; pending owner ruling, Recipes
-  question 4) Show All Results, or the toolbar's Teach control, opens the step's Teach view in the editor: the list
-  of corrected examples with links to where each is corrected, the trend over evaluations, the full table of the
-  current model and every candidate on the same held-out examples, and the history of switches with Switch Back.
+  taught, and when it waits, what for: rule 7 of "How a score is shown"); ground truth as a count with the number new
+  since the last time; the measure as one figure in words with its range and the held-out lines it rests on (rules
+  2 and 4; #8124), or the sentence that says how many corrections give a score (rule 8); the candidates, the model
+  in use first, each with its score in the same words and the verdict as a mark, a row opening its card in
+  Models & Providers; Fine-tune… and Distil…, two buttons and never one train button (owner, 2026-12-18), the first
+  saying what it trains on ("from your 312 corrected lines") and the second naming its teacher or teachers and its
+  student (`training-window.actions.distil-fine-tune-evaluate`); Evaluate; each of the three with its estimate
+  before it starts; Use This, with Undo, only when a candidate passed the gate, the same press after Fine-tune… and
+  after Distil… (the `training-window.switch.*` lines below still call it Switch… and Switch Back); and Show All
+  Results. *Test (to write):* TeachTabTests, eachStateHasItsWordsAndSwitchShowsOnlyAfterAPass.
+- `recipes-window.teach.view-holds-the-long-parts` — **[GAP]** (#5941, #6052; app; ruled by the owner
+  2026-12-18, Recipes question 4) Show All Results, or the toolbar's Teach control, opens the step's Teach view in
+  the editor: the list of corrected examples with links to where each is corrected, the trend over evaluations, the
+  full table of the current model and every candidate on the same held-out examples, and the history of switches
+  with Switch Back.
   *Test (to write):* TeachViewTests, showAllResultsOpensTheTeachViewOnThatStep.
 - `recipes-window.teach.train-a-model-opens-here` — **[GAP]** (#5652, #6052; app) Project › Train › Train a Model…
   opens the Recipes window on the project's recipe, not Set Up; Set Up's train offers stay and open the step here.
@@ -332,21 +382,25 @@ A step in the Teach tab and the Teach view (app):
   contract declares, by Fichero Server's scorer for it (`training.eval.one-scorer`, `training.eval.wer-beside-cer`,
   `training.eval.layout-overlap`, `training.eval.lines-found`, `training.eval.names-precision-recall`,
   `training.eval.boundaries`, `training.eval.fields-exact-and-cer`): one figure with its range
-  (`measure.error.range-is-stated`), the examples and the date. A rate that is not an error is never shown as one
+  (`measure.error.range-is-stated`), the examples and the date, said in the measure's plain words with what it
+  rests on and whether that is enough (rules 2 and 4 of "How a score is shown"; #8124), and a sentence, never a
+  dash, when the step has too few corrected examples to score (rule 8). A rate that is not an error is never shown as one
   (`measure.rates-are-not-errors`). Test:
   `TrainingStagePaneTests.swift::aSegmenterShowsOverlapAndAReaderShowsCharacterAndWordError`.
 - `training-window.stage.trend` — **[GAP]** (#5441; app) the measure's trend is a line of the step's evaluations with
   a mark at each switch; hovering a point names its model, date, examples and range; a new held-out set starts a new
   line with its reason. Test: `TrainingStagePaneTests.swift::theTrendMarksWhereTheModelChanged`.
 - `training-window.stage.teacher-and-students` — **[GAP]** (#4951, #5941; app) one table shows the step's current
-  model and each candidate on the same held-out ground truth: score and range, difference from the current model,
-  speed, cost per unit, memory, where it can run, how it was made, and the gate's verdict in words
+  model and each candidate on the same held-out ground truth, headed by the one sentence of the result (rule 1 of
+  "How a score is shown"; #8124): score and range in words (rule 2), difference from the current model,
+  speed and cost per unit (rule 5), memory, where it can run, how it was made, and the gate's verdict in words
   (`distill.gate.one-rule`); it is the A/B table's data and order (`training.ab.same-pages-one-scorer`,
   `training.ab.cost-and-time-beside`, `training.ab.fixed-order`); a candidate that lost stays, marked; a row opens its
   card in Models. Test: `TrainingStagePaneTests.swift::aCandidateRowShowsScoreCostSpeedAndVerdictBesideTheTeacher`.
 - `training-window.stage.worst-first` — **[GAP]** (#5441; app) Show Errors lists the held-out examples the chosen
-  model got most wrong, each with its picture, the editor's answer and the model's (`training.errors.worst-lines`),
-  and opens one where it is corrected. Test:
+  model got most wrong, ten at first, each with its picture and under it the editor's answer and the model's, one
+  above the other with every differing character marked in both (`training.errors.worst-lines`; rule 3 of "How a
+  score is shown"; #8124), and opens one where it is corrected. Test:
   `TrainingStagePaneTests.swift::showErrorsListsTheWorstHeldOutExamplesFirst`.
 - `training-window.stage.model-cycle-section` — **[PARTIAL]** (#5240, #4947, #5337, #5941; app) the Teach tab's Model
   cycle section shows the loop as one visible cycle from one answer (`compute.tune.loop-is-one-visible-cycle`, read
@@ -368,11 +422,29 @@ A step in the Teach tab and the Teach view (app):
 
 Actions and the switch:
 
-- `training-window.actions.distil-fine-tune-evaluate` — **[GAP]** (#5440, #5337; app) Distil…, Fine-tune… and Evaluate
-  each open the existing start (`compute.tune.start-sheet`, the places compared, `training.place.compared`; whole,
-  adapter or full, `distill.train.lora-or-full`; the evaluation job, `distill.eval.job`) filled for this step, with
-  its estimate of time, cost and what leaves the Mac before anything starts; an action that cannot run is disabled
-  with its reason. Test: `TrainingActionsTests.swift::distilIsDisabledWithItsReasonBelowTheMinimum`.
+- `training-window.actions.distil-fine-tune-evaluate` — **[GAP]** (#5440, #5337; app; ruled by the owner
+  2026-12-18, paraphrased; the two names pending owner) Fine-tune… and Distil… are two buttons with two sources of
+  data, never one train button.
+  **Fine-tune…** trains the step's model on the person's corrections, the ground truth, and on nothing else; its
+  button's help and its sheet say so with the count ("from your 312 corrected lines"), and below the minimum it is
+  disabled with its reason ("60 more lines needed").
+  **Distil…** needs no corrections to start: a teacher, a more powerful model, does the step on many pages, and a
+  small local model, the student, learns from the teacher's output; the corrections, where they exist, are the
+  held-out test that scores the student against the teacher, and with none the sheet says the student will have no
+  score (rule 8 of "How a score is shown"). A teacher is any model or step that does the job well, not only the
+  step's current tool: a cloud model, another step (the Paleographer, the Modernizer, the Translator, the Entities
+  step), a compound step, or a chain of steps. The student is a small local model for the step's own job. The Distil
+  sheet names the teacher or teachers, the student, the pages and the teacher's cost; the person picks one or more
+  teachers, and with several the sheet says which of the two ways makes the training set: the lines where the
+  teachers agree, or the best teacher for each line by its score on the corrections.
+  Fine-tune…, Distil… and Evaluate each open the existing start (`compute.tune.start-sheet`, the places compared,
+  `training.place.compared`; whole, adapter or full, `distill.train.lora-or-full`; the evaluation job,
+  `distill.eval.job`) filled for this step, with its estimate of time, cost and what leaves the Mac before anything
+  starts; an action that cannot run is disabled with its reason. After Fine-tune… and after Distil… come the same
+  score, the same gate and the same Use This with Undo. *Tests (to write):*
+  `TrainingActionsTests.swift::fineTuneSaysItsCorrectedLinesAndIsDisabledWithItsReasonBelowTheMinimum`,
+  `TrainingActionsTests.swift::distilStartsWithNoCorrectionsAndItsSheetNamesTeachersStudentPagesAndCost`,
+  `TrainingActionsTests.swift::distilWithSeveralTeachersSaysHowTheTrainingSetIsMade`.
 - `training-window.actions.runs-are-activitys` — **[GAP]** (#5439; app) a started run is one Activity row
   (`training.run.one-row-in-activity`) on this Mac or a cluster through the existing runner; the window shows its
   phase on the step and in its Runs tab, links to it, and offers Activity's own Stop and Resume; it keeps no job state
@@ -408,10 +480,17 @@ plan and starts it:
 - `training-window.recipe.end-score` — **[GAP]** (#5441; Fichero Server) the recipe's end score is its final step's
   measure on held-out pages run through every step, for the chain in use and for the chain of passed candidates; each
   step also answers its score on editor-corrected input and on the output of the step before it. Each figure has its
-  range. Test: `test_recipe_end_score.py::test_the_end_score_is_worse_than_the_reader_on_perfect_lines`.
+  range, the held-out lines and pages it rests on and whether they are enough (rule 4 of "How a score is shown";
+  #8124); under the minimum it has no figure and the sentence of rule 8. Test: `test_recipe_end_score.py::test_the_end_score_is_worse_than_the_reader_on_perfect_lines`.
 - `training-window.recipe.pane` — **[GAP]** (#5941; app) a recipe's step list and Inspector show its steps in run
   order, each with its model, state, its score on editor-corrected input and its score on the output of the step
-  before it, and the end score for the chain in use and for the chain of passed candidates. Test:
+  before it, and the end score for the chain in use and for the chain of passed candidates. The Score cell holds
+  one figure, the step as the recipe runs it (on the output of the step before it), in the short form of rule 2 of
+  "How a score is shown" ("about 4 in 100", "found 57 of 61"), its full words and detail as help; the score on
+  editor-corrected input is in the Inspector. A step under its kind's minimum reads "Not scored", with the sentence
+  that says how many more corrections give a score as help (rule 8), never a dash. The end score is a sentence in
+  the recipe's Inspector: "From the page to the final text: about 6 wrong characters in 100 (between 4 and 8), on
+  119 lines of 4 held-out pages." (#8124) Test:
   `TrainingRecipePaneTests.swift::eachStageShowsBothScoresAndTheRecipeItsEndScore`.
 - `training-window.recipe.train-recipe` — **[GAP]** (#5941, #5440; app) Teach Recipe… shows the plan (order, method,
   place and estimate per step, the total, which step feeds which) and starts it; the steps' runs appear in order; when
@@ -437,8 +516,9 @@ is untouched. Today one flag (`isWorkflowsEnabled`) shows all of these; it becom
   hidden mode opens in Library, as a retired mode does on restore, and says nothing. *Test (to write):*
   MainSidebarHasNoWorkflowsTests, aWorkspaceSavedInTheHiddenModeRestoresToLibrary.
 - `recipes-window.words.recipe-step-tool` — **[GAP]** (#6052; app) every label in this window says Recipe, Step or
-  Tool; "workflow", "chain", "node", "stage" and "compound tool" appear in no string the person reads here; a Tool
-  made of other tools is listed as a Tool with "made of N tools" (N its count) as secondary text. *Test (to write):*
+  Tool (the words are `../source/processing-model.md` sections A and B); "workflow", "chain", "node", "stage" and
+  "compound tool" appear in no string the person reads here; a Tool made of other tools is listed as a Tool with "made
+  of N tools" (N its count) as secondary text. *Test (to write):*
   RecipesWindowWordsTests, noLabelSaysWorkflowOrNode (a check over the window's string keys) and
   aToolMadeOfToolsSaysItsCount.
 - `recipes-window.words.instructions-and-ingredients` — **[GAP]** (#6052; app; pending owner ruling, Recipes question
@@ -554,12 +634,14 @@ Smallest first; each step lands alone. Stages 1 to 3 need no change to Fichero S
 #### Step 5.5 — Fichero Server: a recipe's plan in order, one held-out set, the end score
 - Behaviours: `training-window.recipe.plan-in-order`, `training-window.recipe.runs-as-ordered-jobs`, `training-window.recipe.one-held-out-set`, `training-window.recipe.end-score`
 - Tests: test_recipe_plan.py, test_recipe_held_out.py, test_recipe_end_score.py (to write)
+- Lines in: `../compute/training-and-evaluation.md` ("How a score is shown", rules 4 and 8; #8124)
 - Depends on: 5.1
 - Size: M
 
 #### Step 5.6 — The Score column, the recipe's Inspector and Teach Recipe…
 - Behaviours: `training-window.recipe.pane`, `training-window.recipe.train-recipe`
 - Tests: TrainingRecipePaneTests.swift (to write)
+- Lines in: `../compute/training-and-evaluation.md` ("How a score is shown", rules 2, 4 and 8; #8124)
 - Depends on: 5.4, 5.5
 - Size: M
 

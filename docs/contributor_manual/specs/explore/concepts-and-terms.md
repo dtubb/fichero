@@ -253,8 +253,16 @@ that rests on a model's readings says so in the footnote itself and cannot be ex
   first and last attestation (document date), unevenness (Gini over the dated documents) and the query of the
   term's lines. Not built: the writer and record-type columns (they wait for the writer field,
   `kg/people-and-lives.md` Step 4.2; the payload names them in `waits_for`) and the opening of a row to the term's
-  sheet (Step 1.3); the Library's Words view mode is built (below). *Test:* `search/test_vocabulary_table.py`
-  (counts equal a hand count of planted pages through the route; no field of free prose).
+  sheet (Step 1.3); the Library's Words view mode is built (below). A term is a word of a line, NFC and
+  lower-cased (not case-folded), with the punctuation round it off: marks (vowel signs, harakat, combining
+  abbreviation marks), Tironian et, currency signs and private-use characters (MUFI) stay in it; "ſ" is not "s",
+  "ﬀ" is not "ff", "İ" is not "i", "ß" is not "ss", while canonically equal spellings are one term; its forms are
+  shown as written. A term of a script written without spaces (`recipes/seed/scripts-without-word-spaces.txt`)
+  is counted at every place it stands inside a run, never splitting a letter from a following mark, so its count
+  is the rows its concordance opens to (#8184). *Test:* `search/test_vocabulary_table.py` (counts equal a hand
+  count of planted pages through the route; no field of free prose),
+  `search/test_terms_keep_signs_letters_and_unspaced_words_8184.py` (Latin with MUFI, Arabic, Hebrew,
+  Devanagari, Thai, Chinese, Tibetan).
 - `terms.concordance.every-occurrence-in-its-line` — **[PARTIAL]** (#5032 → #7017) every occurrence of a term or a name
   is listed in its line with the term centred, sortable by left context, right context, date and writer; each row
   shows the crop of the written line on demand and opens the page with the stretch lit. Builds
@@ -262,7 +270,9 @@ that rests on a model's readings says so in the footnote itself and cannot be ex
   `window`, `sort` of left, right, date or order, `limit`/`offset`); a row names its segment, document and the words
   each side. A sort by writer is refused until the writer field exists. In the app, a vocabulary count opens the
   concordance sheet; a row opens its document. Not built: the crop on demand and the page opened with the stretch
-  lit (the app, Step 1.3). *Test:* `search/test_concordance_rows.py`.
+  lit (the app, Step 1.3). A term matches by the vocabulary's key; in a script written without spaces each
+  occurrence inside a run is a row, the rest of the run standing as context on each side (#8184). *Test:*
+  `search/test_concordance_rows.py`, `search/test_terms_keep_signs_letters_and_unspaced_words_8184.py`.
 - `counts.open.every-count-opens-to-its-lines` — **[PARTIAL]** (#5032 → #7017) every number on every view of this spec
   opens to the list of occurrences it counts, and each of those to its page, in one step each
   (`explore.source.aggregate-opens-to-a-list`). A guard walks every view payload: each count carries the ids of what
@@ -483,7 +493,7 @@ nothing from the knowledge graph.
 
 #### Step 1.1 — The vocabulary, the concordance, and every count opening to its lines
 - Behaviours: `terms.vocabulary.table-of-any-set`, `terms.concordance.every-occurrence-in-its-line`, `counts.open.every-count-opens-to-its-lines`, `explore.corpus.keyword-in-context`, `explore.corpus.which-reading`
-- Tests: test_vocabulary_table.py, test_concordance_rows.py, test_term_payloads_open_and_hold_no_model_prose.py
+- Tests: test_vocabulary_table.py, test_concordance_rows.py, test_term_payloads_open_and_hold_no_model_prose.py, test_terms_keep_signs_letters_and_unspaced_words_8184.py
 - Size: M
 
 → #7017

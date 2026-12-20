@@ -1,8 +1,8 @@
 """GitHub Actions as a source for the `unit` rung (spec github-ci.md: ci.builder-reads-actions, ci.actions-or-local).
 
-`fetch` pushes the batch head to the lane's branch on origin through `ci.Hosted`, waits with `ci.wait` for the eighteen `engine (N/18)`
+`fetch` pushes the batch head to the lane's branch on origin through `ci.Hosted`, waits with `ci.wait` for the thirty-six `engine (N/36)`
 check runs of exactly that sha and returns what the `Unit tests` step of every one of those jobs concluded. It runs in the loop, with
-the loop's credentials, never in a worker. Anything that is not eighteen finished jobs of that sha (none in time, no `gh`, a bad reply, a
+the loop's credentials, never in a worker. Anything that is not thirty-six finished jobs of that sha (none in time, no `gh`, a bad reply, a
 failed push) is `state = "none"` with the reason, and the caller runs the rung on the Macs.
 
 `fetch_guards` does the same for the `guards` rung (local.speed.guards-may-come-from-actions): it dispatches guards.yml from GUARDS_REF
@@ -15,11 +15,13 @@ import time
 from fichero_builder import ci
 
 POLL_S = 20.0
-SHARDS = 18  # the matrix of tests.yml's engine job; fewer finished jobs is no usable run
+SHARDS = 36  # the matrix of tests.yml's engine job; fewer finished jobs is no usable run
 NAMES = tuple(f"engine ({n}/{SHARDS})" for n in range(1, SHARDS + 1))  # the check-run names tests.yml gives its unit-tier jobs
 GUARDS_WORKFLOW = "guards.yml"
 GUARDS_REF = "builder/guards"  # guards.yml is dispatched here, never on the land branch: the batch's code runs in that job and could
 # write Actions caches in its ref's scope, which tests.yml restores on the land branch; no workflow runs on this ref (a test checks)
+HEAD_PREFIX = "builder/"  # #8091: guards.yml and python-check.yml read the head from builder/lane-<lane>, a ref no push trigger names: a push
+# to lane-<lane> starts tests.yml's whole Python suite (37 jobs), which a check that only wants its guards must never start
 STEP = "Unit tests"  # guards never come from here: the `Spec guards` step runs only check_spec_*.py and the head's own workflow
 
 
@@ -71,11 +73,12 @@ def guards_key(head: str, pinned: str, names) -> str:
 
 
 def _push_and_dispatch(h, head: str, branch: str, pinned: str, workflow: str, inputs: dict) -> None:
-    """Push the head to the lane's `branch` and `pinned` to GUARDS_REF, then dispatch `workflow` from GUARDS_REF; RuntimeError when it cannot."""
+    """Push the head to HEAD_PREFIX + the lane's `branch` (no workflow runs on it) and `pinned` to GUARDS_REF, then dispatch `workflow`
+    from GUARDS_REF; RuntimeError when it cannot."""
     if not branch:
         raise RuntimeError("no lane branch to push: the head is not the tip of the checked lane's work-<lane> ref")
-    if err := h.push(head, branch):
-        raise RuntimeError(f"push to origin {branch} failed: {err}")
+    if err := h.push(head, HEAD_PREFIX + branch):
+        raise RuntimeError(f"push to origin {HEAD_PREFIX + branch} failed: {err}")
     if err := h.push(pinned, GUARDS_REF):
         raise RuntimeError(f"push to origin {GUARDS_REF} failed: {err}")
     h.dispatch(GUARDS_REF, inputs, workflow=workflow)
@@ -134,5 +137,34 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
         if run["conclusion"] != "failure":
             return {"state": "none", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
         return {"state": "red", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']} ended failure"}
+    except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+        return {"state": "none", "why": f"Actions not usable: {e}"}
+
+
+SWIFT_WORKFLOW = "swift.yml"
+
+
+def fetch_swift(root, head: str, branch: str, land: str, mode: str, only, timeout_s: float, h=None, clock=time.monotonic, sleep=time.sleep) -> dict:
+    """#8091 hosted.swift-try: swift.yml's `mode` (compile | tests | ios-sim) of `head` on GitHub's free xcode-27 runner. The head is pushed
+    to HEAD_PREFIX + `branch` so the run can check it out; the workflow is dispatched from the land branch `land` (its own swift.yml, and
+    the DerivedData cache integration's pushes keep warm: a cache is read only from the run's own ref and the default branch).
+    {"state": "green"|"red"|"none", "run", "why"}; none: no finished run within `timeout_s`, or an end other than success or failure."""
+    h = h or ci.Hosted(ci.Cfg(wait_min=timeout_s / 60, start_min=timeout_s / 60), str(root))
+    only = sorted(only)
+    key = guards_key(head, land, [mode, *only])
+    try:
+        if err := h.push(head, HEAD_PREFIX + branch):
+            raise RuntimeError(f"push to origin {HEAD_PREFIX + branch} failed: {err}")
+        h.dispatch(land, {"head": head, "mode": mode, "only": " ".join(only), "key": key}, workflow=SWIFT_WORKFLOW)
+        t0 = clock()
+        while True:
+            run = next((r for r in h.runs(SWIFT_WORKFLOW) if r["title"] == f"swift {key}"), None)
+            if run and run["status"] == "completed":
+                if run["conclusion"] in ("success", "failure"):
+                    return {"state": "green" if run["conclusion"] == "success" else "red", "run": run["id"]}
+                return {"state": "none", "why": f"{SWIFT_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
+            if clock() - t0 > timeout_s:
+                return {"state": "none", "why": f"no finished {SWIFT_WORKFLOW} run 'swift {key}' within {timeout_s:g} s"}
+            sleep(POLL_S)
     except (RuntimeError, ci.Down, subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
         return {"state": "none", "why": f"Actions not usable: {e}"}

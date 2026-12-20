@@ -24,6 +24,7 @@ import uuid
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fichero_server.media.layout_order import line_axis
 from fichero_server.media.rendition_boxes import SegmentsOnRendition
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -643,10 +644,9 @@ def text_layer_segments(doc_id: str, db: Database = Depends(get_library_database
     says so. 404 for an unknown page, 422 for a provisional id or a page not split from a PDF, 409 when the PDF is not on this Mac."""
     from pathlib import Path
 
-    import fitz
-
     from fichero_server.db.storage import resolve_source
     from fichero_server.importers.ingest import PDF_TEXT_GEOMETRY_ARTIFACT, pdf_text_layer_artifact
+    from fichero_server.media.pdf_render import PdfPages
     from fichero_server.maintenance.project_conversion import convert_new_results
 
     _assert_not_provisional_http(doc_id, what="doc_id")
@@ -663,7 +663,7 @@ def text_layer_segments(doc_id: str, db: Database = Depends(get_library_database
         path = resolve_source(parent, library_root=Path(db.path).parent)
         if path is None or not path.is_file():
             raise HTTPException(status_code=409, detail=f"the PDF of {doc_id} is not on this Mac, so its text layer cannot be read")
-        with fitz.open(str(path)) as pdf:
+        with PdfPages(path) as pdf:
             layer = pdf_text_layer_artifact(doc_id, pdf, meta["page_number"] - 1)
         db.save(layer)
     if layer.ocr_geometry is None or not layer.ocr_geometry.boxes:
@@ -5274,9 +5274,8 @@ def proposed_baseline(rect: list[float], direction: str | None, orientation: flo
     baseline is worked out upright, in the box's own frame, and carried to the page by that turn.
     ponytail: the turn is taken to the nearest quarter, as a box says nothing about a tilt; a drawn baseline is exact."""
     x, y, w, h = rect
-    if direction in ("ttb", "btt"):
-        points = [[0.5, 0.0], [0.5, 1.0]]
-        points = points if direction == "ttb" else points[::-1]
+    if line_axis(direction) in ("ttb", "btt"):
+        points = [[0.5, 1.0], [0.5, 0.0]] if direction == "btt" else [[0.5, 0.0], [0.5, 1.0]]
     else:
         points = [[0.0, 0.75], [1.0, 0.75]]
         points = points[::-1] if direction == "rtl" else points
@@ -5463,9 +5462,9 @@ class SegmentSplitPart(BaseModel):
 
 def estimated_cut(rect: list[float], fraction: float, direction: str | None) -> list[list[float]]:
     """Two rects from one, cut at `fraction` of the text along the line's direction: the FIRST is
-    the text before the cut. `rtl` text starts at the right edge, `ttb` at the top."""
+    the text before the cut. `rtl` text starts at the right edge, `ttb` and `ttb-lr` at the top."""
     x, y, w, h = rect
-    if direction == "ttb":
+    if line_axis(direction) == "ttb":
         return [[x, y, w, h * fraction], [x, y + h * fraction, w, h * (1 - fraction)]]
     if direction == "rtl":
         return [[x + w * (1 - fraction), y, w * fraction, h], [x, y, w * (1 - fraction), h]]

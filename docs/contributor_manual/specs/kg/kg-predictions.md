@@ -362,7 +362,7 @@ and sees the remaining suggestions dashed and absent from every count.
   leaves the list and Edit › Undo brings it back; a refusal or failure is an alert naming the reason. a11y:
   `kg.suggested.menu.accept`, `kg.suggested.menu.reject`, `kg.suggested.menu.not-now`.
   *Test wanted:* SuggestedLinksSectionTests.swift.
-- `kg.predict.app-reads-the-generated-client` — **[PARTIAL]** (#7369, #3677) app. Every prediction call goes through
+- `kg.predict.app-reads-the-generated-client` — **[PARTIAL]** (#7369, #8141) app. Every prediction call goes through
   the generated client and a store (`kg.render.one-typed-path-to-the-engine`). Built: service methods for every
   route (`EntityService+KnowledgeGraph.swift`). Not built: they send hand-written paths and return raw data; no
   store; no view reads them. *Test wanted:* SuggestedLinksSectionTests.swift.

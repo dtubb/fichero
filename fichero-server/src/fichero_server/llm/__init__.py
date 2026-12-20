@@ -451,8 +451,9 @@ def _record_usage(
     INFO. Centralizes the logging shape so chat / chat_structured /
     apple_chat / apple_structured all emit identically formatted lines
     that downstream consumers can parse uniformly."""
-    from fichero_server.llm import spend
+    from fichero_server.llm import provider_status, spend
 
+    provider_status.note_answered(provider)
     if method != "batch":  # a batch's answer was booked by its row, at the batch price (#5940)
         spend.note_actual(_priced_usd(provider, model, input_tokens, output_tokens, cache_read_tokens, place,
                                       provider_cost_usd, resolved_model),
@@ -877,50 +878,6 @@ def _log_provider_quota_hit(
         pass
 
 
-def _extract_exc_status_code(exc: BaseException) -> int | None:
-    """Pull a status code off common provider exception shapes."""
-    for attr in ("status_code", "status", "http_status", "code"):
-        value = getattr(exc, attr, None)
-        try:
-            if value is not None:
-                return int(value)
-        except (TypeError, ValueError):
-            continue
-
-    response = getattr(exc, "response", None)
-    if response is not None:
-        for attr in ("status_code", "status"):
-            value = getattr(response, attr, None)
-            try:
-                if value is not None:
-                    return int(value)
-            except (TypeError, ValueError):
-                continue
-    return None
-
-
-def _extract_exc_message(exc: BaseException) -> str:
-    parts = [type(exc).__name__, str(exc)]
-    for attr in ("message", "detail", "error"):
-        value = getattr(exc, attr, None)
-        if isinstance(value, str):
-            parts.append(value)
-        elif value is not None:
-            parts.append(str(value))
-    response = getattr(exc, "response", None)
-    if response is not None:
-        for attr in ("text", "reason", "content"):
-            value = getattr(response, attr, None)
-            if isinstance(value, str):
-                parts.append(value)
-            elif value is not None:
-                parts.append(str(value))
-    body = getattr(exc, "body", None)
-    if body is not None:
-        parts.append(str(body))
-    return " ".join(part for part in parts if part)
-
-
 def _is_provider_quota_error(exc: BaseException) -> tuple[bool, int | None, str]:
     """Return quota detection status, status code, and a detail string."""
     status_code = _extract_exc_status_code(exc)
@@ -973,6 +930,9 @@ def _raise_provider_quota_error(
     is_quota, status_code, detail = _is_provider_quota_error(exc)
     if not is_quota:
         return
+    from fichero_server.llm import provider_status
+
+    provider_status.note_refused(config.provider, status_code, detail)
     _log_provider_quota_hit(config.provider, model=config.model, detail=detail)
     raise ProviderQuotaError(
         config.provider,
@@ -4468,13 +4428,17 @@ async def _apple_intelligence_structured(
 # =============================================================================
 
 
+from fichero_server.llm.provider_status import extract_exc_message as _extract_exc_message  # noqa: E402,F401  (moved: it reads provider refusals)
+from fichero_server.llm.provider_status import extract_exc_status_code as _extract_exc_status_code  # noqa: E402,F401
+from fichero_server.llm.providers import PROVIDERS, ProviderType  # noqa: E402  (the local servers' default addresses live in the catalog)
+
 _OPENAI_COMPATIBLE_BASE_URLS: dict[str, str] = {
     # Providers that speak OpenAI's chat-completions API but live at a
     # different base URL. ChatOpenAI handles them via base_url override;
     # the per-config api_base wins when set, these are the defaults.
-    "ollama": "http://localhost:11434/v1",
-    "lmstudio": "http://localhost:1234/v1",
-    "omlx": "http://localhost:8000/v1",
+    "ollama": PROVIDERS[ProviderType.ollama].default_api_base or "",
+    "lmstudio": PROVIDERS[ProviderType.lmstudio].default_api_base or "",
+    "omlx": PROVIDERS[ProviderType.omlx].default_api_base or "",
     "groq": "https://api.groq.com/openai/v1",
     "together": "https://api.together.xyz/v1",
     "deepseek": "https://api.deepseek.com/v1",

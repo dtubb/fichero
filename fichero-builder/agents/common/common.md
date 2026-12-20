@@ -33,6 +33,8 @@ up; when it cites a heading, read that heading before touching the area.
 
 - Code: jcodemunch. `search_symbols` to locate, `get_file_outline` before opening a file, `get_symbol_source` to read one
   symbol, `find_references` before changing anything shared. Read a whole file only when you are about to edit it.
+- The index is your first move, before any Read: the brief's `## Likely code` block names the files to outline first. More than
+  8 whole-file Reads before your first commit earns a nudge. Your DONE message says how many index calls you made.
 - Docs: jdocmunch, the same way, for the manual and the specs.
 - Without an index, `git grep -n '<name>'` then read the one file, and say so in the DONE message.
 
@@ -47,7 +49,17 @@ up; when it cites a heading, read that heading before touching the area.
 ## Your rungs, then the ladder's
 
 Run your own cheap rungs in the foreground (never background a check and wait: the turn ends and nothing is committed):
-lint on the changed files, the named test files one at a time, and the guards for the areas you touched.
+lint on the changed files, a quick single test file here, and the guards for the areas you touched.
+By default the wider runs go to GitHub's runners, not this Mac: commit, then
+- every scripts/check_*.py before DONE: `builder-try --guards $(grep -L -E 'swiftlint|xcode[b]uild|xcrun' scripts/check_*.py | xargs -n1 basename | sed 's/[.]py$//')`
+  (the few that need the Mac's Swift tools are left to the ladder);
+- any test run wider than a few files (a whole directory or tier): `builder-try --tests <dir>`;
+- a Swift change: prove it builds with `builder-try --compile`, and its unit tests with
+  `builder-try --swift-tests FicheroTests/Suite[/test]`, naming the suites your change touches (the whole plan, a bare
+  `--swift-tests`, has base reds that are not yours). You never run Xcode's tools yourself.
+It waits, prints the run's URL and its verdict (a red names the failing guards, tests or compiler errors), and says FELL BACK
+when it ran them here instead: that is fine. A Swift try that cannot start says NOT RUN. A try never lands anything: the
+ladder still runs the real build after you.
 
 The builder's ladder runs after you, elsewhere, and you cannot run it: the project's full checks, your tests red on the
 base and green on your head, the build, then a reviewer who reads the whole diff. A red there comes back as a new brief.

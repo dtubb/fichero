@@ -41,7 +41,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, hosted_track, jail, journal, land_tool, models, nightly, remote_lane, safety, tip_watch, train, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
+from fichero_builder.queue_merge import _merge_outside, claimed, snapshot
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -361,38 +362,6 @@ def save(lanes: list[dict]) -> None:
     # one lane a line, by the C encoder (#7762: `indent=1` is the pure-Python encoder, 0.28 s for the 3.7 MB file, 10 to 14 times a tick)
     tmp.write_text('{"lanes": [\n' + ",\n".join(json.dumps({k: v for k, v in x.items() if k != "_base"}) for x in lanes) + "\n]}\n")
     tmp.replace(path())
-
-
-def snapshot(lane: dict) -> None:
-    """What the file held for this lane when the tick took its copy (kept in the copy as `_base`, never written): `store` tells a change
-    made from outside since then from the tick's own."""
-    lane["_base"] = {"cursor": lane["cursor"], "order": [x["step"] for x in lane["steps"]],
-                     "steps": {x["step"]: json.dumps(x, sort_keys=True) for x in lane["steps"]}}
-
-
-def _merge_outside(lane: dict, fresh: dict) -> None:
-    """#6589 reliab-1: a `queue park`, `move` or `drop` made while the tick held its copy is kept: a step the tick left as it loaded
-    it takes the file's version, goes when the file dropped it, and the file's order and cursor stand when the tick did not move them."""
-    base = lane.get("_base")
-    if base is None:
-        return
-    theirs = {x["step"]: x for x in fresh["steps"]}
-    mine = []
-    for x in lane["steps"]:
-        was = base["steps"].get(x["step"])
-        if was is not None and json.dumps(x, sort_keys=True) == was:  # the tick did not touch it
-            if x["step"] not in theirs:
-                continue  # dropped from outside
-            x = theirs[x["step"]]
-        mine.append(x)
-    names = {x["step"] for x in mine}
-    mine += [x for x in fresh["steps"] if x["step"] not in names]  # a step added from outside
-    if [x["step"] for x in lane["steps"]] == base["order"]:  # the tick did not reorder: the file's order stands
-        rank = {x["step"]: i for i, x in enumerate(fresh["steps"])}
-        mine.sort(key=lambda x: rank.get(x["step"], len(rank)))
-    lane["steps"][:] = mine
-    if lane["cursor"] == base["cursor"]:
-        lane["cursor"] = fresh["cursor"]
 
 
 def store(lane: dict, expect: tuple | None = None) -> bool:
@@ -721,7 +690,7 @@ def claim(lane: dict, s: dict) -> bool:
             return False
         f["state"], s["state"], s["issues"] = "sent", "sent", f["issues"]
         save(lanes)
-    return True
+    return claimed(lane, s["step"], f["issues"])
 
 
 ACTIVE = ("sent", "said-done", "done", "checking", "reviewing", "fixing", "done-not-landed")  # a step state in which a worker or a check is at work
@@ -1010,7 +979,7 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     writing = lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] in ACTIVE  # the lane's session is at work on a later step
     heads, key = tuple(x["head"] for x in held), lane["id"] + "#stage"
     fut = (chains or {}).get(key)
-    if fut is None and chains is not None:
+    if fut is None and chains is not None and not DRAIN[0]:  # #8091: no stage check starts while the loop drains for a re-exec
         chains[key] = chains["pool"].submit(_run_stage, procs, lane, [dict(x) for x in held])
         chains[key].heads = heads
         return False
@@ -1573,7 +1542,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s.pop("train_cleared", None)
             back = {"ok": False, "kind": "conflict", "why": f"cleared by {tid}, but it no longer merges onto the land branch", "findings": output.split(TRAIN_CONFLICT, 1)[-1]}
         elif rc:
-            s.pop("train_cleared", None)  # blocked, it no longer holds the train's later steps (train_waits)
+            s["was_cleared"] = s.pop("train_cleared", None)  # blocked, it no longer holds the train's later steps (train_waits); "already-landed" now means landed
             return block(s, f"cleared by {tid}; the landing refused: {output}")
         else:
             r = {"ok": True, "head": s["head"], "landed_by_train": tid, "review": s.get("review") or ""}
@@ -1646,14 +1615,15 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if (ran := getattr(f, "head", h0)) != h0:  # the chain ran on an OLDER head: a `builder done` at a newer one cancelled it. It ends silently: no alert, no tell, no finding (manager 2026-11-03)
             journal.append("queue", lane=lane["id"], step=s["step"], state="stale-result", detail=f"the check of {ran[:9]} was cancelled by {h0[:9]}: dropped without a word")
             return True
-    if r.get("kind") == "rules-newer":  # local.safe.follow-before-refuse: the step waits for its check, which the followed code runs
+    if r.get("kind") in ("rules-newer", "drain-held"):  # local.safe.follow-before-refuse, #8091: the step goes again on the new code, no round
         s["state"] = "done"
         s.pop("settling", None)
         store(lane, expect=(s["step"], h0))
         return True
-    # the ONE claim of the chain's outcome: a compare-and-set of (step, head) under the queue lock. Every write a chain makes to the step
-    # is `store(expect=...)` (the stage callbacks above, this claim); after it the step is `settling`, which `builder done` refuses, so no
-    # outcome below (landed, blocked, a fix brief) can overwrite a newer head, and no unlocked read decides anything (review -92/-94/-96).
+    if r.get("kind") == "already-landed" and s.get("was_cleared"):  # 12-18 15:55: a cleared step's landing errored (RPC failed), yet origin has every commit: it LANDED
+        r = {"ok": True, "head": s.get("head", ""), "landed_by_train": s.setdefault("train_cleared", s.pop("was_cleared")), "review": s.get("review") or ""}
+    # the ONE claim of the chain's outcome: a compare-and-set of (step, head) under the queue lock. Every write a chain makes to the step is `store(expect=...)`
+    # (the stage callbacks above, this claim); after it the step is `settling`, which `builder done` refuses, so no outcome below (landed, blocked, a fix brief) can overwrite a newer head, and no unlocked read decides anything (review -92/-94/-96).
     if not r["ok"] or not r.get("head"):
         s["settling"] = True
         if r.get("head"):
@@ -1744,8 +1714,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         burn_landed(procs, lane, s, r["head"], chains)
         issue_actions_landed(procs, lane, r["head"])
         return True
-    if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed): every commit is on origin already; the step IS landed
-        # a worker lane's step with no commits over origin is never landed (#6589 2026-11-20: catalogue-1): it falls to the block below
+    if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed); a worker lane's step with no commits over origin is never landed (#6589, catalogue-1): it falls to the block below
         close_alerts(lane["id"], s["step"], "already on origin")
         fresh_stop()
         lane["cursor"] += 1
@@ -3107,7 +3076,7 @@ def start_error_block(block, lane: dict, s: dict, why: str, tail: str, evidence:
     why, mark = f"{why} (start error class: {cls})", f"(start error class: {cls})"
     rows = journal.rows()
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-    if same := next((r["id"] for r in rows if r.get("event") == "alert" and r["id"] not in answered and mark in r.get("what", "")), None):
+    if same := next((r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r["id"] not in answered and mark in r.get("what", "")), None):
         journal.append("recover", rule="start-error-one-alert", lane=lane["id"], step=s["step"], error_class=cls, alert=same,
                        detail=f"{why}: alert {same} is open for this class")
         return block(s, why, evidence=evidence, quiet=True)
@@ -3120,7 +3089,6 @@ WORKER_CLI_AT = [0.0]  # in memory: so the first tick after a start checks
 
 def worker_cli_when_due(procs: Procs, chains: dict | None) -> None:
     """local.run.worker-cli-current: at start and hourly, the worker's claude matches the manager's and takes every lane's model."""
-    from fichero_builder import worker_cli
     every = WORKER_CLI_HELD_S if worker_cli.HELD[0] else WORKER_CLI_S  # held: probed every few minutes, so a new sign-in frees it soon
     if procs.worker_cli is None or any(t.name == "worker-cli" and t.is_alive() for t in BUILDS) or time.time() - WORKER_CLI_AT[0] < every:
         return
@@ -3306,7 +3274,7 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
             tmux_as_worker(j, "send-keys", "-t", wins[0], "Enter")
 
     def redeliver(lane, step):
-        return nudge(lane, f"Read {brief_of(step)} and do what it says; end your turn with the DONE line it names.")
+        return nudge(lane, jail.redelivery_text(lane.get("feed"), brief_of(step)))
 
     def stop_retry(lane_id, step, aid):
         lane = next((x for x in load() if x["id"] == lane_id), None)
@@ -3805,13 +3773,6 @@ ABANDONED: set = set()  # tids the loop timed out while their thread still ran: 
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
 
-def _keep_finding(st: dict, back: dict) -> None:
-    """local.train.sent-back-keeps-its-finding: what a train said about a step it sent back stays on the step, with the guards it names,
-    until the step's head changes or the manager retries it."""
-    st["train_finding"] = (back.get("findings") or back.get("why") or "")[-3000:]
-    st["train_finding_guards"] = sorted(set(re.findall(r"\bcheck_[a-z0-9_]+\b", st["train_finding"])))
-
-
 def _waiting_for_train() -> list[tuple[dict, dict]]:
     """[(lane, step)] of every step in state `train` of the lanes in [loop].only, wherever the lane's cursor stands, oldest first (the
     train's queue order; local.train.steps-off-cursor-still-board); a stacked step comes right behind the step under it, and not at all
@@ -3897,10 +3858,10 @@ def _train_memory(save_it: bool = False) -> None:
     MEMORY_READ[0] = True
     with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
         d = json.loads(f.read_text())
-        TRAIN_SIZE[0], RECENT[:] = int(d.get("size", 0)), [str(r) for r in d.get("recent", [])][-5:]
+        TRAIN_SIZE[0], RECENT[:] = (lift := lambda n: max(n, min(TRAIN[0].size_min, TRAIN[0].max_steps)) if n else n)(int(d.get("size", 0))), [str(r) for r in d.get("recent", [])][-5:]
         for a in ("docs", "other"):
             m = (d.get("areas") or {}).get(a) or {"size": TRAIN_SIZE[0], "recent": RECENT}
-            AREA_MEM[a] = ([int(m.get("size", 0))], [str(r) for r in m.get("recent", [])][-5:])
+            AREA_MEM[a] = ([int(m.get("size", 0)) if a == "docs" else lift(int(m.get("size", 0)))], [str(r) for r in m.get("recent", [])][-5:])
         GATE.update({str(a): [str(r) for r in g][-5:] for a, g in (d.get("gate") or {}).items()})
 
 
@@ -3933,7 +3894,7 @@ def _gathering(waiting: list, base_tid: str = "") -> bool:
     if _now() - oldest >= g * 60:
         return False
     have = {x["id"] for x, _s in waiting}
-    near = [f"{x['id']}/{s['step']}" for x in load() if _ours(x) and x["id"] not in have and not x.get("paused") for s in x["steps"] if s["state"] in GATHERING]
+    near = [f"{x['id']}/{s['step']}" for x in load() if _ours(x) and x["id"] not in have and not x.get("paused") for s in x["steps"] if s["state"] in GATHERING and (not TRAIN[0].by_area or s.get("train_area") in (None, *{w.get("train_area") for _l, w in waiting}))]  # by area, only a same or unclassified one rides along
     if near and GATHER_TOLD[0] != oldest:
         GATHER_TOLD[0] = oldest
         journal.append("train", state="train-gathering", waiting=len(waiting), near=near[:8],
@@ -4429,7 +4390,7 @@ def apply_train(res: train.Result, spec: list) -> None:
     with journal.Lock("queue"):
         lanes = load()
         for lane in lanes:
-            for st in lane["steps"]:
+            for st in list(lane["steps"]):  # a copy: _park reorders the lane's steps
                 key = f"{lane['id']}/{st['step']}"
                 if key not in heads or st["state"] != "train" or st.get("train_id") != res.id or st.get("head") != heads[key]:
                     continue
@@ -4461,10 +4422,12 @@ def apply_train(res: train.Result, spec: list) -> None:
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-conflict-held", other=", ".join(earlier),
                                    detail=f"{res.id}: conflicts with {', '.join(earlier)} in the train: it waits for them to land, then is rebased onto origin")
                     continue
+                elif key in res.back and ci.park_if_same_red(lane, st, res.back[key], res.id, _park, alerts):
+                    continue
                 elif key in res.back:
                     st["train_back"] = {"ok": False, **res.back[key]}
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
-                    _keep_finding(st, res.back[key])
+                    ci.keep_finding(st, res.back[key])
                 elif res.result == "unresolved" and not res.base_red and not res.tooling and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
                     # local.train.unresolved-rides-alone: unresolved with others, then alone, on a base that judged: the red is its own
                     red = next((r for r in reversed(res.rungs) if not r.get("ok") and r.get("tail")), {})
@@ -4644,11 +4607,12 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(reconcile_when_due, procs, chains)
     _safe(uv_prune_when_due, procs, chains)
     _safe(worker_cli_when_due, procs, chains)
+    _safe(try_run.when_due, procs)  # #8091: the workers' tries on GitHub ([ci].try_share; 0 = off)
     _safe(deps_when_due, procs, chains)
     _safe(gh_watch_when_due, procs, chains)
     if getattr(procs, "root", ""):
-        from fichero_builder import scratch
-        _safe(scratch.daily, procs.root)
+        from fichero_builder import pin_prune, scratch, worker_reap
+        _safe(scratch.daily, procs.root), _safe(pin_prune.when_due, procs.root), _safe(worker_reap.when_due, procs.root)  # local.pin.hourly-prune; #8091 test-run cap
     if not busy:
         _safe(verify_when_idle, procs, chains)
         if getattr(procs, "root", ""):  # housekeeping at a quiet tick: the ladders' old scratch dirs (run.scratch-sweep)
@@ -5115,8 +5079,8 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
     After a follow (`followed`) only a dev build holds it: the chains' steps go again from queue.json, and the old process meanwhile
     read the landed rules with older code (2026-11-25 21:2x-21:39, alerts 1938-1948: every check refused "unknown rules" while
     nine busy lanes kept the quiet tick from coming)."""
-    chain_runs = not followed and not drain_grace_over() and any(not f.done() for k, f in (chains or {}).items() if k != "pool")
-    return code_mark(root) != mark and not chain_runs and not any(t.is_alive() for t in builds) and (not train_running() or check_tool.runner_waiting())
+    chain_runs = reexec_wait.holds(chains, DRAIN_SINCE[0]) if followed else not drain_grace_over() and any(not f.done() for k, f in (chains or {}).items() if k != "pool")  # #8091
+    return code_mark(root) != mark and not chain_runs and not any(daily_lock.holds(t) for t in builds) and (not train_running() or check_tool.runner_waiting())
 
 
 def train_running() -> bool:
@@ -5134,7 +5098,7 @@ def follow_due() -> bool:
 
 
 def reexec() -> None:  # the tests replace this
-    os.execv(sys.executable, [sys.executable, "-m", "fichero_builder", *sys.argv[1:]])
+    daily_lock.exec_self([sys.executable, "-m", "fichero_builder", *sys.argv[1:]], journal.STATE / DAILY)  # #8091: a waiting daily build is cut
 
 
 def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: float = 30.0, once: bool = False, forever: bool = False,
@@ -5237,7 +5201,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         if heartbeat and root and follow_due():  # a landing (or a hand push) of builder code: the loop follows it, never mid-train
             FOLLOWED_AT[0] = time.time()
             try:
-                FOLLOWED[0] = FOLLOWED[0] or follow_landed(root, out).startswith("followed")
+                FOLLOWED[0] = follow_landed(root, out).startswith("followed") or FOLLOWED[0]  # always asked: a hand-moved start must not end follows
             except Exception:  # noqa: BLE001 - following is housekeeping, never the loop's death
                 journal.append("loop", state="follow-error", detail=traceback.format_exc()[-1000:])
         if heartbeat and root and rules_mark(root) != rmark:  # #7762: a rules-only edit is read in place
@@ -5270,7 +5234,7 @@ def follow_landed(root, out=print, why: str = "") -> str:
     """local.loop.follows-landed-code (2026-11-25 16:42, alerts 1902-1909: a landing added `[check].swift_tests`; the loop's older
     checkout refused every check for 80 minutes until a person updated it). When the land branch's tip changed the builder
     package or harness.toml since the loop's own checkout HEAD: with `[loop].follow_landed = true` the checkout goes to that tip,
-    its own harness.toml kept as it was, and the loop re-execs onto it at once, only a dev build holding it (one `loop` row `followed`);
+    its own harness.toml edits carried as a patch, and the loop re-execs onto it at once, only a dev build holding it (one `loop` row `followed`);
     a checkout with other local changes, or follow_landed off while the tip's rules refuse this code, is ONE alert per tip.
     '' or what it did."""
     from fichero_builder import check_tool
@@ -5330,10 +5294,9 @@ def follow_landed(root, out=print, why: str = "") -> str:
     dirty = [ln[3:] for ln in git("status", "--porcelain", "--untracked-files=no").stdout.splitlines() if ln[3:] != "harness.toml"]
     if dirty:
         return say(f"its checkout has local changes ({', '.join(dirty[:5])}): it was not updated; update {root} by hand")
-    keep = (Path(root) / "harness.toml").read_text()
-    r = git("fetch", "-q", repo, tip)
-    r = r if r.returncode else git("checkout", "-q", "-f", "--detach", tip)
-    (Path(root) / "harness.toml").write_text(keep)  # the loop's own rules stay as they were, whatever the checkout did
+    r, clash = rules_carry.move(git, root, repo, tip)  # the loop's own harness.toml edits ride on the tip's rules as a patch (#8091)
+    if clash:  # they do not apply: the old file stays whole, one alert a tip (follow.tip is written above)
+        alert("-", "loop-rules", clash, str(root), ["retry"])
     if r.returncode:
         return say(f"the update to {tip[:9]} failed: {(r.stderr or r.stdout).strip()[-200:]}")
     journal.append("loop", state="followed", **({"why": why} if why else {}), detail=f"the loop's checkout went from {head[:9]} to the landed {tip[:9]} ({len(changed.stdout.split())} builder file(s)); it re-execs now, a running dev build first")
@@ -5437,10 +5400,10 @@ def table() -> list[list[str]]:
 TRAIN_CONFLICT = "TRAIN MERGE CONFLICT\n"  # `builder landed --train`: the cleared head no longer merges onto the land branch
 
 
-def landed_argv(root, lane_id: str, head: str, push: bool) -> list[str]:
+def landed_argv(root, lane_id: str, head: str, push: bool, step: str = "") -> list[str]:
     """`builder landed` for a lane: the verdict store `builder work`'s chain wrote under the lane's name."""
     return [sys.executable, "-m", "fichero_builder", "landed", head, "--root", str(root), "--state", str(journal.STATE),
-            "--verdicts", str(journal.STATE / f"verdicts-{lane_id}.json"), "--keep-worktree", "--lane", lane_id] + (["--push"] if push else [])
+            "--verdicts", str(journal.STATE / f"verdicts-{lane_id}.json"), "--keep-worktree", "--lane", lane_id] + (["--step", f"{lane_id}/{step}"] if step else []) + (["--push"] if push else [])
 
 
 def check_head(root, lane_id: str, w=None) -> tuple[int, str]:
@@ -6088,7 +6051,7 @@ def real_procs(root) -> Procs:
 
     def start(lane, step):
         model, live = model_for(lane)
-        model = step.get("model_up") or model  # local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
+        model = models.up_model(model, step.get("model_up", ""))  # local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
         kind = worker_kind(live, lane.get("role", ""))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
         a = ns(lane, step)
         a.pinned = work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))  # #6466: the worker imports fichero_builder from here
@@ -6161,7 +6124,7 @@ def real_procs(root) -> Procs:
         # #6589: its own session, so launchd's kill of the loop job (kickstart -k) never reaches the worker's tmux server
         # #6869: the worker starts in a directory it made (the workroot is world-writable), and its TMPDIR and pytest's basetemp are inside it
         own = shlex.quote(str(Path(j.workroot) / f"work-{lane['id']}"))
-        env = f"export TMPDIR={own}/tmp PYTEST_ADDOPTS=--basetemp={own}/tmp/pytest"
+        env = f"export TMPDIR={own}/tmp PYTEST_ADDOPTS=--basetemp={own}/tmp/pytest PYTHONPYCACHEPREFIX={own}/pycache"  # 12-18: no pyc in a pin
         return subprocess.Popen([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", f"mkdir -p {own}/tmp && [ -d {own} ] && [ ! -L {own} ] && [ -O {own} ] && cd {own} && {env} && {cmd}"],
                                 stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True,
                                 cwd=j.workroot)  # the sudo'd shell inherits this directory: the owner's own may be unreadable to the worker (getcwd failed 2026-12-06)
@@ -6176,7 +6139,7 @@ def real_procs(root) -> Procs:
         if not pane.startswith("%"):
             return None
         a = ns(lane, step)
-        a.pinned = step.get("pinned") or work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))
+        a.pinned = step["pinned"] if Path(step.get("pinned") or "/-").is_dir() else work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))
         a.root, a.brief = a.pinned, str(feed / "brief.txt")
         lane["session_pin"] = a.pinned
         role = lane.get("role", "")
@@ -6232,7 +6195,7 @@ def real_procs(root) -> Procs:
         return r.returncode != 0 or not step.get("head") or train.swift_changed(r.stdout.split(), tuple(rules.get("check", {}).get("build_paths", ())))
 
     def landed(lane, head, push):
-        r = subprocess.run(landed_argv(root, lane["id"], head, push), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
+        r = subprocess.run(landed_argv(root, lane["id"], head, push, next((x["step"] for x in lane["steps"] if x.get("head") == head and x["state"] not in ("landed", "closed-out")), "")), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
         return r.returncode, (r.stdout + r.stderr)[-2000:]
 
     def land_cleared(lane, head, push, tid, key):

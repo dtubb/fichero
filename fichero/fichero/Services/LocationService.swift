@@ -33,7 +33,10 @@ class LocationService {
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw LocationServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, _):
+        case .undocumented(let statusCode, let payload):
+            if let words = await EngineErrorDetail.message(from: payload) {
+                throw LocationServiceError.validationError(words)
+            }
             throw LocationServiceError.unexpectedResponse(statusCode)
         }
     }

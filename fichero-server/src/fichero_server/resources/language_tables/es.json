@@ -2,7 +2,7 @@
   "language": "es",
   "and": "y",
   "at": "en",
-  "times": "veces",
+  "repeats_preposition": true,
   "subject_may_drop": true,
   "articles": {"f": "la", "m": "el"},
   "dating_verbs": ["fechado en", "fechada en", "se fecha en", "data de"],
@@ -33,6 +33,7 @@
     "after": "en {year} o después",
     "before": "en {year} o antes",
     "as_of": "a fecha de {year}",
+    "before_year_one": "{year} a. C.",
     "inferred": "{date} (fecha inferida)",
     "undated": "Sin fecha conocida:",
     "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]

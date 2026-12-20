@@ -71,7 +71,7 @@ def test_dispatch_names_the_workflow_the_pinned_ref_and_every_input():
     inputs = dict(a.split("=", 1) for a in run[6:] if a != "-f")
     assert inputs == {"sha": HEAD, "base": BASE, "paths": "fichero-builder/tests/test_a.py fichero-server/tests/unit/test_b.py",
                       "owed": "fichero-builder/tests/test_a.py", "key": key()}
-    assert ["git", "push", "-q", "--force", "origin", f"{HEAD}:refs/heads/lane-x"] in gh.calls
+    assert ["git", "push", "-q", "--force", "origin", f"{HEAD}:refs/heads/builder/lane-x"] in gh.calls
     assert ["git", "push", "-q", "--force", "origin", f"{PINNED}:refs/heads/{actions.GUARDS_REF}"] in gh.calls
 
 

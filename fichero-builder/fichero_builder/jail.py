@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass, field
@@ -77,7 +78,10 @@ class Jail:
 
     def argv(self, argv: list[str], cwd=None, env: dict | None = None) -> list[str]:
         """`argv` as the jailed user: clean environment (only `env`), HOME the user's own, optional cwd."""
-        env = {**(env or {}), "PATH": _path_with_git((env or {}).get("PATH", ""))}  # a real git first, never the xcrun shim
+        env = {**(env or {}), "PATH": _path_with_git((env or {}).get("PATH", "")),  # a real git first, never the xcrun shim
+               "PYTHONDONTWRITEBYTECODE": "1"}  # #8032: a run from a pinned tree leaves no __pycache__ the owner cannot delete
+        if self.workroot:  # pyc of pinned code go under the workroot, never into a pin the loop's user must be able to prune (12-18)
+            env.setdefault("PYTHONPYCACHEPREFIX", f"{self.workroot.rstrip('/')}/.pycache")
         e = [f"{k}={v}" for k, v in env.items() if k != "HOME"]
         home = env.get("HOME", "")
         if not (self.workroot and home.startswith(self.workroot.rstrip("/") + "/")):
@@ -148,3 +152,20 @@ def note_unjailed(j: Jail | None, what: str, **fields) -> None:
     if j is not None and not j.enabled:
         from fichero_builder import journal
         journal.append("unjailed", what=what, user=j.user, **fields)
+
+
+def readable_copy(feed: str | None, path: str) -> str:
+    """#8105: a file a message points a jailed worker at lives in the lane's inbox (`feed`, world-readable), never in the builder's
+    state dir, which the worker cannot read. Copies `path` there as `ref-<name>` (mode 0644) and returns the copy's path; with no
+    inbox (a lane that is not jailed) the path itself."""
+    if not feed or not Path(feed).is_dir():
+        return path
+    dest = Path(feed) / f"ref-{Path(path).name}"
+    shutil.copyfile(path, dest)
+    dest.chmod(0o644)
+    return str(dest)
+
+
+def redelivery_text(feed: str | None, brief: str) -> str:
+    """The message that points a worker at its step's brief again; it names the inbox copy (`readable_copy`), never a state path."""
+    return f"Read {readable_copy(feed, brief)} and do what it says; end your turn with the DONE line it names."

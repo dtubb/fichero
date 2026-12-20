@@ -8,18 +8,17 @@ Contract the tests fix:
   `app_db.revoke_client(client_id)`; `app_db.get_client(client_id)`.
 - `POST /api/auth/challenge {client_id}` -> 200 {nonce, expires_in, expires_at, engine_id}. Unknown or revoked
   client: 401, same body.
-- `POST /api/auth/sign-in {client_id, nonce, signature}`: the signature (base64 ECDSA-P256-SHA256) is over the
-  domain-separated message `"fichero-sign-in-v1" 0x00 engine_id 0x00 client_id 0x00 nonce 0x00 expires_at`, never
+- `POST /api/auth/sign-in {client_id, nonce, signature}`: the signature (base64 ML-DSA-65) is over the
+  domain-separated message `"fichero-sign-in-v2" 0x00 "ml-dsa-65" 0x00 engine_id 0x00 client_id 0x00 nonce 0x00 expires_at`, never
   the bare nonce (review 98: cross-engine relay). -> 200 {session_token, user, client}. Else 401 {"detail": "sign-in refused"}.
 - The session carries the client: `sessions.client_id`; `GET /api/auth/identity` shows `client.id`.
 """
 
+# ruff: noqa: F811  -- pytest fixtures are passed by name; the parameter shadows the imported fixture on purpose
 import base64
 import time
 
 import pytest
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
 
 from tests.signed_in import new_key, signature_for
 from tests.unit.security.test_sharing_probe_2026_10_01 import (  # noqa: F401
@@ -114,7 +113,7 @@ def test_the_bare_nonce_is_not_what_is_signed(alice_client):
     # Review 98: signing only the nonce is the relay hole; it must not verify.
     harness, _users, key, client = alice_client
     issued = _issue(harness, client.id)
-    bare = base64.b64encode(key.sign(issued["nonce"].encode(), ec.ECDSA(hashes.SHA256()))).decode()
+    bare = base64.b64encode(key.sign(issued["nonce"].encode())).decode()
     assert _sign_in(harness, client.id, issued, bare).status_code == 401
 
 

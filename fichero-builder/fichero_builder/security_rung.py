@@ -4,12 +4,15 @@ Five existing scanners do the finding (bandit, semgrep, osv-scanner, gitleaks); 
 diff feature. This module only READS their JSON into one table and applies the written thresholds; it writes no scanner. The waiver
 lints judge a batch's diff. `scripts/security_scan_run.py` runs the tools on the runner; `check_tool.security` applies these."""
 import datetime as _dt
+import json
+import os
 import re
 import tomllib
 from collections.abc import Callable
 
 SCANNERS = ("bandit", "semgrep", "osv-scanner", "gitleaks")
 WAIVER_MAX_DAYS = 90
+APPROVED_LABEL = "security-waiver-approved"
 GATE = {"bandit": "HIGH severity at MEDIUM confidence or better", "semgrep": "ERROR", "osv-scanner": "CVSS 7.0 or above, known-exploited, "
         "or a fix for a direct dependency", "gitleaks": "any finding"}
 _CONF = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
@@ -165,3 +168,25 @@ def gitleaks_config_problems(text: str) -> list[str]:
         if not (a.get("regexes") or a.get("paths")):
             out.append(f"scripts/gitleaks.toml allowlist {i}: an allowlist is by regexes or paths, never a blanket")
     return out
+
+
+def issue_is_approved(remote_url: str, n: int, why: dict | None = None) -> bool:
+    """The issue carries `security-waiver-approved` (only the owner or the manager applies it), read with a GET of the public REST API
+    for the repo in `remote_url` (a token from GH_TOKEN or GITHUB_TOKEN is sent when set). Any error, timeout, 403 or rate limit = not
+    approved, and `why[n]` then holds the reason ("not labelled" leaves it unset)."""
+    import urllib.request
+    try:
+        m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", remote_url.strip())
+        if not m:
+            raise LookupError(f"no github.com remote 'origin' ({remote_url.strip() or 'none'})")
+        req = urllib.request.Request(f"https://api.github.com/repos/{m.group(1)}/issues/{n}",
+                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "fichero-builder"})
+        if token := os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+            req.add_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            labels = [x.get("name") for x in json.load(resp).get("labels", [])]
+    except Exception as e:  # noqa: BLE001 - fail closed on anything
+        if why is not None:
+            why[n] = f"{type(e).__name__}: {e}"
+        return False
+    return APPROVED_LABEL in labels

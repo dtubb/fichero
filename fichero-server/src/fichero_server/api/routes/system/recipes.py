@@ -1706,6 +1706,7 @@ async def model_candidates(
     period: Optional[str] = None,
     worth_only: bool = False,
     q: Optional[str] = None,
+    bookmark_keys: Optional[list[str]] = Query(default=None, alias="keys", max_length=50, description="Only the cards with these bookmark keys (the key an add by address answers), 50 at most"),
     library_path: Optional[str] = Depends(optional_library_path),
 ) -> ModelCandidateList:
     """Every candidate for a step's job (a reader's by default; any job a card can name, #5619) for these scripts
@@ -1724,8 +1725,8 @@ async def model_candidates(
     too, the person's to choose with no rule rank: a line step reads Kraken's lines with them, as the bake-off
     counts them. With none, `period` is the open project's saved one (#7085). A card whose script, language, material and
     period all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and
-    `q` keeps the candidates whose name, id or short name contains it (any case). Refused (422), in words, for an unknown
-    script, language, material or job."""
+    `q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those bookmark keys, each
+    as it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown script, language, material or job."""
     from starlette.concurrency import run_in_threadpool
 
     from fichero_server.recipes.assemble import (
@@ -1884,9 +1885,8 @@ async def model_candidates(
     ) for c in sorted(cards, key=lambda c: (c.id != pick, _offered_order(c)[0] != 0, rank.get(c.id, len(rank) + 1), _offered_order(c), c.id))]
     if worth_only:  # the finder's list (owner 2026-10-23); without it every candidate, as Compare and the tests read it
         items = worth_listing(items, languages=tags)
-    if q and q.strip():
-        needle = q.strip().lower()
-        items = [i for i in items if needle in " ".join((i.name, i.id, i.short_name or "")).lower()]
+    needle = (q or "").strip().lower()  # an empty needle is in every name
+    items = [i for i in items if needle in " ".join((i.name, i.id, i.short_name or "")).lower() and (bookmark_keys is None or i.bookmark_key in bookmark_keys)]
     why, fix = _nothing_here_yet(items)
     return ModelCandidateList(
         job=job, items=items, count=len(items), sources=[CandidateSource(**s) for s in sources], why=why, fix=fix,
@@ -2083,12 +2083,12 @@ def _project_setup_view(db: Database) -> ProjectSetupView:
 
     library = _library(db)
     setup = read_project_setup(library)
-    redo = []
-    started = read_start(library)
-    if started and setup["recipe"]:  # the steps run so far, most recent first, then the recipe's own, planned without the pages (cheap)
+    started, redo = read_start(library), []
+    if started and setup["recipe"]:  # the recipe's own steps (planned without the pages), and those run so far
         planned = plan_start(setup["recipe"], stays_local=not places.may_leave_to(setup["answers"], "cloud"))
-        every = [*(started.get("ran") or []),
-                 *({"steps": w["steps"], "name": w.get("workflow") or ", ".join(w["steps"])} for w in planned["workflows"])]
+        own = [{"steps": w["steps"], "name": w.get("workflow") or ", ".join(w["steps"])} for w in planned["workflows"]]
+        order = [step for item in own for step in item["steps"]]  # #8116: every menu lists the recipe's run order, others last
+        every = sorted([*own, *(started.get("ran") or [])], key=lambda i: order.index(i["steps"][0]) if i["steps"] and i["steps"][0] in order else len(order))
         seen: set[tuple[str, ...]] = set()
         for item in every:
             if (key := tuple(item["steps"])) not in seen:

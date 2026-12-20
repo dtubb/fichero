@@ -52,7 +52,9 @@ def test_with_follow_on_the_loop_checkout_goes_to_the_landed_tip_and_keeps_its_o
     assert queue.follow_landed(live, out=lambda s: None).startswith("followed")
     assert g(live, "rev-parse", "HEAD") == g(eng, "rev-parse", "integration")
     assert (live / "fichero-builder" / "fichero_builder" / "x.py").read_text() == "new = 2\n", "the new code is on disk: the code-mark re-exec runs it"
-    assert (live / "harness.toml").read_text() == mine
+    # #8091: the loop's own edits ride on the tip's rules (the landed [check] key arrives too), never the old file whole
+    assert (live / "harness.toml").read_text() == mine.replace("[land]", "future_key = 1\n[land]")
+    assert g(live, "diff", "--cached", "--name-only") == "", "the index is left clean"
     assert [r["state"] for r in journal.read() if r["event"] == "loop"] == ["followed"] and not _alerts()
     assert queue.follow_landed(live, out=lambda s: None) == "", "once per tip"
 
@@ -277,3 +279,45 @@ def test_with_follow_before_refuse_a_running_train_does_not_hold_the_follow(monk
     monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
     assert queue.follow_due()
     assert not queue.restart_due(("old",), ".", {}, followed=True) or queue.check_tool.runner_waiting(), "the re-exec still waits for the train"
+
+
+def test_the_loop_asks_follow_landed_at_every_due_tick_even_after_a_follow(monkeypatch):
+    """Live 2026-12-18: a hand restart onto a moved checkout made the first follow "followed (already there)"; `FOLLOWED[0] or
+    follow_landed(...)` then never called follow_landed again, so follow.tip stayed at 08885b714, a touched follow.now was never read,
+    and 9fc90a80f waited for a hand restart (00:13-06:00 the same, after 6f88aead8). The call comes first; FOLLOWED only accumulates."""
+    import ast
+    import inspect
+    src = inspect.getsource(queue.run)
+    (node,) = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Assign) and ast.unparse(n.targets[0]) == "FOLLOWED[0]"]
+    first = node.value.values[0] if isinstance(node.value, ast.BoolOp) else node.value
+    assert "follow_landed(" in ast.unparse(first), "follow_landed is evaluated before FOLLOWED[0], so `or` never skips it"
+
+
+def test_a_follow_with_no_edits_of_its_own_takes_the_tip_rules_as_landed(repos):
+    """#8091 (12-18: the committed [train] never ran because a follow kept the loop's file whole): no hand edit = the landed rules."""
+    eng, live, rules = repos
+    (eng / "harness.toml").write_text(rules + "[loop]\nfollow_landed = true\n")
+    g(eng, "commit", "-qam", "b2: the rules the loop runs")
+    g(live, "fetch", "-q", "origin"), g(live, "checkout", "-q", "--detach", "origin/integration")  # live == committed: nothing to carry
+    (eng / "fichero-builder" / "fichero_builder" / "x.py").write_text("newer = 3\n")
+    (eng / "harness.toml").write_text(rules + "[loop]\nfollow_landed = true\n[train]\nmin_steps = 2\n")
+    g(eng, "commit", "-qam", "c: [train] changes")
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed")
+    assert (live / "harness.toml").read_text() == (eng / "harness.toml").read_text()
+    assert g(live, "status", "--porcelain", "--untracked-files=no") == "" and not _alerts()
+
+
+def test_edits_that_clash_with_the_landed_rules_keep_the_old_file_whole_and_are_one_alert(repos):
+    eng, live, rules = repos
+    mine = rules.replace('branch = "integration"', 'branch = "integration"  # the loop\'s own note') + "[loop]\nfollow_landed = true\n"
+    (live / "harness.toml").write_text(mine)
+    (eng / "fichero-builder" / "fichero_builder" / "x.py").write_text("newer = 3\n")
+    (eng / "harness.toml").write_text(rules.replace("[land]", "future_key = 1\n[land]").replace('"integration"', '"integration"  # landed note'))
+    g(eng, "commit", "-qam", "c: the same line changed")
+    assert queue.follow_landed(live, out=lambda s: None).startswith("followed"), "the code still moves"
+    assert g(live, "rev-parse", "HEAD") == g(eng, "rev-parse", "integration")
+    assert (live / "harness.toml").read_text() == mine, "a patch that does not apply keeps the old file whole, no conflict markers"
+    assert g(live, "diff", "--cached", "--name-only") == "", "the index is left clean"
+    got = _alerts()
+    assert len(got) == 1 and "loop-rules" in got[0]["id"] and "do not apply" in str(got[0])
+    assert queue.follow_landed(live, out=lambda s: None) == "" and len(_alerts()) == 1, "one alert a tip"

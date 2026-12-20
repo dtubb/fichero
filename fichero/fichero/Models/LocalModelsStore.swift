@@ -1,6 +1,7 @@
 import FicheroAPIClient
 import Foundation
 import Observation
+import OpenAPIRuntime
 import OSLog
 
 private let localModelsStoreLogger = Logger(subsystem: "app.fichero.fichero", category: "LocalModelsStore")
@@ -8,9 +9,19 @@ private let localModelsStoreLogger = Logger(subsystem: "app.fichero.fichero", ca
 enum LocalModelsError: LocalizedError {
     case requestFailed
     case unexpectedStatus(Int)
+    /// The engine refused and said why: its `detail`, shown as it is.
+    case refused(String)
+
+    /// The error for an undocumented status: the engine's `detail` when it gave one, else the status alone.
+    static func refused(_ statusCode: Int, _ payload: UndocumentedPayload) async -> LocalModelsError {
+        guard let words = await EngineErrorDetail.message(from: payload) else { return .unexpectedStatus(statusCode) }
+        return .refused(words)
+    }
 
     var errorDescription: String? {
         switch self {
+        case .refused(let words):
+            return words
         case .requestFailed:
             return "Request failed"
         case .unexpectedStatus(let statusCode):
@@ -187,8 +198,8 @@ final class LocalModelsStore {
             }
         case .unprocessableContent:
             throw LocalModelsError.requestFailed
-        case .undocumented(let statusCode, _):
-            throw LocalModelsError.unexpectedStatus(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await LocalModelsError.refused(statusCode, payload)
         }
     }
 
@@ -198,8 +209,8 @@ final class LocalModelsStore {
         case .ok(let okResponse):
             let usage = try okResponse.body.json
             return DiskUsageInfo(whisper: usage.whisper, embeddings: usage.embeddings, total: usage.total)
-        case .undocumented(let statusCode, _):
-            throw LocalModelsError.unexpectedStatus(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await LocalModelsError.refused(statusCode, payload)
         }
     }
 }

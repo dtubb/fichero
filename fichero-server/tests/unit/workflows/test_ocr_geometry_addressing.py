@@ -381,36 +381,29 @@ def test_geometry_unavailable_refuses_to_describe_a_captured_result():
         )
 
 
-def test_pdf_page_with_no_text_layer_says_produced_nothing():
+def _text_layer_of(tmp_path, text):
+    """The text-layer geometry of a one-page PDF written here, holding `text` or nothing."""
+    from fichero_server.media.ocr_geometry import from_pdf_text_layer
+    from fichero_server.media.pdf_render import PdfPages
+    from tests.pdf_writer import write_pdf
+
+    with PdfPages(write_pdf(tmp_path / "page.pdf", [text or ""])) as pdf:
+        return from_pdf_text_layer(pdf, 0)
+
+
+def test_pdf_page_with_no_text_layer_says_produced_nothing(tmp_path):
     """A scan is not a blank page, and it is not an un-run workflow either."""
-    import fitz
+    from fichero_server.media.ocr_geometry import PDF_TEXT_LAYER_FLAG
 
-    from fichero_server.media.ocr_geometry import PDF_TEXT_LAYER_FLAG, from_pymupdf_page
-
-    doc = fitz.open()
-    try:
-        page = doc.new_page()
-        geometry = from_pymupdf_page(page, page_index=0)
-    finally:
-        doc.close()
+    geometry = _text_layer_of(tmp_path, None)
     assert geometry.boxes == []
     assert geometry.metadata[PDF_TEXT_LAYER_FLAG] is False
     assert geometry_status(geometry) is OCRGeometryStatus.PRODUCED_NOTHING
     assert "no text layer" in geometry.metadata[GEOMETRY_REASON_KEY]
 
 
-def test_pdf_page_with_a_text_layer_says_captured():
-    import fitz
-
-    from fichero_server.media.ocr_geometry import from_pymupdf_page
-
-    doc = fitz.open()
-    try:
-        page = doc.new_page()
-        page.insert_text((72, 72), "alpha beta gamma")
-        geometry = from_pymupdf_page(page, page_index=0)
-    finally:
-        doc.close()
+def test_pdf_page_with_a_text_layer_says_captured(tmp_path):
+    geometry = _text_layer_of(tmp_path, "alpha beta gamma")
     assert geometry_status(geometry) is OCRGeometryStatus.CAPTURED
     region = region_for_span(geometry, 0, 5)
     assert region is not None and region.boxes[0].text == "alpha"

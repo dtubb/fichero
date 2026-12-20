@@ -16,6 +16,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from _scan_files import scan_rglob
 from fichero_server.core import duckdb_session
 
 _POISON = r"""
@@ -174,3 +175,25 @@ def test_a_write_in_flight_does_not_stop_the_open_from_succeeding(tmp_path, monk
     finally:
         other.execute("ROLLBACK")
     assert duckdb_session.checkpoint_tolerating_writers(db.conn, "test") is True
+
+
+#: Files with an ALTER ... ADD COLUMN that run only inside `Database`'s open-time migrations, which end in one CHECKPOINT.
+_RUNS_UNDER_THE_OPEN_CHECKPOINT = {"db/migrations/schema.py"}
+
+
+def test_every_module_that_adds_a_column_checkpoints_after_it():
+    import re
+
+    src = Path(__file__).resolve().parents[3] / "src" / "fichero_server"
+    bare = []
+    for path in sorted(scan_rglob(src, "*.py")):
+        text = path.read_text()
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("#", '"""')))
+        if not re.search(r"ALTER TABLE[^\n]*\n?[^\n]*ADD COLUMN", code):
+            continue
+        rel = path.relative_to(src).as_posix()
+        if rel in _RUNS_UNDER_THE_OPEN_CHECKPOINT:
+            continue
+        if not re.search(r"CHECKPOINT|checkpoint_tolerating_writers\(|_checkpoint_after_migrations\(", code):
+            bare.append(rel)
+    assert not bare, f"ALTER ... ADD COLUMN with no CHECKPOINT in the module (an ALTER left in the WAL cannot be replayed): {bare}"

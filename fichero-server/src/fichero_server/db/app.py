@@ -30,7 +30,7 @@ from fichero_server.core.duckdb_session import checkpoint_tolerating_writers, co
 from pydantic import BaseModel
 from fichero_server.db.storage import settings
 from fichero_server.models import (
-    P256_ALGORITHM,
+    ML_DSA_65_ALGORITHM, P256_ALGORITHM,
     ActionAudit,
     AccountClient,
     AccountInvite,
@@ -1952,8 +1952,7 @@ class AppDatabase:
     # =========================================================================
 
     def create_client(
-        self, *, user_id: str, kind: str, name: str, host: str = "", public_key_pem: str,
-        key_algorithm: str = P256_ALGORITHM,
+        self, *, user_id: str, kind: str, name: str, host: str = "", public_key_pem: str, key_algorithm: str = ML_DSA_65_ALGORITHM,
     ) -> AccountClient:
         """Register a client's public key for a person (multiuser-always-on)."""
         client = AccountClient(
@@ -1997,8 +1996,8 @@ class AppDatabase:
     def user_has_key(self, user_id: str) -> bool:
         with self._lock:
             row = fetch_one(self.conn.execute(
-                "SELECT 1 FROM clients WHERE user_id = ? AND public_key_pem <> '' AND revoked_at IS NULL LIMIT 1",
-                [user_id],
+                "SELECT 1 FROM clients WHERE user_id = ? AND public_key_pem <> '' AND revoked_at IS NULL AND key_algorithm = ? LIMIT 1",
+                [user_id, ML_DSA_65_ALGORITHM],
             ))
         return row is not None
 

@@ -148,7 +148,9 @@ def _claim_on(db, doc: Document, artifact: Artifact) -> KnowledgeClaim:
 # Machinery, not content: ids, the pass a row now lives in, and `version`, the edit counter a
 # write's `expected_version` is checked against (#5268). A derived row (a page not converted yet)
 # has no stored row, so its version is None; a converted row starts at 1. Nobody reads it.
-_MAY_DIFFER = ("id", "pass_id", "provisional", "version")
+# Likewise the facts a STORED row carries and a derived one cannot: its write time, and the label facts of the reading
+# stored under it (`counting_basis`, `read_by`, #6451). The shown words (`text`) and level stay compared.
+_MAY_DIFFER = ("id", "pass_id", "provisional", "version", "updated_at", "counting_basis", "read_by")
 
 
 def _seam(client, doc_id: str) -> dict:

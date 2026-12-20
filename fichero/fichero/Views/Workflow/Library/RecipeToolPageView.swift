@@ -5,17 +5,17 @@ struct RecipeToolPageView: View {
     let tool: ToolInfo
 
     var body: some View {
-        let page = RecipeToolPage(tool)
+        let toolPage = RecipeToolPage(tool)
         Form {
             Section {
-                Text(page.name).font(.title2.bold())
-                Text(page.sentence).foregroundStyle(.secondary)
+                Text(toolPage.name).font(.title2.bold())
+                Text(toolPage.sentence).foregroundStyle(.secondary)
             }
-            Section("Takes") { lines(page.takes) }
-            Section("Makes") { lines(page.makes) }
-            Section("Model") { Text(page.modelKind) }
-            Section("Tested") { Text(page.testedLine) }
-            if let instructions = page.instructions {
+            Section("Takes") { lines(toolPage.takes) }
+            Section("Makes") { lines(toolPage.makes) }
+            Section("Model") { Text(toolPage.modelKind) }
+            Section("Tested") { Text(toolPage.testedLine) }
+            if let instructions = toolPage.instructions {
                 Section("Instructions") { Text(instructions).font(.callout).textSelection(.enabled) }
             }
         }

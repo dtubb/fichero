@@ -125,49 +125,11 @@ def get_app_database() -> AppDatabase:
 # =============================================================================
 
 
-@router.get("/catalog", response_model=ProviderCatalogListResponse)
-def list_provider_catalog() -> ProviderCatalogListResponse:
-    """List all available providers from the catalog, sorted by sort_order."""
-    result = []
-    for info in list_catalog_providers():
-        result.append(
-            ProviderCatalogResponse(
-                type=info.type.value,
-                name=info.name,
-                description=info.description,
-                api_key_env=info.api_key_env,
-                api_key_url=info.api_key_url,
-                is_local=info.is_local,
-                is_builtin=info.is_builtin,
-                supports_chat=info.supports_chat,
-                supports_vision=info.supports_vision,
-                supports_embeddings=info.supports_embeddings,
-                supports_streaming=info.supports_streaming,
-                default_model=info.default_model,
-                has_api_key=has_api_key(info.type.value) if not info.is_local else True,
-                icon=info.icon,
-                logo_asset=info.logo_asset,
-                color=info.color,
-                sort_order=info.sort_order,
-                **_about_fields(info.type.value),
-            )
-        )
-    result.sort(key=lambda x: x.sort_order)
-    return ProviderCatalogListResponse(items=result, count=len(result))
+def _catalog_response(info) -> ProviderCatalogResponse:
+    from fichero_server.llm.usage import _registry_entry
 
-
-@router.get(
-    "/catalog/{provider_type}",
-    response_model=ProviderCatalogResponse,
-)
-def get_catalog_provider(provider_type: str) -> ProviderCatalogResponse:
-    """Get info about a specific provider type."""
-    info = get_provider_info(provider_type)
-    if not info:
-        raise HTTPException(
-            status_code=404, detail=f"Provider type not found: {provider_type}"
-        )
-
+    entry = (_registry_entry(info.default_model or "", info.type.value) or {}) if not info.is_local else {}
+    per_token_in, per_token_out = entry.get("input_cost_per_token"), entry.get("output_cost_per_token")
     return ProviderCatalogResponse(
         type=info.type.value,
         name=info.name,
@@ -187,6 +149,11 @@ def get_catalog_provider(provider_type: str) -> ProviderCatalogResponse:
         color=info.color,
         sort_order=info.sort_order,
         **_about_fields(info.type.value),
+        takes_api_base=info.takes_api_base,
+        default_api_base=info.default_api_base,
+        price_per_mtok_in=round(per_token_in * 1_000_000, 6) if per_token_in is not None else None,
+        price_per_mtok_out=round(per_token_out * 1_000_000, 6) if per_token_out is not None else None,
+        what_it_does=info.what_it_does or info.description,
     )
 
 
@@ -196,6 +163,28 @@ def _about_fields(provider_type: str) -> dict[str, str | None]:
 
     found = about(provider_type)
     return found._asdict() if found else {}
+
+
+@router.get("/catalog", response_model=ProviderCatalogListResponse)
+def list_provider_catalog() -> ProviderCatalogListResponse:
+    """List all available providers from the catalog, sorted by sort_order."""
+    result = [_catalog_response(info) for info in list_catalog_providers()]
+    result.sort(key=lambda x: x.sort_order)
+    return ProviderCatalogListResponse(items=result, count=len(result))
+
+
+@router.get(
+    "/catalog/{provider_type}",
+    response_model=ProviderCatalogResponse,
+)
+def get_catalog_provider(provider_type: str) -> ProviderCatalogResponse:
+    """Get info about a specific provider type."""
+    info = get_provider_info(provider_type)
+    if not info:
+        raise HTTPException(
+            status_code=404, detail=f"Provider type not found: {provider_type}"
+        )
+    return _catalog_response(info)
 
 
 # =============================================================================
@@ -272,27 +261,42 @@ def list_providers(
     synthetic = always_present_local_providers(configured)
     synthetic_ids = {p.id for p in synthetic}
 
-    items = [
-        ProviderResponse(
+    from fichero_server.llm import provider_status, spend
+    from fichero_server.llm.egress import current_library, project_allows_leaving
+
+    library = current_library()
+
+    def spent(provider_type: str) -> tuple[float | None, float | None]:
+        return spend.provider_spend_usd(library, provider_type) if library else (None, None)
+
+    items = []
+    for p in [*configured, *synthetic]:
+        kind = p.provider_type.value
+        month_usd, total_usd = spent(kind)
+        state = provider_status.state_of(kind)
+        items.append(ProviderResponse(
             id=p.id,
             name=p.name,
-            provider_type=p.provider_type.value,
+            provider_type=kind,
             api_base=p.api_base,
-            place=_row_place(p.provider_type.value, p.api_base),
+            place=_row_place(kind, p.api_base),
             enabled=p.enabled,
             sort_order=p.sort_order,
             # Synthetic local rows need no key; True means "no key required",
             # matching the catalog route's is_local handling.
-            has_api_key=(
-                True if p.id in synthetic_ids else has_api_key(p.provider_type.value)
-            ),
+            has_api_key=True if p.id in synthetic_ids else has_api_key(kind),
             created_at=p.created_at.isoformat(),
-        )
-        for p in [*configured, *synthetic]
-    ]
+            spend_usd_this_month=month_usd,
+            spend_usd_total=total_usd,
+            needs_credit=state == provider_status.NEEDS_CREDIT,
+            over_limit=state == provider_status.OVER_LIMIT,
+        ))
 
     items.sort(key=lambda item: item.sort_order)
-    return ProviderListResponse(items=items, count=len(items))
+    return ProviderListResponse(
+        items=items, count=len(items),
+        cloud_allowed=project_allows_leaving(library) if library else None,
+    )
 
 
 def create_provider_impl(

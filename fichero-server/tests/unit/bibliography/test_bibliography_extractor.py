@@ -70,29 +70,10 @@ def test_merge_does_not_mutate_base():
 # ===========================================================================
 
 
-def pdf_with_info(path, info):
-    """Write a one-page PDF whose info dictionary holds ``info`` (PDF keys: Title, Author, ...)."""
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
-        b"<< " + b" ".join(b"/" + k.encode() + b" (" + v.encode() + b")" for k, v in info.items()) + b" >>",
-    ]
-    out = b"%PDF-1.4\n"
-    offsets = []
-    for number, body in enumerate(objects, 1):
-        offsets.append(len(out))
-        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
-    xref = len(out)
-    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
-    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
-    out += b"trailer\n<< /Size %d /Root 1 0 R /Info 4 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
-    path.write_bytes(out)
-    return path
-
-
 def _pdf(tmp_path, info):
-    return pdf_with_info(tmp_path / "paper.pdf", info)
+    from tests.pdf_writer import write_pdf
+
+    return write_pdf(tmp_path / "paper.pdf", [""], size=(200, 200), info=info)
 
 
 def test_pdf_metadata_maps_fields(tmp_path):

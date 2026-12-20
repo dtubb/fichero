@@ -20,6 +20,8 @@ extension PreviewMarkupToolsRow {
             orderButton
             brushButton
             paintButton
+            expandButton(.expandVertical)
+            expandButton(.expandHorizontal)
             labeled("Simplify") { SimplifySliderButton(windowState: windowState) }
         }
     }
@@ -129,6 +131,28 @@ extension PreviewMarkupToolsRow {
             .help("Select Brush — brush over segments to select them; ⌥ takes away, [ and ] change the size (hold B for one stroke)")
             .accessibilityLabel("Select Brush")
             .accessibilityIdentifier("segmentEditor.tool.brush")
+        }
+    }
+
+    /// Expand Vertically (V) and Expand Horizontally (H) (`segment-editor.expand-one-axis`): drag over the selected
+    /// segments to move one edge along that axis only; chosen, it stays until another tool is chosen.
+    private func expandButton(_ tool: SegmentFlagTool) -> some View {
+        let vertical = tool == .expandVertical
+        let armed = windowState?.activeSegmentTool == tool
+        let name = vertical ? "Expand Vertically" : "Expand Horizontally"
+        return labeled(name) {
+            Button {
+                windowState?.chooseSegmentTool(armed ? nil : tool)
+            } label: {
+                Image(systemName: vertical ? "arrow.up.and.down" : "arrow.left.and.right")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(armed ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+            .help(vertical
+                ? "Expand Vertically — drag over the selected segments to grow or shrink them vertically (V)"
+                : "Expand Horizontally — drag over the selected segments to grow or shrink them horizontally (H)")
+            .accessibilityLabel(vertical ? "Expand Vertically" : "Expand Horizontally")
+            .accessibilityIdentifier("segmentEditor.tool.\(vertical ? "expandVertically" : "expandHorizontally")")
         }
     }
 

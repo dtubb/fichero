@@ -150,6 +150,11 @@ def _outline(repo: str, f: str) -> list[str]:
     return [f"{m.group(1)} ({text.count(chr(10), 0, m.start(1)) + 1})" for m in OUTLINE.finditer(text)][:12]
 
 
+def outlined(repo: str, files: list[str], binary: str = "") -> dict[str, list[str]]:
+    """{file: symbols} for existing files: the code map's outline when it answers, else the regex outline."""
+    return (codemap.outlines(binary, repo, files) if binary and files else None) or {f: _outline(repo, f) for f in files}
+
+
 def _importers(repo: str, files: list[str], limit: int = 5) -> list[str]:
     """Python files that import one of `files` by module name (git grep; Swift has no file imports)."""
     out: list[str] = []
@@ -201,7 +206,7 @@ def where_map(spec_path, step: str, repo: str, binary: str, issues=()) -> list[s
     to_write = [(f.rsplit("/", 1)[0] + "/", f) for f in paths if "." in f.rsplit("/", 1)[-1] and not (Path(repo) / f).exists()
                 and (Path(repo) / f).parent.is_dir()]  # a file the step writes: its directory exists already
     files = named + _importers(repo, named)
-    found = (codemap.outlines(binary, repo, files) if files else None) or {f: _outline(repo, f) for f in files}
+    found = outlined(repo, files, binary)
     return [*(f"{d} (the directory the spec's design names)" for d in dirs),
             *(f"{d} (where {f} goes; it does not exist yet)" for d, f in to_write),
             *(f"{f}: {', '.join(syms) or '(no symbols)'}" for f, syms in found.items())]

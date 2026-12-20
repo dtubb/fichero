@@ -229,6 +229,8 @@ def test_a_train_waiting_for_the_build_lock_builds_before_a_lane_that_waited_lon
     import threading
     import time
     monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.5)  # the train's linger (#8107) holds the next daily step a little longer
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.3)
     cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
     order = []
     holder = open(tmp_path / "build.lock", "a")
@@ -250,8 +252,30 @@ def test_a_train_waiting_for_the_build_lock_builds_before_a_lane_that_waited_lon
     holder.close()
     lane.join(5), tr.join(5)
     assert order == ["train", "lane"]
-    assert not list(tmp_path.glob("build.lock.train-*")), "the train's wait file goes with its turn"
+    assert [p.name.rsplit("-", 1)[1] for p in tmp_path.glob("build.lock.train-*")] == ["linger"], "the train's wait file goes with its turn"
     assert any(r.get("state") == "build-lock-yield" for r in journal.read())
+
+
+def test_after_a_trains_rung_its_next_swift_rung_goes_before_a_checks_build_for_train_linger_s(state, monkeypatch, tmp_path):
+    """#8107 (train 044159 spent about 50 of its 55 min on the build lock: between its Swift rungs a check's Swift run took it, 6-12 min
+    each): for TRAIN_LINGER_S after a train's rung under the lock, a check's build yields; after that it builds as before."""
+    import threading
+    import time
+    monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.5)  # the train's linger (#8107) holds the next daily step a little longer
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.6)
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    with check_tool.build_lock(cfg, train=True):
+        pass
+    t0, got = time.time(), []
+    th = threading.Thread(target=lambda: check_tool.build_lock(cfg, train=False).__enter__() and None or got.append(time.time() - t0))
+    th.start()
+    th.join(5)
+    assert got and got[0] >= 0.5, f"the check waited out the train's linger: {got}"
+    assert any(r.get("state") == "build-lock-yield" for r in journal.read())
+    stale = time.time() - 10
+    __import__("os").utime(next(tmp_path.glob("build.lock.train-*-linger")), (stale, stale))
+    assert not check_tool._train_waiting(tmp_path / "build.lock"), "a linger older than TRAIN_LINGER_S holds nothing"
 
 
 def test_a_second_train_sees_the_build_runner_busy_while_a_build_holds_the_lock(state, tmp_path):
@@ -508,3 +532,63 @@ def test_a_train_waiting_on_the_build_lock_held_by_the_daily_builds_says_so(stat
     d.join(5), tr.join(5)
     (row,) = [r for r in journal.read() if r.get("state") == "build-lock-wait"]
     assert row["rung"] == "train t7" and "daily-builds" in row["holder"] and "the daily builds" in row["detail"]
+
+
+def test_a_checks_timed_wait_never_jumps_a_waiting_train_and_the_train_says_how_long_it_waited(state, monkeypatch, tmp_path):
+    """#8107: a check's Swift test rung takes the lock with `wait_s`; that branch took it from under a waiting train. Now it lets go and
+    retries within its own wait, and the train's rung writes one build-lock-got row with the seconds it waited."""
+    import time
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.0)
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    (tmp_path / f"build.lock.train-{__import__('os').getpid()}-1").write_text("train t")  # a live train waits
+    t0 = time.time()
+    with pytest.raises(TimeoutError):
+        with check_tool.build_lock(cfg, train=False, wait_s=0.4):
+            pass
+    assert time.time() - t0 >= 0.4, "the check waited its own wait out instead of taking the lock"
+    (tmp_path / f"build.lock.train-{__import__('os').getpid()}-1").unlink()
+    with check_tool.build_lock(cfg, train=False, wait_s=0.4):
+        pass
+    with check_tool.build_lock(cfg, train=True):
+        pass
+    got = [r for r in journal.read() if r.get("state") == "build-lock-got"]
+    assert len(got) == 1 and got[0]["waited_s"] >= 0
+
+
+def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_builds_next_step(state, tmp_path, monkeypatch):
+    """#8091 (12-18 13:23-13:32: train 132251's build waited 535 s on daily-builds): each daily build takes the build lock anew and
+    yields to a waiting train, so the train builds between daily steps; the daily builds log a start and an end row."""
+    import threading
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"), build_remote="air:fg", daily_builds={"sim": ("x",), "tests": ("y",)})
+    order, first_in, let_first_go = [], threading.Event(), threading.Event()
+    monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
+    monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.5)  # the train's linger (#8107) holds the next daily step a little longer
+
+    def remote(root, cfg_, cmd, name, *a, **k):
+        with check_tool.build_lock(cfg_, train=False):
+            order.append(f"daily {name}")
+            if name == "sim":
+                first_in.set()
+                let_first_go.wait(5)
+        return {"state": "green"}
+    monkeypatch.setattr(check_tool, "_remote_build", remote)
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, **k: subprocess.CompletedProcess([], 0, b"2048\n", b""))
+    d = threading.Thread(target=check_tool.daily_builds, args=(str(tmp_path), cfg))
+    d.start()
+    assert first_in.wait(5)
+
+    def train():
+        with check_tool.build_lock(cfg, train=True):
+            order.append("train")
+            time.sleep(0.3)  # the daily builds' next step must not slip in while the train builds
+    tr = threading.Thread(target=train)
+    tr.start()
+    for _ in range(100):  # the train's want file is down before the first daily step lets go
+        if list(tmp_path.glob("build.lock.train-*")):
+            break
+        time.sleep(0.02)
+    let_first_go.set()
+    d.join(10), tr.join(10)
+    assert order == ["daily sim", "train", "daily tests"]
+    rows = [r for r in journal.read() if r.get("event") == "daily-builds"]
+    assert [r["state"] for r in rows] == ["start", "end"] and rows[0]["builds"] == ["sim", "tests"] and rows[1]["took_s"] >= 0 and rows[1]["freed_mb"] == 2

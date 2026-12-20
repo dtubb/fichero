@@ -142,11 +142,11 @@ def next_size(size: int, result: str, cfg: Cfg) -> int:
 def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
     """`since`: when each waiting step began to wait. A train starts at min_steps, or when the oldest has waited max_wait_min.
     Speed idea 12 (#6589): with `recent` (the last train results), both scale by 2**(1 - 2g), g their green share: all green halves
-    them, half green keeps them, all red doubles them; min_steps stays within [1, max_steps]."""
+    them, half green keeps them, all red doubles them; min_steps stays within [min(min_steps, 3), max_steps]: a configured 3 is never adapted below it (an ordinary train costs a build)."""
     steps, wait = cfg.min_steps, cfg.max_wait_min
     if recent:
         f = 2 ** (1 - 2 * sum(1 for r in recent if r in ("green", "conflict")) / len(recent))
-        steps, wait = min(cfg.max_steps, max(1, round(cfg.min_steps * f))), cfg.max_wait_min * f
+        steps, wait = min(cfg.max_steps, max(min(cfg.min_steps, 3), round(cfg.min_steps * f))), cfg.max_wait_min * f
     return bool(since) and (len(since) >= steps or now - min(since) >= wait * 60)
 
 
@@ -346,15 +346,15 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             if infra and ok is False and row.get("infra_final"):  # its retry on another runner was spent inside the rung
                 res.rungs.append(row)
                 raise Infra(res, t_start, f"{name}: {row['infra']}", row.get("runner") or "")
-            if infra and ok is False and row.get("infra"):  # proved nothing: once more, on the next runner
+            if infra and (ok is False and row.get("infra") or ok is None and row.get("base_not_run")):  # proved nothing (#8091: or its base did not run): once more
                 res.rungs.append({**row, "retried": True})
                 _stop(res, t_start, deadline, clock)
                 t0 = clock()
                 ok, out = rung(name, on, retry=True)
                 row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
-                if ok is False and row.get("infra"):
+                if ok is False and row.get("infra") or ok is None and row.get("base_not_run"):
                     res.rungs.append(row)
-                    raise Infra(res, t_start, f"{name}: {row['infra']}", row.get("runner") or "")
+                    raise Infra(res, t_start, f"{name}: {row.get('infra') or 'the base did not run: ' + out[:200]}", row.get("runner") or "")
             res.rungs.append(row)
             if ok is None:  # held: every build runner is down; the signal is the rung's own result, never the shared `rung.last`
                 raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red")
@@ -1307,7 +1307,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     False with `infra` and `runner` in its facts (`rung(.., retry=True)` is the second try, on a runner the first one did not use).
     `guard_data`: head -> the guard DATA files the manager approved for that step (queue.guard_data_for), kept as the candidate's copy
     at `guards` (#7728)."""
-    from fichero_builder import check_tool, hosted_swift, jail, journal, land_tool, machines
+    from fichero_builder import check_tool, hosted_swift, hosted_whole, jail, journal, land_tool, machines
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
     hosted = hosted_swift_setup(pinned, repo)
@@ -1455,7 +1455,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 g = guards_on(cand, list(only), data)
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
             if name == "whole-tests":
-                return whole_on(tree, cand, files)
+                return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()))
             if name in ("security", "perf"):
                 return scans_on(name, tree, cand, files)
             if name == "guards":
@@ -1484,11 +1484,11 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     res_h = hosted_run(cand, sel)  # every Mac's build slots are taken: the hosted run is the rung
                     hosted_swift.journal_row(res_h, tid, "rung")
                     return hosted_swift.as_rung(res_h)
-                if hosted[0].hosted_swift == "report":
+                if hosted[0].hosted_swift in ("report", "report-yml"):
                     mac_done, mac = threading.Event(), {}
 
                     def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it
-                        res_h = hosted_run(cand, sel)
+                        res_h = hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel)
                         mac_done.wait()
                         hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     side = threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")
@@ -1597,23 +1597,23 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             try:
                 btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
                 bonly = {d: tuple(x for x in fs if (Path(btree) / Path(d).parent / x).exists()) for d, fs in (only or {}).items()}  # a test the diff adds is not on the base
-                bdirs = tuple(d for d in dirs if not only or d.endswith(".py") or bonly.get(d))
+                held = {c.split("::")[0] for c in failing} | {h for c in failing for h, _f in check_tool.case_homes(btree, [d for d in dirs if not d.endswith(".py")], c.split("::")[0])}
+                bdirs = tuple(d for d in dirs if (not only or d.endswith(".py") or bonly.get(d)) and (d in held or not held & set(dirs)))  # #8091: only the reds' packages
                 b = check_tool.green_runs(btree, [], bdirs, cfg, 1800, only=bonly or None)
                 bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
                 if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
                     # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative
-                    pyfiles = [d for d in dirs if d.endswith(".py")]
-                    groups, nran = check_tool._by_package(pyfiles), len(b.get("runs") or [])
+                    groups, nran = check_tool._by_package(pyfiles := [d for d in bdirs if d.endswith(".py")]), len(b.get("runs") or [])
                     unrun_files = {x for g in groups[nran:] for x in g}  # the file groups after the last one that ran
-                    unrun_dirs = [d for d in dirs if not d.endswith(".py")][max(0, nran - len(groups)):]
+                    unrun_dirs = [d for d in bdirs if not d.endswith(".py")][max(0, nran - len(groups)):]
 
                     def unjudged(f: str) -> bool:
                         if f in unrun_files:
                             return True
-                        homes = [d for d, _f in check_tool.case_homes(btree, [d for d in dirs if not d.endswith(".py")], f)]
+                        homes = [d for d, _f in check_tool.case_homes(btree, [d for d in bdirs if not d.endswith(".py")], f)]
                         return not homes and f not in pyfiles or any(d in unrun_dirs for d in homes)
                     if any(unjudged(c.split("::")[0]) for c in failing):
-                        return {"ok": False, "failing": []}  # a candidate red may lie in a package the base never reached: unjudged
+                        return {"ok": False, "failing": [], "stdout_tail": f"the base stopped after {nran} package(s): " + ((b.get("stdout_tail") or "").strip().splitlines() or ["no output"])[-1]}
                 return {"ok": bool(b.get("ok")), "failing": bfail}
             finally:
                 if btree:

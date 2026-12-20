@@ -1,0 +1,139 @@
+"""#8091: a train's whole-tests on hosted Linux, report-only (hosted_whole.py, [ci].hosted_whole)."""
+from __future__ import annotations
+
+import pytest
+
+from fichero_builder import actions, check_tool, ci, hosted_whole, journal, push_gate
+
+CAND, BASE, PIN = "c" * 40, "b" * 40, "p" * 40
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    pinned = tmp_path / "pinned"
+    pinned.mkdir()
+    (pinned / "harness.toml").write_text('[ci]\nhosted_whole = "report"\nstart_min = 1\nwait_min = 2\n')
+    monkeypatch.setattr(hosted_whole, "REPORTED", set())
+    trees, sent = [], []
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda repo, head, pinned, cfg, overlay=True: trees.append(("made", head)) or "/tree")
+    monkeypatch.setattr(check_tool, "drop_tree", lambda repo, tree: trees.append(("dropped", tree)))
+    monkeypatch.setattr(check_tool, "_lines", lambda root, *a: [PIN])
+    monkeypatch.setattr(actions, "fetch_python", lambda *a, **k: sent.append(a) or {"state": "green", "run": 77})
+    monkeypatch.setattr(push_gate, "gitleaks_scan", lambda root, since, head, cfg: {"ok": True, "gitleaks_clean": True})
+    monkeypatch.setattr(check_tool, "push_blocker", lambda root, pinned, since, head, scan: "" if (scan or {}).get("gitleaks_clean") else "no clean scan")
+    return {"pinned": pinned, "trees": trees, "sent": sent}
+
+
+class Deferred:
+    """A thread factory that holds the target until the test runs it: the train's rung must return without it."""
+
+    def __init__(self):
+        self.jobs = []
+
+    def __call__(self, target, args, name, daemon):
+        self.jobs.append((target, args))
+        return self
+
+    def start(self):
+        pass
+
+    def run(self):
+        for target, args in self.jobs:
+            target(*args)
+
+
+def _beside(world, local, tid="t1", dirs=("fichero-builder/tests", "fichero-server/tests/unit/x/test_y.py"), start=None):
+    return hosted_whole.beside(local, "/tree", CAND, ["f.py"], repo="/repo", pinned=world["pinned"], tid=tid, base=BASE,
+                               cfg=check_tool.Config(), dirs=dirs, start=start or Deferred())
+
+
+def _rows():
+    return [r for r in journal.read() if r.get("state") == "train-python-report"]
+
+
+def test_off_runs_only_the_macs_rung_and_sends_nothing(world):
+    (world["pinned"] / "harness.toml").write_text("[ci]\n")
+    start = Deferred()
+    assert _beside(world, lambda *a: (True, "green"), start=start) == (True, "green")
+    assert start.jobs == [] and world["sent"] == [] and _rows() == []
+
+
+@pytest.mark.parametrize("local,hosted,agree", [((True, "g"), "green", True), ((False, "r"), "green", False), ((False, "r"), "red", True),
+                                                ((True, "g"), "red", False), ((None, "NOT RUN"), "green", None)])
+def test_report_returns_the_macs_result_at_once_and_journals_whether_the_hosted_run_agrees(world, monkeypatch, local, hosted, agree):
+    monkeypatch.setattr(actions, "fetch_python", lambda *a, **k: world["sent"].append(a) or {"state": hosted, "run": 77})
+    start = Deferred()
+    assert _beside(world, lambda *a: local, start=start) == local, "the rung is the Macs' own, never waiting for GitHub"
+    assert _rows() == [], "nothing journalled before the hosted half ran"
+    start.run()
+    (row,) = _rows()
+    assert row["hosted"] == hosted and row["run"] == 77 and row["agree"] is agree
+    assert row["local"] == {True: "green", False: "red", None: "not-run"}[local[0]]
+    (args,) = world["sent"]
+    assert args[1] == CAND and args[2] == "train-t1" and args[3] == PIN and args[4] == BASE
+    assert args[5] == ["fichero-builder/tests", "fichero-server/tests/unit/x/test_y.py"] and args[6] == [], "no owed files: green on the candidate"
+    assert world["trees"] == [("made", CAND), ("dropped", "/tree")], "the scan's own scratch tree, always removed"
+
+
+@pytest.mark.parametrize("scan", [{"ok": True, "not_run": True, "stdout_tail": "no runner"}, {"ok": False, "gitleaks_clean": False},
+                                  {"ok": True, "skipped": True}, {"ok": True}])
+def test_no_clean_gitleaks_scan_pushes_nothing(world, monkeypatch, scan):
+    monkeypatch.setattr(push_gate, "gitleaks_scan", lambda *a: scan)
+    start = Deferred()
+    _beside(world, lambda *a: (True, "g"), start=start)
+    start.run()
+    (row,) = _rows()
+    assert world["sent"] == [] and row["hosted"] == "not-run" and row["why"].startswith("not pushed") and row["agree"] is None
+
+
+def test_a_candidate_over_the_public_boundary_is_not_pushed_even_with_a_clean_scan(world, monkeypatch):
+    """#8091 (manager 2026-12-18): the candidate passes the same gate as a check's guards and Python rung, push_blocker, not gitleaks alone."""
+    seen = []
+    monkeypatch.setattr(check_tool, "push_blocker", lambda root, pinned, since, head, scan: seen.append((since, head)) or "the public boundary: x")
+    start = Deferred()
+    _beside(world, lambda *a: (True, "g"), start=start)
+    start.run()
+    (row,) = _rows()
+    assert seen == [(BASE, CAND)] and world["sent"] == [] and row["hosted"] == "not-run" and "public boundary" in row["why"]
+
+
+def test_a_path_python_check_does_not_run_is_reported_not_run_and_the_rung_still_runs(world):
+    start = Deferred()
+    assert _beside(world, lambda *a: (True, "g"), dirs=("fichero-cli/tests",), start=start) == (True, "g")
+    assert start.jobs == [] and _rows()[0]["hosted"] == "not-run"
+
+
+def test_a_train_reports_once_and_a_raising_rung_still_ends_the_report(world):
+    start = Deferred()
+
+    def boom(*a):
+        raise RuntimeError("rung died")
+    with pytest.raises(RuntimeError):
+        _beside(world, boom, start=start)
+    start.run()
+    assert _rows()[0]["local"] == "none", "the rung raised: no verdict, and the report did not wait out LOCAL_WAIT_S"
+    again = Deferred()
+    _beside(world, lambda *a: (True, "g"), start=again)
+    assert again.jobs == [], "the bisects and searches after the first whole-tests run are the Macs' alone"
+
+
+def test_an_error_in_the_hosted_half_is_a_not_run_row(world, monkeypatch):
+    def broken(*a, **k):
+        raise OSError("gh missing")
+    monkeypatch.setattr(actions, "fetch_python", broken)
+    start = Deferred()
+    _beside(world, lambda *a: (True, "g"), start=start)
+    start.run()
+    assert _rows()[0]["hosted"] == "not-run" and "gh missing" in _rows()[0]["why"]
+
+
+def test_the_key_is_off_or_report_and_the_repo_leaves_it_off():
+    import tomllib
+    from pathlib import Path
+    assert ci.load({"ci": {"hosted_whole": "report"}}).hosted_whole == "report" and ci.load({}).hosted_whole == "off"
+    with pytest.raises(ValueError):
+        ci.load({"ci": {"hosted_whole": "rung"}})
+    rules = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
+    assert ci.load(rules).hosted_whole == "off", "turned on by its own commit, once this code runs in the loop"

@@ -39,10 +39,11 @@ def fichero_actions_create(
 
 def fichero_actions_list_audit_log(
     *,
+    ids: Annotated[Optional[list[str]], Field(description="Only these audit rows (an undo's step and its new row), 50 at most")] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
 ) -> Any:
-    "List Audit Log\n\nRecent action-audit rows, newest first — the UI's undo-stack history.\n\n``before``/``after`` payloads are deliberately omitted (they can be large and\nare only needed server-side for inversion); this returns the lightweight\nactor/action/target/timestamp/undone shape the undo stack reads.\n\nRoute: GET /api/actions/audit (toolset `actions`; reads)."
-    return _rt.call("GET", "/api/actions/audit", params={"limit": limit})
+    "List Audit Log\n\nRecent action-audit rows, newest first — the UI's undo-stack history.\n\nWith ``ids`` (repeated, 50 at most), only the named rows, each read by its id, newest first; an unknown id matches nothing.\n\n``before``/``after`` payloads are deliberately omitted (they can be large and\nare only needed server-side for inversion); this returns the lightweight\nactor/action/target/timestamp/undone shape the undo stack reads.\n\nRoute: GET /api/actions/audit (toolset `actions`; reads)."
+    return _rt.call("GET", "/api/actions/audit", params={"ids": ids, "limit": limit})
 
 
 def fichero_actions_undo_set(
@@ -1066,7 +1067,7 @@ def fichero_auth_migrate_owner(
     client: Annotated[dict[str, Any], Field(description='FirstRunClient.')],
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
 ) -> Any:
-    'Migrate Owner\n\nGive an existing owner row its first key, once (multiuser.migrate-owner).\n\nSame guards as first-run. The key goes to the owner row only, never to another person.\n\nRoute: POST /api/auth/migrate-owner (toolset `auth`; changes data, as the agent account when one exists).'
+    "Migrate Owner\n\nGive an existing owner row its first key, once (multiuser.migrate-owner).\n\nAn owner whose only clients are P-256 counts as keyless (only live ML-DSA-65 clients count), so the app's new key is registered.\n\nSame guards as first-run. The key goes to the owner row only, never to another person.\n\nRoute: POST /api/auth/migrate-owner (toolset `auth`; changes data, as the agent account when one exists)."
     return _rt.call("POST", "/api/auth/migrate-owner", json=_rt.body({"client": client, "public_key_pem": public_key_pem}))
 
 
@@ -1106,24 +1107,22 @@ def fichero_auth_revoke_session(
 def fichero_auth_sign_in(
     *,
     client_id: Annotated[str, Field(description='Client Id.')],
-    message_version: Annotated[Optional[int], Field(description='Message Version. One of: 1, 2. Default: 1.')] = None,
     nonce: Annotated[str, Field(description='Nonce.')],
     signature: Annotated[str, Field(description='Signature.')],
 ) -> Any:
     'Sign In\n\nRoute: POST /api/auth/sign-in (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/sign-in", json=_rt.body({"client_id": client_id, "message_version": message_version, "nonce": nonce, "signature": signature}))
+    return _rt.call("POST", "/api/auth/sign-in", json=_rt.body({"client_id": client_id, "nonce": nonce, "signature": signature}))
 
 
 def fichero_auth_sign_in_by_key(
     *,
     client: Annotated[dict[str, Any], Field(description='DeviceClientBody.')],
-    message_version: Annotated[Optional[int], Field(description='Message Version. One of: 1, 2. Default: 1.')] = None,
     nonce: Annotated[str, Field(description='Nonce.')],
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
     signature: Annotated[str, Field(description='Signature.')],
 ) -> Any:
     'Sign In By Key\n\nSign in with a trusted key from a device the engine has not seen: on the first success the engine registers a new\n`device` client (named by the device, same key, same person); a repeat from the same device reuses that row.\n\nRoute: POST /api/auth/sign-in-by-key (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/sign-in-by-key", json=_rt.body({"client": client, "message_version": message_version, "nonce": nonce, "public_key_pem": public_key_pem, "signature": signature}))
+    return _rt.call("POST", "/api/auth/sign-in-by-key", json=_rt.body({"client": client, "nonce": nonce, "public_key_pem": public_key_pem, "signature": signature}))
 
 
 def fichero_authz_access_matrix(
@@ -2451,7 +2450,7 @@ def fichero_documents_missing_originals(
     *,
     folder_id: Annotated[Optional[str], Field(description="only this folder's pages")] = None,
 ) -> Any:
-    'Missing Originals\n\nLinked pages whose originals are not where the project says, in one place with the folders they were in\n(#5672): what the app shows with a Locate… button, instead of each step failing page by page. Null when none.\n\nRoute: GET /api/documents/missing-originals (toolset `documents`; reads).'
+    'Missing Originals\n\nLinked pages whose originals are not where the project says, with the folders they were in (#5672): what\nthe app shows with a Locate… button. None missing: `pages` 0 and how many were found; null when none is linked.\n\nRoute: GET /api/documents/missing-originals (toolset `documents`; reads).'
     return _rt.call("GET", "/api/documents/missing-originals", params={"folder_id": folder_id})
 
 
@@ -6292,6 +6291,15 @@ def fichero_organize_rename_set(
     return _rt.call("PATCH", f"/api/organize/sets/{set_id}", json=_rt.body({"label": label}))
 
 
+def fichero_pages_read_checked(
+    *,
+    document_id: Annotated[str, Field(description='Document Id')],
+    work: Annotated[Optional[str], Field(description='Work')] = None,
+) -> Any:
+    "Read Page Checked\n\nWhether this page's names (or statements) are checked now, who marked it and when, and, once a correction of the\nreading changed the text under the mark, the words saying so (`kg.teach.page-is-marked-by-a-person`, #5545).\n\nRoute: GET /api/pages/{document_id}/checked (toolset `pages`; reads)."
+    return _rt.call("GET", f"/api/pages/{document_id}/checked", params={"work": work})
+
+
 def fichero_renditions_get_image_chain(
     *,
     page_id: Annotated[str, Field(description='Page Id')],
@@ -6880,6 +6888,7 @@ def fichero_recipes_model_candidates(
     *,
     cloud_allowed: Annotated[Optional[bool], Field(description='Cloud Allowed')] = None,
     job: Annotated[Optional[str], Field(description='Job')] = None,
+    keys: Annotated[Optional[list[str]], Field(description='Only the cards with these bookmark keys (the key an add by address answers), 50 at most')] = None,
     languages: Annotated[Optional[str], Field(description='Languages')] = None,
     mac_memory_gb: Annotated[Optional[float], Field(description='Mac Memory Gb')] = None,
     material: Annotated[Optional[str], Field(description='Material')] = None,
@@ -6890,8 +6899,8 @@ def fichero_recipes_model_candidates(
     step: Annotated[Optional[str], Field(description='Step')] = None,
     worth_only: Annotated[Optional[bool], Field(description='Worth Only')] = None,
 ) -> Any:
-    'Model Candidates\n\nEvery candidate for a step\'s job (a reader\'s by default; any job a card can name, #5619) for these scripts\nand languages (comma-separated codes or names), from the shipped cards, the models on this Mac (and the\nperson\'s own Ollama and LM Studio servers), Kraken\'s model repository and Hugging Face, each as a\ncard saying where it came from and why it is offered, ranked by the rules\' fixed order (#5519,\n`source.find.by-need`). The network is never reached inside this call: with `online=true` the search is\nthe open project\'s Activity job (`search_job`, #5594), and this call answers at once with what the earlier\nsearches kept; a later call lists what the job found. Never searched when this engine works offline. The\nsearch is the step\'s own (#5668): readers for a reading job, and for another job Hugging Face by that job\'s\npipeline and Hub tags (`STEP_SEARCHES`); a job with no search of its own says so. With `step` (a step of the open project\'s recipe), the\nstep\'s reader now is marked `chosen` and listed first, the person\'s choice included when the finder would not\nlist it for these answers (#5660 item 8). Each candidate says plainly whether it ships with Fichero, is on this\nMac or can be downloaded, with its size (`availability`). With `period` ("16th century", "1650–1700"), a reader\nmade for it ranks first (#5683). For `read-a-line`, the page readers (Apple Vision, a vision model) are listed\ntoo, the person\'s to choose with no rule rank: a line step reads Kraken\'s lines with them, as the bake-off\ncounts them. With none, `period` is the open project\'s saved one (#7085). A card whose script, language, material and\nperiod all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and\n`q` keeps the candidates whose name, id or short name contains it (any case). Refused (422), in words, for an unknown\nscript, language, material or job.\n\nRoute: GET /api/recipes/candidates (toolset `recipes`; reads).'
-    return _rt.call("GET", "/api/recipes/candidates", params={"cloud_allowed": cloud_allowed, "job": job, "languages": languages, "mac_memory_gb": mac_memory_gb, "material": material, "online": online, "period": period, "q": q, "scripts": scripts, "step": step, "worth_only": worth_only})
+    'Model Candidates\n\nEvery candidate for a step\'s job (a reader\'s by default; any job a card can name, #5619) for these scripts\nand languages (comma-separated codes or names), from the shipped cards, the models on this Mac (and the\nperson\'s own Ollama and LM Studio servers), Kraken\'s model repository and Hugging Face, each as a\ncard saying where it came from and why it is offered, ranked by the rules\' fixed order (#5519,\n`source.find.by-need`). The network is never reached inside this call: with `online=true` the search is\nthe open project\'s Activity job (`search_job`, #5594), and this call answers at once with what the earlier\nsearches kept; a later call lists what the job found. Never searched when this engine works offline. The\nsearch is the step\'s own (#5668): readers for a reading job, and for another job Hugging Face by that job\'s\npipeline and Hub tags (`STEP_SEARCHES`); a job with no search of its own says so. With `step` (a step of the open project\'s recipe), the\nstep\'s reader now is marked `chosen` and listed first, the person\'s choice included when the finder would not\nlist it for these answers (#5660 item 8). Each candidate says plainly whether it ships with Fichero, is on this\nMac or can be downloaded, with its size (`availability`). With `period` ("16th century", "1650–1700"), a reader\nmade for it ranks first (#5683). For `read-a-line`, the page readers (Apple Vision, a vision model) are listed\ntoo, the person\'s to choose with no rule rank: a line step reads Kraken\'s lines with them, as the bake-off\ncounts them. With none, `period` is the open project\'s saved one (#7085). A card whose script, language, material and\nperiod all fit the project is never cut by the per-tier cap of `worth_only`; `worth_only=false` is Show All Models, and\n`q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those bookmark keys, each\nas it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown script, language, material or job.\n\nRoute: GET /api/recipes/candidates (toolset `recipes`; reads).'
+    return _rt.call("GET", "/api/recipes/candidates", params={"cloud_allowed": cloud_allowed, "job": job, "keys": keys, "languages": languages, "mac_memory_gb": mac_memory_gb, "material": material, "online": online, "period": period, "q": q, "scripts": scripts, "step": step, "worth_only": worth_only})
 
 
 def fichero_recipes_add_candidate_by_address(
@@ -7768,7 +7777,7 @@ def fichero_research_create_step(
     label: Annotated[str, Field(description='Label.')],
     order_index: Annotated[Optional[int], Field(description='Order Index. Default: 0.')] = None,
     task_id: Annotated[str, Field(description='Task Id.')],
-    tool: Annotated[str, Field(description='StepTool. One of: web_search, browser_navigate, document_fetch, local_search.')],
+    tool: Annotated[str, Field(description='StepTool. One of: web_search, browser_navigate, document_fetch, local_search, import, read_and_tag.')],
 ) -> Any:
     'Create Step\n\nRoute: POST /api/research/steps (toolset `research`; changes data, as the agent account when one exists).'
     return _rt.call("POST", "/api/research/steps", json=_rt.body({"config": config, "description": description, "label": label, "order_index": order_index, "task_id": task_id, "tool": tool}))
@@ -7793,12 +7802,13 @@ def fichero_research_create_task(
     assigned_to: Annotated[Optional[str], Field(description='Assigned To.')] = None,
     description: Annotated[Optional[str], Field(description='Description. Default: "".')] = None,
     metadata: Annotated[Optional[dict[str, Any]], Field(description='Metadata.')] = None,
+    milestone: Annotated[Optional[str], Field(description='Milestone. Default: "".')] = None,
     name: Annotated[str, Field(description='Name.')],
     plan_id: Annotated[str, Field(description='Plan Id.')],
     priority: Annotated[Optional[int], Field(description='Priority. Default: 0.')] = None,
 ) -> Any:
     'Create Task\n\nRoute: POST /api/research/tasks (toolset `research`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/research/tasks", json=_rt.body({"assigned_to": assigned_to, "description": description, "metadata": metadata, "name": name, "plan_id": plan_id, "priority": priority}))
+    return _rt.call("POST", "/api/research/tasks", json=_rt.body({"assigned_to": assigned_to, "description": description, "metadata": metadata, "milestone": milestone, "name": name, "plan_id": plan_id, "priority": priority}))
 
 
 def fichero_research_get_task(
@@ -7815,12 +7825,14 @@ def fichero_research_update_task(
     assigned_to: Annotated[Optional[str], Field(description='Assigned To.')] = None,
     description: Annotated[Optional[str], Field(description='Description.')] = None,
     metadata: Annotated[Optional[dict[str, Any]], Field(description='Metadata.')] = None,
+    milestone: Annotated[Optional[str], Field(description='Milestone.')] = None,
     name: Annotated[Optional[str], Field(description='Name.')] = None,
+    outcome: Annotated[Optional[str], Field(description='LeadOutcome. One of: found, not_found, requested.')] = None,
     priority: Annotated[Optional[int], Field(description='Priority.')] = None,
     status: Annotated[Optional[str], Field(description='TaskStatus. One of: pending, in_progress, completed, blocked, cancelled.')] = None,
 ) -> Any:
     'Update Task\n\nRoute: PATCH /api/research/tasks/{task_id} (toolset `research`; changes data, as the agent account when one exists).'
-    return _rt.call("PATCH", f"/api/research/tasks/{task_id}", json=_rt.body({"assigned_to": assigned_to, "description": description, "metadata": metadata, "name": name, "priority": priority, "status": status}))
+    return _rt.call("PATCH", f"/api/research/tasks/{task_id}", json=_rt.body({"assigned_to": assigned_to, "description": description, "metadata": metadata, "milestone": milestone, "name": name, "outcome": outcome, "priority": priority, "status": status}))
 
 
 def fichero_research_list_steps(
@@ -8854,7 +8866,7 @@ def fichero_source_settings_resolve_many(
 
 def fichero_sources_list(
 ) -> Any:
-    'List Sources\n\nList all source documents.\n\nRoute: GET /api/sources (toolset `sources`; reads).'
+    'List Sources\n\nList the source documents; one in the Trash is left out (#5406).\n\nRoute: GET /api/sources (toolset `sources`; reads).'
     return _rt.call("GET", "/api/sources")
 
 
@@ -10684,6 +10696,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_organize_create_set", "organize", "POST", "/api/organize/sets", fichero_organize_create_set),
     GeneratedTool("fichero_organize_delete_set", "organize", "DELETE", "/api/organize/sets/{set_id}", fichero_organize_delete_set),
     GeneratedTool("fichero_organize_rename_set", "organize", "PATCH", "/api/organize/sets/{set_id}", fichero_organize_rename_set),
+    GeneratedTool("fichero_pages_read_checked", "pages", "GET", "/api/pages/{document_id}/checked", fichero_pages_read_checked),
     GeneratedTool("fichero_renditions_get_image_chain", "renditions", "GET", "/api/pages/{page_id}/image-chain", fichero_renditions_get_image_chain),
     GeneratedTool("fichero_pairing_pair_addresses", "pairing", "GET", "/api/pair/addresses", fichero_pairing_pair_addresses),
     GeneratedTool("fichero_pairing_announce_next_certificate", "pairing", "POST", "/api/pair/certificate/next", fichero_pairing_announce_next_certificate),
@@ -11071,4 +11084,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pages", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)

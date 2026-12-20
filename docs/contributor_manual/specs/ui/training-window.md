@@ -7,6 +7,9 @@
 > a model changes only when you say so, and can be changed back.
 >
 > Design-led (Testing Constitution). **Status: SUPERSEDED AS A WINDOW 2026-12-10; what stays is DRAFT, not approved.**
+> The owner's rulings of 2026-12-18 on teaching a step (training is tied to the Recipes window and is of a step; the
+> long results open in the editor; Fine-tune and Distil are two buttons with two sources of data; the names are
+> pending) are recorded in `recipes-window.md`, under "Positions pending the owner" and in its section D.
 > The owner ruled on 2026-12-10 (paraphrased) that training is part of a step: a person fine-tunes a step in the
 > Recipes window, and there is no Training window. On 2026-12-11 sections A, C, D and E and the one-mechanism rule
 > moved to `recipes-window.md` (its section D), with their `training-window.*` ids and tests; section B (the window and

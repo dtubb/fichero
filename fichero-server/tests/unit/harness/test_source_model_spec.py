@@ -33,8 +33,9 @@ def _spec():
 def test_every_behaviour_is_in_exactly_one_build_order_step():
     defined, placed, _, _ = _spec()
     assert defined, "no behaviours found"
-    assert len(placed) == len(set(placed)), "a behaviour is placed in two steps"
-    assert set(placed) == defined
+    own = [i for i in placed if i in defined]  # a step also cites ids the slice files define ("Lines in" names them)
+    assert len(own) == len(set(own)), "a behaviour is placed in two steps"
+    assert set(own) == defined
 
 
 def test_behaviour_tests_table_matches_the_behaviours():

@@ -1,4 +1,6 @@
-"""local.release.close-after-owner-test: an issue closes once its fix is in a release AND the owner has tested it.
+"""local.release.close-after-owner-test: owner ruling 2026-12-17: an issue the person sees (label `landed`, set by the landing) closes
+when a published release carries it, with the release in the comment and a "Please check" list in the release notes; the owner reopens
+what fails. Any other issue was closed on landing (`landed.update_issues`). An issue without the label is still listed for the owner's verdict.
 
 `tag_release` (the publish stage's last act): every issue the release's landed commits cite since the previous release tag gets the label
 `in-release-<version>`, a comment naming what landed and one row on the owner's review list (item `rel-<version>-<N>`, area = the spec that
@@ -30,6 +32,20 @@ def spec_of(repo, number: int) -> str:
     return Path(r.stdout.split()[0]).stem if r.stdout.split() else ""
 
 
+SEES_HEADING = re.compile(r"^#+ .*What the person sees", re.M)
+
+
+def visible_numbers(root=None) -> set[int]:
+    """The issues a behaviour bullet owns in a spec file that has a "What the person sees" heading: read the spec tree once (#8090)."""
+    from fichero_builder import issue_reconcile
+    out: set[int] = set()
+    for p in sorted(Path(root or ROOT, SPECS).rglob("*.md")):
+        t = p.read_text()
+        if SEES_HEADING.search(t):
+            out |= {n for b in issue_reconcile.parse_bullets(p.name, t) for n in b.owned}
+    return out
+
+
 def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
     """One pass over the issues the release carries; returns one line per issue done. Re-running skips an issue already listed, before any gh call."""
     gh = gh or review_page._gh
@@ -40,25 +56,42 @@ def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
     for c in landed.cited_issues(repo, base, sha):
         by.setdefault(c["number"], []).append(c["commit"])
     out, listed = [], {i.get("id") for i in review_page.load()["items"]}
-    label, made = f"in-release-{version}", False
-    for n, commits in sorted(by.items()):
-        if f"rel-{version}-{n}" in listed:
-            out.append(f"#{n} already listed: left alone")
-            continue
-        what = [f"{c['sha'][:7]} {c['subject']}" for c in {c['sha']: c for c in commits}.values()]
-        if not made:  # `gh issue edit --add-label` fails on a label the repo lacks; a pass with nothing to do makes no call
-            rc, text = gh("label", "create", label, "--force")
-            if rc:
-                raise RuntimeError(f"gh label create {label} failed: {text[-200:]}")
-            made = True
-        for args in (("issue", "edit", str(n), "--add-label", label),
-                     ("issue", "comment", str(n), "--body", f"In dev release {version}: " + "; ".join(what))):
-            rc, text = gh(*args)
-            if rc:
-                raise RuntimeError(f"gh {args[1]} #{n} failed: {text[-200:]}")
-        review_page.add(f"rel-{version}-{n}", title=f"#{n} {what[0].split(' ', 1)[1]}", area=spec_of(repo, n), build=version, how=[f"Try: {w.split(' ', 1)[1]}" for w in what],
-            why=f"landed since {base}; closes once you mark it works", issue=str(n), release=version)
-        out.append(f"#{n} labelled, commented, listed")
+    label, made, check = f"in-release-{version}", False, []
+    try:
+        for n, commits in sorted(by.items()):
+            if f"rel-{version}-{n}" in listed:
+                out.append(f"#{n} already listed: left alone")
+                continue
+            what = [f"{c['sha'][:7]} {c['subject']}" for c in {c['sha']: c for c in commits}.values()]
+            if not made:  # `gh issue edit --add-label` fails on a label the repo lacks; a pass with nothing to do makes no call
+                rc, text = gh("label", "create", label, "--force")
+                if rc:
+                    raise RuntimeError(f"gh label create {label} failed: {text[-200:]}")
+                made = True
+            for args in (("issue", "edit", str(n), "--add-label", label),
+                         ("issue", "comment", str(n), "--body", f"In dev release {version}: " + "; ".join(what))):
+                rc, text = gh(*args)
+                if rc:
+                    raise RuntimeError(f"gh {args[1]} #{n} failed: {text[-200:]}")
+            rc, names = gh("issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name")
+            if not rc and "landed" in names.split():  # #8090: the person sees it; this release carries it, so it closes; the owner reopens what does not work
+                rc, text = gh("issue", "close", str(n), "--comment", f"Closed: dev release {version} carries it ({'; '.join(what)}). Please check it; reopen it if it does not work.")
+                if rc:
+                    raise RuntimeError(f"gh issue close #{n} failed: {text[-200:]}")
+                check.append(f"#{n} {what[0].split(' ', 1)[1]}")
+                review_page.add(f"rel-{version}-{n}", title=f"#{n} {what[0].split(' ', 1)[1]}", area=spec_of(repo, n), build=version, status="n/a", issue=str(n), release=version,
+                    why="closed with the release; reopen it if it does not work")  # the row makes a second pass skip it
+                out.append(f"#{n} labelled, commented, closed (please check)")
+                continue
+            review_page.add(f"rel-{version}-{n}", title=f"#{n} {what[0].split(' ', 1)[1]}", area=spec_of(repo, n), build=version, how=[f"Try: {w.split(' ', 1)[1]}" for w in what],
+                why=f"landed since {base}; closes once you mark it works", issue=str(n), release=version)
+            out.append(f"#{n} labelled, commented, listed")
+    finally:  # a failure part way still lists what this pass already closed
+        if check:  # the release's notes name them: "please check"
+            rc, body = gh("release", "view", f"v{version}", "--json", "body", "--jq", ".body")
+            notes = (body.rstrip() + "\n\n" if not rc and body.strip() else "") + "## Please check\n\n" + "\n".join(f"- {c}" for c in check) + "\n"
+            rc, text = gh("release", "edit", f"v{version}", "--notes", notes)
+            out.append("release notes list " + str(len(check)) + " to check" if not rc else f"WARNING release notes not edited: {text[-200:]}")
     return out
 
 

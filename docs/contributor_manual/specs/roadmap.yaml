@@ -27,12 +27,24 @@
 # land (kinds, cards, the paragraph, Suggested: rows 12, 22, 23, 25 and 26 of that spec's Alpha order). phase-1's `ends:` is kept as the
 # date `builder eta` measures against, no longer a release date. The two knowledge lanes left `rotate:` on 2026-12-15 (owner
 # ruling R38 of that spec): they have two lanes of their own.
+# 2026-12-19 (owner; the master plan's 0.3 and 9.3): builder speed comes first, so the phase `builder` is listed first. It stays `beside:`,
+# because the current phase is the first non-`beside` one and the loop takes its lanes from that phase: without `beside:` the loop would
+# run the builder's one lane and nothing else. No release date is worked to and Alpha 1 has had none since 2026-12-15, so phases 1 to 4
+# no longer carry `ends:` (those dates came from an unmeasured 21 landings a day; no code reads the key). phase-5 keeps one: the middle of
+# the measured range for when the spec lines end (late January to mid-June 2027, at 30 landings a day measured and 86 a day the target),
+# re-measured weekly in the plan's 9.3. Two long-context Opus lanes were added, each step reviewed by Codex: the source model's works
+# phase-1's `source-model`, the statements lane is the third lane of `knowledge`. Their lane ids are the manager's to add.
 rotate: [canvas-organize, read-any-hand]
 phases:
+  - id: builder
+    title: Builder speed first, and beside every phase
+    beside: true
+    lanes: 1
+    exit: "The thirteen items of the master plan's 1.0a have landed, in order: trains split by area, runner trouble never a red train, bigger batches, the build lock kept across a train's Swift rungs, checks judging the tree the train will judge, guards on GitHub Actions, the Python suites on GitHub, a second train on GitHub's runners, flaky cases quarantined, stacked trains three deep, whole tests back in the checks, FicheroCore's fast Swift tests, and more hosted capacity only when concurrency is the measured limit; and 86 landings a day is held for a week."
+    milestones: [test-environment-contract, Builder]  # test-environment-contract: 2026-12-19, from phase-5; build-order.md's track builder-speed names both, in this order (its lines 57 and 58)
   - id: phase-1
     title: Solid ground
-    ends: 2026-12-20  # owner 2026-12-15 (R22): not a release date any more. Alpha 1 ships when this exit holds AND the first taxonomy and knowledge screens are in the app (phase `knowledge`, exit, first sentence)
-    release: Alpha 1
+    release: Alpha 1  # no date (owner 2026-12-15, R22; `ends:` dropped 2026-12-19). Alpha 1 ships when this exit holds AND the first taxonomy and knowledge screens are in the app (phase `knowledge`, exit, first sentence)
     lanes: 6
     exit: "Open a folder of page photos, run Find Regions, Find Lines and Read on 200 pages, quit and relaunch mid-run and it resumes; watch Run, Step, File and Tool in Activity with no wrong spinner; fix lines in the segment editor and the edited lines re-read; pick Alpha in Settings and get the Alpha build."
     lane_ids: [seg-draw, seg-finish, seg-inspector, runner-reliability, activity, launch]
@@ -43,13 +55,16 @@ phases:
     title: Entities, things and places, beside the Alpha phases
     beside: true
     release: Alpha
-    lanes: 2  # owner 2026-12-15 (R1): one on Fichero Server, one on the app
+    lanes: 3  # owner 2026-12-15 (R1): one on Fichero Server, one on the app; owner 2026-12-19: and the long-context Opus lane for statements, each step reviewed by Codex
+    # owner 2026-12-19 (the plan's 0.3, row 6): three layers (ontological, source, hermeneutic by a person or an AI agent), every language from the source
+    # model's language registry, RDF and RDF-star with SPARQL, a generic Wikibase export (FactGrid first), cited statements from outside the library, AI
+    # interpretations shown and marked. No milestone is planned here for any of these yet: the step `kg-review-land` consolidates the knowledge-graph,
+    # language, date and translation specs, and its spec's milestones are added when it lands.
     exit: "For Alpha 1 (no fixed date, owner 2026-12-15): open an entity and read its kinds in whose words, read and edit its card, read its paragraph, and decide a suggestion. For Alpha, on four of the six worked examples of kg/entities-things-and-places.md (a devotional image, a candlestick, a house, a person; the book and the archaeological find follow with their stages): open an entity of any kind and read its kinds in whose words, its categories and its card, every value one click from its segment; read its life and its chain with the gaps; see it on the map; find it from the search field and open the search as SPARQL; mark it sensitive, be asked before it leaves, and export it as RDF with its rights applied and the export audited. Also (the phase `things`, folded in): cut a run of inventory pages into entries, see each entry as a row of the kind's columns with its lines cited, export the table as a spreadsheet, and open an entity card for a person, a thing or a place whose fields the project's attributes define."
     milestones: [kg-readable-representation, kg-store-and-query, reconstruct-the-record, kg-rendering, kg-confidence-and-provenance, people-and-lives, ontological-layer, things-and-their-lives, kg-tables, kg-entity-inspector, kg-enrichment, kg-predictions]  # owner 2026-12-15 (#7819): early, for Alpha; in build-order.md's order (its lines 21 to 32)
     planned: [entities-things-and-places, structured-data, attributes-and-prototypes, kg-entities-and-statements]  # entities-things-and-places: the umbrella spec's own steps (replaces the planned entity-taxonomy of 2026-12-10, #7493); not on GitHub yet
   - id: phase-2
     title: One vocabulary, one loop
-    ends: 2027-01-24
     release: Beta 1
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
@@ -59,7 +74,6 @@ phases:
     document: ["manual: recipes-steps-and-tools", "manual: activity", "article: what-fichero-is", "video: core-loop"]
   - id: phase-3
     title: Choose and compare
-    ends: 2027-02-28
     release: Beta 2
     lanes: 6
     lane_ids: [sharing-pairing-dead-simple-ux]
@@ -68,35 +82,58 @@ phases:
     document: ["manual: setting-up-a-project", "manual: choosing-a-model", "video: compare"]
   - id: phase-4
     title: Teach
-    ends: 2027-04-18
     release: Beta 3
     lanes: 6
     lane_ids: [research]
-    exit: "Correct 100 lines, click Teach on Read, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training runs on Hugging Face Jobs, and on a cluster on the Alpha channel, and lands as the same card; two Macs share a library on the Beta channel; search finds what it says; an export re-imports unchanged."
+    # owner 2026-12-18 (the master plan's 0.2): every step that runs a model gets a specialised local model, entities and modernization first; the order of the
+    # work is the plan's 4.7 (the privacy fix for Hugging Face Jobs uploads, a measure for every step, the loop as a recipe step, students step by step, beat
+    # Kraken), and an item may start before this phase for a step whose measure exists. The phase has no `ends:` since 2026-12-19: the plan's 9.3
+    # gives its training rows as lines over the measured landing rate (843 lines; 9.2's estimate was about 925 lines and issues for the whole phase). The exit's two added sentences follow question 54's recommended
+    # answer (entities and modernization at Beta 3, the other steps as each passes its gate). The owner answered on 2026-12-19 (the plan's 0.2): every
+    # step gets a specialised model, none tied to a release, worked in the order of the plan's 4.7.1; the `student-*` lines of `planned:` are that order.
+    exit: "Correct 100 lines, press Fine-tune on Read in the Recipes window, a Kraken reader trains on this Mac and comes back as a card with held-out CER beside the reader it replaces, Use This swaps it and Undo swaps it back; the same training runs on Hugging Face Jobs, and on a cluster on the Alpha channel, and lands as the same card; press Distil on Names and on Modernize, pick a teacher, and a small local model comes back with its score beside the teacher's, taken by the same Use This and Undo; every other step that runs a model shows its measure and either its Distil or the one piece it still lacks; two Macs share a library on the Beta channel; search finds what it says; an export re-imports unchanged."
     milestones: [remote-compute, "Sharing & Pairing — Dead-Simple UX", export-roundtrip, settings-window, search-correct-and-fast, panes-workspaces, modes-to-panes, library-view-modes, sidebar-crud, menus-and-commands, search, export-pipeline, historical-text-normalization]
     # training-window is no longer planned as a milestone (owner 2026-12-10): training is part of a step, drawn by recipes-window; its spec rides on remote-compute
-    planned: [citations-and-bibliography]  # 2026-12-11: build-order.md's tier 7 plans it after export-roundtrip; spec export/citations-and-bibliography.md; not on GitHub yet
+    planned:
+      - citations-and-bibliography  # 2026-12-11: build-order.md's tier 7 plans it after export-roundtrip; spec export/citations-and-bibliography.md; not on GitHub yet
+      # owner 2026-12-19: one milestone for each step that runs a model, `student-<job id>` (recipes/jobs.py), in the order of the plan's 4.7.1:
+      # entities and statements, then the steps whose measure is computed, then by how often the step runs. None is on GitHub or in build-order.md yet.
+      - student-find-names-tag-words  # Names / Entities; the measure's first failing case is #8183
+      - student-find-statements  # the measure's first failing case is #8183
+      - student-read-a-line
+      - student-read-a-page
+      - student-find-regions
+      - student-find-lines
+      - student-make-a-vector
+      - student-correct
+      - student-translate-transliterate-normalise  # Modernize, Translate, Transliterate
+      - student-check
+      - student-tie-text-to-lines
+      - student-find-the-script
+      - student-refine-shapes
+      - student-describe-for-the-catalogue
+      - student-split-into-entries
+      - student-extract-to-a-table
+      - student-find-a-tables-cells
+      - student-transcribe-speech
+      - student-find-signs
+      - student-identify-signs
+      - student-trace-a-drawing
     document: ["manual: teaching-a-reader", "manual: finding", "manual: exporting", "video: teach"]
   - id: phase-5
     title: A whole app
-    ends: 2027-05-16
+    ends: 2027-04-30  # 2026-12-19: the middle of the measured range for the end of the spec lines (the plan's 9.3: about April 2027; low the end of January, high mid-June); it was 2027-05-16, from 21 a day. Not a release date
     release: 1.0 RC
     lanes: 6
     exit: "On a clean Mac running macOS 15, download from the site on the Release channel and do Phases 1 to 4's exits with nothing badged, nothing empty and no Dev surface visible; on the Alpha channel the Research window opens, searches a library online and the owner has done its end-to-end test once."
     planned: [research-agent]
-    milestones: [research, ui-testing-strategy, ui-test-harness, release-and-versioning, test-environment-contract]
+    milestones: [research, ui-testing-strategy, ui-test-harness, release-and-versioning]  # test-environment-contract moved to the phase `builder` on 2026-12-19
     document: ["book: 1.0", "manual: mkdocs", "page: features-and-channels", "article: launch", "video: five-minutes"]
   - id: after-1.0
     title: After 1.0
     lanes: 6
     exit: "Each area gets its own Beta."
     milestones: [research-operations, concepts-and-terms, hermeneutic-layer, explore]  # the knowledge-graph milestones moved to the phase `knowledge` on 2026-12-15 (#7819)
-  - id: builder
-    title: The builder, beside every phase
-    beside: true
-    lanes: 1
-    exit: "Section 10's steps landed, in order."
-    milestones: [Builder]
   - id: one-path
     title: One path for each job, beside every phase
     beside: true
@@ -174,8 +211,8 @@ targets:
       source/processing-model.md: recipe-designer
       source/recipe-designer.md: recipe-designer
       source/wide-onboarding.md: recipe-designer
-      ui/recipes-window.md: null
-      ui/windows-models-recipes-training.md: null
+      ui/recipes-window.md: recipes-window  # 2026-12-19: in phase-2 since 2026-12-10
+      ui/windows-models-recipes-training.md: recipes-window
       ui/workflow-node-config.md: workflow-node-config
       ui/workflows.md: workflows
   - id: models
@@ -206,7 +243,7 @@ targets:
       compute/transfer-and-results.md: remote-compute
       source/formats-and-training.md: null
       source/read-any-hand.md: read-any-hand
-      ui/training-window.md: null
+      ui/training-window.md: remote-compute  # 2026-12-19: no milestone of its own (owner 2026-12-10: training is part of a step); remote-compute's line owns the spec
   - id: shell
     title: "1.0 Shell"
     at_1_0: "release"
@@ -285,10 +322,14 @@ targets:
     specs:
       kg/hermeneutic-layer.md: hermeneutic-layer
       kg/kg-confidence-and-provenance.md: kg-confidence-and-provenance
-      kg/entities-things-and-places.md: null
-      kg/entities-things-and-places-1-picture-and-statements.md: null
+      # 2026-12-19: the umbrella and its four parts map to the milestone the phase `knowledge` plans (not on GitHub yet); part 4 is its build order
+      kg/entities-things-and-places.md: entities-things-and-places
+      kg/entities-things-and-places-1-picture-and-statements.md: entities-things-and-places
+      kg/entities-things-and-places-2-views-and-automatic.md: entities-things-and-places
+      kg/entities-things-and-places-3-places-evidence-linked-data-rights.md: entities-things-and-places
+      kg/entities-things-and-places-4-build-order.md: entities-things-and-places
       kg/kg-enrichment.md: kg-enrichment
-      kg/kg-entities-and-statements.md: null
+      kg/kg-entities-and-statements.md: kg-entities-and-statements  # 2026-12-19: planned in the phase `knowledge`; not on GitHub yet
       kg/kg-entity-inspector.md: kg-entity-inspector
       kg/kg-interactions.md: kg-interactions
       kg/kg-paragraph-realisation.md: kg-readable-representation
@@ -301,7 +342,7 @@ targets:
       kg/people-and-lives.md: people-and-lives
       kg/project-gazetteer-and-names.md: null
       kg/reconstruct-the-record.md: reconstruct-the-record
-      kg/review-names-and-statements.md: null
+      kg/review-names-and-statements.md: kg-entities-and-statements
       kg/things-and-their-lives.md: things-and-their-lives
       ui/research-agent.md: null
       ui/research.md: research
@@ -382,10 +423,7 @@ gaps:
     - {spec: export/public-site.md, why: "declares `public-site`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: harness/github-ci.md, why: "declares `harness`, which the plan's 11.2 does not list", target: quality, proposed: "test-environment-contract"}
     - {spec: harness/surfaces-from-openapi.md, why: "declares `SwiftUI/Engine - OpenAPI`, which the plan's 11.2 does not list", target: quality, proposed: "version-and-contract-integrity (target release-and-channels) if its issues are contract drift; else keep the bucket"}
-    - {spec: kg/kg-entities-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
-    - {spec: kg/entities-things-and-places.md, why: "declares `entities-things-and-places`, planned in the phase `knowledge` and not on GitHub yet", target: knowledge-and-research, proposed: "entities-things-and-places (to be created; replaces the planned entity-taxonomy)"}
     - {spec: kg/project-gazetteer-and-names.md, why: "to be folded into kg/entities-things-and-places.md when its part 3 lands (owner 2026-12-15); its eight behaviours stay defined here until then", target: knowledge-and-research, proposed: "entities-things-and-places"}
-    - {spec: kg/review-names-and-statements.md, why: "declares `kg-entities-and-statements`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "kg-tables"}
     - {spec: release/platform-floor-and-ci.md, why: "declares `platform-floor-and-ci`, which the plan's 11.2 does not list", target: release-and-channels, proposed: "release-and-versioning"}
     - {spec: source/acceptance-2026-09-27.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a dated acceptance run"}
     - {spec: source/archival-data-model-plan.md, why: "no Milestone line", target: segments-and-the-page, proposed: "none: a plan, superseded by source/source-model.md"}
@@ -420,7 +458,4 @@ gaps:
     - {spec: source/undeciphered-scripts.md, why: "declares `undeciphered-scripts`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
     - {spec: ui/canvas-organize.md, why: "declares `canvas-organize`, which the plan's 11.2 does not list", target: after-1.0, proposed: "canvas-organize (GitHub #370, paused; a rotating lane)"}
     - {spec: ui/catalogue-table.md, why: "declares `catalogue-table`, which the plan's 11.2 does not list", target: after-1.0, proposed: "Later (post-release)"}
-    - {spec: ui/recipes-window.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (in phase-2, build-order.md line 18 since 2026-12-10; to be created on GitHub)"}
     - {spec: ui/research-agent.md, why: "declares `research-agent`, which the plan's 11.2 does not list", target: knowledge-and-research, proposed: "research-agent (planned in phase-5; to be created), or `research`"}
-    - {spec: ui/training-window.md, why: "declares `training-window`, which the plan's 11.2 does not list", target: teach, proposed: "remote-compute, whose line owns the spec (no milestone of its own: owner 2026-12-10, training is part of a step in the Recipes window)"}
-    - {spec: ui/windows-models-recipes-training.md, why: "declares `recipes-window`, which the plan's 11.2 does not list", target: recipes, proposed: "recipes-window (in phase-2, build-order.md line 18 since 2026-12-10; to be created on GitHub)"}

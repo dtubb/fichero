@@ -6,8 +6,10 @@
 The suite's runner is an argument, as in nightly.py: the tests give fakes."""
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
+import re
 import subprocess
 import threading
 import time
@@ -24,6 +26,7 @@ CANARY_STATE = "builder-suite-canary.json"  # {"sha": the base last run, "failin
 LIVE_STATE = "builder-suite-harness.json"  # {"sha256": the harness.toml last seen, "failing": its failing cases}
 THREAD: list = [None, None]  # the canary's and the live-edit watch's threads
 NO_RESULT = "builder-suite: no result"
+LEAKED = "the builder tests wrote into the real state dir"  # tests/conftest.py's session guard: every case passed, the run exits 1
 
 
 def run_suite(tree) -> tuple[int, str]:
@@ -49,8 +52,10 @@ def run_suite(tree) -> tuple[int, str]:
 
 
 def failing_cases(rc: int, out: str) -> list[str]:
-    """The failing case ids of a run; a red run naming none is one case `builder-suite: no result` (a run that did not collect)."""
+    """The failing case ids of a run, then one case naming the files a state-dir guard line names (its scratch path left out, so
+    the same leak is the same case on every base); a red run naming none is one case `builder-suite: no result` (a run that did not collect)."""
     found = ci.failing(out)
+    found += sorted({f"builder-suite: {LEAKED}: {', '.join(ast.literal_eval(m))}" for m in re.findall(rf"^{LEAKED} .*: (\[.*\])$", out, re.M)})
     return found or ([NO_RESULT] if rc else [])
 
 
@@ -93,8 +98,21 @@ def canary(root, runner: Callable[[str], tuple[int, str]] | None = None) -> dict
     last = _state(CANARY_STATE)
     if last.get("sha") == sha:
         return {"ran": False, "sha": sha, "new": []}
-    rc, out = (runner or (lambda s: run_on_base(root, s)))(sha)
+    run = runner or (lambda s: run_on_base(root, s))
+    rc, out = run(sha)
     failed = failing_cases(rc, out)
+    if failed == [NO_RESULT]:  # #8033: a red run naming no case is often the environment; once more before it counts
+        first = (rc, out[-300:])
+        rc, out = run(sha)
+        failed = failing_cases(rc, out)
+        if failed == [NO_RESULT]:
+            _keep(CANARY_STATE, {"sha": sha, "failing": last.get("failing", [])})  # this sha is judged once; the known reds stay known
+            why = (f"the builder suite gave no result on origin/{branch} at {sha[:9]} twice (exit {first[0]} then {rc}): an environment fault, "
+                   f"not a base red. Output tail: {out[-300:]!r}")
+            queue.alert("-", "builder-suite-env-fault", why[:600], str(journal.STATE / "journal.jsonl"), [])
+            journal.append("builder-suite", part="canary", sha=sha, failed=0, new=[], step="", env_fault=True, exit_codes=[first[0], rc],
+                           tails=[first[1], out[-300:]])
+            return {"ran": True, "sha": sha, "new": [], "step": "", "env_fault": True}
     new = sorted(set(failed) - set(last.get("failing", [])))
     _keep(CANARY_STATE, {"sha": sha, "failing": failed})
     step = ""

@@ -304,6 +304,116 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   test_switch_rule.py (a better, a too-close and an unmeasured candidate: only the first can be switched to; undo
   restores the earlier model).
 
+### F. Errors and languages: the contract's seventh and eighth declarations (#8125)
+
+Written from the review of 2026-12-19 (owner's addition of the same day). Today a failure is typed (17 kinds,
+`llm/failure.py`), shown on the page's row with its fix, retried or paused, and Read Again redoes failed pages; nothing
+is measured over time, and wrong output that is not an exception (a repetition loop, an invented passage, an answer in
+the wrong language or script, an empty answer, a refusal written as the answer) is not found by any step but reading,
+whose gate stops a run only when every page is garbage. The step contract of section A grows from six declarations to
+eight: **errors** (which generic checks apply to the step's output, which only warn and which fail the page) and
+**languages** (which language families the step is tested in, and the generic profile it falls back on). The measure
+declaration is the one section D already owes. Language-specific rules are never a check: each check is a pure function
+over the source and the output with no language list, and returns a named warning. The test spec for this work,
+`test-errors-langs`, is named in the build order and does not exist in this tree yet; this section does not duplicate it
+and the owner's questions say so.
+
+- `stepcontract.errors.declared` — **[GAP]** (#8125) every model-capable step kind declares, in its contract, its
+  `errors` (the checks of the table below that apply, each marked warn or fail) and its `languages` (the families of
+  the matrix below it is tested in); the walk of `stepcontract.recipe-refuses-a-step-without-one` refuses a step
+  that declares neither. *Test (to write):* test_step_contract_errors.py (a planted step with no `errors` is refused,
+  the walk names it).
+- `stepcontract.errors.ledger` — **[GAP]** (#8125) one table, one row per step run per page, written by one function
+  every step calls when it finishes a page: step kind, tool, model, place, language, script, the outcome (done, failed
+  with a kind, done with a warning and which check) and the score where a truth exists. *Test (to write):*
+  test_step_outcome_ledger.py (a done, a failed and a warned page each leave one row; a re-read leaves a second).
+- `stepcontract.errors.generic-checks` — **[GAP]** (#8125) a small set of generic output checks (empty, repetition,
+  script mismatch, refusal text, anchoring to the source segment, length ratio), each a pure function that takes the
+  source and the output and returns a named warning or nothing, with no language list. *Test (to write):*
+  test_generic_output_checks.py (each fires on a bad output and stays silent on a good one, in every family below).
+- `stepcontract.errors.rate-over-time` — **[GAP]** (#8125) the error rate and the warning rate per step kind, model and
+  language over a window are shown beside the step in the Recipes window and on Activity's Recipes tab, with a sentence
+  when a rate rises past a set amount; nothing is invented where the ledger is empty. *Test (to write):*
+  test_step_error_rate.py (rows over two weeks give two rates; a rise past the amount gives the sentence).
+- `stepcontract.errors.every-family-tested` — **[GAP]** (#8125) each step kind below has one parametrised test over the five
+  families below, which needs no model and which fails, not skips, where a fixture is missing; a guard fails when a step
+  kind's count of families falls. *Test (to write):* the 17 tests of the second table, in
+  a new `languages` folder in the server's unit tests.
+
+**By step kind: how each step finds, reports, measures and recovers from an error.** "Check to add" is a generic check on
+the output, not a rule about any language. "Measure to add" is the score the contract should name.
+
+| Step kind | Found today | Reported today | Measured today | Recovery today | Check to add | Measure to add |
+|---|---|---|---|---|---|---|
+| Prepare the image, split pages | exceptions; a missing or unreadable file | page row | none | Read Again | output image exists, has a size, is not blank; split count is plausible against the page's shape | share of pages a person re-split or re-rotated |
+| Find lines, find regions | exceptions; zero lines is accepted | page row | region overlap for YOLO at training time only | Read Again; choose another segmenter | zero lines on a page with ink; lines outside the page; overlap above a limit | line and region F1 on corrected pages; share of lines a person moved |
+| Find the script | exceptions | page row | none | none | answer must be a registry script; low confidence says "unknown" | agreement with corrected pages |
+| Read a line, read a page, review | the quality gate (all pages garbage); typed provider errors | page row; a "garbage" reason | character and word error rate, in the model's card only | one re-read; Read Again; another reader | empty reading; repetition loop; script of the reading differs from the script found; length far from the line's width; refusal text | character error rate per run and per week; word error rate only where the script separates words |
+| Transcribe speech | exceptions | page row | none | Read Again | empty; repetition; language mismatch | word or character error rate on corrected segments |
+| Clean up, reflow | none | none | none | none | output keeps at least a set share of the input's letters; no script change | share of edits a person reverted |
+| Normalise (every level) | none | none | none | none | every output line anchors to one source line; line count equal; edit distance to the source within the level's bound; same script unless the level is transliteration | character error rate against corrected normalisations; share of lines changed by a person |
+| Translate | none | none | none | none | target is the language asked (script check, then a language check where one exists); not a copy of the source; one output segment per source segment; length ratio within bounds; refusal text | chrF against corrected translations; share of segments a person edited; back-translation agreement as a warning only |
+| Find names | a typed failure for no model; otherwise none | page row | none | Read Again | every name's span is found in the source text at its offsets; type is in the taxonomy | precision, recall and F1 on corrected pages, by type |
+| Find statements | `extraction_invariants`, logged only | none | none | none | make the invariants a warning on the row; subject and object resolve to names on the page | F1 on corrected statements |
+| Work out dates | parse failures dropped | none | none | none | a date is a real calendar date and falls inside the project's period, else a warning | exact-match rate on corrected dates |
+| Place in a gazetteer, link to authorities | not run | "by hand" sentence | none | none | the id resolves in the authority; coordinates are on Earth | accuracy at 1 on corrected links |
+| Describe for the catalogue, write an abstract, summarise | exceptions | page or document row | none | Read Again | required fields present; language is the one asked; every name and date in the description occurs in the source | share of fields a person edited |
+| Extract to a table | `consistency-check` on sums | a warning in the output | none | none | make the sum check a row warning; row and column counts are stable across a document | cell accuracy on corrected tables |
+| Check, find where readers disagree | its own result | a list | none | none | none needed | share of flagged lines a person changed (is the flag useful) |
+| Export, publish | exceptions; a missing folder pauses | row | none | continue after the folder returns | the file exists, opens and holds as many records as were sent | none beyond the failure rate |
+| Train a model | exceptions; the gate | row; the card | the gate's score | run again | the held-out set shares no page with the training set; the score is on at least the minimum lines | the gate's score over rounds |
+| The runner itself | 17 kinds; systemic abort; quit recovery | rows; the pause sentence | none over time | pause, resume, retry | the reliability gaps listed in `compute/runner-reliability.md` | runs finished without a person's help, of runs started; mean pages between failures |
+
+**What exists for every step already:** an exception in a tool is one of the 17 failure kinds; the page's row says failed
+with the kind's sentence and its fix; a call is retried with backoff; one automatic re-read happens for passing causes;
+outside causes pause the run; Read Again redoes the failed pages; done pages are not redone. Reading accuracy is
+written only into a model's card when someone runs an evaluation.
+
+**The multilingual matrix.** Five families stand for the writing systems a step meets: Latin, left to right (with
+stacked diacritics and MUFI characters, as in medieval and early modern Latin and Spanish); right to left; no spaces;
+vertical; abugida. As counted in the review of 2026-12-19, of 22,842 engine test functions 67 hold any non-Latin text,
+nothing tests translation or cataloguing, and no test holds Ethiopic, Bengali, Tamil, Khmer or Lao text. The fixtures are
+one shared folder, a new `languages` folder in the server's test fixtures, with a sub-folder per family and a `PROVENANCE.md` giving
+source and licence; public or synthetic text only.
+
+| Family | Languages to carry | Text source | Page images |
+|---|---|---|---|
+| Latin, left to right | Spanish, English, Latin, Nahuatl, Vietnamese (stacked diacritics) | the Universal Declaration of Human Rights in Unicode; Tatoeba sentence pairs (CC BY) | already vendored under `tests/unit/formats/fixtures/`; HTR-United sets with open licences |
+| Right to left | Arabic, Hebrew, Syriac, Persian; one mixed-direction line with numerals | the Declaration; Tatoeba | the vendored Arabic and Syriac pages; rendered pages otherwise |
+| No spaces | Chinese, Japanese, Thai, Khmer, Lao | the Declaration; the Universal Dependencies GSD treebanks for Chinese and Japanese (CC BY-SA) give names and sentences | rendered with Noto fonts (OFL) |
+| Vertical | Chinese and Japanese set vertically, traditional Mongolian | the same text, set vertically | the 2 vendored vertical pages; rendered otherwise |
+| Abugida | Devanagari (Hindi), Bengali, Tamil, Tibetan, Ethiopic (Amharic) | the Declaration | the vendored Tibetan, Hindi, Malayalam and Newa pages; rendered for the rest |
+
+Each family folder holds ten lines of plain text; the same lines as a small page image with line boxes, rendered by a
+script kept beside it; a three-sentence parallel text into two other languages; five tagged names and three dates; and
+one short document for the catalogue and abstract steps.
+
+One parametrised test per step kind over the five families, each asserting things that need no model:
+
+| # | Step kind | The test asserts, for each family |
+|---|---|---|
+| 1 | Prepare, split | the page image comes out with its size and orientation; a vertical or right-to-left page is not rotated or mirrored |
+| 2 | Find lines | line boxes come back in reading order for that direction |
+| 3 | Find the script | the fixture's script is named, by registry code |
+| 4 | Read a line or page (a fake reader returns the fixture text) | the reading is stored byte for byte, normalised to NFC, tied to its line, with its direction |
+| 5 | Review | a correction to one character changes that character only; cursor offsets are in grapheme clusters |
+| 6 | Clean and reflow | no letter is lost; no space is added where the script has none; a wrapped line joins correctly |
+| 7 | Normalise | the generic profile returns the text unchanged with its anchors; no Latin-only rule fires |
+| 8 | Translate (a fake model) | a two-hop chain makes two readings, each with its language, each tied to the source line; the second hop read the first |
+| 9 | Names | spans are at the right offsets in code points; a two-character name is kept |
+| 10 | Statements | subject and object point at the fixture's names |
+| 11 | Dates | a date in the family's digits and calendar words is parsed, or returned as unparsed with a warning, never dropped |
+| 12 | Places | a place name survives matching without being folded to ASCII |
+| 13 | Catalogue and abstract | the output language is the one asked; fields hold the fixture's names intact |
+| 14 | Export | every format round-trips the text and its direction |
+| 15 | Training and evaluation | character error rate is computed on grapheme clusters; word error rate is skipped where there are no spaces |
+| 16 | Set Up's defaults | for the family's script and language a reader is chosen and a reason given, or "nothing fits" is said |
+| 17 | The runner and the error checks | each generic check of `stepcontract.errors.generic-checks` (empty, repetition, script mismatch, refusal, anchoring, length ratio) fires on a bad output and is silent on a good one |
+
+Tests 6, 9, 11 and 12 are expected to fail today where the code assumes a language
+(`processing-model.md`, section L); they are written first as strict expected failures naming the line to fix, so each
+fix turns one green.
+
 ## Steps in the flagship specs
 
 Each flagship spec fills its steps' contract rows and builds its own surfaces, in its own build order and milestone:
@@ -377,6 +487,20 @@ Needs `compute/distillation.md` Steps 2.2 and 2.3 (the one gate, the one answer 
 - Tests: ModelLoopRowTests.swift, ActivityLoopGroupTests.swift, test_loop_jobs_are_grouped.py
 - Depends on: 4.1
 - Size: M
+
+### Stage 5 — Errors and languages (#8125)
+
+#### Step 5.1 — The ledger, the generic checks and the contract's `errors` and `languages`
+- Behaviours: `stepcontract.errors.declared`, `stepcontract.errors.ledger`, `stepcontract.errors.generic-checks`
+- Tests: test_step_contract_errors.py, test_step_outcome_ledger.py, test_generic_output_checks.py
+- Depends on: 1.1
+- Size: L
+
+#### Step 5.2 — The rate over time, and every family tested
+- Behaviours: `stepcontract.errors.rate-over-time`, `stepcontract.errors.every-family-tested`
+- Tests: test_step_error_rate.py, the 17 tests of the matrix in a new `languages` folder in the server's unit tests
+- Depends on: 5.1
+- Size: L
 
 ## Test matrix
 

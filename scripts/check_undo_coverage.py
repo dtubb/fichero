@@ -99,6 +99,49 @@ def local_undo_closures(paths) -> list[str]:
         for label, path in ((_label(path), path) for path in paths)
         if label != UNDO_HELPER and _registers_locally(path)
     )
+
+
+# `undo.one-path` (#5109), the other half: an audited action is invoked through `invokeAction` (or the generated
+# method under it), and the file that calls it names the helper that registers the row the call wrote.
+ACTION_CALLS = (".invokeAction(", ".invokeActionApiActionsInvokePost(")
+HELPER_CALLS = ("UndoableChange.", "AuditedAction.run(")
+#: The door (`invokeAction` itself) and the helper, which call it for everyone else.
+ACTION_DOORS = frozenset({
+    "fichero/fichero/Services/ActionInvokeService.swift",
+    "fichero/fichero/Models/UndoableChange.swift",
+})
+#: Files that invoke an action and name no helper, each with why it registers no step there.
+KNOWN_CALLS_OUTSIDE_THE_HELPER = {
+    "fichero/fichero/Intents/FicheroActionIntents.swift": (
+        "an App Intent runs outside a window and never registers a step "
+        "(`safety.undo.agents-and-runs-are-not-in-my-stack`)"),
+    "fichero/fichero/Services/AppleScript/FicheroActionCommand.swift": (
+        "an AppleScript command runs outside a window: there is no window stack to file a step on"),
+    "fichero/fichero/Views/Preview/ImageEditor/ImageEditorView+Enhance.swift": (
+        "hands the call to `EnhanceScope.enhance`, which registers its rows through `UndoableChange.batch`"),
+    "fichero/fichero/Models/RecipeSetupStore+Training.swift": (
+        "starts a training job and reads its job id; it registers no step"),
+}
+
+
+def action_calls_outside_the_helper(paths) -> list[str]:
+    """The Swift files that invoke an audited action and name no helper.
+
+    ponytail: a file is the unit, so a call beside a registered one in the same file passes, and a service
+    method that wraps another audited operation is not followed to its callers. The upgrade is a Swift
+    syntax tree: each call inside a helper's closure, or its `auditId` handed to `UndoableChange.register`.
+    """
+    found = []
+    for path in paths:
+        label = _label(path)
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        # The raw text first: stripping comments from every Swift file in the app takes minutes.
+        if label in ACTION_DOORS or not any(call in text for call in ACTION_CALLS):
+            continue
+        code = strip_swift_comments(text)
+        if any(call in code for call in ACTION_CALLS) and not any(helper in code for helper in HELPER_CALLS):
+            found.append(label)
+    return sorted(found)
 KNOWN_GAPS = load_known_gaps(Path(__file__).with_name("check_undo_coverage_known_gaps.json"))
 REVERSE_MARKERS = ("undo", "rollback", "restore")
 NON_UNDO_MUTATIONS = {
@@ -277,6 +320,17 @@ def main() -> int:
     if new_closures:
         print(f"\n  {len(new_closures)} file(s) register undo on an UndoManager themselves; use UndoableChange:")
         for path in new_closures:
+            print(f"      {path}")
+        return 1
+
+    calls = action_calls_outside_the_helper(SWIFT_SOURCES)
+    new_calls = sorted(set(calls) - set(KNOWN_CALLS_OUTSIDE_THE_HELPER))
+    print(f"  files invoking an action without the helper: {len(calls)}; known: {len(KNOWN_CALLS_OUTSIDE_THE_HELPER)}")
+    for path in sorted(set(KNOWN_CALLS_OUTSIDE_THE_HELPER) - set(calls)):
+        print(f"  KNOWN_CALLS_OUTSIDE_THE_HELPER entry is now clean; remove it: {path}")
+    if new_calls:
+        print(f"\n  {len(new_calls)} file(s) invoke an audited action and register no step; use UndoableChange:")
+        for path in new_calls:
             print(f"      {path}")
         return 1
 

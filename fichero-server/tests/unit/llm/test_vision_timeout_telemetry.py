@@ -104,6 +104,9 @@ async def test_vision_records_usage_when_present() -> None:
         # Carried since 2026-09-03 so pricing can bill cached input at the
         # cheaper cache rate.
         cache_read_tokens=0,
+        # #7331: a provider's own charge and the model an alias resolved to; this reply names neither.
+        provider_cost_usd=None,
+        resolved_model=None,
     )
 
 

@@ -936,7 +936,7 @@ def _save_artifact_sync(
                     # serialized ~45 ms of ONNX behind every page of the run.
                     from fichero_server.importers.derivatives import queue_embedding
 
-                    queue_embedding(doc.id, library_path=library_path, db=db)
+                    queue_embedding(doc.id, library_path=library_path, db=db, run_id=task_id)
                     logger.info(f"Updated page_content for {doc.id}; embedding queued")
             elif tool_config.trigger_embedding and not tool_config.update_page_content:
                 # Artifact-content embedding (e.g. translations): embed the

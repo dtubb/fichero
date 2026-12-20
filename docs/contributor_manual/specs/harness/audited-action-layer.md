@@ -172,7 +172,7 @@ Earlier documents, now folded in or kept as the manual:
   `owner`, pinned by `fichero-server/tests/unit/security/test_auth_bootstrap_hardening.py::test_a_loopback_bootstrap_invoke_records_the_owner_as_actor`. A multiuser
   session records its username and a viewer is refused:
   `fichero-server/tests/unit/security/test_mutation_authz.py::test_audited_create_mutations_enforce_multiuser_write_authz`.
-- `audit.every-mutating-route-uses-the-registry` — **[BROKEN]** (#4831) every mutating route
+- `audit.every-mutating-route-uses-the-registry` — **[OK]** (#4831) every mutating route
   under `api/routes/kg/` and `api/routes/entity/` calls `registry.invoke` in its own body.
   `scripts/check_routes_use_action_layer.py` finds 7 violations and 5 read-only by-design routes
   among 43 (2026-12-06). Decided on review: the three long ones (`rebuild_kg`, `train`,
@@ -186,11 +186,23 @@ Earlier documents, now folded in or kept as the manual:
   Ruled by the manager, 2026-12-15: `verify_prediction` is not by-design; it records a person's
   verdict and notes, which the audited record and undo must hold wherever the row lives, so it
   owes a registered action. Built: `refresh_external_authority` and `delete_trained_model` are
-  classed by-design in `scripts/routes_action_layer_allowlist.json`, each with its reason; the
-  guard finds 4 violations and 7 by-design routes among 41 (2026-12-15)
-  (`test_the_real_allowlist_leaves_the_three_long_routes_and_the_prediction_verdict_as_violations`).
-  Not built: the job-shaped actions for `rebuild_kg`, `train` and `apply_prediction_run`, and an
-  audited action for `verify_prediction`.
+  classed by-design in `scripts/routes_action_layer_allowlist.json`, each with its reason.
+  `verify_prediction` runs the undoable action `pykeen.verify_prediction`, whose audit row holds the
+  verdict and notes before and after and whose inverse is `pykeen.restore_prediction`
+  (`fichero-server/tests/unit/api/test_routes_kg_pykeen.py`,
+  `test_undoing_a_verdict_puts_the_earlier_verdict_and_notes_back`). `rebuild_kg`, `train` and
+  `apply_prediction_run` start the job-shaped actions `kg.rebuild`, `pykeen.train` and
+  `kg.predictions.apply` (`knowledge/long_job.py`). The action writes the job's row and the audit
+  row that holds the job id and the request, in one transaction; the route then does the work outside
+  it and the row ends done or failed (`fichero-server/tests/unit/api/test_routes_kg_rebuild.py`,
+  `test_routes_kg_pykeen.py`, `test_routes_kg_predictions_apply.py`). The three are not undoable, each
+  with its reason at its registration. Run from any other door (`POST /api/actions/invoke`, MCP,
+  AppleScript) each of the three is refused with a 409 and writes no job row and no audit row
+  (`test_a_job_start_action_run_from_another_door_is_refused_and_leaves_no_row`). Each route still answers with the work's result, so the request
+  lasts as long as the work: training whose request returns at once is `kg.predict.training-is-a-job`
+  in `kg/kg-predictions.md` (#7366), which also removes the apply route (#7365). The guard finds 0
+  violations and 7 by-design routes among 41 (2026-12-15)
+  (`test_the_real_allowlist_holds_no_violation`).
 - `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
   `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 567 mutating
@@ -202,14 +214,21 @@ Earlier documents, now folded in or kept as the manual:
   list itself): `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py`.
   Built: `audit_routes_outside_action_layer.py --check` fails on a bare handler that is in
   neither the allowlist nor `fichero-server/scripts/routes_outside_action_layer_baseline.json`
-  (328 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
+  (312 handlers today), and on a baseline entry that is now classed, calls `registry.invoke` or
   is gone, so the unreviewed count can only fall
   (`test_the_ratchet_holds_on_the_real_tree`). A handler outside `kg/` and `entity/` is classed
   in `fichero-server/scripts/routes_outside_action_layer_classes.json` (`read-only`, `setting`,
   `job` or `owner-question`, with a reason); `--check` fails on another class, an empty reason
   or a classed handler that is no longer bare
-  (`test_the_ratchet_refuses_a_class_outside_the_list_or_one_with_no_reason`). Two handlers are
-  classed, 328 are in the baseline (2026-12-15). Not built: a class for each of the 328.
+  (`test_the_ratchet_refuses_a_class_outside_the_list_or_one_with_no_reason`). Sixteen handlers
+  are classed (four settings, eleven that only read, one job), 312 are in the baseline, and the
+  list is 335 of 569 mutating handlers (document 59, system 58, workflow 49, ai 40, auth 33,
+  ingest 30, the rest smaller; 2026-12-17).
+  The update, duplicate, delete and reorder routes of a saved search, which wrote beside their
+  registered `savedsearch.*` actions, run them
+  (`fichero-server/tests/unit/api/test_routes_search.py`, `TestSavedSearchRoutesRunTheirActions`).
+  The surface diff of step 2.1 counts a classed handler as reviewed. Not built: a class or an action
+  for each of the 312.
 - `audit.research-source-actions` — **[OK]** (#4435) creating a research source is the
   undoable action `research.source.create`
   (`fichero-server/tests/unit/models/test_research_notes_actions.py`, `test_create_source_is_undoable`).
@@ -272,6 +291,13 @@ Earlier documents, now folded in or kept as the manual:
   reason, most of the rest carry the generic "no undo registration". Pinned (the guard and the
   reviewed five): `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`. Test to
   write: the guard refuses a baseline entry with the generic reason.
+  Built: of 548 baseline entries, 263 carry the generic reason (279 before); sixteen were given a
+  decided reason read from their handler, and two tests hold the count to a ceiling that may only be
+  lowered and each decided reason to the registry
+  (`test_the_generic_reason_may_only_fall`,
+  `test_each_decided_gap_says_what_it_is_and_names_a_true_action`). Not built: the refusal inside
+  `scripts/check_undo_coverage.py`, a pinned check whose edit is the maintainer's, and a decided
+  reason for the 263.
 
 ### F. Every door opens onto the one registry
 

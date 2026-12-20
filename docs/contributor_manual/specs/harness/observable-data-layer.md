@@ -86,22 +86,28 @@ The stores are the `@Observable` classes under `fichero/fichero/Models/` (78 at 
 
 Each of these is two live paths doing one job. The first stage keeps one and deletes the other.
 
-- `observable.one-refresh-route` — **[BROKEN]** (#7232) a change reaches a store by the change stream and by no
+- `observable.one-refresh-route` — **[OK]** (#7232) a change reaches a store by the change stream and by no
   second route. Today a segment edit made in a window also force-reloads the page's segments and posts
   `SegmentEditRunner.didChange` (and `SourceDirection.didChange` for a direction set on a source), and
   `SegmentChangeObserver` and `ReadingOrderStore` re-read on the post, while the stream carries the same change
   with its segment ids and `SegmentStore.apply` patches the named rows. Kept: the stream. Deleted: the two
   notification names, `SegmentChangeObserver`, and the forced reload; the surfaces that listened observe the store.
-  **Built 2026-12-06 (#7232), tag to change at landing:** the two names, `SegmentChangeObserver` and the forced
+  **Built 2026-12-06 (#7232), landed:** the two names, `SegmentChangeObserver` and the forced
   reload are deleted; the Reader and `ReadingOrderStore` follow `SegmentStore`'s revision for their page, and a
-  `source_setting` event for a folder now names every page below it (`test_source_setting_event_names_the_pages_below.py`).
-- `observable.inspector-kg-section-reads-claim-store` — **[BROKEN]** (#3186) the Inspector's knowledge-graph
+  `source_setting` event for a folder now names every page below it. *Tests:*
+  `fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift`,
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`,
+  `fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift`,
+  `fichero-server/tests/unit/api/test_source_setting_event_names_the_pages_below.py`.
+- `observable.inspector-kg-section-reads-claim-store` — **[OK]** (#3186) the Inspector's knowledge-graph
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its
   own claim fetch and grouping. Kept: the store. Deleted: the three forwarded services and the section's own fetch.
-  *Tests:* `KnowledgeGraphInspectorSectionTests.testInspectorSectionTakesNoServiceAndReadsTheStoreGraph`,
-  `ClaimStoreGraphTests`, `ClaimStoreRoutingTests.testInspectorPruneRoutesThroughTheStore`.
-  **Built 2026-12-07 (#3186), tag to change at landing:** the section takes no service and reads
+  *Tests:*
+  `fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift::testInspectorSectionTakesNoServiceAndReadsTheStoreGraph`,
+  `fichero/Tests/Unit/general/Models/ClaimStoreGraphTests.swift`,
+  `fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift::testInspectorPruneRoutesThroughTheStore`.
+  **Built 2026-12-07 (#3186), landed:** the section takes no service and reads
   `ClaimStore.graphs.graph(for:)`, one grouped read per document and scope, so the Inspector and the Reader
   do not overwrite each other; curation, delete, merge and the change-stream delete patch every held graph in place.
 - `observable.fonts-fetched-through-the-generated-client` — **[OK]** (#5263) `BundledFonts` lists and fetches
@@ -145,14 +151,19 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   each store's `apply` fetches the named ids in one request and splices them, and removes the ids a `deleted` event
   names (a `merged` event also drops the named ids the server no longer returns). `CitationStore` has one `row_kind`
   ("citation") for inbound, outbound and usage rows. *Not built:* `kg/curation_rules.py` emits `claim.updated`
-  without `claim_ids`, so `ClaimStore` only bumps `changeToken` for it. *Not tested:* Swift tests exist for
-  `CitationStore` only (`fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`); the claim, reference and
-  interpretation splices have none.
+  without `claim_ids`, so `ClaimStore` only bumps `changeToken` for it. *Tests:*
+  `fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift`,
+  `fichero/Tests/Unit/general/Models/KGStoreEventSpliceTests.swift::testAnUpdatedEventForOneClaimChangesOneRowAndMakesNoScopeFetch`,
+  `::testAnUpdatedEventSplicesTheNamedReferencesFromOneByIdsFetch`,
+  `::testAnUpdatedEventSplicesTheNamedInterpretationsFromOneByIdsFetch` (the last file written; its Swift tests were
+  not built or run).
 - `observable.change-stream-applies-granularly` — **[PARTIAL]** (#7236) no store's `apply(_:)` reloads its scope for
   an event that names its rows. The last two, `ActionStore.apply` and `ResearchStore.apply`, splice, and the
   allowlist holds no `apply` entry. *Built:* research events splice by `row_kind` (project, plan, task, step, source,
   note, checklist); `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_real_allowlist_holds_no_apply_entry`
-  holds the allowlist. *Not built:* no Swift test covers the action or research splice.
+  holds the allowlist. *Tests:* `fichero/Tests/Unit/general/Models/ActionStoreSpliceTests.swift`,
+  `fichero/Tests/Unit/general/Models/ResearchStoreSpliceTests.swift` (written; the Swift tests were not built or
+  run).
 
 ### A mutator splices
 
@@ -166,36 +177,50 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `fichero/Tests/Unit/general/Models/InterpretationStoreTests.swift`.
 - `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#7238) `ActionStore.createAction`,
   `.deleteAction` and `.importAction`, `BackupStore.create` and `.delete`, `AuditStore.undo`,
-  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed. *Built:* all but
-  `AuditStore.undo`. *Not built:* `AuditStore.undo` reloads: the undo writes a new audit row whose id only the
-  `X-Fichero-Audit-Ids` header names, and no route returns one audit row by id.
+  `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed.
+  **Built 2026-12-15 (#7238), tag to change at landing:** all eight. `GET /api/actions/audit` takes repeated `ids`; `AuditStore.undo` reads the step and the row the undo wrote (the
+  answer's `audit_id`) in one request, replaces the step where it is and puts the new row first. *Tests:*
+  `fichero-server/tests/unit/api/test_action_undo.py::TestAuditLogEndpoint::test_ids_answer_only_the_named_rows`,
+  `fichero/Tests/Unit/general/Models/AuditStoreTests.swift` (written; the Swift tests were not built or run).
 - `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,
   `.createInvite`, `.setActive` and `.revokeInvite`, `KnownLibraryRegistryStore.remove` and `.noteOpenedLibrary`,
-  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed. *Built:* all but
-  `ModelsWindowStore.addByAddress`. *Not built:* `addByAddress` reloads the finder: the engine answers with the new
-  card's key only and no route returns one candidate by key.
+  `KeptExportStore.preview` and `ModelsWindowStore.addByAddress` splice the one row they changed.
+  **Built 2026-12-15 (#7239), tag to change at landing:** all eight. `GET /api/recipes/candidates` takes repeated `keys` (bookmark keys); `addByAddress` hands the key the add
+  answers to `ModelFinderStore.splice(bookmarkKey:)`, which reads that one card, replaces it where it is listed or
+  adds it after the others. A new card's place by the engine's order, and the other cards' ranks, are applied at
+  the next read of the list. *Tests:*
+  `fichero-server/tests/unit/recipes/test_add_model_by_id_or_url_6588.py::test_the_candidates_list_answers_only_the_card_of_a_named_bookmark_key`,
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowAddByAddressSpliceTests.swift` (written; the Swift
+  tests were not built or run).
 - `observable.store-mutator-updates-in-place` — **[PARTIAL]** (#7261) every non-private method of a store, other
   than its load, reload and refresh family, updates the item it changed in place: it never calls its own reload and
   never reassigns the whole collection. The rule is structural (every method is scanned whatever its name) and new
   debt cannot land. *Built:* the scan and its allowlist (`scripts/check_store_wholesale_reload.py`,
   `scripts/store_wholesale_reload_allowlist.json`); `ArtifactStore.delete` and `.update`, `AnnotationStore`'s five
-  mutators, `NoteStore`'s seven, `DocumentStore.createFolder`. *Not built:* 35 findings are still allowlisted as
-  `violation`; Stages 2 and 3 take them to zero, and then the scan refuses a `violation` entry at all. *Tests:*
-  `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py`,
+  mutators, `NoteStore`'s seven, `DocumentStore.createFolder`.
+  **Built 2026-12-15 (#7261), tag to change at landing:** the mutators of Stages 2 and 3 splice. The allowlist
+  holds `by-design` entries only, and the scan fails on an entry of class `violation`. *Tests:*
+  `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_a_violation_entry_fails`,
+  `fichero-server/tests/unit/scripts/test_check_store_wholesale_reload.py::test_real_allowlist_holds_only_by_design_entries`,
   `fichero/Tests/Unit/general/Models/SidebarInPlaceChangeTests.swift`.
 
 ### Every operation has its store
 
-- `data.store-wraps-app-endpoints` — **[PARTIAL]** (#3677) every operation the app's views reach has a store
+- `data.store-wraps-app-endpoints` — **[PARTIAL]** (#8141) every operation the app's views reach has a store
   accessor, and an operation no view reaches says so. *Built:* `scripts/check_endpoint_coverage_matrix.py` holds the
   operations no Swift code names to a ledger (`scripts/check_endpoint_coverage_matrix_known_gaps.json`) in which every
   entry has a class (`app-todo`, `not-for-app`, `merge`, `remove`) and the fields that class needs
-  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 113 `app-todo` entries have no
-  store accessor yet, so no view reaches them; wrapping them is open under #3677.
+  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 110 `app-todo` entries have no
+  store accessor yet, so no view reaches them, and the 56 `merge` and 73 `remove` routes are still served; all are
+  open under #8141. Entries per ledger area, as `app-todo`/`merge`/`remove` (2026-12-19): activity 2/18/0, explore
+  18/0/0, export 6/5/0, integrations 0/0/4, interpretation 16/0/0, knowledge 5/7/0, library 4/0/16, models 10/12/6,
+  readings 14/1/1, recipes 6/2/8, search 0/2/4, segments 3/3/0, sharing 13/0/1, sources 11/6/8, system 2/0/25
+  (`scripts/check_endpoint_coverage_matrix.py --todo --area <area>` lists one area). Every `app-todo` entry names a
+  surface that is only drafted in its own spec.
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 
-- `observable.claim-store-scope-is-per-window` — **[GAP]** (#4913) two windows on one library each hold their
+- `observable.claim-store-scope-is-per-window` — **[PARTIAL]** (#8142) two windows on one library each hold their
   own claim scope and claims, so one window's entity focus never replaces the other's rows. Today `ClaimStore` is
   one instance per library (`LibraryManager`) with one `scope`. Still wanted: it is a wrong-data fault, not a
   refactor. *Built:* `ClaimStore` is still one instance per library, but it keeps the rows of every scope it loaded
@@ -206,6 +231,8 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `ClaimStoreGraphTests.testACachedLoadMakesItsScopeCurrent`,
   `ClaimStoreGraphTests.testTheLeastRecentlyUsedScopeIsEvictedBeyondTheCap`,
   `ClaimStoreRoutingTests.testEntityDigestReadsItsOwnScopeNotTheLastLoadedOne`. The Swift tests were not built or run.
+  *Built (#8142):* the library's claims pane, narrowed to an entity, reads `claims(for: .entity(id))` too
+  (`ClaimStoreRoutingTests.testClaimsPaneReadsItsOwnEntityScopeNotTheLastLoadedOne`); no view reads `claims` for its rows.
 - `observable.kg-web-pane-refreshes-on-mutation` — **[PARTIAL]** (#1857) `DocumentKGWebPane` observes the claim and
   entity stores' change token and, when a merge, split, edit or delete lands from any window, re-injects through its
   JS API with no page reload. Today the pane reacts to selection, route and theme only. Still wanted: the pane is
@@ -238,12 +265,12 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 #### Step 1.1 — a segment edit refreshes by the change stream alone (#7232)
 - Behaviours: `observable.one-refresh-route`
-- Tests: to add in fichero/Tests/Unit/general/Models/SegmentEditTests.swift: an edit makes no NotificationCenter post and the Reader and the Order list still change; fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift
+- Tests: fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift, fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift
 - Size: M
 
 #### Step 1.2 — the Inspector's KG section reads claims from ClaimStore alone (#3186)
 - Behaviours: `observable.inspector-kg-section-reads-claim-store`
-- Tests: to add in fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift: the section takes no service and shows the store's claims
+- Tests: fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift, fichero/Tests/Unit/general/Models/ClaimStoreGraphTests.swift
 - Size: M
 
 #### Step 1.3 — each font file comes through the generated client (#5263)
@@ -271,7 +298,7 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 #### Step 2.3 — the claim, citation, reference and interpretation stores splice an event (#7235)
 - Behaviours: `observable.kg-stores-splice-events`
-- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreTests.swift: an updated event for one claim changes one row and makes no scope fetch
+- Tests: fichero/Tests/Unit/general/Models/KGStoreEventSpliceTests.swift, fichero/Tests/Unit/general/Models/CitationStoreSpliceTests.swift
 - Depends on: 2.1
 - Size: M
 
@@ -306,16 +333,16 @@ No step adds a second path: each keeps one route and removes the other in the sa
 
 ### Stage 4 — Every operation has its store
 
-#### Step 4.1 — the store-missing operations are sorted: engine-only says why, the rest are wrapped (#3677)
+#### Step 4.1 — the store-missing operations are sorted: engine-only says why, the rest are wrapped (#8141)
 - Behaviours: `data.store-wraps-app-endpoints`
 - Tests: fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py
 - Size: M
 
 ### Stage 5 — Knowledge-graph panes (tier 6 work in this milestone)
 
-#### Step 5.1 — each window holds its own claim scope (#4913)
+#### Step 5.1 — each window holds its own claim scope (#8142)
 - Behaviours: `observable.claim-store-scope-is-per-window`
-- Tests: to add in fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift: two scopes loaded at once each read their own claims
+- Tests: fichero/Tests/Unit/general/Models/ClaimStoreRoutingTests.swift, fichero/Tests/Unit/general/Models/ClaimStoreGraphTests.swift
 - Depends on: 1.2
 - Size: M
 
@@ -368,5 +395,10 @@ scans run in the `check_*.py` sweep).
 
 ## Open questions for the creative director
 
-None open. Answered 2026-12-06: live updates on a second device belong to the sharing specs, where sync is
+1. Step 4.1 (#8141) holds 239 ledger entries in 15 areas and is too large for one step. A behaviour that is not
+   [OK] may be in one step only (`scripts/check_spec_build_order_shape.py`), so cutting the step by area needs
+   `data.store-wraps-app-endpoints` cut into one behaviour per area. Is it cut so, and is an `app-todo` operation
+   wrapped in its store before its surface is built, or with it in the surface's own spec?
+
+Answered 2026-12-06: live updates on a second device belong to the sharing specs, where sync is
 built; the sharing spec checks it (it is believed to work). #4427 closes with Step 2.1.

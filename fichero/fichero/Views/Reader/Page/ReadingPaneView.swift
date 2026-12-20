@@ -121,6 +121,8 @@ struct ReadingPaneView: View {
     /// the shared filter bar (top on Mac, bottom on touch — #4362) and
     /// executed inside the shared WebKit surface.
     @State var searchState = ReaderSearchState()
+    /// The page's names mark as the engine reads it: the reader line and Page > Names Checked on This Page (#5545).
+    @State var namesChecked = PageNamesCheckedModel()
     /// The `searchHighlightQuery` value already pushed into `searchState`, so
     /// a re-render never re-stomps a query the user has since edited or
     /// dismissed in the find bar — only an actual CHANGE of the library
@@ -252,6 +254,16 @@ struct ReadingPaneView: View {
                 // row starts BELOW the head, while scrolled content still
                 // passes under the glass.
                 .safeAreaInset(edge: .top, spacing: 0) { paneHead }
+
+            // Names checked by <who>, <when>: the mark's line, where the page's status is shown (#5545).
+            if let line = PageNamesChecked.readerLine(for: multiDocuments.count > 1 ? nil : namesChecked.state) {
+                Text(line)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12).padding(.vertical, 4)
+                    .accessibilityIdentifier("reader.namesChecked")
+            }
 
             if MiniToolbarPlacement.preferredForReader == .bottom {
                 PaneFilterBar(placement: .bottom) { readerFindBar }
@@ -545,6 +557,8 @@ extension ReadingPaneView {
         } else {
             content
                 .focusedSceneValue(\.readerLens, publishedReaderLens)
+                .modifier(PageNamesCheckedMenuSection.Publisher(
+                    document: multiDocuments.count > 1 ? nil : effectiveDocument, model: namesChecked))
                 // What File ▸ Export ▸ Markdown/Word act on (Daniel, 2026-09-03).
                 // Published from the pane, so the commands are live exactly when a
                 // reader is — and they name the documents the pane is SHOWING,

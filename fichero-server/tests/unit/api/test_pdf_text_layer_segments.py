@@ -7,7 +7,6 @@ re-running never duplicates). Engine half: `POST /api/segments/document/{doc_id}
 
 from __future__ import annotations
 
-import fitz
 import pytest
 
 from fichero_server.models import Artifact, DocType, Document, FileType, Segment
@@ -19,13 +18,9 @@ WORDS = "Marshall surveyed the Choco river in 1842"
 
 def _pdf(tmp_path, text: str | None):
     path = tmp_path / ("letter.pdf" if text else "scan.pdf")
-    pdf = fitz.open()
-    page = pdf.new_page()
-    if text:
-        page.insert_text((72, 144), text, fontsize=12)
-    pdf.save(str(path))
-    pdf.close()
-    return path
+    from tests.pdf_writer import PdfPage, write_pdf
+
+    return write_pdf(path, [PdfPage(texts=[(72, 144, text, 12)] if text else [])])
 
 
 def _page_of(db, path):
@@ -91,3 +86,18 @@ def test_a_page_that_is_not_from_a_pdf_is_refused(db, client):
 
     assert response.status_code == 422
     assert "not a page of a PDF" in response.json()["detail"]
+
+
+def test_the_pdf_is_read_again_without_pymupdf(db, client, tmp_path, monkeypatch):
+    """#4609: the route's own read of the text layer goes through pypdfium2."""
+    import sys
+
+    page = _page_of(db, _pdf(tmp_path, WORDS))
+    monkeypatch.setitem(sys.modules, "fitz", None)
+    monkeypatch.setitem(sys.modules, "pymupdf", None)
+
+    answer = _layer(client, page)
+
+    assert answer["pass_id"] and answer["made"] is True
+    [artifact] = db.query(Artifact, document_id=page.id, artifact_type="text_geometry")
+    assert artifact.content == WORDS

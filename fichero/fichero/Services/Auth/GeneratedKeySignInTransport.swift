@@ -11,10 +11,12 @@ nonisolated struct GeneratedKeySignInTransport: KeySignInTransport, @unchecked S
         case .ok(let okResponse):
             let body = try okResponse.body.json
             return SignInChallenge(nonce: body.nonce, expiresAt: body.expiresAt, engineID: body.engineId)
+        case .unauthorized:
+            throw SignInRefusal.refused(statusCode: 401)
         case .unprocessableContent:
             throw SignInRefusal.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw SignInRefusal.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SignInRefusal.refused(statusCode, payload)
         }
     }
 
@@ -25,10 +27,12 @@ nonisolated struct GeneratedKeySignInTransport: KeySignInTransport, @unchecked S
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.sessionToken
+        case .unauthorized:
+            throw SignInRefusal.refused(statusCode: 401)
         case .unprocessableContent:
             throw SignInRefusal.refused(statusCode: 422)
-        case .undocumented(let statusCode, _):
-            throw SignInRefusal.refused(statusCode: statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await SignInRefusal.refused(statusCode, payload)
         }
     }
 }

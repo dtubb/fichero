@@ -183,25 +183,12 @@ def test_pdf_page_to_data_uri_reuses_one_batch_render_for_multiple_pages(tmp_pat
 
 def _write_pdf(path, *, rotation=0, encrypted=False, pages=2):
     """A test PDF: page 1 is 200x100 pt (landscape) with a filled box, later pages are 100x200 pt."""
-    fitz = pytest.importorskip("fitz")
-    doc = fitz.open()
-    for index in range(pages):
-        page = doc.new_page(width=200 if index == 0 else 100, height=100 if index == 0 else 200)
-        page.draw_rect(fitz.Rect(10, 10, 60, 40), color=(1, 0, 0), fill=(1, 0, 0))
-        if rotation and index == 0:
-            page.set_rotation(rotation)
-    kwargs = {"encryption": fitz.PDF_ENCRYPT_AES_256, "owner_pw": "owner", "user_pw": ""} if encrypted else {}
-    doc.save(str(path), **kwargs)
-    doc.close()
-    return path
+    from tests.pdf_writer import PdfPage, write_pdf
 
-
-def _fitz_size(path, index, scale):
-    import fitz
-
-    with fitz.open(str(path)) as doc:
-        pix = doc[index].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-        return pix.width, pix.height
+    box = [(10, 10, 60, 40, (1, 0, 0))]
+    first = PdfPage(size=(200, 100), rotation=rotation, rects=box)
+    later = [PdfPage(size=(100, 200), rects=box) for _ in range(pages - 1)]
+    return write_pdf(path, [first, *later], user_password="" if encrypted else None)
 
 
 @pytest.mark.parametrize("rotation,encrypted", [(0, False), (90, False), (270, False), (0, True)])
@@ -213,7 +200,9 @@ def test_a_page_renders_through_pdfium_at_the_size_and_orientation_pymupdf_gave(
         assert pages.count == 2
         for index in range(2):
             image = pages.render(index, 2.0)
-            want = _fitz_size(pdf, index, 2.0)
+            # The sizes PyMuPDF's pixmap had at this scale: twice the page as a viewer shows it, a quarter turn
+            # swapping the first page's sides.
+            want = (200, 400) if index or rotation in (90, 270) else (400, 200)
             assert image.mode == "RGB"
             assert abs(image.width - want[0]) <= 1 and abs(image.height - want[1]) <= 1
             assert (image.width > image.height) == (want[0] > want[1])
@@ -230,14 +219,10 @@ def test_a_rotated_page_reports_its_rotated_size(tmp_path):
 
 
 def test_a_pdf_that_needs_a_password_fails_loudly(tmp_path):
-    fitz = pytest.importorskip("fitz")
     from fichero_server.media.pdf_render import PdfPages, PdfRenderError
+    from tests.pdf_writer import write_pdf
 
-    doc = fitz.open()
-    doc.new_page()
-    path = tmp_path / "locked.pdf"
-    doc.save(str(path), encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="owner", user_pw="user")
-    doc.close()
+    path = write_pdf(tmp_path / "locked.pdf", [""], user_password="user")
     with pytest.raises(PdfRenderError):
         PdfPages(path)
 

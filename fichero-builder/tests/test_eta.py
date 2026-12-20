@@ -87,3 +87,13 @@ def test_builder_eta_line_reads_github_when_no_console_answers(tmp_path, monkeyp
     monkeypatch.setattr("sys.argv", ["builder", "eta", "--line", "--state", str(tmp_path), "--root", str(tmp_path)])
     assert cli.main() == 0
     assert capsys.readouterr().out.startswith("ETA to zero: 20")
+
+
+def test_the_flow_line_counts_what_was_opened_and_closed_yesterday_and_over_a_week():
+    """#8090: growth is visible daily: opened vs closed, yesterday and 7 days, and the open count."""
+    rows = [{"milestone": "", "created": "2026-12-16", "closed": ""}, {"milestone": "", "created": "2026-12-16", "closed": "2026-12-16"},
+            {"milestone": "", "created": "2026-12-12", "closed": "2026-12-14"}, {"milestone": "", "created": "2026-12-01", "closed": ""},
+            {"milestone": "", "created": "2026-12-17", "closed": ""}]  # opened today: not a whole day yet
+    text = eta.flow(rows, "2026-12-17")
+    assert text == "issues yesterday 2 opened, 1 closed; 7 d 3 opened, 2 closed; 3 open"
+    assert eta.line({}, text).endswith("; " + text) and eta.line({}, "") == "ETA: no estimate yet"

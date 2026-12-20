@@ -7,8 +7,92 @@
   },
   {
     "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "function": "finish_replace_cluster_key",
+    "class": "setting",
+    "reason": "Replace Key step 2: logs in with the cluster's new key and only then deletes the old pair, one cluster credential in the engine's key store; no library row is written, and the call writes its own `hpc.key.replace.done` or `.failed` audit row (crypto.ssh.replace-key)."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
     "function": "remove_cluster_model",
     "class": "setting",
     "reason": "takes a model card id off the cluster's list, one app-database setting (`_save_cluster_models` calls `app_db.set_setting`); no library row is written, and adding the card again is its way back (models.cluster.add-a-model, #6588)."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/hpc.py",
+    "function": "start_replace_cluster_key",
+    "class": "setting",
+    "reason": "Replace Key step 1: makes a second key pair beside the first and returns its public half, one cluster credential in the engine's key store; the old key stays in use, no library row is written, and the call writes its own `hpc.key.replace.start` audit row (crypto.ssh.replace-key)."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/multilingual.py",
+    "function": "cross_language_entity_search",
+    "class": "read-only",
+    "reason": "reads every KnowledgeEntity (`db.all`, `db.get`) and scores its names against the query; nothing is saved. POST because the request body carries the query."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/multilingual.py",
+    "function": "detect_language_endpoint",
+    "class": "read-only",
+    "reason": "a pure function of the request text (`detect_language`); the handler takes no database. POST because the text is in the body."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/multilingual.py",
+    "function": "normalize_endpoint",
+    "class": "read-only",
+    "reason": "a pure function of the request text (`normalize_text`, `stem_text`); the handler takes no database. POST because the text is in the body."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/ai/multilingual.py",
+    "function": "transliterate_endpoint",
+    "class": "read-only",
+    "reason": "a pure function of the request text (`get_transliteration_variants`); the handler takes no database. POST because the text is in the body."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/document/compare_readings.py",
+    "function": "compare_readings",
+    "class": "read-only",
+    "reason": "reads two readings of one page (`db.get`) and returns their distance under each policy asked for; the score is computed for the answer and stored nowhere. POST because the request body names the two readings."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/document/dataset.py",
+    "function": "dataset_query",
+    "class": "read-only",
+    "reason": "the renderer's query: `run_dataset_query` and `_defaults_for` only select; no save, delete or statement that writes in `db/dataset_query.py`. POST because the request body carries the query."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
+    "function": "enhanced_search",
+    "class": "read-only",
+    "reason": "runs the query and returns results: the only database calls in the body are reads (`recent_content_document_rows`, `artifact_content_matches`, `knowledge_claim_source_document_ids_for_entity`, `all`), and no helper above it in the module saves, deletes or runs a statement. POST because the request body carries the query, filters and paging."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
+    "function": "reindex_all",
+    "class": "job",
+    "reason": "queues one `reindex` task on the library's job task queue (`job_task_queue(...).create_task(TaskType.REINDEX, ...)`) and answers at once; the task rebuilds the search index, a derived store, from the document rows, which it does not change. Its progress is a row in Activity."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
+    "function": "streaming_search",
+    "class": "read-only",
+    "reason": "streams the keyword leg and then the full ranking of one query (`_run_content_search_sync` twice) as lines of JSON; nothing is saved. POST because the request body carries the query."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/search/explain.py",
+    "function": "explain_search",
+    "class": "read-only",
+    "reason": "runs the semantic and full-text legs of one query and returns the matches with their sources and scores; no save, delete or statement that writes anywhere in the module. POST because the request body carries the query."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/system/locations.py",
+    "function": "resolve_location",
+    "class": "read-only",
+    "reason": "follows a segment id through its merges, splits and deletes (`resolve_segment`) and reads the page it lands on (`db.get`, `db.query`, `db.library_uuid`); nothing is saved. POST because the request body carries the location."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/system/migrations.py",
+    "function": "validate_migration",
+    "class": "read-only",
+    "reason": "a pre-flight check: `MigrationRunner.validate_migration_safety` reads a sample of claims (`db.all`) and returns warnings and errors; it runs no migration and saves nothing. The run itself is the action `migration.run`."
   }
 ]

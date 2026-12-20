@@ -380,7 +380,7 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
                 why = f"Too big for {gpu} at batch {batch}: try a smaller batch or a larger GPU. " + why
             from fichero_server.llm.failure import KindedFailure
 
-            raise KindedFailure(why, "memory" if memory else None)
+            raise KindedFailure(why, "gpu-memory" if memory else None)
         break
 
     _save(db, job_id, detail, phase="fetching", reason="Bringing the trained model home")

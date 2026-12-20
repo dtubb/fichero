@@ -1,0 +1,570 @@
+{
+ "basis": "origin/integration a259e1b004; 2663 open issues; done needs the issue's own behaviour line tagged [OK]; superseded found none (whole-spec SUPERSEDED headers move behaviours, they do not retire an issue); issues whose lines are PARTIAL/GAP (e.g. #8112, #7236, #6589, #8044) stay keep",
+ "summary": {
+  "per_verdict": {
+   "keep": 2646,
+   "done": 14,
+   "duplicate": 3
+  },
+  "per_label_verdict": {
+   "no-milestone": {
+    "keep": 249,
+    "done": 5
+   },
+   "phase:R0": {
+    "keep": 4
+   },
+   "phase:R1": {
+    "keep": 20
+   },
+   "phase:R2": {
+    "keep": 19
+   },
+   "phase:R3": {
+    "keep": 10
+   },
+   "phase:R4": {
+    "keep": 12
+   },
+   "phase:R5": {
+    "keep": 7
+   },
+   "phase:R6": {
+    "keep": 5
+   },
+   "phase:acenet": {
+    "keep": 4
+   },
+   "phase:hf": {
+    "keep": 18
+   },
+   "priority:P0": {
+    "keep": 10
+   },
+   "priority:P1": {
+    "keep": 150
+   },
+   "priority:P2": {
+    "keep": 147,
+    "done": 1
+   },
+   "priority:P3": {
+    "keep": 23
+   },
+   "spec:archival-data-model-plan": {
+    "keep": 3
+   },
+   "spec:build-notes-formats-harness": {
+    "keep": 2
+   },
+   "spec:build-notes-identity-and-storage": {
+    "keep": 7
+   },
+   "spec:build-notes-inspector": {
+    "keep": 1
+   },
+   "spec:build-notes-preview-inventory": {
+    "keep": 2
+   },
+   "spec:build-notes-readings-cascade-orders": {
+    "keep": 4
+   },
+   "spec:build-notes-ux-wiring": {
+    "keep": 13
+   },
+   "spec:cataloguing": {
+    "keep": 2
+   },
+   "spec:checking": {
+    "keep": 1
+   },
+   "spec:editable-reader": {
+    "keep": 4
+   },
+   "spec:finding-documents": {
+    "keep": 4
+   },
+   "spec:formats-and-training": {
+    "keep": 10
+   },
+   "spec:historical-text-normalization": {
+    "keep": 2
+   },
+   "spec:iiif": {
+    "keep": 7
+   },
+   "spec:image-preparation": {
+    "keep": 5
+   },
+   "spec:languages-scripts-signs": {
+    "keep": 8
+   },
+   "spec:line-editor": {
+    "keep": 3
+   },
+   "spec:maps-and-georeference": {
+    "keep": 11
+   },
+   "spec:models-chains-and-projects": {
+    "keep": 60,
+    "done": 1
+   },
+   "spec:readings-and-apparatus": {
+    "keep": 8
+   },
+   "spec:rights-and-access": {
+    "keep": 4
+   },
+   "spec:segment-editor": {
+    "keep": 20
+   },
+   "spec:segments-and-geometry": {
+    "keep": 29
+   },
+   "spec:sharing-two-macs": {
+    "keep": 28
+   },
+   "spec:source-model": {
+    "keep": 15
+   },
+   "spec:source-survey": {
+    "keep": 1
+   },
+   "spec:structured-data": {
+    "keep": 7
+   },
+   "spec:synced-folder": {
+    "keep": 2
+   },
+   "spec:undeciphered-scripts": {
+    "keep": 14
+   },
+   "step:0.1": {
+    "keep": 1
+   },
+   "step:0.2": {
+    "keep": 2
+   },
+   "step:0.3": {
+    "keep": 1
+   },
+   "step:0.5": {
+    "keep": 1
+   },
+   "step:1.1": {
+    "keep": 20
+   },
+   "step:1.2": {
+    "keep": 17
+   },
+   "step:1.3": {
+    "keep": 15
+   },
+   "step:1.4": {
+    "keep": 11
+   },
+   "step:1.41": {
+    "duplicate": 1,
+    "keep": 1
+   },
+   "step:1.5": {
+    "keep": 6
+   },
+   "step:1.6": {
+    "keep": 3
+   },
+   "step:1.7": {
+    "keep": 2
+   },
+   "step:10.1": {
+    "keep": 2
+   },
+   "step:10.2": {
+    "keep": 2
+   },
+   "step:10.3": {
+    "keep": 2
+   },
+   "step:10.4": {
+    "keep": 1
+   },
+   "step:10.5": {
+    "keep": 2
+   },
+   "step:10.6": {
+    "keep": 3
+   },
+   "step:10.7": {
+    "keep": 2
+   },
+   "step:10.8": {
+    "keep": 1
+   },
+   "step:11.1": {
+    "keep": 2
+   },
+   "step:11.2": {
+    "keep": 2
+   },
+   "step:11.3": {
+    "keep": 2
+   },
+   "step:11.6": {
+    "keep": 1
+   },
+   "step:11.7": {
+    "keep": 1
+   },
+   "step:11.8": {
+    "keep": 1
+   },
+   "step:11.9": {
+    "keep": 1
+   },
+   "step:12.1": {
+    "keep": 2
+   },
+   "step:12.2": {
+    "keep": 2
+   },
+   "step:12.3": {
+    "keep": 1
+   },
+   "step:13.1": {
+    "keep": 1
+   },
+   "step:14.1": {
+    "keep": 2
+   },
+   "step:14.2": {
+    "keep": 1
+   },
+   "step:14.3": {
+    "keep": 2
+   },
+   "step:15.1": {
+    "keep": 2
+   },
+   "step:16.1": {
+    "keep": 1
+   },
+   "step:16.2": {
+    "keep": 1
+   },
+   "step:16.3": {
+    "keep": 1
+   },
+   "step:17.1": {
+    "keep": 1
+   },
+   "step:18.1": {
+    "keep": 1
+   },
+   "step:18.2": {
+    "keep": 1
+   },
+   "step:18.3": {
+    "keep": 1
+   },
+   "step:18.4": {
+    "keep": 1
+   },
+   "step:18.5": {
+    "keep": 1
+   },
+   "step:18.6": {
+    "keep": 1
+   },
+   "step:18.7": {
+    "keep": 1
+   },
+   "step:19.1": {
+    "keep": 1
+   },
+   "step:19.2": {
+    "keep": 1
+   },
+   "step:19.3": {
+    "keep": 1
+   },
+   "step:19.4": {
+    "keep": 1
+   },
+   "step:19.5": {
+    "keep": 1
+   },
+   "step:19.6": {
+    "keep": 1
+   },
+   "step:19.7": {
+    "keep": 1
+   },
+   "step:2.1": {
+    "keep": 21
+   },
+   "step:2.2": {
+    "keep": 16
+   },
+   "step:2.3": {
+    "keep": 10
+   },
+   "step:2.4": {
+    "keep": 5
+   },
+   "step:2.5": {
+    "keep": 2
+   },
+   "step:2.6": {
+    "keep": 3
+   },
+   "step:2.7": {
+    "keep": 1
+   },
+   "step:20.1": {
+    "keep": 3
+   },
+   "step:20.2": {
+    "keep": 1
+   },
+   "step:20.3": {
+    "keep": 1
+   },
+   "step:20.4": {
+    "keep": 2
+   },
+   "step:20.5": {
+    "keep": 2
+   },
+   "step:3.1": {
+    "keep": 21
+   },
+   "step:3.2": {
+    "keep": 13
+   },
+   "step:3.3": {
+    "keep": 12
+   },
+   "step:3.4": {
+    "keep": 8
+   },
+   "step:3.5": {
+    "keep": 4
+   },
+   "step:3.6": {
+    "keep": 1
+   },
+   "step:3.7": {
+    "keep": 1
+   },
+   "step:4.1": {
+    "keep": 15
+   },
+   "step:4.2": {
+    "keep": 10
+   },
+   "step:4.3": {
+    "keep": 7
+   },
+   "step:4.4": {
+    "keep": 4
+   },
+   "step:4.5": {
+    "keep": 2
+   },
+   "step:4.6": {
+    "keep": 3
+   },
+   "step:4.7": {
+    "keep": 2
+   },
+   "step:4.8": {
+    "keep": 2
+   },
+   "step:4.9": {
+    "duplicate": 2,
+    "keep": 1
+   },
+   "step:5.1": {
+    "keep": 12
+   },
+   "step:5.2": {
+    "keep": 9
+   },
+   "step:5.3": {
+    "keep": 4
+   },
+   "step:5.4": {
+    "keep": 4
+   },
+   "step:5.5": {
+    "keep": 2
+   },
+   "step:5.6": {
+    "keep": 2
+   },
+   "step:5.7": {
+    "keep": 1
+   },
+   "step:5.8": {
+    "keep": 1
+   },
+   "step:6.1": {
+    "keep": 8
+   },
+   "step:6.2": {
+    "keep": 5
+   },
+   "step:6.3": {
+    "keep": 3
+   },
+   "step:6.4": {
+    "keep": 2
+   },
+   "step:6.5": {
+    "keep": 1
+   },
+   "step:6.6": {
+    "keep": 1
+   },
+   "step:6.7": {
+    "keep": 1
+   },
+   "step:6.8": {
+    "keep": 1
+   },
+   "step:7.1": {
+    "keep": 8
+   },
+   "step:7.2": {
+    "keep": 4
+   },
+   "step:7.3": {
+    "keep": 2
+   },
+   "step:7.4": {
+    "keep": 1
+   },
+   "step:7.5": {
+    "keep": 1
+   },
+   "step:7.6": {
+    "keep": 1
+   },
+   "step:7.7": {
+    "keep": 1
+   },
+   "step:7.8": {
+    "keep": 1
+   },
+   "step:8.1": {
+    "keep": 2
+   },
+   "step:8.2": {
+    "keep": 2
+   },
+   "step:9.1": {
+    "keep": 2
+   },
+   "type:bug": {
+    "keep": 403,
+    "done": 5
+   },
+   "type:feature": {
+    "keep": 534,
+    "done": 1
+   },
+   "type:task": {
+    "keep": 80,
+    "done": 1
+   }
+  }
+ },
+ "rows": [
+  {
+   "issue": 1782,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/search.md:440 on origin/integration a259e1b004: search.hybrid.meaning-survives-a-weak-keyword-hit [OK] (#1782)"
+  },
+  {
+   "issue": 2447,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/modes-to-panes.md:174 on origin/integration a259e1b004: m2p.kg-graph-retires-as-library-takeover [OK] (#2447)"
+  },
+  {
+   "issue": 3530,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/panes-workspaces.md:372 on origin/integration a259e1b004: panes.chrome.shared-surfacechrome-component [OK] (#3530)"
+  },
+  {
+   "issue": 4669,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/panes-workspaces.md:224 on origin/integration a259e1b004: panes.split.asymmetric [OK] (#4669, #4737)"
+  },
+  {
+   "issue": 4994,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/panes-workspaces.md:2358 on origin/integration a259e1b004: panes.split-stack-scene-key-changes-only-with-the-pane-list [OK] (#4994)"
+  },
+  {
+   "issue": 5015,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/preview-magnifier.md:25 on origin/integration a259e1b004: magnifier.per-pane-switches [OK] (#5015)"
+  },
+  {
+   "issue": 5105,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/harness/version-and-contract-integrity.md:202 on origin/integration a259e1b004: contract.coverage-matrix-checks-call-sites [OK], built in #5105"
+  },
+  {
+   "issue": 5273,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/panes-workspaces.md:2356 on origin/integration a259e1b004: panes.empty-state.blank [OK] (#5273)"
+  },
+  {
+   "issue": 5575,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/source/models-chains-and-projects.md:1003 on origin/integration a259e1b004: source.onboard.auto.on-add-refusal-said [OK] (#5575)"
+  },
+  {
+   "issue": 6561,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/panes-workspaces.md:2366 on origin/integration a259e1b004: shell.inspector.toggle-reachable-on-ipad [OK] (#6561)"
+  },
+  {
+   "issue": 6570,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/panes-workspaces.md:2373 on origin/integration a259e1b004: shell.panes.ipad-bars-at-the-bottom-edge [OK] (#6570)"
+  },
+  {
+   "issue": 7038,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/ui/preview-surface.md:363 on origin/integration a259e1b004: preview.image.original-refused-for-folder [OK] (#7038)"
+  },
+  {
+   "issue": 7557,
+   "verdict": "duplicate",
+   "evidence": "same step and behaviour as open #7581; keep #7581"
+  },
+  {
+   "issue": 7748,
+   "verdict": "duplicate",
+   "evidence": "same step and behaviour as open #7722; keep #7722"
+  },
+  {
+   "issue": 7749,
+   "verdict": "duplicate",
+   "evidence": "same step and behaviour as open #7581; keep #7581"
+  },
+  {
+   "issue": 7764,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/harness/release-and-versioning.md:119 on origin/integration a259e1b004: release.ios-launches-before-upload [OK] (#7764)"
+  },
+  {
+   "issue": 8105,
+   "verdict": "done",
+   "evidence": "docs/contributor_manual/specs/harness/building-fichero-locally.md:892 on origin/integration a259e1b004: local.watchdog.message-paths-in-the-inbox [OK] (#8105)"
+  }
+ ],
+ "keep_rule": "every issue not listed in rows is keep: nothing in the spec or history proves it done, superseded or duplicate"
+}

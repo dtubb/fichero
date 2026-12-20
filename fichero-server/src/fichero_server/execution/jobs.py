@@ -103,14 +103,14 @@ _KIND_MODULES = (
     "fichero_server.recipes.discovery",
     "fichero_server.recipes.bakeoff",
     "fichero_server.api.routes.kg.review",
+    "fichero_server.api.routes.research.crud",
+    "fichero_server.knowledge.long_job",
     "fichero_server.recipes.samples",
     "fichero_server.importers.iiif_source",
-    # A model download and a Find the Documents run left waiting by a restart need their runner
-    # registered when the queue first looks, not when something else happens to (2026-10-11).
+    # A model download and a Find the Documents run left waiting by a restart need their runner registered at first look.
     "fichero_server.llm.local_models",
     "fichero_server.finddocs.job",
-    # The run history's housekeeping (#5711): a run log from before moved into lines, a chunk at a time.
-    "fichero_server.workflows.run_log_tidy",
+    "fichero_server.workflows.run_log_tidy",  # the run history's housekeeping (#5711): an old run log moved into lines
     "fichero_server.maintenance.image_marker_repair",  # the reading-field repair (#6320)
 )
 #: Lane -> how many of its jobs run at once (`activity.throttle.lanes`). `remote`: work sent to another
@@ -1558,14 +1558,14 @@ def _ensure(db: "Database") -> None:
     if getattr(db, "_jobs_schema_on", None) is not db.conn:
         db.execute(_SCHEMA)
         db._jobs_schema_on = db.conn
-    # Once per CONNECTION, not per path (#5814): a reconnect after an invalidated connection (an ALTER that
-    # was never committed is gone) or a library opened afresh at the same path starts from the file's
-    # real columns, and a path-keyed cache skipped the ALTER there, so every read said "column not found".
-    # Also applied when the library opens (`Database._apply_added_jobs_columns`). A failed ALTER is tried
-    # again at the next read (cheap, IF NOT EXISTS) and logged once.
+    # Once per CONNECTION, not per path (#5814): a reconnect after an invalidated connection (an ALTER that was
+    # never committed is gone) or a library opened afresh at the same path starts from the file's real columns,
+    # and a path-keyed cache skipped the ALTER there, so every read said "column not found". Also applied when
+    # the library opens (`Database._apply_added_jobs_columns`). A failed ALTER is tried again at the next read.
     if getattr(db, "_jobs_columns_on", None) is not db.conn:
         if apply_added_columns(db.execute, str(db.path)):
             db._jobs_columns_on = db.conn
+            db._checkpoint_after_migrations()  # an ALTER must not stay in the WAL: DuckDB cannot replay it (#8041)
 
 
 def _has_column(db: "Database", name: str) -> bool:
@@ -3069,14 +3069,13 @@ def resume(db: "Database") -> None:
     # Nothing starts by itself after a quit (owner 2026-11-13, `activity.launch.nothing-starts-one-alert`): every row the
     # quit or a crash left unfinished, running or still queued, is PAUSED and says so; the launch alert lists them
     # (`stopped_at_quit`) and only the person's Continue lets them go (`continue_after_quit`). A job on Hugging Face or a
-    # cluster runs there whatever happens here (#5449, #5769): its watcher row is left as it is, to follow or cancel it.
-    # (Only rows no live thread runs were left by an engine that is gone; owner, 2026-10-19.)
+    # cluster runs there (#5449, #5769): its watcher left running waits again for this engine to follow, never set aside
+    # (`compute.job.another-engine-never-fails-what-it-cannot-reach`). Only rows no live thread runs (owner, 2026-10-19).
+    far = f"(COALESCE(target, '') = 'huggingface-jobs' OR kind IN ({', '.join(repr(k) for k in FAR_SIDE_KINDS)}))"
     db.execute(
-        f"UPDATE jobs SET state = 'paused', reason = ?, run_after = NULL{_clear_waiting_on(db)} "
-        f"WHERE state IN ('waiting', 'running') AND COALESCE(target, '') <> 'huggingface-jobs' "
-        f"AND kind NOT IN ({', '.join('?' for _ in FAR_SIDE_KINDS)}){not_live}",
-        [QUIT_REASON, *FAR_SIDE_KINDS, *live],
-    )
+        f"UPDATE jobs SET state = CASE WHEN {far} THEN 'waiting' ELSE 'paused' END, reason = CASE WHEN {far} THEN reason "
+        f"ELSE ? END, run_after = CASE WHEN {far} THEN run_after END{_clear_waiting_on(db)} "
+        f"WHERE (state = 'running' OR (state = 'waiting' AND NOT {far})){not_live}", [QUIT_REASON, *live])
     # A page whose thumbnail is already there needs no job: one left queued, interrupted just now, or set aside after
     # its kills, would hold the heavy work queued after it for good (#5845). After the reset above, so a thumbnail job
     # that was running when the engine stopped is settled too.
@@ -4705,12 +4704,12 @@ def waiting_reason(
             return f"{ONE_HEAVY_REASON}: {_holder_words(db, holder)}"
     if lane_name in THROTTLED_LANES:
         from fichero_server.execution.throttle import why_wait
-
+        from fichero_server.importers.embed_hold import held_embed_reason
         found = db.execute_fetchone(
             "SELECT model FROM jobs WHERE id = ?", [job_id], committed=True
         )
         model = found[0] if found else None
-        held = why_wait(
+        held = held_embed_reason(lane_name, kind) or why_wait(
             person_waiting=attached or _watched(db, job_id),
             model=model,
             loaded=lane is not None
