@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 _GONE = object()
 
@@ -64,3 +65,12 @@ def _merge_outside(lane: dict, fresh: dict) -> None:
         lane["cursor"] = fresh["cursor"]
     if "lane" in base:
         _merge_fields(lane, {k: json.loads(v) for k, v in base["lane"].items()}, {k: v for k, v in fresh.items() if k not in ("steps", "_base")})
+
+
+def needs_clean_up(lane: dict) -> bool:
+    """clean_up has something to look at: a landed step's land tree still on disk, or a finished worker lane's own tree. No git call."""
+    if any(s["state"] == "landed" and s.get("head") and s.get("land_tree") and os.path.isdir(s["land_tree"]) for s in lane["steps"]):
+        return True
+    wt = lane["worktree"]
+    return bool(lane.get("kind") != "external" and lane["steps"] and lane["cursor"] >= len(lane["steps"]) and all(s["state"] == "landed" for s in lane["steps"])
+                and os.path.basename(wt) == f"wt-{lane['id']}" and os.path.isdir(wt))

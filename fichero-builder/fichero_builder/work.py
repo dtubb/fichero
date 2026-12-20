@@ -68,16 +68,7 @@ def as_worker(a, script: str) -> subprocess.CompletedProcess:
 
 
 def _shared_rows(a) -> list[dict]:
-    p = shared_state(a) / "journal.jsonl"
-    rows = []
-    for x in p.read_text().splitlines() if p.exists() else []:  # the worker writes this file: skip what is not a row
-        try:
-            r = json.loads(x)
-        except ValueError:
-            continue
-        if isinstance(r, dict):
-            rows.append(r)
-    return rows
+    return journal.read_cached(shared_state(a) / "journal.jsonl")  # the worker writes this file: only the bytes added since the last read are parsed
 
 
 def pinned_package(pinned) -> Path:
