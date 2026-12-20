@@ -240,10 +240,15 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
 - `data.concurrency.checkpoint-is-outside-every-transaction` [PARTIAL] — a checkpoint takes the gate, then the
   lock. Held by `copy_database_file` (`db/manager.py:654-714`); not by `quiesce_database` (`:562-570`),
   `checkpoint_all` (`:764-768`) or `Database.checkpoint` (`db/__init__.py:6330-6331`). Step 1.10, #8053.
-- `data.concurrency.app-database-steps-are-atomic` [BROKEN] — an account change that touches several rows is one
+- `data.concurrency.app-database-steps-are-atomic` [PARTIAL] — an account change that touches several rows is one
   transaction. Today none is (`db/app.py` has no `BEGIN`), and `_update_user_fk_safe` (`:1342-1385`) deletes a
   person's sessions, devices and roles and puts them back from memory. Guard: a test that kills between the two
   and finds the rows. Step 1.9, #8051.
+  Built: `idx_users_owner` is dropped at open, so `set_password`, `set_active`, `set_display_name` and `set_is_owner`
+  are one plain UPDATE and `_update_user_fk_safe` is gone; `delete_user` also deletes the user's `clients` rows
+  (`fichero-server/tests/unit/db/test_app_db_account_change_survives_a_kill.py`). Not built: `delete_user` is
+  still separate commits, children first and the user last (DuckDB's foreign-key check does not see deletes made
+  earlier in the same transaction), and `save_chained_account_audit` still writes its row and the anchor file apart.
 
 The two vector-lock lines of the database review are kept under their LanceDB ids below:
 `data.concurrency.lance-one-writer` is `data.lance.one-writer-lock-per-package`, and
@@ -673,6 +678,7 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 #### Step 1.9 — account changes are atomic (#8051)
 - Behaviours: `data.concurrency.app-database-steps-are-atomic`
 - Tests: test_app_db_account_change_survives_a_kill.py
+- Built: the UPDATE runs in place and `delete_user` removes `clients`; not built: one transaction for `delete_user` and the chained audit write
 - Size: M
 #### Step 1.10 — quit checkpoints first (#8053, #8054)
 - Behaviours: `data.durability.quit-checkpoints-first`, `data.durability.quit-budget`, `data.concurrency.checkpoint-is-outside-every-transaction`
