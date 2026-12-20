@@ -1,0 +1,432 @@
+# Test and benchmark system: every recipe, step, language and file type, scored for quality and speed, with no tokens — Design Spec (#8272)
+
+> Milestone: Builder
+> Manual: TBD — the contributor manual's testing page must explain the one bench command, the two legs, and how to record new answers
+> Spec: building-fichero-locally.md (the one harness spec). Its performance-sweep lines (`perf-sweep.*`, moved there from
+> `performance-sweep.md`) stay there and keep their ids; this file owns the corpus, the truth, the stub cloud, the per-step
+> quality scores and the joint quality-and-speed ratchet, and says where it extends a line there.
+
+> **Status: DRAFT — written 2026-12-20 from the owner's direction of that day (#8272), for review by Codex and Antigravity
+> before any step is built.** It combines and supersedes three plans filed before it: the engine benchmark (#8263, seven
+> steps), the per-step recipe harness (#8267, ten steps) and the measuring part of the recipes consolidation (#8125, steps
+> 0.1, 0.3 and 0.10 of part 0 in `build-order.md`). Tags as in the harness spec: [OK] built and tested by name ·
+> [PARTIAL] exists, not wired or not complete · [GAP] not built. Read against the land branch at `1e06649a33`. Function
+> names are given without line numbers where the code moves often; find them by name. Paths of files this spec proposes
+> are written as plain text, never as code paths, until they exist.
+
+## Intent
+
+The owner, 2026-12-20: "design a proper testing / performance system for multiple languages, recipes and file types that
+we can test for speed but also quality, and that doesn't require tokens."
+
+What the owner observes when this is done:
+
+1. One command, run by a worker on any Mac or on a GitHub runner, runs every recipe step over a fixed set of pages in nine
+   languages, three hands and seven file types, and prints one table: for each step, its quality against checked truth
+   next to its speed, each against the last accepted figure.
+2. That run costs no tokens and opens no network connection. Cloud answers are replayed from recordings kept in the
+   repository; local models run offline; everything else is a deterministic stub.
+3. A change that makes a step faster but reads, names, dates, splits or finds worse fails. Speed can never hide a loss of
+   quality, because quality is judged first and in the same run.
+4. Counted figures (SQL statements, cloud calls, tokens, model loads, quality scores on deterministic paths) are judged on
+   every machine, loaded or not. Clock and memory figures are judged only on an idle Mac and only against figures from the
+   same model of Mac.
+5. Every night a report lists what got better, what got worse and what could not be measured, per step and per language.
+
+Four rules every line below serves:
+
+1. **No tokens in a normal run.** Recording new cloud answers is a separate, explicit, budgeted run, never a side effect.
+2. **Truth is checked, never guessed.** Every page carries truth made by construction (a generated page) or taken from a
+   public ground-truth set under its licence (a real page). Nothing private, nothing copyrighted.
+3. **One of each.** One scorer per metric, one stub cloud seam, one corpus manifest, one ratchet judge, one history file.
+   The existing pieces are extended, not copied (section "What exists").
+4. **A figure that cannot be measured says so.** A busy machine gives VOID for its timings, never a pass and never a red;
+   a missing recording fails loudly; a step with no case fails the coverage guard.
+
+## What exists (read from the code)
+
+| Piece | Where | State |
+|---|---|---|
+| Cloud capture and replay of vision calls, keyed by the call's cache key | `fichero-server/src/fichero_server/llm/provider_batch.py` (`capturing`, `answering`, `through_the_seam`, `AnswerBook`); used by `fichero-server/src/fichero_server/remote_read/capture.py` and `remote_read/cloud_batch.py` | [PARTIAL]: hooked into `llm.vision` only (the one caller of `through_the_seam` in `llm/__init__.py`); `chat`, `chat_structured` and `audio_transcription` go to the network; a key with no line "goes as a plain call", so a miss is silent spend, not a failure |
+| Mock provider | `fichero-server/src/fichero_server/llm/mock.py` (`mock_chat_response`, `mock_vision_response`, `mock_structured_response`), chosen by `provider == "mock"` | [PARTIAL]: answers from a prompt prefix; no fault answers (empty, content filter, timeout, quota) |
+| Token and cost accounting | `collect_usage` in `llm/__init__.py`, `aggregate_usage` in `llm/usage.py` | [OK] |
+| SQL statement counter | `count_statements` in `fichero-server/src/fichero_server/core/duckdb_session.py` | [OK]; not recorded per step |
+| Reading error rate | `character_error_rate` in `fichero-server/src/fichero_server/workflows/transcription_accuracy.py` | [PARTIAL]: copies in `training/one_trainer.py`, `training/evaluation.py` (`word_errors`, `wer_over`), `training/reasons_ab.py`; `build-order.md` step 0.10 already orders them folded into one, on grapheme clusters |
+| Names F1 with a noise band | `score_names`, `noise_band` in `fichero-server/src/fichero_server/knowledge/names_scorer.py` | [OK] |
+| Statements and dates scoring | `score_statements` in `knowledge/statements_scorer.py`; `score_date_and_place` in `knowledge/date_and_place.py` | [PARTIAL]: shaped for the knowledge graph's own review rows, not for truth files |
+| Table cell F1, search recall@k, split and region overlap | none for truth files; an `_iou` helper in `recipes/samples.py` | [GAP] |
+| Sample files of each type | `test-fixtures/files/` (PDF, JPG, TIFF, PNG, DOCX, WAV, MP3, HEIC, JP2 and others) via `fichero-server/tests/fixture_paths.py` (`sample_file`) | [PARTIAL]: one of each, no truth, no spread, no EXIF rotation, no multi-frame TIFF, no mixed-size PDF |
+| Public PAGE and ALTO pages with provenance | `fichero-server/tests/unit/formats/fixtures/` and its `PROVENANCE.md` (Arabic, Cree syllabics, tables, multilingual ALTO) | [OK] as reader fixtures; not yet a scored corpus |
+| Language fixtures, one folder per script family | ordered in `compute/correct-measure-distil.md` section F and `build-order.md` step 0.1 | [GAP] |
+| Bundled OFL fonts | `fichero-server/src/fichero_server/resources/fonts/` (Junicode, Noto Syriac, Coptic, Mongolian, Cherokee) | [PARTIAL]: no Arabic-script, handwriting or typewriter face |
+| Corpus manifest with SHA-256 | `scripts/perf_corpus.json`, generator `scripts/perf_fixture.py` | [PARTIAL]: two corpora, one page each, no truth, no language or hand fields |
+| Ratchet judge with noise band, cold and warm runs, thermal VOID | `scripts/perf_trial.py` (`judge`, `measure_key`, `compare`, `judge_measure`, `NOISE = 0.10`, `MEASURES`) | [PARTIAL]: every measure is lower-is-better; no quality measure; no deterministic/hardware split |
+| Engine perf rung | `scripts/perf_engine_run.py` into `fichero-builder/fichero_builder/perf_rung.py` (`judge`, `raised_baselines`), `[check.perf]` in `harness.toml` | [PARTIAL]: idle gate makes it VOID on a loaded runner; `scripts/perf_baseline.json` has `"figures": {}`; runs all of the perf tests as one timing |
+| Per-test time and memory ratchet that tightens | `fichero-server/tests/perf_ratchet.py`, `fichero-server/tests/perf_baseline.json` | [OK] for its routes and query counts; its per-test milliseconds are noisy on a loaded Mac |
+| Fixed workloads w1 to w10 | `[perf.workloads]` in `harness.toml` | [OK] as drivers; none scores quality, none covers a recipe step by step |
+| Test machines | `[machines]` (`imac`, `m1air`) and `[perf.machines.m4air]` in `harness.toml`; `builder measure` (`fichero-builder/fichero_builder/measure.py`) | [OK] |
+| Worker runs on GitHub | `builder try` (`fichero-builder/fichero_builder/try_run.py`), `.github/workflows/tests.yml` (`engine` on ubuntu, `engine-macos`, a `schedule:` trigger) | [OK] |
+| Nightly part runner | `fichero-builder/fichero_builder/nightly.py` (`run_night`, `_run_parts`, `keep_log`) | [PARTIAL]: the `[nightly]` table in `harness.toml` is switched off |
+| Long-run engine driver | `scripts/soak_run.py` (`tree_rss_mb`, `leak_slope_mb_per_hour`, `judge`); `fichero-server/scripts/bench_reading.py`, `bench_runner_kraken.py`; `fichero-server/tests/perf/test_recipe_run_100_pages.py` | [PARTIAL]: three drivers, none scores against truth |
+| Models never fetched in tests | `HF_HUB_OFFLINE` set in `fichero-server/tests/conftest.py` | [OK] |
+| Network denied in tests | no socket guard in any conftest | [GAP] |
+
+## The corpus: languages, scripts, hands and file types
+
+One corpus, one manifest, in two sizes: **smoke** (one page per cell, about 60 pages, minutes on a GitHub runner) and
+**full** (about 300 pages, including the 100-page engine set of #8263, for the idle leg). The smoke set is a strict subset
+of the full set, so a smoke figure and a full figure for the same page are the same measurement.
+
+### The matrix
+
+| Axis | Values |
+|---|---|
+| Language | Spanish, Latin, French, English, Portuguese, Italian, German, Arabic (Arabic script), Ottoman Turkish (Arabic script) |
+| Hand | print (book type), typescript, handwriting |
+| Layout | one column, two columns, a table, a two-page spread, a page with marginal notes |
+| File type | PDF with a text layer, scanned PDF (mixed page sizes, one rotated, one with an offset crop box), JPG (one with EXIF orientation 6, one spread with a dark gutter, one with a bright gutter), multi-frame TIFF, PNG (clean, faded, blank), DOCX, WAV and MP3 (speech) |
+
+Not every cell is filled: the full set holds every language in print and handwriting, typescript in the six Latin-script
+languages where typewriters were common (Spanish, French, English, Portuguese, Italian, German), every layout in at least
+two languages including one in Arabic script, and every file type in at least two languages. The five script families of
+`compute/correct-measure-distil.md` section F (right to left, no spaces, vertical, abugida, Latin) keep their own folder
+and their 17 step-kind tests; this corpus carries the right-to-left and Latin families at benchmark scale and links their
+folder rather than copying it.
+
+### Sources and licences
+
+- **Generated pages** (most of the set): public-domain text rendered by a script kept beside the corpus, with a seed, so
+  two generations are byte-identical. Text: Project Gutenberg and Wikisource texts whose authors died before 1926, the
+  Universal Declaration of Human Rights in each language (as section F already uses), and for Ottoman Turkish printed texts
+  from before 1928. Faces: SIL OFL 1.1 or Apache 2.0 only (a book face, a typewriter face, two handwriting faces, an Arabic
+  naskh face), each vendored with its licence as `source/languages-scripts-signs.md` requires. Ageing (skew, noise, faded
+  ink, paper grain, a curved baseline for handwriting) is applied by the same seeded script.
+- **Real pages**: public ground-truth sets under CC0, CC BY or public domain (the vendored OCR-D, Transkribus and eScriptorium
+  pages already in `fichero-server/tests/unit/formats/fixtures/`; HTR-United sets with an open licence for real hands in
+  Latin, French, Spanish and Arabic script). A set under a non-commercial or no-derivatives licence is refused.
+- **Speech**: a seeded synthetic voice from the Mac's own `say` is not reproducible across macOS versions, so the audio is
+  rendered once and committed with its text, under the corpus licence.
+
+Every file has a provenance row: source, licence, the generator and seed or the upstream id, and its SHA-256. A file with
+no row, or a row naming a person's private archive, fails the corpus guard.
+
+### Truth format
+
+One folder per page: the image or document, a PAGE XML file (the format the engine already reads and writes), and one
+`truth.json` holding only what PAGE cannot: the language and script, the hand, the expected split (cut positions, or
+"single page"), the regions with their kinds, names as spans with types, dates (as written and as ISO), statements as
+subject, predicate and object pointing at name spans, table cells by row and column, catalogue fields, and for the search
+step a list of queries with the pages that answer each. Line text and line boxes live in the PAGE file only. Generated
+pages get their truth from the generator (truth by construction); real pages from their upstream ground truth, converted
+once by a script and committed.
+
+## The stub cloud: replay, faults and recording
+
+### One seam for every call kind
+
+The provider-batch seam already answers vision calls from an `AnswerBook`. It is widened to the other three call kinds
+(`chat`, `chat_structured`, `audio_transcription`), keyed the same way (the call kind, the model id and the SHA-256 of the
+prompt and every image or audio byte), and given a strict mode: inside a bench run, a call whose key has no recorded line
+raises `ReplayMiss` naming the step, the page and the key. A changed prompt therefore fails the run instead of spending.
+Prompt assembly, image cropping and encoding, answer parsing, token pricing, egress checks and database writes all run as
+they do for real; only the network round trip is replaced. Replayed lines carry the recorded usage, so tokens and cost
+per page are real figures at zero cost.
+
+### Faults
+
+A recorded book may also hold fault lines: an empty answer, a `content_filter` finish, a timeout, a 429 quota answer and a
+malformed JSON answer. Each step's case runs once with its fault line and asserts the step's documented failure (the
+runner's failure kind, the page row, no artifact saved, completed pages kept), which is how the incident in the PDF review
+of 2026-12-20 (a refusal treated as an unexpected bug) becomes a test. The mock provider stays for unit tests; its
+structured answers become schema-generic so every step's schema gets a valid answer.
+
+### No network
+
+A bench run installs a socket guard before the engine starts: any connect outside the engine's own Unix socket raises.
+Local models load from the local cache only (`HF_HUB_OFFLINE`, as the test conftest already sets).
+
+### Recording new answers
+
+Recording is its own command and its own run: it is started by a person, never by the ladder or the nightly; it names the
+steps and the budget in dollars; it runs the same cases with the seam in capture-then-send mode, stops when the budget is
+spent, and writes one JSONL book per step and model under the corpus folder (key, text, usage, finish reason, model id,
+date). Books are text only (no images), so they are small and reviewable in a diff. A book is re-recorded only when a key
+changes, and the commit that changes a prompt carries the re-recorded lines.
+
+## Every recipe and every step: what is scored against what
+
+Every runnable job (`WORKFLOW_FOR_JOB` in `fichero-server/src/fichero_server/recipes/start.py` and the card kinds run by
+`_run_card` in `recipes/runner.py`) has one case. A case runs the step through the real runner on its fixtures, with the
+stub cloud and local models, and records its quality and speed. The shipped recipes are then run end to end on the smoke
+set, each scored by the metrics of its steps.
+
+| Step (job id) | Fixtures | Truth | Quality metric |
+|---|---|---|---|
+| Prepare images (`prepare-the-image`) | faded, rotated, EXIF-rotated, blank pages | expected orientation and size; blank flagged | orientation and size exact; blank recall |
+| Split pages (`split-pages`) | spreads in JPG, PDF and TIFF, dark and bright gutters, one rotated | cut positions | cut IoU at 0.9; split precision and recall |
+| Find regions (`find-regions`) | one and two columns, marginalia, tables | regions with kinds | precision and recall at IoU 0.5, per kind |
+| Find lines (`find-lines`) | every hand and script | line boxes and reading order | line IoU at 0.5; reading order exact |
+| Leave out (`leave-out`) | pages with decorations and blank backs | which regions are left | precision and recall |
+| Find the script (`find-the-script`) | every script | script code | accuracy |
+| Read a line, read a page (`read-a-line`, `read-a-page`; Kraken, local and replayed cloud readers) | every language and hand | line text | CER on grapheme clusters; WER where the script has spaces |
+| Transcribe speech (`transcribe-speech`) | WAV, MP3 | the spoken text | WER |
+| Review (`correct`) | a reading with seeded errors | the corrected text | CER after review against CER before |
+| Check, tie text to lines (`check`, `tie-text-to-lines`) | page text with lines | line ties | tie accuracy |
+| Where readers disagree (`find-where-readers-disagree`) | two readings with seeded differences | the differing spans | span F1 |
+| Normalise, transliterate, translate (`translate-transliterate-normalise`) | three-sentence parallel texts | reference output | character F-score against the reference; anchors kept |
+| Names (`find-names-tag-words`) | every language | typed name spans | span F1 by type (`score_names`) |
+| Statements (`find-statements`) | pages with seeded statements | subject, predicate, object | triple F1 |
+| Dates (`work-out-dates`) | dates in each language's words and digits | ISO dates | F1; unparsed dates must warn, never vanish |
+| Extract to a table (`extract-to-a-table`) | ledgers and censuses | cells by row and column | cell F1 |
+| Find documents, split into entries, describe for the catalogue (`find-documents-in-a-folder`, `split-into-entries`, `describe-for-the-catalogue`) | loose pages, a diary, short documents | document bounds, entry bounds, catalogue fields | boundary F1; field exact match |
+| Make a vector, search (`make-a-vector`) | the corpus text | query to answering pages | recall@5 and recall@10 |
+| Export, publish (`export`, `publish`) | a finished project | the corpus truth itself | round trip exact: text, direction, ties |
+
+The jobs that are by hand, offered only or not built (the eleven listed in the Antigravity review of 2026-12-20) get a case
+when they become runnable; the coverage guard names them as exempt, by job id, with the reason, and an exempt job that
+becomes runnable fails the guard until its case exists.
+
+## Speed: what is measured per step
+
+| Figure | Kind | Source |
+|---|---|---|
+| SQL statements per page | counted | `count_statements` |
+| Cloud calls and tokens in and out per page, cost per page | counted | `collect_usage` over replayed lines |
+| Model loads and unloads per run | counted | the runner's step memory; must be one load per model per run |
+| Disk left behind | counted | `perf_rung.disk_delta` |
+| Wall time per page (p50, p95) and pages per minute | timed | the jobs' start and finish times, cold load reported apart |
+| CPU time | timed | `resource.getrusage` of the engine and its children |
+| Peak resident memory of the engine's process tree, and leak slope over a long run | timed | `soak_run.tree_rss_mb`, `soak_run.leak_slope_mb_per_hour` |
+
+## The ratchet: one judge, two legs
+
+One baseline file holds every figure, keyed by metric, step, language or slice, and for timed figures the Mac model. Its
+noise bands live in the file, never in code. One judge (`perf_trial.judge_measure`, extended with a direction per metric:
+lower is better for errors, time, memory and counts; higher is better for F1, recall, accuracy and pages per minute) reads
+it for both legs.
+
+- **The deterministic leg** runs on any machine, loaded or not: GitHub's ubuntu and macOS runners, a worker's Mac, the
+  ladder. It judges counted figures (zero tolerance unless the file says otherwise) and quality on deterministic paths
+  (replayed cloud, stubs, spaCy, the embedder, Kraken on CPU), with each quality band taken from the noise of the metric
+  (`names_scorer.noise_band` for F1; 0.005 for CER, as `compute/training-and-evaluation.md` sets). It is never VOID.
+- **The hardware leg** runs only on an idle Mac (load under 2, thermal nominal, as `perf_engine_run.py` checks today): one
+  cold and three warm runs, judged per Mac model with the 10% noise band of `perf_trial.NOISE`; a spread wider than the band
+  is INCONCLUSIVE, never FAIL; a busy Mac is VOID. Local MLX reading quality is judged here too, per Mac model, because its
+  output can differ between chips.
+- **Quality first.** Within a run, every quality figure is judged before any speed figure; a quality loss past its band is
+  FAIL whatever the speed did, and the report puts the two side by side.
+- **Tightening.** A better figure tightens the baseline only in a run that asks to (as `perf_ratchet.py` does with
+  `FICHERO_PERF_TIGHTEN=1`); loosening is a hand edit refused by `raised_baselines` unless the commit carries a reason.
+
+## Where it runs, the one command and the nightly report
+
+| Place | Leg | When |
+|---|---|---|
+| GitHub ubuntu runner | deterministic, smoke set | every engine change, through `builder try --tests` and the `engine` job; nightly from the `schedule:` trigger of `tests.yml` |
+| GitHub macOS runner | deterministic, the Mac-only paths (Quartz PDF rendering, Vision page outline) | the same |
+| The iMac | hardware, full set | nightly, when idle, as a part of the nightly run |
+| The M4 and M1 Airs | hardware, full set or named steps | on demand, through `builder measure`, to compare a speed branch against its base |
+
+The one command is a bench script in `scripts/` that takes `--leg deterministic|hardware`, `--set smoke|full` and
+`--step <job id>` (repeatable), runs the cases, appends one row per run to a history file (commit, Mac model, thermal,
+load, corpus hash, every figure) and prints one `PERF-RESULT` JSON line, last, as the perf rung reads today. A worker runs
+`--leg deterministic --set smoke --step <the steps it touched>` before DONE.
+
+The nightly report is a Markdown file kept with the nightly logs (`nightly.keep_log`) and shown on the Builder Console:
+one row per step and slice, quality and speed against baseline, the figures that moved past their band first, then the
+VOID and INCONCLUSIVE ones with the reason, then the coverage line (steps with a case, steps exempt).
+
+## Behaviours
+
+- `testbench.corpus.manifest-and-provenance` — **[PARTIAL]** (#8272) every corpus file is listed in one manifest with its
+  language, script, hand, layout, file type, licence, source and SHA-256; a file with no row, a licence outside CC0, CC BY,
+  OFL, Apache or public domain, or a hash that does not match fails the corpus guard. Built: `scripts/perf_corpus.json`
+  holds two corpora with licence and hash. Not built: the matrix fields, the per-file rows, the guard.
+- `testbench.corpus.generated-is-reproducible` — **[GAP]** (#8272) two runs of the corpus generator with the same seed write
+  byte-identical files and truth.
+- `testbench.corpus.language-matrix` — **[GAP]** (#8272, #8125) the full set holds print and handwriting pages in Spanish,
+  Latin, French, English, Portuguese, Italian, German, Arabic and Ottoman Turkish, typescript in the six modern Latin-script
+  languages, every layout in at least two languages, and every file type in at least two languages.
+- `testbench.corpus.truth-per-page` — **[GAP]** (#8272) every page has a PAGE file and a `truth.json`; every step's metric
+  finds the truth it needs for every fixture the step's case uses.
+- `testbench.cloud.every-call-kind-replays` — **[PARTIAL]** (#8272, #8263, #8267) vision, chat, structured chat and audio
+  transcription calls inside a bench run are answered from the recorded book by one key shape. Built: vision only, through
+  `through_the_seam`.
+- `testbench.cloud.miss-fails-loudly` — **[GAP]** (#8272) in a bench run, a call whose key has no recorded line raises a
+  replay miss naming the step, the page and the key, and no request leaves the engine.
+- `testbench.cloud.faults-are-cases` — **[GAP]** (#8272, #8267) empty, content filter, timeout, quota and malformed answers
+  are recorded lines; each model-calling step has a case per fault asserting its failure kind, its page row, no saved
+  artifact and the completed pages kept.
+- `testbench.cloud.no-network` — **[GAP]** (#8272) a bench run refuses every socket connect other than the engine's own Unix
+  socket.
+- `testbench.cloud.recording-is-explicit-and-budgeted` — **[GAP]** (#8272) new answers are recorded only by the record
+  command, started by a person with a step list and a dollar budget; it stops at the budget and writes text-only JSONL books
+  with usage, finish reason, model id and date.
+- `testbench.steps.every-runnable-job-has-a-case` — **[GAP]** (#8272, #8267) every job the runner can run has a case scored
+  by the metric in this spec's step table; a runnable job with no case, or an exempt job that became runnable, fails the
+  coverage guard.
+- `testbench.steps.one-scorer-per-metric` — **[PARTIAL]** (#8272, #8125) CER and WER on grapheme clusters, span F1, triple
+  F1, cell F1, recall@k and box IoU each exist once and are used by the bench, the model bake-off and training evaluation.
+  Built: `character_error_rate` in `workflows/transcription_accuracy.py`, `score_names`. Not built: the rest, and the copies
+  are not yet removed.
+- `testbench.steps.recipes-end-to-end` — **[GAP]** (#8272) each shipped recipe runs end to end on the smoke set with the
+  stub cloud and is scored by the metrics of its steps.
+- `testbench.speed.per-step-figures` — **[PARTIAL]** (#8272, #8263) every case records SQL statements, cloud calls, tokens,
+  cost, model loads, disk left, wall time, CPU time and peak tree memory. Built: the counters exist (`count_statements`,
+  `collect_usage`, `soak_run.tree_rss_mb`). Not built: recording them per step.
+- `testbench.ratchet.quality-first` — **[GAP]** (#8272) a run whose quality falls past its band fails even when every speed
+  figure improved; the report shows both.
+- `testbench.ratchet.deterministic-on-any-machine` — **[GAP]** (#8272, #8263) counted figures and deterministic quality are
+  judged on a loaded machine and on GitHub's runners and are never VOID for load.
+- `testbench.ratchet.hardware-only-when-idle` — **[PARTIAL]** (#8272) timed figures are judged only on an idle Mac, per Mac
+  model, cold and warm, with an INCONCLUSIVE verdict for a wide spread. Built: `perf_trial.judge_measure` and the idle and
+  thermal checks of `perf_engine_run.py`. Not built: per-step figures, higher-is-better metrics, the split from the
+  deterministic leg.
+- `testbench.run.one-command` — **[GAP]** (#8272) one bench script runs either leg on either set, for all steps or named
+  ones, appends to one history file and prints one `PERF-RESULT` line; the perf rung and the GitHub job call it.
+- `testbench.run.nightly-report` — **[GAP]** (#8272, #8263) the nightly writes one Markdown report of every step and slice
+  against baseline, moved figures first, VOID and INCONCLUSIVE with their reason, and the coverage line.
+
+## What this replaces, keeps and merges
+
+- **#8263, the engine benchmark (seven steps):** its corpus step merges into steps 2 to 4 below; its replay step into steps 6
+  and 8; its instrumentation into step 9; its driver into steps 10, 11 and 13; its ratchet into step 12; its rung and GitHub
+  leg into step 13; its nightly into step 14. Its 100-page set is kept as the core of the full set. Nothing of it is built
+  separately.
+- **#8267, the per-step recipe harness (ten steps):** its fixture step becomes step 5; its fake cloud step steps 6 and 7; its
+  harness core step 9; its two coverage steps steps 10 and 11; its wiring step steps 12 and 13, with workload `w11` replaced
+  by the bench command. Its four product fixes (the table step's model choice, the triple start plan and timeout, the setup
+  beachball, the page splitter) are not test-system work: they stay queued under #8267 as their own steps, and each uses
+  this corpus for its regression test once step 5 lands.
+- **#8125, part 0 of the recipes consolidation:** step 0.1 (language fixtures) merges into steps 3 and 4 for the two families
+  this corpus carries, and stays its own step for the other three; step 0.2 (the 17 step-kind tests) is kept as written in
+  `compute/correct-measure-distil.md`; step 0.3 (the ratchet and coverage table) merges into step 12; step 0.10 (one error
+  rate) merges into step 1.
+- **The PDF review of 2026-12-20:** its ten fixes stay their own steps; steps 5 and 7 give them their generated PDFs and their
+  content-filter fault line.
+- **Kept as they are:** `perf_ratchet.py` for route timings and query counts; workloads w1 to w10 for the perf sweep; the
+  app-side trial of `perf_trial.py`.
+
+## Build order
+
+#### Step 1 — One scorer per metric (#8272)
+- Behaviours: `testbench.steps.one-scorer-per-metric`
+- Tests: test_one_error_rate_on_grapheme_clusters, test_wer_skipped_without_spaces, test_cell_f1_and_triple_f1, test_recall_at_k, test_box_iou
+- Depends on: none
+- Size: M
+
+CER and WER on grapheme clusters in `workflows/transcription_accuracy.py`, with the copies in `training/` repointed and
+deleted in the same commit; span, triple and cell F1, recall@k and box IoU beside `score_names` in the knowledge scoring
+module, reusing `recipes/samples.py`'s overlap helper.
+
+#### Step 2 — Truth format, manifest rows and the corpus guard (#8272)
+- Behaviours: `testbench.corpus.manifest-and-provenance`, `testbench.corpus.truth-per-page`
+- Tests: test_corpus_manifest_rows_and_hashes, test_corpus_refuses_a_non_commercial_licence, test_every_page_has_truth
+- Depends on: none
+- Size: M
+
+Extend `scripts/perf_corpus.json` with per-file rows and the matrix fields; define `truth.json`; one guard script.
+
+#### Step 3 — Generated print and typescript pages in nine languages (#8272)
+- Behaviours: `testbench.corpus.generated-is-reproducible`, `testbench.corpus.language-matrix`
+- Tests: test_generated_corpus_is_byte_identical, test_print_and_typescript_cells_filled
+- Depends on: 2
+- Size: M
+
+The seeded generator (extending `scripts/perf_fixture.py`), the book and typewriter faces with their licences, one and two
+columns, tables, marginalia, truth by construction.
+
+#### Step 4 — Handwriting and Arabic-script pages (#8272)
+- Behaviours: `testbench.corpus.language-matrix`
+- Tests: test_handwriting_and_arabic_script_cells_filled, test_real_pages_carry_upstream_provenance
+- Depends on: 3
+- Size: M
+
+Two handwriting faces and an Arabic naskh face; Ottoman Turkish and Arabic pages; open HTR-United pages converted to the
+truth format with their provenance rows.
+
+#### Step 5 — The file-type set (#8272)
+- Behaviours: `testbench.corpus.language-matrix`, `testbench.corpus.truth-per-page`
+- Tests: test_file_type_cells_filled, test_spread_exif_tiff_and_mixed_pdf_fixtures
+- Depends on: 3
+- Size: M
+
+Text-layer and scanned PDFs (mixed sizes, rotated, offset crop box), spreads with dark and bright gutters, EXIF orientation
+6, a three-frame TIFF, faded and blank PNGs, a DOCX, WAV and MP3 speech, all with truth.
+
+#### Step 6 — One strict replay seam for every call kind, and no network (#8272)
+- Behaviours: `testbench.cloud.every-call-kind-replays`, `testbench.cloud.miss-fails-loudly`, `testbench.cloud.no-network`
+- Tests: test_chat_structured_and_audio_replay_through_the_seam, test_replay_miss_names_step_page_and_key, test_bench_run_refuses_outside_connect
+- Depends on: none
+- Size: M
+
+Widen `provider_batch`'s seam to `chat`, `chat_structured` and `audio_transcription` with the one key shape; a strict mode;
+the socket guard.
+
+#### Step 7 — Fault lines and a schema-generic stub (#8272)
+- Behaviours: `testbench.cloud.faults-are-cases`
+- Tests: test_fault_lines_replay_as_their_failures, test_mock_structured_answers_every_step_schema
+- Depends on: 6
+- Size: S
+
+#### Step 8 — The record command (#8272)
+- Behaviours: `testbench.cloud.recording-is-explicit-and-budgeted`
+- Tests: test_record_stops_at_budget, test_record_writes_text_only_books
+- Depends on: 6
+- Size: S
+
+The first books (the vision, chat and structured lines the smoke set needs) are recorded by the owner's run after this step,
+not by a worker.
+
+#### Step 9 — The per-step recorder (#8272)
+- Behaviours: `testbench.speed.per-step-figures`
+- Tests: test_case_records_counted_and_timed_figures
+- Depends on: 6
+- Size: M
+
+A wrapper around `_run_card` that records the counted and timed figures for one case.
+
+#### Step 10 — Cases for the image and reading steps (#8272)
+- Behaviours: `testbench.steps.every-runnable-job-has-a-case`
+- Tests: test_cases_prepare_split_regions_lines_leave_out_script, test_cases_reading_review_check_speech
+- Depends on: 1, 5, 7, 9
+- Size: L
+
+#### Step 11 — Cases for the text, extraction and output steps, and the recipes end to end (#8272)
+- Behaviours: `testbench.steps.every-runnable-job-has-a-case`, `testbench.steps.recipes-end-to-end`
+- Tests: test_cases_names_statements_dates_table_documents_catalogue, test_cases_vector_export_publish, test_shipped_recipes_on_smoke_set
+- Depends on: 10
+- Size: L
+
+#### Step 12 — The joint ratchet and the coverage guard (#8272)
+- Behaviours: `testbench.ratchet.quality-first`, `testbench.ratchet.deterministic-on-any-machine`, `testbench.ratchet.hardware-only-when-idle`, `testbench.steps.every-runnable-job-has-a-case`
+- Tests: test_quality_loss_fails_a_faster_run, test_higher_is_better_metrics, test_deterministic_leg_never_void_on_load, test_every_runnable_job_has_a_case_or_exemption
+- Depends on: 9
+- Size: M
+
+Extend `perf_trial` with a direction per metric and the two legs; one baseline file with its bands.
+
+#### Step 13 — The one command, the perf rung and the GitHub leg (#8272)
+- Behaviours: `testbench.run.one-command`, `testbench.ratchet.deterministic-on-any-machine`
+- Tests: test_bench_command_prints_one_perf_result, test_perf_rung_runs_the_deterministic_leg
+- Depends on: 11, 12
+- Size: M
+
+Point `[check.perf]` and `perf_engine_run.py` at the bench command's deterministic leg; add the smoke run to the `engine`
+job of `tests.yml` and to its schedule; retire the three overlapping drivers once their workloads are cases.
+
+#### Step 14 — The idle leg and the nightly report (#8272)
+- Behaviours: `testbench.ratchet.hardware-only-when-idle`, `testbench.run.nightly-report`
+- Tests: test_nightly_bench_part_void_when_busy, test_nightly_report_orders_moved_figures_first
+- Depends on: 13
+- Size: M
+
+A bench part in `nightly.py` for the iMac, the `builder measure` profile for the Airs, and the report. Switching the
+`[nightly]` table on is the owner's call; until then the GitHub schedule carries the deterministic leg nightly.
+
+## Open questions for the reviewers
+
+1. Is about 300 pages the right full set for one idle night on the iMac, or should the full set rotate languages by night?
+2. Should Kraken's reading quality be in the deterministic leg (CPU inference is stable on one platform) or the hardware
+   leg (it may differ between Intel-built and Apple-built wheels)?
+3. Where should the record command's budget and the books' total size be capped, in `harness.toml` or in the manifest?
