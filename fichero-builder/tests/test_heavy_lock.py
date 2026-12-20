@@ -174,9 +174,9 @@ def test_ladder_slots_are_the_sum_of_runners_under_the_load_and_memory_limits_an
     from fichero_builder import check_tool
     cfg = check_tool.Config(remotes=("air:~/g", "imac:~/g", "imac:~/g2"), parallel=4, slots_per_runner=1)
     rows = {n: _fit(n) for n in cfg.remotes}
-    assert check_tool.runner_slots(rows, cfg, 1010.0, 30)[0] == 3
+    assert check_tool.runner_slots(rows, cfg, 1010.0, 30)[0] == 2  # air and the iMac (two gate dirs, one CPU): two hosts (#8091)
     assert check_tool.runner_slots(rows, check_tool.Config(remotes=cfg.remotes, parallel=2), 1010.0, 30)[0] == 2, "parallel is a ceiling"
-    assert check_tool.runner_slots(rows, check_tool.Config(remotes=cfg.remotes, parallel=9, slots_per_runner=2), 1010.0, 30)[0] == 6
+    assert check_tool.runner_slots(rows, check_tool.Config(remotes=cfg.remotes, parallel=9, slots_per_runner=2), 1010.0, 30)[0] == 4  # two hosts, the iMac counted once (#8091)
     rows["imac:~/g"] = _fit("imac:~/g", free_ram_gb=1.0)
     n, why = check_tool.runner_slots(rows, cfg, 1010.0, 30)
     assert n == 2 and "free memory" in why["imac:~/g"]
@@ -309,7 +309,7 @@ def test_the_slot_count_reads_the_pinned_check_and_probes_a_host_with_two_gate_d
     seen = []
     n = queue.count_slots(live, probe=lambda name: seen.append(name) or {k: v for k, v in _fit(name).items() if k != "at"})
     assert seen == ["imac:~/g1", "air:~/g"], "one probe a host"
-    assert n == 3 and set(queue.RUNNERS) == {"imac:~/g1", "imac:~/g2", "air:~/g"}, "the pinned [check]: on, parallel 4; each dir counts"
+    assert n == 2 and set(queue.RUNNERS) == {"imac:~/g1", "imac:~/g2", "air:~/g"}, "the pinned [check]: on, parallel 4; each host counts once (#8091)"
 
 
 def test_an_unreadable_rules_file_keeps_the_last_slot_count_with_one_row_and_never_raises(tmp_path, monkeypatch):
