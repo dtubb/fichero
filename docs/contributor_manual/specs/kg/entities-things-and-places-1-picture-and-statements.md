@@ -486,6 +486,26 @@ document says it (provider, model, the reviewer).
   rule. This contract lands before grounding (row 22.3) and date extraction (row 22.4). Acceptance: on a fixture
   library of three page-only claims, one unique, one repeated and one absent, migration gives one exact anchor, one
   ambiguous and one unplaced, and a second run changes nothing. *Test:* test_page_only_claims_migrate.py.
+- `etp.statement.five-independent-fields` — **[GAP]** (#8183) a statement carries five fields that never stand in for
+  one another: **evidence** (the state of its anchors: grounded when every component is exact, otherwise ambiguous or
+  unplaced, per `etp.statement.ambiguous-and-unplaced-are-outcomes`; or "from no page", explicit, for a hand-made
+  claim with no source, `kg.tables.claim.unsourced-is-never-an-attestation`),
+  **origin** (who wrote it: the existing `ProvenanceKind`, an extractor with its model, an import with its source, a
+  person), **curation** (the existing curation state: proposed, confirmed, rejected, withdrawn, set only by a
+  person's or a rule's act), **polarity** (affirmed, denied) with **modality** (stated, reported, hearsay,
+  conditional, intended, obliged), and **interpretation** (none, or the historian's interpretation it is). An
+  imported claim may later be confirmed: its origin stays import and its curation becomes confirmed. A historian may
+  write a transcription-grounded claim (origin person, interpretation none) or an interpretation; the two are told
+  apart by the interpretation field, never by who wrote it. Acceptance: an imported claim confirmed by a person reads
+  origin import and curation confirmed; a person's claim from the page reads origin person and interpretation none.
+  *Test:* test_statement_five_fields.py.
+- `etp.statement.graph-projection-is-deterministic` — **[GAP]** (#8183) what the graph holds for a statement is a
+  function of the five fields and nothing else: a bare triple in `asserted` exactly when evidence is grounded,
+  curation is confirmed, polarity is affirmed, modality is stated and interpretation is none, and the roles are
+  typed (`kg.sparql.assertions-come-from-typed-roles`); every statement is reified in `claims` with all five fields;
+  an interpretation is written to `interpretations` only. The same fields always give the same triples, whatever
+  order statements are read in. Acceptance: a table test over every combination of the five fields gives a bare
+  triple for exactly one combination. *Test:* test_graph_projection.py.
 - `etp.statement.the-shape-is-language-neutral` — **[GAP]** (#7819; R43) what a statement stores as structure
   has no language: the kind of event, each role, a relation, a genre, a unit, the modality, the polarity and
   the calendar are ids, each with a label per language (the project's lists hold the labels; a missing label
