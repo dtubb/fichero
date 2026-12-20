@@ -427,6 +427,13 @@ paid model was used).
   allowed across the two endpoints ("1740/March 1748"). Acceptance: "between 1740 and March 1748" stores
   JDN(1740-01-01) and JDN(1748-03-31) inclusive with year and month precision; "before 1748" stores an open start
   and JDN(1747-12-31). *Test:* test_one_date_value.py.
+- `kg.qualifier.date-value-year-numbering` — **[GAP]** (#8183) a year before 1 is stored with its numbering, as
+  `numbering` on `EvidentialDateRange` already does: historical (no year zero; 1 BCE is followed by 1 CE) or
+  astronomical (year 0 is 1 BCE). Day numbers are computed from the numbering, so the same day compares equal in
+  both. The claim date gate (`check_claim_date` in `histdate.py`) accepts `0000` today, keeps it and clamps it to
+  year 1 for comparison; until the gate is replaced, a year zero with no numbering is refused with its reason
+  instead, and a regression test pins it. Acceptance: "330 BC" with historical numbering and "-329" with astronomical
+  give the same day numbers; `0000-01-01` with no numbering is refused. *Test:* test_date_year_numbering.py.
 - `kg.qualifier.date-value-conversions` — **[GAP]** (#8183) the words as written and the calendar they are in are
   kept; a conversion is a reading beside them with its rule. Where two conversions compete (a place between the
   first and last adoption of the Gregorian calendar, a year that began on 25 March or 1 January), each is kept as a
