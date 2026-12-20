@@ -1,5 +1,8 @@
 # Source Model — Panes: what each pane shows for what is selected — Design Spec (#6484, #6482, #6483, #6476)
 
+> **A slice, not the owner (2026-12-20, #8203).** The pane system has one owner spec, `ui/panes-workspaces.md`; this file is its slice on what each pane shows for what is selected.
+> Read the owner first; the chords are `ui/keyboard-shortcuts.md` and the menu bar is `ui/menus-and-commands.md`.
+
 > Milestone: panes
 > Manual: TBD — a "What each pane shows" section for Part I (Getting Started): the five panes, the per-pane choice for a selected folder, which pane has the keyboard, and that the app reopens where it was.
 >

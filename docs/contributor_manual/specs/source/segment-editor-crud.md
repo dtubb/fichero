@@ -1,5 +1,8 @@
 # Source Model — The segment editor: CRUD on every surface, no mode gate, nothing lost — Design Spec (#6413, #6412)
 
+> **A slice, not the owner (2026-12-20, #8203).** The segment editor has one owner spec, `source/segment-editor.md`; this file is its CRUD slice (create, edit, join and delete on every surface).
+> Read the owner first; the chords are `ui/keyboard-shortcuts.md` and the menu bar is `ui/menus-and-commands.md`.
+
 > Milestone: segment-editor
 > Manual: the user manual's "Editing the lines" section (tracked by `segment-editor.md`) gains the Edit › Segments ▸ submenu, the context menus and the shortcuts once built.
 >
