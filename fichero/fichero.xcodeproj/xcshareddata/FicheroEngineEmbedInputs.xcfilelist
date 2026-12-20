@@ -812,6 +812,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/training/local.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/lora_recipe.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/mlx_landing.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/model_nodes.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/modernization_set.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/one_trainer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/project_models.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/reasons.py
