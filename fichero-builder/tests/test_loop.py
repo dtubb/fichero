@@ -3314,11 +3314,12 @@ def test_the_tmux_window_list_is_read_once_for_every_sent_lane_of_a_tick(monkeyp
     monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: calls.append(a) or "@1\tm1\tnode\n@2\tm2\tnode\n")
     j = types.SimpleNamespace(user="w", sudo="sudo")
     queue.WINDOWS.clear()
+    queue.WINDOWS["on"] = True
     assert queue.session_live(j, {"id": "m1"}) and queue.session_live(j, {"id": "m2"}) and queue.session_live(j, {"id": "zz"}) is False
     assert len(calls) == 1
     queue.WINDOWS.clear()
-    queue.session_live(j, {"id": "m1"})
-    assert len(calls) == 2, "the next tick lists again"
+    queue.session_live(j, {"id": "m1"}); queue.session_live(j, {"id": "m1"})
+    assert len(calls) == 3, "outside a tick nothing is cached"
 
 
 def test_the_worker_journal_is_parsed_once_and_only_its_new_rows_after(tmp_path, monkeypatch):

@@ -4551,8 +4551,11 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
     with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
         faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
         try:
+            WINDOWS.clear()
+            WINDOWS["on"] = True  # one `tmux list-windows` per tick (session_live)
             return _tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains)
         finally:
+            WINDOWS.clear()
             faulthandler.cancel_dump_traceback_later()
             if (took := time.monotonic() - t0) > TICK_MAX_S:
                 journal.append("loop", state="tick-slow", detail=f"the tick took {took:.0f} s; the stacks are in tick-stack.txt")
@@ -4572,7 +4575,6 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(requeue_stranded_trains)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    WINDOWS.clear()  # one `tmux list-windows` per tick (session_live)
     lanes = load()
     for lane in sorted(filter(_ours, lanes), key=_green_first):
         try:
@@ -5896,8 +5898,7 @@ def thin_snapshots(nbytes: int) -> str:
     return "" if r.returncode == 0 else (r.stderr or r.stdout).strip()[-150:] or f"exit {r.returncode}"
 
 
-WINDOWS: dict = {}  # the jail user -> (when, `tmux list-windows` output); the tick clears it
-WINDOWS_TTL_S = 5.0  # outside a tick the listing is not reused for long
+WINDOWS: dict = {}  # a tick sets "on" and fills user -> `tmux list-windows` output; outside a tick it is empty and nothing is cached
 
 
 def session_live(j, lane: dict):
@@ -5907,9 +5908,12 @@ def session_live(j, lane: dict):
         return remote_lane.session_live(check_tool._ssh, remote_lane.lane_cfg(lane), lane["host"], lane["id"])
     if j is None or not j.user:
         return None
-    if j.user not in WINDOWS or time.monotonic() - WINDOWS[j.user][0] > WINDOWS_TTL_S:  # #8256: one listing for every sent lane of the tick
-        WINDOWS[j.user] = (time.monotonic(), tmux_as_worker(j, "list-windows", "-a", "-F", "#{window_id}\t#{window_name}\t#{pane_current_command}"))
-    out = WINDOWS[j.user][1]
+    if j.user in WINDOWS:  # #8256: one listing for every sent lane of the tick
+        out = WINDOWS[j.user]
+    else:
+        out = tmux_as_worker(j, "list-windows", "-a", "-F", "#{window_id}\t#{window_name}\t#{pane_current_command}")
+        if WINDOWS.get("on"):
+            WINDOWS[j.user] = out
     if not out.strip():  # ponytail: a server with no window at all reads as unknown too; the sent_hours alert still covers it
         return None
     return remote_lane.running(out, lane["id"])
