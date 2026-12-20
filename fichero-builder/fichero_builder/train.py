@@ -1592,8 +1592,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         return ok, said
 
     def scans_on(name: str, tree, cand: str, files: list[str]) -> tuple[bool, str]:
-        """local.train.security-and-perf-once: the security scanners and perf, once over base...candidate. A scanner finding names the
-        head of each step whose diff added that line (`added by:`); perf stays report-only and names the steps touching what it measured."""
+        """local.train.security-and-perf-once: the security scanners, once over base...candidate. A scanner finding names the
+        head of each step whose diff added that line (`added by:`). Perf is the nightly's (#8256)."""
         r = check_tool.security(tree, base, cand, files, cfg)
         out = r.get("stdout_tail") or ""
         if r.get("ok"):
