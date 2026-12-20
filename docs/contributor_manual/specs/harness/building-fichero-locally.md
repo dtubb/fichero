@@ -1459,13 +1459,13 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   each such file stays when the step is in the candidate and the candidate holds the approved blob. A file two steps approved with different contents, or that the merge
   changed, stays pinned with a `train` row `guard-data-pinned` naming it; a step without an approve keeps the pinned copy. Tests: `fichero-builder/tests/test_train.py::test_the_guards_rung_judges_a_step_with_the_guard_data_its_approve_keeps_and_without_one_the_pinned_copy`. Serves: reliable.
 - `local.train.security-and-perf-once` [OK] (#6589; built 2026-11-26; on with [train].security_perf (default false) beside the train; a finding is matched to a step by the text of the line it names) — with the train on, a step's security rung runs only the
-  added-line lints, and its perf rung is skipped with the row `owed to the train`; the train runs the security scanners
-  and perf once over base...candidate. A scanner finding goes back to the step whose diff added the line it names, and
-  the other steps go on. Perf stays report-only: its row names the train and the steps whose diff touches the measured
-  paths, and sends none back. With the train off both run per step, as before. Tests: `fichero-builder/tests/test_security_rung.py::test_with_the_train_on_a_step_runs_only_the_added_line_lints_and_a_scanner_finding_goes_to_the_step_that_added_the_line`, `fichero-builder/tests/test_perf_rung.py::test_with_the_train_on_perf_runs_once_on_the_candidate_and_sends_no_step_back`.
+  added-line lints; the train runs the security scanners once over base...candidate. A scanner finding goes back to the step whose diff added the line it names, and
+  the other steps go on. With the train off the scanners run per step, as before. Perf is on neither: no train and no check ladder runs it (#8256, `local.nightly.perf-runs-last`). Tests: `fichero-builder/tests/test_security_rung.py::test_with_the_train_on_a_step_runs_only_the_added_line_lints_and_a_scanner_finding_goes_to_the_step_that_added_the_line`, `fichero-builder/tests/test_perf_rung.py::test_a_train_never_runs_perf_and_a_step_owes_it_nothing`.
   Serves: reliable, fast.
-  Note (2026-12-03): `local.tip.watch-runs-everything` takes the scanners and perf from the train on the day the watch
+  Note (2026-12-03): `local.tip.watch-runs-everything` takes the scanners from the train on the day the watch
   is on and has caught a seeded break, and not before.
+- `local.nightly.perf-runs-last` [OK] (#8256) — perf is VOID on a loaded machine and held the build lock over the build tree, so no train and no check ladder runs it. The nightly runs the engine perf run (`scripts/perf_engine_run.py`)
+  after its parts and the tip run are done, in a clone of its own on the check runner's Python gate, never under the build lock or over the build tree, with its own timeout (`nightly.PERF_S`). A red or a timeout is a `perf-red` nightly row with its log, never a red night and never a held publish. Tests: `fichero-builder/tests/test_nightly.py::test_perf_runs_after_the_parts_and_a_red_perf_never_blocks_the_night`, `fichero-builder/tests/test_perf_rung.py::test_a_train_never_runs_perf_and_a_step_owes_it_nothing`. Serves: fast.
 - `local.train.red-goes-to-its-step` [OK] (#6589; built 2026-11-26; hosted CI's red cases go through the same search, as whole-tests) — a train red at whole-tests or guards on cases or guards that are
   green on its base is searched like `local.train.swift-search-not-bisect`, not bisected by prefix while a step touches it: each step whose
   diff touches the failing test's directory, its `[check.whole_tests]` prefix or the guard's inputs, newest first, runs
@@ -5597,7 +5597,7 @@ The behaviours behind each row are in "Landing velocity (review of 2026-12-03)".
 | red-on-base, guards, security, contract | every check: 6.2 per landing | once per tree, on the lane's own base | a clash with what landed since; the train catches it | not needed |
 | Mac build | every check that touches the app | a lane that touches the app: once per tree; then once per train | none for other lanes | the train's halving |
 | package suites and every guard | after a milestone; 8 runs, none green | every train, on the combined head | a red train costs up to 2 x log2(members) more ladders | the train's halving |
-| perf (report-only) | every check: 167 runs, 5.5 h | every train | a slowdown is known per train, not per step | by member, on request |
+| perf (report-only) | every check: 167 runs, 5.5 h | nightly, last, on an idle machine (#8256) | a slowdown is known per night, not per train | by the night's sha, on request |
 | iOS simulator and test-target builds | daily | daily, and before the nightly freeze if the app changed | up to a day of app landings on a broken target | by train, then by member: about 5 builds |
 | nightly guards, the full suite, the DMG and smoke | nightly | nightly | a day of landings | by train, running only the red test or guard |
 
