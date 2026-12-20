@@ -11,6 +11,16 @@ from tests.unit.recipes.test_recipe_runs_to_spec import (  # noqa: F401, F811  (
     RECIPE, _finished, _save, _start, pages, steps,
 )
 
+@pytest.fixture(autouse=True)
+def models_on_this_machine(monkeypatch):
+    """These tests are about an error around a step, not about fetching models: a Mac that lacks a reader or the MLX
+    runtime must not turn the run's first stage into a download that waits on the network."""
+    from fichero_server.recipes import start
+
+    for name in ("runtime_to_set_up", "missing_models", "local_models_to_download"):
+        monkeypatch.setattr(start, name, lambda runs: [])
+
+
 BOOM = "'>' not supported between instances of 'str' and 'int'"
 
 
