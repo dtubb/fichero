@@ -7185,6 +7185,10 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   that was told to use tools it did not have. Measure: sessions started with no index server whose brief still
   names the index tools, which is 0. Test: owed, in `fichero-builder/tests/test_codemap.py` (a brief written by
   `brief_tool` and passed through `without_index_rule` holds the grep line and no index tool name). Serves: reliable.
+- `local.pace.prompt-names-only-the-tools-the-worker-has` [OK] (#8219) — when a worker's MCP servers leave out jcodemunch, the
+  common prompt replaces its code-index lines with a `git grep` rule that points to the brief's outlines (the jdocmunch line
+  stays when that server is present), so a worker is never told to use tools it lacks. Test:
+  `fichero-builder/tests/test_profiles.py::test_a_worker_without_the_code_index_is_not_told_to_use_it`. Serves: fast.
 - `local.pace.handoff-passes-on-what-is-left` [GAP] (#8216) — a handoff passes on what the successor needs to finish
   and points at the rest. It holds: the branch head; the acceptance lines not yet met; the next command to run;
   the files in flight with line numbers; the open failure's tail, 20 lines at most; the decisions and the do-not

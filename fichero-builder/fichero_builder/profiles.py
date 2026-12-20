@@ -54,11 +54,12 @@ NO_INDEX = ("- This session has no code index. Find code with `git grep -n '<nam
             "  and read only the file you edit. Say in your DONE message that you grepped.\n")
 
 
-def no_index(common: str) -> str:
-    """The common prompt for a worker without the code index: its index bullets become NO_INDEX; the later search hint names git grep."""
-    s, e = common.index("- Code: jcodemunch."), common.index("- Without an index,")
-    e = common.index("\n", e) + 1
-    return (common[:s] + NO_INDEX + common[e:]).replace("(jcodemunch\nsearch_symbols, find_similar_symbols, search_text)", "(git grep)")
+def no_index(common: str, docs: bool = False) -> str:
+    """The common prompt for a worker without the code index: its index bullets become NO_INDEX (the jdocmunch bullet kept when `docs`);
+    the later search hint names git grep."""
+    s, d = common.index("- Code: jcodemunch."), common.index("- Docs: jdocmunch")
+    e = common.index("\n", common.index("- Without an index,")) + 1
+    return (common[:s] + NO_INDEX + (common[d:common.index("\n", d) + 1] if docs else "") + common[e:]).replace("(jcodemunch\nsearch_symbols, find_similar_symbols, search_text)", "(git grep)")
 
 
 def assemble(root, *, worktree, scratch, harness: str, model: str, role: str | None = None, stack: str | None = None,
@@ -74,7 +75,7 @@ def assemble(root, *, worktree, scratch, harness: str, model: str, role: str | N
         role_bound(agents, role)
     parts = [common, *[_part(agents, rel) for rel in rels if rel]]
     if servers is not None and "jcodemunch" not in servers:  # #8219: never tell a worker to use tools it was not given
-        parts[0] = no_index(parts[0])
+        parts[0] = no_index(parts[0], "jdocmunch" in servers)
     if servers is not None:
         parts.append(f"MCP servers you have: {', '.join(servers) or 'none'}.\n")
     return "\n".join(parts)

@@ -87,3 +87,5 @@ def test_a_worker_without_the_code_index_is_not_told_to_use_it():
     assert "search_symbols" in with_index
     assert "jcodemunch" not in without.split("MCP servers you have")[0] and "search_symbols" not in without
     assert "git grep" in without and "## Likely code" in without and "{{" not in without
+    assert "jdocmunch" not in without.split("MCP servers you have")[0]
+    assert "Docs: jdocmunch" in profiles.assemble(ROOT, servers=["jdocmunch"], **RUN)
