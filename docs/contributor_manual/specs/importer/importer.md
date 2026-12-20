@@ -168,13 +168,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
 
 ### PDFs
 
-- `importer.pdf.pages-render-through-pdfium` — **[GAP]** (#7243) every place that turns a PDF page into a picture
-  uses pypdfium2. Today they use PyMuPDF (`import fitz`, 17 places under `fichero-server/src`). Still wanted:
-  PyMuPDF's licence is the one hard block on any build that is not AGPL, and the owner ruled it replaced now
-  (`roadmap/questions.yaml`, question 33).
-  Built: the page renders go through `PdfPages` in `fichero-server/src/fichero_server/media/pdf_render.py`
-  (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`); PDF text and metadata still read through
-  PyMuPDF until #4609.
+- `importer.pdf.pages-render-through-pdfium` — **[OK]** (#7243) every place that turns a PDF page into a picture
+  uses pypdfium2. Why: PyMuPDF's licence is the one hard block on any build that is not AGPL, and the owner ruled
+  it replaced now (`roadmap/questions.yaml`, question 33).
+  *Built:* the page renders go through `PdfPages` in `fichero-server/src/fichero_server/media/pdf_render.py`, at
+  the size and orientation PyMuPDF gave, a rotated page and an encrypted one included, and with PyMuPDF
+  unimportable (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`). PDF text and metadata are
+  `importer.no-agpl-pdf-dependency`.
 - `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
   come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
   build if `fitz` or `pymupdf` is imported again.
@@ -409,8 +409,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `RefusedMintAtLibraryOpenTests`).
 - `importer.originals.one-is-it-there-test` — **[PARTIAL]** (#6828) one test of "is this original there?" serves
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
-  (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`). *Not built:* the sheet's counts ("All N
-  originals were found.") and Retry using it.
+  (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`); when none is missing the engine's answer
+  has `pages` 0 and the sentence "All N originals were found.", N the linked pages it asked about, which the sheet
+  prints as it prints the missing sentence (same test file; a project that links no original answers null).
+  *Not built:* no Swift test shows the sheet printing that sentence, and with no answer the sheet still says a
+  fixed "All originals were found."; Retry using the one test is Step 6.1.
 - `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
   one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
