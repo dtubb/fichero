@@ -88,7 +88,7 @@ def test_anthropic_sends_one_inline_batch_keyed_by_the_cache_key_and_lands_each_
     assert [r["custom_id"] for r in sent] == [r.key for r in _requests()]
     params = sent[0]["params"]
     assert params["model"] == "claude-opus-5-5" and params["max_tokens"] == 2048
-    image, text = params["messages"][0]["content"]
+    text, image = params["messages"][0]["content"]
     assert image == {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                    "data": JPEG.split(",", 1)[1]}}
     assert text == {"type": "text", "text": "Read the lines."}
@@ -103,6 +103,42 @@ def test_anthropic_sends_one_inline_batch_keyed_by_the_cache_key_and_lands_each_
 
     client.cancel(ids)
     assert fake.cancelled == ["msgbatch_1"]
+
+
+def test_two_pages_of_one_step_share_the_cache_marked_prefix_in_their_serialised_requests():
+    """WHY (#8218): the step's shared instructions go first and cache-marked, the page's own text and picture after, so
+    every page of a batch reads the prefix the first one wrote."""
+    from fichero_server.llm.cloud_pages import shared_prefix
+
+    prefix = "Shared instructions for every page.\n"
+    fake = FakeAnthropic()
+    token = shared_prefix.set(prefix)
+    try:
+        captured = [pb.BatchRequest(key=f"{i:064x}", prompt=prefix + f"Page {i}.", images=(JPEG,), prefix=prefix)
+                    for i in range(2)]
+    finally:
+        shared_prefix.reset(token)
+    pb.AnthropicBatches(fake).submit("m", captured, max_tokens=10)
+    (sent,) = fake.created
+    contents = [r["params"]["messages"][0]["content"] for r in sent]
+    assert all(c[0] == {"type": "text", "text": prefix, "cache_control": {"type": "ephemeral"}} for c in contents)
+    assert [c[1]["text"] for c in contents] == ["Page 0.", "Page 1."]
+    assert all(c[-1]["type"] == "image" for c in contents)
+    assert json.dumps(contents[0])[:80] == json.dumps(contents[1])[:80]
+
+
+def test_chunks_are_built_one_at_a_time_and_cut_by_request_count():
+    """WHY (#8218): a batch is built only when asked for, and the provider's request cap cuts it as the byte cap does."""
+    seen = []
+
+    def stream():
+        for r in _requests(5):
+            seen.append(r.key)
+            yield r
+
+    gen = pb.chunks(stream(), cap_bytes=10**9, max_requests=2)
+    assert len(next(gen)) == 2 and len(seen) == 3
+    assert [len(c) for c in gen] == [2, 1]
 
 
 def test_a_batch_the_provider_no_longer_knows_reads_gone():

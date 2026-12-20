@@ -155,7 +155,7 @@ def run(db: Any, subject: str, *, client: Any, capture: Callable[[Any, dict[str,
         # A resume after a crash mid-submit sends the chunks never submitted, as a batch, not as plain calls (review 3).
         # ponytail: by count, the capture being in the step's own order; keys per batch would be exact, and large.
         to_send = book.still_to_send(capture(db, detail))[sum(b.get("requests", 0) for b in detail["batches"]):]
-        for chunk in pb.cut_to_cap(to_send, cap_bytes=client.cap_bytes):
+        for chunk in pb.chunks(to_send, cap_bytes=client.cap_bytes, max_requests=getattr(client, "max_requests", None)):
             # The cap holds the batch's worst case from now until it ends; refused in words before it is sent.
             held = spend.reserve_batch(library, provider, model, requests=len(chunk), max_tokens=detail["max_tokens"])
             try:
