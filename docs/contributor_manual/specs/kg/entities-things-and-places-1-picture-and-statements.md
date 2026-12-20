@@ -432,6 +432,60 @@ document says it (provider, model, the reviewer).
   model or person that made it. A statement with a reading and no span is not grounded and is not written. *Use:*
   a historian reads "widow of" as a relation and opens the three words on the page that say it. *RDF:* the rows
   "The words a statement rests on" and "Statement (what is said)". *Test:* test_statement_evidence_and_reading.py.
+- `etp.statement.evidence-anchors-are-ordered` — **[GAP]** (#8183) a statement's evidence is an **ordered list of
+  anchors**, and so is each of its components (subject, verb, object, each role, the date's words, the speaker, the
+  amount): a component that runs over two lines or two segments has two anchors, in reading order, never one pair of
+  offsets across a line break. Each anchor is the existing `SourceAnchor`
+  (`fichero-server/src/fichero_server/models/anchors.py`): `segment_id`, `representation_id`, `char_start`,
+  `char_end`, with the quoted slice beside it. The statement's own list is the union of its components' anchors plus
+  any span that holds the whole clause, ordered by segment order and then by start. No second anchor type is made.
+  Acceptance: a seller's name broken over two lines is stored as two anchors whose slices, joined in order, are the
+  name; the statement lists both, before the buyer's anchor that follows them. *Test:*
+  test_evidence_anchors_are_ordered.py.
+- `etp.statement.anchor-offsets-are-half-open-code-points` — **[GAP]** (#8183) `char_start` and `char_end` count
+  Unicode code points of the named reading's stored text, unnormalised, as a half-open interval: the slice is
+  `text[char_start:char_end]` in Python, an empty anchor (`start == end`) is refused, and `end` may equal the text's
+  length. This is the unit `source/segment-editor-crud.md` already states; the app converts from UTF-16 in the one
+  place that does it today (`fichero/fichero/Models/ReaderMark.swift`, used by
+  `fichero/fichero/Models/InspectorStatements.swift`), extracted into one function every request that sends an
+  offset calls, including `fichero/fichero/Models/ClaimSourceRequest.swift`, which forwards offsets and is audited
+  against it. Acceptance: on a line with a combining accent, a character outside the Basic Multilingual Plane and a
+  right-to-left word, a selection in the app and the same slice in the engine give the same two integers. *Test:*
+  test_anchor_offsets_are_code_points.py; SpanOffsetConversionTests.swift.
+- `etp.statement.quotation-is-checked-exactly` — **[GAP]** (#8183) when an anchor is written, the engine slices the
+  named reading at its offsets and compares the slice with the quotation code point for code point, with no folding,
+  trimming or case change. A model's quotation that does not match at its offsets is searched for in the named
+  reading: found once, the anchor takes those offsets; found more than once, the anchor is **ambiguous** and keeps
+  every candidate; not found, it is **unplaced**. A folded match (old spelling, missing accent) is a proposal shown
+  with both strings, never written as exact. Acceptance: a quotation that differs from the page by one accent is not
+  written as an exact anchor, and a name that occurs twice on the line gives an ambiguous anchor with two candidates.
+  *Test:* test_quotation_is_checked_exactly.py.
+- `etp.statement.anchor-names-its-revision` — **[GAP]** (#8183) an anchor names the exact reading it was measured on
+  (`representation_id`), and offsets are never read against another reading. When that reading is superseded, the
+  anchor is carried over by matching characters (`readings.replace_stretch`, as
+  `source.reading.stretch-names-its-reading` says) or marked unplaced; it is never re-measured by position alone. A
+  span found on a derived reading (a normalisation, a translation) is mapped to its parent through the derived
+  reading's stored alignment, or the statement is refused for grounding; a statement is never anchored on a derived
+  level only. Acceptance: correcting a word before the name on the line moves the anchor's offsets with the name;
+  deleting the name leaves the anchor unplaced and the statement shown as unplaced, not silently re-anchored.
+  *Test:* test_anchor_names_its_revision.py.
+- `etp.statement.ambiguous-and-unplaced-are-outcomes` — **[GAP]** (#8183) an anchor's state is one of `exact`,
+  `ambiguous` (candidates kept) or `unplaced` (the quotation kept, no offsets). A statement with any unplaced or
+  ambiguous component is not grounded: it is kept as a proposal, shown with the state of each component, counted by
+  the benchmark, and never asserted to the graph or printed in the paragraph as attested. A person resolves an
+  ambiguous anchor by choosing a candidate. Acceptance: a page with one exact, one ambiguous and one unplaced
+  statement writes three statements, of which only the first is grounded. *Test:*
+  test_anchor_outcomes.py.
+- `etp.statement.page-only-claims-migrate` — **[GAP]** (#8183) a stored claim that names only a page (no segment,
+  no reading, no offsets: today's `kg_mentions` rows and claims without an anchor) is migrated by searching its
+  quotation, or its entities' surface forms where it has none, in the page's current readings under the rules of
+  `etp.statement.quotation-is-checked-exactly`. A unique exact match becomes an anchor; anything else is kept with
+  the state ambiguous or unplaced and the page reference unchanged. Migration writes no new claim, deletes none, and
+  is idempotent. Evidential dates (`EvidentialDate.source_char_start` and `source_char_end` in
+  `fichero-server/src/fichero_server/models/knowledge.py`, which name a document and no reading) migrate by the same
+  rule. This contract lands before grounding (row 22.3) and date extraction (row 22.4). Acceptance: on a fixture
+  library of three page-only claims, one unique, one repeated and one absent, migration gives one exact anchor, one
+  ambiguous and one unplaced, and a second run changes nothing. *Test:* test_page_only_claims_migrate.py.
 - `etp.statement.the-shape-is-language-neutral` — **[GAP]** (#7819; R43) what a statement stores as structure
   has no language: the kind of event, each role, a relation, a genre, a unit, the modality, the polarity and
   the calendar are ids, each with a label per language (the project's lists hold the labels; a missing label
