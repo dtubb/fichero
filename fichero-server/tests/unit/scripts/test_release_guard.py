@@ -188,6 +188,9 @@ def _sleeper(path: Path) -> str:
     """A shell word that runs a process named `path.name` sleeping for the seconds after it. A symlink to this Python, not to
     /bin/sleep: where sleep is a multi-call binary that picks its tool by its own name (uutils coreutils, Ubuntu 26.04), a sleep
     named productbuild runs no sleep at all and exits at once."""
+    if sys.platform == "darwin":  # a venv Python is re-executed under its real name here, so ps never shows `path.name`; sleep is not multi-call
+        os.symlink("/bin/sleep", path)
+        return str(path)
     os.symlink(sys.executable, path)
     return f"{path} -c 'import sys, time; time.sleep(float(sys.argv[1]))'"
 
