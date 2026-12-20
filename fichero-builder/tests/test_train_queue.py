@@ -2030,6 +2030,8 @@ def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_in
     queue.TRAIN[0] = train.Cfg(min_steps=3, size_min=3, max_steps=8, by_area=True)
     (tmp / "s").mkdir(exist_ok=True)
     (tmp / "s" / "train-memory.json").write_text('{"size": 1, "recent": []}')
+    queue._train_memory()
+    assert queue.TRAIN_SIZE[0] == 3
     assert queue._pick_train("")[2] == 3
     lanes = queue.load()
     lanes[2]["steps"][0].update(state="checking", train_area="docs")
