@@ -5815,9 +5815,9 @@ class _Scheduler:
         first_clause = ""
         if first_kinds and not is_paused():
             marks = ", ".join("?" for _ in first_kinds)
-            first_clause = (
-                f"EXISTS (SELECT 1 FROM jobs AS f WHERE f.kind IN ({marks}) "
-                f"AND f.state IN ('waiting', 'running') AND f.created_at <= jobs.created_at)"
+            first_clause = (  # a job a person started or watches is never held; a run's page row ('workflow') is (#8220)
+                f"(NOT (COALESCE(watched, FALSE) OR COALESCE(started_by, 'automatic') IN ('person', 'owner', 'correction', 'ui')) AND EXISTS (SELECT 1 FROM jobs AS f WHERE f.kind IN ({marks}) "
+                f"AND f.state IN ('waiting', 'running') AND f.created_at <= jobs.created_at))"
             )
             waiting_on_first = (f"{where} AND {first_clause}", [*params, *first_kinds])
             where += f" AND NOT {first_clause}"

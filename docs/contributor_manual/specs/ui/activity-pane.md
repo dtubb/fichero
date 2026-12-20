@@ -3006,7 +3006,7 @@ and node, not by job); a retry action for failed pages.
 - `activity.lane.thumbnails-first` — **[PARTIAL]** (#5585) a new import's thumbnails are made before
   heavy local work queued after them: they are cheap, and they are what the person sees. The local
   ML lane takes no job of a library while a thumbnail job of that library queued at or before it is
-  still waiting or running, so a reading started on a new box and the import's own embeds wait for
+  still waiting or running (a job a person started or watches is never held: #8220, `test_a_job_a_person_started_is_not_held_behind_500_thumbnails_8220`), so a reading started on a new box and the import's own embeds wait for
   the box's thumbnails; work queued earlier keeps its place. While Background Work is paused the hold
   is off (paused thumbnails never run, and a page a person waits for still does). A held row says
   "Waiting: thumbnails are made first". Built as the smallest change on the existing lanes: the
