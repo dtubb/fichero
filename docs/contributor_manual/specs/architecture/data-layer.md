@@ -141,10 +141,14 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   fails to replay. The condition is the table's defaults, not the new column's. The test's fixture is the real
   `clients` table without `key_algorithm`; the test first shows the reopen failing with no checkpoint. Guard: the
   kill matrix below. Step 1.5, #8048.
-- `data.durability.kill-matrix` [GAP] — for each database kind and each migration: build the database at the
+- `data.durability.kill-matrix` [PARTIAL] — for each database kind and each migration: build the database at the
   schema before it, run the migration in a child process, kill the child with `-9` at once, reopen; it opens and
-  the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Test: `test_kill_matrix.py`,
-  unwritten. Step 1.5, #8048.
+  the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Test: `test_kill_matrix.py`.
+  Step 1.5, #8048.
+  Built: `fichero-server/tests/unit/db/test_kill_matrix.py`; the shapes and one app migration run in the normal gate,
+  the rest carry the `slow` and `nightly` markers. Not built: the cases for `sessions`, `mcp_servers` and `invites` are
+  `xfail(strict)` because the setup's DROP COLUMN fails with DuckDB's DependencyException (a new finding, no issue
+  number yet).
 - `data.durability.release-gate-runs-the-built-engine` [GAP] — before Publish and nightly, the built engine is
   started on an app database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
   displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
@@ -610,7 +614,7 @@ Each row is a note. The original line stays where it is, with its tag, until its
 |---|---|---|
 | `foundations.db.wal-replay` [OK] | `architecture/foundations.md:30` | Its [OK] is too wide: unique indexes are not repaired after a replay. `data.durability.committed-survives-a-kill` states the narrower truth |
 | `foundations.db.tree-sound` [OK] | `architecture/foundations.md:29` | Kept as it is |
-| `foundations.db.nightly` [MISSING] | `architecture/foundations.md:31` | The kill matrix (`data.durability.kill-matrix`) joins the same nightly |
+| `foundations.db.nightly` [PARTIAL] | `architecture/foundations.md:31` | The kill matrix (`data.durability.kill-matrix`) joins the same nightly; the `nightly` pytest marker exists (`pyproject.toml`), the job that runs it is not built |
 | `source.store.saved-is-found-after-a-crash` [OK] | `source/source-model.md:1568` | Must agree; same test. Too wide in the same way: true for plain indexes, not for unique ones |
 | `source.store.one-managed-database` [PARTIAL] | `source/source-model.md:1569` | Same rule; `data.store.one-managed-database` lists the remaining exceptions |
 | `source.store.close-waits-then-closes-everything` [OK] | `source/source-model.md:1610` | Same line under a `data.` id |
@@ -655,7 +659,7 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 - Size: M
 #### Step 1.6 — every ALTER through one door (#8050)
 - Behaviours: `data.durability.alter-through-one-door`, `data.migrations.only-at-open`
-- Tests: test_alter_goes_through_one_door.py
+- Tests: test_alter_through_one_door.py
 - Depends on: 1.5
 - Size: M
 #### Step 1.7 — every PDFium call under one lock (#8042)
