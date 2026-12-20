@@ -225,6 +225,16 @@ of about one day.
   `el`, "Georgian" `ka`; `deu` and `de` give one profile; `mn-Mong` and `mn-Cyrl` keep their scripts; `zxx` is
   skipped; a Japanese line of kanji and kana is one `ja` span with three script runs. *Test:*
   test_language_tag_resolved.py.
+- `kg.lang.display-and-segmentation-tested` — **[GAP]** (#8183) logical order is necessary, not sufficient: the
+  paragraph and every web pane isolate inserted words by direction (first-strong isolates), and take their language
+  and direction from their content, not from a constant (the knowledge web pane sets English in
+  `fichero/fichero/Views/Reader/Knowledge/DocumentKGWebPane+Route.swift` today). Offsets never cut a grapheme
+  cluster. An expanded contraction or clitic (es `del`, ar conjunction and preposition) may share one source span
+  among its generated tokens; a generated token's text is marked as generated and is never evidence, and its anchor
+  is the shared span of the word it came from. Acceptance: one fixture set (a right-to-left line with Latin digits
+  and punctuation, a supplementary Han character, a decomposed accent, a contraction) gives the same spans in the
+  engine and the app, renders with isolates in the web pane, and `del` gives two tokens with one shared span.
+  *Test:* test_language_display_and_segmentation.py; LanguageDisplayTests.swift.
 - `kg.lang.matrix-scored` — **[GAP]** (#8183) the bench writes one cell per language, step and dataset, with the model,
   the dataset version and the date. Acceptance: a run over two languages and two steps leaves four cells, each with
   those four facts.
@@ -291,8 +301,8 @@ of about one day.
 ### Stage 3 — Right-to-left abjads
 
 #### Step 3.1 — Offsets in logical order, checked on ar and he
-- Behaviours: `kg.lang.offsets-in-logical-order`
-- Tests: test_language_offsets.py (to write, in the engine's knowledge unit tests)
+- Behaviours: `kg.lang.offsets-in-logical-order`, `kg.lang.display-and-segmentation-tested`
+- Tests: test_language_offsets.py, test_language_display_and_segmentation.py, LanguageDisplayTests.swift (to write: the Python ones in the engine's knowledge unit tests, the Swift one in the app's)
 - Depends on: 1.4
 - Size: S
 
