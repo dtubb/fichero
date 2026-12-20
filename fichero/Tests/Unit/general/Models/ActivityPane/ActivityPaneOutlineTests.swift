@@ -101,6 +101,38 @@ struct ActivityPaneOutlineTests {
         #expect(ActivityPane.sorted(outline, by: [KeyPathComparator(\.stateRankKey)]).first?.id == "names", "running sorts first")
     }
 
+    /// #8189: sorting a column header quit the app; not reproduced, hardened to a total order.
+    @Test("every sortable column sorts a few hundred rows with missing and non-finite values, both ways, without trapping, in a stable order")
+    func sortsEveryColumnWithMissingValues() {
+        let kinds: [ActivityMonitorRow.Kind] = [.run, .job, .page, .step]
+        let rows: [ActivityMonitorRow] = (0..<300).map { i in
+            var row = Fix.row("r\(i)", [.done, .running, .failed, .waiting, .paused][i % 5], kind: kinds[i % 4],
+                              name: i % 7 == 0 ? "" : "Run \(i % 11)", model: i % 3 == 0 ? nil : "Kraken \(i % 4)",
+                              started: i % 4 == 0 ? nil : Fix.day.addingTimeInterval(Double(i % 9)),
+                              costUsd: i % 5 == 0 ? nil : (i % 13 == 0 ? .nan : Double(i % 6)))
+            row.seconds = i % 6 == 0 ? nil : (i % 17 == 0 ? .infinity : (i % 19 == 0 ? .nan : Double(i % 8)))
+            return row
+        }
+        let columns: [KeyPathComparator<ActivityMonitorRow>] = [
+            KeyPathComparator(\.name), KeyPathComparator(\.stateRankKey), KeyPathComparator(\.secondsKey),
+            KeyPathComparator(\.costKey), KeyPathComparator(\.modelKey), KeyPathComparator(\.startedKey)
+        ]
+        for column in columns {
+            for order in [SortOrder.forward, .reverse] {
+                var comparator = column
+                comparator.order = order
+                let sorted = ActivityPane.sorted(rows, by: [comparator])
+                #expect(Set(sorted.map(\.id)) == Set(rows.map(\.id)) && sorted.count == rows.count)
+                #expect(ActivityPane.sorted(rows.reversed(), by: [comparator]).map(\.id) == sorted.map(\.id), "ties break by id")
+            }
+        }
+    }
+
+    @Test("a time that is not a finite number reads as empty; it never traps Int()")
+    func nonFiniteDuration() {
+        #expect(ActivityMonitorRow.duration(.nan) == "" && ActivityMonitorRow.duration(.infinity) == "")
+    }
+
     /// `activity.window.acts-on` (#5839, ruled 2026-11-23): the pane's file rows under a run row ARE the list; the counts are the Trail.
     @Test("a running recipe run says its trail and opens to its files, each with its state and a failed page's reason")
     func runRowOpensToItsFilesWithStateAndReason() throws {

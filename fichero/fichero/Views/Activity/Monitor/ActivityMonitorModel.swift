@@ -349,8 +349,8 @@ struct ActivityMonitorRow: Identifiable, Equatable {
     var queueKey: Int { queuePosition ?? Int.max }
     var waitingStartedKey: Date { looksWaiting ? (started ?? .distantFuture) : .distantPast }
     var startedKey: Date { started ?? .distantPast }
-    var secondsKey: Double { elapsedSeconds ?? -1 }
-    var costKey: Double { costUsd ?? -1 }
+    var secondsKey: Double { elapsedSeconds.flatMap { $0.isFinite ? $0 : nil } ?? -1 }
+    var costKey: Double { costUsd.flatMap { $0.isFinite ? $0 : nil } ?? -1 }
     var progressKey: Double { total > 0 ? Double(done) / Double(total) : -1 }
     var modelKey: String { model ?? "" }
 
@@ -377,6 +377,7 @@ struct ActivityMonitorRow: Identifiable, Equatable {
     /// A time as the table writes it (`activity.pane.row-and-inspector-agree`): ONE rounded unit, "48 s", "3 min", "2 h";
     /// never "48 secs." (the system's abbreviated style, with its full stop) and never two units in a cell.
     static func duration(_ seconds: Double) -> String {
+        guard seconds.isFinite else { return "" }
         let seconds = max(0, seconds.rounded())
         if seconds < 60 { return "\(Int(seconds)) s" }
         if (seconds / 60).rounded() < 60 { return "\(Int((seconds / 60).rounded())) min" }

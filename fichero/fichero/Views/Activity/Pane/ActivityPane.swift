@@ -220,9 +220,10 @@ enum ActivityPane {
     }
 
     /// A column header's sort over the top-level rows; none chosen keeps the outline's state-then-start order, and a run's
-    /// files keep their tree order under it.
+    /// files keep their tree order under it. Every sort key is non-optional and finite (a missing value sorts first
+    /// ascending), and ties break by row id, so the comparison is a total order over this snapshot of the rows.
     static func sorted(_ rows: [ActivityMonitorRow], by order: [KeyPathComparator<ActivityMonitorRow>]) -> [ActivityMonitorRow] {
-        order.isEmpty ? rows : rows.sorted(using: order)
+        order.isEmpty ? rows : rows.sorted(using: order + [KeyPathComparator(\.id)])
     }
 
     /// The page rows under a row, however deep (a run's steps hold its pages).
