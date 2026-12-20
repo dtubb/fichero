@@ -798,6 +798,10 @@ The owner's feedback on Activity (too many clocks, too much text) is a rule for 
 
 **DECIDED 2026-11-08 15:45 (owner): the audit is accepted in full** — Import loses ⌘I; Rotate Left/Right become ⌥⌘← / ⌥⌘→; Inspector becomes ⌥⌘I; Back/Forward become ⌘[ / ⌘]; Join is ⌥⌘J; Duplicate Window, Find Documents, Workflow Bar and Run Workflow lose their chords. Step 2.3 builds exactly this table; nothing in it is provisional any more.
 
+> **Moved 2026-12-20 (#8203):** the full chord table, the families, the reserved standard chords and every chord's
+> state against the code now live in `ui/keyboard-shortcuts.md`. This section stays as the record of the 2026-11-08
+> audit; a chord question is answered there.
+
 | Chord | Today | Standard meaning | Verdict |
 |---|---|---|---|
 | ⌘I | Link Files… | Get Info (Finder, everywhere) | CHANGE: Import loses its chords; ⌘I is reserved for a future Get Info (the Inspector) |
