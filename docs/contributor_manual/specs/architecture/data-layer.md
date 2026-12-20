@@ -141,23 +141,31 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   fails to replay. The condition is the table's defaults, not the new column's. The test's fixture is the real
   `clients` table without `key_algorithm`; the test first shows the reopen failing with no checkpoint. Guard: the
   kill matrix below. Step 1.5, #8048.
-- `data.durability.kill-matrix` [GAP] — for each database kind and each migration: build the database at the
+- `data.durability.kill-matrix` [PARTIAL] — for each database kind and each migration: build the database at the
   schema before it, run the migration in a child process, kill the child with `-9` at once, reopen; it opens and
-  the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Test: `test_kill_matrix.py`,
-  unwritten. Step 1.5, #8048.
+  the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Test: `test_kill_matrix.py`.
+  Step 1.5, #8048.
+  Built: `fichero-server/tests/unit/db/test_kill_matrix.py`; the shapes and one app migration run in the normal gate,
+  the rest carry the `slow` and `nightly` markers. Not built: the cases for `sessions`, `mcp_servers` and `invites` are
+  `xfail(strict)` because the setup's DROP COLUMN fails with DuckDB's DependencyException (a new finding, no issue
+  number yet).
 - `data.durability.release-gate-runs-the-built-engine` [GAP] — before Publish and nightly, the built engine is
   started on an app database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
   displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
   the derivative queue empties and no new crash report exists. P6 and the kill matrix cover the bundled DuckDB
   only; this is the one gate that would have caught both crashes of 2026-12-17, and the crash review ranks it
   first because `/api/health` answered 74 s before the segfault. Step 1.5, #8049 (and #8044).
-- `data.durability.alter-through-one-door` [GAP] — every `ALTER TABLE` goes through one helper, which checkpoints
+- `data.durability.alter-through-one-door` [PARTIAL] — every `ALTER TABLE` goes through one helper, which checkpoints
   when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites
   today: `db/app.py:448-499`,
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
   `execution/jobs.py:193-219`. Guard: a test that fails on `ALTER TABLE` in a string in `src` outside the helper.
   Second guard: a test that lists the project tables with a non-constant default (`provider_refs`, `actions`,
   `node_cache` today) and fails when an ALTER targets one outside the helper. Step 1.6, #8050.
+  Built: `alter_table` in `core/duckdb_session.py`, every site moved to it, the first guard
+  (`fichero-server/tests/unit/db/test_alter_through_one_door.py`). Open-time migrations in `db/migrations/schema.py`
+  run inside a transaction, so their checkpoint is the open-time `_checkpoint_after_migrations`. Not built: the
+  second guard.
 - `data.durability.checkpoint-after-migrations` [PARTIAL] — an open that changed the schema ends with one
   checkpoint before the connection is handed out. App database: seven of eight ALTERs (`db/app.py:464-501`).
   Project: only the jobs columns (`db/__init__.py:1453-1459`). Guard: a test that opens an old-schema file and
@@ -232,10 +240,15 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
 - `data.concurrency.checkpoint-is-outside-every-transaction` [PARTIAL] — a checkpoint takes the gate, then the
   lock. Held by `copy_database_file` (`db/manager.py:654-714`); not by `quiesce_database` (`:562-570`),
   `checkpoint_all` (`:764-768`) or `Database.checkpoint` (`db/__init__.py:6330-6331`). Step 1.10, #8053.
-- `data.concurrency.app-database-steps-are-atomic` [BROKEN] — an account change that touches several rows is one
+- `data.concurrency.app-database-steps-are-atomic` [PARTIAL] — an account change that touches several rows is one
   transaction. Today none is (`db/app.py` has no `BEGIN`), and `_update_user_fk_safe` (`:1342-1385`) deletes a
   person's sessions, devices and roles and puts them back from memory. Guard: a test that kills between the two
   and finds the rows. Step 1.9, #8051.
+  Built: `idx_users_owner` is dropped at open, so `set_password`, `set_active`, `set_display_name` and `set_is_owner`
+  are one plain UPDATE and `_update_user_fk_safe` is gone; `delete_user` also deletes the user's `clients` rows
+  (`fichero-server/tests/unit/db/test_app_db_account_change_survives_a_kill.py`). Not built: `delete_user` is
+  still separate commits, children first and the user last (DuckDB's foreign-key check does not see deletes made
+  earlier in the same transaction), and `save_chained_account_audit` still writes its row and the anchor file apart.
 
 The two vector-lock lines of the database review are kept under their LanceDB ids below:
 `data.concurrency.lance-one-writer` is `data.lance.one-writer-lock-per-package`, and
@@ -606,7 +619,7 @@ Each row is a note. The original line stays where it is, with its tag, until its
 |---|---|---|
 | `foundations.db.wal-replay` [OK] | `architecture/foundations.md:30` | Its [OK] is too wide: unique indexes are not repaired after a replay. `data.durability.committed-survives-a-kill` states the narrower truth |
 | `foundations.db.tree-sound` [OK] | `architecture/foundations.md:29` | Kept as it is |
-| `foundations.db.nightly` [MISSING] | `architecture/foundations.md:31` | The kill matrix (`data.durability.kill-matrix`) joins the same nightly |
+| `foundations.db.nightly` [PARTIAL] | `architecture/foundations.md:31` | The kill matrix (`data.durability.kill-matrix`) joins the same nightly; the `nightly` pytest marker exists (`pyproject.toml`), the job that runs it is not built |
 | `source.store.saved-is-found-after-a-crash` [OK] | `source/source-model.md:1568` | Must agree; same test. Too wide in the same way: true for plain indexes, not for unique ones |
 | `source.store.one-managed-database` [PARTIAL] | `source/source-model.md:1569` | Same rule; `data.store.one-managed-database` lists the remaining exceptions |
 | `source.store.close-waits-then-closes-everything` [OK] | `source/source-model.md:1610` | Same line under a `data.` id |
@@ -651,7 +664,7 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 - Size: M
 #### Step 1.6 — every ALTER through one door (#8050)
 - Behaviours: `data.durability.alter-through-one-door`, `data.migrations.only-at-open`
-- Tests: test_alter_goes_through_one_door.py
+- Tests: test_alter_through_one_door.py
 - Depends on: 1.5
 - Size: M
 #### Step 1.7 — every PDFium call under one lock (#8042)
@@ -665,6 +678,7 @@ a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the 
 #### Step 1.9 — account changes are atomic (#8051)
 - Behaviours: `data.concurrency.app-database-steps-are-atomic`
 - Tests: test_app_db_account_change_survives_a_kill.py
+- Built: the UPDATE runs in place and `delete_user` removes `clients`; not built: one transaction for `delete_user` and the chained audit write
 - Size: M
 #### Step 1.10 — quit checkpoints first (#8053, #8054)
 - Behaviours: `data.durability.quit-checkpoints-first`, `data.durability.quit-budget`, `data.concurrency.checkpoint-is-outside-every-transaction`

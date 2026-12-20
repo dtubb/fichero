@@ -26,7 +26,7 @@ from pathlib import Path
 
 import duckdb
 
-from fichero_server.core.duckdb_session import checkpoint_tolerating_writers, connect_utc, rebuild_secondary_indexes
+from fichero_server.core.duckdb_session import alter_table, checkpoint_tolerating_writers, connect_utc, rebuild_secondary_indexes
 from pydantic import BaseModel
 from fichero_server.db.storage import settings
 from fichero_server.models import (
@@ -445,13 +445,13 @@ class AppDatabase:
         # no existing row is rewritten.
         _client_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(clients)").fetchall()}
         if "key_algorithm" not in _client_cols:
-            self.conn.execute("ALTER TABLE clients ADD COLUMN key_algorithm VARCHAR")
+            alter_table(self.conn.execute, "clients", "ADD COLUMN key_algorithm VARCHAR")
             checkpoint_tolerating_writers(self.conn, "app database")  # an ALTER must not sit in the WAL (see below, #8041)
         _device_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(devices)").fetchall()
         }
         if "expires_at" not in _device_cols:
-            self.conn.execute("ALTER TABLE devices ADD COLUMN expires_at TIMESTAMP")
+            alter_table(self.conn.execute, "devices", "ADD COLUMN expires_at TIMESTAMP")
             self.conn.execute(
                 "UPDATE devices SET expires_at = created_at + INTERVAL 90 DAY "
                 "WHERE expires_at IS NULL"
@@ -466,38 +466,38 @@ class AppDatabase:
 
         # Revoke cascades (#5351): which paired device minted the code that paired this one.
         if "paired_by_device_id" not in _device_cols:
-            self.conn.execute("ALTER TABLE devices ADD COLUMN paired_by_device_id VARCHAR")
+            alter_table(self.conn.execute, "devices", "ADD COLUMN paired_by_device_id VARCHAR")
             self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see above)
 
         # Which route the device paired over ("lan" or "tailnet"); unset for devices paired before this existed.
         if "paired_route" not in _device_cols:
-            self.conn.execute("ALTER TABLE devices ADD COLUMN paired_route VARCHAR")
+            alter_table(self.conn.execute, "devices", "ADD COLUMN paired_route VARCHAR")
             self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see above)
 
         # The client a session was signed in through (multiuser-always-on); NULL for password and device sessions.
         _session_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(sessions)").fetchall()}
         if "client_id" not in _session_cols:
-            self.conn.execute("ALTER TABLE sessions ADD COLUMN client_id VARCHAR")
+            alter_table(self.conn.execute, "sessions", "ADD COLUMN client_id VARCHAR")
             self.conn.execute("CHECKPOINT")  # an ALTER must not sit in the WAL (see above)
 
         # Who made an account change, and from which paired device (review 76): the app audit rows kept neither.
         _audit_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(actionaudits)").fetchall()}
         for _col, _type in (("client", "VARCHAR"), ("device", "JSON")):
             if _col not in _audit_cols:
-                self.conn.execute(f"ALTER TABLE actionaudits ADD COLUMN {_col} {_type}")
+                alter_table(self.conn.execute, "actionaudits", f"ADD COLUMN {_col} {_type}")
                 self.conn.execute("CHECKPOINT")
 
         # An external MCP server's tools reach the in-app chat only when the owner switches this on (#5761).
         _mcp_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(mcp_servers)").fetchall()}
         if "available_to_chat" not in _mcp_cols:
-            self.conn.execute("ALTER TABLE mcp_servers ADD COLUMN available_to_chat BOOLEAN DEFAULT FALSE")
+            alter_table(self.conn.execute, "mcp_servers", "ADD COLUMN available_to_chat BOOLEAN DEFAULT FALSE")
             self.conn.execute("CHECKPOINT")
 
         _invite_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(invites)").fetchall()
         }
         if "channel" not in _invite_cols:
-            self.conn.execute("ALTER TABLE invites ADD COLUMN channel VARCHAR DEFAULT 'qr'")
+            alter_table(self.conn.execute, "invites", "ADD COLUMN channel VARCHAR DEFAULT 'qr'")
             self.conn.execute("UPDATE invites SET channel = 'qr' WHERE channel IS NULL")
             self.conn.execute("CHECKPOINT")
 
@@ -555,9 +555,9 @@ class AppDatabase:
         self.conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)"
         )
-        self.conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_users_owner ON users(is_owner, active)"
-        )
+        # An index on a column an UPDATE sets turns the UPDATE into delete + insert, which a foreign key
+        # refuses while a row points at the user (#5347, #8051): the index is gone so the UPDATE runs in place.
+        self.conn.execute("DROP INDEX IF EXISTS idx_users_owner")
         self.conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id)"
         )
@@ -1287,7 +1287,7 @@ class AppDatabase:
 
     def set_password(self, user_id: str, password_hash: str) -> AccountUser | None:
         """Update a user's password hash."""
-        self._update_user_fk_safe(
+        self._update_user(
             "password_hash = ?",
             [password_hash],
             user_id,
@@ -1296,7 +1296,7 @@ class AppDatabase:
 
     def set_active(self, user_id: str, active: bool) -> AccountUser | None:
         """Enable or disable a user."""
-        self._update_user_fk_safe(
+        self._update_user(
             "active = ?",
             [active],
             user_id,
@@ -1305,86 +1305,48 @@ class AppDatabase:
 
     def set_display_name(self, user_id: str, display_name: str) -> AccountUser | None:
         """Update one user's display name."""
-        self._update_user_fk_safe("display_name = ?", [display_name.strip()], user_id)
+        self._update_user("display_name = ?", [display_name.strip()], user_id)
         return self.get_user(user_id)
 
     def set_is_owner(self, user_id: str, is_owner: bool) -> AccountUser | None:
         """Update one user's app-wide owner status."""
-        self._update_user_fk_safe("is_owner = ?", [is_owner], user_id)
+        self._update_user("is_owner = ?", [is_owner], user_id)
         if is_owner:
             self.grant_owner_on_known_libraries(user_id)
         return self.get_user(user_id)
 
+    #: Every table whose rows point at ``users``. A new one is added here so ``delete_user`` removes its rows.
+    _USER_REFERENCING_TABLES = (
+        "library_acl_overrides",
+        "library_roles",
+        "sessions",
+        "devices",
+        "enrollment_secrets",
+        "clients",
+    )
+
     def delete_user(self, user_id: str) -> bool:
-        """Delete a user and the credentials and grants that depend on it."""
+        """Delete a user and the credentials and grants that depend on it.
+
+        Not one transaction: DuckDB's foreign-key check does not see deletes made earlier in the same
+        transaction, so the user row would be refused. Each statement commits alone, children first and the
+        user last, so a kill part way leaves a person with fewer credentials, never with rows lost under a
+        surviving account (#8051).
+        """
         with self._lock:
             exists = fetch_one(self.conn.execute("SELECT 1 FROM users WHERE id = ?", [user_id]))
             if exists is None:
                 return False
-            for table in (
-                "library_acl_overrides",
-                "library_roles",
-                "sessions",
-                "devices",
-                "enrollment_secrets",
-            ):
+            for table in self._USER_REFERENCING_TABLES:
                 self.conn.execute(f"DELETE FROM {table} WHERE user_id = ?", [user_id])
             self.conn.execute("DELETE FROM users WHERE id = ?", [user_id])
             self.conn.commit()
         return True
 
-    #: Every table whose rows point at ``users`` (#5347). A new one must be added here, or
-    #: updating a person who has rows in it fails -- see ``_update_user_fk_safe``.
-    _USER_REFERENCING_TABLES = (
-        "sessions",
-        "enrollment_secrets",
-        "devices",
-        "library_roles",
-        "library_acl_overrides",
-    )
-
-    def _update_user_fk_safe(
-        self,
-        set_clause: str,
-        params: list[object],
-        user_id: str,
-    ) -> None:
-        """Update one user row while preserving every reference to it across DuckDB FK limits.
-
-        DuckDB turns an UPDATE of an indexed column (``idx_users_owner``) into delete + insert,
-        which a foreign key refuses while any row still points at the user. So every referencing
-        row is set aside and put back around the update. Only ACL rows were set aside before, so
-        promoting anyone who had ever signed in or paired a device failed (#5347).
-
-        NOT one transaction, deliberately: DuckDB's foreign-key check does not see deletes made
-        earlier in the same transaction, so the update would still be refused. Each statement
-        commits on its own; if anything fails part way, the rows set aside are put back before
-        the error is raised, so a person never loses their sessions, devices or roles.
-        """
+    def _update_user(self, set_clause: str, params: list[object], user_id: str) -> None:
+        """Update one user row in place; no indexed column is set, so DuckDB keeps the rows that point at it."""
         with self._lock:
-            kept: list[tuple[str, list[str], list[tuple]]] = []
-            for table in self._USER_REFERENCING_TABLES:
-                cursor = self.conn.execute(f"SELECT * FROM {table} WHERE user_id = ?", [user_id])
-                columns = [d[0] for d in cursor.description]
-                kept.append((table, columns, cursor.fetchall()))
-
-            def put_back() -> None:
-                for table, columns, rows in kept:
-                    have = {r[0] for r in self.conn.execute(
-                        f"SELECT {columns[0]} FROM {table} WHERE user_id = ?", [user_id]).fetchall()}
-                    missing = [r for r in rows if r[0] not in have]
-                    if missing:
-                        marks = ", ".join("?" for _ in columns)
-                        self.conn.executemany(
-                            f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})", missing
-                        )
-
-            try:
-                for table in reversed(self._USER_REFERENCING_TABLES):
-                    self.conn.execute(f"DELETE FROM {table} WHERE user_id = ?", [user_id])
-                self.conn.execute(f"UPDATE users SET {set_clause} WHERE id = ?", [*params, user_id])
-            finally:
-                put_back()
+            self.conn.execute(f"UPDATE users SET {set_clause} WHERE id = ?", [*params, user_id])
             self.conn.commit()
 
     # =========================================================================

@@ -85,7 +85,7 @@ from fichero_server.db.busy_evidence import watch_statement
 from fichero_server.db import volume_dropped
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
-from fichero_server.core.duckdb_session import fetch_one
+from fichero_server.core.duckdb_session import alter_table, fetch_one
 
 logger = logging.getLogger(__name__)
 
@@ -9006,7 +9006,7 @@ class Database(DatabaseEmbeddingMixin):
                 if name in transient or name in existing:
                     continue
                 col_type = self._python_to_duckdb_type(field_info.annotation)
-                _execute_locked(f"ALTER TABLE {sql_table} ADD COLUMN {name} {col_type}")
+                alter_table(_execute_locked, sql_table, f"ADD COLUMN {name} {col_type}", checkpoint=self._checkpoint_after_migrations)
                 self._columns_added.add((table, name))
                 added = True
 
@@ -9125,7 +9125,7 @@ class Database(DatabaseEmbeddingMixin):
             if f"{sql_table.strip(chr(34))}.{name}" in self.JUDGED_NARROW_INT_COLUMNS:
                 continue  # judged bounded; see JUDGED_NARROW_INT_COLUMNS (#5191)
             try:
-                execute(f"ALTER TABLE {sql_table} ALTER COLUMN {name} TYPE BIGINT")
+                alter_table(execute, sql_table, f"ALTER COLUMN {name} TYPE BIGINT", checkpoint=self._checkpoint_after_migrations)
                 logger.info("widened %s.%s from %s to BIGINT (#5059)", table, name, current[name])
             except (duckdb.CatalogException, duckdb.DependencyException) as exc:
                 blocked.append((name, current.get(name), exc))
@@ -9202,7 +9202,7 @@ class Database(DatabaseEmbeddingMixin):
                 execute(f'DROP INDEX "{index_name}"')
             for column in columns:
                 try:
-                    execute(f"ALTER TABLE {sql_table} ALTER COLUMN {column} TYPE BIGINT")
+                    alter_table(execute, sql_table, f"ALTER COLUMN {column} TYPE BIGINT", checkpoint=self._checkpoint_after_migrations)
                 except duckdb.Error as exc:
                     logger.debug("widening %s.%s behind its indexes failed: %s", bare, column, exc)
                     widened = False

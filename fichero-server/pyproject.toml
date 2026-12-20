@@ -563,6 +563,7 @@ markers = [
     "requires_apple_intelligence: mark test as needing on-device Apple Intelligence (auto-skipped via fm-bridge --probe)",
     "macos_only(reason): needs macOS itself (PyObjC, Apple frameworks, macOS tools or file-system behaviour); skipped off-darwin with the reason; the engine-macos CI job runs exactly these (ci.python-tiers)",
     "slow: mark a test that is slow enough to be worth excluding from a fast gate (`-m 'not slow'`)",
+    "nightly: runs in the nightly job, not the normal gate (foundations.db.nightly): the kill matrix's slow variants",
     # Spec/area tags — the backend parallel to Swift Testing's @Tag vocabulary
     # (fichero/Tests/Unit/general/TestTags.swift). Same area names front and back so a
     # feature slices identically across both suites (`pytest -m transport`).

@@ -60,6 +60,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterator, NoReturn
 
+from fichero_server.core.duckdb_session import alter_table
 from fichero_server.core.background_compute import set_background_qos, set_utility_qos
 from fichero_server.core.timeutil import ensure_utc, utc_now
 
@@ -188,39 +189,38 @@ _SCHEMA = """
 """
 #: What a job sent away adds to its row (`compute.job.one-state-machine`): where it runs, and its
 #: detail as JSON (the request, the far side's id, the phase and its history). Added to existing
-#: libraries in place.
+#: libraries in place: each is the clause of an `alter_table` on `jobs`.
 _ADDED_COLUMNS = (
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS target TEXT",
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS detail TEXT",
+    "ADD COLUMN IF NOT EXISTS target TEXT",
+    "ADD COLUMN IF NOT EXISTS detail TEXT",
     # A job's parent (#5353, `activity.jobs-are-a-tree`): a step's run, a page's step.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS parent_id TEXT",
+    "ADD COLUMN IF NOT EXISTS parent_id TEXT",
     # Not before this time: a quiet period after a change (a synced folder's rewrite, #4952).
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS run_after TIMESTAMP",
+    "ADD COLUMN IF NOT EXISTS run_after TIMESTAMP",
     # A person waits on it (`activity.throttle.watched-first`): first in its lane, at utility QoS.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS watched BOOLEAN DEFAULT FALSE",
+    "ADD COLUMN IF NOT EXISTS watched BOOLEAN DEFAULT FALSE",
     # A failed job the person cleared (`activity.window.clear-failed`, #5634): kept, no longer listed. Since 2026-11-13 the
     # ARCHIVE mark (`activity.pane.archive-old-runs`): hidden from the table, listed under Show Archived, Put Back lifts it.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS cleared_at TIMESTAMP",
+    "ADD COLUMN IF NOT EXISTS cleared_at TIMESTAMP",
     # A row the person DELETED (`activity.pane.archive-old-runs`, #6583): in no list, not even the archive or a Retry; the
     # record kept for the audit; Undo lifts it.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP",
+    "ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP",
     # What a running job is waiting for right now (a page for the lane, Kraken, memory): set when the wait starts,
     # cleared when it ends. Activity lists the row as waiting by this, never by the words of its reason (#5839).
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS waiting_on TEXT",
+    "ADD COLUMN IF NOT EXISTS waiting_on TEXT",
     # What blocks a waiting row (`activity.pane.blocked-under-its-blocker`, #6593): another job's id (the download of a model)
     # or a typed need ("model:embeddings:<id>") when no job supplies it. The lane never picks a row with it set; the
     # blocker's end (done) clears it.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS blocked_by TEXT",
+    "ADD COLUMN IF NOT EXISTS blocked_by TEXT",
     # Held by the window's Pause All (`activity.window.run-controls`, #6588): Play (Continue All) resumes exactly these rows,
     # never one a person paused by hand.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS held_by TEXT",
+    "ADD COLUMN IF NOT EXISTS held_by TEXT",
     # The page in view first (`activity.foreground.rank-on-the-row-and-the-pick`, #6442): above 0 a waiting row of the page
     # the person has open, higher first, in the pipeline's step order; the lane picks by it. Back to 0 when they move on.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS foreground_rank INTEGER DEFAULT 0",
-    # The view that set a rank lives in the engine's memory and ends with it: a rank left on a row by an engine that closed
-    # or restarted is stale, so every connection's first read puts them all back to 0.
-    "UPDATE jobs SET foreground_rank = 0 WHERE foreground_rank <> 0",
+    "ADD COLUMN IF NOT EXISTS foreground_rank INTEGER DEFAULT 0",
 )
+#: A rank left by an engine that closed or restarted is stale (its view lived in memory): every first read resets them.
+_RESET_FOREGROUND_RANK = "UPDATE jobs SET foreground_rank = 0 WHERE foreground_rank <> 0"
 
 
 class JobCancelled(Exception):
@@ -1534,9 +1534,9 @@ def apply_added_columns(execute: Callable[..., Any], path: str) -> bool:
     read-only file, a lock) is not hidden by a list that degrades (#5814, review 204, review 237). Returns whether every
     statement applied."""
     done = True
-    for statement in _ADDED_COLUMNS:
+    for statement in (*_ADDED_COLUMNS, _RESET_FOREGROUND_RANK):
         try:
-            execute(statement)
+            execute(statement) if statement is _RESET_FOREGROUND_RANK else alter_table(execute, "jobs", statement)
         except Exception as exc:
             done = False
             if f"{path}|{statement}" not in _ALTER_FAILURES_LOGGED:
