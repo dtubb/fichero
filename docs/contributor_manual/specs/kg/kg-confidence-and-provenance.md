@@ -778,7 +778,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   `train-names-on-this-mac`, model `spacy:train`, `Gentle` at every batch): trains in process on CPU from the stock
   pipeline or an empty one, stops on the validation F-score with patience, lands `<name>-<SPACY_PIPELINE_VERSION>`
   in the model store with `card.json` (set sha, base, seed, scores, held-out scores); `start` refuses a set under
-  5000 training words, or with no validation page holding a name, in words. The audited action `training.start_names_here` (api/routes/training.py, `undoable=False`) queues it,
+  5000 training words, or with no validation page holding a name, in words. The audited action `training.start_names_here` (`actions/names_training.py`, `undoable=False`) queues it,
   tested by fichero-server/tests/unit/training/test_start_names_here.py. *Not built:* a route that
   starts it, so `recipes/train_offers.WAYS` still lists the way
   as "not available yet", now saying the trainer exists; resuming a stopped job (it starts again); the Hugging Face
