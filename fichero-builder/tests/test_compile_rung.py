@@ -90,7 +90,7 @@ def test_with_one_remote_build_runner_the_compile_never_queues_on_the_trains_hos
 
 # #8257 compile-on-github: with "compile" in [check].actions the rung asks swift.yml (mode compile) first
 
-from fichero_builder import actions, journal  # noqa: E402
+from fichero_builder import actions, hosted_compile, journal  # noqa: E402
 
 HOSTED = check_tool.Config(**{**CFG.__dict__, "actions": ("compile",), "actions_timeout_s": 60})
 
@@ -99,10 +99,9 @@ def _hosted(monkeypatch, tmp_path, got, blocker="", cfg=HOSTED):
     asked, rows = [], []
     monkeypatch.setattr(actions, "fetch_swift", lambda root, head, branch, land, mode, only, t, **k: asked.append((head, branch, mode, only, t)) or got)
     monkeypatch.setattr(actions, "lane_branch", lambda root, lane, head: f"lane-{lane}")
-    monkeypatch.setattr(check_tool, "push_blocker", lambda *a: blocker)
     monkeypatch.setattr(journal, "append", lambda kind, **f: rows.append((kind, f)))
     build = _spy(monkeypatch, {"ok": True, "results": [{"runner": "imac:~/g"}]})
-    hosted = lambda: check_tool.compile_from_actions(tmp_path, "h1", cfg, tmp_path, "s0", {}, "lane1", "integration")  # noqa: E731
+    hosted = lambda: hosted_compile.run(tmp_path, "h1", cfg, lambda: blocker, "lane1", "integration")  # noqa: E731
     out = _in_train(lambda: check_tool.compile_rung(tmp_path, ["fichero/a.swift"], cfg, hosted=hosted))
     return out, asked, build, rows
 
