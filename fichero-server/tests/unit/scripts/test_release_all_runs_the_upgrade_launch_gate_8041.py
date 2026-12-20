@@ -66,3 +66,20 @@ def test_the_gate_clears_the_record_and_publish_checks_it():
     assert block.index('rm -f "$GATED_DMGS"') < block.index("upgrade_launch_gate.py") < block.index("record_gated_dmgs\n")
     publish = text.index("publish_part() {")
     assert "dmgs_were_gated ||" in text[publish : publish + 200]
+
+
+def test_mode_both_launches_the_replayable_and_the_poisoned_wal(monkeypatch):
+    """engine.unreplayable-wal-is-set-aside: release-all.sh passes `--mode both` with no --wal, so both cases must run."""
+    import sys
+
+    sys.path.insert(0, str(ROOT / "fichero-server" / "scripts"))
+    import upgrade_launch_gate as gate
+
+    seen = []
+    monkeypatch.setattr(gate, "launch_check", lambda engine, wal, budget=120: seen.append(wal) or [])
+    monkeypatch.setattr(gate, "kill_check", lambda engine, budget=120: [])
+    assert gate.main(["--engine", "src", "--mode", "both"]) == 0
+    assert seen == ["replayable", "poisoned"]
+    seen.clear()
+    gate.main(["--engine", "src", "--mode", "launch"])
+    assert seen == ["replayable"]
