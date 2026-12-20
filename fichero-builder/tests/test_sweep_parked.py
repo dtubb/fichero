@@ -308,7 +308,7 @@ def test_the_loop_starts_one_sweep_an_hour_on_its_own_thread(repo, monkeypatch):
 def test_a_model_up_session_left_by_a_parked_step_is_stopped_before_the_next_step_starts(repo):
     from test_queue_verb import Fake
     step(repo, "1.1", state="parked", model_up="opus")
-    step(repo, "1.2")
+    step(repo, "1.2", sized="")
     lanes = queue.load()
     lanes[0]["cursor"], lanes[0]["session_model_up"] = 1, "opus"  # the parked step's round started this session
     queue.save(lanes)
