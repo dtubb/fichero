@@ -70,7 +70,7 @@ def test_the_page_is_the_unit_and_as_written_is_no_target(db, monkeypatch):
     page = _page(db, "p1")
     src = _reading(db, page, "a")
     _reading(db, page, "b", level="modernised", source=src.id, checked=True)
-    monkeypatch.setattr("fichero_server.training.held_out.is_held_out", lambda _db, pid: pid == page.id)
+    monkeypatch.setattr("fichero_server.training.held_out.drawn", lambda _db: {page.id: True})
 
     (pair,), _m = build_modernization_set(db, "modernised")
 

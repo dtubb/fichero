@@ -4,7 +4,7 @@ a page's source reading and the modernised reading a person marked ground truth,
 A target is a reading level (`modernised`, `regularised`, ...) or a translation (`translation:<code>`). A pair is
 `{"id", "page", "target", "source", "reading_id", "source_id", "split", "text"}` where `source` is the text the
 modernised reading was derived from and `text` is the checked reading. The unit is the page: a page is drawn whole
-(`held_out.is_held_out`), so no page is on both sides. Left out, and counted on the manifest: readings no person
+(`held_out.drawn`), so no page is on both sides. Left out, and counted on the manifest: readings no person
 marked (`unchecked`), readings of another target (`wrong_target`), readings with no source reading to pair with
 (`no_source`), readings whose source has since been withdrawn or corrected (`stale`), and withdrawn readings
 (`retracted`). The same rows give the same bytes.
@@ -32,11 +32,12 @@ def target_of(row: ContentRepresentation) -> str:
 
 
 def build_modernization_set(db: Any, target: str) -> tuple[list[dict], dict]:
-    from fichero_server.training.held_out import is_held_out
+    from fichero_server.training.held_out import drawn
 
     if target == BASE_READING_LEVEL:
         raise ValueError("the as-written reading is the source of a modernization, not a target")
-    rows = list(db.query(ContentRepresentation))
+    held = drawn(db)  # read once, not once per pair
+    rows = list(db.query(ContentRepresentation))  # ponytail: the whole table; a query by target when libraries outgrow memory
     by_id = {r.id: r for r in rows}
     corrected = {r.corrects_representation_id for r in rows
                  if r.corrects_representation_id and r.retracted_at is None}
@@ -60,7 +61,7 @@ def build_modernization_set(db: Any, target: str) -> tuple[list[dict], dict]:
             else:
                 pairs.append({"id": row.id, "page": row.document_id, "target": target, "source": source.content,
                               "source_id": source.id, "reading_id": row.id, "text": row.content,
-                              "split": "held_out" if is_held_out(db, row.document_id) else "train"})
+                              "split": "held_out" if held.get(row.document_id) is True else "train"})
     manifest = {"version": 1, "target": target, "pairs": len(pairs),
                 "per_split": {s: sum(p["split"] == s for p in pairs) for s in SPLITS}, "left_out": left}
     return pairs, manifest

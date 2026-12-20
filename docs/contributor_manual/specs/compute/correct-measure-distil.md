@@ -215,8 +215,11 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   `knowledge/check_set.py` `check_set` reads the match-candidate states and merge audit rows, and `split_check_set`
   cuts them into train, fit and report (fichero-server/tests/unit/knowledge/test_check_set_from_decisions.py,
   fichero-server/tests/unit/knowledge/test_check_set_held_out.py); its other kinds (name, statement, event) are refused by
-  name. Owed: the same function for readings, names, statements, concept marks and spelling groupings, the cut by
-  hand, and the guard. *Test (to write):*
+  name. Built for a second step, modernizing: `training/modernization_set.py` `build_modernization_set` pairs a page's
+  source reading with the reading a person marked ground truth, for one target, and counts what it leaves out
+  (fichero-server/tests/unit/training/test_modernization_set.py); it reads `ground_truth_at` and `retracted_at` off the
+  rows itself, a second path until the one function exists. Owed: the same function for readings (the modernization set
+  moved onto it), names, statements, concept marks and spelling groupings, the cut by hand, and the guard. *Test (to write):*
   test_step_ground_truth_reader.py (six steps, one function; a builder that reads another path fails a guard).
 - `correct.truth.unsure-teaches-nothing` — **[GAP]** (#5545, #4692) for every step, "cannot tell" and "unsure" are
   kept and counted, are in no training set and no fit, and are scored as neither right nor wrong. *Test (to write):*
@@ -257,7 +260,8 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   (`record.check.one-in-ten-held-out`). A page checked through for names is drawn whole. Built: both draws on one hash
   and the project's salt in `training/held_out.py` (`falls_held_out`; pages by `draw_on_correction`, decisions by
   `decision_draw`), pinned by fichero-server/tests/unit/training/test_held_out_one_in_ten.py and
-  fichero-server/tests/unit/knowledge/test_check_set_held_out.py. Owed: the unit read from each step's contract (none exists,
+  fichero-server/tests/unit/knowledge/test_check_set_held_out.py; the modernization set splits by page from the
+  kept draws (fichero-server/tests/unit/training/test_modernization_set.py). Owed: the unit read from each step's contract (none exists,
   `stepcontract.every-step-declares-six`), and the whole-page draw for names. *Test (to write):*
   test_held_out_unit_per_step.py (each step draws over its declared unit; the same unit draws the same way twice).
 - `measure.error.per-step-hand-project` — **[GAP]** (#5441, #5545) one engine answer gives, for a step, its error by
