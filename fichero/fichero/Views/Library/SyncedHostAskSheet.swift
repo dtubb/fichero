@@ -67,7 +67,7 @@ struct SyncedHostAskHost: ViewModifier {
         content
             .task(id: Key(path: libraryPath, hosts: registry.syncedHosts)) { refresh() }
             .task(id: libraryPath.map { Warn(path: $0, words: registry.volumeWarnings[$0]) }) {
-                OpenLocationWarning.warnIfNeeded(path: libraryPath, warning: libraryPath.flatMap { registry.volumeWarnings[$0] })
+                NewLibraryPanel.warnAtOpenIfNeeded(path: libraryPath, warning: libraryPath.flatMap { registry.volumeWarnings[$0] })
             }
             .sheet(item: Binding(get: { record.map(Ask.init) }, set: { if $0 == nil { later() } })) { ask in
                 SyncedHostAskSheet(record: ask.record, onConnected: { record = nil }, onLater: later)
