@@ -599,7 +599,9 @@ See section 7.2 below for what exists. The design:
   *Built (2026-11-13):* `kraken_runtime.char_positions` reads each record's raw cuts (start and end
   along the dewarped line) over the baseline's length; `ReadLine` and the full-page read carry them;
   the read-given-lines path in `vision_base` keeps them (and `char_confidences`) on the box and
-  `write_readings` passes them to `representation.create`, which keeps them on a machine's reading
+  `write_readings` passes them to `representation.create_many` (*Built 2026-12-19, #8218:* a page's readings are
+  one action: one transaction, one derived refresh, one audit row and one undo step for the page, each reading
+  checked and stored as `representation.create` stores it; a failure halfway writes none of the page), which keeps them on a machine's reading
   when there is one per character. `segment.split(at_offset)` cuts at the position and marks
   `cut: measured` (not for right-to-left lines yet: their positions run along the baseline as
   drawn). *Built 2026-11-21:* the full-page read's writer: `recognize_to_geometry` keeps each line's positions on
