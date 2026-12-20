@@ -102,14 +102,14 @@ struct ActivityPaneOutlineTests {
     }
 
     /// #8189: sorting a column header quit the app; not reproduced, hardened to a total order.
-    @Test("every sortable column sorts a few hundred rows with missing and non-finite values, both ways, without trapping, in a stable order")
+    @Test("every column sorts rows with missing and non-finite values both ways, without trapping, in a stable order")
     func sortsEveryColumnWithMissingValues() {
         let kinds: [ActivityMonitorRow.Kind] = [.run, .job, .page, .step]
-        let rows: [ActivityMonitorRow] = (0..<300).map { i in
-            var row = Fix.row("r\(i)", [.done, .running, .failed, .waiting, .paused][i % 5], kind: kinds[i % 4],
-                              name: i % 7 == 0 ? "" : "Run \(i % 11)", model: i % 3 == 0 ? nil : "Kraken \(i % 4)",
-                              started: i % 4 == 0 ? nil : Fix.day.addingTimeInterval(Double(i % 9)),
-                              costUsd: i % 5 == 0 ? nil : (i % 13 == 0 ? .nan : Double(i % 6)))
+        let rows: [ActivityMonitorRow] = (0..<300).map { idx in
+            var row = Fix.row("r\(idx)", [.done, .running, .failed, .waiting, .paused][idx % 5], kind: kinds[idx % 4],
+                              name: idx % 7 == 0 ? "" : "Run \(idx % 11)", model: idx % 3 == 0 ? nil : "Kraken \(idx % 4)",
+                              started: idx % 4 == 0 ? nil : Fix.day.addingTimeInterval(Double(idx % 9)),
+                              costUsd: idx % 5 == 0 ? nil : (idx % 13 == 0 ? .nan : Double(idx % 6)))
             row.seconds = i % 6 == 0 ? nil : (i % 17 == 0 ? .infinity : (i % 19 == 0 ? .nan : Double(i % 8)))
             return row
         }
