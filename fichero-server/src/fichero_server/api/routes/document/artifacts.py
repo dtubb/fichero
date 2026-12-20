@@ -290,6 +290,10 @@ def _update_artifact_impl(
         )
     before = artifact.model_dump(mode="json")
     if update.content is not None:
+        if update.content != artifact.content:
+            from fichero_server.recipes import chain
+
+            chain.corrected(db, artifact, update.content)  # what was made from it is out of date, never silently redone
         artifact.content = update.content
     if update.reviewed is not None:
         artifact.reviewed = update.reviewed
