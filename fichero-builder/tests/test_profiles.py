@@ -79,3 +79,11 @@ def test_the_common_prompt_says_small_commits_and_only_added_commits_after_done(
 def test_a_context_suffixed_alias_takes_its_base_models_display_name():
     """2026-11-27: maintainer-fable runs `claude-fable-5-2[1m]`; its trailer said that id, and review refused 11 commits."""
     assert profiles.trailer("claude-fable-5-2[1m]", "Claude Code").startswith("Written-By: Claude Fable 5.2 using Claude Code")
+
+
+def test_a_worker_without_the_code_index_is_not_told_to_use_it():
+    with_index = profiles.assemble(ROOT, servers=["jcodemunch", "jdocmunch"], **RUN)
+    without = profiles.assemble(ROOT, servers=[], **RUN)
+    assert "search_symbols" in with_index
+    assert "jcodemunch" not in without.split("MCP servers you have")[0] and "search_symbols" not in without
+    assert "git grep" in without and "## Likely code" in without and "{{" not in without
