@@ -38,7 +38,7 @@ One row per layer: what is exported, the standard it speaks, the existing piece 
 | `graph/` | RDF: JSON-LD (schema.org context) + PROV-O | `GET /kg/export/rdf` (entities, claims; no attribution today) | person and place pages, SPARQL elsewhere |
 | `tables/` | CSVW (CSV + `csv-metadata.json`) and Parquet | `export_parquet` through DuckDB; the record stream's columns | the catalogue workbook, Excel, the HF dataset |
 | `catalogue/` | Dublin Core terms + schema.org, and the IIIF manifest's `metadata`, `rights`, `requiredStatement` | the catalogue attributes and prototypes (`catalogue.export.template-is-the-prototype`); `iiif.rights-travel` | the workbook's rows, the site's document pages |
-| `views/` | PAGE XML, ALTO 4.4, TEI, SVG, Markdown, plain text; a DuckDB file | `page_export.export_page` through the formats registry (SVG, Markdown-per-page and DuckDB not built) | the synced folder, Word, "Export Page As" |
+| `views/` | PAGE XML, ALTO 4.4, TEI, SVG, Markdown, plain text; a DuckDB file | `page_export.export_page` through the formats registry (SVG, Markdown-per-page and DuckDB not built) | the synced folder and its vault (`../source/synced-folder.md`), Word, "Export Page As" |
 | `citation/` | CSL JSON, CITATION.cff, BibTeX/BibLaTeX | `bibliography/importers.py` (`write_bibtex`, `read_csl_json`), `POST /api/bibliography/export.bib` | cite-this-page, the site's meta tags |
 | `reference/` | SKOS (RDF) or CSL JSON | the gazetteer and name list (`../kg/project-gazetteer-and-names.md`) | the site's search index |
 | `training/` | Croissant (JSON-LD) + model cards | `training/kraken_set.py`, `training/line_pairs.py`, `recipes/cards.py` (no Croissant, no card file) | the HF dataset bundle (`export.huggingface-dataset-ready-bundle`) |
@@ -143,6 +143,14 @@ Part 8 — recipes, runs and the models used (#6439 addition 3; ruling 8).
 - `profile.runs.workflow-run-crate-linked-from-each-reading` — **[GAP]** (#6439) every recipe run and every step attempt goes into `graph/provenance.jsonld` following the Workflow Run RO-Crate profile (Process Run Crate for a step attempt, Workflow Run Crate for the run: `CreateAction`s with `instrument` the model card, `object` the pages and renditions read, `result` the readings and segments written, `startTime`, `endTime`, `agent`, the cost and the place it ran, from `WorkflowRun` and the run account; `prov:hadPlan` the recipe's plan), with the attempts of one step as SIBLING actions under the step, and EVERY reading, segment, order, statement and catalogue value in the bundle carries `prov:wasGeneratedBy` its step attempt's id (so a reading says which run, step and model made it, and a person's correction says which person and when, `profile.provenance.prov-o-on-everything` made concrete); `tables/runs` and `tables/attempts` are the same facts as rows. Acceptance: the fixture's machine reading points at an action whose instrument is the Kraken card, whose plan is the recipe's step, and whose `object` includes the rendition read; two attempts of one step are two actions with one `isPartOf`. *Test:* `test_bundle_runs_are_a_workflow_run_crate_6439.py` (not yet written; the action per attempt, the reading's link, the siblings; validated against the profile's JSON schema kept on disk), the existing `test_jsonld_export.py`.
 - `profile.models.card-for-every-model-used` — **[GAP]** (#6439; extends `profile.models.card-file-per-model`) `models/` holds a card for EVERY model a run used, not only the trained ones: the seed cards (`recipes/seed/cards.yaml`) and the finder-added cards (`discovery.installed_cards`, the model store) for the readers, finders, correctors, embedders, name and date models and the cloud models the steps name, each as the Hugging Face model-card README of Part 5 with the card's facts under their own names and `license`, the weights never copied for a model the project did not train (a `sameAs` to its published card instead), a cloud model's card saying so with its provider; the plans and the runs point at these ids. Acceptance: a run with Kraken, a vision reader and a cloud corrector exports three cards, the cloud one with no weights and `runs_on: cloud:<provider>`. *Test:* `test_bundle_cards_for_models_used_6439.py` (not yet written; one card per model named by a plan or a run, the cloud card's shape), the existing `test_models_live_in_the_project.py`.
 - `profile.recipes.imported-runnable-when-ready` — **[GAP]** (#6439; `designer.share.import-checks-at-the-door`, `source.recipe.checked-at-every-door`, `source.recipe.check-names-every-fault`) a bundle's recipes import through Use a Recipe (Step 14.1: `GET`/`PUT /api/recipes/project` and `check_recipe`), never a second path: each arrives RUNNABLE WHEN READY with a LIST OF WHAT IS MISSING on this Mac, one plain sentence per fault from the existing check (a model not downloaded, offered for download with its size; a key not set for a cloud step, listed needs-a-key and never swapped; a reader or runtime not installed; a place kind this Mac has not configured), shown in the import report under the recipe's row and in Set Up's Ready page; the run records import as facts (the readings they made are linked to them) and are never re-run by an import (`never rerun a model pass`: same input and model reuse the imported result); a recipe identical to one the project has is skipped, one that differs is added beside as a new version. Acceptance: importing the fixture bundle on a Mac without the vision model lists "Qwen 2 VL 2B is not downloaded (1.5 GB): Download" under the recipe and the recipe is saved; Start is disabled until the download ends; the imported run's readings count without any model running. *Test:* `test_bundle_recipe_import_lists_missing_6439.py` (not yet written; the sentences, the saved recipe, no run started), the existing `test_check_names_every_fault_5364.py`.
+
+Part 9 — the project as text and the knowledge-graph exports (#8125, owner 2026-12-19: the vault "beside the database", "plus the standard exports (RDF/RDF-star, SPARQL, XML)"; the master plan's 0.3, row 6: RDF and RDF-star with SPARQL, a generic Wikibase export, FactGrid first). The vault's layout, sync rules, git and Tinderbox mapping are `../source/synced-folder.md`, section "The project as text: the vault"; this Part says only what it derives from here, and the exports beside it.
+
+- `profile.formats.one-place-for-every-format` — **[GAP]** (#8125, ruling 1) every format (the vault, Tinderbox's notes, RDF and RDF-star, TEI, PAGE XML, CSV, the Wikibase export) is generated from the one record stream (`iter_export_records`), the one page exporter for page formats, and the one graph builder for RDF (`_cached_rdf_graph` in `api/routes/kg/sparql.py`, `exporter.md` section D); no emitter reads the database by its own query. *Tests:* test_every_format_reads_the_one_stream_8125.py (each registered emitter is fed by the stream or the graph builder; a record added to the fixture appears in every format that has a place for it).
+- `profile.views.vault-is-a-view` — **[GAP]** (#8125) the vault is a derived view: its front matter keys follow the kinds table above, in its order, and its ids are `profile.ids.one-id-everywhere`; it is written by the synced folder (`source.sync.vault.one-more-synced-folder`), never by a second writer. *Tests:* test_vault_written.py (the vault's ids and the bundle's are the same for the fixture).
+- `profile.graph.rdf-star-annotates-statements` — **[GAP]** (#8125) the graph export gains each statement's layer, anchor (source, page, segment, span), citations, maker and confidence as annotations on the statement's triple: in Turtle as RDF-star (RDF 1.2 triple terms), and in JSON-LD, which has no triple terms, as one node per statement holding its subject, predicate, object and the same annotations, the form named in the crate. Plain RDF (Turtle, N-Triples, JSON-LD, RDF/XML, as built) is unchanged for a reader that wants no annotations. Validated before it ships as the built export is (`export.jsonld-round-trip-validated-before-shipping`): parsed back and compared. The installed rdflib (7.6.0, probed 2026-12-20) cannot parse a triple term, so the Turtle-star half waits on open question 1. *Tests:* test_kg_export_rdf_star_8125.py (the fixture's statement carries its layer, anchor and citation in both forms; each form parses back isomorphic; a private statement is absent).
+- `profile.graph.sparql-asks-the-exported-graph` — **[GAP]** (#8125) the local SPARQL query (`POST /api/kg/query/sparql`, `../kg/kg-store-and-query.md` section G, on the Mac, no network) asks the same graph the export writes, annotations included, so a query and an export never disagree; with RDF-star the query reads annotations by SPARQL 1.2 triple terms, and without it through the statement nodes. *Tests:* test_sparql_reads_export_graph_8125.py (a query for the statements of one layer on one page answers what the export holds for them).
+- `profile.wikibase.generic-export-factgrid-first` — **[GAP]** (#8125, #7819) entities and confirmed statements export to any Wikibase through a property map that is data, one file per Wikibase (FactGrid's first): each entity matched by its authority id on that Wikibase where it has one (`etp.authority.factgrid`) and otherwise proposed as a new item; each statement a claim with its date as a qualifier and its citations as references (the source and the quote). The export is a file (QuickStatements) the person can read and run; sending it to a Wikibase is a separate act with the person's own login, asked in the app; private records and proposed statements never leave. *Tests:* test_wikibase_export_factgrid_8125.py (the fixture gives the expected QuickStatements lines with the FactGrid map; a matched entity reuses its item; a private or proposed statement is absent; no network in the test).
 
 ## Build order
 
@@ -392,10 +400,43 @@ Waits for `recipe-designer.md` Step 14.1's writer and scrubber (the bundle calls
 
 The conformance test (`test_bundle_round_trip_6439.py`, Step 6.5) gains the recipes, the run records with every reading's link and the cards of the models used; it is the same file.
 
+### Stage 9 — the project as text and the knowledge-graph exports (#8125)
+
+Each step is about one day. The vault itself is built by `../source/synced-folder.md` Stage 5; these steps are the exports beside it.
+
+#### Step 9.1 — every format from one place (#8125)
+- Behaviours: `profile.formats.one-place-for-every-format`, `profile.views.vault-is-a-view`
+- Tests: test_every_format_reads_the_one_stream_8125.py (not yet written), test_vault_written.py (not yet written)
+- Depends on: 1.1
+- Size: S
+
+#### Step 9.2 — statements annotated in the graph export; RDF validates (#8125)
+- Behaviours: `profile.graph.rdf-star-annotates-statements`
+- Tests: fichero-server/tests/unit/kg/test_jsonld_export.py, test_kg_export_rdf_star_8125.py (not yet written)
+- Depends on: 1.2
+- Size: M
+
+#### Step 9.3 — the local SPARQL asks the exported graph (#8125)
+- Behaviours: `profile.graph.sparql-asks-the-exported-graph`
+- Tests: test_sparql_reads_export_graph_8125.py (not yet written)
+- Depends on: 9.2
+- Size: S
+
+#### Step 9.4 — the generic Wikibase export, FactGrid first (#8125)
+- Behaviours: `profile.wikibase.generic-export-factgrid-first`
+- Tests: test_wikibase_export_factgrid_8125.py (not yet written)
+- Depends on: 9.1
+- Size: M
+
 ## Test matrix
 
 Fixture (Step 1.5): a library of three pages with regions and lines, a machine reading corrected by a person, two reading levels, one order, two entities and a claim, a catalogued folder on a prototype with a declared mapping, a rights record restricting one page. Every Part's test exports it.
 
 ## Open questions
 
-Both questions of the first draft were answered by the owner on 2026-11-08 and are recorded as ruling 9: one root `Dataset` with `isPartOf` per folder; `fichero:` ids only until Publish gives a base URL. None open.
+Both questions of the first draft were answered by the owner on 2026-11-08 and are recorded as ruling 9: one root `Dataset` with `isPartOf` per folder; `fichero:` ids only until Publish gives a base URL.
+
+Open (#8125, Part 9):
+
+1. **A parser for RDF-star.** The installed rdflib (7.6.0) cannot read RDF 1.2 triple terms, so the Turtle-star export cannot be validated by parsing it back. A dependency that reads and queries RDF 1.2 (for example pyoxigraph) is the owner's choice; until then the JSON-LD statement nodes are the validated form, and Turtle-star is not shipped. *Recommend:* decide before Step 9.2.
+2. **Sending to a Wikibase.** Is the QuickStatements file enough for FactGrid, or should Fichero send the edits itself with the person's login? *Recommend:* the file first; sending only after FactGrid's editors agree the property map.
