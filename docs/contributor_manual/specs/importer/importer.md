@@ -188,11 +188,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `fichero-server/tests/unit/media/test_pdf_text.py` for the reader (`media/pdf_text.py`).
   *Built:* a PDF's info dictionary is read through pypdf (`PdfFile.metadata`;
   `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); a page's text layer is read through
-  pypdf (`PdfFile.text`) by the page-text repair and by `PDFLoader`, which also takes its page count and info
-  dictionary there (`fichero-server/tests/unit/workflows/test_metadata_tools_never_write_page_text.py`,
+  pypdfium2 (`PdfPages.text`, the reader the import uses) by the page-text repair and by `PDFLoader`, which takes
+  its page count and info dictionary through pypdf (`PdfFile.page_count`, `PdfFile.metadata`;
+  `fichero-server/tests/unit/workflows/test_metadata_tools_never_write_page_text.py`,
   `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the chapter split and the book structure
-  read the outline, the page labels, each page's text and its heading sizes through pypdf (`PdfFile.outline`,
-  `page_label`, its pages' text; `fichero-server/tests/unit/cli/test_split_chapters.py`,
+  read the outline through pypdf (`PdfFile.outline`), and the chapter split walks pypdf's pages only for heading
+  sizes; each page's text (`PdfPages.text`) and the page labels (`PdfPages.label`) come through pypdfium2
+  (`fichero-server/tests/unit/cli/test_split_chapters.py`,
   `fichero-server/tests/unit/workflows/test_book_structure.py`); a page's words with their boxes are read through
   pypdfium2 (`PdfPages.words`, which joins pdfium's characters into words, and `rotation`), and the import (page
   count, page text, page labels, word boxes), the text-layer segments route and the vision step (text, word
