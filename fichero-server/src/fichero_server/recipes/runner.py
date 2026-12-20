@@ -47,8 +47,8 @@ from typing import Any, NamedTuple
 
 from fichero_server.db import document_tree
 from fichero_server.execution import jobs
-from fichero_server.llm import run_overrides, spend
-from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused
+from fichero_server.llm import cloud_pages, run_overrides, spend
+from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused, clear_cancellation
 from fichero_server.recipes import step_memory
 from fichero_server.recipes.assemble import PURPOSES, TOOL_PURPOSES
 
@@ -1096,13 +1096,12 @@ def could_not_start(card: dict[str, Any], exc: Exception) -> str:
 
 
 def run(db: Any, subject: str) -> dict[str, Any]:
-    from fichero_server.execution.cancellation import clear_cancellation
-
     job_id = jobs.job_id_for(db, KIND, subject)
     try:
         return _run(db, job_id)
     finally:
         clear_cancellation(job_id)
+        cloud_pages.reset_memo()  # the run's cloud readings are kept only while it runs (#8220)
 
 
 #: Why the steps after a stopped one do not run (#5609).

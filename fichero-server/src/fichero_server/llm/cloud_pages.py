@@ -5,7 +5,6 @@ import contextlib
 import contextvars
 import json
 import threading
-from collections import OrderedDict
 
 #: The start of the prompt every page of this step sends unchanged (instructions, glossary, examples). `vision` marks it
 #: cacheable for the providers that take a marker; the page's own context follows it and is never marked.
@@ -41,8 +40,9 @@ def reading_together(group: list[dict] | None):
         together.reset(token)
 
 
-_MEMO_MAX = 256
-_MEMO: OrderedDict[tuple, dict[str, str]] = OrderedDict()
+#: The readings of every page this recipe run has asked for, kept until the run ends (`reset_memo`, called by the recipe
+#: runner): a card per target reads the same pages one after another, so no page may be dropped between cards (#8220).
+_MEMO: dict[str, dict[str, str]] = {}
 _MEMO_LOCK = threading.Lock()
 
 
@@ -98,6 +98,4 @@ async def read_together(ask, prompt: str, key_of):
         answers = _parse(str(raw), group)
         with _MEMO_LOCK:
             _MEMO[key] = answers
-            while len(_MEMO) > _MEMO_MAX:
-                _MEMO.popitem(last=False)
     return answers[mine["key"]]
