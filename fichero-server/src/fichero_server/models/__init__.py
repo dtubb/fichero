@@ -31,7 +31,7 @@ Usage:
 from pydantic import BaseModel, Field, ConfigDict, computed_field, field_validator, model_validator
 from datetime import datetime
 from fichero_server.core.timeutil import utc_now
-from fichero_server.security.synced_host import SyncedHost
+from fichero_server.security.synced_host import SyncedHost, VolumeReport
 from enum import Enum
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from uuid import uuid4
@@ -2411,7 +2411,7 @@ class LibraryRegistryResponse(BaseModel):
     count: int
 
 
-class OpenLibraryHandle(BaseModel):
+class OpenLibraryHandle(VolumeReport):
     """A live package connection owned by the backend database manager."""
 
     # The manager cache key is the only stable identity for a live handle.
@@ -2420,10 +2420,6 @@ class OpenLibraryHandle(BaseModel):
     is_open: bool = True
     # The host this project's synced copy names, when it has a valid `sharing-host.json` (#5898).
     synced_host: SyncedHost | None = None
-    # What the package lives on: "local", "network", "synced" or "unknown" (#8082). A warning, never a refusal.
-    volume_kind: str = "unknown"
-    # In words, when the volume is a network one or a synced folder; None otherwise.
-    volume_warning: str | None = None
 
 
 class OpenLibraryHandlesResponse(BaseModel):
