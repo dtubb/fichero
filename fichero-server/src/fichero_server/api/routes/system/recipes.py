@@ -1428,12 +1428,12 @@ class ModelCandidate(candidate_evidence.EvidenceFields):
     scripts: Optional[list[str]] = Field(default=None, description="ISO 15924 codes its card states; null: unstated")
     languages: Optional[list[str]] = Field(default=None, description="BCP 47 tags its card states; null: unstated")
     licence: str = ""
+    source_url: str = Field(default="", description="the page of its own source its card links; empty: none (#6588)")
     open_licence: bool
     size_gb: Optional[float] = Field(default=None, description="its download size; null: not stated (#5594)")
     memory_gb: Optional[float] = Field(default=None, description="the memory it needs; null: not stated")
     size: str = Field(description="its size in words: '1.2 GB', or 'size not stated' (never 0.0 GB, #5594)")
-    cer_published: Optional[float] = Field(default=None, description="a published CER the rules rank on (only "
-                                            "where the record names the project's languages)")
+    cer_published: Optional[float] = Field(default=None, description="a published CER the rules rank on (only where the record names the project's languages)")
     cer_measured_here: Optional[float] = None
     measured: str = Field(description="what is measured on this project, or that it is unmeasured until a "
                           "bake-off measures it")
@@ -1868,7 +1868,7 @@ async def model_candidates(
         offered_because=c.offered_because or "a card that ships with Fichero", pin=dict(c.pin),
         jobs=sorted(c.jobs), scripts=sorted(c.scripts) if c.scripts is not None else None,
         languages=sorted(c.languages) if c.languages is not None else None, licence=c.licence,
-        open_licence=c.open_licence, size_gb=c.size_gb or None,
+        source_url=c.source_url, open_licence=c.open_licence, size_gb=c.size_gb or None,
         memory_gb=None if not c.memory_gb and c.source == "hugging-face" else c.memory_gb,
         size=size_words(c.size_gb), cer_published=c.cer_published, **candidate_evidence.fields(c, library_path, a, material),
         cer_measured_here=c.cer_measured_here, measured=measured(c), in_recipe_rules=not c.offered_only and not offered_to_compare(c, material),
