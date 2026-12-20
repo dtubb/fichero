@@ -94,5 +94,11 @@
     "function": "validate_migration",
     "class": "read-only",
     "reason": "a pre-flight check: `MigrationRunner.validate_migration_safety` reads a sample of claims (`db.all`) and returns warnings and errors; it runs no migration and saves nothing. The run itself is the action `migration.run`."
+  },
+  {
+    "file": "fichero-server/src/fichero_server/api/routes/workflow_execution/core.py",
+    "function": "run_tool_alone",
+    "class": "job",
+    "reason": "starts one run of a one-step recipe made for the named tool through `start_run`, as `/execute` does, after the same door checks (`refuse_at_the_door`), and answers at once with the run's stream; the run writes its pages' results as its steps do, and its progress is one row in Activity named for the tool (recipe-tools.surface.run-alone-from-the-bar-and-the-menu, #6052)."
   }
 ]
