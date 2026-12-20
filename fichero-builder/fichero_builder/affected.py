@@ -178,6 +178,13 @@ def select(root, changed: list[str], blobs: dict[str, str], cfg_test_globs: tupl
     return {"whole": "", "tests": tests, "changed_tests": changed_tests, "always": list(always)}
 
 
+def area_suites(root, changed: list[str], mapped: tuple) -> list[str]:
+    """#6589: the tests dirs of the areas `changed` touches: the `[check.whole_tests]` dirs its prefixes map to (`mapped`), else each
+    touched top-level package's `tests` dir. [] when a changed path maps to neither (the caller then runs the whole suite)."""
+    pkgs = {c.split("/")[0] + "/tests" for c in changed if "/" in c and (Path(root) / c.split("/")[0] / "tests").is_dir()}
+    return sorted({*(d for d in mapped if not d.endswith(".py")), *pkgs})
+
+
 def replay(rows: list[dict], select_for) -> dict:
     """local.check.tests-by-reach, before the key goes on: for each landed step (`{"step", "red_alone": [test files red on that step alone]}`)
     `select_for(row)` answers the selection (the `select` dict); a step is a miss when the selection is not whole and lacks one of its red

@@ -3602,14 +3602,6 @@ def reach_plan(root, changed: list[str], dirs: tuple, cfg: Config) -> dict:
             "ran": sum(len(v) for v in only.values()), "left_out": left}
 
 
-def _area_suites(root, changed: list[str], cfg: Config) -> list[str]:
-    """#6589: the tests dirs of the areas `changed` touches: the `[check.whole_tests]` dirs its prefixes map to, else each touched
-    top-level package's `tests` dir. [] when a changed path maps to neither (the caller then runs the whole suite)."""
-    mapped = [d for d in _whole_tests(changed, cfg) if not d.endswith(".py")]
-    pkgs = {c.split("/")[0] + "/tests" for c in changed if "/" in c and (Path(root) / c.split("/")[0] / "tests").is_dir()}
-    return sorted({*mapped, *pkgs})
-
-
 def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True, everything: bool = False, base=None) -> dict:
     """The unit rung (speed-tests-1): the tests this batch can affect (`affected.select`: the importers of every changed source file, the
     changed tests, `[check].always_tests`), or the whole suite when a change cannot be placed. A changed test file already ran in
@@ -3623,12 +3615,9 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     blobs = _py_blobs(root)
     sel = ({"whole": "the merge train runs the full unit tier", "tests": [], "changed_tests": [], "always": []} if everything
            else affected.select(root, changed, blobs, cfg.test_globs, cfg.python_path, cfg.always_tests, journal.STATE))
-    if sel["whole"] and cfg.preboard_affected and not everything and (area := _area_suites(root, changed, cfg)):
-        whole, files, why = (), area, f"the area suite {', '.join(area)}: {sel['whole']}"  # #6589: the narrowest mapped suite, not every package's
-    elif sel["whole"]:
-        whole = tuple(sorted({v for v in cfg.whole_tests.values() if isinstance(v, str)}))
-        dirs = sorted(f"{p.parent.name}/tests" for p in Path(root).glob("*/tests") if p.is_dir() and f"{p.parent.name}/tests" not in whole)
-        files, why = dirs, f"the whole suite: {sel['whole']}"
+    if sel["whole"]:
+        whole = () if (area := affected.area_suites(root, changed, _whole_tests(changed, cfg)) if cfg.preboard_affected and not everything else []) else tuple(sorted({v for v in cfg.whole_tests.values() if isinstance(v, str)}))
+        files, why = area or sorted(f"{p.parent.name}/tests" for p in Path(root).glob("*/tests") if p.is_dir() and f"{p.parent.name}/tests" not in whole), f"the {'area' if area else 'whole'} suite: {sel['whole']}"
     else:
         whole = ()
         files = [t for t in sel["tests"] if not (tests_run_elsewhere and t in sel["changed_tests"])]
