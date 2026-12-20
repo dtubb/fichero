@@ -292,7 +292,7 @@ def test_the_repos_ci_table_caps_xcode_cloud_at_24_hours_and_leaves_actions_unca
     cfg = ci.load(rules)
     assert cfg.xcode_cloud_hours_month == 24 and cfg.actions_minutes_month == 0, "Actions is free on a public repo: no cap"
     assert cfg.train == "off" and cfg.nightly is False
-    assert (cfg.max_concurrent, cfg.try_share) == (20, 4), "#8091: the workers' tries hold at most 4 of GitHub's 20 jobs"
+    assert (cfg.max_concurrent, cfg.try_share) == (20, 8), "#8091: the workers' tries hold at most 8 of GitHub's 20 jobs (raised from 4 on 2026-12-19: hosted tries were clean, and 31 fell back while the share was full)"
     assert cfg.hosted_python == "rung", "#8091: a check's Python rung on hosted Linux (9 of 9 agreed in report mode); a red is the Mac's"
     assert ci.problems(ci.Cfg(train="report", xcode_cloud_hours_month=cfg.xcode_cloud_hours_month), []) == []
 
