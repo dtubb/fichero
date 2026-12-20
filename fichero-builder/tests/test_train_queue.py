@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import check_tool, ci, journal, queue, train
+from fichero_builder import check_tool, ci, journal, queue, train, train_areas
 from test_queue_verb import Fake
 
 
@@ -2106,7 +2106,7 @@ def test_an_area_table_overrides_boarding_for_that_area_only(world):
 
 def test_area_tables_are_validated():
     cfg = train.load({"train": {"min_steps": 3, "max_wait_min": 15, "app": {"min_steps": 2, "gather_min": 3}}})
-    assert (cfg.for_area("app").min_steps, cfg.for_area("app").gather_min, cfg.for_area("other").min_steps, cfg.areas["app"]) == (2, 3.0, 3, {"min_steps": 2, "gather_min": 3.0})
+    assert (train_areas.overlay(cfg, "app").min_steps, train_areas.overlay(cfg, "app").gather_min, train_areas.overlay(cfg, "other").min_steps, cfg.areas["app"]) == (2, 3.0, 3, {"min_steps": 2, "gather_min": 3.0})
     for bad in ({"app": {"max_steps": 2}}, {"app": {"gather_min": 99}}, {"docs": 3}, {"lone_wait_min": 3, "other": {"lone_wait_min": 99}}):
         with pytest.raises(ValueError, match=r"\[train"):
             train.load({"train": {"max_wait_min": 15, **bad}})

@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -3856,7 +3856,7 @@ def _area(procs: Procs, s: dict) -> str:
 
 
 def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str = "") -> bool:
-    cfg = TRAIN[0].for_area(area)  # local.train.settings-per-area: the area's own min_steps, max_wait_min, gather_min and lone_wait_min
+    cfg = train_areas.overlay(TRAIN[0], area)  # local.train.settings-per-area: the area's own min_steps, max_wait_min, gather_min and lone_wait_min
     return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), cfg, recent)
                 or lone.left(cfg, waiting, _now(), base_tid, need,
                 lambda: lone.near(waiting, load(), _ours, TRAIN[0].by_area))) \
@@ -3872,7 +3872,7 @@ def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     while a step of another lane is in its check or review now and the oldest waiting step has waited under gather_min minutes: the
     steps about to pass ride with it. Never for a second train, a step marked `train_due`, or with nothing in a check. One
     `train-gathering` row a spell."""
-    g = TRAIN[0].for_area(area).gather_min
+    g = train_areas.overlay(TRAIN[0], area).gather_min
     if g <= 0 or base_tid or not waiting or len(waiting) >= TRAIN[0].max_steps or any(s.get("train_due") for _l, s in waiting):
         return False
     oldest = min(s.get("train_since", 0) for _l, s in waiting)
