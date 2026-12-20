@@ -289,11 +289,9 @@ struct MenuShortcutUniquenessTests {
     ///   - `.keyboardShortcut("x", modifiers: .command)` (bare single modifier);
     ///   - `.keyboardShortcut(.delete, modifiers: [...])` (named `KeyEquivalent` constants);
     ///   - `KeyboardShortcut("x", modifiers: [...])` (the positional constructor);
-    ///   - the app's two `key:`/`shortcut:` indirections that feed a HARDCODED modifier set into a
-    ///     reusable button: `PreviewHeadControls.toolButton(key:)` → always ⌘⌥, and
-    ///     `PreviewModeButton`/`SidebarModeButton(shortcut:)` → always ⌃⌘. These are matched by name
-    ///     rather than a general parameter-flow analysis — the app has exactly these two indirections
-    ///     today; a third should extend this list, not motivate a bigger analyzer.
+    ///   - any file declaring `KeyEquivalent(Character(shortcut))` (a reusable button forwarding a
+    ///     `shortcut:` parameter), read with that declaration's own modifiers; discovered, not listed;
+    ///   - `PreviewHeadControls.toolButton(key:)` → always ⌘⌥ (matched by name).
     /// The workspace digit slots (⌘⌥1–5, minted from `BuiltInWorkspaceLayout` DATA, not a source
     /// literal) are asserted separately in test 1 above, against the loupe only — they are Assistant/
     /// data-driven, not scannable text, and test 1 already proves them internally unique.
