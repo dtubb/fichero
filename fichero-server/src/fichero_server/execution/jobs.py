@@ -1940,6 +1940,41 @@ def say(db: "Database", job_id: str, reason: str) -> None:
     _heard_from(job_id)
 
 
+_PAGE_DONE_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS recipe_page_done (
+        job_id TEXT NOT NULL,
+        step_index INTEGER NOT NULL,
+        page_key TEXT NOT NULL,
+        seq BIGINT NOT NULL,
+        PRIMARY KEY (job_id, step_index, page_key)
+    )
+"""
+
+
+def note_page_done(db: "Database", job_id: str, step_index: int, page_key: str) -> None:
+    """One page a recipe step finished, as its own row (#8214): the run's detail is not re-saved with a list that grows
+    by a page each time. A page noted twice is one row; `pages_done` reads them back in the order they were noted."""
+    if getattr(db, "_page_done_schema_on", None) is not db.conn:
+        db.execute(_PAGE_DONE_SCHEMA)
+        db._page_done_schema_on = db.conn
+    db.execute(
+        "INSERT INTO recipe_page_done (job_id, step_index, page_key, seq) "
+        "SELECT ?, ?, ?, COALESCE(MAX(seq), 0) + 1 FROM recipe_page_done WHERE job_id = ? "
+        "ON CONFLICT DO NOTHING",
+        [job_id, step_index, page_key, job_id],
+    )
+
+
+def pages_done(db: "Database", job_id: str, step_index: int | None = None) -> list[tuple[int, str]]:
+    """(step index, page key) of every page `note_page_done` kept for the run (one step's with `step_index`), oldest first."""
+    if getattr(db, "_page_done_schema_on", None) is not db.conn:
+        db.execute(_PAGE_DONE_SCHEMA)
+        db._page_done_schema_on = db.conn
+    where, params = ("AND step_index = ?", [job_id, step_index]) if step_index is not None else ("", [job_id])
+    return [(r[0], r[1]) for r in db.execute_fetchall(
+        f"SELECT step_index, page_key FROM recipe_page_done WHERE job_id = ? {where} ORDER BY seq", params)]
+
+
 def save_detail(
     db: "Database", job_id: str, detail: str, *, reason: str | None = None
 ) -> None:

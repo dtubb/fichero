@@ -1694,6 +1694,7 @@ def _start_beside(db: Any, job_id: str, detail: dict[str, Any], batch: dict[str,
     """Step `index` started on its own thread while the step before it runs; its end is taken when its turn comes."""
     card, step = detail["runs"][index], detail["steps"][index]
     try:
+        _fold_noted(db, job_id, index, step)
         documents, scratch, kinds = _step_pages(db, card, step, batch, tree, detail)
     except _RUN_CONTROL:
         raise
@@ -1732,6 +1733,17 @@ def _readers_unfinished(cards: list[dict[str, Any]], steps: list[dict[str, Any]]
         return any(s["state"] != "done" for s in steps)
     kinds = {kind for take in card["takes"] for kind in take.split("|")}
     return any(s["state"] != "done" for c, s in zip(cards, steps) if kinds.intersection(c.get("gives") or ()))
+
+
+def _fold_noted(db: Any, job_id: str, index: int, step: dict[str, Any]) -> None:
+    """The pages the step noted as rows (`done.note_page_finished`) folded into its `ran_on`, once and in order."""
+    from fichero_server.recipes import done
+
+    held = step.get("ran_on") or []
+    seen = set(held)
+    more = [key for key in done.pages_noted(db, job_id, index) if key not in seen]
+    if more:
+        step["ran_on"] = [*held, *more]
 
 
 def _step_pages(db: Any, card: dict[str, Any], step: dict[str, Any], batch: dict[str, Any], tree: _Tree,
@@ -1883,6 +1895,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
                      started_by: str, ahead: dict[int, _Beside | None], *, final: bool) -> list[str]:
     """Every step on one batch, in order (`source.recipe.batch-at-archive-scale`); each step's end on it is saved
     as it ends, so a resume runs only the steps still to do on it (`source.recipe.batch-checkpoint`). The problems."""
+    from fichero_server.recipes import done
     from fichero_server.recipes.done import NOTES as done_notes
 
     cards, steps, states = detail["runs"], detail["steps"], detail["batch_states"]
@@ -1921,6 +1934,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
                 _count_on_the_folder(detail, batch, index, already, (already or 0) + len(documents))
         else:
             try:
+                _fold_noted(db, job_id, index, step)
                 documents, scratch, kinds = _step_pages(db, card, step, batch, tree, detail)
                 already = scratch.get("already_done", 0)
                 if card["card"] not in ("publish", "catalogue"):  # those are over the whole run, not a folder
@@ -1978,7 +1992,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
         if card.get("job") in PAGE_NOTED_JOBS:
             # Each page the step finishes is noted on the run's detail as it finishes (`done.page_finished`), saved at once.
             def _noted(key: str, step: dict[str, Any] = step, index: int = index) -> None:
-                step.setdefault("ran_on", []).append(key)
+                done.note_page_finished(db, job_id, index, key)  # a row, not the run's growing `ran_on` re-saved (#8214)
                 counted = (detail.get("batch_counts") or {}).get("steps") or []
                 if index < len(counted) and counted[index] and counted[index][0] is not None:
                     counted[index][0] += 1  # the folder's count is current page by page
@@ -2021,6 +2035,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
         if state == "done" and card.get("job") in RAN_ON_JOBS:
             scratch["ran_on"] = list(documents)  # a page it looked at and found nothing on is done (#5706)
         _add(step, scratch)
+        _fold_noted(db, job_id, index, step)
         # An earlier batch's worse end stands (`_settle`).
         step.update(state=before if before != "running" else "waiting", child_id=before_child)
         _settle(step, state, child, why)

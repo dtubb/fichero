@@ -606,7 +606,26 @@ def pages_a_run_did(db: Any, job: str, model: str | None = None) -> set[str]:
         for card, step in zip(detail.get("runs") or [], detail.get("steps") or []):
             if card.get("job") == job and (model is None or str(effective_model(db, card) or "") in _forms(model)):
                 out.update(step.get("ran_on") or [])
+        # a step's pages noted since its last fold, which a Stop or an engine's death leaves in their rows (#8214)
+        for index, key in jobs.pages_done(db, row["id"]):
+            if index < len(detail.get("runs") or []) and (detail["runs"][index].get("job") == job) and (
+                    model is None or str(effective_model(db, detail["runs"][index]) or "") in _forms(model)):
+                out.add(key)
     return out
+
+
+def note_page_finished(db: Any, job_id: str, step_index: int, key: str) -> None:
+    """Keep a finished page of a recipe step as a row of its own (`jobs.note_page_done`, #8214)."""
+    from fichero_server.execution import jobs
+
+    jobs.note_page_done(db, job_id, step_index, key)
+
+
+def pages_noted(db: Any, job_id: str, step_index: int) -> list[str]:
+    """The pages a recipe step noted as it finished them, in order."""
+    from fichero_server.execution import jobs
+
+    return [key for _i, key in jobs.pages_done(db, job_id, step_index)]
 
 
 def page_finished(db: Any, run_ref: str | None, key: str) -> None:

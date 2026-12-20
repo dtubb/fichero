@@ -1,8 +1,15 @@
-"""The names gate reads every page's certainty in a bounded number of queries (#8214)."""
+"""The recipe runner's two scaling costs (#8214): the names gate reads every page's certainty in a bounded number of
+queries, and a page a step finishes is one small row, not the whole run detail's growing `ran_on` list re-saved."""
 from __future__ import annotations
 
-from fichero_server.models import ProvenanceKind, ContentRepresentation, DocType, Document, FileType, Status
-from fichero_server.recipes import runner
+import json
+
+from fichero_server.execution import jobs
+from fichero_server.models import ContentRepresentation, ProvenanceKind, DocType, Document, FileType, Status
+from fichero_server.recipes import done, runner
+
+NAMES = {"steps": ["names"], "job": "find-names-tag-words", "card": "workflow", "workflow": "w", "workflow_id": "w",
+         "takes": ["text"], "gives": ["entities"]}
 
 
 def _page(db, name):
@@ -67,3 +74,22 @@ def test_the_bulk_confidence_keeps_the_newest_reading_the_human_and_the_retracti
     bare = _page(db, "bare.jpg")
     assert runner.reading_confidences(db, [page.id, bare.id]) == {page.id: (0.9 + 1.0) / 2, bare.id: None}
     assert runner.reading_confidence(db, page.id) == (0.9 + 1.0) / 2
+
+
+def test_a_run_stopped_after_page_247_recovers_those_pages_once_each_and_never_re_saves_them_in_the_detail(db):
+    pages = [_page(db, f"{i}.jpg") for i in range(300)]
+    job_id = runner.enqueue(db, {"runs": [NAMES], "skipped": []}, documents=[p.id for p in pages], started_by="owner")
+    detail = {"runs": [NAMES], "steps": [{"state": "running"}]}
+    jobs.save_detail(db, job_id, json.dumps(detail))
+    for page in pages[:247]:
+        done.note_page_finished(db, job_id, 0, page.id)
+    done.note_page_finished(db, job_id, 0, pages[0].id)  # the same page twice is one row
+    assert done.pages_noted(db, job_id, 0) == [p.id for p in pages[:247]]
+    assert "ran_on" not in json.loads(jobs.detail_text(db, job_id)).get("steps", [{}])[0], "the detail did not grow"
+    # the engine died: the next run of the step reads the rows back as its own, and the history scan sees them too
+    step = {"state": "running"}
+    runner._fold_noted(db, job_id, 0, step)
+    runner._fold_noted(db, job_id, 0, step)
+    assert step["ran_on"] == [p.id for p in pages[:247]]
+    db.execute("UPDATE jobs SET state = 'failed' WHERE id = ?", [job_id])
+    assert done.pages_a_run_did(db, "find-names-tag-words") == {p.id for p in pages[:247]}
