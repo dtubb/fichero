@@ -4539,8 +4539,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
     with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
         faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
         try:
-            remote_lane.WINDOWS["on"] = True
-            return _tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains)
+            return remote_lane.WINDOWS.update(on=True) or _tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains)
         finally:
             remote_lane.WINDOWS.clear()
             faulthandler.cancel_dump_traceback_later()
@@ -4562,8 +4561,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(requeue_stranded_trains)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    lanes = load()
-    for lane in sorted(filter(_ours, lanes), key=_green_first):
+    for lane in sorted(filter(_ours, lanes := load()), key=_green_first):
         try:
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
@@ -4576,8 +4574,10 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                 snapshot(lane)
             busy = _land_cleared_off_cursor(lane, procs, workers_n, push, out) or busy
             busy = tick_lane(lane, procs, handles, workers_n, push, out, chains, lanes=lanes) or busy
-            if procs.cleanup_ref and needs_clean_up(lane) and (cur := next((x for x in load() if x["id"] == lane["id"]), None)):  # #8256: only a lane with something to remove, not under the queue lock; the file's copy, a `builder done` may have reset land-<lane>
-                clean_up(cur, procs.cleanup_ref, procs.drop_index)
+            if procs.cleanup_ref and needs_clean_up(lane):  # #8256: only a lane with something to remove
+                with journal.Lock("queue"):  # a concurrent `builder done` resets land-<lane>; re-read the lane inside the lock, so HEAD is checked against the current queue
+                    if cur := next((x for x in load() if x["id"] == lane["id"]), None):
+                        clean_up(cur, procs.cleanup_ref, procs.drop_index)
         except Exception as e:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
             if rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse
                 continue

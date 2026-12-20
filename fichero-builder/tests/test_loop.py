@@ -3299,13 +3299,11 @@ def test_a_queued_lane_that_cannot_start_snaps_no_trees_and_a_lane_with_nothing_
     fake.procs.jail_root, fake.procs.trees = "/jr", lambda paths: snapped.append(paths) or {}
     fake.procs.cleanup_ref = "origin/integration"
     monkeypatch.setattr(queue, "clean_up", lambda *a, **k: cleaned.append(a))
-    busy = {"id": "other", "worktree": "/nowhere"}
     handles = {"x": object(), "y": object()}  # two live workers: the slot gate holds
     monkeypatch.setattr(queue, "_working", lambda h: 2)
     queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
     assert snapped == [] and steps()["1.1"]["state"] == "queued", "no slot: no git call"
     assert cleaned == [], "a lane with no landed step and no finished tree is not cleaned"
-    assert busy
 
 
 def test_the_tmux_window_list_is_read_once_for_every_sent_lane_of_a_tick(monkeypatch):
