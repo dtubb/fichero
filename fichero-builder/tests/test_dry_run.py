@@ -937,7 +937,7 @@ def test_two_handoffs_in_a_row_with_no_new_commit_park_the_lane_in_plain_words(r
     end, rows = _handoff_run(root, [{**HEALTHY, "idle": True, "turns": 5, "last_text": "HANDOFF READY"},
                                     {**HEALTHY, "idle": True, "turns": 3, "tokens": 500, "last_text": "HANDOFF READY"}, HEALTHY])
     assert end == "parked"
-    assert [e["generation"] for e in rows if e["event"] == "cost"] == [1, 2, 2]
+    assert [(e["generation"], e["end"]) for e in rows if e["event"] == "cost"] == [(1, "handoff"), (2, "parked")], "the parked session is recorded once"
     assert "2 handoffs in a row with no new commit" in [e["what"] for e in rows if e["event"] == "watch"][-1]
 
 

@@ -576,14 +576,14 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 journal.append("watch", task=name, what=f"park: {gen} generations, the cap")
                 break
             procs.stop(pane)
+            idle_handoffs = idle_handoffs + 1 if procs.head() == base0 else 0
+            if idle_handoffs >= 2:
+                end = "parked"  # the cost row after the loop records this session once, ending parked
+                journal.append("watch", task=name, what=f"park: {idle_handoffs} handoffs in a row with no new commit; another generation would only repeat the same context")
+                break
             journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
                            tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(now - started), end="handoff",
                            generation=gen, **label, **reading_of(first_commit))
-            idle_handoffs = idle_handoffs + 1 if procs.head() == base0 else 0
-            if idle_handoffs >= 2:
-                end = "parked"
-                journal.append("watch", task=name, what=f"park: {idle_handoffs} handoffs in a row with no new commit; another generation would only repeat the same context")
-                break
             stale = (state.get("turns"), state.get("tokens"))
             _live(name, 0.0)  # the cost row now holds it; the successor starts from nothing
             gen += 1
