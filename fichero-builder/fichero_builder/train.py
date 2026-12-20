@@ -57,7 +57,7 @@ class Cfg:
     python_at_once: bool = False  # local.train.python-rungs-at-once: each rung with no app build runs on its own runner slot at the same time
     hosted_track: str = "off"  # local.throughput.hosted-train-track: off | report | on: a second train whose rungs run on GitHub's hosted runners
     hosted_min_steps: int = 3  # the hosted track boards when this many other steps wait while the local train runs
-    gather_min: float = 0.0  # local.train.gathers-what-is-near (#7762): a due train with room waits this long for the steps now in their checks; 0 = off; lone_wait_min: float = 0.0  # + local.train.lone-step-leaves-early (#8217): see lone.left; 0 = off
+    gather_min: float = 0.0; lone_wait_min: float = 0.0  # gather_min (#7762): a due train with room waits this long for the steps now in their checks; lone_wait_min (#8217, see lone.left): a lone step leaves after this; 0 = off
     reds_list: bool = False  # local.reds.one-list (#7762): base-reds.json is the one list of known reds of any rung, read before any base run; off = today
     reds_never: tuple = ()  # local.reds.listed-cases-still-run: globs of cases never listed as flaky (contract, security, migration cases)
     reds_fix_after_min: float = 120.0  # local.reds.each-entry-has-a-fix-step-a-cap-and-an-end: an entry this old with no fix step gets one
