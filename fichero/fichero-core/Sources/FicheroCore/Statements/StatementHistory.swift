@@ -27,6 +27,16 @@ public enum StatementHistory {
             }
         }
 
+        /// The value with every null inside an object or array dropped: the generated client leaves a nil field out,
+        /// the engine's earlier versions keep it as null, and neither is a change.
+        var withoutNulls: JSONValue {
+            switch self {
+            case .object(let fields): .object(fields.compactMapValues { $0 == .null ? nil : $0.withoutNulls })
+            case .array(let items): .array(items.filter { $0 != .null }.map(\.withoutNulls))
+            default: self
+            }
+        }
+
         private static func shownNumber(_ value: Double) -> String {
             if value == value.rounded() { return String(Int(value)) }
             return String(value)
@@ -140,7 +150,7 @@ public enum StatementHistory {
         Set(old.keys).union(new.keys).subtracting(quietFields).sorted().compactMap { field in
             let was = old[field] ?? .null
             let now = new[field] ?? .null
-            return was == now ? nil : Change(field: field, oldValue: was.shown, newValue: now.shown)
+            return was.withoutNulls == now.withoutNulls ? nil : Change(field: field, oldValue: was.shown, newValue: now.shown)
         }
     }
 

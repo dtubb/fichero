@@ -79,6 +79,17 @@ final class StatementHistoryTests: XCTestCase {
         XCTAssertTrue(History.changes(from: old, to: new).isEmpty)
     }
 
+    func testANullInsideAnObjectIsNotAChange() {
+        // An earlier version keeps `source_char_start: null`; the generated client leaves the nil field out.
+        let step = History.JSONValue.object(["source_char_start": .null, "text": .string("a")])
+        let bare = History.JSONValue.object(["text": .string("a")])
+        let old: [String: History.JSONValue] = ["attribution": .array([step]), "place": .object(["name": .null])]
+        let new: [String: History.JSONValue] = ["attribution": .array([bare]), "place": .object([:])]
+        XCTAssertTrue(History.changes(from: old, to: new).isEmpty)
+        let moved: [String: History.JSONValue] = ["attribution": .array([.object(["text": .string("b")])])]
+        XCTAssertEqual(History.changes(from: old, to: moved).map(\.field), ["attribution", "place"])
+    }
+
     func testTheWordsOfAnyScriptAreShownAsWritten() throws {
         for (old, new) in [("باع يوحنا", "باع يوحنا المنجم"), ("Ο Ιωάννης", "Ο Ιωάννης πούλησε"), ("Juan vendio", "Juan vendió")] {
             let changes = History.changes(from: ["text": .string(old)], to: ["text": .string(new)])
