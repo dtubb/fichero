@@ -73,7 +73,7 @@ pytest_config = "fichero-server/pyproject.toml"
 # manager 2026-11-02 (the Pro is CPU-bound): the engine pytest runs go to the M4 iMac, then the M1 Air (added 2026-11-03; each venv
 # synced by `builder machines sync`); a runner unreachable or under 5 GiB free = an alert and the next, then the run here; the build
 # rung and the guards that call git stay on the Pro
-remote = ["imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3", "pro-tester:~/fichero-gate", "m4:~/fichero-gate", "m4:~/fichero-gate2"]  # manager 2026-12-19 15:15 OWNER: the M4 Air is back as a Python-only check runner, two slots (build_remotes unchanged: Swift stays on the iMac). Earlier: OWNER 2026-12-09: the M4 Air is off the runner list; its two slots go to the iMac (gate3, one more Python slot). Earlier: manager 2026-12-07: the iMac down to 2 Python slots (gate3..gate6 out): it is the only Swift runner and reached load 108 with swap full at 10:10 while the M4 Air sat under 30% busy; the last 40 check rows all ran on the iMac. Earlier: manager 2026-12-06 17:20: the M4 Air (16 GB) down to 2 slots: at 6 slots plus a Swift build it reached load 22 with 4 GB free and its sshd stopped answering, which benched it twice. OWNER 2026-12-06: the Pro fichero-tester user too (own account, own GUI session, Xcode 27.2); OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed (no M1 Air: heavy swap, no disk; no localhost)
+remote = ["imac:~/fichero-gate2", "imac:~/fichero-gate3", "pro-tester:~/fichero-gate", "m4:~/fichero-gate", "m4:~/fichero-gate2"]  # manager 2026-12-19 15:15 OWNER: the M4 Air is back as a Python-only check runner, two slots (build_remotes unchanged: Swift stays on the iMac). Earlier: OWNER 2026-12-09: the M4 Air is off the runner list; its two slots go to the iMac (gate3, one more Python slot). Earlier: manager 2026-12-07: the iMac down to 2 Python slots (gate3..gate6 out): it is the only Swift runner and reached load 108 with swap full at 10:10 while the M4 Air sat under 30% busy; the last 40 check rows all ran on the iMac. Earlier: manager 2026-12-06 17:20: the M4 Air (16 GB) down to 2 slots: at 6 slots plus a Swift build it reached load 22 with 4 GB free and its sshd stopped answering, which benched it twice. OWNER 2026-12-06: the Pro fichero-tester user too (own account, own GUI session, Xcode 27.2); OWNER 2026-12-03: Swift only on the iMac and M4 Air; runners maxed (no M1 Air: heavy swap, no disk; no localhost)
 # runner-cores (owner 2026-12-03: the iMac and the M4 Air, 10 cores each, sat at about 10% while work waited): every engine pytest rung
 # runs under pytest-xdist (--dist loadfile) where the venv has it: on a runner its cores minus pytest_runner_spare workers, here at most
 # pytest_workers. `builder machines sync <machine>` installs pytest-xdist into a runner venv (measure.TEST_PLUGINS).
@@ -119,7 +119,7 @@ product_paths = ["fichero/", "fichero-server/src/", "fichero-cli/src/", "fichero
 # (10 cores, 16 GB); the iMac sat at load 2 with 71% memory free during a train. The swap guard still stops a runner that swaps.
 build = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (Dev Local)",
          "-destination", "platform=macOS", "-derivedDataPath", "/Users/Shared/fichero-worker/derived", "-jobs", "10",
-         "-skipPackagePluginValidation", "-disableAutomaticPackageResolution", "CODE_SIGNING_ALLOWED=NO", "build"]
+         "-skipPackagePluginValidation", "-disableAutomaticPackageResolution", "CODE_SIGNING_ALLOWED=NO", "COMPILATION_CACHE_ENABLE_CACHING=YES", "build"]
 # #7183: the same rung compiles the iOS app after the Mac one (unsigned, generic iOS, the App Store scheme), so an iOS-only
 # error is caught at the train and not at the release. Its own derived data.
 build_ios = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (App Store)", "-configuration", "App Store",
@@ -130,7 +130,7 @@ parallel_builds = true  # manager 2026-12-03: the Mac and iOS builds run at once
 # The Swift unit tests (the merge train runs them once per train, never per step): `builder` appends build-for-testing, then
 # test-without-building, and runs both on [check].build_remote in the runner's one kept derived data. The UI test target stays out.
 swift_tests = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (Dev Local)", "-destination", "platform=macOS",
-               "-testPlan", "fichero", "-jobs", "10", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO"]
+               "-testPlan", "fichero", "-jobs", "10", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO", "COMPILATION_CACHE_ENABLE_CACHING=YES"]
 # Only the owner's process takes this lock, so it lives in the owner's own state dir (~ expands), not the shared area.
 build_lock = "~/.local/state/fichero-builder/build.lock"
 # manager 2026-12-19, OWNER: use all the machines (#8257): one build lock and one stable tree per build runner entry (and per Mac / iOS tree), so a compile, a Swift test run and an iOS build on different gate dirs stop waiting on one lock. build_remotes stays the iMac only (owner 2026-12-06).

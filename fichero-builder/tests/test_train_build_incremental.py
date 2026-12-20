@@ -49,7 +49,8 @@ def test_the_derived_dir_is_cleaned_only_when_the_land_bases_project_file_change
     assert "derived/*" not in fake.scripts[-1], "the same project file: the kept products are reused"
     blob[0] = "b" * 40
     r = _build(tmp_path)
-    assert "derived/*" in fake.scripts[-1] and r["incremental"] is False
+    assert "derived/Build/Intermediates.noindex" in fake.scripts[-1] and "derived/*" not in fake.scripts[-1] and r["incremental"] is False
+    assert "-clonedSourcePackagesDirPath /g/SourcePackages" in fake.scripts[-1]
     assert [x for x in journal.read() if x.get("state") == "derived-cleaned"]
     _build(tmp_path)
     assert "derived/*" not in fake.scripts[-1], "the new project file is the one kept"
