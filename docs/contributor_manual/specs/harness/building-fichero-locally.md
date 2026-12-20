@@ -2037,7 +2037,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   step: `spec-1` (write or convert the milestone's spec; the `Spec` and `Builder format` cells of `specs/build-order.md` say which)
   when the milestone has no spec in the builder's format, else `burn-1`. **Continuation:** when a `burn-N` step lands, the loop
   applies its verdicts, queues one coding step `burn-<N>-<issue>` for each `never-done` verdict, then `burn-<N+1>` over the other open
-  issues, a batch of at most 10, smallest text first (#8219: was 30, triaged and built in one session); the lane
+  issues, a batch of at most 10, smallest text first (#8219: was 30, triaged and built in one session, now triaged read-only first); the lane
   ends with a `burn` row when nothing is open that the builder may work; a step already queued is never queued twice.
   **Triage step:** `burn-<N>` is read-only (queue step fields `read_only` and `model_role`): it runs on the `[models].triage` role (Haiku)
   instead of the lane's, in a session of its own, writes no commit, and lands on its DONE with no check, review or train; with its
