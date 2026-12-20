@@ -2324,5 +2324,5 @@ def test_a_landing_in_the_docs_area_leaves_the_other_area_train_running(world):
 def test_areas_at_once_is_a_live_key_off_by_default_and_idle_without_by_area():
     assert train.load({"train": {"by_area": True, "areas_at_once": True}}).areas_at_once
     assert not train.load({}).areas_at_once
-    assert area_trains.busy(train.Cfg(areas_at_once=True), {"t"}, {"t": "app"}) == frozenset()
-    assert area_trains.busy(train.Cfg(areas_at_once=True, by_area=True), {"t"}, {"t": "app"}) == {"app"}
+    assert area_trains.busy(train.Cfg(areas_at_once=True), {"t"}, {"t": (0, [], "app")}) == frozenset()
+    assert area_trains.busy(train.Cfg(areas_at_once=True, by_area=True), {"t"}, {"t": (0, [], "app")}) == {"app"}
