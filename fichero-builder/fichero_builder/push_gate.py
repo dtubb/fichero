@@ -33,7 +33,7 @@ def rung_runner(cfg, table: dict, name: str, runner: str = ""):
     lock) under a build lock of its own, so it overlaps the Swift build. Without `remote`: `cfg` on `runner` (or as it is), as before."""
     if not table.get("remote"):
         return replace(cfg, build_remote=runner) if runner else cfg
-    return own_runner(cfg, runner or table["remote"], f"{name}-rung")
+    return replace(own_runner(cfg, runner or table["remote"], f"{name}-rung"), build_tree="")  # no stable Xcode tree: it is the Swift build's, and this rung's lock does not guard it
 
 
 def push_scan(root, since: str, head: str, cfg, row: dict | None) -> dict | None:

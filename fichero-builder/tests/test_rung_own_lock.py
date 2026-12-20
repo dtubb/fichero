@@ -75,3 +75,14 @@ def test_the_security_rung_scans_on_its_own_runner_entry_first(cfg, monkeypatch)
     monkeypatch.setattr(check_tool, "_security_on", lambda root, since, head, c, *a: seen.append((c.build_remote, c.build_lock)) or {"ok": True, "results": []})
     check_tool.security("/r", "a", "b", ["src/x.py"], cfg)
     assert seen == [("m4:~/g/security-rung", cfg.build_lock + ".security-rung")]
+
+
+def test_a_rung_never_touches_the_shared_build_tree_the_swift_build_holds(cfg, monkeypatch):
+    stable = []
+    monkeypatch.setattr(check_tool, "_stable_build_tree", lambda root, c: stable.append(c.build_tree) or "/stable")
+    seen = []
+    monkeypatch.setattr(check_tool, "_remote_build_synced", lambda root, c, host, rbase, cmd, name, reuse, src, *a, **k: seen.append(src) or {"ok": True})
+    cfg = replace(cfg, build_tree="/shared/tree")
+    perf = push_gate.rung_runner(cfg, cfg.perf, "perf")
+    check_tool._remote_build_locked("/r", perf, "m4", "~/g/perf-rung", ("true",), "perf", False)
+    assert stable == [] and seen == ["/r"], "the perf rung's own lock does not guard the shared tree"
