@@ -568,6 +568,39 @@ The translation record, one per statement (or name form) and target:
   never overwritten by a machine; the new machine translation is offered beside it for the
   person to take or dismiss. A changed target leaves the old target's entries in place.
   Test (to write): `test_translation_goes_stale_on_edit.py`.
+- `kg.lang.translation-routes-compete-per-target` — **[GAP]** (#8183) the rule of
+  `kg.lang.translation-is-a-field-on-the-statement` stands: at most one **current** translation per target language.
+  Two routes into the same target (direct, or through a pivot) **compete**: each result is kept as an entry for that
+  target with its route, and exactly one is current, chosen by a person or, with no person's choice, the latest run
+  of the project's chosen route; the others stay as kept alternatives, shown on request, never current at once. A
+  pivot's middle result is an entry for its own language (current there only if that language is a target of the
+  project, otherwise an intermediate kept with the route). Several target languages and routes per project wait for
+  the review's Q1; until then a project has its one shared default (`source/models-chains-and-projects.md`) and a
+  route is one hop. Acceptance: a direct and a pivot translation into English of one statement give two entries with
+  one current, and choosing the other swaps them and writes both choices to the audit. *Test:*
+  test_statement_translation_record.py.
+- `kg.lang.translation-hop-names-its-parent-revision` — **[GAP]** (#8183) every hop of a route records the exact
+  revision of what it was made from: the original statement's revision for the first hop, the previous hop's entry
+  and revision for the next, as a reading already names its parent reading (the parent reference in
+  `fichero-server/src/fichero_server/models/__init__.py`). A hop is identified by (parent revision, from language,
+  into language, step and model); the same five give the same hop, so nothing is translated twice. The evidence of a
+  translated statement stays the original's anchors (`etp.statement.evidence-anchors-are-ordered`): a translation is
+  never grounded on its own words. Acceptance: a two-hop entry lists both parents with their revisions, and
+  re-running the route on unchanged parents writes nothing. *Test:* test_pivot_route_keeps_every_hop.py.
+- `kg.lang.translation-stale-passes-down` — **[GAP]** (#8183) when a parent revision changes (the original edited, or
+  a middle hop corrected by a person), every hop made from it, and every hop made from those, is marked stale with
+  the revision it was made from; a stale entry stays current and shown as stale until it is re-run or a person keeps
+  it, and is never replaced silently. A person's correction of a middle hop is a new revision of that hop and is
+  ground truth for it (`kg.lang.correction-is-ground-truth`). Acceptance: correcting the Spanish middle of a
+  Nahuatl to Spanish to English route marks the English stale and leaves the Nahuatl untouched. *Test:*
+  test_pivot_route_keeps_every_hop.py.
+- `kg.lang.translation-follows-clause-alignment` — **[GAP]** (#8183) a translation of a page's text is prose
+  aligned by clause to line ranges, as the owner's ruling of 2026-11-08 in `source/segment-editor-crud.md`
+  (`source.editor.translation-aligned-by-clause-to-line-ranges`) says; it is not one reading per line. The review's
+  step D2 ("a translation is a reading on its line") reads as "on its clause's line range". A statement's
+  translation is a record on the statement, not a slice of the page's translation. Acceptance: a clause spanning
+  three lines has one translation aligned to the three, and the statement drawn from it keeps its anchors on the
+  original lines. *Test:* test_translate_is_per_segment_language.py.
 - `kg.lang.correction-is-ground-truth` — **[GAP]** (#7162, #5536) a person edits a translation in
   place; the entry becomes `corrected` with who and when, the machine text kept in `was`, one
   audited, undoable action (`kg.lens.decision-audited-undoable-teaches`). Corrected pairs
