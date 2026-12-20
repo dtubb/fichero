@@ -140,6 +140,12 @@ async def analyze(
         from fichero_server.tool_context import with_page_context
 
         context = with_page_context(None, documents, files, state.get("library_path", ""))
+    after = inputs.get("after")
+    sources: dict[str, Any] = {}
+    if after:
+        # A hop of a chain reads the hop before it as it stands now, corrections included, and fails the page when there
+        # is none (`processing.chain.a-hop-reads-the-hop-before`): never the page's own text in its place.
+        context, sources = _predecessor_context(state.get("library_path", ""), documents, after)
     input_metadata = inputs.get("metadata")
 
     # Get prompt - required for analyze
@@ -160,7 +166,7 @@ async def analyze(
     from fichero_server.llm import cloud_pages
 
     with cloud_pages.reading_together(inputs.get("together")):
-        return await process_vision(
+        result = await process_vision(
             files=files,
             documents=documents,
             prompt=prompt,
@@ -188,3 +194,36 @@ async def analyze(
             save_to_file_flag=inputs.get("save_to_file", False),
             metadata_field=inputs.get("metadata_field"),
         )
+    if sources:
+        _record_sources(state.get("library_path", ""), result.get("artifacts") or [], sources)
+    return result
+
+
+def _predecessor_context(library_path: str, documents: list, kind: str) -> tuple[list[str], dict[str, Any]]:
+    """(each page's context: the current reading of `kind`, {page: that reading's artifact}); a page without one fails the step."""
+    from fichero_server.db import db_manager
+    from fichero_server.recipes import chain
+
+    db = db_manager.get_database(library_path)
+    context: list[str] = []
+    sources: dict[str, Any] = {}
+    for doc in documents:
+        doc_id = str(doc.get("id") if isinstance(doc, dict) else getattr(doc, "id", ""))
+        found = chain.predecessor(db, doc_id, kind)
+        if found is None:
+            raise ValueError(f"page {doc_id} has no current {kind} reading to work from, so this step did not run on it")
+        context.append(found.content)
+        sources[doc_id] = found
+    return context, sources
+
+
+def _record_sources(library_path: str, artifact_ids: list[str], sources: dict[str, Any]) -> None:
+    from fichero_server.db import db_manager
+    from fichero_server.models import Artifact
+    from fichero_server.recipes import chain
+
+    db = db_manager.get_database(library_path)
+    for artifact_id in artifact_ids:
+        made = db.get(Artifact, artifact_id)
+        if made is not None and made.document_id in sources:
+            chain.record_source(db, artifact_id, sources[made.document_id])
