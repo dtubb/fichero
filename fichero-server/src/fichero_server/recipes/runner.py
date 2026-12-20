@@ -50,6 +50,7 @@ from fichero_server.execution import jobs
 from fichero_server.llm import cloud_pages, run_overrides, spend
 from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused, clear_cancellation
 from fichero_server.recipes import step_memory
+from fichero_server.recipes.reading_confidence import reading_confidence, reading_confidences
 from fichero_server.recipes.assemble import PURPOSES, TOOL_PURPOSES
 
 KIND = "run-a-recipe"
@@ -63,38 +64,6 @@ _NOT_ON_BLANK_VERSOS = frozenset({"find-lines", "read-a-line", "read-a-page"})
 NAMES_MIN_CONFIDENCE = 0.7
 #: The steps that find names in a page's text.
 _NAMES_JOBS = frozenset({"find-names-tag-words"})
-
-
-def reading_confidences(db: Any, doc_ids: list[str]) -> dict[str, float | None]:
-    """`reading_confidence` of each page, its readings fetched in one bulk query (#8214: 500 pages were 500 queries)."""
-    from fichero_server.models import ContentRepresentation
-
-    newest: dict[str, dict[str, Any]] = {d: {} for d in doc_ids}
-    for r in db.query_in(ContentRepresentation, "document_id", doc_ids):
-        if r.segment_id and r.kind == "transcription" and not getattr(r, "retracted_at", None):
-            held = newest[r.document_id]
-            if r.segment_id not in held or r.created_at > held[r.segment_id].created_at:
-                held[r.segment_id] = r
-    out: dict[str, float | None] = {}
-    for doc_id, rows in newest.items():
-        sure = [1.0 if getattr(r.provenance_kind, "value", r.provenance_kind) == "human" else r.machine_confidence
-                for r in rows.values()]
-        sure = [c for c in sure if c is not None]
-        if not sure:
-            # A reader whose result became the page's pass (Kraken finding and reading the lines in one go) keeps its
-            # certainty on the pass's lines, not on readings (#5704: the reading journey's unsure page went ungated).
-            from fichero_server.llm.working_lines import working_lines
-
-            found = working_lines(db, doc_id)
-            sure = [s.confidence for s in (found.lines if found else []) if getattr(s, "confidence", None) is not None]
-        out[doc_id] = sum(sure) / len(sure) if sure else None
-    return out
-
-
-def reading_confidence(db: Any, doc_id: str) -> float | None:
-    """How sure the reader was of the page's lines: the mean of each line's newest machine certainty, a line a
-    person read counting as sure. None when no reader gave one (a vision model's reading): not gated."""
-    return reading_confidences(db, [doc_id])[doc_id]
 
 
 def reading_too_uncertain(db: Any, doc_id: str) -> bool:
@@ -1694,7 +1663,9 @@ def _start_beside(db: Any, job_id: str, detail: dict[str, Any], batch: dict[str,
     """Step `index` started on its own thread while the step before it runs; its end is taken when its turn comes."""
     card, step = detail["runs"][index], detail["steps"][index]
     try:
-        _fold_noted(db, job_id, index, step)
+        from fichero_server.recipes.done import fold_noted
+
+        fold_noted(db, job_id, index, step)
         documents, scratch, kinds = _step_pages(db, card, step, batch, tree, detail)
     except _RUN_CONTROL:
         raise
@@ -1733,17 +1704,6 @@ def _readers_unfinished(cards: list[dict[str, Any]], steps: list[dict[str, Any]]
         return any(s["state"] != "done" for s in steps)
     kinds = {kind for take in card["takes"] for kind in take.split("|")}
     return any(s["state"] != "done" for c, s in zip(cards, steps) if kinds.intersection(c.get("gives") or ()))
-
-
-def _fold_noted(db: Any, job_id: str, index: int, step: dict[str, Any]) -> None:
-    """The pages the step noted as rows (`done.note_page_finished`) folded into its `ran_on`, once and in order."""
-    from fichero_server.recipes import done
-
-    held = step.get("ran_on") or []
-    seen = set(held)
-    more = [key for key in done.pages_noted(db, job_id, index) if key not in seen]
-    if more:
-        step["ran_on"] = [*held, *more]
 
 
 def _step_pages(db: Any, card: dict[str, Any], step: dict[str, Any], batch: dict[str, Any], tree: _Tree,
@@ -1934,7 +1894,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
                 _count_on_the_folder(detail, batch, index, already, (already or 0) + len(documents))
         else:
             try:
-                _fold_noted(db, job_id, index, step)
+                done.fold_noted(db, job_id, index, step)
                 documents, scratch, kinds = _step_pages(db, card, step, batch, tree, detail)
                 already = scratch.get("already_done", 0)
                 if card["card"] not in ("publish", "catalogue"):  # those are over the whole run, not a folder
@@ -2035,7 +1995,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
         if state == "done" and card.get("job") in RAN_ON_JOBS:
             scratch["ran_on"] = list(documents)  # a page it looked at and found nothing on is done (#5706)
         _add(step, scratch)
-        _fold_noted(db, job_id, index, step)
+        done.fold_noted(db, job_id, index, step)
         # An earlier batch's worse end stands (`_settle`).
         step.update(state=before if before != "running" else "waiting", child_id=before_child)
         _settle(step, state, child, why)

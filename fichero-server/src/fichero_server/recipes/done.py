@@ -607,25 +607,58 @@ def pages_a_run_did(db: Any, job: str, model: str | None = None) -> set[str]:
             if card.get("job") == job and (model is None or str(effective_model(db, card) or "") in _forms(model)):
                 out.update(step.get("ran_on") or [])
         # a step's pages noted since its last fold, which a Stop or an engine's death leaves in their rows (#8214)
-        for index, key in jobs.pages_done(db, row["id"]):
+        for index, key in pages_noted_by_run(db, row["id"]):
             if index < len(detail.get("runs") or []) and (detail["runs"][index].get("job") == job) and (
                     model is None or str(effective_model(db, detail["runs"][index]) or "") in _forms(model)):
                 out.add(key)
     return out
 
 
-def note_page_finished(db: Any, job_id: str, step_index: int, key: str) -> None:
-    """Keep a finished page of a recipe step as a row of its own (`jobs.note_page_done`, #8214)."""
-    from fichero_server.execution import jobs
+_PAGE_DONE_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS recipe_page_done (
+        job_id TEXT NOT NULL,
+        step_index INTEGER NOT NULL,
+        page_key TEXT NOT NULL,
+        seq BIGINT NOT NULL,
+        PRIMARY KEY (job_id, step_index, page_key)
+    )
+"""
 
-    jobs.note_page_done(db, job_id, step_index, key)
+
+def _page_done_table(db: Any) -> None:
+    if getattr(db, "_page_done_schema_on", None) is not db.conn:  # once per connection, as `jobs._ensure`
+        db.execute(_PAGE_DONE_SCHEMA)
+        db._page_done_schema_on = db.conn
+
+
+def note_page_finished(db: Any, job_id: str, step_index: int, key: str) -> None:
+    """Keep a finished page of a recipe step as a row of its own (#8214): the run's detail is not re-saved with a list that
+    grows by a page each time. A page noted twice is one row."""
+    _page_done_table(db)
+    db.execute("INSERT INTO recipe_page_done (job_id, step_index, page_key, seq) "
+               "SELECT ?, ?, ?, COALESCE(MAX(seq), 0) + 1 FROM recipe_page_done WHERE job_id = ? ON CONFLICT DO NOTHING",
+               [job_id, step_index, key, job_id])
+
+
+def pages_noted_by_run(db: Any, job_id: str) -> list[tuple[int, str]]:
+    """(step index, page key) of every page the run's steps noted, in the order they were noted."""
+    _page_done_table(db)
+    return [(r[0], r[1]) for r in db.execute_fetchall(
+        "SELECT step_index, page_key FROM recipe_page_done WHERE job_id = ? ORDER BY seq", [job_id])]
 
 
 def pages_noted(db: Any, job_id: str, step_index: int) -> list[str]:
     """The pages a recipe step noted as it finished them, in order."""
-    from fichero_server.execution import jobs
+    return [key for i, key in pages_noted_by_run(db, job_id) if i == step_index]
 
-    return [key for _i, key in jobs.pages_done(db, job_id, step_index)]
+
+def fold_noted(db: Any, job_id: str, index: int, step: dict[str, Any]) -> None:
+    """The step's noted pages folded into its `ran_on`, once and in order: at a step's start (a resume) and end."""
+    held = step.get("ran_on") or []
+    seen = set(held)
+    more = [key for key in pages_noted(db, job_id, index) if key not in seen]
+    if more:
+        step["ran_on"] = [*held, *more]
 
 
 def page_finished(db: Any, run_ref: str | None, key: str) -> None:
