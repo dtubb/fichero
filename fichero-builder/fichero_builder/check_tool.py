@@ -2055,6 +2055,9 @@ def compile_rung(root, changed: list[str], cfg: Config) -> dict:
     every build, so one runs at a time. A compile error is this rung's red and sends the step back to its worker; the row carries the seconds."""
     if "build" not in SKIP_RUNGS[0] or not cfg.build or not cfg.swift_tests or not cfg.swift_test_target or not any(f.startswith(cfg.build_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
+    builders = tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())
+    if len(builders) == 1 and builders[0] != "local":  # #8279: the one build runner is the train's host; a compile there waits on build.lock and the train's linger
+        return {"ok": True, "skipped": True, "results": [], "detail": f"one build runner ({builders[0]}): the train's build compiles"}
     t0 = time.time()
     r = _build_one(root, changed, replace(cfg, parallel_builds=False), _build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
     return {**r, "seconds": round(time.time() - t0, 1)}

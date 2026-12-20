@@ -77,3 +77,13 @@ def test_a_compile_between_a_trains_build_and_its_tests_leaves_the_trains_derive
     build, compile_, test = (s for _n, s in fake.runs)
     assert _derived_dirs(build) == _derived_dirs(test) == {"/g/derived"} and _derived_dirs(compile_) == {"/g/derived-compile"}
     assert not any("/g/derived/" in s or s.endswith("/g/derived") for s in fake.ssh_scripts if "rm -rf" in s), "nothing of the train's tree was cleared"
+
+
+def test_with_one_remote_build_runner_the_compile_never_queues_on_the_trains_host(monkeypatch, tmp_path):
+    """#8279: the only build runner is the train's host, so a per-step compile there would wait on its build lock: none is started."""
+    seen = _spy(monkeypatch, {"ok": True, "results": []})
+    one = check_tool.Config(build=CFG.build, build_paths=CFG.build_paths, swift_tests=SWIFT, swift_test_target="FicheroTests", build_remotes=["imac:~/g"])
+    out = _in_train(lambda: check_tool.compile_rung(tmp_path, ["fichero/a.swift"], one))
+    assert out["ok"] and out["skipped"] and not seen and "seconds" not in out
+    two = check_tool.Config(build=CFG.build, build_paths=CFG.build_paths, swift_tests=SWIFT, swift_test_target="FicheroTests", build_remotes=["imac:~/g", "m4:~/g"])
+    assert "seconds" in _in_train(lambda: check_tool.compile_rung(tmp_path, ["fichero/a.swift"], two)) and len(seen) == 1
