@@ -355,6 +355,7 @@ fichero_server = [
     "resources/workflow_meta/*.json",
     "resources/prototypes/*.json",
     "resources/language_tables/*.json",
+    "resources/paleography/*",
     "resources/fonts/*",
     "recipes/seed/*.yaml","recipes/seed/*.txt","recipes/seed/*.gz",
     "recipes/seed/*/*",
