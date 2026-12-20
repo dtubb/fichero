@@ -45,6 +45,7 @@ enum ActionVerbRows4 {
         "training measure reasons ab": "training.measure_reasons_ab",
         "training start": "training.start",
         "training start here": "training.start_here",
+        "training start names here": "training.start_names_here",
         "training start regions here": "training.start_regions_here",
         "training start vision lora": "training.start_vision_lora",
         "triangulation recompute": "triangulation.recompute",
