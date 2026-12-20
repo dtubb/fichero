@@ -35,6 +35,8 @@ from pathlib import Path
 from urllib.parse import unquote
 from uuid import uuid4
 
+import ftfy
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
@@ -142,25 +144,36 @@ def _same_inode(left: str, right: str) -> bool:
     )
 
 
+def _collision_key(path: str | Path) -> str:
+    """The one spelling two library paths share when they are one name written two ways: NFC, with a name whose
+    bytes were read in the wrong encoding ("ChocÃ³") read back as the text it was ("Chocó")
+    (`storage.mojibake-surface-only`, #3077)."""
+    return nfc_path(ftfy.fix_encoding(nfc_path(path)))
+
+
 def _build_collision(left: str, right: str) -> UnicodeLibraryCollision:
     left_identity = _identity_report(left)
     right_identity = _identity_report(right)
     left_path = Path(left).expanduser()
+    if nfc_path(left) != nfc_path(right):
+        collision_case = "case_c_mojibake"
+    elif _same_inode(left, right):
+        collision_case = "case_a_same_inode"
+    else:
+        collision_case = "case_b_distinct_packages"
     return UnicodeLibraryCollision(
         left=left_identity,
         right=right_identity,
-        nfc_path=nfc_path(left),
-        nfc_name=nfc_path(left_path.name),
-        collision_case="case_a_same_inode"
-        if _same_inode(left, right)
-        else "case_b_distinct_packages",
+        nfc_path=_collision_key(left),
+        nfc_name=_collision_key(left_path.name),
+        collision_case=collision_case,
     )
 
 
 def _registry_collision_paths(libraries: list[KnownLibrary]) -> list[tuple[str, str]]:
     grouped: dict[str, list[str]] = defaultdict(list)
     for library in libraries:
-        grouped[nfc_path(library.path)].append(library.path)
+        grouped[_collision_key(library.path)].append(library.path)
     pairs: list[tuple[str, str]] = []
     for paths in grouped.values():
         unique = sorted({path for path in paths if path})
@@ -183,7 +196,7 @@ def _sibling_collision_paths(libraries: list[KnownLibrary]) -> list[tuple[str, s
         seen_parents.add(parent)
         grouped: dict[str, list[str]] = defaultdict(list)
         for sibling in parent.glob("*.fichero"):
-            grouped[nfc_path(sibling.name)].append(str(sibling))
+            grouped[_collision_key(sibling.name)].append(str(sibling))
         for siblings in grouped.values():
             unique = sorted({path for path in siblings if path})
             if len(unique) < 2:
@@ -198,7 +211,7 @@ def _detect_unicode_library_collisions(libraries: list[KnownLibrary]) -> list[Un
     collisions: list[UnicodeLibraryCollision] = []
     seen_pairs: set[tuple[str, str]] = set()
     for left, right in _registry_collision_paths(libraries) + _sibling_collision_paths(libraries):
-        if left == right or nfc_path(left) != nfc_path(right):
+        if left == right or _collision_key(left) != _collision_key(right):
             continue
         pair = tuple(sorted((left, right)))
         if pair in seen_pairs:
