@@ -6224,7 +6224,8 @@ async def process_vision(
     # Kraken reads one page at a time (its own lock already serialises the reading; this stops four pages at once
     # loading and decoding images beside it, #5846).
     _page_gate = one_page_at_a_time(vision_mode)
-    _remote = vision_mode != "kraken" and _is_remote_model(llm_config)  # a hosted page takes a remote slot
+    # A hosted model's page takes a remote slot and never waits on Kraken's memory gate (`vision_slot(remote=)`).
+    _remote = vision_mode != "kraken" and _is_remote_model(llm_config)
     if vision_mode == "kraken":
         note_who_started_the_run(task_id, library_path)
 
@@ -6303,6 +6304,7 @@ async def process_vision(
     files = _substitute_region_crops(files, documents, library_path)
 
     # A bounded pool, not waves: a worker takes the next page as soon as it finishes one (`vision_slot` bounds calls).
+    _workers = max(VISION_FAN_OUT_CONCURRENCY * 8, 32)
     _outcomes: list[dict | None] = [None] * len(files)
     _next = iter(range(len(files)))
 
@@ -6310,7 +6312,7 @@ async def process_vision(
         for _i in _next:
             _outcomes[_i] = await _run_one(_i, files[_i])
 
-    await asyncio.gather(*(_worker() for _ in range(min(max(VISION_FAN_OUT_CONCURRENCY * 8, 32), len(files)))))
+    await asyncio.gather(*(_worker() for _ in range(min(_workers, len(files)))))
     for _outcome in _outcomes:
         results.extend(_outcome["results"])
         texts.extend(_outcome["texts"])
