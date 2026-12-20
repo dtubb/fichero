@@ -101,3 +101,26 @@ def test_cut_words_reads_the_segments_and_their_versions_in_one_query(db, tmp_pa
     monkeypatch.setattr(type(registry), "invoke", invoke)
     cut_words_after_read(db, page.id, [s.id for s in lines])
     assert queries == ["id"] and asked == {s.id: s.version for s in lines}
+
+
+def test_a_page_costs_far_fewer_sql_statements_than_one_create_per_line(db, tmp_path, notebook, monkeypatch):  # noqa: F811
+    from fichero_server.actions.registry import ActionContext, registry
+
+    page, lines, art = _setup(db, tmp_path, notebook)
+    other = Artifact(document_id=page.id, artifact_type="transcription", content="y", model="m", provider="p")
+    db.save(other)
+    statements = []
+    real = Database._execute
+    monkeypatch.setattr(Database, "_execute", lambda self, sql, *a, **k: statements.append(sql) or real(self, sql, *a, **k))
+
+    _write(db, page, art, lines)
+    bulk, statements[:] = len(statements), []
+    ctx = ActionContext(actor="system", is_bootstrap=True)
+    for i, s in enumerate(lines):  # what write_readings did before: one `representation.create` per line
+        registry.invoke(db, "representation.create", {
+            "document_id": page.id, "segment_id": s.id, "kind": "transcription", "content": f"texto {i}",
+            "derived_from_artifact_id": other.id, "level": "as_written"}, ctx)
+    per_line = len(statements)
+
+    print(f"SQL statements for {len(lines)} readings: one action {bulk}, one create per line {per_line}")
+    assert bulk < per_line / 2
