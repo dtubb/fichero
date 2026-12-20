@@ -7,7 +7,8 @@
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it;
 > code makes them pass. **Status: APPROVED 2026-10-26 by the maintainer.**
 > This approves the FOUNDATION only: the intent, the rulings, the words, the map of the other files and its own three
-> behaviours (under "Behaviors"). The slice files hold the rest of the behaviour ids, each tagged [GAP] with its issue
+> behaviours of that day (under "Behaviors"; the source model review, #8185, added the three store contracts, so the
+> foundation now has six). The slice files hold the rest of the behaviour ids, each tagged [GAP] with its issue
 > on milestone 322, and are approved one at a time.
 > Tags (when behaviours arrive): **[OK]** built and tested · **[PARTIAL]** built, partly proven
 > · **[GAP]** intended, never built · **[BROKEN]** code contradicts the rule.
@@ -1022,7 +1023,8 @@ identity and storage* (slices 1 to 6); *source-model: shapes and readings* (7 to
 
 ## Behaviors
 
-The foundation has two of its own. Everything else is in the slices.
+The foundation has six of its own: the one store and its three store contracts, the anchor, and the one line
+pass. Everything else is in the slices.
 
 - `source.one-store` — **[PARTIAL]** (#4919; engine half pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`, app half by `fichero/Tests/Unit/general/Models/SegmentMappingTests.swift` (52 passing)) only one engine call returns a segment's shape, and only one returns
   its picture; the Source view, Reader, Inspector, agents, training and export all use them,
@@ -1532,16 +1534,22 @@ that day). How to read it:
 | `source.one-store` | fichero-server/tests/unit/api/test_segments_route.py (engine); fichero/Tests/Unit/general/Models/SegmentMappingTests.swift (app) |
 | `source.builds-on-the-anchor` | fichero-server/tests/unit/api/test_readings_across_split_and_merge.py |
 | `source.model.one-line-pass` | fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py |
+| `source.store.authoritative-record` | test_one_store_authoritative_record_8185.py (to write) |
+| `source.store.one-resolver` | test_one_resolver_engine_8185.py (to write) |
+| `source.store.read-through-one-resolver` | test_one_resolver_every_consumer_8185.py (to write) |
 
 ## Test matrix
 
-The foundation's own three behaviours; the legs of every other behaviour are in its slice file's matrix.
+The foundation's own six behaviours; the legs of every other behaviour are in its slice file's matrix.
 
 | Behaviour | Unit | Click-around | Notes |
 | --- | --- | --- | --- |
 | `source.one-store` | `test_segments_route.py` (engine), `SegmentMappingTests.swift` (app) | not needed | A second store is a source-level fact, not a screen one. |
 | `source.builds-on-the-anchor` | `test_readings_across_split_and_merge.py` | not needed | The anchor is an engine fact; screens only draw from it. |
 | `source.model.one-line-pass` | `test_one_line_pass_read_many.py` | needed | Only a page shows that a second reader adds readings to the same lines and never a second line pass. |
+| `source.store.authoritative-record` | `test_one_store_authoritative_record_8185.py` (to write) | not needed | Where a segment is kept is an engine fact. |
+| `source.store.one-resolver` | `test_one_resolver_engine_8185.py` (to write) | not needed | The engine's consumers compared by segment id on a truth-eligible fixture. |
+| `source.store.read-through-one-resolver` | `test_one_resolver_every_consumer_8185.py` (to write) | needed | The Source view, the Reader and the Inspector are screens; only they show the app keeps no fallback. |
 
 ## Plain-word glossary
 
