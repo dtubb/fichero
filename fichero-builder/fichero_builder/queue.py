@@ -3858,10 +3858,10 @@ def _train_memory(save_it: bool = False) -> None:
     MEMORY_READ[0] = True
     with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
         d = json.loads(f.read_text())
-        TRAIN_SIZE[0], RECENT[:] = int(d.get("size", 0)), [str(r) for r in d.get("recent", [])][-5:]
+        TRAIN_SIZE[0], RECENT[:] = (lift := lambda n: max(n, min(TRAIN[0].size_min, TRAIN[0].max_steps)) if n else n)(int(d.get("size", 0))), [str(r) for r in d.get("recent", [])][-5:]
         for a in ("docs", "other"):
             m = (d.get("areas") or {}).get(a) or {"size": TRAIN_SIZE[0], "recent": RECENT}
-            AREA_MEM[a] = ([int(m.get("size", 0))], [str(r) for r in m.get("recent", [])][-5:])
+            AREA_MEM[a] = ([int(m.get("size", 0)) if a == "docs" else lift(int(m.get("size", 0)))], [str(r) for r in m.get("recent", [])][-5:])
         GATE.update({str(a): [str(r) for r in g][-5:] for a, g in (d.get("gate") or {}).items()})
 
 
@@ -3894,7 +3894,7 @@ def _gathering(waiting: list, base_tid: str = "") -> bool:
     if _now() - oldest >= g * 60:
         return False
     have = {x["id"] for x, _s in waiting}
-    near = [f"{x['id']}/{s['step']}" for x in load() if _ours(x) and x["id"] not in have and not x.get("paused") for s in x["steps"] if s["state"] in GATHERING]
+    near = [f"{x['id']}/{s['step']}" for x in load() if _ours(x) and x["id"] not in have and not x.get("paused") for s in x["steps"] if s["state"] in GATHERING and (not TRAIN[0].by_area or s.get("train_area") in (None, *{w.get("train_area") for _l, w in waiting}))]  # by area, only a same or unclassified one rides along
     if near and GATHER_TOLD[0] != oldest:
         GATHER_TOLD[0] = oldest
         journal.append("train", state="train-gathering", waiting=len(waiting), near=near[:8],

@@ -142,11 +142,11 @@ def next_size(size: int, result: str, cfg: Cfg) -> int:
 def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
     """`since`: when each waiting step began to wait. A train starts at min_steps, or when the oldest has waited max_wait_min.
     Speed idea 12 (#6589): with `recent` (the last train results), both scale by 2**(1 - 2g), g their green share: all green halves
-    them, half green keeps them, all red doubles them; min_steps stays within [1, max_steps]."""
+    them, half green keeps them, all red doubles them; min_steps stays within [min(min_steps, 3), max_steps]: a configured 3 is never adapted below it (an ordinary train costs a build)."""
     steps, wait = cfg.min_steps, cfg.max_wait_min
     if recent:
         f = 2 ** (1 - 2 * sum(1 for r in recent if r in ("green", "conflict")) / len(recent))
-        steps, wait = min(cfg.max_steps, max(1, round(cfg.min_steps * f))), cfg.max_wait_min * f
+        steps, wait = min(cfg.max_steps, max(min(cfg.min_steps, 3), round(cfg.min_steps * f))), cfg.max_wait_min * f
     return bool(since) and (len(since) >= steps or now - min(since) >= wait * 60)
 
 
