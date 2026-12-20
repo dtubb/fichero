@@ -110,6 +110,17 @@ lists and is not yet checked site by site (`icons.one-symbol-per-command`'s scan
   supports. Acceptance: each name resolves with `NSImage(systemSymbolName:)` / `UIImage(systemName:)` in a unit test.
   *Test:* `CommandSymbolTableTests.swift` (not yet written).
 
+## What the person sees
+
+- **Where it opens:** the symbol shows beside a command wherever the command appears: the menu bar, context menus, the
+  pane menu, the toolbar and the Inspector's buttons. There is no window of its own.
+- **Empty:** a menu group in which no item has a symbol shows none; a group never mixes items with and without one
+  (`icons.group-never-mixed`).
+- **Loading:** none: the table is a value compiled into the app.
+- **Error:** a symbol that does not exist on the running macOS is an error caught by `icons.symbols-available` before a
+  release, never a blank space in a menu.
+- **Acceptance:** one command shows one symbol on every surface, and one symbol in a menu means one command.
+
 ## Build order
 
 The icon step is step 6 of `build-order.md`, section "Mac interface quality (#8203)".

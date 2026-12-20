@@ -180,6 +180,18 @@ that has a state says it as its value. The contract, from the second review's ta
 | `affordances.look.clickable-looks-clickable` | `ui/affordances-and-commands.md` | how a plain button looks clickable |
 | `affordances.states.every-state-is-labelled` | `ui/affordances-and-commands.md` | a state shown by glyph or text, never tint alone |
 
+## What the person sees
+
+- **Where it opens:** in every window, menu, pane, toolbar and sheet of the app, read by VoiceOver, reached with Full
+  Keyboard Access and drawn at the Accessibility settings' text size, motion and contrast. There is no window of its own.
+- **Empty:** an empty pane says why it is empty, and the reason is read aloud (`accessibility.empty-states-differ`).
+- **Loading:** a pane that is loading says so to VoiceOver and announces when it is done
+  (`accessibility.changes-are-announced`).
+- **Error:** an error a person did not ask for is announced, not shown only in colour or only in the log
+  (`accessibility.changes-are-announced`, `accessibility.never-colour-alone`).
+- **Acceptance:** each main surface passes `performAccessibilityAudit()` with no issue outside its shrinking known-issues
+  list (`accessibility.every-ui-flow-ends-with-an-audit`).
+
 ## Build order
 
 The accessibility step is in `build-order.md`, section "Mac interface quality (#8203)": the Tab ruling and pane keys
