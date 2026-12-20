@@ -437,11 +437,9 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             save(lanes)
             journal.append("queue", lane=lane_id, step=target["step"], state="part-added", detail=f"part {n} (#{issues[0]}) joined from {step}")
             return target["step"]
-        text = Path(brief).read_text() if Path(brief).is_file() else ""
-        size = {"kind": models.kind_of(text), "sized": models.sized_start(text, "sonnet", [x for y in lanes for x in y["steps"]]) if lane.get("role", "") in ("", "builder") else ""}  # #8216: sized at add on the default builder, whose model is Sonnet
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
                               "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
-                              **({"milestone": milestone} if milestone else {}), **size})  # #7769: burn.continue_lane reads it when the lane lost its own
+                              **({"milestone": milestone} if milestone else {}), **models.size_step(Path(brief), role or lane.get("role", ""), [x for y in lanes for x in y["steps"]])})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
     return ""
@@ -1491,8 +1489,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"))
         if not row.get("moved") and not procs.ahead_of_origin(lane):  # #6507: a retried batch's commits predate this session; the tree past origin counts
             return block(s, "the worker said DONE with no commit on this step")
-        s["context"], s["window"], s["model"], s["left"] = row.get("context") or 0, row.get("window") or 0, row.get("model") or "", row.get("left") or []
-        s.update({k: row[k] for k in ("usd", "seconds", "tokens_first") if row.get(k) is not None})  # #8216: what the step cost, for `builder model-report`
+        s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: row[k] for k in ("usd", "seconds", "tokens_first") if row.get(k) is not None})  # #8216: usd, seconds and tokens_first feed `builder model-report`
         if bad := [x["part"] for x in s["left"] if x["part"] not in parts_of(Path(s["brief"]).read_text())]:  # before any check or push
             s["left"] = []
             return block(s, f"the worker left part(s) {bad} that the brief does not have (its parts: {sorted(parts_of(Path(s['brief']).read_text()))}); "
@@ -6054,10 +6051,7 @@ def real_procs(root) -> Procs:
 
     def start(lane, step):
         model, live = model_for(lane)
-        if step.get("sized") and "sonnet" in model and not step.get("model_up"):  # #8216: a small step starts on Haiku, one model up after a red or two empty rounds
-            model = models.step_model(step, model)
-        model = models.up_model(model, step.get("model_up", ""))  # local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
-        step["ran_on"] = model  # what `builder model-report` groups by
+        step["ran_on"] = model = models.up_model(models.step_model(step, model), step.get("model_up", ""))  # #8216: a sized step's model, one up after a red; local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
         kind = worker_kind(live, lane.get("role", ""))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
         a = ns(lane, step)
         a.pinned = work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))  # #6466: the worker imports fichero_builder from here

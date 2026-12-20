@@ -7171,7 +7171,7 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
 - `local.pace.model-report-per-kind` [OK] (#8216, #8188) — `builder model-report` prints, for each step kind and model, the
   landed steps, the first-time-green rate, mean rounds, seconds, USD and tokens before the first commit, from the queue's
   steps (the step row carries the USD, seconds and tokens a step took). Test:
-  `test_the_report_gives_each_kind_and_model_its_rate_rounds_time_cost_and_reading`. Serves: fast.
+  `fichero-builder/tests/test_model_ladder.py::test_the_report_gives_each_kind_and_model_its_rate_rounds_time_cost_and_reading`. Serves: fast.
 - `local.pace.index-rule-is-replaced-in-every-brief` [BROKEN] (#8216) — when the code index does not answer, the grep
   line replaces the index rule in whatever brief the session gets (`local.speed.worker-starts-with-the-code-index-loaded`).
   Today `run.without_index_rule` replaces only a line that starts with the rule's first words, and
