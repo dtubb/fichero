@@ -9,7 +9,6 @@ import json
 import subprocess
 import sys
 from datetime import timedelta
-
 from fichero_server.core.timeutil import utc_now
 from fichero_server.execution import jobs
 from fichero_server.workflows import activity_models
@@ -97,7 +96,7 @@ def test_the_route_answers_the_list(client, db, monkeypatch):
     assert answer.status_code == 200, answer.text
     assert any(m["provider"] == "Kraken" for m in answer.json()["models"])
     assert answer.json()["places"][0] == {"place": "this-mac", "provider": "This Mac", "account": "ready", "egress": "this-mac",
-                                              "calls_in_flight": None, "calls_cap": None, "credit": None}
+                                              "calls_in_flight": None, "calls_cap": None, "credit": None, "probe": None}
 
 
 def test_this_mac_is_measured_or_says_it_is_not(client, db, monkeypatch):
@@ -329,9 +328,12 @@ def test_this_macs_load_is_capped_at_all_cores_and_fichero_share_is_measured(db,
     if sys.platform == "darwin":
         own = activity_models.fichero_resident_bytes()
         assert own is not None and own > 10 * 2**20, "a running engine holds more than 10 MB"
-        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        # the child holds 64 MB it has touched, so the tree's sum rises by far more than the engine's own RSS drifts between reads
+        child = subprocess.Popen([sys.executable, "-c", "import sys, time; b = b'x' * (64 * 2**20); print('ready', flush=True); time.sleep(30)"],
+                                 stdout=subprocess.PIPE, text=True)
         try:
-            assert activity_models.fichero_resident_bytes() > own, "a child process is counted"
+            assert child.stdout.readline().strip() == "ready"
+            assert activity_models.fichero_resident_bytes() > own + 32 * 2**20, "a child process is counted"
         finally:
             child.kill()
             child.wait()
@@ -511,3 +513,17 @@ def test_the_route_lists_nothing_from_this_macs_stores_unless_asked(db):
     jobs._ensure(db)
     rows = activity_models.models(db, held=[], installed=[], apple_intelligence=True)
     assert [m["provider"] for m in rows] == ["Apple Intelligence"]
+
+
+def test_the_models_answer_folds_in_providers_catalog_and_clusters(client, app_db, monkeypatch):
+    monkeypatch.setattr(activity_models, "models", lambda db, **kw: [])
+    monkeypatch.setattr(activity_models, "places", lambda *a, **k: [])
+    app_db.set_setting("hpc.clusters", json.dumps({"acenet": {"cluster_id": "acenet", "name": "ACENET"}}))
+    body = client.get("/api/activity/models").json()
+    assert [c["name"] for c in body["clusters"]["items"]] == ["ACENET"]
+    assert body["catalog"]["count"] == len(body["catalog"]["items"]) > 0
+    types = {p["provider_type"] for p in body["providers"]["items"]}
+    assert {"kraken", "whisper"} <= types
+    alone = client.get("/api/providers").json()
+    assert body["providers"]["items"] == alone["items"]
+    assert body["catalog"] == client.get("/api/providers/catalog").json()
