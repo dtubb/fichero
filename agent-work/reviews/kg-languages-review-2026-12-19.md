@@ -520,7 +520,7 @@ marked **Q** waits for an owner answer (section 10). Spec paths are under `docs/
 |---|---|---|---|---|
 | F1 **Q5** | The graph has layers (confirmed, proposed, imported, historian) as named graphs; a bare triple only for a confirmed, stated, affirmed statement | `kg/kg-store-and-query.md` section G; part 3, "Data model as RDF" | `test_unconfirmed_is_never_asserted.py` | every served example runs (`test_every_sparql_example_runs`, already named) |
 | F2 | A role may hold "none, the source says so" or "not named" | part 1, "The shape of a statement" | `test_role_no_value_and_unknown_value.py` | |
-| F3 **Q4** | A statement or entity added by a person: the same shape, the anchor asked for, "from no page" an explicit value | part 1; `kg/kg-tables.md` | `test_hand_made_statement_anchor.py`; a Swift test of the sheet | statements with neither an anchor nor "from no page": 0 |
+| F3 | A statement or entity added by a person: the same shape, the anchor asked for, "from no page" an explicit value | part 1; `kg/kg-tables.md` | `test_hand_made_statement_anchor.py`; a Swift test of the sheet | statements with neither an anchor nor "from no page": 0 |
 | F4 | Constraints on relation types and kinds of event as data; violations are proposals (generalises row 22.18) | `kg/ontological-layer.md`; part 1 | `test_constraints_are_data.py` | |
 | F5 | Inverse and symmetric relations materialised from a table when the graph is built | part 3 (the relation row) | `test_inverse_relations_in_graph.py` | |
 | F6 | Wikidata import keeps qualifiers, references and rank | `kg/kg-enrichment.md` section A | `test_wikidata_import_keeps_qualifiers.py` on a recorded answer | |
@@ -538,8 +538,10 @@ marked **Q** waits for an owner answer (section 10). Spec paths are under `docs/
 | G2 to G7 | One trainer per step, in the ruled order: review, names (start the spaCy trainer that exists), normalise, translate, statements, same-person | `compute/jobs-and-fine-tuning.md` | each: a tiny set trains, is measured, and the gate answers | A1 |
 
 **Approved and open (#8183, after the second review of 2026-12-19).** A step marked **Q** waits for the owner's
-answer to that question and is not built before it: D1, D3, D4, D6 (Q1), F11 (Q2), F7 (Q3), F3 (Q4), F1 (Q5), E7's
-display of a conversion (Q6). Every other step is approved for building on the manager's authority, which section 10
+answer to that question and is not built before it: D1, D3, D4, D6 (Q1), F11 (Q2), F7 (Q3), F1's default graph (Q5), E7's
+display of a conversion (Q6). F3 does not wait for Q4: `kg/kg-tables.md` already says a hand-made claim may have
+no source and is flagged (`kg.tables.claim.create.source-optional-flagged`); F3 completes that line with
+`kg.tables.claim.unsourced-is-never-an-attestation`. Every other step is approved for building on the manager's authority, which section 10
 names (the offset unit, the fold, the segmenter after measurement, the registry look-ups, the date value type,
 constraints as data); each is written as a behaviour in the spec its row names, and the umbrella's build order points
 to those behaviours. The second review's contracts (evidence anchors, graph projection, the statement's independent
@@ -559,7 +561,8 @@ because every later step is judged by them.
 3. **Should Fichero write an export that loads into a Wikibase, FactGrid or Wikidata?** It publishes people found in
    archives. Recommended: yes for a project's own Wikibase and FactGrid, behind the rights check; nothing to Wikidata
    itself without a separate decision.
-4. **May a person add a statement with no page behind it?** Recommended: yes, marked "from no page", never counted as
+4. **May a person add a statement with no page behind it?** (Already answered by `kg/kg-tables.md`,
+   `kg.tables.claim.create.source-optional-flagged`: yes, flagged; kept here for the record.) Recommended: yes, marked "from no page", never counted as
    an attestation.
 5. **Named graphs as layers, with the confirmed layer as the default a query sees?** Recommended: yes. It means the
    two example queries that ship today return fewer rows until statements are confirmed. Until answered, the

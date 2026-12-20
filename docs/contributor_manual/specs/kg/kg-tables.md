@@ -216,6 +216,13 @@ The unreachable `WikidataEnrichmentSheet` is `kg/kg-enrichment.md`'s (→ #4759)
 - `kg.tables.claim.create.source-optional-flagged` — **[GAP]** (#4643) a hand-authored claim MAY have no
   source (a working hypothesis / synthesis), but it is clearly marked "no source" and
   treated as lower-provenance; it is never silently indistinguishable from a sourced claim.
+- `kg.tables.claim.unsourced-is-never-an-attestation` — **[GAP]** (#8183) a claim with no source is stored with the
+  evidence value "from no page" (`etp.statement.five-independent-fields`), never with an empty anchor list read as
+  missing; it is never counted as an attestation (not in a source count, not grounded, not asserted to the graph,
+  not printed in the paragraph as what a source says), and confirming it changes its curation, not its evidence.
+  The app's create sheet asks for an anchor and offers "from no page" as an explicit choice; the provenance it
+  submits today stays optional. Acceptance: a confirmed claim from no page appears in the claims table flagged "no
+  source", counts zero sources, and gives no bare triple. *Test:* test_hand_made_statement_anchor.py.
 - `kg.tables.claim.edit` [OK] (Pinned: `ClaimsTableCreateTests`.) — subject/verb/object + fields editable **from the
   claim table** is built: `ClaimsTableView.swift:~168-172` wires an `onEdit` menu item
   (`kg.claim.menu.edit`) that opens the existing `EditClaimSheet` (S·V·O + type +

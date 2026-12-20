@@ -42,8 +42,8 @@ export (row 37).
 **Approved and open (#8183).** The language and statement review of 2026-12-19
 (`agent-work/reviews/kg-languages-review-2026-12-19.md`, sections 9 and 10) amends rows 22.3, 22.4, 22.18 and 22.24
 to 22.27 and adds no row. What it amends is approved for building except where a row says it waits for one of the
-owner's questions of that review (Q1 translation routes, Q4 statements from no page, Q5 named graphs as layers, Q6
-showing a converted date); a step waiting on a question is not started before the answer.
+owner's questions of that review (Q1 translation routes, Q5 the default graph a query sees, Q6 showing a converted
+date); a step waiting on a question is not started before the answer.
 
 | # | Step | Owner | Waits for | What a historian gets |
 |---:|---|---|---|---|
