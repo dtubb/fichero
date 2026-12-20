@@ -786,7 +786,7 @@ def test_a_rules_error_the_followed_code_clears_raises_no_alert(world, monkeypat
     assert len(starts) == 2 and not [r for r in journal.read() if r["event"] == "alert"]
 
 
-def _cut_off_train(t, tid, candidate="cand1", passed=("build",)):
+def _cut_off_train(t, tid, candidate="cand1", passed=("build",), extra=None):
     """Two steps holding `tid` as a restart leaves them, with the record the train kept."""
     hs: dict = {}
     for _ in range(3):
@@ -796,7 +796,7 @@ def _cut_off_train(t, tid, candidate="cand1", passed=("build",)):
         x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_id=tid, train_pos=i)
     queue.save(lanes)
     spec = [{"key": f"{x['id']}/{x['steps'][0]['step']}", "head": x["steps"][0]["head"]} for x in lanes]
-    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": {n: {"name": n, "ok": True, **({"dirs": ["pkg/tests"]} if n == "whole-tests" else {})} for n in passed}}))
+    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": {n: {"name": n, "ok": True, **({"dirs": ["pkg/tests"]} if n == "whole-tests" else {})} for n in passed}, **(extra or {})}))
     return spec
 
 
@@ -2466,3 +2466,43 @@ def test_a_whole_tests_run_whose_only_red_was_confirmed_flaky_on_the_same_candid
 def test_a_whole_tests_red_that_is_not_confirmed_credits_no_dirs():
     res = _flaky_whole_tests_run([{"key": "l1/1", "head": "a"}, {"key": "l2/2", "head": "b"}], "t9", ["pkg/tests"], 2)
     assert not any(r.get("ok") and r.get("dirs") for r in res.rungs if r["name"] == "whole-tests" and r.get("phase") == "flaky"), res.rungs
+
+@pytest.mark.parametrize("area", ["docs", "other", "app"])
+@pytest.mark.parametrize("passed", [(), ("build",), ("build", "whole-tests")])
+def test_a_resumed_train_keeps_its_area_and_sizing_after_any_rung(world, area, passed):
+    """Codex 2026-12-19: a resumed docs or engine train lost its area and used the boarded step count as its size, so its verdict
+    updated the app history. The record keeps the area, the size and the left count the train started with."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9, by_area=True))
+    _cut_off_train(t, "train-20261201-230000", passed=passed, extra={"area": area, "size": 5, "left": 2})
+    app_before = list(queue.TRAIN_SIZE)
+    asked = []
+
+    def run_train(spec_, tid, **kw):
+        asked.append(kw)
+        keys = [x["key"] for x in spec_]
+        return train.Result(id=tid, candidate="cand1", steps=keys, landed=keys, result="green")
+    t.fake.procs.train_run = run_train
+    queue.requeue_lost_trains()
+    queue.train_when_due(t.fake.procs, None)
+    row = [r for r in journal.read() if r["event"] == "train" and r.get("result") == "green"][-1]
+    assert (row.get("area", ""), row["size"], row["left"]) == (area, 5, 2)
+    if area != "app":
+        assert queue.AREA_MEM[area][0][0] != 0 and queue.TRAIN_SIZE == app_before, "the area's memory moved, the app's did not"
+
+
+def test_a_fresh_train_hands_its_size_and_left_count_to_train_run_for_its_record(world):
+    tmp, _clock = world
+    _held_train(tmp)
+    fake, asked = Fake(), []
+    fake.procs.root = str(tmp)
+
+    def run_train(spec_, tid, **kw):
+        asked.append(kw)
+        keys = [x["key"] for x in spec_]
+        return train.Result(id=tid, steps=keys, landed=keys, result="green")
+    fake.procs.train_run = run_train
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    for th in list(queue.BUILDS):
+        th.join(5)
+    assert asked and "size" in asked[0] and "left" in asked[0]

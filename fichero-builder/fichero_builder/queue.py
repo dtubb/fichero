@@ -4209,13 +4209,13 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     if not first and not beside and RESUME:  # a train a restart cut off goes on from its candidate before any new one starts
         tid, resume = next(iter(RESUME.items()))
         RESUME.pop(tid)
-        spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
+        spec, size, left, area = resume["steps"], resume.get("size", len(resume["steps"])), resume.get("left", 0), resume.get("area", "")  # the record keeps what the train started with
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
     elif (pick := hpick[1] if hpick else early or _pick_train(base_tid, procs, beside=beside, busy=frozenset() if base_tid else area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is None:
         return
     else:
         tid, spec, size, left, area = pick
-    kw = {**({"base": cand} if base_tid else {}), **({"hosted": True} if hpick else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
+    kw = {**({"base": cand} if base_tid else {}), **({"hosted": True} if hpick else {}), **({"resume": resume} if resume else {"size": size, "left": left}), **({"area": area} if area else {})}
     ar = {"area": area} if area else {}
     TRAIN_STARTED[tid] = (_now(), spec, area)
     journal.append("train-start", id=tid, state="started", steps=[x["key"] for x in spec], area=area, detail=f"{tid} starts with {len(spec)} step(s)")  # #7816: every train, not only the probe; its own event, since rows of event `train` are one per train, at its end
@@ -6344,7 +6344,7 @@ def real_procs(root) -> Procs:
             return TRAIN_DONE.get(first_tid)
         hosted_track.report(first_tid + "-r", cand, land_tool.resolve_branch(repo, branch), ci.Hosted(cicfg, str(repo)), cicfg, tell, local)
 
-    def train_run(spec, tid, base="", resume=None, area="", hosted=False):
+    def train_run(spec, tid, base="", resume=None, area="", hosted=False, size=0, left=0):
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
         merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
@@ -6363,7 +6363,7 @@ def real_procs(root) -> Procs:
         if resume and train._git(repo, "cat-file", "-e", f"{resume['candidate']}^{{commit}}").returncode:  # the ref that pinned it is gone: a fresh merge
             journal.append("train", state="train-resume-gone", id=tid, detail=f"candidate {resume['candidate'][:9]} is not in the repo: the train merges again")
             resume = None
-        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}, "pinned": Path(pinned).name}, threading.Lock()
+        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}, "pinned": Path(pinned).name, "area": area, "size": size, "left": left}, threading.Lock()
         if resume:
             rec.update(candidate=resume["candidate"], passed=dict(resume.get("passed", {})), conflicts=resume.get("conflicts", {}))
 
