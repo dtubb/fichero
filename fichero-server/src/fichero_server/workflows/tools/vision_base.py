@@ -5674,7 +5674,7 @@ async def process_vision(
             )
             _read_flag: dict | None = None
             _page_flags: list[dict | None] | None = None
-            _expected = await asyncio.to_thread(expected_script, library_path, doc_id_for_file, reading_kind=tool_config.reading_kind, target_language=tool_config.target_language) if _model_read else None
+            _expected = await asyncio.to_thread(expected_script, library_path, doc_id_for_file, reading_kind=tool_config.reading_kind, target_language=tool_config.target_language) if _model_read and (tool_config.reading_kind or tool_config.artifact_type == "transcription") else None
             if _model_read:
                 _reader = _reader_label(vision_mode, effective_config, kraken_recognition_model, lines_read_by)[1]
                 if per_page_texts and requested_page_index is None:
