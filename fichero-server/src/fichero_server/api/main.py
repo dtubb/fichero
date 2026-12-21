@@ -2366,9 +2366,9 @@ def _read_dependency_versions() -> dict[str, str]:
         # rest of `_static_dependency_versions()`), not runtime-provisioned
         # — kept in this try/except only because status() still does an
         # import-check, which can legitimately fail on a broken build.
-        from fichero_server.llm.kraken_runtime import installed_version
+        from fichero_server.llm.kraken_runtime import is_installed
 
-        kraken_version = installed_version()  # metadata only: runtime_status() imports scipy (#8258)
+        kraken_version = package_version("kraken") if is_installed() else None  # metadata only: runtime_status() imports scipy (#8258)
         if kraken_version:
             deps["kraken"] = str(kraken_version)
     except Exception as exc:  # noqa: BLE001 -- same reasoning as the mlx branch above
