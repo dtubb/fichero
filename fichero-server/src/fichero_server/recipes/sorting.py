@@ -4,7 +4,8 @@ A page's kind (handwriting, print, typescript, blank) is the document attribute 
 who set it: `sorting` (this job) or `person` (a change through the document update route). A person's kind is never
 overwritten, and a kind already set is not worked out again, except a `blank` sorting set: it is looked at again on
 every run, so a page an older rule took for blank is read (#5705: a written recto, sorted blank under the ink
-measure #5676 replaced, was left out of every later run).
+measure #5676 replaced, was left out of every later run). A blank is stamped with the rule that set it
+(`material_rule`): one set under the current rule is kept without opening the image again (#8220).
 
 * **blank** is Find the Documents' blank-verso rule (`finddocs.job.blank_versos`, #5579): one code path for the
   pages a run leaves unread.
@@ -20,6 +21,10 @@ KIND = "material"
 SET_BY = "material_set_by"
 BY_SORTING, BY_PERSON = "sorting", "person"
 BLANK = "blank"
+#: Which blank rule set a `blank` (`material_rule`). A blank set under this rule is not looked at again on every
+#: run (#8220); changing the rule means a new value here, so the pages are looked at once more (#5705).
+RULE = "material_rule"
+BLANK_RULE = "ink-1"
 #: Why a page sorting called blank is left out, in words: true wherever the page falls in its folder (#5705: "the back
 #: of a written leaf" was said of a blank after a blank).
 BLANK_WHY = "a blank page: its image holds almost no ink"
@@ -40,7 +45,8 @@ def kinds(db: Any, page_ids: list[str], materials: list[str]) -> dict[str, str]:
     out: dict[str, str] = {}
     for pid, doc in docs.items():
         attrs = doc.attributes if doc is not None and isinstance(doc.attributes, dict) else {}
-        if attrs.get(KIND) and not (attrs[KIND] == BLANK and attrs.get(SET_BY) == BY_SORTING):
+        if attrs.get(KIND) and not (attrs[KIND] == BLANK and attrs.get(SET_BY) == BY_SORTING
+                                    and attrs.get(RULE) != BLANK_RULE):
             out[pid] = str(attrs[KIND])
     unsorted = [pid for pid in page_ids if pid not in out and docs[pid] is not None]
     blanks = blank_versos(db, unsorted) if unsorted else set()
@@ -55,11 +61,12 @@ def kinds(db: Any, page_ids: list[str], materials: list[str]) -> dict[str, str]:
             # Nothing to sort it as: read by the step's own reader, left unsorted; a blank sorting set before goes.
             attrs = doc.attributes if isinstance(doc.attributes, dict) else {}
             if attrs.get(KIND) == BLANK:
-                doc.attributes = {k: v for k, v in attrs.items() if k not in (KIND, SET_BY)}
+                doc.attributes = {k: v for k, v in attrs.items() if k not in (KIND, SET_BY, RULE)}
                 db.save(doc)
             continue
+        stamp = {RULE: BLANK_RULE} if kind == BLANK else {}
         doc.attributes = {**(doc.attributes if isinstance(doc.attributes, dict) else {}), KIND: kind,
-                          SET_BY: BY_SORTING}
+                          SET_BY: BY_SORTING, **stamp}
         db.save(doc)
         out[pid] = kind
     return out

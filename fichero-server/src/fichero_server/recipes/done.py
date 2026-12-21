@@ -454,8 +454,9 @@ def failed_reads(db: Any, pages: list[str], mark_blank: bool = False) -> list[tu
     called blank, by sorting or by a person, is left out of the failures. "May not suit this hand" is said only of a
     page with ink."""
     out = []
+    held = lines_by_page(db, pages)  # two reads for all the pages, not two a page (#8220)
     for page in pages:
-        reasons = set(unread_reasons(db, page).values())
+        reasons = set(held[page].why)
         if reasons and reasons <= FAILED_READ_REASONS:
             out.append((page, MOSTLY_NOTHING_FOR_PAGE if MOSTLY_NOTHING_FOR_PAGE in reasons else NOTHING_FOR_PAGE))
     if out and mark_blank:
