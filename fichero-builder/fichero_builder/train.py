@@ -1374,7 +1374,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         if cfg.reuse_train_greens and name in REUSED_RUNGS and not only and not retry and not tid.startswith("tip-"):
             tree_sha = _git(repo, "rev-parse", f"{cand}^{{tree}}").stdout.strip()
             if tree_sha:
-                key = hashlib.sha256("\n".join((name, base, tree_sha, *sorted(heads_now), repr(cfg), str(scans), area)).encode()).hexdigest()
+                key = hashlib.sha256("\n".join((name, base, tree_sha, *sorted(heads_now), repr(cfg), str(scans), area, pinned)).encode()).hexdigest()
         if key and (hit := check_tool._state_json_read(TRAIN_GREENS, {}).get(key)):
             facts.last = {"reused": hit["train"]}
             journal.append("train", id=tid, state="rung-reused", rung=name, of=hit["train"], detail=f"{name} was green on the same tree, base, steps and rules in {hit['train']} at {hit['ts']}: not run again")
