@@ -438,14 +438,24 @@ def test_the_guard_batch_skips_a_refused_runner_and_ships_nothing_when_all_are_r
     assert shipped == ["m4:~/g"], "only the fit runner is sent the guards"
 
 
+def test_one_probe_checks_the_interpreter_of_every_gate_dir_of_its_host(monkeypatch):
+    """#8288: the host's one ssh tests each listed gate dir's venv; each dir's answer is its own, never the first dir's."""
+    sent = []
+    text = b"8\n2.5\n10.0\n50\n2\n1.0\nwk wk 0 1\nsysfree 90\npressure 1\npython-ok 0 1\npython-ok 1 0\n"
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: sent.append(script) or subprocess.CompletedProcess([], 0, text, b""))
+    row = _probe("m4:~/g1", python="", gates=("m4:~/g1", "m4:~/g2"))
+    assert len(sent) == 1 and "[ -x ~/g1/venv/bin/python ]" in sent[0] and "[ -x ~/g2/venv/bin/python ]" in sent[0]
+    assert row["python_ok_of"] == {"m4:~/g1": True, "m4:~/g2": False} and row["python_ok"] is True
+
+
 def test_the_probe_checks_the_gates_interpreter_and_a_gate_without_one_is_refused_not_red(monkeypatch):
     """#8288: m4:~/fichero-gate2 was configured but never provisioned: the probe says python_ok False and runner_unfit refuses it."""
-    sent, out = [], {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nwk wk 0 1\nsysfree 90\npressure 1\npython-ok 0\n"}
+    sent, out = [], {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nwk wk 0 1\nsysfree 90\npressure 1\npython-ok 0 0\n"}
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: sent.append(script) or subprocess.CompletedProcess([], 0, out["text"], b""))
     row = _probe("m4:~/fichero-gate2", python="")
     assert "[ -x ~/fichero-gate2/venv/bin/python ]" in sent[0] and row["python_ok"] is False
     assert "no interpreter" in check_tool.runner_unfit(row, THREE)
-    out["text"] = out["text"].replace(b"python-ok 0", b"python-ok 1")
+    out["text"] = out["text"].replace(b"python-ok 0 0", b"python-ok 0 1")
     assert _probe("m4:~/fichero-gate2", python="")["python_ok"] is True
     assert "python_ok" not in _probe("m4:~/fichero-gate2") and "[ -x" not in sent[-1], "a probe not asked about the interpreter does not check it"
     assert check_tool.runner_unfit(_row("m4:~/g"), THREE) == ""

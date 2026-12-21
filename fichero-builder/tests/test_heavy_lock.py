@@ -208,7 +208,7 @@ def test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_
 
 
 def test_each_gate_dir_of_a_host_keeps_its_own_python_ok(tmp_path, monkeypatch):
-    """#8288: a host's second gate dir is probed for its interpreter; the first dir's python_ok is never copied to it."""
+    """#8288: the host's one probe answers each gate dir's interpreter; the first dir's python_ok is never copied to the second."""
     from fichero_builder import queue, work
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     monkeypatch.setattr(queue, "RUNNERS", {})
@@ -221,12 +221,13 @@ def test_each_gate_dir_of_a_host_keeps_its_own_python_ok(tmp_path, monkeypatch):
 
     def probe(n):
         probed.append(n)
-        r = _fit(n, python_ok=(n == "m4:~/g1"))
+        r = _fit(n, python_ok=True, python_ok_of={"m4:~/g1": True, "m4:~/g2": False})
         r.pop("at")
         return r
     queue.count_slots(tmp_path, probe=probe)
-    assert probed == ["m4:~/g1", "m4:~/g2"]
+    assert probed == ["m4:~/g1"], "one probe a host"
     assert queue.RUNNERS["m4:~/g1"]["python_ok"] is True and queue.RUNNERS["m4:~/g2"]["python_ok"] is False
+    assert "python_ok_of" not in queue.RUNNERS["m4:~/g2"]
 
 
 def test_a_runner_over_the_swap_bound_gives_no_slot_and_the_slots_row_says_swap(tmp_path, monkeypatch):

@@ -769,19 +769,21 @@ def load_suspect(row: dict, max_load: float) -> bool:
     return bool(row.get("reachable")) and idle is not None and idle > IDLE_SUSPECT_PCT and row["load"] / max(1, row["cores"]) > max_load
 
 
-def probe_runner(remote: str, last: dict | None = None, max_load: float | None = None, python: str | None = None) -> dict:
+def probe_runner(remote: str, last: dict | None = None, max_load: float | None = None, python: str | None = None, gates: tuple = ()) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
     and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh.
     `gui` (a UI test run needs it; local.flow.swift-tests-need-an-unlocked-gui, 2026-12-04): proved by a launch (GUI_LAUNCH), never
     by comparing the console user with the ssh user. True: the host launched and answered; False: it did not, the reason in `gui_why`;
     None: unknown (no launch reading), which routes like False and, after GUI_UNKNOWN_ALERT_S, is one alert. `gui_at` is the proof's
     time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch.
-    `python` (#8288; None = not checked): the interpreter a check runs there ("" = the gate venv's); `python_ok` says it is executable."""
+    `python` (#8288; None = not checked): the interpreter a check runs there ("" = the gate venv's); `python_ok` says it is executable.
+    `gates`: every listed gate dir of this host (`remote` alone when empty); the one ssh tests each, `python_ok_of` maps each to its answer."""
     host, _, base = remote.partition(":")
+    gates = tuple(gates) or (remote,)
     now = time.time()
     proof = _fresh_proof(host, last, now)  # per host and account, not per gate dir (2026-12-05: six launches every 5 min on one account)
     cached = proof is not None
-    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS).replace("PYCHECK", "" if python is None else f"; echo python-ok $([ -x {python or (base or '.') + '/venv/bin/' + 'python'} ] && echo 1 || echo 0)"), 30, probe=True)
+    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS).replace("PYCHECK", "" if python is None else "".join(f"; echo python-ok {i} $([ -x {python or (g.partition(':')[2] or '.') + '/venv/bin/' + 'python'} ] && echo 1 || echo 0)" for i, g in enumerate(gates))), 30, probe=True)
     text = r.stdout.decode(errors="replace")
     vals = text.split()
     try:
@@ -802,8 +804,10 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     row["pressure"] = budget.PRESSURE.get(level, "?")
     was = (last or {}).get("swap_mb") if now - ((last or {}).get("at") or 0) < ROUTE_ROW_S else None
     row["swap_grew_mb"] = None if was is None or row["swap_mb"] is None else round(row["swap_mb"] - was, 1)
-    if python is not None and (pyok := next((ln.split()[1] for ln in lines if ln.startswith("python-ok ") and len(ln.split()) == 2), "")) in ("0", "1"):
-        row["python_ok"] = pyok == "1"
+    pyok = {gates[int(i)]: v == "1" for _, i, v in (ln.split() for ln in lines if ln.startswith("python-ok ") and len(ln.split()) == 3)
+            if i.isdigit() and int(i) < len(gates) and v in ("0", "1")}
+    if python is not None and remote in pyok:
+        row["python_ok"], row["python_ok_of"] = pyok[remote], pyok
     row["shortcut_runners"] = counted
     if killed:
         row["reaped_shortcut_runners"] = killed
