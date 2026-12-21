@@ -56,8 +56,8 @@ struct ModelsCard: Identifiable, Equatable {
     /// What it ran today here: pages, calls and the newest failure, from the models answer.
     var today: String?
     var lastFailed: String?
-    /// The saved step (its id) a trained model was made for. TODO(#7704, recipes-window.way-in.models-card): no models route returns it yet,
-    /// so nothing fills it; the Inspector shows Show Step once it is set.
+    /// The saved step (its id) a trained model was made for. Open item (#7704, recipes-window.way-in.models-card): no models route
+    /// returns it yet, so nothing fills it; the Inspector shows Show Step once it is set.
     var trainedForStep: String?
 
     /// The Inspector's lines, in order, each only when something states it.

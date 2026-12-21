@@ -16,6 +16,8 @@ enum RecipesTeachModel {
         return recipeStepNames.contains { $0.lowercased() == wanted }
     }
 
-    /// Why Distil… and Evaluate cannot act yet, or nil when they can. TODO(#7708): no route starts either on a step.
-    static func unavailableReason(_ action: String) -> String { "\(action) needs the teaching route for a step, which is not built yet." }
+    /// Why Distil… and Evaluate cannot act yet, or nil when they can. Open item (#7708): no route starts either on a step.
+    static func unavailableReason(_ action: String) -> String {
+        "\(action) needs the teaching route for a step, which is not built yet."
+    }
 }

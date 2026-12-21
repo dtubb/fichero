@@ -5,14 +5,14 @@ import SwiftUI
 struct RecipesSidebarView: View {
     let library: LibraryManager.LibraryReference?
     @Binding var query: String
-    @Binding var selection: RecipesWindowModel.Row?
+    @Binding var selection: RecipesWindowRow?
 
     private var content: RecipesSidebarModel.Library {
         guard let library else { return .init() }
         let store = library.recipeSetupStore
         let steps = (store.recipe?.steps ?? []).map { store.title(of: $0) }
         return .init(
-            projectRecipe: steps.isEmpty ? nil : (id: library.id.uuidString, title: library.displayName, steps: steps),
+            projectRecipe: steps.isEmpty ? nil : .init(id: library.id.uuidString, title: library.displayName, steps: steps),
             steps: library.workflowStore.workflows.map {
                 .init(id: $0.id, name: $0.displayName, folder: $0.folderPath, isLocked: $0.isSystem, isUntested: $0.isUntested)
             },

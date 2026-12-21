@@ -5,7 +5,7 @@ import SwiftUI
 /// Step, Teach and Runs, a tool shows Ingredients, Instructions and Makes. Runs are Activity's; the window keeps no job list.
 struct RecipesInspectorView: View {
     let library: LibraryManager.LibraryReference
-    let selection: RecipesWindowModel.Row?
+    let selection: RecipesWindowRow?
     @State private var tab = RecipesInspectorModel.StepTab.step
     @State private var workflow: Workflow?
     @Environment(\.openWindow) private var openWindow
@@ -82,7 +82,9 @@ struct RecipesInspectorView: View {
             ForEach(workflow.nodes) { node in
                 if let found = RecipesInspectorModel.instructions(of: node, tool: tools[node.tool]) {
                     VStack(alignment: .leading) {
-                        if workflow.nodes.count > 1 { Text(tools[node.tool]?.displayName ?? node.tool).font(.caption).foregroundStyle(.secondary) }
+                        if workflow.nodes.count > 1 {
+                            Text(tools[node.tool]?.displayName ?? node.tool).font(.caption).foregroundStyle(.secondary)
+                        }
                         Text(found.text).textSelection(.enabled)
                     }
                 }

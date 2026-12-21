@@ -19,7 +19,9 @@ struct TeachTabTests {
 
     @Test func theTabHoldsTheModelCycleTheStartSheetAndTheThreeActions() throws {
         let tab = try read("Views/RecipesWindow/RecipesTeachTab.swift")
-        for needle in ["ModelCycleSection(", ".trainingStartSheet(store: store)", "distilTitle", "evaluateTitle", "ActivityWindowSelectionState.monitorWindowID"] {
+        let needles = ["ModelCycleSection(", ".trainingStartSheet(store: store)", "distilTitle", "evaluateTitle",
+                       "ActivityWindowSelectionState.monitorWindowID"]
+        for needle in needles {
             #expect(tab.contains(needle), "lacks \(needle)")
         }
         #expect(try read("Views/RecipesWindow/RecipesInspectorView.swift").contains("RecipesTeachTab("))

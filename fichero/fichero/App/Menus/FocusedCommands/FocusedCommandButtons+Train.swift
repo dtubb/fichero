@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Project › Train (#5652 slice 1, `menus.context-matches-bar`)
 
-// Train a Model… opens the Recipes window on the project's recipe (#7708); Set Up's train offers stay and open the step there. A trained model's verb, Make Available in Every Project, is ONE item that
+// Train a Model… opens the Recipes window on the project's recipe (#7708); Set Up's train offers stay and open the step
+// there. A trained model's verb, Make Available in Every Project, is ONE item that
 // Project › Train, the Models node's row menu and the model's Inspector all render, on the one target `make(…)`
 // builds over `TrainedModelsStore.makeAvailableEverywhere`. Fine-tune… (`FineTuneModelMenuItem`, #5440) is the same
 // target's second verb: it opens the start sheet for the selected model.
@@ -60,7 +61,7 @@ struct TrainModelMenuItem: View {
     static let title = "Train a Model…"
 
     /// The press: ask for the project's recipe in the Recipes window; nothing without a project.
-    static func run(projectId: UUID?, show: (RecipesWindowModel.Row) -> Void) {
+    static func run(projectId: UUID?, show: (RecipesWindowRow) -> Void) {
         guard let projectId else { return }
         show(RecipesWindowModel.recipeRow(libraryId: projectId))
     }

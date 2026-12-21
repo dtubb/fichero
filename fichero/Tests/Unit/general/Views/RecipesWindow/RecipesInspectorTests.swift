@@ -10,7 +10,8 @@ struct RecipesInspectorTests {
         #expect(RecipesInspectorModel.StepTab.allCases.map(\.title) == ["Step", "Teach", "Runs"])
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { root.deleteLastPathComponent() }
-        let view = try String(contentsOf: root.appendingPathComponent("fichero/Views/RecipesWindow/RecipesInspectorView.swift"), encoding: .utf8)
+        let viewURL = root.appendingPathComponent("fichero/Views/RecipesWindow/RecipesInspectorView.swift")
+        let view = try String(contentsOf: viewURL, encoding: .utf8)
         #expect(view.contains("Show in Activity"))
         #expect(try String(contentsOf: root.appendingPathComponent("fichero/Views/RecipesWindow/RecipesWindow.swift"), encoding: .utf8)
             .contains("RecipesInspectorView("))
@@ -25,8 +26,10 @@ struct RecipesInspectorTests {
     @Test func anIngredientSaysWhereItComesFrom() {
         let lines = PortInfo(id: "lines", name: "lines", portType: "output", dataType: "list")
         let find = WorkflowNode(id: "a", tool: "find_lines", outputPorts: [lines])
-        let read = WorkflowNode(id: "b", tool: "read", inputPorts: [PortInfo(id: "lines", name: "lines", portType: "input", dataType: "list")])
-        let flow = Workflow(name: "Read", nodes: [find, read], edges: [WorkflowEdge(sourceNodeId: "a", targetNodeId: "b", sourcePortId: "lines", targetPortId: "lines")])
+        let linesPort = PortInfo(id: "lines", name: "lines", portType: "input", dataType: "list")
+        let read = WorkflowNode(id: "b", tool: "read", inputPorts: [linesPort])
+        let edge = WorkflowEdge(sourceNodeId: "a", targetNodeId: "b", sourcePortId: "lines", targetPortId: "lines")
+        let flow = Workflow(name: "Read", nodes: [find, read], edges: [edge])
         let out = RecipesInspectorModel.ingredients(of: flow, tools: [:])
         #expect(out.map(\.words) == ["Lines, from find_lines"])
     }
@@ -44,6 +47,7 @@ struct RecipesInspectorTests {
 
     @Test func aStepWithNoModelNamedSaysTheProjectChooses() {
         #expect(RecipesInspectorModel.modelAndPlace(of: WorkflowNode(tool: "x")) == "The project's choice")
-        #expect(RecipesInspectorModel.modelAndPlace(of: WorkflowNode(tool: "x", providerName: "Apple", modelName: "Vision")) == "Apple · Vision")
+        let node = WorkflowNode(tool: "x", providerName: "Apple", modelName: "Vision")
+        #expect(RecipesInspectorModel.modelAndPlace(of: node) == "Apple · Vision")
     }
 }

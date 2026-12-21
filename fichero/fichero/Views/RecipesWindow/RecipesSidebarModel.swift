@@ -43,14 +43,15 @@ enum RecipesSidebarModel {
     /// What the sidebar is drawn from.
     struct Library: Equatable, Sendable {
         /// The front project's recipe: its id and name, and its steps' names in run order; nil with no project open.
-        var projectRecipe: (id: String, title: String, steps: [String])?
+        var projectRecipe: ProjectRecipe?
         var steps: [StepEntry] = []
         var tools: [ToolEntry] = []
+    }
 
-        static func == (a: Library, b: Library) -> Bool {
-            a.projectRecipe?.id == b.projectRecipe?.id && a.projectRecipe?.title == b.projectRecipe?.title
-                && a.projectRecipe?.steps == b.projectRecipe?.steps && a.steps == b.steps && a.tools == b.tools
-        }
+    struct ProjectRecipe: Equatable, Sendable {
+        var id: String
+        var title: String
+        var steps: [String]
     }
 
     struct SidebarRow: Identifiable, Equatable, Sendable {
@@ -59,7 +60,7 @@ enum RecipesSidebarModel {
         /// Steps in a recipe or folder, tools in a folder; nil for a leaf.
         var count: Int?
         var state: State?
-        var row: RecipesWindowModel.Row?
+        var row: RecipesWindowRow?
         var children: [SidebarRow] = []
     }
 
@@ -76,8 +77,8 @@ enum RecipesSidebarModel {
     /// or for a tool its category or summary, contains it, ignoring case and accents. Sections always appear, so the sidebar's
     /// shape does not change as a person types.
     static func sections(_ library: Library, query: String = "") -> [(section: Section, rows: [SidebarRow])] {
-        let q = normalised(query)
-        func keep(_ text: String...) -> Bool { q.isEmpty || text.contains { normalised($0).contains(q) } }
+        let needle = normalised(query)
+        func keep(_ text: String...) -> Bool { needle.isEmpty || text.contains { normalised($0).contains(needle) } }
 
         var project: [SidebarRow] = []
         if let recipe = library.projectRecipe {
@@ -126,7 +127,7 @@ enum RecipesSidebarModel {
             (.myRecipes, []),
             (.builtIn, []),
             (.steps, stepRows),
-            (.tools, toolRows),
+            (.tools, toolRows)
         ]
     }
 

@@ -143,34 +143,40 @@ struct CompareReadersView: View {
                     .accessibilityLabel(model.rowAnnouncement(row))
                 }
             } header: {
-                HStack(alignment: .top) {
-                    ForEach(model.visibleReaders, id: \.id) { reader in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(reader.label).font(.callout.weight(.medium))
-                            if let figure = model.headFigure(reader: reader.id) {
-                                Text(figure).font(.caption).foregroundStyle(.secondary)
-                                    .accessibilityIdentifier("compare.figure.\(reader.id)")
-                            }
-                            if let why = model.notReadBecause(reader: reader.id) {
-                                Text(why).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(model.columnLabel(reader))
-                    }
-                }
-                if CompareViewModel.usesPager(model.platform) {
-                    HStack(spacing: 6) {  // the sample strip: a dot per candidate
-                        ForEach(Array(model.pagerDots.enumerated()), id: \.offset) { _, isCurrent in
-                            Circle().fill(isCurrent ? Color.accentColor : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
-                        }
-                    }
-                    .accessibilityHidden(true)
-                }
+                sideBySideHeader(model)
             }
         }
         .listStyle(.plain)
+    }
+
+    /// The column heads: a reader's name, its figure in words or why it did not read the page, and the sample strip.
+    @ViewBuilder
+    private func sideBySideHeader(_ model: CompareViewModel) -> some View {
+        HStack(alignment: .top) {
+            ForEach(model.visibleReaders, id: \.id) { reader in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(reader.label).font(.callout.weight(.medium))
+                    if let figure = model.headFigure(reader: reader.id) {
+                        Text(figure).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("compare.figure.\(reader.id)")
+                    }
+                    if let why = model.notReadBecause(reader: reader.id) {
+                        Text(why).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(model.columnLabel(reader))
+            }
+        }
+        if CompareViewModel.usesPager(model.platform) {
+            HStack(spacing: 6) {  // the sample strip: a dot per candidate
+                ForEach(Array(model.pagerDots.enumerated()), id: \.offset) { _, isCurrent in
+                    Circle().fill(isCurrent ? Color.accentColor : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
+                }
+            }
+            .accessibilityHidden(true)
+        }
     }
 
     /// One text per line, from the readers the legend has on; a click on a legend entry switches that reader off.

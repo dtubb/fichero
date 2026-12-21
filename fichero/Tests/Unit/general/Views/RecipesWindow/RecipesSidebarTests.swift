@@ -5,10 +5,10 @@ import Testing
 /// `recipes-window.sidebar.five-sections-and-search` (`docs/contributor_manual/specs/ui/recipes-window.md`, Step 1.2).
 struct RecipesSidebarTests {
     private let library = RecipesSidebarModel.Library(
-        projectRecipe: (id: "p1", title: "Parish Registers", steps: ["Find Lines", "Read Each Line"]),
+        projectRecipe: .init(id: "p1", title: "Parish Registers", steps: ["Find Lines", "Read Each Line"]),
         steps: [
             .init(id: "s1", name: "Find Lines", folder: "Find", isLocked: true, isUntested: false),
-            .init(id: "s2", name: "Read Each Line", folder: "Read", isLocked: false, isUntested: true),
+            .init(id: "s2", name: "Read Each Line", folder: "Read", isLocked: false, isUntested: true)
         ],
         tools: [.init(name: "htr", title: "Read Handwriting", category: "Read", summary: "Reads a line")])
 

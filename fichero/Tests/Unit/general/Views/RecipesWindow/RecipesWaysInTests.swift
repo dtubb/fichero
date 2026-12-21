@@ -23,14 +23,15 @@ struct RecipesWaysInTests {
         #expect(request.take() == .recipe(id.uuidString))
 
         let ways: [(file: String, needles: [String])] = [
-            ("App/Menus/FocusedCommands/FocusedCommandButtons+Recipe.swift", ["Button(\"Edit Recipe…\")", "recipeRow(libraryId: projectId)"]),
+            ("App/Menus/FocusedCommands/FocusedCommandButtons+Recipe.swift",
+             ["Button(\"Edit Recipe…\")", "recipeRow(libraryId: projectId)"]),
             ("Views/Onboarding/RecipeSetupInspectorSections.swift", ["Button(\"Edit…\")", "recipeRow(libraryId: library.id)"]),
             ("Views/Inspector/Project/ProjectInspector.swift", ["Button(\"Edit…\")", "recipeRow(libraryId: library.id)"]),
             ("Views/Onboarding/RecipeReadyFields.swift", ["Button(\"Open in the Editor\")"]),
             ("Views/Onboarding/FirstRun/FirstRunWindow+Recipe.swift", ["dismiss()", "RecipesWindowRequest.shared.show(.step(stepId))"]),
             ("Views/Shell/Toolbar/WorkflowBar.swift", ["Edit Instructions…"]),
             ("Views/Activity/Pane/ActivityPaneView+Table.swift", ["Button(\"Show in Recipes\")"]),
-            ("Views/ModelsWindow/Cards/ModelsCardInspector.swift", ["Button(\"Show Step\")", "card.trainedForStep"]),
+            ("Views/ModelsWindow/Cards/ModelsCardInspector.swift", ["Button(\"Show Step\")", "card.trainedForStep"])
         ]
         for way in ways {
             let source = try read(way.file)
