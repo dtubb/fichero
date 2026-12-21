@@ -128,6 +128,11 @@ def test_the_unit_rung_is_off_without_always_tests(tmp_path):
     assert check_tool.unit(tmp_path, ["a.py"], check_tool.Config())["skipped"]
 
 
+def test_the_trains_unit_tier_says_no_full_suite_when_it_ran_nothing(tmp_path):
+    r = check_tool.unit(tmp_path, ["a.py"], check_tool.Config(), everything=True)
+    assert r["ok"] and r["skipped"] and r["stdout_tail"].startswith("no full suite")
+
+
 # ---- the runner
 
 REAL = "/g"
