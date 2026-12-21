@@ -9,7 +9,7 @@ final class TaxonomyBrowserTests: XCTestCase {
     }
 
     private func row(_ key: String, _ parent: String?, own: Int, beneath: Int, proposed: Int = 0) -> [String: Any] {
-        ["key": key, "label": key.capitalized, "parent_key": parent as Any, "retired": false,
+        ["key": key, "label": key.capitalized, "parent_key": parent.map { $0 as Any } ?? NSNull(), "retired": false,
          "own": own, "beneath": beneath, "proposed": proposed]
     }
 

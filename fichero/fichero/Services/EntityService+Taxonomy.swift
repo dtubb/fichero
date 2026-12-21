@@ -24,7 +24,7 @@ extension EntityService {
     func starterTrees() async throws -> [(id: String, title: String)] {
         let data = try await endpointData(path: "/api/taxonomy/starter-trees")
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return (object?["trees"] as? [[String: Any]])?.compactMap { tree in
+        return (object?["trees"] as? [[String: Any]])?.compactMap { tree -> (id: String, title: String)? in
             guard let id = tree["id"] as? String else { return nil }
             return (id, (tree["title"] as? [String: String])?["en"] ?? id)
         } ?? []
