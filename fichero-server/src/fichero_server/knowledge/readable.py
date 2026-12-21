@@ -1303,7 +1303,7 @@ def _is_name_only(claim: KnowledgeClaim) -> bool:
         return False
     subject = _claim_subject(claim)
     text = " ".join((claim.text or "").split())
-    return not subject or not text or _normalize(text) == _normalize(subject)
+    return not text or bool(subject) and _normalize(text) == _normalize(subject)
 
 
 def render_entry(db, entity_id: str) -> list[dict]:
