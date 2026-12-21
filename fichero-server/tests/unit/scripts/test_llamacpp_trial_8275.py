@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-_spec = importlib.util.spec_from_file_location("llamacpp_trial", REPO_ROOT / "scripts" / "perf" / "llamacpp_trial.py")
+_spec = importlib.util.spec_from_file_location("llamacpp_trial", REPO_ROOT / "fichero-server" / "scripts" / "llamacpp_trial.py")
 trial = importlib.util.module_from_spec(_spec)
 sys.modules["llamacpp_trial"] = trial  # dataclasses look their module up here
 _spec.loader.exec_module(trial)

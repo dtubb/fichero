@@ -3,9 +3,9 @@
 Run it from a scratch venv that has `mlx-lm`, `mlx-vlm` and `llama-cpp-python` (built with Metal); never from the app's
 bundle. One worker process per (runtime, kind) so each peak memory is that runtime's own:
 
-    python scripts/perf/llamacpp_trial.py run --set <gt set dir> --out results.json \
+    python fichero-server/scripts/llamacpp_trial.py run --set <gt set dir> --out results.json \
         --mlx-text <dir> --mlx-vision <dir> --gguf-text <file> --gguf-vision <file> --gguf-mmproj <file>
-    python scripts/perf/llamacpp_trial.py report results.json      # the markdown tables
+    python fichero-server/scripts/llamacpp_trial.py report results.json      # the markdown tables
 
 Inputs: `--lines` (50) text lines of a public PAGE-XML ground-truth set, cropped from their page images and read by a
 vision-language model, plus one page; and one fixed text task. Every call is greedy (temperature 0).
