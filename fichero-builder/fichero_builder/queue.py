@@ -4679,7 +4679,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
     """local.flow.check-slots-from-runners: with `[check].slots_from_runners`, the runners are probed in a thread each tick (one `runner`
     row each) and the ladder slots are their count, `[check].parallel` a ceiling; a change of the count or a reason is one `slots` row.
     Off: work.SLOTS stays 0 and the ladders use `[check].parallel`, as before. [check] is the pinned copy's, as the ladders read it;
-    a host with two gate dirs is probed once, its row standing for each dir.
+    a host with two gate dirs is probed once for the row and once more per extra dir for that gate's own `python_ok`.
     `measured_s`: the loop's measured interval between ticks (#7760); a row is fresh for three of them, or of `tick_s` when that is longer."""
     from fichero_builder import check_tool
     try:
@@ -4700,7 +4700,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         for name in check_tool._runners(cfg):
             hosts.setdefault(name.partition(":")[0], []).append(name)
         for names in hosts.values():
-            row = probe(names[0])  # one ssh per host
+            row = probe(names[0])  # the host's row
             if DISK_FLOOR_GB[0] and row.get("free_gb") is not None and row["free_gb"] < DISK_FLOOR_GB[0]:  # local.check.gate-run-sweep
                 try:
                     check_tool.sweep_gate_runs(names[0], cfg.run_keep_h)
@@ -4708,8 +4708,9 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
                     journal.append("runner", runner=names[0], state="gate-runs-sweep-failed", detail=str(e)[:200])
             check_tool.sysdisk_watch(cfg.machines, names[0].partition(":")[0], row, RUNNERS.get(names[0]))
             for name in names:  # 2026-11-27: one row per listed gate dir, so a dir that runs nothing (m4 all day) is seen
-                journal.append("runner", **{**row, "runner": name, "host": name.partition(":")[0]})
-                RUNNERS[name] = {**row, "runner": name, "at": time.time()}
+                check_tool.python_watch(name, mine := {**row, "python_ok": (row if name == names[0] else probe(name)).get("python_ok")} if "python_ok" in row else row, RUNNERS.get(name))
+                journal.append("runner", **{**mine, "runner": name, "host": name.partition(":")[0]})
+                RUNNERS[name] = {**mine, "runner": name, "at": time.time()}
                 if row.get("reachable"):  # 2026-12-03: 8 of 11 stayed `down` while every Mac answered; only a ladder's run ended it
                     check_tool._DEAD.pop(name, None)
                     check_tool._remote_back(name)

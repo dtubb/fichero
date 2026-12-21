@@ -207,6 +207,28 @@ def test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_
     assert queue.count_slots(tmp_path) == 0 and work.SLOTS[0] == 0, "off: [check].parallel, as before"
 
 
+def test_each_gate_dir_of_a_host_keeps_its_own_python_ok(tmp_path, monkeypatch):
+    """#8288: a host's second gate dir is probed for its interpreter; the first dir's python_ok is never copied to it."""
+    from fichero_builder import queue, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(queue, "RUNNERS", {})
+    monkeypatch.setattr(queue, "PROBING", [None])
+    monkeypatch.setattr(queue, "PROBED_AT", [0.0])
+    monkeypatch.setattr(queue, "SLOT_WHY", [None])
+    monkeypatch.setattr(work, "SLOTS", [0])
+    (tmp_path / "harness.toml").write_text('[check]\nslots_from_runners = true\nparallel = 4\nremote = ["m4:~/g1", "m4:~/g2"]\n')
+    probed = []
+
+    def probe(n):
+        probed.append(n)
+        r = _fit(n, python_ok=(n == "m4:~/g1"))
+        r.pop("at")
+        return r
+    queue.count_slots(tmp_path, probe=probe)
+    assert probed == ["m4:~/g1", "m4:~/g2"]
+    assert queue.RUNNERS["m4:~/g1"]["python_ok"] is True and queue.RUNNERS["m4:~/g2"]["python_ok"] is False
+
+
 def test_a_runner_over_the_swap_bound_gives_no_slot_and_the_slots_row_says_swap(tmp_path, monkeypatch):
     from fichero_builder import budget, queue, work
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")

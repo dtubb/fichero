@@ -456,8 +456,8 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
 
     def perf(sha):  # a clone of its own on the check runner's Python gate: never the build lock, never the build tree
         t = tree(cfg.check_runner, "perf")
-        # a remote runner's bare python3 has no fichero-server dependencies: its gate venv's interpreter (check_tool._gate_python)
-        py = "python3" if cfg.check_runner == "local" else _q(check_tool._gate_python(check_tool.load(root), t.rsplit("/", 1)[0]))
+        # a remote runner's bare python3 has no fichero-server dependencies: the gate dir's venv interpreter (check_tool._gate_python; the gate dir is the runner's `:dir`, not the nightly clone's)
+        py = "python3" if cfg.check_runner == "local" else _q(check_tool._gate_python(check_tool.load(root), cfg.check_runner.partition(":")[2] or "~"))
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {py} scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
 
     def publish(sha):
