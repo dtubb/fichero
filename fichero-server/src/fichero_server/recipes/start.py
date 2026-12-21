@@ -46,9 +46,9 @@ LEVEL_PROMPTS = {
     "as_written": ("Transcribe this page exactly as written, in its own language: keep the scribe's spelling, "
                    "abbreviations, word division and punctuation; do not expand or modernise anything."),
     "expanded": ("Transcribe this page with every abbreviation expanded into the full word the scribe meant "
-                 "(for example dha -> dicha), and the spelling otherwise exactly as written."),
-    "regularised": ("Transcribe this page in normalised spelling: expand the abbreviations, regularise u/v, i/j and "
-                    "long s and the word division, and keep the period's words and grammar."),
+                 "in the page's own language, and the spelling otherwise exactly as written."),
+    "regularised": ("Transcribe this page in normalised spelling: expand the abbreviations, regularise the period's "
+                    "variant letter forms and word division to the language's conventions, keep its words and grammar."),
     "modernised": ("Give a modernised reading of this page for a reader who cannot handle the period orthography: "
                    "modern spelling and accents, every abbreviation expanded, the words and their order kept."),
 }
