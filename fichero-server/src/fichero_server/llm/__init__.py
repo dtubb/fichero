@@ -3456,6 +3456,16 @@ class StructuredCallEmptyError(RuntimeError):
         self.error_kind = error_kind
 
 
+def _provider_diagnostics(meta: Any) -> dict[str, str] | None:
+    """OpenRouter's native finish reason, the upstream provider and the model that answered, as short one-line strings (#8268).
+    Only these named keys are copied, so nothing else the provider sent (a message, an id, a transcript) is carried."""
+    if not isinstance(meta, dict):
+        return None
+    named = {"native_finish_reason": "native_finish_reason", "upstream_provider": "provider", "model": "model_name"}
+    found = {out: " ".join(str(meta[key]).split())[:80] for out, key in named.items() if meta.get(key)}
+    return found or None
+
+
 def _structured_finish_reason(raw_message: Any) -> str:
     """Extract finish_reason from a raw AIMessage, tolerating doubled values.
 

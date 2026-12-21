@@ -95,16 +95,23 @@ class ModelText(str):
     """
 
     finish_reason: str | None
+    diagnostics: dict[str, str] | None
 
-    def __new__(cls, value: str, finish_reason: str | None = None) -> "ModelText":
+    def __new__(cls, value: str, finish_reason: str | None = None, diagnostics: dict[str, str] | None = None) -> "ModelText":
         made = super().__new__(cls, value)
         made.finish_reason = finish_reason
+        made.diagnostics = diagnostics  # sanitized provider facts (#8268): short strings only, never the image or the transcript
         return made
 
 
 def finish_reason_of(text: Any) -> str | None:
     """The model's finish reason, when ``text`` came straight from a model call; None otherwise."""
     return getattr(text, "finish_reason", None)
+
+
+def diagnostics_of(text: Any) -> dict[str, str] | None:
+    """The provider's sanitized facts about this answer, when ``text`` came straight from a model call; None otherwise."""
+    return getattr(text, "diagnostics", None)
 
 
 def is_truncation(finish_reason: str | None) -> bool:

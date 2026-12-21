@@ -165,7 +165,9 @@ async def call_vision_model(config: Any, prompt: str, images: list[str], cache_k
     if isinstance(result, str):
         if not result.strip() and any(mark in finish.lower() for mark in _REFUSED):
             raise ModelRefusedError(config.provider, config.model, finish, refusal_words(response))
-        result = ModelText(result, finish or None)
+        from fichero_server.llm import _provider_diagnostics
+
+        result = ModelText(result, finish or None, _provider_diagnostics(getattr(response, "response_metadata", None)))
 
     # NEVER cache an empty answer: it is a failure shape (reasoning burn,
     # safety refusal, truncation), and caching it poisons every later retry
