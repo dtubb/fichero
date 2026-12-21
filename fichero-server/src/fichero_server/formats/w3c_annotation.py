@@ -5,12 +5,14 @@ target becomes a segment:
 
 * **The shape is the target's.** A Media Fragments box (`#xywh=` on the target, or a
   `FragmentSelector`), in pixels or `pct:`, or an `SvgSelector` whose outline is a polygon, a
-  rect or a straight path (read by the georeference format's `_svg_polygon`). An annotation on
+  rect (read by the georeference format's `_svg_polygon`) or, here only, a straight path. An annotation on
   the whole canvas, or with a selector not read here (a curve, a time range), is kept verbatim
   in `page.foreign["w3c:unplaced"]` and gets no segment: no shape is invented for it.
 * **Pixels need a size.** The target's own `width` and `height` when it states them, otherwise
   the size the caller gives (the library gives the page's recorded size); with neither, a pixel
-  shape is refused. A `pct:` box needs none.
+  shape is refused. A `pct:` box needs none. A size that is not positive is no size.
+* **A malformed file is a `ValueError`**, which the import answers as 422: a baseline that is not
+  pairs of numbers, a rect with no width, numbers that do not parse.
 * **Only a transcription is a reading.** A `supplementing` annotation's `TextualBody` is the
   segment's reading, with its language and, when `creator` is a Person or Software with a name,
   its maker: the shape `GET /api/iiif/iiif/lines/{id}` writes. Any other body (a comment, a tag)
@@ -24,6 +26,7 @@ A georeferencing annotation is the `iiif-georef` format's and is not sniffed her
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
@@ -42,9 +45,47 @@ def _document(data: bytes) -> dict | None:
         doc = json.loads(data)
     except (ValueError, UnicodeDecodeError):
         return None
-    if isinstance(doc, dict) and doc.get("type") in ("AnnotationPage", "Annotation"):
+    if (isinstance(doc, dict) and doc.get("type") in ("AnnotationPage", "Annotation")
+            and isinstance(doc.get("items") or [], list)):
         return doc
     return None
+
+
+def _positive(size: tuple[int, int] | None) -> tuple[int, int] | None:
+    return size if size and size[0] > 0 and size[1] > 0 else None
+
+
+def _outline(selector: dict) -> list[list[float]] | None:
+    """An SvgSelector's outline in the SVG's own units: a polygon or rect, or a path of straight
+    absolute segments (`M`, `L`, `Z`). None for anything else (a curve, a circle)."""
+    svg = str(selector.get("value", "")).replace("'", '"')
+    try:
+        corners = _svg_polygon({"value": svg}, 1, 1)
+    except KeyError as exc:
+        raise ValueError(f"an SVG rect states no {exc.args[0]}") from exc
+    path = re.search(r'<path[^>]*\bd="([^"]+)"', svg)
+    if corners is not None or path is None:
+        return corners
+    corners = []
+    for command, numbers in re.findall(r"([A-Za-z])([^A-Za-z]*)", path.group(1)):
+        if command in "Zz":
+            continue
+        values = [float(n) for n in re.split(r"[\s,]+", numbers.strip()) if n]
+        if command not in "ML" or len(values) % 2:
+            return None
+        corners += [[values[i], values[i + 1]] for i in range(0, len(values), 2)]
+    if len(corners) > 1 and corners[-1] == corners[0]:
+        corners.pop()  # a path drawn back to its start states that corner once
+    return corners or None
+
+
+def _baseline(value: list, width: int, height: int) -> list[list[float]]:
+    def number(v: Any) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+    if not all(isinstance(p, list) and len(p) == 2 and number(p[0]) and number(p[1]) for p in value):
+        raise ValueError("a baseline must be a list of [x, y] pairs of numbers")
+    return [[px / width, py / height] for px, py in value]
 
 
 def _sniff(data: bytes) -> bool:
@@ -84,6 +125,7 @@ def _segment(page: SourcePage, annotation: dict, index: int,
              fallback: tuple[int, int] | None) -> PageSegment | None:
     source, selector = _source_and_selector(annotation.get("target"))
     name, stated = _image(source, selector)
+    stated, fallback = _positive(stated), _positive(fallback)
 
     def size() -> tuple[int, int]:
         if stated is None and fallback is None:
@@ -94,12 +136,15 @@ def _segment(page: SourcePage, annotation: dict, index: int,
         return stated or fallback
 
     granularity = annotation.get("textGranularity")
-    segment = PageSegment(kind=_KIND.get(granularity, "region"), ref=f"a{index}",
-                          kind_raw=granularity if isinstance(granularity, str) else None)
+    if not isinstance(granularity, str):
+        granularity = None
+    segment = PageSegment(kind=_KIND.get(granularity, "region"), ref=f"a{index}", kind_raw=granularity)
     if selector is not None and selector.get("type") == "SvgSelector":
-        segment.polygon = _svg_polygon(selector, *size())
-        if segment.polygon is None:
+        corners = _outline(selector)
+        if corners is None:
             return None
+        width, height = size()
+        segment.polygon = [[x / width, y / height] for x, y in corners]
     else:
         fragment = _XYWH.search(str(selector.get("value", "")) if selector is not None else str(name or ""))
         if fragment is None:
@@ -108,8 +153,7 @@ def _segment(page: SourcePage, annotation: dict, index: int,
         across, down = (100.0, 100.0) if fragment.group(1) in ("pct", "percent") else size()
         segment.rect = [x / across, y / down, w / across, h / down]
     if isinstance(annotation.get("baseline"), list):
-        width, height = size()
-        segment.baseline = [[px / width, py / height] for px, py in annotation["baseline"]]
+        segment.baseline = _baseline(annotation["baseline"], *size())
 
     if stated is not None and page.image_size is None:
         page.image_size = stated

@@ -274,8 +274,7 @@ def _action_format_import(db: Database, params: FormatImportParams, ctx: ActionC
         # the page's recorded size, places them; with neither the reader refuses, in words.
         from fichero_server.formats.w3c_annotation import read_annotations
 
-        target = db.get(Document, params.document_id)
-        width, height = (target.width, target.height) if target is not None else (None, None)
+        width, height = document.width, document.height
         try:
             page = read_annotations(data, (int(width), int(height)) if width and height else None)
         except ValueError as exc:
