@@ -1123,6 +1123,66 @@ workflow was designed). Read from the code at a6114b99b2. Nothing below is built
   page with its price. *Tests (to write):* `test_an_out_of_date_translation_is_offered` in
   fichero-server/tests/unit/recipes/.
 
+### 17. Remote runs on CPU as well as GPU (owner 2026-12-20, #8292; DRAFT until the owner rules)
+
+The owner's direction, paraphrased: Fichero works on CPU as well as GPU. A research cluster's allocation gives
+thousands of CPU core-hours, a Hugging Face CPU flavour costs cents an hour, and a `t4-small` GPU is $0.40 an hour.
+Today the remote runner asks for a GPU: its device defaults to `cuda:0` (`remote_read/runner.py:218`), the Slurm read
+asks for one GPU unless told otherwise (`remote_read/slurm.py:40`), and on a Hugging Face CPU flavour every page fails
+(#8290, item 5). A CPU place is a place like any other: slower for some steps, free or nearly free, and often idle.
+
+Which place a run goes to is not the person's question to answer. Fichero measures each place on a pilot and picks
+inside the person's cost cap and deadline, by the same rule as the choice of a model
+(`ai.choice.route.by-size-deadline-and-cap` in `ai/choosing-and-running-models.md`, #8278): the person need not
+choose, sees why in one line, and can change it. The Models and Providers window shows the places and their measured
+figures (`ui/models-and-compute-window.md`, section I).
+
+| Step | CPU | GPU |
+|---|---|---|
+| Find lines with Kraken | yes | yes |
+| Read with Kraken | yes | yes |
+| Read with a small vision model | only where a pilot on that place measured it | yes, first |
+| LoRA training | only where a pilot on that place measured it | yes, first |
+
+- `recipes-run.remote.step-declares-its-devices` — **[GAP]** (#8292) every step that can run remotely declares what it
+  can run on, as data on the step, by the table above: Kraken line finding and reading on CPU or GPU; small vision
+  model reading and LoRA training GPU-first, CPU allowed for a place only when a pilot measured it there. A plan that
+  places a step on a device it does not declare is refused before anything is sent, naming the step and the place.
+  Acceptance: a Kraken read placed on a CPU flavour is accepted; a vision-model read placed on a CPU place with no
+  measurement is refused with both named, and accepted once a measurement for that place exists. *Tests (to write):*
+  `test_remote_step_declares_devices` in the engine's remote-read unit tests.
+- `recipes-run.remote.runner-uses-the-device-it-finds` — **[GAP]** (#8292, #8290) the remote runner uses CUDA when the
+  machine has it and the CPU when it does not, with no flag needed, and writes the device it used in the job's row
+  ("on CPU, 8 cores" or "on GPU, T4"). A run on CPU is never a failure for being on CPU. Acceptance: a fake runner
+  with no CUDA reads a 3-page package on CPU, lands 3 pages and its row says CPU; the same package with CUDA says GPU.
+  *Tests (to write):* `test_runner_without_cuda_uses_cpu_and_lands_pages` in the engine's remote-read unit tests.
+- `recipes-run.remote.pilot-measures-each-place` — **[GAP]** (#8292) before a run of more than 200 pages is placed,
+  each place the person has that has no measurement for this step newer than 30 days reads a pilot of 20 of the run's
+  pages: each Hugging Face CPU flavour and GPU flavour in use, and each cluster's CPU and GPU partitions. The pilot
+  records pages an hour and cost per page for that step, place and device, with the date; pilot pages that landed are
+  kept and not read again. Acceptance: with two fake places, the pilot leaves two measurements and the run that
+  follows skips the 20 pages each already landed. *Tests (to write):* `test_pilot_measures_each_place_once` in the
+  engine's remote-read unit tests.
+- `recipes-run.remote.place-chosen-within-cap-and-deadline` — **[GAP]** (#8292, #8278) from the pilot's figures the
+  engine picks the place: among the places whose estimate meets the deadline, the cheapest that fits the cost cap;
+  with no deadline, the cheapest; when no place meets both, it says so and names the cheapest and the fastest. The
+  pick is served with one line that states the pick and the alternative ("CPU cluster: free under your allocation,
+  about 3 h for 2,000 pages; GPU: $1.20, 25 min"), and the person's change of place is kept for the run and can be
+  undone. Acceptance: with fake measurements, a $0 cap and a deadline the CPU place meets, the CPU place is picked;
+  with the same cap and a deadline it misses, the answer says no place meets both; with a $5 cap and a 1-hour
+  deadline, the GPU place is picked. *Tests (to write):* `test_place_chooser_picks_cpu_at_zero_cap_else_gpu` in the
+  engine's remote-read unit tests.
+- `recipes-run.remote.cpu-partitions-are-first-class` — **[GAP]** (#8292) a cluster's CPU partitions are places of
+  their own: the job asks for cores and memory per shard and no GPU, runs as an array job, and the cluster's row
+  carries the allocation's remaining core-hours as the scheduler reports them. Acceptance: the Slurm script written
+  for a CPU partition has no GPU request line and no `--nv`, and passes `--device cpu`; for a GPU partition it has
+  both. *Tests (to write):* `test_slurm_script_for_cpu_partition_has_no_gpu_request` in the engine's remote-read
+  unit tests.
+- `recipes-run.remote.shards-sized-from-the-pilot` — **[GAP]** (#8292) a shard holds the pages the pilot says that
+  place reads in 30 minutes, at least 1 and at most 500, so a CPU shard is smaller than a GPU shard of the same run
+  and a failed shard costs at most half an hour. Acceptance: with pilots of 40 and 800 pages an hour, shards are 20
+  and 400 pages. *Tests (to write):* `test_shards_sized_from_pilot_speed` in the engine's remote-read unit tests.
+
 ## Changes to existing behaviours
 
 1. **Resume after a crash resumes in place.** `activity.durable.lease-not-fail` (P) and
@@ -1392,6 +1452,33 @@ Each step builds the behaviour lines its issues cite in section 15; where a line
 #### Step 8.5 — Progress counts done work; a failed page stops only that page; a dense page is cut first (#7334, #6752)
 - Behaviours: `recipes-run.speed.progress-counts-done-work`, `recipes-run.steps.a-failed-page-stops-only-that-page`, `recipes-run.kraken.dense-pages-cut-first`
 - Tests: to write, with the tests those lines name
+- Size: M
+
+### Stage 9 — Remote runs on CPU as well as GPU (owner 2026-12-20, #8292; DRAFT until the owner rules)
+
+Each step is about one worker-hour and builds the lines of section 17; the window's side is Stage 8 of
+`ui/models-and-compute-window.md`.
+
+#### Step 9.1 — The runner uses the device it finds; steps declare their devices (#8292)
+- Behaviours: `recipes-run.remote.runner-uses-the-device-it-finds`, `recipes-run.remote.step-declares-its-devices`
+- Tests: test_runner_without_cuda_uses_cpu_and_lands_pages, test_remote_step_declares_devices (to write)
+- Size: M
+
+#### Step 9.2 — CPU partitions: no GPU request, cores and memory per shard, core-hours left (#8292)
+- Behaviours: `recipes-run.remote.cpu-partitions-are-first-class`
+- Tests: test_slurm_script_for_cpu_partition_has_no_gpu_request (to write)
+- Size: S
+
+#### Step 9.3 — The pilot measures each place; shards sized from it (#8292)
+- Behaviours: `recipes-run.remote.pilot-measures-each-place`, `recipes-run.remote.shards-sized-from-the-pilot`
+- Tests: test_pilot_measures_each_place_once, test_shards_sized_from_pilot_speed (to write)
+- Depends on: 9.1
+- Size: M
+
+#### Step 9.4 — The place chooser: within the cap and the deadline, one line, kept change (#8292)
+- Behaviours: `recipes-run.remote.place-chosen-within-cap-and-deadline`
+- Tests: test_place_chooser_picks_cpu_at_zero_cap_else_gpu (to write)
+- Depends on: 9.3
 - Size: M
 
 ## Test matrix

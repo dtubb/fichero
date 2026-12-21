@@ -821,6 +821,38 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   MainWindowHasNoModelsPaneTests (fichero/Tests/Unit/general/Views/Shell/, to write);
   `ModelsWindowSceneTests.swift` and `ModelsWindowLayoutTests.swift` changed to say the kind is not offered.
 
+### I. CPU and GPU side by side (owner 2026-12-20, #8292; DRAFT until the owner rules)
+
+The engine's side is `source/recipes-run.md`, section 17: the runner uses the device it finds, each place is measured
+on a pilot, and the place is picked inside the person's cap and deadline. This section is what the window shows of
+it. Empty: a place never measured says "not measured" with Measure…. Loading: while a pilot runs, its row says
+"measuring, 12 of 20 pages". Error: a place that cannot be reached keeps its last figures with their date and says
+why. No figure here is computed by the window; each is the engine's answer.
+
+- `models.place.hf-jobs-cpu-and-gpu-side-by-side` — **[GAP]** (#8292; app) the Hugging Face Jobs page of the window
+  lists its CPU flavours and its GPU flavours in one table, a row each: the flavour, its price an hour, and for each
+  step measured there the pages an hour and the cost per 1,000 pages, with the date of the measurement. A flavour with
+  no measurement says "not measured" and offers Measure…, which runs the pilot of
+  `recipes-run.remote.pilot-measures-each-place`. Acceptance: with one CPU and one GPU measurement served, both rows
+  show speed and cost; a third flavour shows "not measured". *Test:* HuggingFaceJobsPlacesTests
+  (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
+- `models.place.cluster-cpu-and-gpu-partitions` — **[GAP]** (#8292; app) a cluster's page lists its CPU partitions and
+  its GPU partitions side by side with the same columns, the cores and memory a shard asks for, and the allocation's
+  remaining core-hours and GPU-hours as the scheduler reported them, with the time they were read. Acceptance: a
+  cluster with one CPU and one GPU partition shows two rows and the remaining core-hours; a cluster whose scheduler
+  did not answer shows the last figures and their time. *Test:* ClusterPartitionsTests
+  (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
+- `models.place.step-where-it-runs-offers-both` — **[GAP]** (#8292, #7630; app) a step's "Where it runs" offers the CPU
+  and the GPU places the step declares (`recipes-run.remote.step-declares-its-devices`), the engine's pick first with
+  its one line ("CPU cluster: free under your allocation, about 3 h for 2,000 pages; GPU: $1.20, 25 min"), Change…
+  for the others and Undo back to the pick. A place the step does not declare is not offered. Acceptance: for a
+  Kraken read with a CPU and a GPU place measured, both are offered and the line names both; choosing the other and
+  Undo restores the pick. *Test:* StepWhereItRunsTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
+- `models.place.job-row-says-the-device` — **[GAP]** (#8292; app) a remote job's row in the window and in Activity says
+  the device the runner used, in the engine's words ("on CPU, 8 cores"; "on GPU, T4"), and a run on CPU carries no
+  warning. Acceptance: a finished CPU run's row says CPU and shows no failure mark. *Test:* RemoteJobRowDeviceTests
+  (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
+
 ## Build order
 
 ### Stage 1 — The window over the one list
@@ -980,6 +1012,20 @@ Engine first. The comparison itself is built by `source/readers.md` Stage 0; Ste
 - Behaviours: `models.search-and-compare.works-end-to-end`
 - Tests: test_model_search_add_compare_e2e.py, ModelsWindowUITests (fichero/Tests/UI/mac/) (to write)
 - Depends on: 7.3, 7.4
+- Size: M
+
+### Stage 8 — CPU and GPU side by side (owner 2026-12-20, #8292; DRAFT until the owner rules)
+
+After Stage 9 of `source/recipes-run.md` (the runner, the pilot and the chooser), which serves every figure shown.
+
+#### Step 8.1 — Hugging Face Jobs and a cluster: CPU and GPU rows with measured speed and cost (#8292)
+- Behaviours: `models.place.hf-jobs-cpu-and-gpu-side-by-side`, `models.place.cluster-cpu-and-gpu-partitions`
+- Tests: HuggingFaceJobsPlacesTests, ClusterPartitionsTests (to write)
+- Size: M
+
+#### Step 8.2 — A step's "Where it runs" offers both; the job's row says the device (#8292, #7630)
+- Behaviours: `models.place.step-where-it-runs-offers-both`, `models.place.job-row-says-the-device`
+- Tests: StepWhereItRunsTests, RemoteJobRowDeviceTests (to write)
 - Size: M
 
 ## Test matrix
