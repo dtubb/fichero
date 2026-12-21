@@ -1575,22 +1575,21 @@ first line supersedes one sentence of `panes.status-island.separates-connection-
   toolbar the Activity item sits beside the engine item, the two side by side as one group; it is not in the group
   that holds Search, and no other item stands between the engine item and the Activity item. The two stay separate
   items, each with its own popover. A saved toolbar layout from before this rule takes the declared place. *Test (to
-  write):* `fichero/Tests/Unit/general/Views/Shell/ToolbarGroupingTests.swift::activitySitsBesideTheEngineItem` and
-  `::activityIsNotInSearchsGroup`.
+  write):* ToolbarGroupingTests, activitySitsBesideTheEngineItem and activityIsNotInSearchsGroup.
 - `panes.toolbar.one-customizable-toolbar-per-window` — **[GAP]** (#8345; app; owner 2026-12-21; DRAFT; extends
   `panes.toolbar.owns-identity-namespace`, #3203) a window has one customizable toolbar, and each item identifier is
   declared in it exactly once, so opening a new window never throws: a second main window, and every other window
   the app opens, comes up with its toolbar and no exception for a duplicate item identifier. *Test (to write):*
-  `fichero/Tests/Unit/general/Views/Shell/CustomizableToolbarTests.swift::everyWindowDeclaresOneCustomizableToolbar`
-  and `::noToolbarItemIdentifierIsDeclaredTwice`; NewWindowToolbarUITests, openingASecondWindowDoesNotThrow.
+  CustomizableToolbarTests, everyWindowDeclaresOneCustomizableToolbar and noToolbarItemIdentifierIsDeclaredTwice;
+  NewWindowToolbarUITests, openingASecondWindowDoesNotThrow.
 - `panes.toolbar.sidebar-toggle-always-reopens` — **[GAP]** (#8344; app; owner 2026-12-21; DRAFT) the sidebar toggle
   always reopens a hidden sidebar, by every route: the toolbar's sidebar button, View › Show Sidebar and its key
   (`menus-and-commands.md`), and whichever way the sidebar was hidden (the button, the menu, its key, a drag of its
   edge, a workspace or a restored window). After any of them the sidebar is shown at a usable width and the button
   is back in its place (`panes.toolbar.sidebar-pair-once`); no state leaves the sidebar hidden with no control that
   brings it back. *Test (to write):*
-  `fichero/Tests/Unit/general/Models/SidebarColumnStateTests.swift::everyRouteReopensAHiddenSidebar`;
-  SidebarToggleUITests, theSidebarComesBackAfterEachWayOfHidingIt.
+  SidebarColumnStateTests, everyRouteReopensAHiddenSidebar; SidebarToggleUITests,
+  theSidebarComesBackAfterEachWayOfHidingIt.
 
 ## Build order (owner 2026-11-13, Mac first; each slice one reviewable commit with its tests)
 
