@@ -2183,7 +2183,7 @@ def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
     step is answered `superseded` (never park: that would act on the live step), so a new head or a passed step clears them."""
     rows = journal.rows()
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-    ids = [r["id"] for r in rows if r.get("event") == "alert" and r.get("lane") == lane_id and r.get("step") == step and r["id"] not in answered]
+    ids = [r["id"] for r in rows if r.get("event") == "alert" and r.get("lane") == lane_id and r.get("step") == step and r.get("id") and r["id"] not in answered]
     for i in ids:
         journal.append("alert-answer", id=i, action="superseded", ok=True, detail=why)
     return ids
@@ -2347,7 +2347,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
     rows = journal.rows()
     if alert_id == "all" and action == "dismiss":  # owner 2026-11-08: Dismiss All answers every open alert at once
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-        ids = list(dict.fromkeys(r["id"] for r in rows if r.get("event") == "alert" and r.get("id") not in answered))
+        ids = list(dict.fromkeys(r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered))
         for i in ids:
             journal.append("alert-answer", id=i, action="dismiss", ok=True, detail="dismissed with all, from the console")
         return 0, f"dismissed {len(ids)} open alert(s)"
@@ -2356,7 +2356,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
         # owner 2026-11-05: Dismiss "did nothing": 75 identical runner alerts were open, and each click only showed the next one. It
         # answers every open alert of the same kind (lane, step, and the text before its first `;` with the numbers masked)
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-        same = [r["id"] for r in rows if r.get("event") == "alert" and r.get("id") not in answered and r.get("id") != alert_id
+        same = [r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered and r.get("id") != alert_id
                 and _alert_kind(r) == _alert_kind(a)]
         journal.append("alert-answer", id=alert_id, action="dismiss", ok=True, detail="dismissed from the console")
         for other in dict.fromkeys(same):
