@@ -140,7 +140,9 @@ def _spacy_page_claims(text: str, model: str) -> list[dict[str, Any]]:
     pass the same gates a model's do below and land unreviewed, for a person to accept or reject."""
     from fichero_server.knowledge.spacy_svo import filter_proposals, propose_triples
 
-    language = (model or "es").split("_", 1)[0] or "es"
+    language = (model or "").split("_", 1)[0]
+    if not language:
+        raise ValueError(f"the parser model {model!r} names no language (expected e.g. 'es_core_news_sm'); no language is assumed")
     kept, _rejected = filter_proposals(propose_triples(text, language=language), text)
     return [{"subject": t.subject, "verb": t.verb, "object": t.object, "source_text": t.sentence,
              "epistemic_status": "", "claim_type": "", "date": "", "place": ""} for t in kept]
