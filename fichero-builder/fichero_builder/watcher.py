@@ -144,7 +144,7 @@ def refusals(spend: Spend, kind: str, model: str, provider: str = "") -> list[st
         out.append(f"provider {provider!r} bills by use and harness.toml [spend.week_usd] gives it no weekly cap: no cap, no start")
     if spend.day_usd <= 0:
         out.append("harness.toml [spend] must set day_usd above 0: no cap, no start")
-    if kind != "pi" and price_for(model, spend) is None:  # a Pi session file carries its own price per turn
+    if kind not in ("pi", "codex", "agy") and price_for(model, spend) is None:  # a Pi session file carries its own price per turn; a CLI worker (codex, agy) is on a subscription, counted in tokens
         out.append(f"harness.toml [spend].prices has no price for {model!r}: unknown price, no start")
     return out
 

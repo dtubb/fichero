@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import client, codemap, journal, milestone, models, session, try_run, watcher
+from fichero_builder import cli_worker, client, codemap, journal, milestone, models, session, try_run, watcher
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -513,6 +513,8 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                     procs.tell(pane, f"Hand off now ({d.split(': ', 1)[1]}). Finish this step, commit, update {handoff.name} so a successor "
                                      f"can continue without asking, and end your turn with the exact line {HANDOFF_READY}.")
         if any(d.startswith("park") for d in decisions):
+            if state.get("rate_limited"):
+                cli_worker.note_quota(journal.STATE, provider)  # #8216: the [cli_workers] overflow reads this
             procs.stop(pane)
             end = "parked"
             break

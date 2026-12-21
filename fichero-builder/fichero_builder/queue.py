@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -2664,7 +2664,6 @@ def launch_agents(root, out, *, branch: str | None = None, state=None, tick_s: f
                                       "StandardOutPath": str(logs / f"{name}.log"), "StandardErrorPath": str(logs / f"{name}.log"), **when}))
         paths.append(f)
     return paths
-
 
 
 def load_agents(paths, run=subprocess.run) -> list[str]:
@@ -5371,6 +5370,8 @@ def worker_kind(mdl: dict, role: str) -> tuple[str, tuple]:
     provider = models.for_role(mdl, role).provider if role else "claude-code"
     if provider == "claude-code":
         return "claude", ()
+    if kind := cli_worker.KIND.get(provider):  # #8216: the codex and antigravity CLIs, one headless session per step
+        return kind, ()
     if not (agent_dir := str(mdl.get("pi_agent_dir") or "")):
         raise RuntimeError(f"[models].{role} runs on {provider!r} (a Pi session) and harness.toml [models].pi_agent_dir names no agent dir")
     return "pi", ("--provider", provider, "--agent-dir", agent_dir)
@@ -5410,8 +5411,6 @@ def check_head(root, lane_id: str, w=None) -> tuple[int, str]:
     with w.ladder_slot(f"{lane_id} (Run check)", files, check_tool.load(a.pinned).parallel):
         r = w.do_check(a, repo, branch, head, str(journal.STATE / f"ladder-{lane_id}-check.json"))
     return (0, f"{lane_id} at {head[:9]}: GREEN") if r.get("ok") else (1, f"{lane_id} at {head[:9]}: RED at {r.get('failed') or '?'}")
-
-
 
 
 def build_head(root, lane_id: str, w=None) -> tuple[int, str]:
@@ -6025,7 +6024,7 @@ def real_procs(root) -> Procs:
 
     def role_of(lane, step=None) -> str:
         """The [models] role a start runs on: the step's own `model_role` (a burn triage), else the lane's, else '' = [models].builder."""
-        return (step or {}).get("model_role") or lane.get("role", "")
+        return (step or {}).get("model_role") or lane.get("role", "") or (step or {}).get("routed_role", "")
 
     def model_for(lane, step=None) -> tuple[str, dict]:
         """The lane's model from the live harness.toml [models], read at each start (2026-11-28 08:20: builder went to sonnet in the
@@ -6038,6 +6037,7 @@ def real_procs(root) -> Procs:
             return models.for_role(mdl, role).model, mdl
 
     def start(lane, step):
+        cli_worker.route(root, lane, step, role_of(lane, step), [x["id"] for x in load()])  # #8216: the [cli_workers] switch
         model, live = model_for(lane, step)
         step["ran_on"] = model = models.up_model(models.step_model(step, model), step.get("model_up", ""))  # #8216: a sized step's model, one up after a red; local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
         kind = worker_kind(live, role_of(lane, step))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made

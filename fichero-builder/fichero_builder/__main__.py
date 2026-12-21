@@ -11,7 +11,7 @@ from pathlib import Path
 
 import json
 
-from fichero_builder import check_tool, client, journal, models, spec_tool, steps, work
+from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, work
 from fichero_builder import run as run_mod
 
 # `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
@@ -71,7 +71,7 @@ def main(argv=None) -> int:
     r.add_argument("--root", default=str(Path.cwd()))
     r.add_argument("--name", default=f"worker-{int(time.time())}")
     r.add_argument("--model", help="default [models].builder of --root's harness.toml (no model name is written in code)")
-    r.add_argument("--kind", default="claude", choices=["claude", "pi"])
+    r.add_argument("--kind", default="claude", choices=["claude", "pi", "codex", "agy"])
     r.add_argument("--provider", default="anthropic", help="pi: the provider in Pi's models.json")
     r.add_argument("--agent-dir", help="pi: an OWNER-owned Pi agent dir holding models.json (prices and base URLs the cap trusts); required for --kind pi")
     r.add_argument("--scratch", help="pi: the scratch path the policy allows writes under (default $TMPDIR)")
@@ -939,6 +939,12 @@ def main(argv=None) -> int:
         scratch = Path(a.scratch or os.environ.get("TMPDIR", "/tmp"))
         procs = pi_rpc.pi_procs(root=a.root, scratch=scratch, provider=a.provider, session_dir=scratch / "pi-sessions" / a.name,
                                 agent_dir=agent_dir)
+    elif a.kind in cli_worker.KINDS:  # #8216: codex and antigravity, headless in the worktree
+        from fichero_builder import jail as jail_mod, profiles, start_tool
+        prov = cli_worker.PROVIDER[a.kind]
+        scratch = Path(a.scratch or os.environ.get("TMPDIR", "/tmp"))
+        procs = cli_worker.cli_procs(root=a.root, provider=prov, model=a.model, cfg=cli_worker.config(a.root), log_dir=scratch / "cli-sessions" / a.name,
+                                     trailer=profiles.trailer(a.model, cli_worker.HARNESS[prov], a.root), wall=lambda r: start_tool.refusals(r, jail_mod.load(r)))
     else:
         procs = run_mod.real_procs(Path.home(), a.worktree, a.root, a.pinned)
         if a.host:
@@ -948,7 +954,7 @@ def main(argv=None) -> int:
             procs.predict = lambda head: ""
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
-                      provider=a.provider if a.kind == "pi" else "claude-code", attach=a.attach, outstanding=not a.idle, base_sha=a.base)
+                      provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base)
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
 
 
