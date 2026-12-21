@@ -502,11 +502,12 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   normalise and translate by distilling a cloud model (`distill.teacher.*`). *Test (to write):* test_proposal_appears_at_threshold_5941.py
   (199 new lines: no offer; 200: one offer with time, place and cost; after Train, the count restarts).
 - `training.propose.names-tagger` — **[GAP]** (#5536, #5556) the names row trains spaCy on confirmed mentions
-  on this Mac (the Start plan's offer starts `training.start_names_here` once the names set can train a tagger, and
-  says what is missing until then: `test_names_train_offer.py`) or on Hugging Face, or a Create ML word tagger, and is scored by precision and recall per kind. The set it
+  on this Mac or on Hugging Face, or a Create ML word tagger, and is scored by precision and recall per kind. The set it
   trains on, the trainer and the pages that count are `kg.teach.names-set-from-corrections`,
   `kg.teach.spacy-trained-on-this-mac` and `kg.teach.page-is-checked-for-names` (`kg/kg-confidence-and-provenance.md`,
-  section K); this line is the row on the sheet.
+  section K); this line is the row on the sheet. Built: the Start plan's names offer starts `training.start_names_here` on
+  this Mac once the names set can train a tagger and says what is missing until then (`recipes/train_offers.py`); tested in
+  `fichero-server/tests/unit/recipes/test_names_train_offer.py`. Not built: Hugging Face, Create ML, the sheet row.
 - `training.propose.tesseract-line-reader` — **[GAP]** (#5554; added 2026-11-30 from the milestone mapping; the prose is
   in `distillation.md`, "Best practice the loop enforces") Tesseract's line reader is fine-tuned from line images and
   their corrected text (tesstrain, starting from the language's data), on the CPU; the result is a model in the project
