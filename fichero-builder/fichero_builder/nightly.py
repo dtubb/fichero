@@ -273,8 +273,7 @@ def _perf_part(r: Runners, sha: str, night: str) -> None:
         log = str(keep_log(night, "perf", out))
     except OSError as e:
         log, out = "", f"{out}\nlog not kept: {e}"
-    m = perf_rung.PERF_LINE.search(out)
-    verdict = "red" if rc else perf_rung.verdict(json.loads(m.group(1)) if m else None)
+    verdict = "red" if rc else perf_rung.verdict(perf_rung.read(out))
     journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
 
 

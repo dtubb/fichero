@@ -116,6 +116,14 @@ def test_a_perf_run_with_no_result_line_is_refused_not_green(state):
     assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == ["perf-refused"]
 
 
+@pytest.mark.parametrize("out", ["PERF-RESULT {bad}\n", 'PERF-RESULT {"ok": tru}\n'])
+def test_a_garbled_perf_result_line_is_refused_and_never_raises_out_of_the_night(state, out):
+    n = Night()
+    n.runners.perf = lambda sha: (0, out)
+    assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
+    assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == ["perf-refused"]
+
+
 def test_perf_runs_after_the_parts_and_a_red_perf_never_blocks_the_night(state):
     """#8256: perf is the nightly's (idle machine, its own timeout), never a train's or a check's; its red is a row, not a red night."""
     n = Night()
