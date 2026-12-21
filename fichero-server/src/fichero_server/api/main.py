@@ -2366,9 +2366,9 @@ def _read_dependency_versions() -> dict[str, str]:
         # rest of `_static_dependency_versions()`), not runtime-provisioned
         # — kept in this try/except only because status() still does an
         # import-check, which can legitimately fail on a broken build.
-        from fichero_server.llm.kraken_runtime import runtime_status
+        from fichero_server.llm.kraken_runtime import installed_version
 
-        kraken_version = runtime_status().get("kraken_version")
+        kraken_version = installed_version()  # metadata only: runtime_status() imports scipy (#8258)
         if kraken_version:
             deps["kraken"] = str(kraken_version)
     except Exception as exc:  # noqa: BLE001 -- same reasoning as the mlx branch above
@@ -2643,10 +2643,10 @@ def _reset_dependency_report() -> None:
 
 
 def _sharing_health():
-    from fichero_server.db.app import get_app_db  # lazy: app-import budget (#3950)
-    from fichero_server.security.sharing_report import sharing_report
+    """The sharing block from the last background reading: health never opens the app database or runs Tailscale (#8258)."""
+    from fichero_server.security.sharing_report import health_block
 
-    return sharing_report(get_app_db())
+    return health_block()
 
 
 def _with_server_proof(response: HealthResponse, nonce: str | None) -> HealthResponse:

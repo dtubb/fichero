@@ -823,14 +823,20 @@ def _libraries_load() -> bool:
     return True
 
 
+def installed_version() -> str | None:
+    """Kraken's bundled version from its package metadata, or None when it is absent. Imports nothing
+    (`runtime_status` loads scipy and numpy to say whether the libraries load: health must not, #8258)."""
+    if not is_installed():
+        return None
+    try:
+        return importlib.metadata.version("kraken")
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
 def runtime_status() -> dict[str, object]:
     installed = is_installed()
-    version: str | None = None
-    if installed:
-        try:
-            version = importlib.metadata.version("kraken")
-        except importlib.metadata.PackageNotFoundError:
-            version = None
+    version = installed_version()
     loads = installed and _libraries_load()
     return {
         "installed": installed,
