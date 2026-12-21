@@ -98,7 +98,8 @@ final class StatementHistoryTests: XCTestCase {
     }
 
     func testAChangeNobodyRecordedSaysSo() throws {
-        let json = #"{"items":[{"id":"r","claim_id":"c","kind":"edit","before":{"text":"a"},"created_at":"2026-12-17T10:00:00Z"}],"count":1}"#
+        let json = #"{"items":[{"id":"r","claim_id":"c","kind":"edit","before":{"text":"a"},"#
+            + #""created_at":"2026-12-17T10:00:00Z"}],"count":1}"#
         let revisions = try answer(json)
         XCTAssertEqual(History.versions(revisions: revisions, current: ["text": .string("b")])[1].actor, .unrecorded)
     }
