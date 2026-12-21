@@ -142,7 +142,14 @@ extension EmbeddedBackendService {
 
     // Promoted from `private` to internal: called by launchEmbeddedBackend in
     // the Spawn extension file.
-    /// The TLS-prep arguments for local access; also the cache key's arguments (#5228).
+    /// Local socket mode with sharing off: the engine serves no TLS, so nothing is prepared and no second engine
+    /// process is spawned to prepare it (#8258). TLS is prepared only when sharing or remote access is on.
+    static var skipsTLSPreparation: Bool {
+        guard !RemoteAccessConfig.hostingEnabled, case .uds = EngineConfig.transportMode else { return false }
+        return true
+    }
+
+    /// The TLS-prep arguments for local access over TCP; also the cache key's arguments (#5228).
     static let localAccessTLSArguments = ["--prepare-local-access"]
 
     /// The TLS-prep arguments when sharing is on; also the cache key's arguments (#5228).
