@@ -57,3 +57,9 @@ def test_export_writes_lang_dir_and_confidence():
     assert _words(again)["Dns"].reading_confidence == pytest.approx(0.88)
     assert any(s.direction == "rtl" and s.language == "he" for s in again.segments)
     assert "שלום" in _words(again)
+
+
+@pytest.mark.parametrize("wconf", ["9a", "nan", "inf", "-5", "101", ""])
+def test_a_malformed_or_non_finite_x_wconf_is_skipped_not_fatal(wconf):
+    data = f'<html><body><div class="ocr_page" title="bbox 0 0 9 9"><span class="ocrx_word" title="bbox 1 1 2 2; x_wconf {wconf}">a</span></div></body></html>'.encode()
+    assert _words(read_page("hocr", data))["a"].reading_confidence is None

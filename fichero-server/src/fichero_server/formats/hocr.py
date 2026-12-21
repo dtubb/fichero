@@ -22,6 +22,7 @@ mapping loses nothing.
 
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -204,8 +205,14 @@ def read(data: bytes) -> SourcePage:
             segment.language = element.get("lang")
         segment.direction = _direction(element.get("dir"))
         if kind == "word" and props.get("x_wconf"):
-            # hOCR's x_wconf is 0-100; the model's confidence is 0-1.
-            segment.reading_confidence = float(props["x_wconf"]) / 100
+            # hOCR's x_wconf is 0-100; the model's confidence is 0-1. A value that is not a number in that
+            # range is skipped (it stays in `foreign` below), never fatal to the import.
+            try:
+                wconf = float(props["x_wconf"])
+            except ValueError:
+                wconf = -1.0
+            if math.isfinite(wconf) and 0 <= wconf <= 100:
+                segment.reading_confidence = wconf / 100
         for key, value in props.items():
             if key not in ("bbox", "baseline"):
                 segment.foreign[f"hocr:{key}"] = value

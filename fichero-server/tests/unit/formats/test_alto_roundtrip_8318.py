@@ -96,3 +96,11 @@ def test_import_gives_the_document_the_pages_language_when_it_has_none(db, clien
     db.save(other)
     assert client.post(f"/api/documents/{other.id}/import", files={"file": ("probe.xml", PROBE, "application/xml")}).status_code == 200
     assert db.get(Doc, other.id).language == "German"
+
+
+@pytest.mark.parametrize("wc", ["9a", "nan", "inf", "-0.1", "1.5"])
+def test_a_malformed_or_out_of_range_wc_is_skipped(wc):
+    from fichero_server.formats import read_page
+
+    data = PROBE.replace(b'WC="0.88"', f'WC="{wc}"'.encode())
+    assert _word(read_page("alto", data), "Dns").reading_confidence is None

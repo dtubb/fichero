@@ -34,6 +34,7 @@ and any further named order is a declared loss.
 
 from __future__ import annotations
 
+import math
 import unicodedata
 from typing import Any
 
@@ -352,8 +353,9 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
                 segment.foreign["alto:HYP"] = following.get("CONTENT") or ""
         if element.get("STYLEREFS") and kind != "character":
             segment.foreign["alto:STYLEREFS"] = element.get("STYLEREFS")
-        if kind == "word" and _float(element.get("WC")) is not None:
-            segment.reading_confidence = _float(element.get("WC"))
+        wc = _float(element.get("WC")) if kind == "word" else None
+        if wc is not None and math.isfinite(wc) and 0 <= wc <= 1:
+            segment.reading_confidence = wc
         # ALTO's LANG is `xsd:language` -- a BCP 47 TAG, where PAGE XML's
         # primaryLanguage is a closed list of NAMES. The two interchange formats
         # disagree, so whichever the model stores, one export has to map.
