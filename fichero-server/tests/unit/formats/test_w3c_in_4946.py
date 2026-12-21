@@ -33,6 +33,10 @@ SIZE = (4000, 3000)
 GEOREF = Path(__file__).parent / "fixtures" / "allmaps_paris_thin_plate_spline.georef.json"
 
 
+def _flat(points) -> list[float]:
+    return [value for point in points for value in point]
+
+
 def _page(*items: dict) -> bytes:
     return json.dumps({"@context": "http://www.w3.org/ns/anno.jsonld", "id": f"{CANVAS}/annotations",
                        "type": "AnnotationPage", "items": list(items)}).encode()
@@ -85,7 +89,7 @@ class TestShapes:
 
     def test_a_straight_svg_path_is_the_segments_outline(self):
         [segment] = read_annotations(_page(_tag_on_a_path()), SIZE).segments
-        assert segment.polygon == pytest.approx([[0.1, 0.1], [0.5, 0.1], [0.5, 0.5]])
+        assert _flat(segment.polygon) == pytest.approx([0.1, 0.1, 0.5, 0.1, 0.5, 0.5])
 
     def test_a_percent_box_needs_no_page_size(self):
         item = _line("l1", "en la ciudad", f"{CANVAS}#xywh=pct:10,20,50,5")
@@ -126,8 +130,8 @@ class TestText:
         page = read_annotations(_page(first, second), SIZE)
         one, two = page.segments
         assert (one.kind, two.kind) == ("line", "line")
-        assert one.polygon == pytest.approx([[0.1, 0.1], [0.5, 0.1], [0.5, 0.15], [0.1, 0.15]])
-        assert one.baseline == pytest.approx([[0.1, 0.14], [0.5, 430 / 3000]])
+        assert _flat(one.polygon) == pytest.approx([0.1, 0.1, 0.5, 0.1, 0.5, 0.15, 0.1, 0.15])
+        assert _flat(one.baseline) == pytest.approx([0.1, 0.14, 0.5, 430 / 3000])
         assert one.readings == [("transcription", "en la ciudad de Santa Fe")]
         assert one.language == "es"
         assert one.reading_maker == {"type": "Person", "name": "historian"}
@@ -158,7 +162,8 @@ class TestItImportsAsAPass:
         doc = self._document(db, width=SIZE[0], height=SIZE[1])
         path = tmp_path / "lines.json"
         path.write_bytes(_page(_line("l1", "en la ciudad", f"{CANVAS}#xywh=400,600,1600,150"),
-                               _line("l2", None, f"{CANVAS}#xywh=400,900,1600,150")))
+                               _line("l2", None, f"{CANVAS}#xywh=400,900,1600,150"),
+                               {**_comment_on_a_box(), "target": CANVAS}))
         registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(path)}, BOOT)
         [pass_row] = [p for p in db.all(SegmentPass) if p.document_id == doc.id]
         segments = [s for s in db.all(Segment) if s.pass_id == pass_row.id]

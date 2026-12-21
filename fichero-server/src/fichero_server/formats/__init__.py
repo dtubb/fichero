@@ -245,7 +245,7 @@ def _registry() -> dict[str, FormatSpec]:
     if not _builtins_loaded:
         _builtins_loaded = True
         from fichero_server.formats import (  # noqa: F401
-            alto, hocr, iiif_georef, pagexml, plain_text, qgis_points, tei, tesseract_box, yolo,
+            alto, hocr, iiif_georef, pagexml, plain_text, qgis_points, tei, tesseract_box, w3c_annotation, yolo,
         )
     return _REGISTRY
 

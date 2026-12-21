@@ -369,18 +369,34 @@ def _svg_size(svg: str) -> tuple[int, int] | None:
 
 
 def _svg_polygon(selector: dict, width: int, height: int) -> list[list[float]] | None:
+    """The outline an SvgSelector states, normalised: a `polygon`, a `rect`, or a `path` of straight
+    absolute segments (`M`, `L`, `Z`). None for anything else (a curve, a circle): its outline
+    is not worked out here."""
     svg = str(selector.get("value", ""))
-    points = re.search(r'<polygon[^>]*\bpoints="([^"]+)"', svg)
+    points = re.search(r"<polygon[^>]*\bpoints=[\"']([^\"']+)[\"']", svg)
     if points:
         numbers = [float(n) for n in re.split(r"[\s,]+", points.group(1).strip()) if n]
         return [[numbers[i] / width, numbers[i + 1] / height] for i in range(0, len(numbers) - 1, 2)]
     rect = re.search(r"<rect\b([^>]*)>", svg)
     if rect:
-        attrs = dict(re.findall(r'(\w+)="([^"]*)"', rect.group(1)))
+        attrs = dict(re.findall(r"(\w+)=[\"']([^\"']*)[\"']", rect.group(1)))
         x, y = float(attrs.get("x", 0)), float(attrs.get("y", 0))
         w, h = float(attrs["width"]), float(attrs["height"])
         return [[x / width, y / height], [(x + w) / width, y / height],
                 [(x + w) / width, (y + h) / height], [x / width, (y + h) / height]]
+    path = re.search(r"<path[^>]*\bd=[\"']([^\"']+)[\"']", svg)
+    if path:
+        corners: list[list[float]] = []
+        for command, numbers in re.findall(r"([A-Za-z])([^A-Za-z]*)", path.group(1)):
+            if command in "Zz":
+                continue
+            values = [float(n) for n in re.split(r"[\s,]+", numbers.strip()) if n]
+            if command not in "ML" or len(values) % 2:
+                return None
+            corners += [[values[i] / width, values[i + 1] / height] for i in range(0, len(values), 2)]
+        if len(corners) > 1 and corners[-1] == corners[0]:
+            corners.pop()  # a path drawn back to its start states that corner once
+        return corners or None
     return None
 
 
