@@ -16,7 +16,7 @@ PROBE = textwrap.dedent(
     """
     import json, sys
     import fichero_server.api.main as m
-    loaded = sorted(name for name in {deferred!r} if name in sys.modules)
+    loaded = sorted(name for name in DEFERRED_NAMES if name in sys.modules)
     included = {id(route.original_router) for route in m.app.routes if hasattr(route, "original_router")}
     missing = sorted(
         prefix + (getattr(router, "prefix", "") or "")
@@ -24,14 +24,14 @@ PROBE = textwrap.dedent(
         if id(router) not in included
     )
     routers = len(included)
-    print("PROBE" + json.dumps({{"loaded": loaded, "missing": missing, "routers": routers}}))
+    print("PROBE" + json.dumps({"loaded": loaded, "missing": missing, "routers": routers}))
     """
 )
 
 
 def _probe() -> dict:
     done = subprocess.run(
-        [sys.executable, "-c", PROBE.format(deferred=DEFERRED)],
+        [sys.executable, "-c", PROBE.replace("DEFERRED_NAMES", repr(DEFERRED))],
         capture_output=True, text=True, timeout=900,
     )
     assert done.returncode == 0, " | ".join(done.stderr.strip().splitlines()[-4:])
