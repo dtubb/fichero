@@ -26,6 +26,10 @@ struct RecipesWindow: View {
                 RecipesEditorView(library: library, selection: selection)
                     .modifier(LibraryTreeEnvironment(library: library, windowState: windowState, executionObserver: executionObserver))
                     .environment(FeatureManager.shared)
+                    .inspector(isPresented: .constant(true)) {
+                        RecipesInspectorView(library: library, selection: selection)
+                            .inspectorColumnWidth(min: 260, ideal: 300, max: 420)
+                    }
             } else {
                 ContentUnavailableView("Open a project to see its recipe.", systemImage: "list.bullet.rectangle")
             }
