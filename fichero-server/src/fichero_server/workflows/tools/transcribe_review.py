@@ -123,6 +123,31 @@ _SHOWN_LINE = re.compile(r"^[0-9a-f]{32} \| ", re.MULTILINE)
 _SETTLE_ROW = re.compile(r"^their version of ([0-9a-f]{32}): ")
 
 
+_HEX_ID = re.compile(r"\b[0-9a-f]{32}\b")
+#: An answer line that starts with a short line number (`L12 | ...`), the form `short_line_ids` sends.
+_SHORT_LINE = re.compile(r"^L(\d+)(?= \|)", re.MULTILINE)
+
+
+def short_line_ids(prior_text: Any) -> tuple[Any, dict[str, str]]:
+    """The context with each listed line's 32-hex segment id replaced by `L1`, `L2`, ... (numbered across the
+    texts, so one number is one line), and {short: id} to put the ids back in the model's answer (`restore_line_ids`).
+    An id named elsewhere in the context (a line's script, a settle row) is shortened the same way."""
+    texts = list(prior_text) if isinstance(prior_text, list) else [prior_text or ""]
+    short_of: dict[str, str] = {}
+    for text in texts:
+        for row in str(text).split("\n"):
+            if _SHOWN_LINE.match(row) and row[:32] not in short_of:
+                short_of[row[:32]] = f"L{len(short_of) + 1}"
+    swapped = [_HEX_ID.sub(lambda m: short_of.get(m.group(0), m.group(0)), str(text)) for text in texts]
+    return (swapped if isinstance(prior_text, list) else swapped[0]), {v: k for k, v in short_of.items()}
+
+
+def restore_line_ids(answer: str, ids: dict[str, str]) -> str:
+    """The model's answer with each leading `L<n>` put back to its segment id; one the page never listed stays as
+    it came, and so is not tied to a line."""
+    return _SHORT_LINE.sub(lambda m: ids.get(m.group(0), m.group(0)), answer)
+
+
 def shows_segment_lines(prior_text: Any) -> bool:
     """Whether the context given to the model lists a page's lines by segment id."""
     shown = prior_text if isinstance(prior_text, list) else [prior_text or ""]
@@ -271,7 +296,9 @@ def _only_unsure(prior_text: Any, below: float, model: str) -> tuple[Any, list[s
 async def _review_whole_page(inputs: dict[str, Any], state: State, llm_config: LLMConfig, prior_text: Any,
                              prompt: str, files: list, documents: list, input_metadata: Any,
                              update_page_content: bool) -> dict[str, Any]:
-    """The review as it always was: the model is shown the page and its lines' text."""
+    """The review as it always was: the model is shown the page and its lines' text, each line by a short number
+    that is put back to its segment id in the answer before anything is saved."""
+    prior_text, ids = short_line_ids(prior_text)
     tool_config = VisionToolConfig(
         artifact_type="transcription_review",
         update_page_content=update_page_content,
@@ -296,7 +323,7 @@ async def _review_whole_page(inputs: dict[str, Any], state: State, llm_config: L
         # transcription, with `update_page_content=True` writing it to the page
         # as well. Strip delimited reasoning; raise on anything still
         # commentary-shaped so the run goes red.
-        postprocess_text=sanitize_transcription,
+        postprocess_text=lambda text: restore_line_ids(sanitize_transcription(text), ids),
     )
 
 

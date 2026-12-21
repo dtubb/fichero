@@ -337,10 +337,11 @@ async def test_the_review_is_shown_each_lines_confidence_5724(page, monkeypatch)
     _set_confidence(page, second, 0.41)
     result = await _review(page, monkeypatch, "\n".join(
         f"{r.id} | certain | {t}" for r, t in zip((first, second, third), KRAKEN_READS)))
+    # the lines are shown by a short number, L1.. in reading order, not the 32-hex id (#8220)
     shown = {line.split(" | ")[0]: line.split(" | ") for line in result["prompt"].splitlines()
-             if line[:32] in {first.id, second.id, third.id} and " | " in line and "|" in line[32:40]}
-    assert shown[second.id][3] == "0.41" and shown[second.id][4] == KRAKEN_READS[1]
-    assert shown[first.id][3] == "-"  # none stated: said so, not guessed
+             if line.split(" | ")[0] in {"L1", "L2", "L3"} and line.count(" | ") >= 4}
+    assert shown["L2"][3] == "0.41" and shown["L2"][4] == KRAKEN_READS[1]
+    assert shown["L1"][3] == "-"  # none stated: said so, not guessed
 
 
 @pytest.mark.asyncio
@@ -473,7 +474,7 @@ async def test_a_page_over_the_models_budget_is_sent_the_lines_that_fit_and_told
     first, second, third = _lines(page)
     monkeypatch.setattr(cards, "prefill_tokens_for", lambda model: 1)  # room for the first line only
     result = await _review(page, monkeypatch, f"{first.id} | certain | el dicho escriuano")
-    assert first.id in result["prompt"] and third.id not in result["prompt"]
+    assert "L1 | " in result["prompt"] and "L3 | " not in result["prompt"]  # lines are shown by short number (#8220)
     assert "2 of the page's 3 lines were left out" in result["prompt"]
     assert _counting(page)[0] == "el dicho escriuano"
     assert any("left out" in note for note in result.get("notes") or [])
@@ -511,4 +512,4 @@ async def test_the_budget_counts_the_prompt_and_the_image_not_only_the_lines_564
     first, second, third = _lines(page)
     monkeypatch.setattr(cards, "prefill_tokens_for", lambda model: 200)  # the lines alone (~60 tokens) fit; the prompt (~500) does not
     result = await _review(page, monkeypatch, f"{first.id} | certain | el dicho escriuano")
-    assert third.id not in result["prompt"] and "left out" in result["prompt"]
+    assert "L3 | " not in result["prompt"] and "left out" in result["prompt"]
