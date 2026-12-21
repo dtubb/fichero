@@ -22,6 +22,10 @@ def _quiet_network(monkeypatch, *, tailnet="", forward="none", lan="192.0.2.10")
 
 
 def _health(two_macs):
+    from fichero_server.security import sharing_report
+
+    # Health serves the last background reading (#8258): take one now, so the answer reflects what the test set up.
+    sharing_report.read_now()
     # No project named: the engine's own answer, which is what a tester or the Add Device sheet reads.
     return two_macs["a"].get("/api/health", headers={"X-Fichero-Library-Path": ""})
 
