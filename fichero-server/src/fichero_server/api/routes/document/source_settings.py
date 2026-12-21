@@ -64,6 +64,7 @@ from fichero_server.llm.language_policy import (
 from fichero_server.models import Document
 from fichero_server.models.knowledge import ProvenanceKind
 from fichero_server.models.source_declarations import (
+    NODE_FACT_KEYS,
     PROJECT_FACT_KEYS,
     UnknownProjectFact,
     UnknownScript,
@@ -218,6 +219,8 @@ def _action_source_setting_set(
         raise _as_http_error(UnknownSettingLevel(params.level))
     if params.key not in PROJECT_FACT_KEYS:
         raise _as_http_error(UnknownProjectFact(params.key))
+    if params.level != LEVEL_PROJECT_PARAM and params.key not in NODE_FACT_KEYS:
+        raise HTTPException(status_code=422, detail=f"{params.key} is a fact of the project alone, not of a node")
     if not params.value:
         raise HTTPException(status_code=422, detail="value is empty: use source_setting.clear")
     try:
@@ -309,6 +312,8 @@ def _action_source_setting_clear(
         raise _as_http_error(UnknownSettingLevel(params.level))
     if params.key not in PROJECT_FACT_KEYS:
         raise _as_http_error(UnknownProjectFact(params.key))
+    if params.level != LEVEL_PROJECT_PARAM and params.key not in NODE_FACT_KEYS:
+        raise HTTPException(status_code=422, detail=f"{params.key} is a fact of the project alone, not of a node")
 
     if params.level == LEVEL_PROJECT_PARAM:
         was = getattr(project_facts(db), params.key)
