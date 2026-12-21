@@ -35,7 +35,12 @@ final class CompareReadersStore {
     func start() {
         guard loading == nil else { return }
         failure = nil
-        loading = Task { await load(); loading = nil }
+        loading = Task { await answerOnce() }
+    }
+
+    private func answerOnce() async {
+        await load()
+        loading = nil
     }
 
     /// Stops the wait: said in words, with Try Again, never a spinner that just goes.
