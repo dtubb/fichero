@@ -3808,6 +3808,23 @@ def swift_core_argv(package: str) -> tuple:
     return ("swift", "test", "--package-path", package, "--build-path", f"{GATE}/swift-build/{Path(package).name}", "--force-resolved-versions")
 
 
+def swift_core_kind(prev: dict | None, files: list[str]) -> str:
+    """Which timing a swift-core run is: `cold` (no earlier run of this package on this runner in the journal, so no kept build folder),
+    `no-change` (the same files as that earlier run), `one-file-edit` (a single changed file under the package), else `warm`."""
+    if prev is None:
+        return "cold"
+    if sorted(files) == prev.get("files"):
+        return "no-change"
+    return "one-file-edit" if len(files) == 1 else "warm"
+
+
+def _journal_swift_core_time(pkg: str, runner: str, changed: list[str], seconds: float, ok: bool) -> None:
+    """Journal one `swift-core-time` row per package run, so the package-only speed claim is measured, not estimated."""
+    files = sorted(f for f in changed if f.startswith(pkg + "/"))
+    prev = next((r for r in reversed(journal.read_cached()) if r.get("event") == "swift-core-time" and r.get("package") == pkg and r.get("runner") == runner), None)
+    journal.append("swift-core-time", package=pkg, runner=runner, timing=swift_core_kind(prev, files), files=files, seconds=round(seconds, 1), ok=ok)
+
+
 def swift_core(root, changed: list[str], cfg: Config) -> dict:
     """The host-less Swift rung (code-org.core.rung): `swift test` on every local Swift package when the diff touches one, on a build runner
     that answers, with or without a screen session (`routed` with `rows_only`, no GUI proof). A red is the step's; no runner is NOT RUN."""
@@ -3826,6 +3843,8 @@ def swift_core(root, changed: list[str], cfg: Config) -> dict:
         if r is None:
             return _rung_not_run("swift-core", f"runner {scfg.build_remote.partition(':')[0]} unreachable")
         row = {**r["results"][0], "name": f"swift-core:{pkg}"}
+        if not r.get("remote_env_red"):
+            _journal_swift_core_time(pkg, scfg.build_remote, changed, float(row.get("seconds") or 0), bool(r["ok"]))
         if r.get("remote_env_red"):
             return _rung_not_run("swift-core", f"swift test could not run on {r.get('remote')} (not a test failure)", row.get("stderr_tail") or "")
         rows.append(row)
