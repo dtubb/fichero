@@ -32,8 +32,9 @@ PROBE = textwrap.dedent(
 def _probe() -> dict:
     done = subprocess.run(
         [sys.executable, "-c", PROBE.format(deferred=DEFERRED)],
-        capture_output=True, text=True, timeout=900, check=True,
+        capture_output=True, text=True, timeout=900,
     )
+    assert done.returncode == 0, done.stderr[-3000:]
     line = next(line for line in done.stdout.splitlines() if line.startswith("PROBE"))
     return json.loads(line[len("PROBE"):])
 
