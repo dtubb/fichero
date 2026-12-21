@@ -808,29 +808,8 @@ def _create_pdf_page_children(
     # extraction returns the right page COUNT with empty content.
     _kreuzberg_records = page_records
     _pdfium_records: list[dict[str, Any]] = []
-    if (
-        _page_records_have_text(_kreuzberg_records) == 0
-        and pdf_doc is not None
-        and pdfium_page_count >= 1
-    ):
-        for _i in range(pdfium_page_count):
-            try:
-                _content = pdf_doc.text(_i)
-            except Exception as _pexc:
-                logger.debug(
-                    "pdfium text extract failed for %s p%d: %s",
-                    path.name,
-                    _i + 1,
-                    _pexc,
-                )
-                _content = ""
-            _pdfium_records.append(
-                {
-                    "page_number": _i + 1,
-                    "content": _content,
-                    "is_blank": not _content.strip(),
-                }
-            )
+    if _page_records_have_text(_kreuzberg_records) == 0 and pdf_doc is not None and pdfium_page_count >= 1:
+        _pdfium_records = pdf_doc.page_records()
 
     page_records, _fallback_reason = _choose_pdf_page_records(
         _kreuzberg_records, _pdfium_records, kreuzberg_reason
@@ -843,15 +822,10 @@ def _create_pdf_page_children(
             path.name,
         )
 
-    # #8268: pdfium's count is the authority. An extractor that returned fewer pages than the file has
-    # must not leave the rest out of the project; each missing page becomes an empty (blank) child.
-    if page_records and pdfium_page_count > len(page_records):
-        have = {record.get("page_number") for record in page_records}
+    # #8268: pdfium's count is the authority; pages an extractor left out come from pdfium.
+    if page_records and pdf_doc is not None and pdfium_page_count > len(page_records):
         page_records = sorted(
-            [*page_records, *(
-                {"page_number": n, "content": "", "is_blank": True}
-                for n in range(1, pdfium_page_count + 1) if n not in have
-            )],
+            [*page_records, *pdf_doc.page_records({r.get("page_number") for r in page_records})],
             key=lambda record: record.get("page_number") or 0,
         )
 
@@ -947,19 +921,10 @@ def _create_pdf_page_children(
 
     _log_embed_summary(embed_counts, path.name, len(pages), auto_embed=auto_embed)
     logger.info("Created %d page children for PDF %s", len(pages), path.name)
-    _announce_pdf_pages(db, [page.id for page in pages])
+    from fichero_server.core import change_cache
+
+    change_cache.announce(getattr(db, "path", None), [page.id for page in pages], actor="import")
     return pages
-
-
-def _announce_pdf_pages(db: Database, page_ids: list[str]) -> None:
-    """Tell the library's listeners (and the Start plan's cache, which lives until a change is announced) that one
-    PDF became these pages: setup must count the pages, not the file (#8268). A db with no path announces nothing."""
-    library = getattr(db, "path", None)
-    if library is None or not page_ids:
-        return
-    from fichero_server.api.change_stream import emit_change
-
-    emit_change(str(Path(library).parent), type="document.updated", document_ids=page_ids, actor="import")
 
 
 def _log_embed_summary(

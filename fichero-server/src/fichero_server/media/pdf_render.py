@@ -10,10 +10,13 @@ rotated page comes out in the orientation a viewer shows it.
 from __future__ import annotations
 
 import functools
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from fichero_server.core.pdfium_lock import PDFIUM_LOCK
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -70,6 +73,20 @@ class PdfPages:
                 textpage.close()
         finally:
             page.close()
+
+    def page_records(self, skip: set[int] | frozenset[int] = frozenset()) -> list[dict]:
+        """One import record per page (1-based ``page_number``) not in ``skip``: its text layer, blank when it has none."""
+        records = []
+        for number in range(1, self.count + 1):
+            if number in skip:
+                continue
+            try:
+                content = self.text(number - 1)
+            except Exception as exc:
+                logger.debug("pdfium text extract failed for page %d: %s", number, exc)
+                content = ""
+            records.append({"page_number": number, "content": content, "is_blank": not content.strip()})
+        return records
 
     @_locked
     def outline(self) -> list[tuple[int, str, int]]:
