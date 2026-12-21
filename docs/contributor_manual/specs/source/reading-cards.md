@@ -171,7 +171,8 @@ cap of US$20 a run.
   prompt or a setting by a language's or a script's name or code: such a choice is card data. A generic guard fails on
   a new comparison of a language or script value against a literal outside the seed data and the tests. Acceptance:
   the guard fails on a planted `if language == "<a code>"` and passes on the tree, with today's offenders in a
-  baseline that can only shrink. *Tests (to write):* the guard's own self-test, in the scripts unit tests.
+  baseline that can only shrink. *Tests (to write):* `test_guard_fails_on_a_planted_language_choice_and_passes_on_the_tree`,
+  the guard's own self-test, in the scripts unit tests.
 
 ### B. Finding the card
 
@@ -258,7 +259,7 @@ Step 2.2) and the ratchet (`compute/model-quality-loop.md`, Step 2.1) are those 
 
 #### Step 1.4 — The generic guard: no language names in code (#8293)
 - Behaviours: `reading-card.no-language-names-in-code`
-- Tests: the guard's self-test (to write)
+- Tests: test_guard_fails_on_a_planted_language_choice_and_passes_on_the_tree (to write)
 - Depends on: 1.3
 - Size: S
 
