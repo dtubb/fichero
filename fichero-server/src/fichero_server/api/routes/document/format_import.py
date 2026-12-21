@@ -1221,6 +1221,9 @@ class ImportResponse(BaseModel):
     pages_left_out: list[str] = []
     #: Whether the pass was marked ground truth as it came in (#5513).
     ground_truth: bool = False
+    #: The file brought text and the pass is not ground truth: the app offers "this is ground truth" for the set
+    #: (`ground_truth` on the import, or `PUT /api/segments/passes/{id}/ground-truth`), so the pages count as checked (#8342).
+    ground_truth_offered: bool = False
 
 
 @router.post(
@@ -1330,4 +1333,5 @@ async def import_document_page(
         for row in db.query(Segment, pass_id=result["pass_id"])
         if row.metadata.get("geometry_problem")
     )
-    return ImportResponse(**result, geometry_problems=problems)
+    return ImportResponse(**result, geometry_problems=problems,
+                          ground_truth_offered=result["readings"] > 0 and not result["ground_truth"])
