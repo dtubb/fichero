@@ -454,7 +454,10 @@ def resolve_encoding(
 #: The `LibrarySetting` ids the project's own language, script and direction live
 #: under. Prefixed `source.` so a library's settings table stays readable when
 #: other programmes add their own.
-PROJECT_FACT_KEYS: tuple[str, ...] = ("language", "script", "direction")
+PROJECT_FACT_KEYS: tuple[str, ...] = ("language", "script", "direction", "period", "hand")
+#: The facts a folder or page may state itself, over the project's: the cascade's three. Period and hand are the
+#: project's alone (#8276); `place` is no project fact, it reaches the steps through the recipe's answers.
+NODE_FACT_KEYS: tuple[str, ...] = ("language", "script", "direction")
 
 
 def project_setting_id(key: str) -> str:
@@ -494,13 +497,17 @@ class ProjectFacts(BaseModel):
     language: str | None = None
     script: str | None = None
     direction: str | None = None
+    period: str | None = None
+    hand: str | None = None
     language_meta: dict[str, Any] | None = None
     script_meta: dict[str, Any] | None = None
     direction_meta: dict[str, Any] | None = None
+    period_meta: dict[str, Any] | None = None
+    hand_meta: dict[str, Any] | None = None
 
     @property
     def states_nothing(self) -> bool:
-        """True when the project has stated none of the three.
+        """True when the project has stated none of the three the language cascade reads (period and hand do not enter it).
 
         Worth a name: a project that has stated nothing must fall THROUGH to the
         app-wide policy, and a caller that tested truthiness of the record itself
@@ -581,6 +588,9 @@ def _facts_from_setup(db: Any) -> dict[str, tuple[str, dict[str, Any]]]:
         out["direction"] = (str(direction), meta)
     if len(languages) == 1 and (name := canonical_language(str(languages[0]))):
         out["language"] = (name, meta)
+    for key in ("period", "hand"):
+        if isinstance(answers.get(key), str) and answers[key].strip():
+            out[key] = (answers[key].strip(), meta)
     return out
 
 
