@@ -414,8 +414,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/starter_trees.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/statements_scorer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_cleanup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_quality.py
-$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/taxonomy_gate.py
-$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/taxonomy_groups.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/trash_visibility.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triangulation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triples.py
