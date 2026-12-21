@@ -45,6 +45,7 @@ def test_the_config_names_both_required_servers_with_commands_the_worker_can_run
     for s in servers.values():
         assert os.access(s["command"], os.X_OK) and s["command"].startswith(str(world.wr / "bin"))
     assert prompt.rstrip().endswith("MCP servers you have: jcodemunch, jdocmunch.")
+    assert [x["servers"] for x in journal.read() if x["event"] == "mcp-delivered"] == [["jcodemunch", "jdocmunch"]]  # the session's row (#8296)
 
 
 def test_an_adapter_whose_mcp_answer_is_unsupported_refuses():

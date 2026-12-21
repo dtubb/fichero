@@ -78,3 +78,13 @@ def test_a_brief_with_where_to_start_gets_no_block_a_dotted_path_counts_and_a_pa
     b.write_text("Fix src/m.py. Also ../outside.py and ../../wt/../outside.py\n")
     text = run.with_done_line(b, wt, "w").read_text()
     assert "- src/m.py: alpha (1)" in text and "secret" not in text and "outside" not in text.split("## Likely code")[1]
+
+
+def test_every_brief_copy_says_how_to_navigate_with_jcodemunch_once(tmp_path):
+    wt = _repo(tmp_path)
+    b = tmp_path / "b.txt"
+    b.write_text("Fix it.\n")
+    text = run.with_done_line(b, wt, "w").read_text()
+    assert text.count("resolve_repo") == 1 and "get_symbol_source" in text
+    assert run.with_done_line(run.with_done_line(b, wt, "w"), wt, "w").read_text().count("resolve_repo") == 1
+    assert run.GREP_RULE in run.without_index_rule(run.with_done_line(b, wt, "w"), wt, "w").read_text()  # the grep fallback replaces this line too

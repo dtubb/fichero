@@ -252,3 +252,19 @@ def test_the_reading_row_counts_index_calls_before_the_first_commit(tmp_path, mo
     _, rows = _run(tmp_path, monkeypatch, True, [{**HEALTHY, "turns": 4, "tokens": 90, "tool_calls": calls, "moved": True}, HEALTHY])
     reading = [r for r in rows if r["event"] == "reading"]
     assert [(r["tokens_before_first_commit"], r["index_calls_before_first_commit"]) for r in reading] == [(90, 3)]
+
+
+def test_prune_indexes_removes_the_indexes_of_gone_worktrees_and_keeps_live_ones(tmp_path):
+    import subprocess
+
+    from fichero_builder import codemap
+    repo, idx = tmp_path / "repo", tmp_path / "idx"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "i"], check=True)
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", str(tmp_path / "wt-live")], check=True)
+    for n in ("local-wt-live-0123abcd", "local-wt-gone-89abcdef", "local-repo-00112233", "_processes"):
+        (idx / n).mkdir(parents=True)
+    (repo / "harness.toml").write_text(f'[jail]\nindex_dir = "{idx}"\n')
+    assert codemap.prune_indexes(repo) == ["local-wt-gone-89abcdef"]
+    assert sorted(p.name for p in idx.iterdir()) == ["_processes", "local-repo-00112233", "local-wt-live-0123abcd"]
+    assert codemap.prune_indexes(tmp_path / "none") == []

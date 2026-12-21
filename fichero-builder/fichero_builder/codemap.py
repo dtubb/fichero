@@ -88,6 +88,25 @@ def provide(root, say=print, server: str = "jcodemunch") -> str:
     return str(w)
 
 
+INDEX_DIR = re.compile(r"^local-(?P<tree>.+)-[0-9a-f]{8}$")  # jcodemunch's folder index: local-<worktree folder>-<hash of its path>
+
+
+def prune_indexes(root, live_worktree=None) -> list[str]:
+    """Removes the code indexes under `[jail].index_dir` whose worktree folder is gone (`git worktree list` of `root`, plus
+    `live_worktree`), so one index per lane remains; the names removed. No `index_dir` set: nothing is pruned."""
+    d = _jail_table(root).get("index_dir")
+    if not d or not Path(d).is_dir():
+        return []
+    out = subprocess.run(["git", "-C", str(root), "worktree", "list", "--porcelain"], capture_output=True, text=True, check=True).stdout
+    live = {Path(ln[9:]).name for ln in out.splitlines() if ln.startswith("worktree ")}
+    if live_worktree:
+        live.add(Path(live_worktree).name)
+    gone = [p for p in sorted(Path(d).iterdir()) if p.is_dir() and (m := INDEX_DIR.match(p.name)) and m["tree"] not in live]
+    for p in gone:
+        shutil.rmtree(p)
+    return [p.name for p in gone]
+
+
 INDEX_FAILED = 71  # the exit code of a worker command whose index build failed
 
 
