@@ -33883,6 +33883,207 @@
         }
       }
     },
+    "/api/taxonomy/starter-trees": {
+      "get": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "The starter trees the app carries (offered, never imposed)",
+        "operationId": "list_starter_trees_api_taxonomy_starter_trees_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Starter Trees Api Taxonomy Starter Trees Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/starter-trees/{tree_id}/import": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Copy a starter tree into the project's own tree",
+        "operationId": "import_starter_tree_api_taxonomy_starter_trees__tree_id__import_post",
+        "parameters": [
+          {
+            "name": "tree_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tree Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "en",
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Import Starter Tree Api Taxonomy Starter Trees  Tree Id  Import Post"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/categories/{category_key}/decision": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Accept or reject every proposal in a category and beneath it",
+        "operationId": "decide_category_api_taxonomy_categories__category_key__decision_post",
+        "parameters": [
+          {
+            "name": "category_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category Key"
+            }
+          },
+          {
+            "name": "accept",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "boolean",
+              "title": "Accept"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Decide Category Api Taxonomy Categories  Category Key  Decision Post"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/export/jsonl": {
       "post": {
         "tags": [

@@ -19577,6 +19577,22 @@ def register_generated_openapi_commands(
         root_app.add_typer(target_app, name='taxonomy')
         existing_apps['taxonomy'] = target_app
 
+    @target_app.command("accept-or-reject-every-proposal-in-a-category-and-beneath-it", hidden=True)
+    @target_app.command("decide-category")
+    def taxonomy_decide_category_post(
+        ctx: typer.Context,
+        category_key: str = typer.Argument(..., help='Category Key'),
+        accept: bool = typer.Option(..., '--accept/--no-accept', help='Accept.'),
+    ) -> None:
+        """Accept or reject every proposal in a category and beneath it (POST /api/taxonomy/categories/{category_key}/decision)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/taxonomy/categories/{category_key}/decision"
+            params = {
+                "accept": accept,
+            }
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("set-an-entity-s-kinds-a-subset-of-the-closed-list", hidden=True)
     @target_app.command("put-kinds")
     def taxonomy_put_kinds_put(
@@ -19656,6 +19672,34 @@ def register_generated_openapi_commands(
             endpoint_path = "/api/taxonomy/kinds"
             params = None
             return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("the-starter-trees-the-app-carries-offered-never-imposed", hidden=True)
+    @target_app.command("list-starter-trees")
+    def taxonomy_list_starter_trees_get(
+        ctx: typer.Context,
+    ) -> None:
+        """The starter trees the app carries (offered, never imposed) (GET /api/taxonomy/starter-trees)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/taxonomy/starter-trees"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("copy-a-starter-tree-into-the-project-s-own-tree", hidden=True)
+    @target_app.command("import-starter-tree")
+    def taxonomy_import_starter_tree_post(
+        ctx: typer.Context,
+        tree_id: str = typer.Argument(..., help='Tree Id'),
+        lang: Optional[str] = typer.Option(None, '--lang', help='Lang.'),
+    ) -> None:
+        """Copy a starter tree into the project's own tree (POST /api/taxonomy/starter-trees/{tree_id}/import)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/taxonomy/starter-trees/{tree_id}/import"
+            params = {
+                "lang": lang,
+            }
+            return client.request("POST", endpoint_path, params=params)
         invoke(ctx, op_call)
 
     @target_app.command("a-tree-of-categories-with-its-counts-accepted-beneath-proposed", hidden=True)

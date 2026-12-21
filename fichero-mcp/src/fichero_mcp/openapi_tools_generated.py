@@ -9260,6 +9260,15 @@ def fichero_tasks_get_result(
     return _rt.call("GET", f"/api/tasks/{task_id}/result")
 
 
+def fichero_taxonomy_decide_category(
+    *,
+    category_key: Annotated[str, Field(description='Category Key')],
+    accept: Annotated[bool, Field(description='Accept')],
+) -> Any:
+    'Accept or reject every proposal in a category and beneath it\n\nRoute: POST /api/taxonomy/categories/{category_key}/decision (toolset `taxonomy`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/taxonomy/categories/{category_key}/decision", params={"accept": accept})
+
+
 def fichero_taxonomy_put_kinds(
     *,
     entity_id: Annotated[str, Field(description='Entity Id')],
@@ -9296,6 +9305,21 @@ def fichero_taxonomy_list_kinds(
 ) -> Any:
     'The closed list of kinds\n\nRoute: GET /api/taxonomy/kinds (toolset `taxonomy`; reads).'
     return _rt.call("GET", "/api/taxonomy/kinds")
+
+
+def fichero_taxonomy_list_starter_trees(
+) -> Any:
+    'The starter trees the app carries (offered, never imposed)\n\nRoute: GET /api/taxonomy/starter-trees (toolset `taxonomy`; reads).'
+    return _rt.call("GET", "/api/taxonomy/starter-trees")
+
+
+def fichero_taxonomy_import_starter_tree(
+    *,
+    tree_id: Annotated[str, Field(description='Tree Id')],
+    lang: Annotated[Optional[str], Field(description='Lang')] = None,
+) -> Any:
+    "Copy a starter tree into the project's own tree\n\nRoute: POST /api/taxonomy/starter-trees/{tree_id}/import (toolset `taxonomy`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", f"/api/taxonomy/starter-trees/{tree_id}/import", params={"lang": lang})
 
 
 def fichero_taxonomy_tree_with_counts(
@@ -11113,10 +11137,13 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_tasks_get", "tasks", "GET", "/api/tasks/{task_id}", fichero_tasks_get),
     GeneratedTool("fichero_tasks_cancel", "tasks", "POST", "/api/tasks/{task_id}/cancel", fichero_tasks_cancel),
     GeneratedTool("fichero_tasks_get_result", "tasks", "GET", "/api/tasks/{task_id}/result", fichero_tasks_get_result),
+    GeneratedTool("fichero_taxonomy_decide_category", "taxonomy", "POST", "/api/taxonomy/categories/{category_key}/decision", fichero_taxonomy_decide_category),
     GeneratedTool("fichero_taxonomy_put_kinds", "taxonomy", "PUT", "/api/taxonomy/entities/{entity_id}/kinds", fichero_taxonomy_put_kinds),
     GeneratedTool("fichero_taxonomy_post_membership", "taxonomy", "POST", "/api/taxonomy/entities/{entity_id}/memberships", fichero_taxonomy_post_membership),
     GeneratedTool("fichero_taxonomy_post_decision", "taxonomy", "POST", "/api/taxonomy/entities/{entity_id}/memberships/decision", fichero_taxonomy_post_decision),
     GeneratedTool("fichero_taxonomy_list_kinds", "taxonomy", "GET", "/api/taxonomy/kinds", fichero_taxonomy_list_kinds),
+    GeneratedTool("fichero_taxonomy_list_starter_trees", "taxonomy", "GET", "/api/taxonomy/starter-trees", fichero_taxonomy_list_starter_trees),
+    GeneratedTool("fichero_taxonomy_import_starter_tree", "taxonomy", "POST", "/api/taxonomy/starter-trees/{tree_id}/import", fichero_taxonomy_import_starter_tree),
     GeneratedTool("fichero_taxonomy_tree_with_counts", "taxonomy", "GET", "/api/taxonomy/trees/{tree}", fichero_taxonomy_tree_with_counts),
     GeneratedTool("fichero_terms_concordance", "terms", "GET", "/api/terms/concordance", fichero_terms_concordance),
     GeneratedTool("fichero_terms_vocabulary", "terms", "GET", "/api/terms/vocabulary", fichero_terms_vocabulary),

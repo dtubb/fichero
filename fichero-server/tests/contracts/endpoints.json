@@ -13469,6 +13469,24 @@
     ],
     "taxonomy": [
       {
+        "method": "POST",
+        "path": "/taxonomy/categories/{category_key}/decision",
+        "operation_id": "decide_category_api_taxonomy_categories__category_key__decision_post",
+        "summary": "Accept or reject every proposal in a category and beneath it",
+        "path_params": [
+          "category_key"
+        ],
+        "query_params": [
+          {
+            "name": "accept",
+            "required": true,
+            "type": "boolean"
+          }
+        ],
+        "request_model": null,
+        "response_model": null
+      },
+      {
         "method": "PUT",
         "path": "/taxonomy/entities/{entity_id}/kinds",
         "operation_id": "put_kinds_api_taxonomy_entities__entity_id__kinds_put",
@@ -13511,6 +13529,34 @@
         "summary": "The closed list of kinds",
         "path_params": [],
         "query_params": [],
+        "request_model": null,
+        "response_model": null
+      },
+      {
+        "method": "GET",
+        "path": "/taxonomy/starter-trees",
+        "operation_id": "list_starter_trees_api_taxonomy_starter_trees_get",
+        "summary": "The starter trees the app carries (offered, never imposed)",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": null
+      },
+      {
+        "method": "POST",
+        "path": "/taxonomy/starter-trees/{tree_id}/import",
+        "operation_id": "import_starter_tree_api_taxonomy_starter_trees__tree_id__import_post",
+        "summary": "Copy a starter tree into the project's own tree",
+        "path_params": [
+          "tree_id"
+        ],
+        "query_params": [
+          {
+            "name": "lang",
+            "required": false,
+            "type": "string"
+          }
+        ],
         "request_model": null,
         "response_model": null
       },

@@ -36,6 +36,7 @@ enum ActionVerbRows4 {
         "sync untie": "sync.untie",
         "taxonomy decide membership": "taxonomy.decide_membership",
         "taxonomy propose membership": "taxonomy.propose_membership",
+        "taxonomy restore": "taxonomy.restore",
         "taxonomy set kinds": "taxonomy.set_kinds",
         "training cancel": "training.cancel",
         "training cancel reasons": "training.cancel_reasons",
