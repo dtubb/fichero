@@ -5289,6 +5289,11 @@ Each is described in the paragraph named; the id lets a test cite it.
   the material its corrected-lines readiness counts, and the way that starts by itself under `here`; distilling a model's
   lines stays a second way (`fichero-server/tests/unit/recipes/test_train_on_corrections_5700.py`). The set's teacher `person` is built and pinned by
   `fichero-server/tests/unit/training/test_train_on_the_persons_corrections_5700.py`. The readiness count is the set's line count (`test_the_readiness_count_is_the_set_it_trains_on_5700`), and the trained reader's card says it was trained on the lines you corrected, never "none checked by a person" (`test_a_reader_taught_by_the_persons_corrections_says_so_on_its_card_5700`).*
+- `source.train.imported-transcriptions-are-trainable` — **[OK]** (#8289) a transcription brought in with `import-page` (PAGE, ALTO,
+  hOCR, TEI) trains. A file that names no engine was brought in by a person: its lines count under the teacher `person` and the
+  manifest counts them as `lines_imported`. A file that names an engine (PAGE Metadata/Creator, ALTO processingSoftware, kept as the
+  pass's `provider`) counts under that engine as a teacher and not under `person`. Pinned by
+  `fichero-server/tests/unit/training/test_imported_transcriptions_are_trainable_8289.py`.
 - `source.train.noise-band-per-project` — **[OK]** (#5692, ruled Q6 2026-10-17) a project's noise band is measured (CER spread over three held-out splits, 0.5 until
   measured), stored and served, so a comparison says when a difference is noise. *Built: an evaluation measures it from
   the best reader's pages, from 15 read pages up (`training.evaluation.noise_band`, `NOISE_MIN_PAGES`), the project keeps it (`recipe/noise-band.yaml`,
