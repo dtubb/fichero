@@ -4,11 +4,10 @@ from datetime import datetime
 from fichero_server.core.timeutil import utc_now
 # anchors.py imports nothing from the project, so this cannot cycle.
 from fichero_server.models.anchors import SourceAnchor
+from fichero_server.models.category_membership import EntityTaxonomyFields
 from enum import Enum
 from uuid import uuid4
-
 import re
-
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -859,22 +858,7 @@ class EntityName(BaseModel):
     created_at: datetime = Field(default_factory=utc_now)
 
 
-class CategoryMembership(BaseModel):
-    """One entity in one category, with its state, maker and basis (`models/entity_taxonomy.py`)."""
-
-    category_key: str
-    state: str = "proposed"  # proposed | accepted | rejected
-    maker: str = "person"  # person | model | rule
-    #: A person's membership says whose grouping it is: the source's word ("source") or the researcher's.
-    basis: str | None = None
-    #: The word the sources use, kept beside the category.
-    source_word: str | None = None
-    method: str | None = None
-    decided_by: str | None = None
-    created_at: datetime = Field(default_factory=utc_now)
-
-
-class KnowledgeEntity(BaseModel):
+class KnowledgeEntity(EntityTaxonomyFields):
     model_config = ConfigDict(from_attributes=True, extra="allow")
 
     id: str = Field(default_factory=_new_id)
@@ -885,11 +869,6 @@ class KnowledgeEntity(BaseModel):
     description: str | None = None
     language: str | None = None
     metadata: dict = Field(default_factory=dict)
-    #: What sort of thing it is: a subset of the closed list in `entity_taxonomy.KINDS`; empty is "no kind".
-    kinds: list[str] = Field(default_factory=list)
-    #: The sources' word for it, kept when it fits no category.
-    source_word: str | None = None
-    memberships: list[CategoryMembership] = Field(default_factory=list)
     #: Dated, sourced names (maps D6). `aliases` reads them too (below).
     names: list[EntityName] = Field(default_factory=list)
     date_values: list[EvidentialDateRange] = Field(default_factory=list)
@@ -1054,7 +1033,6 @@ class ClaimMergeAudit(BaseModel):
 
 class ClassificationDimension(str, Enum):
     """Which classification axis a registry value belongs to (#915).
-
     ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for
     workspace curated items; values key off ``ClassificationValue.key``.
     """
@@ -1064,7 +1042,6 @@ class ClassificationDimension(str, Enum):
     entity_type = "entity_type"
     document_prototype = "document_prototype"
     node_class = "node_class"
-    #: The project's own trees of categories (`models/entity_taxonomy.py`): of things, and of people.
     thing_category = "thing_category"
     person_category = "person_category"
 

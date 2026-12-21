@@ -13467,6 +13467,66 @@
         "response_model": "TaskResultResponse"
       }
     ],
+    "taxonomy": [
+      {
+        "method": "PUT",
+        "path": "/taxonomy/entities/{entity_id}/kinds",
+        "operation_id": "put_kinds_api_taxonomy_entities__entity_id__kinds_put",
+        "summary": "Set an entity's kinds (a subset of the closed list)",
+        "path_params": [
+          "entity_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": null
+      },
+      {
+        "method": "POST",
+        "path": "/taxonomy/entities/{entity_id}/memberships",
+        "operation_id": "post_membership_api_taxonomy_entities__entity_id__memberships_post",
+        "summary": "Propose an entity into a category",
+        "path_params": [
+          "entity_id"
+        ],
+        "query_params": [],
+        "request_model": "MembershipParams",
+        "response_model": null
+      },
+      {
+        "method": "POST",
+        "path": "/taxonomy/entities/{entity_id}/memberships/decision",
+        "operation_id": "post_decision_api_taxonomy_entities__entity_id__memberships_decision_post",
+        "summary": "Accept or reject a proposed membership",
+        "path_params": [
+          "entity_id"
+        ],
+        "query_params": [],
+        "request_model": "DecisionParams",
+        "response_model": null
+      },
+      {
+        "method": "GET",
+        "path": "/taxonomy/kinds",
+        "operation_id": "list_kinds_api_taxonomy_kinds_get",
+        "summary": "The closed list of kinds",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": null
+      },
+      {
+        "method": "GET",
+        "path": "/taxonomy/trees/{tree}",
+        "operation_id": "tree_with_counts_api_taxonomy_trees__tree__get",
+        "summary": "A tree of categories with its counts (accepted, beneath, proposed)",
+        "path_params": [
+          "tree"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": null
+      }
+    ],
     "terms": [
       {
         "method": "GET",

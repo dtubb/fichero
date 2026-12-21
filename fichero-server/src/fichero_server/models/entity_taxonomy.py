@@ -15,7 +15,8 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from fichero_server.core.timeutil import utc_now
-from .knowledge import CategoryMembership, ClassificationDimension, ClassificationValue, KnowledgeEntity
+from .category_membership import CategoryMembership
+from .knowledge import ClassificationDimension, ClassificationValue, KnowledgeEntity
 
 #: The closed list of kinds. `person` is the only kind a person-tree may hold.
 KINDS: tuple[str, ...] = (

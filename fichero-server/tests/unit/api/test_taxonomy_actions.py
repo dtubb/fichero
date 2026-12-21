@@ -3,7 +3,7 @@
 import pytest
 from fastapi import HTTPException
 
-import fichero_server.api.routes.entity.taxonomy  # noqa: F401  (registers the actions)
+import fichero_server.actions.taxonomy  # noqa: F401  (registers the actions)
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.models.knowledge import ClassificationDimension, ClassificationValue, KnowledgeEntity
 

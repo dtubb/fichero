@@ -4733,7 +4733,7 @@ def register_generated_openapi_commands(
         attributes: Optional[str] = typer.Option(None, '--attributes', help='Attributes. Default: {}. JSON.'),
         color: Optional[str] = typer.Option(None, '--color', help='Color.'),
         description: Optional[str] = typer.Option(None, '--description', help='Description.'),
-        dimension: str = typer.Option(..., '--dimension', help='Which classification axis a registry value belongs to (#915). ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for workspace curated items; values key off ``ClassificationValue.key``. One of: epistemic_status, claim_type, entity_type, document_prototype, node_class.'),
+        dimension: str = typer.Option(..., '--dimension', help='Which classification axis a registry value belongs to (#915). ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for workspace curated items; values key off ``ClassificationValue.key``. One of: epistemic_status, claim_type, entity_type, document_prototype, node_class, thing_category, person_category.'),
         icon: Optional[str] = typer.Option(None, '--icon', help='Icon.'),
         key: str = typer.Option(..., '--key', help='Key.'),
         label: str = typer.Option(..., '--label', help='Label.'),
@@ -4758,7 +4758,7 @@ def register_generated_openapi_commands(
                 "attributes": {'additionalProperties': True, 'type': 'object', 'title': 'Attributes', 'default': {}, 'x-cli-required': False},
                 "color": {'type': 'string', 'nullable': True, 'title': 'Color', 'x-cli-required': False},
                 "description": {'type': 'string', 'nullable': True, 'title': 'Description', 'x-cli-required': False},
-                "dimension": {'type': 'string', 'enum': ['epistemic_status', 'claim_type', 'entity_type', 'document_prototype', 'node_class'], 'title': 'ClassificationDimension', 'description': 'Which classification axis a registry value belongs to (#915).\n\n``node_class`` (#1570) is the Tinderbox-style prototype/class axis for\nworkspace curated items; values key off ``ClassificationValue.key``.', 'x-cli-required': True},
+                "dimension": {'type': 'string', 'enum': ['epistemic_status', 'claim_type', 'entity_type', 'document_prototype', 'node_class', 'thing_category', 'person_category'], 'title': 'ClassificationDimension', 'description': 'Which classification axis a registry value belongs to (#915).\n``node_class`` (#1570) is the Tinderbox-style prototype/class axis for\nworkspace curated items; values key off ``ClassificationValue.key``.', 'x-cli-required': True},
                 "icon": {'type': 'string', 'nullable': True, 'title': 'Icon', 'x-cli-required': False},
                 "key": {'type': 'string', 'title': 'Key', 'x-cli-required': True},
                 "label": {'type': 'string', 'title': 'Label', 'x-cli-required': True},
@@ -19567,6 +19567,106 @@ def register_generated_openapi_commands(
         """Get task result (GET /api/tasks/{task_id}/result)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/tasks/{task_id}/result"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    target_app = existing_apps.get('taxonomy')
+    if target_app is None:
+        target_app = typer.Typer(help='Generated OpenAPI commands for taxonomy endpoints.', no_args_is_help=True)
+        root_app.add_typer(target_app, name='taxonomy')
+        existing_apps['taxonomy'] = target_app
+
+    @target_app.command("set-an-entity-s-kinds-a-subset-of-the-closed-list", hidden=True)
+    @target_app.command("put-kinds")
+    def taxonomy_put_kinds_put(
+        ctx: typer.Context,
+        entity_id: str = typer.Argument(..., help='Entity Id'),
+        body: Optional[str] = typer.Option(None, "--body", help="Inline JSON request body."),
+        body_file: Optional[Path] = typer.Option(None, "--body-file", exists=True, dir_okay=False, readable=True, help="Path to a JSON request body file."),
+    ) -> None:
+        """Set an entity's kinds (a subset of the closed list) (PUT /api/taxonomy/entities/{entity_id}/kinds)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/taxonomy/entities/{entity_id}/kinds"
+            params = None
+            payload = _load_json_payload(body, body_file, required=True)
+            return client.request("PUT", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("propose-an-entity-into-a-category", hidden=True)
+    @target_app.command("post-membership")
+    def taxonomy_post_membership_post(
+        ctx: typer.Context,
+        entity_id: str = typer.Argument(..., help='Entity Id'),
+        basis: Optional[str] = typer.Option(None, '--basis', help='Basis.'),
+        category_key: str = typer.Option(..., '--category-key', help='Category Key.'),
+        entity_id_2: str = typer.Option(..., '--entity-id', help='Entity Id.'),
+        source_word: Optional[str] = typer.Option(None, '--source-word', help='Source Word.'),
+    ) -> None:
+        """Propose an entity into a category (POST /api/taxonomy/entities/{entity_id}/memberships)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/taxonomy/entities/{entity_id}/memberships"
+            params = None
+            payload = _build_json_payload({
+                "basis": basis,
+                "category_key": category_key,
+                "entity_id": entity_id,
+                "source_word": source_word,
+            }, {
+                "basis": {'type': 'string', 'nullable': True, 'title': 'Basis', 'x-cli-required': False},
+                "category_key": {'type': 'string', 'title': 'Category Key', 'x-cli-required': True},
+                "entity_id": {'type': 'string', 'title': 'Entity Id', 'x-cli-required': True},
+                "source_word": {'type': 'string', 'nullable': True, 'title': 'Source Word', 'x-cli-required': False},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("accept-or-reject-a-proposed-membership", hidden=True)
+    @target_app.command("post-decision")
+    def taxonomy_post_decision_post(
+        ctx: typer.Context,
+        entity_id: str = typer.Argument(..., help='Entity Id'),
+        accept: bool = typer.Option(..., '--accept/--no-accept', help='Accept.'),
+        category_key: str = typer.Option(..., '--category-key', help='Category Key.'),
+        entity_id_2: str = typer.Option(..., '--entity-id', help='Entity Id.'),
+    ) -> None:
+        """Accept or reject a proposed membership (POST /api/taxonomy/entities/{entity_id}/memberships/decision)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/taxonomy/entities/{entity_id}/memberships/decision"
+            params = None
+            payload = _build_json_payload({
+                "accept": accept,
+                "category_key": category_key,
+                "entity_id": entity_id,
+            }, {
+                "accept": {'type': 'boolean', 'title': 'Accept', 'x-cli-required': True},
+                "category_key": {'type': 'string', 'title': 'Category Key', 'x-cli-required': True},
+                "entity_id": {'type': 'string', 'title': 'Entity Id', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("the-closed-list-of-kinds", hidden=True)
+    @target_app.command("list-kinds")
+    def taxonomy_list_kinds_get(
+        ctx: typer.Context,
+    ) -> None:
+        """The closed list of kinds (GET /api/taxonomy/kinds)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/taxonomy/kinds"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("a-tree-of-categories-with-its-counts-accepted-beneath-proposed", hidden=True)
+    @target_app.command("tree-with-counts")
+    def taxonomy_tree_with_counts_get(
+        ctx: typer.Context,
+        tree: str = typer.Argument(..., help='Path parameter: tree.'),
+    ) -> None:
+        """A tree of categories with its counts (accepted, beneath, proposed) (GET /api/taxonomy/trees/{tree})."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/taxonomy/trees/{tree}"
             params = None
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)

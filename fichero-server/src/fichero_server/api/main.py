@@ -2863,8 +2863,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
 )
 from fichero_server.api.routes.entity import (  # noqa: E402
     entities,
-    inspector as entity_inspector,
-    taxonomy as entity_taxonomy_routes,
+    inspector as entity_inspector, taxonomy as entity_taxonomy_routes,
 )
 from fichero_server.api.routes.ingest import (  # noqa: E402
     export,
@@ -3060,8 +3059,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (kg_search.router, "/api", ["knowledge-graph"]),
     # kg.interact.comment (#4643): a human comment on a claim, entity, source or segment.
     (kg_comments.router, "/api", ["knowledge-graph"]),
-    (entities.router, "/api", ["entities"]),
-    (entity_taxonomy_routes.router, "/api", ["taxonomy"]),
+    (entities.router, "/api", ["entities"]), (entity_taxonomy_routes.router, "/api", ["taxonomy"]),
     (export.router, "/api", ["export"]),
     (folders.router, "/api/folders", ["folders"]),
     (ingest.router, "/api/ingest", ["ingest"]),

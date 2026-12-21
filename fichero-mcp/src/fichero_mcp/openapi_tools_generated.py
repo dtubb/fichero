@@ -2181,7 +2181,7 @@ def fichero_classifications_create_value(
     attributes: Annotated[Optional[dict[str, Any]], Field(description='Attributes. Default: {}.')] = None,
     color: Annotated[Optional[str], Field(description='Color.')] = None,
     description: Annotated[Optional[str], Field(description='Description.')] = None,
-    dimension: Annotated[str, Field(description='Which classification axis a registry value belongs to (#915). ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for workspace curated items; values key off ``ClassificationValue.key``. One of: epistemic_status, claim_type, entity_type, document_prototype, node_class.')],
+    dimension: Annotated[str, Field(description='Which classification axis a registry value belongs to (#915). ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for workspace curated items; values key off ``ClassificationValue.key``. One of: epistemic_status, claim_type, entity_type, document_prototype, node_class, thing_category, person_category.')],
     icon: Annotated[Optional[str], Field(description='Icon.')] = None,
     key: Annotated[str, Field(description='Key.')],
     label: Annotated[str, Field(description='Label.')],
@@ -9260,6 +9260,52 @@ def fichero_tasks_get_result(
     return _rt.call("GET", f"/api/tasks/{task_id}/result")
 
 
+def fichero_taxonomy_put_kinds(
+    *,
+    entity_id: Annotated[str, Field(description='Entity Id')],
+    body: Annotated[Any, Field(description='The JSON request body.')],
+) -> Any:
+    "Set an entity's kinds (a subset of the closed list)\n\nRoute: PUT /api/taxonomy/entities/{entity_id}/kinds (toolset `taxonomy`; changes data, as the agent account when one exists)."
+    return _rt.call("PUT", f"/api/taxonomy/entities/{entity_id}/kinds", json=body)
+
+
+def fichero_taxonomy_post_membership(
+    *,
+    entity_id: Annotated[str, Field(description='Entity Id')],
+    basis: Annotated[Optional[str], Field(description='Basis.')] = None,
+    category_key: Annotated[str, Field(description='Category Key.')],
+    entity_id_2: Annotated[str, Field(description='Entity Id.')],
+    source_word: Annotated[Optional[str], Field(description='Source Word.')] = None,
+) -> Any:
+    'Propose an entity into a category\n\nRoute: POST /api/taxonomy/entities/{entity_id}/memberships (toolset `taxonomy`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/taxonomy/entities/{entity_id}/memberships", json=_rt.body({"basis": basis, "category_key": category_key, "entity_id": entity_id_2, "source_word": source_word}))
+
+
+def fichero_taxonomy_post_decision(
+    *,
+    entity_id: Annotated[str, Field(description='Entity Id')],
+    accept: Annotated[bool, Field(description='Accept.')],
+    category_key: Annotated[str, Field(description='Category Key.')],
+    entity_id_2: Annotated[str, Field(description='Entity Id.')],
+) -> Any:
+    'Accept or reject a proposed membership\n\nRoute: POST /api/taxonomy/entities/{entity_id}/memberships/decision (toolset `taxonomy`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", f"/api/taxonomy/entities/{entity_id}/memberships/decision", json=_rt.body({"accept": accept, "category_key": category_key, "entity_id": entity_id_2}))
+
+
+def fichero_taxonomy_list_kinds(
+) -> Any:
+    'The closed list of kinds\n\nRoute: GET /api/taxonomy/kinds (toolset `taxonomy`; reads).'
+    return _rt.call("GET", "/api/taxonomy/kinds")
+
+
+def fichero_taxonomy_tree_with_counts(
+    *,
+    tree: Annotated[str, Field(description='Path parameter tree.')],
+) -> Any:
+    'A tree of categories with its counts (accepted, beneath, proposed)\n\nRoute: GET /api/taxonomy/trees/{tree} (toolset `taxonomy`; reads).'
+    return _rt.call("GET", f"/api/taxonomy/trees/{tree}")
+
+
 def fichero_terms_concordance(
     *,
     descending: Annotated[Optional[bool], Field(description='Descending')] = None,
@@ -11067,6 +11113,11 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_tasks_get", "tasks", "GET", "/api/tasks/{task_id}", fichero_tasks_get),
     GeneratedTool("fichero_tasks_cancel", "tasks", "POST", "/api/tasks/{task_id}/cancel", fichero_tasks_cancel),
     GeneratedTool("fichero_tasks_get_result", "tasks", "GET", "/api/tasks/{task_id}/result", fichero_tasks_get_result),
+    GeneratedTool("fichero_taxonomy_put_kinds", "taxonomy", "PUT", "/api/taxonomy/entities/{entity_id}/kinds", fichero_taxonomy_put_kinds),
+    GeneratedTool("fichero_taxonomy_post_membership", "taxonomy", "POST", "/api/taxonomy/entities/{entity_id}/memberships", fichero_taxonomy_post_membership),
+    GeneratedTool("fichero_taxonomy_post_decision", "taxonomy", "POST", "/api/taxonomy/entities/{entity_id}/memberships/decision", fichero_taxonomy_post_decision),
+    GeneratedTool("fichero_taxonomy_list_kinds", "taxonomy", "GET", "/api/taxonomy/kinds", fichero_taxonomy_list_kinds),
+    GeneratedTool("fichero_taxonomy_tree_with_counts", "taxonomy", "GET", "/api/taxonomy/trees/{tree}", fichero_taxonomy_tree_with_counts),
     GeneratedTool("fichero_terms_concordance", "terms", "GET", "/api/terms/concordance", fichero_terms_concordance),
     GeneratedTool("fichero_terms_vocabulary", "terms", "GET", "/api/terms/vocabulary", fichero_terms_vocabulary),
     GeneratedTool("fichero_topics_list", "topics", "GET", "/api/topics", fichero_topics_list),
@@ -11150,4 +11201,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pages", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pages", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "taxonomy", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
