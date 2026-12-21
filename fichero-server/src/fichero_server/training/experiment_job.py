@@ -87,8 +87,7 @@ def request_cancel(db: Any, job_id: str) -> str:
         jobs.cancel_waiting(db, job_id)
         return "cancelled"
     if state == "running":
-        detail["cancel"] = True
-        jobs.save_detail(db, job_id, json.dumps(detail))
+        jobs.save_detail(db, job_id, json.dumps({**detail, "cancel": True}))
     return state
 
 
