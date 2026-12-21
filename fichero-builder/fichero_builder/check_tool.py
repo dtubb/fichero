@@ -701,8 +701,7 @@ df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
 echo sysfree $(df -g /System/Volumes/Data | awk 'NR>1 {print $4}')
-echo pressure $(sysctl -n kern.memorystatus_vm_pressure_level)
-PYCHECK
+echo pressure $(sysctl -n kern.memorystatus_vm_pressure_level)PYCHECK
 GUILAUNCH
 REAPSHORTCUTS
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
@@ -777,13 +776,12 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     by comparing the console user with the ssh user. True: the host launched and answered; False: it did not, the reason in `gui_why`;
     None: unknown (no launch reading), which routes like False and, after GUI_UNKNOWN_ALERT_S, is one alert. `gui_at` is the proof's
     time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch.
-    `python` (#8288; None = not checked): the interpreter a check runs there ("" = the gate dir's venv, the default); the row's
-    `python_ok` says whether it is executable, so a configured gate that was never provisioned is refused by `runner_unfit`, not judged red."""
+    `python` (#8288; None = not checked): the interpreter a check runs there ("" = the gate venv's); `python_ok` says it is executable."""
     host, _, base = remote.partition(":")
     now = time.time()
     proof = _fresh_proof(host, last, now)  # per host and account, not per gate dir (2026-12-05: six launches every 5 min on one account)
     cached = proof is not None
-    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS).replace("PYCHECK", "" if python is None else f"echo python-ok $([ -x {python or (base or '.') + '/venv/bin/' + 'python'} ] && echo 1 || echo 0)"), 30, probe=True)
+    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS).replace("PYCHECK", "" if python is None else f"; echo python-ok $([ -x {python or (base or '.') + '/venv/bin/' + 'python'} ] && echo 1 || echo 0)"), 30, probe=True)
     text = r.stdout.decode(errors="replace")
     vals = text.split()
     try:
@@ -876,10 +874,8 @@ def runner_unfit(r: dict, cfg: Config, now: float | None = None) -> str:
     growth since the row before, or over SWAP_MB_HARD; the total in use alone refuses nothing)."""
     if late := out_of_hours(cfg, r.get("runner", ""), now):
         return late
-    if not r.get("reachable"):
-        return f"unreachable: {r.get('detail', '')}"
-    if r.get("python_ok") is False:
-        return "no interpreter on the gate (the configured python is not executable): not provisioned, held, never red"
+    if not r.get("reachable") or r.get("python_ok") is False:
+        return f"unreachable: {r.get('detail', '')}" if not r.get("reachable") else "no interpreter on the gate (the configured python is not executable): not provisioned, held, never red"
     if r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
         return f"load {r['load']:g} on {r['cores']} cores is over {cfg.runner_max_load:g} a core"
     if r["free_ram_gb"] < cfg.runner_min_free_ram_gb:
@@ -926,10 +922,8 @@ def heavy(argv) -> bool:
 
 
 def refusal(cfg: Config, name: str, rows: dict, now: float, gui: bool = False, need_row: bool = True) -> str:
-    """The ONE eligibility predicate for a runner ("" = it may be sent a command, else why not): a fresh row (under ROUTE_ROW_S; with
-    `need_row` False a runner with no fresh row is unknown, not refused), not marked down, `runner_unfit` clear, and for `gui` an
-    unlocked console. The router (`where`) and every fallback (the head and base runs' order, the retry, the guard batch) ask it
-    (#8288: the fallbacks asked only `_dead`, so a loaded or low-disk runner took what the router had refused)."""
+    """The ONE eligibility predicate ("" = a runner may be sent a command, else why not): a fresh row (with `need_row` False no row is unknown,
+    not refused), not marked down, `runner_unfit` clear, and for `gui` an unlocked console. `where` and every fallback ask it (#8288)."""
     r = rows.get(name)
     if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
         return f"no row in {ROUTE_ROW_S} s" if need_row else ("marked down" if _dead(name) else "")
@@ -955,8 +949,7 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
         if w := refusal(cfg, name, rows, now, gui):
             why[name] = w
         else:
-            r = rows[name]
-            fit.append((name in busy, r["load"] / max(1, r["cores"]), name))
+            fit.append((name in busy, rows[name]["load"] / max(1, rows[name]["cores"]), name))
     if not fit:
         return "", "heavy, no runner fits: " + ("; ".join(f"{k}: {v}" for k, v in why.items()) or "no [check].remote")
     b, per_core, name = min(fit)
@@ -4112,19 +4105,7 @@ def with_disk_cause(why: str, machines, host: str) -> str:
     return f"{why}; likely cause: {low}" if low else why
 
 
-def sysdisk_watch(machines, host: str, row: dict, prev: dict | None = None) -> None:
-    """The runner `host`'s system data volume against its machine's `sys_min_free_gb` (2026-12-10: the iMac's internal disk filled to 100%
-    while the watched gate disk had 13 GB: the unified log broke and every Swift runner was benched). `prev` is the host's previous
-    runner row (the queue's RUNNERS). When the volume is under the floor and `prev` was not, ONE alert row names the machine,
-    the free space and the biggest directories the builder user can read; later probes under the floor add nothing and run no `du`."""
-    low = sys_low_why(machines, host, row)
-    if not low:
-        return
-    if sys_low_why(machines, host, prev or {}):  # the previous row is already under the floor: the alert is out
-        return
-    r = _ssh(host, "du -xk -d 3 /Users /Library /private/var /opt 2>/dev/null | sort -rn | head -8", 90)
-    dirs = "; ".join(f"{ln.split(None, 1)[1]} {int(ln.split()[0]) / 1048576:.1f} GiB" for ln in r.stdout.decode(errors="replace").splitlines() if ln.split() and ln.split()[0].isdigit() and len(ln.split(None, 1)) == 2)
-    _rung_alert("system-disk", f"{low}: no Swift or test run starts there. Biggest readable directories: {dirs or 'none readable'}"[:300])
+sysdisk_watch, python_watch = runner_prep.sysdisk_watch, runner_prep.python_watch  # the probe's alerts live with provisioning
 
 
 ISSUE_LINE = re.compile(r"recorded an issue|: error: ")

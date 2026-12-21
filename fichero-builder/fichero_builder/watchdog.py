@@ -16,6 +16,8 @@ Pure over its inputs: the loop passes the clock, the rows and the actions; the t
 from __future__ import annotations
 
 import json
+import statistics
+import time
 import zlib
 from datetime import datetime
 from pathlib import Path
@@ -297,3 +299,16 @@ def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: fl
         alert("velocity: " + "; ".join(f"{h['metric']} {h['number']} (rule: {h['rule']})" for h in hits))
     journal.append("velocity", hits=hits, swift_down=check_tool.swift_down())  # local.train.swift-down-holds-app-steps
     return hits
+
+
+HEARTBEAT_MIN_S, HEARTBEAT_MAX_S, HEARTBEAT_RECENT = 90.0, 600.0, 20  # the alert limit never under 90 s nor over 10 min; the last 20 ticks are "recent"
+
+
+def heartbeat_limit(rows: list[dict], tick_s: float, ticks: int, now: float) -> tuple[float | None, float, float]:
+    """(age of the last tick at `now`, the tick used, the silence limit in s). The tick is the MEASURED one (work + sleep: the median gap between the last
+    HEARTBEAT_RECENT tick rows, gaps over HEARTBEAT_MAX_S left out as not healthy); with no gap to measure it is `tick_s`.
+    The limit is max(`ticks` x tick, HEARTBEAT_MIN_S), never over HEARTBEAT_MAX_S."""
+    at = [time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S")) for r in rows if r.get("event") == "loop" and r.get("state") == "tick"][-HEARTBEAT_RECENT:]
+    gaps = [y - x for x, y in zip(at, at[1:]) if 0 < y - x <= HEARTBEAT_MAX_S]
+    tick_s = statistics.median(gaps) if gaps else tick_s
+    return (now - at[-1] if at else None), tick_s, min(HEARTBEAT_MAX_S, max(ticks * tick_s, HEARTBEAT_MIN_S))

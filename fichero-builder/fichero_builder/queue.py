@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -2525,22 +2525,12 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
     return 0, f"{alert_id}: {action}"
 
 
-HEARTBEAT_MIN_S, HEARTBEAT_MAX_S, HEARTBEAT_RECENT = 90.0, 600.0, 20  # the alert limit never under 90 s nor over 10 min; the last 20 ticks are "recent"
-
-
 def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = None) -> str | None:
-    """The watchdog (dev-workflows.run.loop-alerts): reads only the journal. No `loop` tick row for more than `ticks` ticks
-    is an alert, once per silence (a later tick row ends it). The tick is the MEASURED one (work + sleep, the gap between the last
-    HEARTBEAT_RECENT tick rows, gaps over HEARTBEAT_MAX_S left out as not healthy): the limit is max(`ticks` x its median, 90 s),
-    never over HEARTBEAT_MAX_S; with no gap to measure it is `ticks` x `tick_s`. Returns the new alert's id, or None."""
+    """The watchdog (dev-workflows.run.loop-alerts): reads only the journal. No `loop` tick row for `watchdog.heartbeat_limit`
+    (`ticks` measured ticks, 90 s to 10 min) is an alert, once per silence (a later tick row ends it)."""
     rows = journal.read()
     i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "loop" and rows[k].get("state") == "tick"), -1)
-    at = [time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S")) for r in rows if r.get("event") == "loop" and r.get("state") == "tick"][-HEARTBEAT_RECENT:]
-    gaps = [y - x for x, y in zip(at, at[1:]) if 0 < y - x <= HEARTBEAT_MAX_S]
-    tick_s = statistics.median(gaps) if gaps else tick_s
-    limit = min(HEARTBEAT_MAX_S, max(ticks * tick_s, HEARTBEAT_MIN_S))
-    last = at[-1] if at else None
-    age = (now or time.time()) - last if last is not None else None
+    age, tick_s, limit = watchdog.heartbeat_limit(rows, tick_s, ticks, now or time.time())
     if age is not None and age <= limit:
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
         for r in rows[:i]:  # the silence ended: its alert is answered, so it never hangs around (owner 2026-11-04)
