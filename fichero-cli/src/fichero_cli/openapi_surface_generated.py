@@ -16375,11 +16375,16 @@ def register_generated_openapi_commands(
     def research_list_search_log_get(
         ctx: typer.Context,
         project_id: str = typer.Argument(..., help='Project Id'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='Rows per page.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Rows to skip, newest first.'),
     ) -> None:
         """List Search Log (GET /api/research/projects/{project_id}/search-log)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = f"/api/research/projects/{project_id}/search-log"
-            params = None
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 

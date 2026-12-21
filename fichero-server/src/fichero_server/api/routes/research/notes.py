@@ -92,14 +92,15 @@ class SearchSourceCreateRequest(BaseModel):
 
 def _refuse_repeated_source(db: Database, request: SearchSourceCreateRequest) -> None:
     """A shelfmark or URL already in the project's register is refused, naming the row it repeats."""
-    for other in db.query(SearchSource, project_id=request.project_id):
-        for field in ("shelfmark", "url"):
-            value = getattr(request, field)
-            if value and getattr(other, field) == value:
-                raise HTTPException(
-                    status_code=409,
-                    detail=f"The {field} {value!r} is already in the register: source {other.id}",
-                )
+    for field in ("shelfmark", "url"):
+        value = getattr(request, field)
+        if not value:
+            continue
+        for other in db.query(SearchSource, project_id=request.project_id, **{field: value}):
+            raise HTTPException(
+                status_code=409,
+                detail=f"The {field} {value!r} is already in the register: source {other.id}",
+            )
 
 
 def create_search_source_impl(
@@ -200,10 +201,12 @@ async def delete_search_log_entry(
 @off_loop
 def list_search_log(
     project_id: str,
+    limit: int = Query(100, ge=1, le=500, description="Rows per page"),
+    offset: int = Query(0, ge=0, description="Rows to skip, newest first"),
     db: Database = Depends(get_library_database),
 ) -> ResearchNotesListResponse:
     items = sorted(db.query(SearchLogEntry, project_id=project_id), key=lambda e: e.searched_at, reverse=True)
-    return ResearchNotesListResponse(items=items, count=len(items))
+    return ResearchNotesListResponse(items=items[offset : offset + limit], count=len(items))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
