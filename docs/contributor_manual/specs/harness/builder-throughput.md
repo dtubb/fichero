@@ -469,6 +469,18 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   Open: tests.yml's Swift job is report-only and the hosted track runs no Swift build or shards, so steps that touch the app stay on the
   local train; no test drives `real_procs`'s `hosted_report` and `train_run(hosted=True)` wiring.
 
+- `local.throughput.preboard-affected` [OK] (#6589; review 2026-12-19: the builder lands about 2 steps an hour against 5-6, and a
+  whole-test red found only on the combined train costs the whole train) — `[check].preboard_affected` (default false). On, the unit
+  rung runs at the step's own check with no `[check].always_tests`: the tests `affected.select` picks for the step's diff (the importers
+  of every changed source file, through dynamic loaders), minus changed tests that already ran in red-on-base. A change reachability
+  cannot place (a conftest, a fixture, a schema, a root file) runs the narrowest area suites instead of every suite
+  (`affected.area_suites`): the `[check.whole_tests]` dirs its prefixes map to, else the touched package's `tests` dir; if any changed
+  path maps to neither, the whole suite runs. A red that is also red on the base is left out as a known red; any other red fails the
+  step before it boards a train. The train's own obligations are unchanged. Off, the rung is skipped without `always_tests`, as before.
+  Metric: steps sent back by a train for a whole-test red, per week. Test: fichero-builder/tests/test_preboard_affected.py (the key off
+  by default, a shared change fails before boarding and an unrelated area stays unexecuted, an unplaceable change runs only its area,
+  a mixed change with an unplaceable path runs the whole suite, a red on base too is left out).
+
 ## Later, if the metrics say so
 
 Not built now. Each has the number that would start it, read from `builder throughput` after 48 hours of Phases 0 to 3
