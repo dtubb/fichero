@@ -11,6 +11,7 @@
 > Tags: [OK] built and tested by name · [PARTIAL] exists, not wired or not complete · [GAP] not built. Paths are
 > relative to `fichero-server/src/fichero_server/`. Files this spec proposes are named in plain text until they exist.
 > Section G and Stage 7 (no silent fallback, #8382) were added on 2026-12-21 from the owner's ruling of that day and are DRAFT for review.
+> Section H and Stage 8 (finding readers for any script, #8383) were added on 2026-12-21 and are DRAFT for review.
 
 ## Intent
 
@@ -502,6 +503,82 @@ named in advance.
   out for these reasons, in both. *Test (to write):* test_cli_wait_shows_the_way_out_8382 (fichero-cli/tests);
   RunSheetWayOutTests, eachReasonOffersItsWayOut.
 
+### H. Finding readers for any script (#8383, #8373, #8342; DRAFT for review)
+
+From #8383, with the owner's addition of 2026-12-21 under #8382: improve the search itself (better ranking and
+recall), and test readers both locally on MLX and on Hugging Face inference. Tried on 2026-12-21 with
+`fichero models search-hf --search`, a keyword search: "burmese ocr" and "syriac htr" each found a useful reader;
+"mongolian ocr", "traditional mongolian" and "ethiopic ocr" found nothing; "geez" and "yi ocr" matched names of
+unrelated models.
+
+What exists, read on 2026-12-21. `recipes/discovery.py` gathers reader candidates as cards the one set of rules
+ranks, from the shipped cards, the MLX models installed here, Kraken's model repository on Zenodo and Hugging Face
+(`search_hugging_face`, by language, hand tags and words; only builds this Mac can run).
+`search_hugging_face_for_step` lists a step's job runnable first, then by downloads, and lists a build this Mac
+cannot run with the reason (`ai.where.never-dropped-silently`). `api/routes/system/recipes.py::htr_united_datasets`
+reads HTR-United. `api/routes/ai/models.py::search_hf_models` is the keyword route the command above calls. No
+search takes a script. Section A's ranking (`ai.choice.ranked-per-step-and-profile`) orders what a search found; it
+does not find.
+
+- `ai.choice.find.by-script-and-language` — **[PARTIAL]** (#8383; Fichero Server; DRAFT) readers are searched by the
+  page's script (ISO 15924: Mong, Yiii, Ethi, Mymr, Syrc) and language (ISO 639-3, Glottolog where the language has
+  no code), read from the unit's resolved facts (`source.inherit.*` in
+  `source/folders-attributes-prototypes-recipes.md`). A match is a model whose tags name the language or script, or
+  whose card text does, or a multilingual reader whose card lists the script. *Built:* the search by language.
+  *Not built:* the script as a key, the card text, the multilingual readers, and the same search behind
+  `models search-hf`. *Test:* `fichero-server/tests/unit/recipes/test_reader_search_wide_5660.py` (by language);
+  test_reader_search_by_script_8383.py, test_a_mong_script_search_finds_the_models_that_declare_mong (to write).
+- `ai.choice.find.every-source` — **[PARTIAL]** (#8383; Fichero Server; DRAFT) one search asks every source and
+  answers one list: Hugging Face by language and script tags; Kraken's repository on Zenodo and HTR-United;
+  Calamari, PaddleOCR and Tesseract models; MLX builds; and the vision models offered through OpenRouter and Hugging
+  Face inference. A source that could not be reached is named in the answer, never left out quietly. *Built:*
+  Hugging Face, Kraken's repository, the installed MLX models, HTR-United's datasets. *Not built:* Calamari,
+  PaddleOCR and Tesseract (`source.model.tesseract-provider`) as sources, and the hosted vision models as
+  candidates for a script. *Test:* `fichero-server/tests/unit/recipes/test_model_discovery.py`;
+  test_reader_search_by_script_8383.py, test_every_source_answers_or_is_named_as_unreached (to write).
+- `ai.choice.find.ranked-with-format-and-runs-here` — **[PARTIAL]** (#8383; Fichero Server; DRAFT) the list ranks
+  readers first: models whose task is image to text or image and text to text, a declared match of script and
+  language above a match in the card's text, above a general model. Each row says its format (MLX, GGUF, Kraken,
+  Calamari, PaddleOCR, hosted) and whether this Mac can run it, with the reason when it cannot. A model that is not
+  a reader (a chat model, a reader for comics) is not in the list for matching a word of its name. *Built:* runnable
+  first then downloads for a step's job; a build this Mac cannot run listed with why. *Not built:* the order above,
+  the format on every row, and names no longer matching. *Test:*
+  `fichero-server/tests/unit/recipes/test_step_search_drops_nothing_silently_5519.py`,
+  `fichero-server/tests/unit/recipes/test_hub_discovery_quality_5594.py`; test_reader_search_by_script_8383.py,
+  test_declared_matches_rank_first_and_each_row_says_its_format (to write).
+- `ai.choice.find.general-model-is-labelled` — **[GAP]** (#8383; Fichero Server; DRAFT) a general multilingual
+  vision model that does not declare the script is offered only labelled as such ("general model: does not declare
+  Mongolian script"), below every model that declares it. A folder in Mong script is proposed only models that
+  declare Mong, or general models with that label. *Test (to write):* test_reader_search_by_script_8383.py,
+  test_a_mong_folder_is_proposed_only_declared_or_labelled_general_models.
+- `ai.choice.find.recall-is-measured-on-a-fixture` — **[GAP]** (#8383, #8382; Fichero Server; DRAFT) the search is
+  tested against a fixture catalogue of tagged models, with a list of queries and the models each must find and must
+  not: the probes of 2026-12-21 are its first rows (Burmese and Syriac found; a tagged Mongolian and an Ethiopic
+  reader found by script; "geez" and "yi ocr" returning no unrelated model). A change to the search that loses a
+  listed model fails. *Test (to write):* test_reader_search_recall_8383.py,
+  test_each_listed_query_finds_its_models_and_none_it_must_not.
+- `ai.choice.find.tried-on-a-sample-page-before-proposed` — **[PARTIAL]** (#8383, #8382; Fichero Server; DRAFT) a
+  found reader is tried on a sample page of the unit before it is proposed: locally for an MLX or Kraken model this
+  Mac can run, on Hugging Face inference for one it cannot or one that is hosted, under the egress gate and the
+  spend cap (`ai.where.one-egress-gate`). The proposal carries what the try read and how long it took; a reader
+  that returned nothing, or text in another script, is listed as tried and not proposed. *Built:* readers compared
+  on a project's pages on this Mac (`recipes/bakeoff.py`). *Not built:* the try of a found reader before it is
+  proposed, and Hugging Face inference as a place for it. *Test (to write):* test_reader_try_before_proposing_8383.py,
+  test_a_found_reader_is_tried_locally_or_on_inference_and_one_that_reads_nothing_is_not_proposed.
+- `ai.choice.find.results-feed-candidates-and-cards` — **[PARTIAL]** (#8373, #8342, #8383; Fichero Server; DRAFT)
+  what the search found is written once and read twice: as the candidates of the recipe's read step
+  (`ai.choice.ranked-per-step-and-profile`), so a folder's script proposes readers that can read it, and on the
+  model, script and language cards (`models.cards.script-and-language-cards` in
+  `ui/models-and-compute-window.md`: "open models", "gaps"). *Built:* a found model becomes a card the ranking
+  reads. *Not built:* the script and language cards, and a folder's own script as the search's key. *Test (to
+  write):* test_reader_search_by_script_8383.py, test_a_found_reader_is_a_candidate_and_is_on_its_scripts_card.
+- `ai.choice.find.none-found-is-an-explicit-answer` — **[GAP]** (#8383, #8382; Fichero Server and app; DRAFT; with
+  `source.onboard.nothing-fits-names-nearest`) when no reader is found for a script, the answer says so: "No known
+  reader for <script>. Try a closed model, or train one.", with those two as actions. No reader is substituted
+  (`ai.choice.nofallback.unrunnable-reader-stops-the-step`), and the script's card lists it under gaps. *Test (to
+  write):* test_reader_search_by_script_8383.py, test_no_reader_found_is_an_explicit_answer_with_two_ways_on;
+  NoReaderFoundTests, theAnswerNamesTheScriptAndOffersAClosedModelOrTraining.
+
 ## Build order
 
 Fifteen steps, each about one worker-hour, engine before app. Steps other specs already hold are named in the table
@@ -644,6 +721,50 @@ page stays not done for the step.
 Area: the CLI (`fichero-cli/src/fichero_cli/__main__.py`) and the app's run sheet
 (`App/Menus/FocusedCommands/RunSheet/`). Each of the four reasons carries its action from the served failure;
 neither surface words a reason of its own.
+
+### Stage 8 — Finding readers for any script (section H; #8383, #8373, #8342; DRAFT for review)
+
+After Step 7.1, so that a search that finds nothing has a stop to rely on.
+
+#### Step 8.1 — One search by script and language over every source (#8383)
+- Behaviours: `ai.choice.find.by-script-and-language`, `ai.choice.find.every-source`
+- Tests: test_reader_search_by_script_8383.py (to write), fichero-server/tests/unit/recipes/test_reader_search_wide_5660.py, fichero-server/tests/unit/recipes/test_model_discovery.py
+- Size: M
+
+Area: Fichero Server, discovery (`recipes/discovery.py`, `api/routes/ai/models.py`). `search_hugging_face` gains the
+script as a key and reads tags and card text; Calamari, PaddleOCR and Tesseract models and the hosted vision models
+join as sources that answer cards; `models search-hf` calls the same search, and its keyword route is removed with
+its callers moved.
+
+#### Step 8.2 — Ranking, the format on every row, general models labelled, recall on a fixture (#8383)
+- Behaviours: `ai.choice.find.ranked-with-format-and-runs-here`, `ai.choice.find.general-model-is-labelled`, `ai.choice.find.recall-is-measured-on-a-fixture`
+- Tests: test_reader_search_by_script_8383.py (to write), test_reader_search_recall_8383.py (to write)
+- Depends on: 8.1
+- Size: M
+
+Area: Fichero Server, discovery and the ranking rules (`recipes/discovery.py`, `recipes/assemble.py`). The fixture
+catalogue of tagged models and the list of queries are written first; the order and the label follow until the
+list passes.
+
+#### Step 8.3 — A found reader is tried on a sample page, locally or on Hugging Face inference (#8383, #8382)
+- Behaviours: `ai.choice.find.tried-on-a-sample-page-before-proposed`
+- Tests: test_reader_try_before_proposing_8383.py (to write)
+- Depends on: 8.2
+- Size: M
+
+Area: Fichero Server, the bake-off and the places (`recipes/bakeoff.py`, `recipes/samples.py`,
+`recipes/where_it_runs.py`). The try is the bake-off on one sample page, with Hugging Face inference added as a
+place for it under the egress gate and the cap; its answers are recorded so the tests replay them.
+
+#### Step 8.4 — What was found feeds the candidates and the cards; none found is an explicit answer (#8383, #8373, #8342)
+- Behaviours: `ai.choice.find.results-feed-candidates-and-cards`, `ai.choice.find.none-found-is-an-explicit-answer`
+- Tests: test_reader_search_by_script_8383.py (to write), NoReaderFoundTests (to write, in the app's unit tests)
+- Depends on: 8.2
+- Size: M
+
+Area: Fichero Server, the recipe's candidates and the cards (`recipes/assemble.py`, `recipes/cards.py`); app, the
+designer's reader list. With `ui/models-and-compute-window.md` Step 9.3 (the script and language cards) and
+`source/folders-attributes-prototypes-recipes.md` Step 2.1 (a folder's script).
 
 ### Steps other specs already hold (named, not repeated)
 
