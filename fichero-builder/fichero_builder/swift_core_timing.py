@@ -16,5 +16,5 @@ def kind(prev: dict | None, files: list[str]) -> str:
 
 def record(pkg: str, runner: str, changed: list[str], row: dict, ok: bool) -> None:
     files = sorted(f for f in changed if f.startswith(pkg + "/"))
-    prev = next((r for r in reversed(journal.read_cached()) if r.get("event") == "swift-core-time" and r.get("package") == pkg and r.get("runner") == runner), None)
+    prev = next((r for r in reversed(journal.read_cached(markers=(b'"event": "swift-core-time"',))) if r.get("event") == "swift-core-time" and r.get("package") == pkg and r.get("runner") == runner), None)
     journal.append("swift-core-time", package=pkg, runner=runner, timing=kind(prev, files), files=files, seconds=round(float(row.get("seconds") or 0), 1), ok=bool(ok))

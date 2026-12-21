@@ -6971,6 +6971,11 @@ Swift checks in minutes:
   #8118 has landed: logic moves out of the app target into Swift packages (`code-organization.md`) and is tested
   hostless with `swift test`, on the Macs and on GitHub's macOS runners, with no app build and no build lock. A
   step that changes only package code is judged by `swift test` of the packages it touches.
+  Built: each package run of the swift-core rung appends a `swift-core-time` journal row (package, runner, `timing`,
+  files, seconds, ok); `timing` is `cold` (no earlier run of that package on that runner), `no-change` (the same file
+  names as that run), `one-file-edit` (one changed file under the package) or `warm`; test
+  `test_each_package_run_journals_its_timing_as_cold_then_no_change_then_one_file_edit_then_warm`. The label goes by
+  file names, not contents.
   Measure: minutes per check of a package-only step, beside the same step judged by the app's Swift rung; and the
   share of Swift steps that are package-only. Test: owed, in the builder's check tests (a step that changes one
   package runs `swift test` for it and takes no build lock). Serves: fast.
