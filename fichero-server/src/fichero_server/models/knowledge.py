@@ -10,8 +10,15 @@ from uuid import uuid4
 
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from typing import Any, Literal
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
+from typing import Annotated, Any, Literal
 
 
 def _new_id() -> str:
@@ -829,6 +836,66 @@ def derived_aliases(aliases: list[str] | None, names: list, canonical_name: str)
     return list(seen)
 
 
+class TranslationProducer(BaseModel):
+    """Who or what made a translation record (`kg.lang.translation-is-a-field-on-the-statement`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["tool", "model", "person"]
+    #: The Tool's name (`text_translate`), when a Tool made it.
+    tool: str | None = None
+    model: str | None = None
+    prompt_version: str | None = None
+    #: The recipe Step and run that wrote it.
+    step: str | None = None
+    run: str | None = None
+
+
+class StatementTranslation(BaseModel):
+    """One translation of a statement, or of a name form, into one target (#7162).
+
+    The original stays the record; this is derived from it. `of` is a hash of the original's
+    subject, verb and object as they stood when it was made."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    #: `translation:<tag>` (BCP 47) or a level name such as `modernised`.
+    target: str = Field(min_length=1)
+    #: The translated parts and the composed sentence; a part with no translation is null.
+    subject: str | None = None
+    verb: str | None = None
+    object: str | None = None
+    text: str | None = None
+    producer: TranslationProducer
+    made_at: datetime = Field(default_factory=utc_now)
+    of: str | None = None
+    state: Literal["machine", "corrected", "stale"] = "machine"
+    corrected_by: str | None = None
+    corrected_at: datetime | None = None
+    #: The machine text the correction replaced.
+    was: str | None = None
+
+
+def _one_translation_per_target(entries: list[StatementTranslation]) -> list[StatementTranslation]:
+    targets = [entry.target for entry in entries]
+    repeated = sorted({target for target in targets if targets.count(target) > 1})
+    if repeated:
+        raise ValueError(f"more than one translation for target(s) {repeated}")
+    return entries
+
+
+#: At most one entry per target.
+StatementTranslations = Annotated[list[StatementTranslation], AfterValidator(_one_translation_per_target)]
+
+
+def merge_translations(
+    current: list[StatementTranslation], written: list[StatementTranslation]
+) -> list[StatementTranslation]:
+    """`current` with each written entry replacing the one for its target; other targets kept."""
+    replaced = {entry.target for entry in written}
+    return [entry for entry in current if entry.target not in replaced] + list(written)
+
+
 class EntityName(BaseModel):
     """One name of an entity, as a source attests it (maps D6, `source.geo.names-over-time`): the
     form in its own script, its language and script, when it was used, and who says so. The
@@ -852,6 +919,8 @@ class EntityName(BaseModel):
     provenance_kind: ProvenanceKind = ProvenanceKind.unknown
     created_by: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
+    #: This form in other languages, one per target (`kg.lang.translation-is-a-field-on-the-statement`).
+    translations: StatementTranslations = Field(default_factory=list)
 
 
 class KnowledgeEntity(BaseModel):
@@ -2093,6 +2162,14 @@ class KnowledgeClaim(BaseModel):
             "contains multilingual passages — a 17c Spanish record may "
             "embed a Latin formula. Mirrors `language` for back-compat; "
             "the extractor writes both."
+        ),
+    )
+    translations: StatementTranslations = Field(
+        default_factory=list,
+        description=(
+            "This statement in other languages: one record per target, with its producer, "
+            "date, the hash of the original it was made from (`of`) and its state "
+            "(`kg.lang.translation-is-a-field-on-the-statement`, #7162)."
         ),
     )
     translation_chain: list[str] = Field(

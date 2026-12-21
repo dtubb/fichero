@@ -37,6 +37,8 @@ from fichero_server.models.knowledge import (
     QuotationKind,
     SourceGenre,
     SourceType,
+    StatementTranslations,
+    merge_translations,
 )
 from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject
 from fichero_server.models import ClaimListResponse, Document
@@ -197,6 +199,7 @@ class ClaimCreateRequest(BaseModel):
     provenance_layer: ProvenanceLayer = ProvenanceLayer.main_text
     source_language: str | None = None
     translation_chain: list[str] = Field(default_factory=list)
+    translations: StatementTranslations = Field(default_factory=list)
     audience: str | None = None
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
@@ -266,6 +269,8 @@ class ClaimPatchRequest(BaseModel):
     provenance_layer: ProvenanceLayer | None = None
     source_language: str | None = None
     translation_chain: list[str] | None = None
+    #: Each entry replaces the claim's entry for its target; other targets are kept.
+    translations: StatementTranslations | None = None
     audience: str | None = None
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
@@ -593,6 +598,7 @@ def create_claim_impl(db: Database, request: ClaimCreateRequest) -> KnowledgeCla
         provenance_layer=request.provenance_layer,
         source_language=source_language,
         translation_chain=request.translation_chain,
+        translations=request.translations,
         audience=audience,
         source_genre=request.source_genre,
         claim_recorded_at=request.claim_recorded_at,
@@ -633,6 +639,13 @@ def patch_claim_impl(
     # Built BEFORE the derivation below: a derived key is not on the request,
     # and must fall back to `data` rather than the request's unset None.
     typed = {k: getattr(request, k) for k in data}
+    if "translations" in data:
+        if request.translations is None:
+            raise HTTPException(
+                status_code=422,
+                detail="translations cannot be null: send the entries to write, one per target",
+            )
+        typed["translations"] = merge_translations(claim.translations, request.translations)
     # A subject change with no name sent takes the NEW entity's canonical
     # name. Otherwise the claim points at one person while its sentence still
     # names another -- the wrong-subject defect, written by an edit.
