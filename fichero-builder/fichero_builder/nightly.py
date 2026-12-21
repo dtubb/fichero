@@ -456,8 +456,16 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
 
     def perf(sha):  # a clone of its own on the check runner's Python gate: never the build lock, never the build tree
         t = tree(cfg.check_runner, "perf")
-        # a remote runner's bare python3 has no fichero-server dependencies: the gate dir's venv interpreter (check_tool._gate_python; the gate dir is the runner's `:dir`, not the nightly clone's)
-        py = "python3" if cfg.check_runner == "local" else _q(check_tool._gate_python(check_tool.load(root), cfg.check_runner.partition(":")[2] or "~"))
+        # a remote runner's bare python3 has no fichero-server dependencies: the venv of the gate [check].remote names for that host
+        # (check_tool._gate_python), never the nightly clones' dir; with no such gate nothing is dispatched and the row is refused
+        if cfg.check_runner == "local":
+            py = "python3"
+        else:
+            ccfg = check_tool.load(root)
+            gate = next((g.partition(":")[2] for g in check_tool._runners(ccfg) if g.partition(":")[0] == cfg.check_runner.partition(":")[0] and ":" in g), "")
+            if not gate:
+                return 0, 'PERF-RESULT {"ok": false, "reds": ["REFUSED: no [check].remote gate dir for ' + cfg.check_runner.partition(":")[0] + '"]}'
+            py = _q(check_tool._gate_python(ccfg, gate))
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {py} scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
 
     def publish(sha):

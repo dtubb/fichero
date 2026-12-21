@@ -185,12 +185,13 @@ def test_the_perf_part_runs_in_a_clone_of_its_own_on_the_check_runner_with_its_o
     monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script, timeout)) or (0, ""))
     monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
     cfg = nightly.Cfg((22, 0), (0, 0), "imac", "local", "local", "dev", 1)
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["imac:~/gate1"]\n')
     r = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s")
     r.perf("c" * 40), r.dmg("c" * 40)
     perf, dmg = seen
     assert perf[0] == "imac" and "scripts/perf_engine_run.py" in perf[1] and perf[2] == nightly.PERF_S
     assert "build.lock" not in perf[1]
-    assert '"$HOME"/venv/bin/python scripts/perf_engine_run.py' in perf[1], "the gate dir (the runner's login home here), never the nightly clone's dir"
+    assert '"$HOME"/gate1/venv/bin/python scripts/perf_engine_run.py' in perf[1], "the [check].remote gate of that host"
     assert "/venv/bin/python scripts/perf_engine_run.py" in perf[1] and "&& python3 scripts/perf_engine_run.py" not in perf[1], "a remote runner uses the gate venv, never a bare python3"
 
     def tree(script):
@@ -583,11 +584,18 @@ def test_status_gives_each_nights_alerts_per_landing_without_those_a_rule_answer
     assert "  alerts per landing: none landed" in nightly.status(rows)
 
 
-def test_the_perf_interpreter_is_the_named_gate_dirs_venv_not_the_nightly_clones(monkeypatch, tmp_path):
+def test_the_perf_interpreter_is_the_check_remote_gate_of_the_host_never_the_nightly_dir_and_no_gate_is_refused(monkeypatch, tmp_path):
     seen = []
     monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append(script) or (0, ""))
     monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
-    cfg = nightly.Cfg((22, 0), (0, 0), "imac:~/code/gate", "local", "local", "dev", 1)
+    cfg = nightly.Cfg((22, 0), (0, 0), "imac:~/fichero-nightly", "local", "local", "dev", 1)
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["air:~/ga", "imac:~/gate1", "imac:~/gate2"]\n')
     nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").perf("c" * 40)
-    assert '"$HOME"/code/gate/venv/bin/python scripts/perf_engine_run.py' in seen[0]
-    assert "nightly/venv" not in seen[0]
+    assert '"$HOME"/gate1/venv/bin/python scripts/perf_engine_run.py' in seen[0] and "fichero-nightly/venv" not in seen[0]
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["air:~/ga"]\n')
+    seen.clear()
+    rc, out = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").perf("c" * 40)
+    assert seen == [] and nightly.perf_rung.verdict(nightly.perf_rung.read(out)) == "refused", "no gate for the host: nothing is dispatched"
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["imac:~/gate1"]\nremote_python = "/opt/py/bin/python"\n')
+    nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").perf("c" * 40)
+    assert "/opt/py/bin/python scripts/perf_engine_run.py" in seen[0]
