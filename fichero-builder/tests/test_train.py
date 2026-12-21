@@ -1768,7 +1768,6 @@ def test_a_python_rung_green_on_the_same_tree_base_steps_and_rules_is_not_run_tw
 
 def test_a_green_rung_is_reused_only_on_the_same_tree_base_steps_rules_and_tool(monkeypatch, tmp_path):
     """#8217: an interrupted train's restart repeats no eligible rung; a changed tree, base, step heads, rules or tool identity runs it fresh."""
-    import subprocess as sp
     from fichero_builder import check_tool
     ran = []
     monkeypatch.setattr(check_tool, "unit", lambda tree, files, cfg, everything=False: ran.append("unit") or {"ok": True, "results": [{}], "stdout_tail": "3 passed"})
