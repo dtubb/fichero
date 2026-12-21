@@ -20,15 +20,25 @@ enum RecipeStepListModel {
         var canSwitchOff: Bool
     }
 
+    /// What a step of the recipe gives the list.
+    struct StepInput: Equatable, Sendable {
+        var id: String
+        var job: String
+        var title: String
+        var place: String?
+        var problem: String?
+        var canSwitchOff: Bool
+    }
+
     /// What a step with no score says. Scores come from teaching (Stage 5); until a step has one it says so.
     static let notScored = "Not scored"
 
     /// The rows: the recipe's steps in run order, then the steps switched off (`removedJobs`, in the order given).
     /// `title` names a job for a row that has no step; `jobs` gives a job's `takes` for its ingredients.
-    static func rows(steps: [(id: String, job: String, title: String, place: String?, problem: String?, canSwitchOff: Bool)],
+    static func rows(steps: [StepInput],
                      removedJobs: [String], takes: (String) -> [String], title: (String) -> String,
                      problems: [String]) -> [Row] {
-        var on = steps.enumerated().map { index, step in
+        var shown = steps.enumerated().map { index, step in
             var sentences = problems.compactMap { sentence(of: $0, forStep: index + 1) }
             if let own = step.problem { sentences.append(own) }
             return Row(id: step.id, number: index + 1, isOn: true, title: step.title,
@@ -36,11 +46,11 @@ enum RecipeStepListModel {
                        score: notScored, sentences: sentences, canSwitchOff: step.canSwitchOff)
         }
         let present = Set(steps.map(\.job))
-        on += removedJobs.filter { !present.contains($0) }.map {
+        shown += removedJobs.filter { !present.contains($0) }.map {
             Row(id: "off:\($0)", number: nil, isOn: false, title: title($0), ingredients: ingredients(takes($0)),
                 modelAndPlace: "Switched off", score: notScored, canSwitchOff: true)
         }
-        return on
+        return shown
     }
 
     /// The check's problems that belong to no step ("The cloud spending cap is…", an unknown purpose): shown above the list.

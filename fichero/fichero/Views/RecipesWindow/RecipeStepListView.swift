@@ -12,8 +12,9 @@ struct RecipeStepListView: View {
 
     private var rows: [RecipeStepListModel.Row] {
         let steps = (store.recipe?.steps ?? []).map {
-            (id: $0.id, job: $0.job, title: store.title(of: $0), place: RecipeStepRowView.whereItRuns($0),
-             problem: $0.problem?.sentence, canSwitchOff: RecipeSetupStore.canTakeOut($0))
+            RecipeStepListModel.StepInput(
+                id: $0.id, job: $0.job, title: store.title(of: $0), place: RecipeStepRowView.whereItRuns($0),
+                problem: $0.problem?.sentence, canSwitchOff: RecipeSetupStore.canTakeOut($0))
         }
         return RecipeStepListModel.rows(
             steps: steps, removedJobs: store.removedJobs,
@@ -62,5 +63,10 @@ struct RecipeStepListView: View {
         if row.isOn { store.removedJobs.append(job) } else { store.removedJobs.removeAll { $0 == job } }
         if await store.assemble() { await store.save() }
     }
+}
+
+#Preview("A recipe's steps") {
+    RecipeStepListView(store: LibraryPreviewFixtures.library.recipeSetupStore, title: "Parish Registers")
+        .frame(width: 700, height: 400)
 }
 #endif

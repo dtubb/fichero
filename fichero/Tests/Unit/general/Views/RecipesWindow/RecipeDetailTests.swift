@@ -5,11 +5,11 @@ import Testing
 /// `recipes-window.recipe.steps-in-order` (Step 2.1).
 @MainActor
 struct RecipeDetailTests {
-    private typealias Step = (id: String, job: String, title: String, place: String?, problem: String?, canSwitchOff: Bool)
+    private typealias Step = RecipeStepListModel.StepInput
 
     private let steps: [Step] = [
-        (id: "lines", job: "find-lines", title: "Find Lines", place: "On this Mac · Kraken", problem: nil, canSwitchOff: false),
-        (id: "read", job: "read", title: "Read Each Line", place: nil, problem: nil, canSwitchOff: true)
+        Step(id: "lines", job: "find-lines", title: "Find Lines", place: "On this Mac · Kraken", problem: nil, canSwitchOff: false),
+        Step(id: "read", job: "read", title: "Read Each Line", place: nil, problem: nil, canSwitchOff: true)
     ]
     private let takes: [String: [String]] = ["find-lines": ["page_image"], "read": ["line_readings|page_reading"]]
 
@@ -58,7 +58,8 @@ struct RecipeDetailTests {
     @Test func theEditorOpensARecipeAsItsStepList() throws {
         var root = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { root.deleteLastPathComponent() }
-        let editor = try String(contentsOf: root.appendingPathComponent("fichero/Views/RecipesWindow/RecipesEditorView.swift"), encoding: .utf8)
+        let url = root.appendingPathComponent("fichero/Views/RecipesWindow/RecipesEditorView.swift")
+        let editor = try String(contentsOf: url, encoding: .utf8)
         #expect(editor.contains("RecipeStepListView("))
     }
 }
