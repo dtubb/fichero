@@ -117,3 +117,10 @@ Ranked by coverage gained (a 1-9 judgement of how many languages or scripts the 
 | 10 | tifinagh-amhcd | UNVERIFIED | 50 |
 
 Not in the list: discovery sources (`zenodo-search`, `hf-datasets`, `escriptorium-public`, `htr-united`'s index) and every row that did not fit the budget; those stay in the catalogue for later rounds.
+
+## Stress cells (#8300)
+
+An entry fills stress cells through a `stress` block in the YAML (fields and convention record: specs/harness/stress-corpus.md,
+"The catalogue: stress fields"). No entry fills a cell yet; each entry that does is listed here by id, with its cells, pin, licence and
+convention source, and `scripts/check_stress_catalogue.py` refuses a block that is not VERIFIED, not on the allowed licences, has fewer than
+three pages, a page without a SHA-256, or an incomplete convention record.
