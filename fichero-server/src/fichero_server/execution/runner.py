@@ -1462,11 +1462,6 @@ async def _run_workflow_body(
         """
         state["status"] = "paused"
         clear_pause(thread_id)
-        await log_execution(
-            f"Workflow '{workflow.name}' paused "
-            + ("by user" if reason == "user_requested" else "for a person's answer")
-            + f" (thread_id={thread_id})"
-        )
         event_queue.put(
             SSEEvent(
                 event="pause",
@@ -1511,10 +1506,32 @@ async def _run_workflow_body(
             account = await run_account(db, thread_id)
             if account is not None:
                 paused_failure = with_pages_kept(paused_failure, account.pages_done, account.pages_total)
+        from fichero_server.execution import jobs as job_queue  # noqa: PLC0415
+
+        if reason != "user_requested":
+            why, failure_words = "answer", ""
+        elif paused_failure:
+            why, failure_words = "failure", str(paused_failure.get("words") or "")
+        elif job_queue.is_paused() or job_queue.held_by_pause_all(db, thread_id):
+            why, failure_words = "all", ""
+        else:
+            why, failure_words = "user", ""
+        await log_execution(
+            f"Workflow '{workflow.name}' "
+            + {
+                "answer": "paused for a person's answer",
+                "failure": f"paused: {failure_words}",
+                "all": "waiting: all runs paused (Continue All lets them go)",
+                "user": "paused by user",
+            }[why]
+            + f" (thread_id={thread_id})"
+        )
         activity_tracker.workflow_paused(
             workflow_id=workflow_id,
             thread_id=thread_id,
             workflow_name=workflow.name,
+            why="user" if why == "answer" else why,
+            failure_words=failure_words,
         )
         progress_timeline["events"] = _workflow_event_timeline(event_queue)
         await activity_tracker.store.update_workflow_run(

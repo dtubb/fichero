@@ -45,6 +45,17 @@ __all__ = [
 ]
 
 
+def paused_words(workflow_name: str | None, why: str, failure_words: str = "") -> str:
+    """The log line for a paused run (#8377): `why` is "user" (a person pressed Pause), "all" (Pause All holds every run) or
+    "failure" (a named kind paused it; `failure_words` says which). "paused by user" is said only for a person."""
+    name = f"Workflow '{workflow_name}'" if workflow_name else "Workflow"
+    if why == "all":
+        return f"{name} waiting: all runs paused (Continue All lets them go)"
+    if why == "failure":
+        return f"{name} paused: {failure_words}"
+    return f"{name} paused by user"
+
+
 class ActivityTracker:
     """
     Central activity tracking service.
@@ -364,17 +375,15 @@ class ActivityTracker:
         thread_id: str,
         workflow_name: Optional[str] = None,
         duration_ms: Optional[float] = None,
+        why: str = "user",
+        failure_words: str = "",
         **metadata,
     ) -> Activity:
-        """Log workflow paused event."""
+        """Log workflow paused event; `why` as in `paused_words`."""
         return self.log(
             type=ActivityType.WORKFLOW_PAUSED,
             level=ActivityLevel.WARNING,
-            message=(
-                f"Workflow '{workflow_name}' paused by user"
-                if workflow_name
-                else "Workflow paused by user"
-            ),
+            message=paused_words(workflow_name, why, failure_words),
             workflow_id=workflow_id,
             thread_id=thread_id,
             duration_ms=duration_ms,

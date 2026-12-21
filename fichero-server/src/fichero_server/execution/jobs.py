@@ -3434,6 +3434,13 @@ def continue_all(db: "Database") -> tuple[list[str], list[str]]:
     return let_go, runs
 
 
+def held_by_pause_all(db: "Database", job_id: str) -> bool:
+    """Whether Pause All holds this row now (#8377: a run it held is waiting, not paused by a person)."""
+    _ensure(db)
+    row = db.execute_fetchone("SELECT held_by FROM jobs WHERE id = ?", [job_id], committed=True)
+    return bool(row and row[0] == HELD_BY_PAUSE_ALL)
+
+
 def held_count(db: "Database") -> int:
     """How many rows Pause All holds now."""
     _ensure(db)

@@ -2592,6 +2592,12 @@ def _poll_until_terminal(
         f"{thread_id} to emit a terminal activity event. Check "
         f"`fichero activity --limit 50` for what the executor is doing. "
         f"Last status: {_status_word(last_status)}"
+        + (
+            f". The run is paused: `fichero workflow resume {thread_id}` resumes it, "
+            "`fichero activity continue-all` lets every held run go"
+            if _status_word(last_status) == "paused"
+            else ""
+        )
     )
 
 
@@ -4308,6 +4314,15 @@ def workflow_stop(
     so scripts can branch on the outcome.
     """
     _invoke(ctx, lambda c: c.cancel_workflow(thread_id))
+
+
+@workflow_app.command("resume")
+def workflow_resume(
+    ctx: typer.Context,
+    thread_id: str = typer.Argument(..., help="Thread ID of the paused run."),
+) -> None:
+    """Resume a paused run from its checkpoint (#8377). `fichero activity continue-all` lets every held run go."""
+    _invoke(ctx, lambda c: c.resume_workflow(thread_id))
 
 
 # -- settings --------------------------------------------------------------

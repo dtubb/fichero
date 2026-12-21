@@ -2387,6 +2387,10 @@ class FicheroClient:
         )
         return CancelResponse.model_validate(raw or {})
 
+    def resume_workflow(self, thread_id: str) -> dict:
+        """Resume a paused run from its checkpoint (#8377)."""
+        return self.request("POST", f"/api/workflow-execution/threads/{thread_id}/resume") or {}
+
     # -- settings ----------------------------------------------------------
     def get_settings(self) -> AIDefaults:
         """Fetch the current AI-defaults settings block."""
