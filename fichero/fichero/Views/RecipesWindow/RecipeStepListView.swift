@@ -33,6 +33,7 @@ struct RecipeStepListView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Toggle("", isOn: Binding(get: { row.isOn }, set: { _ in Task { await switchStep(row) } }))
                             .labelsHidden()
+                            .accessibilityLabel(row.title)
                             .disabled(row.isOn && !row.canSwitchOff)
                         Text(row.number.map { "\($0) \(row.title)" } ?? row.title)
                             .foregroundStyle(row.isOn ? .primary : .secondary)

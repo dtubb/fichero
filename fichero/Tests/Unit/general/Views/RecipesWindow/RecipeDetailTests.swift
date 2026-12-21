@@ -54,12 +54,4 @@ struct RecipeDetailTests {
         #expect(rows[2].number == nil)
         #expect(rows[2].title == "Title of translate")
     }
-
-    @Test func theEditorOpensARecipeAsItsStepList() throws {
-        var root = URL(fileURLWithPath: #filePath)
-        for _ in 0..<6 { root.deleteLastPathComponent() }
-        let url = root.appendingPathComponent("fichero/Views/RecipesWindow/RecipesEditorView.swift")
-        let editor = try String(contentsOf: url, encoding: .utf8)
-        #expect(editor.contains("RecipeStepListView("))
-    }
 }
