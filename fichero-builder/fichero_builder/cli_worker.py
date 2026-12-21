@@ -1,0 +1,154 @@
+"""Headless CLI workers on other providers (#8216): `codex` (`codex exec`) and `antigravity` (`agy --print`), run in the jailed worktree
+under their own sandbox flag. Same contract as a Claude Code worker: the brief is the prompt, the worker works in the worktree and ends
+with DONE <sha> or WAITING. A CLI has one prompt: a later message (a fix round) starts it again with the words as its prompt, on the
+same tree. Binary, extra arguments and the routing switch are `harness.toml` [cli_workers]; the model name is the [models] role's, never
+code. Imports nothing from the engine but `session` (the same state shape every worker kind returns)."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import time
+from pathlib import Path
+
+from fichero_builder import session
+
+HARNESS = {"codex": "Codex", "antigravity": "Antigravity"}  # provider -> the HARNESS words of the Written-By trailer
+KIND = {"codex": "codex", "antigravity": "agy"}  # provider -> `builder run --kind`
+PROVIDER = {v: k for k, v in KIND.items()}
+KINDS = tuple(PROVIDER)
+NO_MODEL = ("", "default")  # a role whose model is "default" starts the CLI on its own efficient default
+TOKENS = re.compile(r"tokens? used[:\s]+([\d,]+)|([\d,]+)\s+tokens?\b", re.I)
+HOLD_S = 3600  # overflow holds this long after Claude Code's last usage-limit park, unless [cli_workers].overflow_hold_min says otherwise
+QUOTA_FILE = "quota-hit.json"
+LINGER = 3  # ticks a finished CLI stays "alive": the loop reads its last text, nudges a missing DONE line
+
+
+def argv(provider: str, model: str, prompt: str, cfg: dict | None = None) -> list[str]:
+    """The CLI's command line; `cfg` is [cli_workers] (its `<provider>.bin` and `<provider>.args` override the program and add arguments)."""
+    row = (cfg or {}).get(provider) or {}
+    flag = [] if model in NO_MODEL else [("-m" if provider == "codex" else "--model"), model]
+    base = row.get("bin") or ("codex" if provider == "codex" else "agy")
+    extra = list(row.get("args") or [])
+    if provider == "codex":
+        return [base, "exec", "--sandbox", "workspace-write", *flag, *extra, prompt]
+    if provider == "antigravity":
+        return [base, "--print", prompt, "--sandbox", *flag, *extra]
+    raise ValueError(f"no CLI worker for provider {provider!r}")
+
+
+def prompt_text(brief: str, trailer: str) -> str:
+    """The brief, then the two rules a CLI worker does not get from a system prompt."""
+    return (f"{brief.rstrip()}\n\nEvery commit message ends with exactly this last line: {trailer}\n"
+            "End your turn with the line DONE <short sha of the branch head>, or WAITING: <one line> when you need an answer.")
+
+
+def parse_log(text: str, exit_code: int | None, earlier: int = 0) -> dict:
+    """The session-state dict `run` reads, from the CLI's output. It is idle once the process has exited; a non-zero exit whose output
+    names a quota or a limit is `rate_limited`; tokens are the CLI's own count (the last `tokens used N`), plus earlier runs' (no price: 0 USD)."""
+    s = {**session.EMPTY, "tool_calls": session.Counter(), "started": True, "turns": 1}
+    hits = TOKENS.findall(text)
+    s["tokens"] = earlier + (int((hits[-1][0] or hits[-1][1]).replace(",", "")) if hits else 0)
+    s["last_text"] = text[-2000:]
+    if exit_code is not None:
+        s["idle"] = True
+        if exit_code and session.QUOTA.search(text[-2000:]):
+            s["rate_limited"] = True
+        elif exit_code:
+            s["error"] = f"exit {exit_code}: {text[-200:].strip()}"
+    return s
+
+
+def config(root) -> dict:
+    import tomllib
+    f = Path(root) / "harness.toml"
+    return tomllib.loads(f.read_text()).get("cli_workers", {}) if f.is_file() else {}
+
+
+def cli_procs(*, root, provider: str, model: str, trailer: str, log_dir, cfg: dict | None = None, wall=None, popen=subprocess.Popen):
+    """The Procs for `run`: start = the CLI on the brief; read = its log parsed; tell = a fresh run on the words once it has exited."""
+    from fichero_builder.run import Procs, _head
+
+    log_dir = Path(log_dir)
+    st: dict = {"proc": None, "wt": None, "n": 0, "earlier": 0, "log": None, "exit_reads": 0}
+
+    def launch(prompt: str) -> str:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        if st["log"]:
+            st["earlier"] = parse_log(st["log"].read_text(errors="replace"), 0, st["earlier"])["tokens"]
+        st["n"] += 1
+        st["exit_reads"] = 0
+        st["log"] = log_dir / f"{provider}-{st['n']}.log"
+        with open(st["log"], "wb") as f:
+            st["proc"] = popen(argv(provider, model, prompt, cfg), cwd=st["wt"], stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT,
+                               start_new_session=True)
+        return f"{KIND[provider]}:{st['proc'].pid}"
+
+    def start(root_, worktree, brief, name, model_, tmux_session, effort=None) -> str:
+        if wall and (bad := wall(root_)):
+            raise RuntimeError("; ".join(bad))
+        st["wt"] = str(worktree)
+        return launch(prompt_text(Path(brief).read_text(), trailer))
+
+    def read():
+        if not st["log"]:
+            return None
+        code = st["proc"].poll()
+        st["exit_reads"] += code is not None
+        return parse_log(st["log"].read_text(errors="replace"), code, st["earlier"])
+
+    def alive(handle) -> bool:
+        """Running, or exited less than LINGER reads ago: `run` reads the DONE line (and nudges one that is missing) before it calls the worker gone."""
+        return st["proc"] is not None and (st["proc"].poll() is None or st["exit_reads"] <= LINGER)
+
+    def tell(handle, words):
+        if st["proc"] is not None and st["proc"].poll() is not None:
+            launch(prompt_text(words, trailer))
+
+    def stop(handle):
+        p = st["proc"]
+        if p is not None and p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(10)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+    return Procs(start=start, alive=alive, stop=stop, read=read,
+                 head=lambda: _head(st["wt"]) if st["wt"] else "", tell=tell)
+
+
+def note_quota(state_dir, provider: str, now: float | None = None) -> None:
+    """Claude Code's worker hit its usage limit: the time is kept for `routed_role`."""
+    f = Path(state_dir) / QUOTA_FILE
+    try:
+        d = json.loads(f.read_text())
+    except (OSError, ValueError):
+        d = {}
+    d[provider] = now or time.time()
+    f.write_text(json.dumps(d))
+
+
+def route(root, lane: dict, step: dict, own_role: str, lane_ids: list[str]) -> None:
+    """At a start: `step["routed_role"]` is the switch's role for a lane with none of its own (cleared first, one `routed` row when set)."""
+    from fichero_builder import journal
+    step.pop("routed_role", None)
+    if not own_role and (role := routed_role(config(root), journal.STATE, lane["id"], lane_ids)):
+        step["routed_role"] = role
+        journal.append("queue", lane=lane["id"], step=step["step"], state="routed", detail=f"[cli_workers] sends this start to the role {role!r}")
+
+
+def routed_role(cfg: dict, state_dir, lane_id: str, lane_ids: list[str], now: float | None = None) -> str:
+    """The [models] role a lane with no role of its own runs on under the switch, else ''. `lanes = N`: the first N lanes (by id) go to
+    `role`; `overflow = true`: every lane does while Claude Code's last usage-limit park is within `overflow_hold_min` (default 60) of
+    `overflow_role` (default `role`). Off, the default, is ''."""
+    if lane_id in sorted(lane_ids)[:int(cfg.get("lanes", 0))] and cfg.get("role"):
+        return cfg["role"]
+    if cfg.get("overflow") and (role := cfg.get("overflow_role") or cfg.get("role")):
+        try:
+            hit = json.loads((Path(state_dir) / QUOTA_FILE).read_text()).get("claude-code", 0)
+        except (OSError, ValueError):
+            return ""
+        if (now or time.time()) - hit < 60 * float(cfg.get("overflow_hold_min", HOLD_S / 60)):
+            return role
+    return ""
