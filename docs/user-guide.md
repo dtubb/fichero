@@ -43,6 +43,55 @@ Every transcription workflow is listed under [Every Workflow](reference_manual/t
 
 A reader that does well on one hand can do badly on the next. Correct a few pages by hand first. Then, in Set Up, **Compare on your pages** measures each reader (Kraken, Apple Vision, a model run on the Mac, a cloud model) by character error and word error against your corrected pages, and measures the line finders by how many of your corrected lines each one finds. Choose the reader from those numbers, then run it over the rest.
 
+## Reading a hand
+
+Three kinds of reader can read a line:
+
+- **Kraken models**, on the Mac, each with a card that says the script, period and material it was made for.
+- **Models run on the Mac**: Apple Vision, or an open vision model you download.
+- **Closed models from a provider** (for example Google, Anthropic or OpenAI), with your own key.
+
+A page goes to a provider only when the project allows its pages to leave this Mac. Before a run starts, Start shows the estimated cost and the project's spending cap; a run that would pass the cap stops and asks.
+
+For one hand, the way to a good reader is a loop:
+
+1. Several readers read the same lines.
+2. Where they agree, the line is probably right. Where they disagree, you check the line.
+3. Your checked lines are the ground truth the readers are scored against.
+4. A small reader is taught on your checked lines.
+5. The step switches to the taught reader only if it scores better on pages it never saw, and Undo switches it back.
+
+What works today: step 3 as **Compare on your pages** (above), and the engine can train a Kraken reader on corrected lines and offers it only when it beats the current one. Not done yet ([#8317](https://github.com/dtubb/fichero/issues/8317)): showing where readers agree, the list of disputed lines to check, teaching from the app, and adapters for open vision models.
+
+## Ground truth, and who read each line
+
+- A line is **checked** when a person wrote it, corrected it or marked it as right. Only checked lines count as ground truth.
+- An imported PAGE XML, ALTO or TEI file keeps the name of the program that made it. It is not ground truth until you check it.
+- Every reading is kept as its own pass, with what made it: a model, an imported file, or you.
+- Not done yet ([#8318](https://github.com/dtubb/fichero/issues/8318)): the origin is not yet reliable on every line (text a model wrote can still be recorded as yours), and "checked" is not yet its own state on a line.
+- When no ground truth exists for a script, a closed model's unchecked reading may be used as the reference in a test. Such a score is labelled as measured against an unchecked reading, and that reading is never used for teaching until a person has checked it. This is the plan; no screen shows it yet.
+
+## Languages and scripts
+
+- Language, script and writing direction are three separate facts. Set Up asks for them for the project.
+- A value set on a project is inherited by its folders, documents and pages, and can be changed at any of those levels. Where a value is shown, it says which level it came from.
+- A page can hold several languages and scripts, and a reading's own language wins for that reading.
+- Right-to-left scripts are read right to left. Chinese and Japanese historical material defaults to vertical columns that run right to left; you can change the direction in Set Up.
+- Not done yet ([#8318](https://github.com/dtubb/fichero/issues/8318), [#8316](https://github.com/dtubb/fichero/issues/8316)): script, language, direction and line progression stored on every line; the direction shown per line; a flag when a line's script does not match its page.
+
+## Import and export (PAGE XML, ALTO, hOCR, TEI)
+
+Fichero reads PAGE XML, ALTO, hOCR and TEI files as a new pass on a page, and writes a page as PAGE XML, ALTO or TEI. Every export comes with a **loss report**: a list of what the page holds that the format could not carry, with a count and a reason. Read it before you rely on a round trip, and keep your original files.
+
+Known losses, found by round-trip probes and not yet fixed ([#8318](https://github.com/dtubb/fichero/issues/8318)):
+
+- hOCR: some characters come back garbled.
+- ALTO: word order can come back reversed in right-to-left lines.
+- PAGE XML: when a line has alternative readings, the wrong one can be chosen.
+- TEI: marginal notes can be lost, and a deletion with its addition can be merged into one.
+- In one format or another: confidence, direction, segment types, table cells, expansions of abbreviations and text styles can be dropped.
+- Names tagged in an imported file do not yet become entities.
+
 ## Translate and normalise
 
 - [Translate](reference_manual/tool_references/workflows/translate.md), [Translate to English (Historical)](reference_manual/tool_references/workflows/translate-to-english-historical.md) and [Translate the Reviewed Transcription](reference_manual/tool_references/workflows/translate-the-reviewed-transcription.md).
@@ -72,7 +121,7 @@ Search a project or a folder by keyword or by meaning. Results show the passage 
 
 ## Export
 
-[Export to Desktop (MD + DOCX + XLSX)](reference_manual/tool_references/workflows/export-to-desktop-md-docx-xlsx.md) writes a folder or a whole project as Markdown, a Word document and an Excel workbook. It uses no model.
+For a page's lines and text in an interchange format, see Import and export above. [Export to Desktop (MD + DOCX + XLSX)](reference_manual/tool_references/workflows/export-to-desktop-md-docx-xlsx.md) writes a folder or a whole project as Markdown, a Word document and an Excel workbook. It uses no model.
 
 ## Undo and the Trash
 

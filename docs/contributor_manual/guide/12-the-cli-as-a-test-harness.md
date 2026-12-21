@@ -65,3 +65,13 @@ Guardrails that keep the CLI and app from drifting from the contract, all part o
     python3 scripts/check_endpoint_usage.py
     python3 scripts/check_endpoint_coverage_matrix.py
     PYTHONPATH=fichero-server/src python fichero-server/scripts/validate_model_sync.py
+
+### Testing reading from the CLI, MCP and AppleScript
+
+Reading is tested inside Fichero, on a scratch library, never on a person's own.
+
+- **Drive the app.** The app's AppleScript dictionary (`fichero/fichero/Fichero.sdef`) has `open node` (open a page, document or folder by id, as a click does) and `screenshot` (the front window or one pane as a PNG, drawn by the app, so no screen-recording permission). The MCP server wraps them in `fichero-mcp/src/fichero_mcp/ui_control.py`: open a project, open a node, select nodes, reveal segments, show a pane, show an Inspector tab, take a screenshot. Give `screenshot` a path the app can write; in a sandboxed build that is a path inside the app's container.
+- **Read what the engine holds.** The CLI client (`fichero-cli/src/fichero_cli/client.py`) reads a page's segments (`segments get`) from the same route the app uses. Compare its answer with the screenshot: a line the engine has and the view does not show is a finding.
+- **Export a page.** `fichero export page <id> --format pagexml|alto|tei` writes the file and prints its loss report. Import the file again as a new pass and compare the two passes to test a round trip.
+- **Fixtures.** Files written by other tools are in `fichero-server/tests/unit/formats/fixtures/`, each with a row in its `PROVENANCE.md`; they are never edited. The round-trip probes of #8318 (hOCR, ALTO, PAGE XML and TEI cases) are not in that folder yet; each goes there with a provenance row when its test is written.
+- **Every finding** is an issue and a builder step with a test that fails first (#8302).
