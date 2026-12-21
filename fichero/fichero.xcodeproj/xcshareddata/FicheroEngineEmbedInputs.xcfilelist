@@ -326,6 +326,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/formats/schemas/xml.xsd
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/tei.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/tesseract_box.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/validation.py
+$(SRCROOT)/../fichero-server/src/fichero_server/formats/w3c_annotation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/yolo.py
 $(SRCROOT)/../fichero-server/src/fichero_server/histdate.py
 $(SRCROOT)/../fichero-server/src/fichero_server/image_op_job.py
