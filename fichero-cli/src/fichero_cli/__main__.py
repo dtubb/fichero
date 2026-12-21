@@ -79,7 +79,6 @@ app.add_typer(export_app, name="export")
 
 def _register_export_commands() -> None:
     from fichero_cli.client import FicheroClient as _FC
-
     def _make(fmt: str):
         @export_app.command(fmt, help=f"Export the library as {fmt} to --output.")
         def _cmd(
@@ -97,6 +96,7 @@ def _register_export_commands() -> None:
 
 
 _register_export_commands()
+run_failure.register_resume(workflow_app, lambda *a: _invoke(*a))
 
 
 def _write_page_export(data: dict[str, Any], output: str | None) -> tuple[Path, list[str]]:
@@ -2591,13 +2591,7 @@ def _poll_until_terminal(
         f"Timed out after {timeout_seconds:.0f}s waiting for workflow thread "
         f"{thread_id} to emit a terminal activity event. Check "
         f"`fichero activity --limit 50` for what the executor is doing. "
-        f"Last status: {_status_word(last_status)}"
-        + (
-            f". The run is paused: `fichero workflow resume {thread_id}` resumes it, "
-            "`fichero activity continue-all` lets every held run go"
-            if _status_word(last_status) == "paused"
-            else ""
-        )
+        f"Last status: {_status_word(last_status)}" + run_failure.paused_hint(_status_word(last_status), thread_id)
     )
 
 
@@ -4314,15 +4308,6 @@ def workflow_stop(
     so scripts can branch on the outcome.
     """
     _invoke(ctx, lambda c: c.cancel_workflow(thread_id))
-
-
-@workflow_app.command("resume")
-def workflow_resume(
-    ctx: typer.Context,
-    thread_id: str = typer.Argument(..., help="Thread ID of the paused run."),
-) -> None:
-    """Resume a paused run from its checkpoint (#8377). `fichero activity continue-all` lets every held run go."""
-    _invoke(ctx, lambda c: c.resume_workflow(thread_id))
 
 
 # -- settings --------------------------------------------------------------

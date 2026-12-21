@@ -52,3 +52,20 @@ def words(failure: dict[str, Any], run_id: str, paused: bool = False) -> str:
         lines.append("Ways on:")
         lines += [f"  - {line}" for line in ways]
     return "\n".join(lines)
+
+
+def paused_hint(status_word: str, thread_id: str) -> str:
+    """The way out of a paused run, for a `--wait` that timed out (#8377)."""
+    if status_word != "paused":
+        return ""
+    return f". Paused: `fichero workflow resume {thread_id}` resumes it, `fichero activity continue-all` lets every held run go"
+
+
+def register_resume(workflow_app, invoke) -> None:
+    """`fichero workflow resume <thread>` (#8377): a paused run goes on from its checkpoint."""
+    import typer  # noqa: PLC0415
+
+    @workflow_app.command("resume")
+    def workflow_resume(ctx: typer.Context, thread_id: str = typer.Argument(..., help="Thread ID of the paused run.")) -> None:
+        """Resume a paused run from its checkpoint."""
+        invoke(ctx, lambda c: c.request("POST", f"/api/workflow-execution/threads/{thread_id}/resume"))

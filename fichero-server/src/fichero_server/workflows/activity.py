@@ -49,11 +49,27 @@ def paused_words(workflow_name: str | None, why: str, failure_words: str = "") -
     """The log line for a paused run (#8377): `why` is "user" (a person pressed Pause), "all" (Pause All holds every run) or
     "failure" (a named kind paused it; `failure_words` says which). "paused by user" is said only for a person."""
     name = f"Workflow '{workflow_name}'" if workflow_name else "Workflow"
+    if why == "answer":
+        return f"{name} paused for a person's answer"
     if why == "all":
         return f"{name} waiting: all runs paused (Continue All lets them go)"
     if why == "failure":
         return f"{name} paused: {failure_words}"
     return f"{name} paused by user"
+
+
+def pause_why(db, run_id: str, reason: str, paused_failure: dict | None) -> tuple[str, str]:
+    """(why, failure words) for a run settling as paused: "answer" (a person's answer is awaited), "failure", "all" or "user"."""
+    from fichero_server.execution import jobs as job_queue  # noqa: PLC0415
+
+    if reason != "user_requested":
+        return "answer", ""
+    if paused_failure:
+        return "failure", str(paused_failure.get("words") or "")
+    row = db.execute_fetchone("SELECT held_by FROM jobs WHERE id = ?", [run_id], committed=True)
+    if job_queue.is_paused() or (row and row[0] == job_queue.HELD_BY_PAUSE_ALL):
+        return "all", ""
+    return "user", ""
 
 
 class ActivityTracker:
