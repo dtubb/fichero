@@ -76,7 +76,8 @@ def _run(preset_name: str, library_path: Path, doc_id: str) -> dict:
         {"selected_doc_ids": [doc_id]}, library_path=str(library_path)
     )
     state["workflow_id"] = workflow.id
-    state["task_id"] = f"test-image-preset-{workflow.id}"
+    # unique per test: a fixed id reuses the shared scratch folder another user's earlier run owns
+    state["task_id"] = f"test-image-preset-{workflow.id}-{library_path.parent.name}"
     return asyncio.run(build_graph(workflow, skip_cache=True).ainvoke(state))
 
 
