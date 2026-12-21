@@ -637,6 +637,57 @@ if [ "$SKIP_DMG" = false ]; then
 fi
 CURRENT_PART=""
 
+# ── Upgrade-launch gate (release.upgrade-launch, #8041; kill-and-reopen, #8049) ──
+# Before anything is published: the staged engine opens an older app.duckdb (made without the newest columns, with
+# a WAL left by a killed process) and must answer /api/health, and a SIGKILL during that open must still leave a
+# launchable database with its rows. A red names app.duckdb.wal and the migration.
+# >>> gated-dmgs
+# The DMGs that passed the gate are recorded by sha256 in $GATED_DMGS. A publish-only run (`--skip-dmg --github`) does
+# not run the gate, so it publishes only DMGs whose sha256 is in that record: a DMG left in build/releases by an
+# older run, or rebuilt since, is refused.
+GATED_DMGS="$RELEASE_DIR/gated-dmgs.sha256"
+record_gated_dmgs() {
+  local f
+  : > "$GATED_DMGS"
+  for f in "$DMG_PATH" "$DEV_DMG_PATH"; do
+    [ -f "$f" ] && echo "$(shasum -a 256 "$f" | cut -d' ' -f1)  $(basename "$f")" >> "$GATED_DMGS"
+  done
+  return 0
+}
+dmgs_were_gated() {
+  local f line
+  [ -s "$GATED_DMGS" ] || { echo "error: no upgrade-launch gate record at $GATED_DMGS: build the DMG with release-all.sh first" >&2; return 1; }
+  for f in "$DMG_PATH" "$DEV_DMG_PATH"; do
+    [ -f "$f" ] || continue
+    line="$(shasum -a 256 "$f" | cut -d' ' -f1)  $(basename "$f")"
+    grep -qxF "$line" "$GATED_DMGS" || {
+      echo "error: $(basename "$f") was not built and gated by a release-all.sh run (sha256 not in $GATED_DMGS); refusing to publish it" >&2
+      return 1
+    }
+  done
+}
+# <<< gated-dmgs
+# Only where this run staged the engine (SKIP_DMG=false): a publish-only run (`--skip-dmg --github`) skips the
+# rebuild that assigns ENGINE_APP_STAGE, and its stage may be older than the DMG it publishes; the run that built
+# the DMG already passed this gate.
+if [ "$SKIP_DMG" = false ]; then
+  rm -f "$GATED_DMGS"
+  echo
+  echo "── Upgrade-launch gate (the staged engine opens an older app-support folder) ──"
+  if [ ! -d "$ENGINE_APP_STAGE" ]; then
+    echo "error: upgrade-launch gate: no staged engine at $ENGINE_APP_STAGE" >&2
+    mark Publish FAILED "upgrade-launch gate: no staged engine"
+    exit 1
+  fi
+  if ! "$RELEASE_DOCS_PY" "$ROOT_DIR/fichero-server/scripts/upgrade_launch_gate.py" \
+        --engine "$ENGINE_APP_STAGE" --mode both; then
+    echo "error: upgrade-launch gate FAILED (see UPGRADE-LAUNCH GATE lines above); nothing is published." >&2
+    mark Publish FAILED "upgrade-launch gate red"
+    exit 1
+  fi
+  record_gated_dmgs
+fi
+
 # fail_part REASON: end this TestFlight part (it runs in a subshell) with a
 # reason for the summary; the run goes on to the next part (#4 of 2026.11.14:
 # a stalled Mac upload must not cost iOS and the publish).
@@ -887,6 +938,7 @@ PLIST
 # Publish right after the DMG is built (release.lane.github-before-testflight): GitHub release,
 # and appcast first (the docs site is its own part after Publish, #7754), then the TestFlight parts. A failed publish is FAILED, and they still run.
 publish_part() {
+  dmgs_were_gated || fail_part "the DMG in build/releases was not built and gated by release-all.sh"
   # Smoke what is about to ship (release.lane.smoke-before-publish): stapled,
   # mounts read-only, codesign --deep --strict, Gatekeeper, and the stamp.
   for SMOKE_DMG in "$DMG_PATH" "$DEV_DMG_PATH"; do
@@ -944,6 +996,8 @@ site_part() {
   echo
   echo "── Website (docs site → tubb.ca) ──"
   "$ROOT_DIR/scripts/deploy-site.sh" || fail_part "deploy-site.sh failed"
+  # Live only when the page names this release (#8106), like verify-appcast.
+  guard verify-site "$(project_setting MARKETING_VERSION)" || fail_part "the live site does not name this version"
 }
 if [ "$RUN_GITHUB" = true ] && [ "${FICHERO_SKIP_SITE:-0}" != "1" ] && grep -q "^Publish	OK	" "$FICHERO_RELEASE_SUMMARY"; then
   run_part Site site_part "docs site deployed"

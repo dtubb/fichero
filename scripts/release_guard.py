@@ -7,6 +7,7 @@ Every subcommand is one thing the 2026.11.14 release needed a person for
 
     disk STAGE                free space before a heavy stage; thins Time Machine
                               local snapshots once, re-checks, else refuses
+    withdraw-build N          record build N as withdrawn, so next-build never reuses it
     next-build                the build number to stamp: one above both the local
                               stamp and every published build
     check-build N             refuse N unless it is above every published build
@@ -22,6 +23,7 @@ Every subcommand is one thing the 2026.11.14 release needed a person for
                               the record (issues, milestones, specs) when none are hand-written
     check-stamp VERSION       the stamped MARKETING_VERSION and engine version equal VERSION
     verify-appcast BUILD      wait for BUILD in the live appcast (publish is not done before)
+    verify-site VERSION       wait for VERSION on the live tubb.ca/apps/fichero/ page (#8106)
 
   morning release (scripts/morning-release.sh):
     lock PATH PID             take the run lock; exit 1 while a live run holds it
@@ -51,7 +53,11 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
 XCCONFIG = ROOT / "fichero" / "Configs" / "Version.xcconfig"
+# One build number per line, written by `withdraw-build`: a build that was published and then pulled from the appcast
+# still reached users, so its number is never reused (2026-12-17: build 52 was chosen twice).
+WITHDRAWN = ROOT / "fichero" / "Configs" / "withdrawn-builds.txt"
 FEED_URL = os.environ.get("SPARKLE_FEED_URL", "https://tubb.ca/apps/fichero/appcast.xml")
+SITE_URL = os.environ.get("FICHERO_SITE_URL", "https://tubb.ca/apps/fichero/")
 THIN_CMD = ["tmutil", "thinlocalsnapshots", "/", "40000000000", "4"]
 SF_DATALESS = 0x40000000  # <sys/stat.h>: file content lives in iCloud, not on disk
 STATUSES = ("OK", "FAILED", "SKIPPED", "PENDING")
@@ -134,20 +140,45 @@ def fetch_feed(url: str = FEED_URL, timeout: float = 15.0) -> str:
 
 
 def tag_subjects(run=Run) -> list[str]:
+    """Every v* tag's whole annotation (subject and body), not just the subject: the 2026.12.17 tag's subject
+    carried no build."""
     run(["git", "-C", str(ROOT), "fetch", "-q", "--tags", "origin"], check=False, timeout=60,
         capture_output=True)
-    out = run(["git", "-C", str(ROOT), "for-each-ref", "refs/tags/v*", "--format=%(contents:subject)"],
+    out = run(["git", "-C", str(ROOT), "for-each-ref", "refs/tags/v*", "--format=%(contents)"],
               check=False, capture_output=True, text=True, timeout=30)
     return out.stdout.splitlines()
 
 
-def published(feed=fetch_feed, tags=tag_subjects) -> list[int]:
-    """Blind is not green: an unreachable feed raises, and the lane refuses."""
+def release_texts(run=Run) -> list[str]:
+    """Name and body of every GitHub release, drafts included (a withdrawn release is set to draft)."""
+    out = run(["gh", "api", "--paginate", "repos/{owner}/{repo}/releases", "--jq", ".[] | .name, .body"],
+              check=False, capture_output=True, text=True, timeout=60, cwd=str(ROOT))
+    if out.returncode != 0:
+        raise RuntimeError(f"error: cannot list GitHub releases (drafts) to judge the build number: {out.stderr.strip()}")
+    return out.stdout.splitlines()
+
+
+def withdrawn_builds(path: Path = WITHDRAWN) -> list[int]:
+    if not path.is_file():
+        return []
+    return [int(m) for m in re.findall(r"^\s*(\d+)\s*(?:#.*)?$", path.read_text(), re.M)]
+
+
+def withdraw_build(build: int, path: Path = WITHDRAWN) -> None:
+    if build not in withdrawn_builds(path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a") as f:
+            f.write(f"{build}\n")
+
+
+def published(feed=fetch_feed, tags=tag_subjects, releases=release_texts, withdrawn=withdrawn_builds) -> list[int]:
+    """Every build ever published, withdrawn ones included. Blind is not green: an unreachable feed or release
+    list raises, and the lane refuses."""
     try:
         xml = feed()
     except Exception as exc:  # noqa: BLE001 (any fetch failure means we cannot judge)
         raise RuntimeError(f"error: cannot read the live appcast to judge the build number: {exc}") from exc
-    return published_builds(xml, tags())
+    return published_builds(xml, [*tags(), *releases()]) + withdrawn()
 
 
 # ── 5. App Store Connect key ─────────────────────────────────────────────────
@@ -716,15 +747,37 @@ def appcast_has_build(build: int, *, feed=fetch_feed) -> bool:
         return False
 
 
-def wait_for_appcast(build: int, minutes: float, *, has=appcast_has_build, sleep=time.sleep,
-                     interval: float = 30.0) -> tuple[bool, str]:
+def _wait_until(check, minutes: float, ok: str, fail: str, *, sleep, interval: float) -> tuple[bool, str]:
     tries = max(1, int(minutes * 60 / interval))
     for attempt in range(tries):
-        if has(build):
-            return True, f"  live appcast carries build {build}"
+        if check():
+            return True, ok
         if attempt + 1 < tries:
             sleep(interval)
-    return False, f"error: build {build} is not in the live appcast at {FEED_URL} after {minutes:g} minutes"
+    return False, fail.format(minutes=minutes)
+
+
+def wait_for_appcast(build: int, minutes: float, *, has=appcast_has_build, sleep=time.sleep,
+                     interval: float = 30.0) -> tuple[bool, str]:
+    return _wait_until(lambda: has(build), minutes, f"  live appcast carries build {build}",
+                       f"error: build {build} is not in the live appcast at {FEED_URL} after {{minutes:g}} minutes",
+                       sleep=sleep, interval=interval)
+
+
+def site_names_version(version: str, *, page=lambda: fetch_feed(SITE_URL)) -> bool:
+    try:
+        # a version that is only the front of a longer one (2026.12.17 inside 2026.12.17.2) is not a match
+        return re.search(rf"(?<![\w.]){re.escape(version)}(?![\w.]*\d)", page()) is not None
+    except Exception:  # noqa: BLE001 (an unreadable page is not proof)
+        return False
+
+
+def wait_for_site(version: str, minutes: float, *, has=site_names_version, sleep=time.sleep,
+                  interval: float = 30.0) -> tuple[bool, str]:
+    """#8106: a pushed tubb.ca repo is not a deployed site; the Site row is OK only when the live page names the version."""
+    return _wait_until(lambda: has(version), minutes, f"  live site names version {version}",
+                       f"error: version {version} is not on the live page {SITE_URL} after {{minutes:g}} minutes",
+                       sleep=sleep, interval=interval)
 
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
@@ -734,6 +787,8 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("disk")
     d.add_argument("stage")
     d.add_argument("--need-gb", type=float, default=float(os.environ.get("FICHERO_RELEASE_MIN_FREE_GB", "15")))
+    wb = sub.add_parser("withdraw-build")
+    wb.add_argument("build", type=int)
     sub.add_parser("next-build").add_argument("--xcconfig", type=Path, default=XCCONFIG)
     sub.add_parser("check-build").add_argument("build", type=int)
     sub.add_parser("asc-key").add_argument("path", type=Path)
@@ -774,11 +829,18 @@ def main(argv: list[str] | None = None) -> int:
     va = sub.add_parser("verify-appcast")
     va.add_argument("build", type=int)
     va.add_argument("--minutes", type=float, default=float(os.environ.get("FICHERO_APPCAST_WAIT_MINUTES", "10")))
+    vs = sub.add_parser("verify-site")
+    vs.add_argument("version")
+    vs.add_argument("--minutes", type=float, default=float(os.environ.get("FICHERO_SITE_WAIT_MINUTES", "10")))
     a = p.parse_args(argv)
     summary_file = Path(os.environ.get("FICHERO_RELEASE_SUMMARY", ROOT / "build" / "releases" / "summary.tsv"))
 
     if a.cmd == "disk":
         ok, msg = ensure_disk(a.stage, a.need_gb)
+    elif a.cmd == "withdraw-build":
+        withdraw_build(a.build)
+        print(f"  build {a.build} recorded as withdrawn in {WITHDRAWN.relative_to(ROOT)}; commit that file")
+        return 0
     elif a.cmd in ("next-build", "check-build"):
         try:
             pub = published()
@@ -845,6 +907,8 @@ def main(argv: list[str] | None = None) -> int:
         ok, msg = problem is None, problem or f"  stamp OK: app and engine are at {a.version}"
     elif a.cmd == "verify-appcast":
         ok, msg = wait_for_appcast(a.build, a.minutes)
+    elif a.cmd == "verify-site":
+        ok, msg = wait_for_site(a.version, a.minutes)
     elif a.cmd == "may-publish":
         ok, msg = may_publish(summary_rows(summary_file), a.dmgs, a.version, a.build)
     else:

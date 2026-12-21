@@ -43,7 +43,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-APP_PATH="$SWIFTUI_ROOT/build/xcode/Products/$CONFIGURATION/Fichero.app"
+source "$ROOT_DIR/scripts/tier_build_map.sh"
+APP_PATH="$FICHERO_PRODUCTS_DIR/$CONFIGURATION/Fichero.app"
 if [ ! -d "$APP_PATH" ]; then
   echo "error: $APP_PATH not found — build it first (scripts/build-$([ "$CONFIGURATION" = Release ] && echo release || echo debug).sh)." >&2
   exit 2

@@ -112,6 +112,7 @@ XCODE_OUTPUT=$(xcodebuild \
   -configuration "$MAC_CONFIG" \
   -derivedDataPath fichero/build/xcode \
   -skipPackagePluginValidation \
+  SYMROOT="$FICHERO_PRODUCTS_DIR" \
   build 2>&1)
 
 if echo "$XCODE_OUTPUT" | grep -q "BUILD SUCCEEDED"; then
@@ -123,7 +124,7 @@ fi
 
 # ── 6. Codesign verification ────────────────────────────────────────────────
 echo "[6/8] Codesign"
-APP_PATH="$ROOT_DIR/fichero/build/xcode/Products/$MAC_CONFIG/Fichero.app"
+APP_PATH="$FICHERO_PRODUCTS_DIR/$MAC_CONFIG/Fichero.app"
 
 DEVELOPER_ID=$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | awk -F'"' '{print $2}' || true)
 if [ -n "$DEVELOPER_ID" ]; then
