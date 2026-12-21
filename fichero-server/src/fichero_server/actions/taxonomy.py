@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.db import Database
 from fichero_server.models import entity_taxonomy as tx
+from fichero_server.models.category_membership import CategoryMembership
 from fichero_server.models.knowledge import KnowledgeEntity
 
 
@@ -41,7 +42,7 @@ def _refuse(exc: tx.TaxonomyError) -> HTTPException:
 
 
 def _snap(entity: KnowledgeEntity) -> dict:
-    return {"kinds": list(entity.kinds), "memberships": [m.model_dump(mode="json") for m in entity.memberships]}
+    return {"entity_id": entity.id, "kinds": list(entity.kinds), "memberships": [m.model_dump(mode="json") for m in entity.memberships]}
 
 
 def _spec(entity: KnowledgeEntity, before: dict, emit: str) -> ChangeSpec:
@@ -49,7 +50,31 @@ def _spec(entity: KnowledgeEntity, before: dict, emit: str) -> ChangeSpec:
                       after=_snap(entity), emit_type=emit)
 
 
-@action("taxonomy.set_kinds", KindsParams, domains=["entity"])
+def _invert(before: dict | None, after: dict | None, ctx: ActionContext) -> tuple[str, dict] | None:
+    """Undo any of these by putting back the kinds and memberships the entity had."""
+    if not before or not after:
+        return None
+    return ("taxonomy.restore", {"entity_id": after["entity_id"], "kinds": before["kinds"],
+                                 "memberships": before["memberships"]})
+
+
+class RestoreParams(BaseModel):
+    entity_id: str
+    kinds: list[str]
+    memberships: list[dict]
+
+
+@action("taxonomy.restore", RestoreParams, domains=["entity"], undoable=True, invert=_invert)
+def _restore(db: Database, params: RestoreParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    entity = _entity(db, params.entity_id)
+    before = _snap(entity)
+    entity.kinds = list(params.kinds)
+    entity.memberships = [CategoryMembership.model_validate(m) for m in params.memberships]
+    db.save(entity)
+    return _snap(entity), _spec(entity, before, "entity.updated")
+
+
+@action("taxonomy.set_kinds", KindsParams, domains=["entity"], undoable=True, invert=_invert)
 def _set_kinds(db: Database, params: KindsParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     entity = _entity(db, params.entity_id)
     before = _snap(entity)
@@ -61,7 +86,7 @@ def _set_kinds(db: Database, params: KindsParams, ctx: ActionContext) -> tuple[d
     return _snap(entity), _spec(entity, before, "entity.updated")
 
 
-@action("taxonomy.propose_membership", MembershipParams, domains=["entity"])
+@action("taxonomy.propose_membership", MembershipParams, domains=["entity"], undoable=True, invert=_invert)
 def _propose(db: Database, params: MembershipParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     entity = _entity(db, params.entity_id)
     before = _snap(entity)
@@ -76,7 +101,7 @@ def _propose(db: Database, params: MembershipParams, ctx: ActionContext) -> tupl
     return _snap(entity), _spec(entity, before, "entity.updated")
 
 
-@action("taxonomy.decide_membership", DecisionParams, domains=["entity"])
+@action("taxonomy.decide_membership", DecisionParams, domains=["entity"], undoable=True, invert=_invert)
 def _decide(db: Database, params: DecisionParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     if ctx.run_id:
         raise HTTPException(403, "a person decides a membership; a model only proposes")
