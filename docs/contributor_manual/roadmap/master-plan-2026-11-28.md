@@ -199,6 +199,22 @@ app's measure views (#8298). The draft spec is `specs/harness/stress-corpus.md`;
 system (`specs/harness/test-and-benchmark-system.md`, #8272) and on the ground-truth catalogue
 (`testing/ground-truth-catalogue.yaml`), and adds no second scorer, judge or catalogue.
 
+**A harness for using Fichero (owner 2026-12-20, #8302).** "Like the builder, but for using Fichero, so it is improved
+by being used" (paraphrased). A scratch Fichero with its own home and library is used every night by simulated users
+(an archivist, a historian, a student, a newcomer), each with a goal drawn from the stress corpus and only the CLI and
+MCP to reach it. The harness watches the engine log, memory, time and cost per step, every pass's score against
+truth, and the user's experience; each finding is filed with its exact repro commands and fixed through the builder
+with that repro as its test. The request choices per script and document type are searched by the model-quality loop
+and the winners become the cards' measured defaults (#8293). Every run has a cloud cap, public pages only, and the
+owner's keys only. The draft spec is `specs/harness/usage-harness.md`.
+
+**Text that is not on the page (owner 2026-12-20, #8305).** Models sometimes write text that is not on the page;
+Fichero must detect that, record it in the source model and warn the person everywhere a reading is used
+(paraphrased). Every model-written reading carries a trust record (the signals checked, a level, who cleared it);
+flagged lines are marked, counted and listed in the app; names, statements and search treat them as uncertain;
+exports carry the flag; and the flags are scored against truth every night by the usage harness. The draft spec is
+`specs/reading/hallucination-trust.md`.
+
 ### 0.3 The owner's rulings of 2026-12-19
 
 As they were given to the step that wrote this section, paraphrased; only row 4 carries the owner's own words (in

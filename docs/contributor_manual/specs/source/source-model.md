@@ -821,6 +821,9 @@ are unchanged.)
 - `processing-model.md` — how a source is processed: recipe, step and tool, what each step makes
   (kind, level, language, script), how that meets names and statements, how each is named, and
   what a source holds when its recipe is done (its section E, "The finished source").
+- `../reading/hallucination-trust.md` — text a model wrote that is not on the page: the trust record beside a
+  model-written reading, the checks that fill it, and what the app, statements, search and exports do with a
+  flagged line (DRAFT, #8305). It adds a record beside the reading defined here and changes no reading.
 - `historical-text-normalization.md` — the text side: normalisation, dates, name variants
   across scripts, language detection, translation, transliteration.
 - `ui/reader-overlay-frame-identity.md` and `ui/preview-surface.md` — already own "a box is
