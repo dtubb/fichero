@@ -380,6 +380,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/kept_export.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/_common.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authorities.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/LICENSES.md
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/__main__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/datasets.py
