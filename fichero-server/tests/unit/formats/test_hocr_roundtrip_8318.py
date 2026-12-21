@@ -19,7 +19,7 @@ def _words(page: SourcePage) -> dict[str, PageSegment]:
 
 
 def test_non_ascii_text_is_read_as_utf8_without_a_charset():
-    words = _words(read_page(PROBE.read_bytes(), "hocr"))
+    words = _words(read_page("hocr", (PROBE.read_bytes(), "hocr")))
     assert "שלום" in words and "עולם" in words
     assert "ſo" in words
 
@@ -41,7 +41,7 @@ def test_declared_charset_is_honoured():
 
 
 def test_confidence_direction_and_language_are_read():
-    page = read_page(PROBE.read_bytes(), "hocr")
+    page = read_page("hocr", (PROBE.read_bytes(), "hocr"))
     assert page.language == "la"
     words = _words(page)
     assert words["Dns"].reading_confidence == pytest.approx(0.88)
@@ -50,7 +50,7 @@ def test_confidence_direction_and_language_are_read():
 
 
 def test_export_writes_lang_dir_and_confidence():
-    out = write_page(read_page(PROBE.read_bytes(), "hocr"), "hocr")
+    out = write_page(read_page("hocr", (PROBE.read_bytes(), "hocr"), "hocr"))
     data = out[0] if isinstance(out, tuple) else out
     again = read_page(data, "hocr")
     assert again.language == "la"
