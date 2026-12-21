@@ -208,6 +208,13 @@ with that repro as its test. The request choices per script and document type ar
 and the winners become the cards' measured defaults (#8293). Every run has a cloud cap, public pages only, and the
 owner's keys only. The draft spec is `specs/harness/usage-harness.md`.
 
+**Text that is not on the page (owner 2026-12-20, #8305).** Models sometimes write text that is not on the page;
+Fichero must detect that, record it in the source model and warn the person everywhere a reading is used
+(paraphrased). Every model-written reading carries a trust record (the signals checked, a level, who cleared it);
+flagged lines are marked, counted and listed in the app; names, statements and search treat them as uncertain;
+exports carry the flag; and the flags are scored against truth every night by the usage harness. The draft spec is
+`specs/reading/hallucination-trust.md`.
+
 ### 0.3 The owner's rulings of 2026-12-19
 
 As they were given to the step that wrote this section, paraphrased; only row 4 carries the owner's own words (in
