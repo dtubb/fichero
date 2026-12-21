@@ -60,7 +60,7 @@ def names_examples(records: Iterable[dict], *, is_held_out: Callable[[str], bool
         for m in rec.get("mentions") or []:
             start, end = m.get("char_start"), m.get("char_end")
             if not isinstance(start, int) or not isinstance(end, int) or not 0 <= start < end <= len(text) \
-                    or text[start:end] != m.get("excerpt"):
+                    or text[start:end] != m.get("excerpt") or not m.get("entity_type"):
                 return None, "fabricated_span"
             spans.append((start, end, m["entity_type"]))
         return StudentExample(NAMES, page_id, rec["teacher"], text, tuple(sorted(spans))), None

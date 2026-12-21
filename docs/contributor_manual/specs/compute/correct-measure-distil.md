@@ -172,7 +172,7 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
 
 ### A. The contract
 
-- `stepcontract.every-step-declares-six` — **[GAP]** (#5941, #5337) every model-capable job in the job registry
+- `stepcontract.every-step-declares-six` — **[GAP]** (#5941, #5337, #8125: the two pilot steps, Names and Modernize, declare theirs in `recipes/jobs.py` with the missing pieces named; the other steps do not yet) every model-capable job in the job registry
   carries one typed contract with six parts: its output unit; its correction gestures, each naming the audited action
   and the surface; where its ground truth is kept; its held-out unit (page or decision); its error measure and the
   scorer that computes it; and whether it can be distilled, trained, both, or neither with the reason in words. One
