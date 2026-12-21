@@ -7,6 +7,7 @@ Licences are in `LICENSES.md` beside this file.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import urllib.request
 from dataclasses import dataclass
@@ -161,4 +162,29 @@ def load_wikiann(sources: list[Source] | None = None, *, limit: int | None = Non
     return docs
 
 
-LOADERS = {"ud": ("statements", load_ud), "wikiann": ("entities", load_wikiann)}
+# --- The colonial-Spanish gold set: committed pages of a public-domain text, annotated by hand ---------------------------
+
+COLONIAL_ES = Path(__file__).parent / "data" / "colonial_es.json"
+
+
+def _colonial(kind: str, limit: int | None, languages: set[str] | None) -> list[dict[str, Any]]:
+    """`kind` is "mentions" or "triples". Rows marked `doubtful` are left out of the gold, never guessed; an OCR variant of a
+    page is a page of its own with the same gold ids."""
+    if languages and "es" not in languages:
+        return []
+    pages = json.loads(COLONIAL_ES.read_text(encoding="utf-8"))["pages"]
+    docs = [{"language": "es", "text": p["text"], "page": p["id"], "variant": p["variant"],
+             kind: [{k: v for k, v in row.items() if k != "doubtful"} for row in p[kind] if not row.get("doubtful")]} for p in pages]
+    return [d for d in docs if d[kind]][: limit or None]
+
+
+def load_colonial_entities(*, limit: int | None = None, languages: set[str] | None = None) -> list[dict[str, Any]]:
+    return _colonial("mentions", limit, languages)
+
+
+def load_colonial_statements(*, limit: int | None = None, languages: set[str] | None = None) -> list[dict[str, Any]]:
+    return _colonial("triples", limit, languages)
+
+
+LOADERS = {"ud": ("statements", load_ud), "wikiann": ("entities", load_wikiann),
+           "colonial-entities": ("entities", load_colonial_entities), "colonial-statements": ("statements", load_colonial_statements)}

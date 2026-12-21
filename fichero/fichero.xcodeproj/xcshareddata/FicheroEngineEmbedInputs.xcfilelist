@@ -383,6 +383,8 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authorities.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/LICENSES.md
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/__main__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/data/colonial_es.json
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/data/colonial_es_baseline.json
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/datasets.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/history.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/bench/run.py
