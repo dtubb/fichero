@@ -118,44 +118,7 @@ def test_the_report_names_the_change_and_the_flag():
 
 # --- a whole run through a fake engine ---------------------------------------------------------------------------------
 
-class FakeEngine:
-    env = {}
-
-    def __init__(self, work):
-        pass
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return None
-
-
-class FakeCli:
-    """What the CLI answers for the commands the bench sends: a library of the imported images, a pass per import-page."""
-    imports: list[str] = []
-
-    def __init__(self, env, library):
-        self.library = library
-        self.passes: dict[str, str] = {}
-
-    def run(self, *args, library=True, check=True):
-        if args[0] == "library":
-            return {"status": "created"}
-        if args[0] == "import":
-            FakeCli.imports = sorted(p.name for p in Path(args[1]).iterdir())
-            return {"documents": FakeCli.imports}
-        if args[:2] == ("docs", "list-documents"):
-            return {"items": [{"id": f"doc-{n}", "name": n, "doc_type": "page"} for n in FakeCli.imports]
-                    + [{"id": "folder", "name": "Sources", "doc_type": "folder"}]}
-        if args[0] == "import-page":
-            self.passes[f"{args[1]}:{args[-1]}"] = Path(args[2]).read_text(encoding="utf-8")
-            return {"pass_id": args[-1]}
-        if args[:2] == ("export", "page"):
-            out = Path(args[args.index("--output") + 1])
-            out.write_text(self.passes[f"{args[2]}:{args[args.index('--pass') + 1]}"], encoding="utf-8")
-            return {"path": str(out)}
-        raise AssertionError(f"the bench sent a command the fake does not know: {args}")
+FakeEngine, FakeCli = bench.StandInEngine, bench.StandInCli
 
 
 @pytest.fixture
