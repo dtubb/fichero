@@ -883,7 +883,7 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
 
 ### Measured, never tuned to
 
-- `etp.extract.gold-set-spans-domains-and-languages` — **[GAP]** (#7824; R43) the gold set is for measurement
+- `etp.extract.gold-set-spans-domains-and-languages` — **[PARTIAL]** (#7824, #7943; R43) the gold set is for measurement
   only and is never the source of a rule. It is pages with hand-checked statements in the shape above (a model
   may draft, a person checks every one): documentary genres for at least half (a will, a sale, a baptism, a
   deposition, an inventory or auction, an account, a certification), and beside them an excavation record, a
@@ -895,7 +895,13 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   with living people are invented. Six pages of a real archive are one part among these (R46): they are in the
   repository labelled "uncorrected machine transcription", credited "Transcription: Fichero project
   (machine-read)", and cited by archive, series, signature and folio; no person's name stands in the credit. Only public-domain,
-  invented and expressly permitted pages are sent to a cloud model. *Test:* test_gold_set_coverage.py.
+  invented and expressly permitted pages are sent to a cloud model. *Built:* (#7943) the coverage reader,
+  `knowledge/statements_scorer.gold_set_coverage`, which reads each page's record (genre, language, script, source,
+  licence, transcriber, held out, living people, invented, label and citation; never its statements) and names each
+  gap from this line in words, and `may_send_to_cloud`; tested by
+  fichero-server/tests/unit/knowledge/test_gold_set_coverage.py. *Not built:* the pages themselves and their
+  checked statements, which need a person to check them, the six archive pages, and a held-out third kept where no
+  worker reads it. *Test:* test_gold_set_coverage.py.
 - `etp.extract.statements-are-scored-part-by-part` — **[PARTIAL]** (#7824) one scorer compares a system's statements
   for a page with the gold ones and reports, by language and by genre: statements found and missed, and for
   those found, each part right or wrong (roles, speaker, modality, polarity, date, place, amount, entity
