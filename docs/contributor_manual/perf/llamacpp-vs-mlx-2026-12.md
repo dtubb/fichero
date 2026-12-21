@@ -1,6 +1,6 @@
 # llama.cpp vs MLX on this Mac (2026-12) — #8275
 
-A measured trial, run with `scripts/perf/llamacpp_trial.py` (`run`, then `report`). Same model family and
+A measured trial, run with `fichero-server/scripts/llamacpp_trial.py` (`run`, then `report`). Same model family and
 quantisation on both runtimes, one Mac with 24 GB, one process per model, runs back to back.
 
 - Text: Qwen2.5-3B-Instruct, 4-bit (`mlx-community/Qwen2.5-3B-Instruct-4bit` vs `Qwen/Qwen2.5-3B-Instruct-GGUF` q4_k_m).
