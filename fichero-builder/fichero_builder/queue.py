@@ -5069,7 +5069,7 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
 def train_running() -> bool:
     """A merge train's thread (or its second) is alive in this process: a re-exec now would lose it (2026-11-27 11:51 and 12:14:55,
     trains 115103 and 120535 lost to a follow of a landed config-only commit)."""
-    return bool((TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()) or (SECOND.get("thread") and SECOND["thread"].is_alive()))
+    return bool(_live_train_ids() - set(RESUME))  # #8308: an abandoned thread never holds a re-exec
 
 
 def follow_due() -> bool:
