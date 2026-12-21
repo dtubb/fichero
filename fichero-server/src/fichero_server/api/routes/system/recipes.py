@@ -890,8 +890,7 @@ class LanguageMatchList(BaseModel):
 async def search_languages(q: str = "", limit: int = 20) -> LanguageMatchList:
     """Search ISO 639-3 and Glottolog languages and dialects by name, tag or glottocode
     (`source.onboard.widget-and-search`)."""
-    from fichero_server.recipes.names import script_name
-    from fichero_server.recipes.names import search_languages as find
+    from fichero_server.recipes.names import script_name, search_languages as find
 
     items = [LanguageMatch(**row, script_name=script_name(row["script"]) if row.get("script") else None)
              for row in find(q, max(1, min(limit, 100)))]
