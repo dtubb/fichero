@@ -14,9 +14,10 @@ shared_prefix: contextvars.ContextVar[str | None] = contextvars.ContextVar("fich
 MARKED_CACHE_PROVIDERS = frozenset({"anthropic", "openrouter"})
 
 
-def text_blocks(prompt: str, provider: str) -> list[dict]:
-    """The prompt as message text blocks: the shared prefix marked cacheable, then the rest of the prompt."""
-    prefix = shared_prefix.get()
+def text_blocks(prompt: str, provider: str, *, prefix: str | None = None) -> list[dict]:
+    """The prompt as message text blocks: the shared prefix marked cacheable, then the rest of the prompt. `prefix`
+    is the one a batch request captured; unset, the running step's."""
+    prefix = shared_prefix.get() if prefix is None else prefix
     if not prefix or provider.lower() not in MARKED_CACHE_PROVIDERS or not prompt.startswith(prefix):
         return [{"type": "text", "text": prompt}]
     blocks = [{"type": "text", "text": prefix, "cache_control": {"type": "ephemeral"}}]
