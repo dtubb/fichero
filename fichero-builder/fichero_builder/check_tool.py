@@ -1633,7 +1633,8 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
         sel = tuple((only or {}).get(d, ()))  # tests-by-reach: only these package-relative files of the dir
         extra = (sel,) if sel else ()  # key off / no selection: the call keeps its four-argument shape
         jobs.append(lambda d=d, extra=extra: _retry_flake(lambda: whole_tests_rung(tree, d, cfg, timeout_s, *extra), whole_tests_rung(tree, d, cfg, timeout_s, *extra), "green-run"))
-    if (n := len(_free_runners(cfg))) >= 2 and len(jobs) >= 2:  # #8279: two or more free runners: the packages and dirs run at once, one per runner
+    n = len(_free_runners(cfg))
+    if n >= 2 and len(jobs) >= 2:  # #8279: two or more free runners: the packages and dirs run at once, one per runner
         with ThreadPoolExecutor(max_workers=min(n, len(jobs))) as pool:
             done = [f.result() for f in [pool.submit(j) for j in jobs]]
         for r in done:  # the serial ladder's shape: a red stops the ones after it from the row (the work already ran)
@@ -1839,8 +1840,11 @@ def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
         sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731
         jobs = [[s.stem, [py if a == _py(cfg) else sub(a) for a in _isolated(s, root, cfg)]] for s in scripts]
         env = {k: sub(v) for k, v in _env(root, cfg).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
-        payload = json.dumps({"jobs": jobs, "env": env, "cwd": rdir, "timeout": cfg.guard_timeout_s, "bp": cfg.base_path_env, "workers": GUARD_WORKERS})
-        r = _ssh(host, f"{shlex.quote(py)} -I -c {shlex.quote(guard_driver.SOURCE)}", cfg.guard_timeout_s * -(-len(jobs) // GUARD_WORKERS) + 60, payload.encode())
+        payload = json.dumps({"jobs": jobs, "env": env, "cwd": rdir, "timeout": cfg.guard_timeout_s, "bp": cfg.base_path_env,
+                              "workers": GUARD_WORKERS})
+        waves = -(-len(jobs) // GUARD_WORKERS)  # the guards run GUARD_WORKERS at a time: the ssh may take this many timeouts
+        r = _ssh(host, f"{shlex.quote(py)} -I -c {shlex.quote(guard_driver.SOURCE)}", cfg.guard_timeout_s * waves + 60,
+                 payload.encode())
         try:
             out = json.loads(r.stdout.decode().strip().splitlines()[-1]) if r.returncode == 0 else None
         except (ValueError, IndexError):
