@@ -164,6 +164,8 @@ struct LibraryView: View {
 
     // Workflow picker state
     @State var showWorkflowPicker = false
+    /// The taxonomy table, opened by the Categories… menu command (`proto.taxonomy.browser-is-a-table-with-counts`).
+    @State var showTaxonomyBrowser = false
     @State var selectedDocumentIdsForBatch: [String] = []
     /// The data views' own selection numbers for the status line (nil in
     /// browse modes) — reported by DatasetModeView.

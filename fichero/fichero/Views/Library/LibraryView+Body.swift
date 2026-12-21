@@ -244,6 +244,11 @@ extension LibraryView {
                 .environment(windowState)
                 .modifier(SheetLibraryEnvironment(library: scopedLibraryReference))
             }
+            .onReceive(NotificationCenter.default.publisher(for: .showTaxonomyBrowser)) { _ in showTaxonomyBrowser = true }
+            .sheet(isPresented: $showTaxonomyBrowser) {
+                TaxonomyBrowserView()
+                    .modifier(SheetLibraryEnvironment(library: scopedLibraryReference))
+            }
             .sheet(item: $workspacePickerDocument) { document in
                 WorkspaceItemPicker(document: document)
                     .environment(executionObserver)
