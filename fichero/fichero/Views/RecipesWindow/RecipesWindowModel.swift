@@ -41,6 +41,11 @@ enum RecipesWindowModel {
     }
 }
 
+extension RecipesWindowModel {
+    /// The row of a project's recipe, as the sidebar's This Project row names it.
+    static func recipeRow(libraryId: UUID) -> Row { .recipe(libraryId.uuidString) }
+}
+
 /// The pending link to a row. A main window sets it and opens the window; the window reads it and clears it.
 @MainActor
 @Observable

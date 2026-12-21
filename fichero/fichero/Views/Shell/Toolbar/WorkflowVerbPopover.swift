@@ -78,8 +78,8 @@ struct WorkflowVerbPopover: View {
                                 .foregroundStyle(.tint)
                         }
                         .buttonStyle(.plain)
-                        .help("Open \(workflow.displayName) in the node editor")
-                        .accessibilityLabel("Open \(workflow.displayName) in the node editor")
+                        .help("Edit Instructions… for \(workflow.displayName) in Recipes")
+                        .accessibilityLabel("Edit Instructions… for \(workflow.displayName)")
                     }
                     // The engine's own answers, not the client's guesses.
                     if workflow.requiresVision {
