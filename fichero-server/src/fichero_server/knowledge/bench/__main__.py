@@ -21,9 +21,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--languages")
     ap.add_argument("--history")
     args = ap.parse_args(argv)
-    if args.dataset == "report":
-        print(history.report(history.history_path(args.history)))
-        return
+    try:
+        if args.dataset == "report":
+            print(history.report(history.history_path(args.history)))
+            return
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     result = run.run_dataset(args.dataset, limit=args.limit, languages=set(args.languages.split(",")) if args.languages else None)
     if args.history or os.environ.get("FICHERO_BENCH_HISTORY"):
         history.append(history.history_path(args.history), history.rows_of(result, _sha()))

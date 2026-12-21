@@ -151,8 +151,11 @@ def load_wikiann(sources: list[Source] | None = None, *, limit: int | None = Non
     for source in sources or WIKIANN_SOURCES:
         if languages and source.language not in languages:
             continue
-        rows = duckdb.connect().execute("select tokens, ner_tags from read_parquet(?)", [str(fetch(source))]).fetchall()
-        for tokens, tags in rows[:limit] if limit else rows:
+        path = str(fetch(source))
+        with duckdb.connect() as con:
+            rows = con.execute("select tokens, ner_tags from read_parquet(?)" + (" limit ?" if limit else ""),
+                               [path, limit] if limit else [path]).fetchall()
+        for tokens, tags in rows:
             text, mentions = wikiann_mentions(list(tokens), list(tags))
             docs.append({"language": source.language, "text": text, "mentions": mentions})
     return docs

@@ -22,7 +22,7 @@ _KEPT = {
 def history_path(given: str | None) -> Path:
     path = given or os.environ.get("FICHERO_BENCH_HISTORY")
     if not path:
-        raise SystemExit("no history file: pass --history or set FICHERO_BENCH_HISTORY (a path under the builder state)")
+        raise ValueError("no history file: pass --history or set FICHERO_BENCH_HISTORY (a path under the builder state)")
     return Path(path)
 
 

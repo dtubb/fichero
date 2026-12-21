@@ -88,5 +88,5 @@ def test_statement_metrics_carry_the_error_kinds_and_the_name_only_share():
 
 def test_the_history_needs_a_file(monkeypatch):
     monkeypatch.delenv("FICHERO_BENCH_HISTORY", raising=False)
-    with pytest.raises(SystemExit):
+    with pytest.raises(ValueError):
         history.history_path(None)
