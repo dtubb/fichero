@@ -30,4 +30,11 @@ struct RecipesWindowTests {
         #expect(editor.contains("WorkflowEditor("))
         #expect(editor.contains("recipes-window.step.canvas"))
     }
+
+    @Test func aStepWithOneToolOpensAsTheList() {
+        #expect(StepViewModel.Kind.allCases.map(\.title) == ["List", "Canvas", "Teach"])
+        #expect(StepViewModel.opening(toolCount: 1, chosen: nil) == .list)
+        #expect(StepViewModel.opening(toolCount: 3, chosen: nil) == .canvas)
+        #expect(StepViewModel.opening(toolCount: 1, chosen: .teach) == .teach)
+    }
 }
