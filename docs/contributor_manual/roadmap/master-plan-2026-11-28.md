@@ -953,7 +953,9 @@ Find Regions.
 5. **Beat Kraken.** A scoreboard of every reader on the project's corrected pages; vision-language readers as
    students; a fine-tune per collection; and an ensemble whose low-confidence lines are routed to a person. The
    exit is a measured one: on a collection's held-out corrected lines, the best local reader's error is below the
-   stock Kraken reader's by more than the gate's noise band.
+   stock Kraken reader's by more than the gate's noise band. Widened on 2026-12-21 (0.5, #8317): the students are
+   Kraken and an open vision-model adapter for each script and hand, the scoreboard is the reader bake-off, and a
+   student replaces a reader only when it wins on held-out pages.
 
 #### 4.7.1 Every step's model, in order (owner 2026-12-19)
 
@@ -1194,7 +1196,7 @@ six slots rotates through the paused areas, section 8):
 |---|---|---|
 | 1 | `seg-draw` (#7111 then Find Words prep), `seg-finish` (#7108, #7115, #7034, #7080), `seg-inspector` (#7109); `runner-reliability` (#7112, finish 2 and 3, #6584, #6595, #5933); `activity` (#7118 with the engine tool level, #7119, finish 3); `channels` (new: section 2.1) and `triage` (new: section 11) share the sixth slot; `launch` finishes launch-2 then stops | `source-model` (segment issues), `segment-representations`, `recipes-run`, `activity`, `release-channels`, `engine-startup-lifecycle` |
 | 2 | `vocabulary` (new: labels, specs, Find Words as a step, step and tool tiers), `recipes-window` (new), `models-window` (resume), `lane-ie` (image enhancement finish), `owner-bugs` (was `app-bugs`), `owner-polish` (the shell); `sharing` starts; the floor's steps ride in the `channels` lane | `workflows`, `workflow-node-config`, `ai-settings`, `image-enhancement`, new `recipes-window`, new `platform-floor-and-ci` |
-| 3 | `set-up` (recipe-designer), `compare`, `models-finder` (every model-running step), `cloud-caps`, `owner-bugs`, `training` (engine: the loop, and the trainers question 5 names), `sharing` | `recipe-designer`, `readers-measured`, `cloud-permission-and-spend`, `read-any-hand` (measurement only) |
+| 3 | `set-up` (recipe-designer), `compare`, `models-finder` (every model-running step), `cloud-caps`, `owner-bugs`, `training` (engine: the loop, and the trainers question 5 names), `sharing` | `recipe-designer`, `readers-measured`, `cloud-permission-and-spend`, `read-any-hand` (measurement only until 2026-12-21; since 0.5 the bake-off and teach loop of #8317, engine and CLI first) |
 | 4 | `training-window`, `training` (Hugging Face Jobs, a cluster), `sharing`, `search`, `export`, `shell`, `owner-bugs`; `research` starts | `training-window`, `remote-compute`, `Sharing & Pairing — Dead-Simple UX`, `search`, `search-correct-and-fast`, `export-pipeline`, `export-roundtrip`, `library-view-modes`, `sidebar-crud`, `menus-and-commands`, `importer`, `undo-trash-rollback` |
 | 5 | `release` (whole-app test, the lane, promotion), `research`, `docs` (manual builder), `owner-bugs`, `perf`, `quality` | `research`, new `research-agent`, `release-and-versioning`, the `Bugs - *` and `Performance - *` buckets, `test-environment-contract`, `ui-test-harness` |
 
