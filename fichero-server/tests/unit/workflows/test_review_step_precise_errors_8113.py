@@ -107,3 +107,15 @@ async def test_a_whole_pdf_page_that_renders_empty_is_refused_before_any_call(tm
     assert vision.await_count == 0
     error = outcome["results"][0]["error"]
     assert "empty (0 bytes)" in error, error  # the refusal reaches the step, not "answered with nothing"
+
+
+@pytest.mark.asyncio
+async def test_a_content_filter_answer_is_one_call_and_a_typed_refusal(tmp_path, test_package, db):
+    """#8268: an empty content_filter answer is a provider refusal: no retry, error_kind refusal, no artifact."""
+    vision = AsyncMock(return_value=ModelText("", "content_filter"))
+    result, page = await _read(tmp_path, vision, test_package, db, kept="Yten dixo el testigo")
+    assert vision.await_count == 1
+    assert result["error_kind"] == "refusal", result
+    assert not result["text"]
+    kept = [a for a in db.query(Artifact, document_id=page.id) if a.artifact_type == "transcription"]
+    assert [a.content for a in kept] == ["Yten dixo el testigo"]
