@@ -43,6 +43,8 @@ struct ItemVerbsTarget: Equatable {
     var direction: DirectionVerbs?
     // Group 6 (#5652): a workflow run and a chat on the selection.
     var runWorkflow: WorkflowRunVerbs?
+    /// Run Alone ▸ on the selection: one tool, no recipe.
+    var runAlone: RunToolAloneVerbs?
     var addToChat: (@MainActor () -> Void)?
     /// Move To ▸ and Copy To ▸ on the items (#6543).
     var moveCopy: MoveCopyVerbs?
@@ -54,7 +56,7 @@ struct ItemVerbsTarget: Equatable {
             && lhs.deletableCount == rhs.deletableCount
             && lhs.offered == rhs.offered
             && lhs.proposals == rhs.proposals && lhs.direction == rhs.direction
-            && lhs.runWorkflow == rhs.runWorkflow && (lhs.addToChat != nil) == (rhs.addToChat != nil)
+            && lhs.runWorkflow == rhs.runWorkflow && lhs.runAlone == rhs.runAlone && (lhs.addToChat != nil) == (rhs.addToChat != nil)
             && lhs.moveCopy == rhs.moveCopy
     }
 

@@ -138,6 +138,7 @@ struct PageAndProjectMenuCommands: Commands {
                     FocusedRunWorkflowOnSelectionButton()
                     // The context menus' own Run Workflow ▸ on the focused selection (#5652).
                     FocusedRunWorkflowMenu()
+                    FocusedRunAloneMenu()
                 }
             }
         }
