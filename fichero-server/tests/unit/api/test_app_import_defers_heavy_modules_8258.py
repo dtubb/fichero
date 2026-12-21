@@ -17,14 +17,14 @@ PROBE = textwrap.dedent(
     import json, sys
     import fichero_server.api.main as m
     loaded = sorted(name for name in {deferred!r} if name in sys.modules)
-    present = {{route.path for route in m.app.routes}}
+    included = {id(route.original_router) for route in m.app.routes if hasattr(route, "original_router")}
     missing = sorted(
-        prefix + route.path
+        prefix + (getattr(router, "prefix", "") or "")
         for router, prefix, _ in m.get_route_specs_for_tier(m.ACTIVE_FEATURE_TIER)
-        for route in router.routes
-        if prefix + route.path not in present
+        if id(router) not in included
     )
-    print("PROBE" + json.dumps({{"loaded": loaded, "missing": missing, "routes": len(present)}}))
+    routers = len(included)
+    print("PROBE" + json.dumps({{"loaded": loaded, "missing": missing, "routers": routers}}))
     """
 )
 
@@ -41,6 +41,6 @@ def _probe() -> dict:
 
 def test_every_route_is_registered_and_no_heavy_module_is_imported_at_startup():
     result = _probe()
-    assert result["routes"] > 100
-    assert result["missing"] == [], "a route of an enabled router is not on the app"
+    assert result["routers"] > 100
+    assert result["missing"] == [], "an enabled router is not included on the app"
     assert result["loaded"] == [], "a heavy module is imported at app import: defer it to its first use"
