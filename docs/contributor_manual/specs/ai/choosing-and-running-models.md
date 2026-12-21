@@ -10,6 +10,7 @@
 > Right now I just choose a Google cloud model, not sure which is best." Read against the land branch at `2836de41a6`.
 > Tags: [OK] built and tested by name · [PARTIAL] exists, not wired or not complete · [GAP] not built. Paths are
 > relative to `fichero-server/src/fichero_server/`. Files this spec proposes are named in plain text until they exist.
+> Section G and Stage 7 (no silent fallback, #8382) were added on 2026-12-21 from the owner's ruling of that day and are DRAFT for review.
 
 ## Intent
 
@@ -432,6 +433,75 @@ landed page: 0 duplicate calls on resume in the fault cases.
   calls as "price not known: 12 calls", not $0. Built: booking and totals per call (`llm/usage.py:317`). Not built:
   the per-step comparison.
 
+### G. No silent fallback, and an alert instead of a quiet failure (owner 2026-12-21, #8382; DRAFT for review)
+
+The owner's ruling of 2026-12-21, paraphrased: no silent fallbacks, and alert instead of failing quietly. Found on
+the test engine that day: Transcribe on a page in traditional Mongolian script ended as done in 2 seconds with one
+Cyrillic library label read. The reader the step named, a local model, was not installed; the run used Apple Vision,
+which does not read the script, and reported success. Cloud runs failed the other way: a refused key (401) and a
+budget guardrail (403) were shown as "paused by user" (#8377). The rule holds everywhere a reader, model, provider,
+key or step is chosen.
+
+What the code does today, read on 2026-12-21. `recipes/start.py::local_models_this_mac_cannot_serve` refuses a local
+model the Mac cannot serve, and leaves out one that is only not installed: "the plan offers its download and any
+installed model instead" (#5583). When a step's provider has no key, `start.plan_start` runs the next local entry of
+the step's ranked `chain` on its own and records it in the plan's `fallbacks` with `used: true`
+(`source.recipe.candidates-fallback-chain`, `source.recipe.missing-key-never-substitutes`). The call that put Apple
+Vision in the Mongolian run was not traced in this pass; Step 7.1 finds it with its failing test first.
+
+Three lines elsewhere say part of this and stand as written: `runner.no-fallback-without-asking` ([OK] in
+`compute/runner-reliability.md`), `ai.where.fallback-free-and-asked` and `ai.where.no-first-provider-fallback`
+([OK] in `ai/where-models-run.md`). The finding contradicts the first; Step 7.1's test decides whether its tag
+holds, and this spec does not retag it. The ranked chain running by itself is narrower under this ruling than under
+the one of 2026-10-17 those two `source.recipe.*` lines record; question 5 asks whether a ranked chain counts as
+named in advance.
+
+- `ai.choice.nofallback.unrunnable-reader-stops-the-step` — **[BROKEN]** (#8382; Fichero Server; owner 2026-12-21;
+  DRAFT) when the reader, model or provider a step names cannot run (not installed, a key missing or refused, a
+  budget or cap reached, the page's script not supported), the step stops for the pages it cannot do and no other
+  reader is used in its place. Nothing a substitute produced is saved. Today a model that is only not installed is
+  not refused and an installed one is used instead, and the test engine saved an Apple Vision reading for a step
+  that named another reader. *Test (to write):* test_no_silent_fallback_8382.py,
+  test_a_model_not_installed_stops_the_step_and_saves_no_apple_vision_reading.
+- `ai.choice.nofallback.stop-raises-an-alert` — **[PARTIAL]** (#8382; Fichero Server and app; owner 2026-12-21;
+  DRAFT) a step stopped by the line above raises an alert: a row in Activity with the reason, a notification, and
+  from the CLI and MCP a non-zero exit with the reason in words. It is never shown as done, and never as paused by
+  the person. *Built:* the served failure with its words and actions (`llm/failure.py`), read by the app's one alert
+  and by the CLI and MCP (`ai.choice.fail.one-message-one-choice`, `runner.cli-mcp.same-words`). *Not built:* the
+  failure for a reader not installed and for a script not supported; the notification for these. *Test (to write):*
+  test_no_silent_fallback_8382.py, test_a_stopped_step_is_a_failure_row_and_a_non_zero_exit; ReaderCannotRunAlertTests,
+  theAlertNamesTheReasonAndIsNotShownAsPaused.
+- `ai.choice.nofallback.refused-key-and-budget-say-the-providers-words` — **[BROKEN]** (#8382, #8377; Fichero Server;
+  owner 2026-12-21; DRAFT) a refused key (401) and a budget or guardrail refusal (403) are failures of their own
+  kinds, shown with the provider's own words and the provider's name; neither is shown as "paused by user", which is
+  what a person's own Pause is called (`execution/cancellation.py`). The tag rests on the finding of 2026-12-21 on
+  the test engine; it was not reproduced in this pass. *Test (to write):* test_no_silent_fallback_8382.py,
+  test_a_401_and_a_403_alert_with_the_providers_words_and_are_not_paused_by_user.
+- `ai.choice.nofallback.fallback-only-when-named-in-advance` — **[PARTIAL]** (#8382; Fichero Server; owner
+  2026-12-21; DRAFT) another reader runs in place of the named one only when the recipe or the person named it as
+  the fallback before the run started; with none named, the step stops. *Built:* the plan's `fallbacks` entries
+  (`from`, `to`, `why`, `used`), and a place offered at Start and used only on the person's press
+  (`ai.where.fallback-free-and-asked`). *Not built:* a fallback a recipe step or a person declares, kept apart from
+  the ranked `chain`; today a local entry of the ranked chain runs by itself when a key is missing. *Test (to
+  write):* test_no_silent_fallback_8382.py, test_with_no_fallback_named_the_step_stops and
+  test_a_named_fallback_runs_in_its_place.
+- `ai.choice.nofallback.recorded-on-each-page` — **[GAP]** (#8382; Fichero Server; owner 2026-12-21; DRAFT) a page
+  read by a fallback records it on the page's reading: "fell back from X to Y because Z", with the run. Today the
+  record is one entry a step in the Start plan, on no page. *Test (to write):* test_no_silent_fallback_8382.py,
+  test_a_declared_fallback_is_recorded_on_each_page_it_read.
+- `ai.choice.nofallback.undeclared-script-is-flagged-not-done` — **[GAP]** (#8382; Fichero Server; owner 2026-12-21;
+  DRAFT; with `ai.choice.fail.no-silent-wrong-answer` and `readers.kinds.apple-vision-says-what-it-reads`) a result
+  produced by a reader whose card does not declare the page's script is flagged, and the page is not counted as done
+  for that step: the run's summary counts it apart, and the step is offered again with a reader that declares the
+  script. *Test (to write):* test_no_silent_fallback_8382.py,
+  test_a_reading_by_a_reader_that_does_not_declare_the_script_is_flagged_and_not_done.
+- `ai.choice.nofallback.wait-and-run-sheet-show-the-way-out` — **[PARTIAL]** (#8382; app and CLI; owner 2026-12-21;
+  DRAFT) the CLI's `--wait` and the app's run sheet show the reason a step stopped and the way out as an action:
+  install the model, fix the key, raise the cap, or pick a reader. *Built:* `--wait` prints a run's failure words
+  and fix (`runner.cli-mcp.same-words`); the app's alert carries the served actions. *Not built:* these four ways
+  out for these reasons, in both. *Test (to write):* test_cli_wait_shows_the_way_out_8382 (fichero-cli/tests);
+  RunSheetWayOutTests, eachReasonOffersItsWayOut.
+
 ## Build order
 
 Fifteen steps, each about one worker-hour, engine before app. Steps other specs already hold are named in the table
@@ -529,6 +599,52 @@ after the list and are not repeated here.
 
 Step 6.1 is built after Steps 1.3, 3.1 and 4.1 have landed.
 
+### Stage 7 — No silent fallback (section G; #8382; DRAFT for review)
+
+Before the other stages: it is a fault that reports wrong work as done. Each step writes its failing test first.
+
+#### Step 7.1 — A reader that cannot run stops the step and alerts; a refused key and a budget say so (#8382, #8377)
+- Behaviours: `ai.choice.nofallback.unrunnable-reader-stops-the-step`, `ai.choice.nofallback.stop-raises-an-alert`, `ai.choice.nofallback.refused-key-and-budget-say-the-providers-words`
+- Tests: test_no_silent_fallback_8382.py (to write, in the engine's recipes unit tests), ReaderCannotRunAlertTests (to write, in the app's unit tests)
+- Size: M
+
+Area: Fichero Server, the Start plan and the read step (`recipes/start.py`, `workflows/tools/transcribe.py`,
+`llm/failure.py`, `execution/cancellation.py`). The test plants a step naming a local model that is not installed
+and a page in Mong script, runs it, and expects a failure row with the reason and no reading saved by another
+reader; it also finds which call used Apple Vision in the run of 2026-12-21. A planted 401 and 403 each end as a
+failure of its kind with the provider's words. The result decides the tag of `runner.no-fallback-without-asking`.
+
+#### Step 7.2 — A fallback only when named in advance, recorded on each page (#8382)
+- Behaviours: `ai.choice.nofallback.fallback-only-when-named-in-advance`, `ai.choice.nofallback.recorded-on-each-page`
+- Tests: test_no_silent_fallback_8382.py (to write)
+- Depends on: 7.1
+- Size: M
+
+Area: Fichero Server, the recipe's step and the reading's record (`recipes/start.py`, `recipes/recipe.py`,
+`models/readings.py`). A recipe step and the Start sheet can name a fallback reader; only that one runs in place of
+the named reader, and each page it reads records from, to and why. The ranked chain no longer runs by itself,
+subject to question 5.
+
+#### Step 7.3 — A reading by a reader that does not declare the script is flagged, not done (#8382)
+- Behaviours: `ai.choice.nofallback.undeclared-script-is-flagged-not-done`
+- Tests: test_no_silent_fallback_8382.py (to write)
+- Depends on: 7.1
+- Size: S
+
+Area: Fichero Server, the read guard and the done count (`llm/read_guard.py`, `recipes/done.py`). The page's
+resolved script is checked against the reader's card when the reading lands; a mismatch flags the reading and the
+page stays not done for the step.
+
+#### Step 7.4 — `--wait` and the run sheet show the reason and the way out (#8382)
+- Behaviours: `ai.choice.nofallback.wait-and-run-sheet-show-the-way-out`
+- Tests: test_cli_wait_shows_the_way_out_8382 (to write, fichero-cli/tests), RunSheetWayOutTests (to write)
+- Depends on: 7.1
+- Size: S
+
+Area: the CLI (`fichero-cli/src/fichero_cli/__main__.py`) and the app's run sheet
+(`App/Menus/FocusedCommands/RunSheet/`). Each of the four reasons carries its action from the served failure;
+neither surface words a reason of its own.
+
 ### Steps other specs already hold (named, not repeated)
 
 | Needed here for | The step that builds it |
@@ -568,3 +684,7 @@ Step 6.1 is built after Steps 1.3, 3.1 and 4.1 have landed.
 3. OpenRouter is treated as leaving to two parties. Should a project that allows a provider by name also allow that
    provider's models through OpenRouter?
 4. The rollback watch is 200 pages and 2 points. Both are proposals with no measurement behind them yet.
+5. **A ranked chain and "named in advance" (#8382).** Today a step carries the ranked list of the other readers that
+   passed the rules, and a local one runs by itself when the first has no key (ruled 2026-10-17). Under the ruling of
+   2026-12-21, does that ranked list count as a fallback the recipe named in advance, or must a fallback be named by
+   the recipe's author or the person, one by one? Section G is written for the second.
