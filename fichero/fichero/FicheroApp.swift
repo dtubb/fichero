@@ -268,6 +268,7 @@ struct FicheroApp: App {
         // harness seeds its own library through the engine registry instead.
         if !isUITesting() {
             LibraryManager.shared.restoreSavedLibraries()
+            LibraryManager.shared.savedLibrariesRestoredAtLaunch = true
             LaunchProfile.milestone("saved libraries materialized (pre-ready)")
         }
     }
