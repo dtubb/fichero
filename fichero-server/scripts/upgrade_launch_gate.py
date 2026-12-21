@@ -53,6 +53,9 @@ def _command(engine: str) -> tuple[list[str], dict[str, str]]:
 def _start(engine: str, home: Path, sock: str, log: Path) -> EngineProcess:
     """Launch the engine with HOME at `home`. It is registered with the harness, so a gate killed mid-run (a timeout,
     a Ctrl-C during release-all) still stops it at exit or on a signal."""
+    from fichero_server.security.real_data_guard import refuse_real_base
+
+    refuse_real_base(str(home))  # the gate's engine runs on a scratch HOME, never the owner's real libraries
     cmd, extra = _command(engine)
     env = dict(os.environ, HOME=str(home), FICHERO_UDS_PATH=sock, FICHERO_MULTIUSER="0", **extra)
     for name in ("FICHERO_BASE_PATH", "FICHERO_TOKEN_DIR", "FICHERO_MODEL_STORE_ROOT"):
