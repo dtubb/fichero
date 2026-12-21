@@ -424,15 +424,15 @@ document says it (provider, model, the reviewer).
 
 ### Behaviours: the shape
 
-- `etp.statement.evidence-and-reading-are-two-layers` — **[GAP]** (#7819) every part of a statement that comes
+- `etp.statement.evidence-and-reading-are-two-layers` — **[PARTIAL]** (#7819) every part of a statement that comes
   from a source (subject, verb, object, each role, the date's words, the speaker, the status words, the amount)
   is a span: the stored text's id and level, a start and an end in characters, and the slice itself, which is
   never edited after it is read. Everything Fichero derives from a span (an entity id, a relation from the
   project's list, a normalised date, a number and a unit) is the reading, held beside the span with the rule,
   model or person that made it. A statement with a reading and no span is not grounded and is not written. *Use:*
   a historian reads "widow of" as a relation and opens the three words on the page that say it. *RDF:* the rows
-  "The words a statement rests on" and "Statement (what is said)". *Test:* test_statement_evidence_and_reading.py.
-- `etp.statement.evidence-anchors-are-ordered` — **[GAP]** (#8183) a statement's evidence is an **ordered list of
+  "The words a statement rests on" and "Statement (what is said)". *Built:* (audit 2026-12-20, #8183) one span per claim (`source_excerpt`, its offsets and `source_anchor`) with the reading beside it, and the model's own words kept apart from the page's (`workflows/tools/extractors.py`); tested by `fichero-server/tests/unit/workflows/test_verbatim_source_text_contract.py`. *Not built:* a span for each component, the maker of each reading, and the refusal of a claim with no span. *Test:* test_statement_evidence_and_reading.py.
+- `etp.statement.evidence-anchors-are-ordered` — **[PARTIAL]** (#8183) a statement's evidence is an **ordered list of
   anchors**, and so is each of its components (subject, verb, object, each role, the date's words, the speaker, the
   amount): a component that runs over two lines or two segments has two anchors, in reading order, never one pair of
   offsets across a line break. Each anchor is the existing `SourceAnchor`
@@ -440,9 +440,9 @@ document says it (provider, model, the reviewer).
   `char_end`, with the quoted slice beside it. The statement's own list is the union of its components' anchors plus
   any span that holds the whole clause, ordered by segment order and then by start. No second anchor type is made.
   Acceptance: a seller's name broken over two lines is stored as two anchors whose slices, joined in order, are the
-  name; the statement lists both, before the buyer's anchor that follows them. *Test:*
+  name; the statement lists both, before the buyer's anchor that follows them. *Built:* (audit 2026-12-20, #8183) an ordered list of anchors, one per line, for a quotation only (`metadata["quote_lines"]` in `workflows/tools/extractors.py`); tested by `fichero-server/tests/unit/workflows/test_quotes_on_their_words.py::test_a_quotation_is_anchored_on_its_words_on_its_line_and_its_speaker_is_a_mention`. *Not built:* the list on the claim and on each component. *Test:*
   test_evidence_anchors_are_ordered.py.
-- `etp.statement.anchor-offsets-are-half-open-code-points` — **[GAP]** (#8183) `char_start` and `char_end` count
+- `etp.statement.anchor-offsets-are-half-open-code-points` — **[PARTIAL]** (#8183) `char_start` and `char_end` count
   Unicode code points of the named reading's stored text, unnormalised, as a half-open interval: the slice is
   `text[char_start:char_end]` in Python, an empty anchor (`start == end`) is refused, and `end` may equal the text's
   length. This is the unit `source/segment-editor-crud.md` already states; the app converts from UTF-16 in the one
@@ -450,17 +450,17 @@ document says it (provider, model, the reviewer).
   `fichero/fichero/Models/InspectorStatements.swift`), extracted into one function every request that sends an
   offset calls, including `fichero/fichero/Models/ClaimSourceRequest.swift`, which forwards offsets and is audited
   against it. Acceptance: on a line with a combining accent, a character outside the Basic Multilingual Plane and a
-  right-to-left word, a selection in the app and the same slice in the engine give the same two integers. *Test:*
+  right-to-left word, a selection in the app and the same slice in the engine give the same two integers. *Built:* (audit 2026-12-20, #8183) the app's UTF-16 to code-point conversion, in two places (`ReaderMark.swift`, private, and `InspectorStatements.swift`); tested by `fichero/Tests/Unit/general/Models/ReaderMarkTests.swift`. *Not built:* the one shared function, `ClaimSourceRequest.swift` calling it, and the refusal of an empty anchor (`models/anchors.py` checks only that end is not before start). The engine's `core/utf16_offsets.py` still says claim offsets are UTF-16; the step that builds this line changes that docstring and its readers to this line's unit. *Test:*
   test_anchor_offsets_are_code_points.py; SpanOffsetConversionTests.swift.
-- `etp.statement.quotation-is-checked-exactly` — **[GAP]** (#8183) when an anchor is written, the engine slices the
+- `etp.statement.quotation-is-checked-exactly` — **[PARTIAL]** (#8183) when an anchor is written, the engine slices the
   named reading at its offsets and compares the slice with the quotation code point for code point, with no folding,
   trimming or case change. A model's quotation that does not match at its offsets is searched for in the named
   reading: found once, the anchor takes those offsets; found more than once, the anchor is **ambiguous** and keeps
   every candidate; not found, it is **unplaced**. A folded match (old spelling, missing accent) is a proposal shown
   with both strings, never written as exact. Acceptance: a quotation that differs from the page by one accent is not
   written as an exact anchor, and a name that occurs twice on the line gives an ambiguous anchor with two candidates.
-  *Test:* test_quotation_is_checked_exactly.py.
-- `etp.statement.anchor-names-its-revision` — **[GAP]** (#8183) an anchor names the exact reading it was measured on
+  *Built:* (audit 2026-12-20, #8183) an exact find on the page, then an accent- and case-folded fallback stored with `source_text_anchor="fuzzy"` (`_fuzzy_anchor`, `workflows/tools/extractors.py`); tested by `fichero-server/tests/unit/workflows/test_fuzzy_source_anchor.py`. *Not built:* a folded match kept as a proposal instead of written, the ambiguous outcome (the first match is taken today), and unplaced as a state. *Test:* test_quotation_is_checked_exactly.py.
+- `etp.statement.anchor-names-its-revision` — **[PARTIAL]** (#8183) an anchor names the exact reading it was measured on
   (`representation_id`), and offsets are never read against another reading. When that reading is superseded, the
   anchor is carried over by matching characters (`readings.replace_stretch`, as
   `source.reading.stretch-names-its-reading` says) or marked unplaced; it is never re-measured by position alone. A
@@ -468,13 +468,13 @@ document says it (provider, model, the reviewer).
   reading's stored alignment, or the statement is refused for grounding; a statement is never anchored on a derived
   level only. Acceptance: correcting a word before the name on the line moves the anchor's offsets with the name;
   deleting the name leaves the anchor unplaced and the statement shown as unplaced, not silently re-anchored.
-  *Test:* test_anchor_names_its_revision.py.
-- `etp.statement.ambiguous-and-unplaced-are-outcomes` — **[GAP]** (#8183) an anchor's state is one of `exact`,
+  *Built:* (audit 2026-12-20, #8183) `SourceAnchor.representation_id`; `readings.replace_stretch` carries a stretch by characters and reports it unplaced, tested by `fichero-server/tests/unit/api/test_document_derived_text.py` (`TestAStretchSurvivesTheReadingChanging`); highlights follow a correction (`actions/highlight_reanchor.py`, `fichero-server/tests/unit/api/test_highlights_follow_corrections.py`). *Not built:* claims carried over; `replace_stretch` has no caller outside the tests. *Test:* test_anchor_names_its_revision.py.
+- `etp.statement.ambiguous-and-unplaced-are-outcomes` — **[PARTIAL]** (#8183) an anchor's state is one of `exact`,
   `ambiguous` (candidates kept) or `unplaced` (the quotation kept, no offsets). A statement with any unplaced or
   ambiguous component is not grounded: it is kept as a proposal, shown with the state of each component, counted by
   the benchmark, and never asserted to the graph or printed in the paragraph as attested. A person resolves an
   ambiguous anchor by choosing a candidate. Acceptance: a page with one exact, one ambiguous and one unplaced
-  statement writes three statements, of which only the first is grounded. *Test:*
+  statement writes three statements, of which only the first is grounded. *Built:* (audit 2026-12-20, #8183) the outcomes for highlights (`actions/highlight_reanchor.py`: lost, ambiguous) and for stretches (`PlacedStretch` in `models/readings.py`). *Not built:* the state on a claim's anchor, and the rule that such a claim is never asserted or printed as attested. *Test:*
   test_anchor_outcomes.py.
 - `etp.statement.page-only-claims-migrate` — **[GAP]** (#8183) a stored claim that names only a page (no segment,
   no reading, no offsets: today's `kg_mentions` rows and claims without an anchor) is migrated by searching its
@@ -486,7 +486,7 @@ document says it (provider, model, the reviewer).
   rule. This contract lands before grounding (row 22.3) and date extraction (row 22.4). Acceptance: on a fixture
   library of three page-only claims, one unique, one repeated and one absent, migration gives one exact anchor, one
   ambiguous and one unplaced, and a second run changes nothing. *Test:* test_page_only_claims_migrate.py.
-- `etp.statement.mention-index-is-not-the-evidence` — **[GAP]** (#8183) the `kg_mentions` table
+- `etp.statement.mention-index-is-not-the-evidence` — **[PARTIAL]** (#8183) the `kg_mentions` table
   (`fichero-server/src/fichero_server/db/__init__.py`) is the graph's index from an entity to the pages that name it,
   rebuilt from the record; the evidence is the record's anchors (claims, entity name forms, evidential dates), which
   the page export already writes with their reading and span (`fichero-server/src/fichero_server/page_export.py`).
@@ -494,8 +494,8 @@ document says it (provider, model, the reviewer).
   existing spans, and the index is derived from them. The date words a date claim keeps today (`date_text`,
   `date_normalized`) are migrated into the date value (`kg.qualifier.date-value-precedence-and-migration`), not
   dropped. Acceptance: dropping and rebuilding `kg_mentions` from the record gives the same rows, and the page export
-  of a page is unchanged by the rebuild. *Test:* test_mention_index_rebuilds_from_record.py.
-- `etp.statement.five-independent-fields` — **[GAP]** (#8183) a statement carries five fields that never stand in for
+  of a page is unchanged by the rebuild. *Built:* (audit 2026-12-20, #8183) `kg_mentions` is rebuilt from the claims table (`db/__init__.py`, called from `knowledge/rebuild.py`); tested by `fichero-server/tests/unit/db/test_rebuild_remakes_the_link_table.py::test_rebuild_remakes_a_dropped_and_a_damaged_table_to_the_written_rows`. *Not built:* the rebuild from entity name forms and evidential dates, and the check that the page export is unchanged. *Test:* test_mention_index_rebuilds_from_record.py.
+- `etp.statement.five-independent-fields` — **[PARTIAL]** (#8183) a statement carries five fields that never stand in for
   one another: **evidence** (the state of its anchors: grounded when every component is exact, otherwise ambiguous or
   unplaced, per `etp.statement.ambiguous-and-unplaced-are-outcomes`; or "from no page", explicit, for a hand-made
   claim with no source, `kg.tables.claim.unsourced-is-never-an-attestation`),
@@ -507,7 +507,7 @@ document says it (provider, model, the reviewer).
   write a transcription-grounded claim (origin person, interpretation none) or an interpretation; the two are told
   apart by the interpretation field, never by who wrote it. Acceptance: an imported claim confirmed by a person reads
   origin import and curation confirmed; a person's claim from the page reads origin person and interpretation none.
-  *Test:* test_statement_five_fields.py.
+  *Built:* (audit 2026-12-20, #8183) origin (`ProvenanceKind`), curation (`ClaimCurationState`) and interpretation as its own record (`models/hermeneutics.py`). *Not built:* the evidence state, polarity and modality, and a test of the five together. *Test:* test_statement_five_fields.py.
 - `etp.statement.graph-projection-is-deterministic` — **[GAP]** (#8183) what the graph holds for a statement is a
   function of the five fields and nothing else: a bare triple in `asserted` exactly when evidence is grounded,
   curation is confirmed, polarity is affirmed, modality is stated and interpretation is none, and the roles are
@@ -515,7 +515,7 @@ document says it (provider, model, the reviewer).
   an interpretation is written to `interpretations` only. The same fields always give the same triples, whatever
   order statements are read in. Acceptance: a table test over every combination of the five fields gives a bare
   triple for exactly one combination. *Test:* test_graph_projection.py.
-- `etp.statement.the-shape-is-language-neutral` — **[GAP]** (#7819; R43) what a statement stores as structure
+- `etp.statement.the-shape-is-language-neutral` — **[PARTIAL]** (#7819; R43) what a statement stores as structure
   has no language: the kind of event, each role, a relation, a genre, a unit, the modality, the polarity and
   the calendar are ids, each with a label per language (the project's lists hold the labels; a missing label
   falls back to the id's first label, never to English by rule); a date is a span of time and an amount a
@@ -530,7 +530,7 @@ document says it (provider, model, the reviewer).
   language to choose a path: what differs by language is data (number words, month names, variant
   spellings, the paragraph's table). *Use:* one project holds Spanish deeds, Arabic chronicles and Chinese
   gazetteers, and one query finds the sales in all three. *RDF:* ids are addresses under the project's base
-  with `skos:prefLabel` per language; every literal as written carries its language tag. *Test:*
+  with `skos:prefLabel` per language; every literal as written carries its language tag. *Built:* (audit 2026-12-20, #8183) the paragraph's own words come from a table file per language; tested by `fichero-server/tests/unit/knowledge/test_paragraph_tables.py::test_a_language_is_added_by_a_file_alone`. *Not built:* verbs are stored as English slugs, not ids with labels; the `*_en` fields; code that chooses a path by language (`knowledge/svo_quality.py`). *Test:*
   test_shape_is_language_neutral.py (one invented page each in Spanish, English, French, Portuguese, Arabic,
   Latin, and Greek or Chinese, through the same path).
 - `etp.statement.an-event-with-roles-is-the-shape` — **[GAP]** (#7819) an act with more than two participants is
@@ -555,13 +555,13 @@ document says it (provider, model, the reviewer).
   signature as a certification). *Use:* "sales with their seller, buyer, thing, price and notary" is one
   question, not five joins on guesswork. *RDF:* the rows "Role in an event" and "An event and the statement that
   states it". *Test:* test_event_roles_shape.py.
-- `etp.statement.who-says-so-is-a-named-field` — **[GAP]** (#7819) a statement that a voice inside the document
+- `etp.statement.who-says-so-is-a-named-field` — **[PARTIAL]** (#7819) a statement that a voice inside the document
   makes (a witness, a party, "it is said", "according to", a thing heard from another) carries that voice in
   `speaker_name`, `speaker_entity_id` and an `attribution_chain` step with the role reporter, each with its
   span; hearsay adds a step per voice, in order. A statement the document makes in its own voice has the
   document as its only asserter. These are the fields that exist; none is added. `epistemic_status` is never
   used to mean "someone else said this". *Use:* what the witnesses said the confraternity owned is searched and
-  read as what the witnesses said. *RDF:* the row "A voice inside the document". *Test:*
+  read as what the witnesses said. *RDF:* the row "A voice inside the document". *Built:* (audit 2026-12-20, #8183) the fields; the paragraph reads a reporter step (`fichero-server/tests/unit/knowledge/test_paragraph_attributes_by_default.py::test_a_statement_the_source_reports_is_attributed_whoever_the_agent_is`); `_detect_speaker` fills the speaker from an English pattern (`fichero-server/tests/unit/models/test_save_claim_attribution.py`, `TestDetectSpeaker`). *Not built:* the step it writes has the role asserter, not reporter, and no span; no step per voice for hearsay; detection for any language. *Test:*
   test_reported_speech_fills_attribution.py.
 - `etp.statement.modality-is-its-own-value` — **[GAP]** (#7819) a statement carries one of: **stated** (the
   source says it happened or is so), **reported** (a named or unnamed voice says it), **hearsay** (a voice says
@@ -577,7 +577,7 @@ document says it (provider, model, the reviewer).
   because the source's sentence is negative. A proposer that drops the negating word fails the grounding gate.
   *Use:* everyone a register says could not sign. *RDF:* `fichero:polarity`. *Test:*
   test_denial_is_not_rejection.py.
-- `etp.statement.a-date-keeps-its-words-precision-and-calendar` — **[GAP]** (#7819; #4936 and #3314 own dates in
+- `etp.statement.a-date-keeps-its-words-precision-and-calendar` — **[PARTIAL]** (#7819; #4936 and #3314 own dates in
   any calendar on a segment) a dated statement keeps the date as the source writes it (its span), the
   normalised span of time, the precision (day, month, year, decade, century, range, unknown) and the calendar
   the source counts in; a converted date keeps the original beside it; the document's own date
@@ -585,7 +585,7 @@ document says it (provider, model, the reviewer).
   1900", not "in 1900"). A statement that dates a thing ("dated to the ninth century by its script") is a
   dated statement about the thing, with the method as the source words it. *Use:* a life is put in order by
   dates written in words, in a regnal year or in another calendar. *RDF:* the row "A time-span", with
-  `fichero:calendar` and `fichero:datePrecision`. *Test:* test_statement_dates_shape.py.
+  `fichero:calendar` and `fichero:datePrecision`. *Built:* (audit 2026-12-20, #8183) `time_start`, `time_end`, `time_precision`, `date_values` with the words and the precision, and `claim_recorded_at` printed "as of" (`fichero-server/tests/unit/knowledge/test_paragraph_repairs.py::test_a_documents_date_is_said_as_of_never_as_the_date_of_the_event`). *Not built:* the calendar on a claim, and a statement that dates a thing with its method. *Test:* test_statement_dates_shape.py.
 - `etp.statement.status-and-occupation-as-worded` — **[GAP]** (#7819) the words a source uses for a person's
   status, occupation, office, legal condition, origin or tie to a place, and for a thing's condition, are kept as
   a quotation on the statement that uses them, dated by that source; Fichero puts no category on a person from
@@ -619,13 +619,13 @@ document says it (provider, model, the reviewer).
   date or the body, by its role in the sentence. No extractor makes a person of a line in an inventory. *Use:*
   "a Saint Joseph, carved, valued at eight pesos" is found among the chapel's things. *RDF:* the rows "Kind:
   image" and "A saint who was a person". *Test:* test_image_is_a_thing.py.
-- `etp.statement.gender-is-recorded-only-from-the-sources-words` — **[GAP]** (#8018; R50) a person's gender is
+- `etp.statement.gender-is-recorded-only-from-the-sources-words` — **[PARTIAL]** (#8018; R50) a person's gender is
   never guessed, from a name or from anything else. It is recorded only where the source's own words give it (an
   honorific, a noun or an adjective used of the person), as those words, with their span as evidence; otherwise
   there is none, and every sentence Fichero composes is framed so as not to need one. *Use:* no biography calls
   someone "he" on the strength of a given name. *RDF:* the words as written, attributed to the source, as
-  `fichero:genderAsWritten`, with the span it rests on. *Test:* test_shape_for_prose.py.
-- `etp.statement.names-have-parts-and-a-short-form` — **[GAP]** (#8018; R50) a name is kept in its parts as
+  `fichero:genderAsWritten`, with the span it rests on. *Built:* (audit 2026-12-20, #8183) the reading half, owned by `kg/kg-paragraph-realisation.md` (`kg.para.gender-is-evidence`): a gender is held only when set or read with a source (`fichero-server/tests/unit/knowledge/test_paragraph_frames.py::test_gender_is_never_guessed_from_a_name`). *Not built:* the source's words recorded with their span. *Test:* test_shape_for_prose.py.
+- `etp.statement.names-have-parts-and-a-short-form` — **[PARTIAL]** (#8018; R50) a name is kept in its parts as
   written (honorific, given names, surnames, particle, epithet) and has a short form for later mentions: the
   source's usual short form where it has one, otherwise by the project's rule (the given name, the surname, the
   honorific with the given name, or the whole name), stored with which rule made it. A thing or a place has one
@@ -633,7 +633,7 @@ document says it (provider, model, the reviewer).
   and stored on the entity. A short form comes only from these stored parts, never from the last or the first
   word of a name (a run that took the last word gave an office, a common noun and an adjective). Kinship and
   office are relations, stated by statements, and never parts of a name. *Use:* "doña Inés" or "Salcedo" on
-  second mention is the project's choice, made once. *Test:* test_shape_for_prose.py.
+  second mention is the project's choice, made once. *Built:* (audit 2026-12-20, #8183) the short form is a recorded name, never a word of the name, owned by `kg/kg-paragraph-realisation.md` (`kg.para.short-name-is-attested`; `fichero-server/tests/unit/knowledge/test_paragraph_names.py::test_a_short_name_is_always_a_recorded_name`). *Not built:* the parts, the project's rule stored with the form, and short forms for things and places. *Test:* test_shape_for_prose.py.
 - `etp.statement.a-garbled-span-has-a-reading-beside-it` — **[GAP]** (#8018; R50) where the words of a span are
   garbled, the review may store a normalised reading beside them; the words as written are never changed, the
   reading is marked as a model's until a person accepts or edits it, and prose shows the reading with the
@@ -650,19 +650,19 @@ document says it (provider, model, the reviewer).
   for people the source does not name ("the buyers", "the witnesses") is kept, marked as a generic group; it
   fills its role, is never shown as a named party, and is never merged with another by its name. *Test:*
   test_shape_for_prose.py.
-- `etp.screen.the-statement-shape-is-seen` — **[GAP]** (#7819, #7820) the Inspector's rows for a statement show,
+- `etp.screen.the-statement-shape-is-seen` — **[PARTIAL]** (#7819, #7820) the Inspector's rows for a statement show,
   each only when the statement has it: who says so (the speaker and the chain of voices, in order), how it is
   said (reported, hearsay, conditional, intended, obliged), that it is denied with the source's own negating
   words, the other roles of its event, the date as written with its calendar and precision, status words in
   quotation marks, and what proposed and what reviewed it with the review's reason; every row opens its words
-  on the page, and a model's review is drawn as a machine's, never with a person's mark. *Test:*
+  on the page, and a model's review is drawn as a machine's, never with a person's mark. *Built:* (audit 2026-12-20, #8183) the speaker row (`ClaimAttributionView.swift`), the origin and quotation badges, and editing the time precision; tested by `fichero/Tests/Unit/general/Views/Inspector/ClaimAttributionTests.swift`. *Not built:* the chain of voices, modality, denial, the event's roles, the calendar and the review's reason. *Test:*
   StatementShapeInspectorTests.swift.
 
 ### The checks that hold for every source
 
 These are the only deterministic code in the path, and each is the same for every language, genre and project.
 
-- `etp.extract.grounding-is-a-verbatim-slice-with-offsets` — **[GAP]** (#7819) a span is grounded only when its
+- `etp.extract.grounding-is-a-verbatim-slice-with-offsets` — **[PARTIAL]** (#7819) a span is grounded only when its
   offsets cut exactly its text out of the stored reading it names, and all the spans of one statement lie inside
   one passage (a sentence, an entry or a line group, by the segment). A span with no offsets, a span whose words
   are found only scattered over the page, a name found only inside a longer word, and a verb span that leaves out
@@ -670,18 +670,18 @@ These are the only deterministic code in the path, and each is the same for ever
   share-of-words test. A span, and every value kept as written, is stored raw, with the reading's line breaks and
   end-of-line hyphens as they are; a line is joined only when it is shown, with a mark for the break if the
   reader asks for one. *Use:* a name on the page can no longer be joined to a verb from another sentence. *RDF:*
-  the row "The words a statement rests on". *Test:* test_grounding_by_offsets.py (the review's cases: a pairing
+  the row "The words a statement rests on". *Built:* (audit 2026-12-20, #8183) names matched as whole words at their offsets (`workflows/tools/extractors.py`), and offsets kept raw across joined lines (`knowledge/svo_quality.join_page`); tested by `fichero-server/tests/unit/knowledge/test_svo_quality.py` (`TestGrounding`). *Not built:* the share-of-words test is still the gate; the one-passage rule; the negating word. *Test:* test_grounding_by_offsets.py (the review's cases: a pairing
   nowhere said, a wrong object, a short name inside a long one, an inverted denial).
-- `etp.extract.old-spelling-matches-and-is-never-rewritten` — **[GAP]** (#7819) when a model returns a span whose
+- `etp.extract.old-spelling-matches-and-is-never-rewritten` — **[PARTIAL]** (#7819) when a model returns a span whose
   letters differ from the page only by case, accents, spacing, a line-end hyphen, an abbreviation mark or a
   listed historical variant of the passage's language (for Spanish, u and v, b and v, i and y and j, c and z
   and ç, x and j, doubled letters, a silent h; other languages have their own short lists, as data), the gate
   finds the page's own slice and stores **that**, with its offsets, and notes that it matched by tolerance.
   The stored text is never changed to the model's spelling, and a difference beyond the list is a refusal.
   The gate names which reading level it read; a span found on a modernised reading is mapped to the offsets of
-  the reading as written, or refused. *Use:* "escrivano" on the page is kept as "escrivano". *Test:*
+  the reading as written, or refused. *Use:* "escrivano" on the page is kept as "escrivano". *Built:* (audit 2026-12-20, #8183) a case- and accent-folded match stores the page's own slice, marked fuzzy (`fichero-server/tests/unit/workflows/test_fuzzy_source_anchor.py::test_the_stored_quote_is_the_pages_own_words`). *Not built:* the lists of variants per language, and the refusal beyond them (a three-quarters word cover passes today). *Test:*
   test_grounding_spelling_tolerance.py.
-- `etp.extract.dates-are-read-from-words-and-calendars` — **[GAP]** (#7819; #3314, #4936, #5542) one reader turns
+- `etp.extract.dates-are-read-from-words-and-calendars` — **[PARTIAL]** (#7819; #3314, #4936, #5542) one reader turns
   a date as written into a span of time: numerals of any script, and number words and month names from
   per-language data (seeded from Unicode CLDR for every language it covers, extended by a project), Roman
   numerals, mixed
@@ -690,8 +690,8 @@ These are the only deterministic code in the path, and each is the same for ever
   calendars, the original kept beside the conversion. A date a model returns is kept when the reader gets the
   same span from the model's own date span on the page; the test that a four-digit year appears on the page as
   digits is removed. A regnal year or an ambiguous start of year is a proposal with its reason. *Use:* a deed
-  dated in words is dated. *RDF:* the row "A time-span". *Test:* test_dates_from_words_and_calendars.py.
-- `etp.extract.amounts-and-totals-are-cross-checked` — **[GAP]** (#7819; the fact cross-check that is built;
+  dated in words is dated. *RDF:* the row "A time-span". *Built:* (audit 2026-12-20, #8183) one reader, `histdate.parse_historical_date` (Julian with double years, French Republican, regnal and Chinese era tables, English and Spanish month names) and feast days; tested by `fichero-server/tests/unit/workflows/test_histdate.py::test_old_style_double_year`, `::test_thermidor_an_ii_is_30_july_1794` and `fichero-server/tests/unit/workflows/test_feast_days_5542.py`. *Not built:* number words and mixed forms, CLDR data, Hijri dates in words; the four-digit check is still in `workflows/tools/extract_all.py`. *Test:* test_dates_from_words_and_calendars.py.
+- `etp.extract.amounts-and-totals-are-cross-checked` — **[PARTIAL]** (#7819; the fact cross-check that is built;
   `structured.schema.amount-with-compound-units`) one reader turns an amount or a measure as written into its
   **parts**, each a number and a unit of one unit system (3,051 pesos, 1 real and 25½ maravedís; pounds,
   shillings and pence; any system a project declares, with its ratios as data), keeps the words as written, and
@@ -710,7 +710,7 @@ These are the only deterministic code in the path, and each is the same for ever
   states none, nothing is compared and no total is written: the sum is offered as "computed, not stated". *Use:*
   an account whose words say one sum and whose figures say another is flagged for the historian, who sees that
   either the clerk or the transcription erred. *RDF:* `fichero:crossCheck` on the statement, with the check's
-  name and its two values. *Test:* test_amount_cross_checks.py.
+  name and its two values. *Built:* (audit 2026-12-20, #8183) `consistency_check.find_inconsistencies` flags "a × b = c" in figures and corrects nothing (`fichero-server/tests/unit/workflows/test_consistency_check.py::test_consistency_check_flags_mismatched_sum_and_name_spelling`). *Not built:* compound units, totals over lines, words against figures on a statement; `knowledge/units.py` holds distances only. *Test:* test_amount_cross_checks.py.
 - `etp.extract.a-living-person-is-not-sent-unasked` — **[GAP]** (#7819; R30) before any text leaves this Mac for
   a model that is not on it, the extraction, review and translation steps ask one check, per page: a person is
   treated as living when a source naming them is dated within 100 years of today and no death is recorded,
@@ -720,13 +720,13 @@ These are the only deterministic code in the path, and each is the same for ever
   items. A project may set a different span of years; it may not turn the check off for a cloud model. *Use:*
   an oral historian's interviews are not posted to a service by a recipe. *RDF:* none (it is a gate, not
   data); its holds are counted in the run's record. *Test:* test_living_person_check_in_extraction.py.
-- `etp.extract.provenance-says-proposer-reviewer-and-reason` — **[GAP]** (#7819) every statement says who or what
+- `etp.extract.provenance-says-proposer-reviewer-and-reason` — **[PARTIAL]** (#7819) every statement says who or what
   proposed it (rule tier, model, prompt version), who or what reviewed it, the review's verdict and its reason in
   a sentence. A model's review never sets the state a person's confirmation sets, is never drawn with the mark of
   a person's review, and never counts as a second source. Every reason, of a review and of a check, is stored as
   a **code from a list** that no language owns, with the text beside it as it was written; a screen or a report
   shows the code's label in the reader's language. *RDF:* the row "The act of stating it", with
-  `prov:wasAssociatedWith` for each and `fichero:reviewVerdict`, `fichero:reviewReason`. *Test:*
+  `prov:wasAssociatedWith` for each and `fichero:reviewVerdict`, `fichero:reviewReason`. *Built:* (audit 2026-12-20, #8183) the proposer (provider, model, `provenance_kind`, an extractor step); a machine's decision is never counted as a label (`knowledge/decision_labels.py`). *Not built:* the reviewer, the verdict and the reason codes. *Test:*
   test_statement_provenance_of_review.py.
 - `etp.extract.once-only-events-that-disagree-are-proposed` — **[GAP]** (#7819) a project has a seeded, editable
   list of kinds of event that happen once to one entity (birth, death, baptism, burial, foundation, making,
@@ -738,7 +738,7 @@ These are the only deterministic code in the path, and each is the same for ever
 
 ### Extraction by a model, reviewed by a model
 
-- `etp.extract.a-model-extracts-into-the-shape` — **[GAP]** (#7819; R43) the extraction step asks a model for
+- `etp.extract.a-model-extracts-into-the-shape` — **[PARTIAL]** (#7819; R43) the extraction step asks a model for
   statements in the shape above, by one schema: events with roles, who says so, modality, polarity, the date as
   written, status and occupation as worded, kinship and other ties, things with quantity, material,
   measurements and condition, valuations with amount and unit, the tie to a place and the place's parents, the
@@ -746,9 +746,9 @@ These are the only deterministic code in the path, and each is the same for ever
   the offsets, read the date and the amount, and refuse what is not on the page. The prompt says the subject is
   whoever the source makes the subject: an agent, a person acted on, a thing, a place. The schema and the
   prompt are versioned (`kg/kg-entities-and-statements.md` Step 1.1), and nothing in them names a corpus.
-  *Use:* the baptised child, the house sold and the context dug each get their own statements. *Test:*
+  *Use:* the baptised child, the house sold and the context dug each get their own statements. *Built:* (audit 2026-12-20, #8183) subject, verb and object per entity with a quoted span, the date as written and a place, words not on the page refused (`workflows/tools/extract_all.py`); tested by `fichero-server/tests/unit/workflows/test_statements_parser_tier_5637.py`. *Not built:* events and roles, modality, polarity, things, valuations, the document's facts, a versioned schema. *Test:*
   test_extraction_schema_shape.py.
-- `etp.extract.people-and-places-as-worded` — **[GAP]** (#7819) the schema carries, for a person: kinship and
+- `etp.extract.people-and-places-as-worded` — **[PARTIAL]** (#7819) the schema carries, for a person: kinship and
   other ties stated beside a name ("widow of", "legitimate son of", godparents, a guardian), status, occupation,
   office and origin as worded, each form of the name as written, and whether they signed, could not, or another
   signed for them; people the source counts or does not name are kept as unnamed entities
@@ -756,7 +756,7 @@ These are the only deterministic code in the path, and each is the same for ever
   place the source calls it, the places it is said to lie in, and the tie a person has to it (born in, resident
   of, passing through) as the source words it. A form of address ("Your Worship") is not a person and is not made
   an entity. *Use:* "resident of" and "native of" are two answers. *RDF:* the rows "Relation between entities",
-  "Place: names over time" and `crm:P89_falls_within`. *Test:* test_extraction_people_and_places.py.
+  "Place: names over time" and `crm:P89_falls_within`. *Built:* (audit 2026-12-20, #8183) names, aliases and a place's other spellings kept; a form of address alone is never a person (`workflows/tools/_entity_writer.py`). *Not built:* kinship, status, occupation, signing, unnamed people, the tie to a place. *Test:* test_extraction_people_and_places.py.
 - `etp.extract.things-as-worded-and-valuations` — **[GAP]** (#7819) the schema carries, for a thing: how many,
   what it is called, its material, its measurements with their units, its condition and its marks as worded, how
   and by whom it was dated, who holds it and under what number; and a valuation as an attestation (R24): the
@@ -807,15 +807,15 @@ These are the only deterministic code in the path, and each is the same for ever
   about a thing or a place is joined to it: where a passage concerns an entity and no role holds it, the review
   adds the role as a fix or flags "object not linked". *Use:* what the extractor got wrong is caught before a
   person spends time on it, and the person sees why. *Test:* test_review_stage_by_page.py.
-- `etp.extract.the-parser-tier-is-an-optional-proposer` — **[GAP]** (#7823; R43) the parser tier that ships
+- `etp.extract.the-parser-tier-is-an-optional-proposer` — **[PARTIAL]** (#7823; R43) the parser tier that ships
   (`knowledge/spacy_svo.py`) stays, as a proposer that costs nothing and needs no model: it is off by default
   where a model is chosen, it is the fallback where none is, and what it proposes is in the same shape,
   passes the same checks and the same review. Its faults are mended in general terms: one statement per verb
   with adverbials as date, place and roles; the denying word kept; subjects trimmed of commas and appositives;
   the object's head kept; an act with no stated agent kept with its patient as subject; a first-person act
   kept with the speaker as its asserter. It says which languages it has a parser for and proposes nothing in
-  the others, in words. *Test:* test_parser_tier_shape.py (the four sources of #7823, as invented pages).
-- `etp.extract.mentions-in-one-document-are-linked-as-proposals` — **[GAP]** (#7819) within a document, a short
+  the others, in words. *Built:* (audit 2026-12-20, #8183) the parser runs where no text model is installed, in the same shape and under the same checks, and names its languages; tested by `fichero-server/tests/unit/recipes/test_find_statements_candidates_5637.py::test_with_no_text_model_the_free_parser_runs_and_a_model_is_offered` and `fichero-server/tests/unit/workflows/test_statements_parser_tier_5637.py::test_the_parsers_triples_are_proposals_on_their_words_with_no_model`. *Not built:* the mended faults (adverbials as roles, the denying word, an act with no agent, the speaker as asserter). *Test:* test_parser_tier_shape.py (the four sources of #7823, as invented pages).
+- `etp.extract.mentions-in-one-document-are-linked-as-proposals` — **[PARTIAL]** (#7819) within a document, a short
   or repeated mention ("the said Pedro", "her will", "the pin") is linked to the entity it means as a proposal
   with its reason and span; only a form that matches exactly one entity named on that page is linked without
   asking. Two names that differ by spelling, a dropped particle or one surname are never merged by the extractor:
@@ -825,21 +825,21 @@ These are the only deterministic code in the path, and each is the same for ever
   forms as written, their folios, what they share and where they differ) and a reason code. A phrase that points
   back to a group ("the said fathers") is resolved to that group across pages, as a proposal. *Use:* a life gains
   the statements that named its subject by a short form, and two people of one name stay two until a person says
-  otherwise. *Test:* test_mentions_linked_as_proposals.py.
-- `etp.extract.a-changed-extractor-keeps-what-was-decided` — **[GAP]** (#7819) when the schema, the prompt, a
+  otherwise. *Built:* (audit 2026-12-20, #8183) "el dicho X" is read as X (`knowledge/spacy_ner.py`); the duplicate planner groups exact names only and never merges (`knowledge/dedupe.py`; `fichero-server/tests/unit/kg/test_kg_dedupe.py::test_exact_normalized_name_groups`). *Not built:* proposals across a document and a folder with their span and reason. *Test:* test_mentions_linked_as_proposals.py.
+- `etp.extract.a-changed-extractor-keeps-what-was-decided` — **[PARTIAL]** (#7819) when the schema, the prompt, a
   model or a check changes, statements already stored are kept; a new run writes new proposals beside them,
   matched to old ones by their spans; a statement a person confirmed, corrected or rejected is never replaced,
   re-asked or re-reviewed, and an old statement the new run no longer proposes is marked "not found by the
   current extractor", never deleted. *Use:* a better model does not undo a year of a historian's decisions.
-  *Test:* test_reextraction_keeps_decisions.py.
-- `etp.extract.the-run-says-its-model-its-cost-and-its-fit` — **[GAP]** (#7819; R43) extraction and review run
+  *Built:* (audit 2026-12-20, #8183) a corrected statement is not added again by a re-run (`workflows/curation_guard.py`; `fichero-server/tests/unit/workflows/test_claim_edit_survives_reextraction.py::test_reextraction_of_the_pre_edit_reading_is_not_re_added`). *Not built:* matching by spans, and "not found by the current extractor". *Test:* test_reextraction_keeps_decisions.py.
+- `etp.extract.the-run-says-its-model-its-cost-and-its-fit` — **[PARTIAL]** (#7819; R43) extraction and review run
   on a model on this Mac by default, and on a cloud model only when the person chooses one, under the recipe's
   cloud cap and after the living-person check. Before a run starts it says how many pages, which model for each
   stage, the calls (one for extraction and one for review, per page), and for a cloud model the estimated
   cost. It says what fits: on a Mac with 8 GB a small text model for both stages runs beside the app; a larger
   one is offered as a run while the app is idle or on another machine, and the sizes shown are the measured
   ones from the bake-off, not guesses. *Use:* nobody learns the price of an archive after it is spent.
-  *Test:* test_extraction_run_estimate.py.
+  *Built:* (audit 2026-12-20, #8183) Start's estimate says the pages, the model, the calls and the cloud cost under the caps (`recipes/start.py`, `recipes/cloud_cap.py`; `fichero-server/tests/unit/recipes/test_assemble_by_rule.py::test_the_egress_question_says_what_is_sent_to_whom_how_many_pages_and_the_estimate`). *Not built:* the review stage, the living-person check, the measured sizes that fit. *Test:* test_extraction_run_estimate.py.
 
 ### The pipeline is a recipe a person sees and changes
 
@@ -848,7 +848,7 @@ The path from a page to a paragraph is not a hidden job. It is a recipe of the k
 tried and compared: **Extract** (a model) → **Review** (a model) → **Check** (code, the same for every source) →
 **Write** (to the graph, with who proposed, who reviewed and why) → **Paragraph** (code).
 
-- `etp.recipe.knowledge-pipeline-is-five-stages` — **[GAP]** (#7819; R43) the shipped knowledge recipe has five
+- `etp.recipe.knowledge-pipeline-is-five-stages` — **[PARTIAL]** (#7819; R43) the shipped knowledge recipe has five
   stages, each a step of the recipe engine that exists and each with its own settings: **Extract** (the model,
   chosen by the person, a model on this Mac by default, or "no model: the parser"; the project's genres and
   their guidance; the schema's version; a cost cap), **Review** (the model, chosen, local by default; one call
@@ -857,17 +857,17 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   with their provenance; nothing a person decided is replaced) and **Paragraph** (deterministic). Nothing in
   the path runs outside the recipe (#4822). *Use:* a historian sees what will be done to their pages and
   changes one part without touching the others. *RDF:* the run that made a statement is its `prov:Activity`,
-  naming the recipe, the stage and its settings' versions. *Test:* test_knowledge_recipe_stages.py.
+  naming the recipe, the stage and its settings' versions. *Built:* (audit 2026-12-20, #8183) one Statements stage, job `find-statements` (`recipes/stages.py`), run by a model or the parser (`fichero-server/tests/unit/recipes/test_find_statements_candidates_5637.py`). *Not built:* Review, Check, Write and Paragraph as stages. *Test:* test_knowledge_recipe_stages.py.
 - `etp.screen.knowledge-stages-in-the-recipe-designer` — **[GAP]** (#7819, #7820) the five stages are in the
   Recipe Designer's Choose the Stages, and each has a stage page made of the parts every stage page has: the
   model row with its candidates and the one rule that ranks them (Extract, Review), the cap, the schema's
   version in words, a way to the project's genres and guidance, the list of checks, and what is written.
   *Test:* KnowledgeStagesDesignerTests.swift.
-- `etp.recipe.try-on-a-sample-page-writes-nothing` — **[GAP]** (#7819) the Extract, Review and Check stages can
+- `etp.recipe.try-on-a-sample-page-writes-nothing` — **[PARTIAL]** (#7819) the Extract, Review and Check stages can
   be tried on one sample page with the recipe's settings as they stand: the answer is the extracted
   statements, the reviewed statements, every verdict with its reason, every span a check refused and every
   flag it raised, the cost and time, and the paragraph the result would give. Nothing is written to the
-  project's graph, and the living-person check holds as in a run. *Test:* test_knowledge_recipe_dry_run.py.
+  project's graph, and the living-person check holds as in a run. *Built:* (audit 2026-12-20, #8183) the Statements stage is tried on copies of the sample pages in a scratch project, writing nothing to the project (`recipes/samples.py`; `fichero-server/tests/unit/recipes/test_open_ended_stage_questions_5805.py::test_suggestions_hold_only_what_a_sample_try_found`). *Not built:* the verdicts, the refused spans, the flags and the paragraph in the answer. *Test:* test_knowledge_recipe_dry_run.py.
 - `etp.screen.extracted-and-reviewed-side-by-side` — **[GAP]** (#7819, #7820) in the Recipe Designer, "Try on a
   Sample Page" shows the page beside two columns, what was extracted and what the review made of it: each
   statement a row with its event, its roles, who says so and its date as written; its verdict (kept, fixed,
@@ -896,13 +896,13 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   repository labelled "uncorrected machine transcription", credited "Transcription: Fichero project
   (machine-read)", and cited by archive, series, signature and folio; no person's name stands in the credit. Only public-domain,
   invented and expressly permitted pages are sent to a cloud model. *Test:* test_gold_set_coverage.py.
-- `etp.extract.statements-are-scored-part-by-part` — **[GAP]** (#7824) one scorer compares a system's statements
+- `etp.extract.statements-are-scored-part-by-part` — **[PARTIAL]** (#7824) one scorer compares a system's statements
   for a page with the gold ones and reports, by language and by genre: statements found and missed, and for
   those found, each part right or wrong (roles, speaker, modality, polarity, date, place, amount, entity
   link), spans refused by the gate, cost and time per page; and it says in words when a cell rests on fewer
   than ten pages. The bake-off runs it over the parser tier, a local model with and without review, and the
   cloud models chosen, within a cap of five dollars; its numbers feed the model-precision screen (#7758).
-  *Test:* test_statement_scorer.py.
+  *Built:* (audit 2026-12-20, #8183) the scorer of `kg/kg-confidence-and-provenance.md` (`kg.teach.statements-set-and-scorer`, which owns it: `knowledge/statements_scorer.score_statements`, `fichero-server/tests/unit/knowledge/test_statements_set_and_scorer.py`); this line adds only the parts below. *Not built:* scores by part, by language and by genre, cost and time, the fewer-than-ten-pages note. *Test:* test_statement_scorer.py.
 - `etp.para.gold-pages-are-read-end-to-end` — **[GAP]** (#7819) the gold pages are put through extraction, review
   and the paragraph, and the paragraph's own scorer reads the result: every clause traces to a statement,
   nothing a voice reports is said as fact, every denial is said. The paragraph's hand-made evaluation set
@@ -910,7 +910,7 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
 
 ### What the paragraph does with it
 
-- `etp.para.attributed-by-default-and-on-confirmation` — **[GAP]** (#7822; `ontology.agency.recorded-as-stated-never-asserted`)
+- `etp.para.attributed-by-default-and-on-confirmation` — **[PARTIAL]** (#7822; `ontology.agency.recorded-as-stated-never-asserted`)
   every clause of the paragraph is attributed to its source by that source's label, and to its speaker where
   it has one ("according to the witnesses of the 1751 suit, the confraternity held the candlestick"), unless
   its kind of statement is one the project lists as plain record for its genre (a baptism entry stating a
@@ -921,8 +921,8 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   statements are worded as such from the table; a denial is said. Agency that is not a person's is attributed
   whatever its kind, so the line needs no list of kinds. *Use:* "according to the book of miracles, it healed
   a child", before and after the historian confirms the reading. *RDF:* nothing new: the paragraph is a view.
-  *Test:* test_paragraph_attributes_by_default.py.
-- `etp.para.an-event-is-one-sentence-and-a-teller-is-named-once` — **[GAP]** (#7822) the paragraph reads the
+  *Built:* (audit 2026-12-20, #8183) owned with `kg.para.attributed-to-its-source`: what an image or a river is said to do is attributed; a reported statement is attributed whoever acts; a confirmation drops the hedge and keeps the attribution (`fichero-server/tests/unit/knowledge/test_paragraph_attributes_by_default.py`, all of it). *Not built:* a person's statement with no named source is still said plainly; the plain-record kinds of a genre; reported, hearsay, intended, obliged and conditional wording; a denial said; two agreeing sources as two attributions. *Test:* test_paragraph_attributes_by_default.py.
+- `etp.para.an-event-is-one-sentence-and-a-teller-is-named-once` — **[PARTIAL]** (#7822) the paragraph reads the
   shape: an event with its roles is one sentence, composed from a phrase for its kind of event held as data in
   the language's table (a project's own kinds of event get the table's general phrase until the project
   writes one), with each role's entity named in full at its first mention and by its attested short form
@@ -939,16 +939,15 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   table), the paragraph quotes the source's own words for it in quotation marks, attributed, and composes
   nothing. *Use:* a life told
   by its own subject reads as testimony, and a disagreement shows both sources. *RDF:* nothing new: the
-  paragraph is a view of statements that are all exported. *Test:* test_paragraph_events_and_tellers.py.
-- `etp.para.the-renderers-own-repairs` — **[PARTIAL]** (#7822, points 7, 8, 11, 12, 14, 15, 16) on statements that
+  paragraph is a view of statements that are all exported. *Built:* (audit 2026-12-20, #8183) a name in full once, then its short form, and the source numbers (`fichero-server/tests/unit/knowledge/test_paragraph_names.py::test_the_full_name_is_given_once`). *Not built:* an event as one sentence, "the same year", the teller named once, the self-reference form, quoting where no phrase fits. *Test:* test_paragraph_events_and_tellers.py.
+- `etp.para.the-renderers-own-repairs` — **[OK]** (#7822, points 7, 8, 11, 12, 14, 15, 16) on statements that
   are already right, the paragraph: prints and sorts years before 1000 and before year 1; opens a sentence
   about a common-noun name with its article and a capital; says a long disambiguating label once; shortens a
   repeated name in English as it does in Spanish, guessing no gender; joins the same object said twice as
   "in 1724 and in 1726"; prints a document's date as "as of"; and puts a statement that dates the thing with
   the dates. *Built:* years of one to four digits, the article (a held gender only) and capital, a label once, the
   same object twice, "as of", a dating verb listed in the table, years before year 1 (parsed, printed with the
-  table's era words, sorted first). *Not built:* re-centring with shipped frames (the drafted frames wait for the
-  owner's review). *Test:* test_paragraph_repairs.py, including
+  table's era words, sorted first). *Built:* (audit 2026-12-20, #8183) every repair this line lists is built and pinned (`fichero-server/tests/unit/knowledge/test_paragraph_repairs.py`, all of it, and the English short name by `fichero-server/tests/unit/knowledge/test_paragraph_names.py::test_a_language_that_keeps_its_subject_uses_the_short_name`). Re-centring with shipped frames is not a repair of this line: it is `kg.para.recentre-by-frame` in `kg/kg-paragraph-realisation.md`, which owns it (the drafted frames wait for the owner's review). *Test:* test_paragraph_repairs.py, including
   `test_a_year_before_year_one_is_printed_with_its_era_and_sorts_first`.
 - `etp.para.the-frame-comes-from-published-locale-data` — **[GAP]** (#7822, point 17; R45) the words Fichero adds
   around a statement (list joining, date phrases, numbers, "according to", plural forms) come, for every
@@ -1005,7 +1004,7 @@ A review model's fix, a person's edit and a re-run all change a statement. None 
 earlier wording stays, with who or what changed it and why, so a fix can be seen, doubted and undone, and a
 methods section can say what the models did.
 
-- `etp.statement.every-change-is-a-revision` — **[GAP]** (#7972) every change to a statement, by a review model,
+- `etp.statement.every-change-is-a-revision` — **[PARTIAL]** (#7972) every change to a statement, by a review model,
   a person, a re-extraction or a re-anchoring, writes a revision: the whole earlier shape, who or what made the
   change (the model and prompt version, or the person), the verdict and the reason (code and text), and the time.
   One path writes statements and it always writes a revision. Going back to an earlier version is itself a
@@ -1013,7 +1012,7 @@ methods section can say what the models did.
   version is exported unless earlier ones are asked for. *Use:* "the model read 3,501; the review made it 3,051
   because the figures and the total agree; a person confirmed" can be read, and reversed. *RDF:*
   `prov:wasRevisionOf` from each version to the one before, each a `prov:Entity` with its `prov:wasGeneratedBy`;
-  the current version alone is the `rdf:Statement`. *Test:* test_statement_revisions.py.
+  the current version alone is the `rdf:Statement`. *Built:* (audit 2026-12-20, #8183) a person's edit keeps the earlier reading and who corrected it, and curation changes are appended to `metadata.review_history` (`fichero-server/tests/unit/workflows/test_claim_edit_survives_reextraction.py::test_edit_records_the_superseded_reading_and_who_corrected_it`). *Not built:* a revision record, a model's revisions, revert as a revision. *Test:* test_statement_revisions.py.
 - `etp.statement.evidence-is-re-anchored-when-the-transcription-changes` — **[GAP]** (#7972) a span names the
   reading it was cut from. When a newer reading of the page replaces it, each span is looked for again in the new
   text, exactly and then by the spelling tolerance; found, the statement gets a revision with the new place; not
