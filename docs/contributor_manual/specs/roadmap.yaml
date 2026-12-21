@@ -79,6 +79,19 @@ phases:
     lane_ids: [sharing-pairing-dead-simple-ux]
     exit: "On a new project Set Up proposes a recipe with a reason for each model; Compare on your pages runs two readers on five pages and shows CER where lines are corrected and says agreement, not accuracy, where not; Use This changes the step; the finder searches online for every model-running step's models and lists only those this Mac can run, measured or unmeasured; a library shared from one Mac opens on a second on the Alpha channel."
     milestones: [readers-measured, read-any-hand, recipe-designer, cloud-permission-and-spend]
+    # owner 2026-12-20/21 (the master plan's 0.5): read any hand in any language and script, as data; Latin first, then under-resourced scripts.
+    # Engine and CLI first, each item's app half queued behind it. No code reads this key; `status` is the issue's state on 2026-12-21.
+    read_any_hand:
+      - {issue: 8317, item: "reader bake-off: engine (sample, candidates, agreement, check queue, scores to cards)", status: filed}
+      - {issue: 8317, item: "reader bake-off: teach (Kraken and a vision-model LoRA, held-out pages, switch with Undo)", status: filed}
+      - {issue: 8317, item: "reader bake-off: the screen", status: later}
+      - {issue: 8318, item: "source model: script, language, direction and line progression stored; origin of each line; one reading order; audit command", status: filed}
+      - {issue: 8318, item: "lossless PAGE, ALTO, hOCR and TEI round trips; import of tagged names as entities", status: filed}
+      - {issue: 8316, item: "views: direction per line, wrong-script flag, ground-truth pass first, uncovered-lines warning; the nightly view harness", status: filed}
+      - {issue: 8290, item: "remote reading uses the page's existing lines", status: filed}
+      - {issue: 8314, item: "reading-path speed", status: filed, target: "set from the first measured baseline"}
+      - {issue: 8315, item: "priority lanes", status: filed, target: "set from the first measured baseline"}
+      - {issue: 8302, item: "testing inside Fichero through the CLI, MCP and AppleScript on scratch libraries (the usage harness)", status: "spec drafted (harness/usage-harness.md)"}
     document: ["manual: setting-up-a-project", "manual: choosing-a-model", "video: compare"]
   - id: phase-4
     title: Teach
