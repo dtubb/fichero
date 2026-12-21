@@ -37,7 +37,7 @@ from fichero_server.core.single_flight import single_flight
 import logging
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Sequence
 
 import duckdb
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
@@ -2904,12 +2904,105 @@ class _LazyRouter:
         return getattr(importlib.import_module(self.module), self.attribute)
 
 
-def _lazy(module: str, attribute: str, public_prefix: str) -> _LazyRouter:
-    return _LazyRouter(module, attribute, public_prefix)
+class _LazyRouteModule:
+    """Stands in for a route module whose group a tier may hide: `.router` is a `_LazyRouter`, so nothing imports (#8258)."""
+
+    def __init__(self, module: str, **public_prefixes: str) -> None:
+        self._module = module
+        self._public_prefixes = public_prefixes
+
+    def __getattr__(self, attribute: str) -> _LazyRouter:
+        if attribute.startswith("_") or attribute not in self._public_prefixes:
+            raise AttributeError(attribute)
+        return _LazyRouter(self._module, attribute, self._public_prefixes[attribute])
+
+
+# The tier-hidden route groups (a prefix in ROUTE_PREFIX_TIERS). `TYPE_CHECKING` carries the real import for readers and
+# for scripts/check_duplicate_paths.py, which maps a route name to its file from it; at run time the name is a stand-in.
+if TYPE_CHECKING:
+    from fichero_server.api.routes.system import activity
+    from fichero_server.api.routes.system import activity_history
+    from fichero_server.api.routes.workflow import batch
+    from fichero_server.api.routes.workflow import chains
+    from fichero_server.api.routes.system import chat
+    from fichero_server.api.routes.claim import curation as claim_curation
+    from fichero_server.api.routes.claim import claims
+    from fichero_server.api.routes.interpretation import hermeneutics
+    from fichero_server.api.routes.ingest import iiif
+    from fichero_server.api.routes.mcp import integrations
+    from fichero_server.api.routes.kg import claim_analysis as kg_claim_analysis
+    from fichero_server.api.routes.kg import claim_search as kg_claim_search
+    from fichero_server.api.routes.kg import comments as kg_comments
+    from fichero_server.api.routes.kg import curation_rules as kg_curation_rules
+    from fichero_server.api.routes.kg import entity_curation as kg_entity_curation
+    from fichero_server.api.routes.kg import graph as kg_graph
+    from fichero_server.api.routes.kg import inclusion as kg_inclusion
+    from fichero_server.api.routes.kg import nlp_draft_purge as kg_nlp_draft_purge
+    from fichero_server.api.routes.kg import predictions as kg_predictions
+    from fichero_server.api.routes.kg import pykeen as kg_pykeen
+    from fichero_server.api.routes.kg import rebuild as kg_rebuild
+    from fichero_server.api.routes.kg import render as kg_render
+    from fichero_server.api.routes.kg import review as kg_review
+    from fichero_server.api.routes.kg import review_precision as kg_review_precision
+    from fichero_server.api.routes.kg import search as kg_search
+    from fichero_server.api.routes.kg import sparql as kg_sparql
+    from fichero_server.api.routes.kg import triangulation as kg_triangulation
+    from fichero_server.api.routes.mcp import servers as mcp_servers
+    from fichero_server.api.routes.mcp import tools as mcp_tools
+    from fichero_server.api.routes.ai import model_comparison
+    from fichero_server.api.routes.ai import models
+    from fichero_server.api.routes.ai import providers
+    from fichero_server.api.routes.research import agents as research_agents
+    from fichero_server.api.routes.workflow import schedules
+    from fichero_server.api.routes.workflow import triggers
+    from fichero_server.api.routes import workers as workers_routes
+    from fichero_server.api.routes import workflow_execution
+    from fichero_server.api.routes.workflow import workflows
+else:
+    activity = _LazyRouteModule("fichero_server.api.routes.system.activity", router="/api/activity")
+    activity_history = _LazyRouteModule("fichero_server.api.routes.system.activity_history", router="/api/activity")
+    batch = _LazyRouteModule("fichero_server.api.routes.workflow.batch", router="/api/batches")
+    chains = _LazyRouteModule("fichero_server.api.routes.workflow.chains", router="/api/chains")
+    chat = _LazyRouteModule("fichero_server.api.routes.system.chat", router="/api/chat")
+    claim_curation = _LazyRouteModule("fichero_server.api.routes.claim.curation", router="/api/claims", kg_claims_router="/api/kg")
+    claims = _LazyRouteModule("fichero_server.api.routes.claim.claims", router="/api/claims")
+    hermeneutics = _LazyRouteModule("fichero_server.api.routes.interpretation.hermeneutics", router="/api/hermeneutics")
+    iiif = _LazyRouteModule("fichero_server.api.routes.ingest.iiif", router="/api/iiif", source_router="/api/iiif")
+    integrations = _LazyRouteModule("fichero_server.api.routes.mcp.integrations", router="/api/integrations")
+    kg_claim_analysis = _LazyRouteModule("fichero_server.api.routes.kg.claim_analysis", router="/api/kg")
+    kg_claim_search = _LazyRouteModule("fichero_server.api.routes.kg.claim_search", router="/api/kg")
+    kg_comments = _LazyRouteModule("fichero_server.api.routes.kg.comments", router="/api/kg")
+    kg_curation_rules = _LazyRouteModule("fichero_server.api.routes.kg.curation_rules", router="/api/kg")
+    kg_entity_curation = _LazyRouteModule("fichero_server.api.routes.kg.entity_curation", kg_entities_router="/api/kg", router="/api/kg")
+    kg_graph = _LazyRouteModule("fichero_server.api.routes.kg.graph", router="/api/kg")
+    kg_inclusion = _LazyRouteModule("fichero_server.api.routes.kg.inclusion", router="/api/kg")
+    kg_nlp_draft_purge = _LazyRouteModule("fichero_server.api.routes.kg.nlp_draft_purge", router="/api/kg")
+    kg_predictions = _LazyRouteModule("fichero_server.api.routes.kg.predictions", router="/api/kg")
+    kg_pykeen = _LazyRouteModule("fichero_server.api.routes.kg.pykeen", router="/api/kg")
+    kg_rebuild = _LazyRouteModule("fichero_server.api.routes.kg.rebuild", router="/api/kg")
+    kg_render = _LazyRouteModule("fichero_server.api.routes.kg.render", router="/api/kg", bio_router="/api/kg")
+    kg_review = _LazyRouteModule("fichero_server.api.routes.kg.review", router="/api/kg")
+    kg_review_precision = _LazyRouteModule("fichero_server.api.routes.kg.review_precision", router="/api/kg")
+    kg_search = _LazyRouteModule("fichero_server.api.routes.kg.search", router="/api/kg")
+    kg_sparql = _LazyRouteModule("fichero_server.api.routes.kg.sparql", router="/api/kg")
+    kg_triangulation = _LazyRouteModule("fichero_server.api.routes.kg.triangulation", router="/api/kg")
+    mcp_servers = _LazyRouteModule("fichero_server.api.routes.mcp.servers", router="/api/mcp-servers")
+    mcp_tools = _LazyRouteModule("fichero_server.api.routes.mcp.tools", router="/api/mcp")
+    model_comparison = _LazyRouteModule("fichero_server.api.routes.ai.model_comparison", router="/api/model-comparison")
+    models = _LazyRouteModule("fichero_server.api.routes.ai.models", router="/api/models")
+    providers = _LazyRouteModule("fichero_server.api.routes.ai.providers", router="/api/providers")
+    research_agents = _LazyRouteModule("fichero_server.api.routes.research.agents", router="/api/research")
+    schedules = _LazyRouteModule("fichero_server.api.routes.workflow.schedules", router="/api/schedules")
+    triggers = _LazyRouteModule("fichero_server.api.routes.workflow.triggers", router="/api/triggers")
+    workers_routes = _LazyRouteModule("fichero_server.api.routes.workers", router="/api/workers")
+    workflow_execution = _LazyRouteModule("fichero_server.api.routes.workflow_execution", router="/api/workflow-execution")
+    workflows = _LazyRouteModule("fichero_server.api.routes.workflow.workflows", router="/api/workflows")
+
+
 
 _CORE_ROUTE_SPECS: list[RouteSpec] = [
-    (_lazy("fichero_server.api.routes.system.activity", "router", "/api/activity"), "/api", ["activity"]),
-    (_lazy("fichero_server.api.routes.system.activity_history", "router", "/api/activity"), "/api", ["activity"]),
+    (activity.router, "/api", ["activity"]),
+    (activity_history.router, "/api", ["activity"]),
     (agent_memory.router, "/api", ["agent-memory"]),
     (authz.router, "/api", ["authz"]),
     (auth_accounts.auth_router, "/api", ["auth"]),
@@ -2958,7 +3051,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (training_routes.router, "/api", ["training"]),
     (check_routes.router, "/api", ["check"]),
     # /api/workers — dev workers: start, stop, tell (#6116; dev tier).
-    (_lazy("fichero_server.api.routes.workers", "router", "/api/workers"), "/api", ["workers"]),
+    (workers_routes.router, "/api", ["workers"]),
     # /api/find-documents — where documents start and end in a box of loose pages (#5550).
     (find_documents_routes.router, "/api", ["find-documents"]),
     # /api/evaluation — trained against out-of-the-box readers on held-out checked pages (#5441).
@@ -3002,8 +3095,8 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (artifacts.router, "/api/artifacts", ["artifacts"]),
     (bookmarks.router, "/api/bookmarks", ["bookmarks"]),
     (bibliography.router, "/api", ["bibliography"]),
-    (_lazy("fichero_server.api.routes.workflow.batch", "router", "/api/batches"), "/api", ["batches"]),
-    (_lazy("fichero_server.api.routes.system.chat", "router", "/api/chat"), "/api/chat", ["chat"]),
+    (batch.router, "/api", ["batches"]),
+    (chat.router, "/api/chat", ["chat"]),
     # Recipes (#4951): the job registry, checking a recipe, and assembling one from setup's answers.
     (recipes.router, "/api", ["recipes"]),
     (prepare_images.router, "/api", ["recipes"]),
@@ -3015,7 +3108,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (claim_links.router, "/api", ["claim-links"]),
     (library_links.router, "/api", ["library-links"]),
     (library_items.router, "/api", ["library-items"]),
-    (_lazy("fichero_server.api.routes.claim.claims", "router", "/api/claims"), "/api", ["claims"]),
+    (claims.router, "/api", ["claims"]),
     # #5657: a selection copied into another open project (or planned, `dry_run`). Before
     # `documents.router` so `/transfer` is never read as a document id.
     (document_transfer.router, "/api/documents", ["documents"]),
@@ -3036,7 +3129,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # "knowledge-graph" pre-2026-05-15 cleanup).
     (document_inspector.router, "/api", ["documents"]),
     (entity_inspector.router, "/api", ["entities"]),
-    (_lazy("fichero_server.api.routes.kg.search", "router", "/api/kg"), "/api", ["knowledge-graph"]),
+    (kg_search.router, "/api", ["knowledge-graph"]),
     # kg.interact.comment (#4643): a human comment on a claim, entity, source or segment.
     (_lazy("fichero_server.api.routes.kg.comments", "router", "/api/kg"), "/api", ["knowledge-graph"]),
     (entities.router, "/api", ["entities"]), (entity_taxonomy_routes.router, "/api", ["taxonomy"]),
@@ -3058,9 +3151,9 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # device-token), no new auth surface (hpc-remote-library-sync design §2.2).
     (library_sync.router, "/api", ["library-sync"]),
     (migrations.router, "/api/migrations", ["migrations"]),
-    (_lazy("fichero_server.api.routes.mcp.tools", "router", "/api/mcp"), "/api/mcp/tools", ["mcp"]),
+    (mcp_tools.router, "/api/mcp/tools", ["mcp"]),
     (multilingual.router, "/api", ["multilingual"]),
-    (_lazy("fichero_server.api.routes.ai.providers", "router", "/api/providers"), "/api/providers", ["providers"]),
+    (providers.router, "/api/providers", ["providers"]),
     # /api/hpc/clusters — configure/test an HPC (Slurm) cluster connection and
     # dry-run-submit a workflow run as an array job (HPC live-connection plan).
     (hpc.router, "/api/hpc", ["hpc"]),
@@ -3071,21 +3164,21 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (search.router, "/api/search", ["search"]),
     (settings.router, "", ["settings"]),
     (sources.router, "/api/sources", ["sources"]),
-    (_lazy("fichero_server.api.routes.ai.models", "router", "/api/models"), "/api/models", ["models"]),
+    (models.router, "/api/models", ["models"]),
     # Model comparison is part of the shipped chat/LLM surface for #1262.
     # It was already implemented but remained dev-tier gated, so release
     # engines returned 404 for /api/model-comparison/*.
-    (_lazy("fichero_server.api.routes.ai.model_comparison", "router", "/api/model-comparison"), "/api", ["model-comparison"]),
+    (model_comparison.router, "/api", ["model-comparison"]),
     # claim_curation: KnowledgeClaim curation_state machine
     # (transition / shortlist / curate / reject). Mounts under /api/claims.
     # Renamed from review_queue 2026-05-15 — the file is unrelated to the
     # entity-pair review queue in kg_review.py.
-    (_lazy("fichero_server.api.routes.claim.curation", "router", "/api/claims"), "/api", ["claim-curation"]),
-    (_lazy("fichero_server.api.routes.claim.curation", "kg_claims_router", "/api/kg"), "/api", ["knowledge-graph"]),
+    (claim_curation.router, "/api", ["claim-curation"]),
+    (claim_curation.kg_claims_router, "/api", ["knowledge-graph"]),
     (storage.router, "/api/storage", ["storage"]),
     (tasks.router, "/api/tasks", ["tasks"]),
-    (_lazy("fichero_server.api.routes.workflow_execution", "router", "/api/workflow-execution"), "/api/workflow-execution", ["workflow-execution"]),
-    (_lazy("fichero_server.api.routes.workflow.workflows", "router", "/api/workflows"), "/api/workflows", ["workflows"]),
+    (workflow_execution.router, "/api/workflow-execution", ["workflow-execution"]),
+    (workflows.router, "/api/workflows", ["workflows"]),
     (views.router, "", ["views"]),
     # /api/conversion/status -- the whole-library conversion, for the app's pill (#5222).
     (conversion.router, "", ["conversion"]),
@@ -3098,31 +3191,31 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # the UI degraded to empty state without telling the user. Each of
     # these has a Swift caller and ships in the OpenAPI client; they
     # belong in core.
-    (_lazy("fichero_server.api.routes.kg.rebuild", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.triangulation", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.graph", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.render", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.render", "bio_router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.entity_curation", "kg_entities_router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.pykeen", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.predictions", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.review", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.review_precision", "router", "/api/kg"), "/api", ["knowledge-graph"]),
+    (kg_rebuild.router, "/api", ["knowledge-graph"]),
+    (kg_triangulation.router, "/api", ["knowledge-graph"]),
+    (kg_graph.router, "/api", ["knowledge-graph"]),
+    (kg_render.router, "/api", ["knowledge-graph"]),
+    (kg_render.bio_router, "/api", ["knowledge-graph"]),
+    (kg_entity_curation.kg_entities_router, "/api", ["knowledge-graph"]),
+    (kg_pykeen.router, "/api", ["knowledge-graph"]),
+    (kg_predictions.router, "/api", ["knowledge-graph"]),
+    (kg_review.router, "/api", ["knowledge-graph"]),
+    (kg_review_precision.router, "/api", ["knowledge-graph"]),
     # citation_rendering: APA / Chicago / MLA / BibTeX string formatting.
     # Renamed from kg_citations 2026-05-15 — it is a renderer, not the
     # citation graph (that lives in citations.py / DocumentCitation #906).
     (citation_rendering.router, "/api", ["citation-rendering"]),
-    (_lazy("fichero_server.api.routes.kg.claim_search", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.claim_analysis", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.curation_rules", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.entity_curation", "router", "/api/kg"), "/api", ["knowledge-graph"]),
+    (kg_claim_search.router, "/api", ["knowledge-graph"]),
+    (kg_claim_analysis.router, "/api", ["knowledge-graph"]),
+    (kg_curation_rules.router, "/api", ["knowledge-graph"]),
+    (kg_entity_curation.router, "/api", ["knowledge-graph"]),
     # No endpoints of its own (#4823 S3) -- included only so importing it
     # here registers its `@action("provider.purge_nlp_draft")` at startup,
     # the same way every other kg action module's import doubles as its
     # registration.
-    (_lazy("fichero_server.api.routes.kg.nlp_draft_purge", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.sparql", "router", "/api/kg"), "/api", ["knowledge-graph"]),
-    (_lazy("fichero_server.api.routes.kg.inclusion", "router", "/api/kg"), "/api", ["knowledge-graph"]),
+    (kg_nlp_draft_purge.router, "/api", ["knowledge-graph"]),
+    (kg_sparql.router, "/api", ["knowledge-graph"]),
+    (kg_inclusion.router, "/api", ["knowledge-graph"]),
     # Hermeneutics is the interpretation-reading layer on top of KG —
     # PatternInstance + hermeneutic-circle navigation + LLM suggestions
     # share entity/claim ids with KnowledgeEntity/KnowledgeClaim. Promoted
@@ -3131,10 +3224,10 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # ONE mount only: the /api/kg/interpretations alias (#1126) duplicated
     # every hermeneutics endpoint in the spec with zero callers — removed
     # in the endpoint cleanup (2026-07-27).
-    (_lazy("fichero_server.api.routes.interpretation.hermeneutics", "router", "/api/hermeneutics"), "/api/hermeneutics", ["knowledge-graph"]),
+    (hermeneutics.router, "/api/hermeneutics", ["knowledge-graph"]),
     # Workflow chains: multi-step sequenced pipelines with output mappings.
     # Promoted from dev-tier to core for 0.0.2 (#1151).
-    (_lazy("fichero_server.api.routes.workflow.chains", "router", "/api/chains"), "/api", ["chains"]),
+    (chains.router, "/api", ["chains"]),
     # ── Promoted dev→release for 0.0.2 (2026-05-28): ship ALL gated
     #    features so they're reviewable in release builds; demote individually
     #    if one isn't ready. Safe re #1298 — openapi is exported at dev tier
@@ -3143,21 +3236,21 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (search_explain.router, "/api", ["search-explanation"]),
     (citation_usages.router, "/api", ["citation-usages"]),
     (canvas.router, "/api/canvas", ["canvas"]),
-    (_lazy("fichero_server.api.routes.research.agents", "router", "/api/research"), "/api/research", ["research"]),
+    (research_agents.router, "/api/research", ["research"]),
     # Action layer registry (EPIC #1848 keystone #2013). Registered BEFORE
     # actions.router so its static /actions/{invoke,registry,audit/...} paths win
     # over the Action Library's /actions/{action_id} dynamic segment.
     (actions_registry.router, "/api", ["actions"]),
     (actions.router, "/api", ["actions"]),
-    (_lazy("fichero_server.api.routes.mcp.integrations", "router", "/api/integrations"), "/api", ["integrations"]),
+    (integrations.router, "/api", ["integrations"]),
     (local_inference.router, "/api", ["local-inference"]),
     (local_models.router, "/api", ["local-models"]),
-    (_lazy("fichero_server.api.routes.mcp.servers", "router", "/api/mcp-servers"), "/api", ["mcp-servers"]),
+    (mcp_servers.router, "/api", ["mcp-servers"]),
     (orchestration.router, "", ["orchestration"]),
-    (_lazy("fichero_server.api.routes.workflow.schedules", "router", "/api/schedules"), "/api", ["schedules"]),
-    (_lazy("fichero_server.api.routes.workflow.triggers", "router", "/api/triggers"), "/api", ["triggers"]),
-    (_lazy("fichero_server.api.routes.ingest.iiif", "router", "/api/iiif"), "/api/iiif", ["iiif"]),
-    (_lazy("fichero_server.api.routes.ingest.iiif", "source_router", "/api/iiif"), "/api/iiif", ["iiif"]),
+    (schedules.router, "/api", ["schedules"]),
+    (triggers.router, "/api", ["triggers"]),
+    (iiif.router, "/api/iiif", ["iiif"]),
+    (iiif.source_router, "/api/iiif", ["iiif"]),
 ]
 
 _VALID_FEATURE_TIERS = ("release", "beta", "alpha", "dev")

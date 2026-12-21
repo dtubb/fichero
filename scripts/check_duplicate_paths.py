@@ -190,10 +190,6 @@ def _mounted_route_prefixes(root: Path) -> dict[str, str]:
             if not isinstance(spec, ast.Tuple) or len(spec.elts) < 2:
                 continue
             router, prefix = spec.elts[:2]
-            lazy = _lazy_router_rel_path(root, router)
-            if lazy is not None and isinstance(prefix, ast.Constant) and isinstance(prefix.value, str):
-                prefixes[lazy] = prefix.value  # a tier-lazy route group: `_lazy("<module>", "router", "<public prefix>")`
-                continue
             if (
                 not isinstance(router, ast.Attribute)
                 or not isinstance(router.value, ast.Name)
@@ -208,19 +204,6 @@ def _mounted_route_prefixes(root: Path) -> dict[str, str]:
             )
             prefixes[rel_path] = prefix.value
     return prefixes
-
-
-def _lazy_router_rel_path(root: Path, router: ast.expr) -> str | None:
-    """The route file of a `_lazy("<module>", "router", "<prefix>")` spec entry, or None for any other expression."""
-    if not (isinstance(router, ast.Call) and isinstance(router.func, ast.Name) and router.func.id == "_lazy"):
-        return None
-    args = router.args
-    if len(args) < 2 or not all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in args[:2]):
-        return None
-    if args[1].value != "router":
-        return None
-    rel = args[0].value.removeprefix("fichero_server.").replace(".", "/") + ".py"
-    return _resolve_real_rel_path(root, rel)
 
 
 def _function_occurrences(
@@ -366,7 +349,6 @@ def main() -> int:
         return 0
 
     if violations:
-        _mp = _mounted_route_prefixes(ENGINE_SRC); print("DEBUG", len(_mp), {k: v for k, v in _mp.items() if "iiif" in k or "workflows" in k}, ENGINE_SRC)
         print("Duplicate concern(s) detected:")
         for concern, occs in sorted(violations.items()):
             print(f"  - {concern}")
