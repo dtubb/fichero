@@ -47,7 +47,9 @@ extension EntityService {
 
     /// Propose an entity into a category; a person decides it later.
     @MainActor
-    func proposeMembership(entityId: String, categoryKey: String, undo: (any UndoSetEngine)?, steps: WindowSteps?) async throws {
+    func proposeMembership(
+        entityId: String, categoryKey: String, undo: (any UndoSetEngine)?, steps: WindowSteps?
+    ) async throws {
         let data = try await endpointData(
             path: "/api/taxonomy/entities/\(entityId)/memberships", method: "POST",
             jsonBody: ["category_key": categoryKey])
