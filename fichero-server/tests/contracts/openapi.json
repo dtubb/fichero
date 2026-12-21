@@ -11769,6 +11769,51 @@
         }
       }
     },
+    "/api/training/step-answer": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "One recipe step's training answer",
+        "description": "Whether the step can be trained a student, how it is scored and trained, and the refusal in words.",
+        "operationId": "training_step_answer_api_training_step_answer_get",
+        "parameters": [
+          {
+            "name": "step",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Step"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepTrainingAnswer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/training/cycle": {
       "get": {
         "tags": [
@@ -117086,6 +117131,43 @@
           "read_and_tag"
         ],
         "title": "StepTool"
+      },
+      "StepTrainingAnswer": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "readiness": {
+            "type": "string",
+            "title": "Readiness"
+          },
+          "score": {
+            "type": "string",
+            "nullable": true,
+            "title": "Score"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "title": "Method"
+          },
+          "refusal": {
+            "type": "string",
+            "nullable": true,
+            "title": "Refusal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "readiness",
+          "score",
+          "method",
+          "refusal"
+        ],
+        "title": "StepTrainingAnswer",
+        "description": "`distill.loop.one-answer-per-step`: one recipe step's readiness, score, method and refusal reason."
       },
       "StepTurnOn": {
         "properties": {

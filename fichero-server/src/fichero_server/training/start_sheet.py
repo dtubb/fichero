@@ -68,3 +68,19 @@ def start(sheet: dict[str, Any], *, place: str) -> dict[str, Any]:
     if not row["allowed"]:
         raise PlaceRefused(row["refusal"])
     return {"recipe": sheet["recipe"], "base_model": sheet["base_model"], "place": place}
+
+
+def step_answer(step: str) -> dict[str, Any]:
+    """One recipe step's training answer (`distill.loop.one-answer-per-step`, #8125): `readiness` is "ready",
+    "not-ready" (a pilot step with a piece not built, named in `refusal`) or "cannot-be-trained" (no contract);
+    `score` is the measure that scores it and `method` how it trains. Nothing is measured or started here."""
+    from fichero_server.recipes.jobs import student_contract
+
+    contract = student_contract(step)
+    if contract is None:
+        return {"step": step, "readiness": "cannot-be-trained", "score": None, "method": None,
+                "refusal": "no student is declared for this step yet; only Names and Modernize have one"}
+    refusal = "; ".join(f"{piece}: {reason}" for piece, reason in contract.missing) or None
+    return {"step": step, "readiness": "ready" if contract.available else "not-ready",
+            "score": contract.metric, "method": contract.method, "refusal": refusal}
+

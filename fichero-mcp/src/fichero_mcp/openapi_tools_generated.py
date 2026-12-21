@@ -9433,6 +9433,14 @@ def fichero_training_start_sheet(
     return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "recipe": recipe})
 
 
+def fichero_training_step_answer(
+    *,
+    step: Annotated[str, Field(description='Step')],
+) -> Any:
+    "One recipe step's training answer\n\nWhether the step can be trained a student, how it is scored and trained, and the refusal in words.\n\nRoute: GET /api/training/step-answer (toolset `training`; reads)."
+    return _rt.call("GET", "/api/training/step-answer", params={"step": step})
+
+
 def fichero_training_start_vision_lora(
     *,
     all_lines: Annotated[Optional[bool], Field(description='Train an A/B arm on every line it has, not only the lines every reasoning arm covers. Default: false.')] = None,
@@ -11033,6 +11041,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_training_start_regions_here", "training", "POST", "/api/training/regions/here", fichero_training_start_regions_here),
     GeneratedTool("fichero_training_preview_set", "training", "GET", "/api/training/set", fichero_training_preview_set),
     GeneratedTool("fichero_training_start_sheet", "training", "GET", "/api/training/start-sheet", fichero_training_start_sheet),
+    GeneratedTool("fichero_training_step_answer", "training", "GET", "/api/training/step-answer", fichero_training_step_answer),
     GeneratedTool("fichero_training_start_vision_lora", "training", "POST", "/api/training/vision-lora", fichero_training_start_vision_lora),
     GeneratedTool("fichero_triggers_list", "triggers", "GET", "/api/triggers", fichero_triggers_list),
     GeneratedTool("fichero_triggers_create", "triggers", "POST", "/api/triggers", fichero_triggers_create),

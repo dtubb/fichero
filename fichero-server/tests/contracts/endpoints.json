@@ -13746,6 +13746,22 @@
         "response_model": "StartSheet"
       },
       {
+        "method": "GET",
+        "path": "/training/step-answer",
+        "operation_id": "training_step_answer_api_training_step_answer_get",
+        "summary": "One recipe step's training answer",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "step",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "StepTrainingAnswer"
+      },
+      {
         "method": "POST",
         "path": "/training/vision-lora",
         "operation_id": "start_vision_lora_training_api_training_vision_lora_post",

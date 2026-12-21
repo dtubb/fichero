@@ -444,6 +444,24 @@ async def training_start_sheet(
                                           figures=start_sheet.measured_figures(db)))
 
 
+class StepTrainingAnswer(BaseModel):
+    """`distill.loop.one-answer-per-step`: one recipe step's readiness, score, method and refusal reason."""
+
+    step: str
+    readiness: str
+    score: str | None
+    method: str | None
+    refusal: str | None
+
+
+@router.get("/step-answer", response_model=StepTrainingAnswer, summary="One recipe step's training answer")
+async def training_step_answer(step: str = Query(..., min_length=1, max_length=200)) -> StepTrainingAnswer:
+    """Whether the step can be trained a student, how it is scored and trained, and the refusal in words."""
+    from fichero_server.training import start_sheet
+
+    return StepTrainingAnswer(**start_sheet.step_answer(step))
+
+
 class CycleScoreOf(BaseModel):
     """One model's error per step on the project's held-out pages, with its range (the noise band either side)."""
 

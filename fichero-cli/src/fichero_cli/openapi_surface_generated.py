@@ -19961,6 +19961,21 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("one-recipe-step-s-answer", hidden=True)
+    @target_app.command("step-answer")
+    def training_step_answer_get(
+        ctx: typer.Context,
+        step: str = typer.Option(..., '--step', help='Step.'),
+    ) -> None:
+        """One recipe step's training answer (GET /api/training/step-answer)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/training/step-answer"
+            params = {
+                "step": step,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("train-a-vision-model-with-lora-on-hugging-face-jobs-landed-here-as-mlx", hidden=True)
     @target_app.command("start-vision-lora")
     def training_start_vision_lora_post(
