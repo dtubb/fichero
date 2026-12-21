@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -3347,51 +3347,6 @@ def manage(lane: dict, procs: Procs) -> bool:
     return True
 
 
-IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
-PRIORITY: list = [()]  # [loop].priority (#8315): lanes whose queued head takes the next free writer slot before any other lane
-STARVED_S = 2 * 3600  # a queued head with no writer this long raises one alert naming what holds the slots
-STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
-
-
-def has_work(lane: dict, handles: dict) -> bool:
-    """#8315: the lanes phase ticks only a lane with something to do: a step not landed, parked or closed out, a live session or a
-    stop to carry out, or a landed step's tree to remove. 278 listed lanes cost the tick 93 s; most have none of these."""
-    return bool(lane["id"] in handles or lane.get("stop_at") or any(s["state"] not in IDLE_STEPS for s in lane["steps"]) or needs_clean_up(lane))
-
-
-def tick_order(lanes: list[dict], handles: dict) -> list[dict]:
-    """The lanes the lanes phase ticks, in order: only ours with work (#8315), a ready priority lane before every other, then green-first."""
-    return sorted((x for x in lanes if _ours(x) and has_work(x, handles)), key=lambda x: (not _priority_ready(x, handles), _green_first(x)))
-
-
-def _queued_head(lane: dict) -> dict | None:
-    s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
-    return s if s and s["state"] == "queued" else None
-
-
-def _priority_ready(lane: dict, handles: dict) -> bool:
-    """A [loop].priority lane with a queued head and no session of its own: it ticks first, so it wins the next free writer slot."""
-    return lane["id"] in PRIORITY[0] and lane["id"] not in handles and _queued_head(lane) is not None
-
-
-def starved_alert(handles: dict, lanes: list | None = None, now: float | None = None) -> list[str]:
-    """#8315: one alert a tick naming the lanes whose queued head has had no writer for more than STARVED_S (not named before), and the
-    lanes whose sessions hold the writer slots. The lanes named."""
-    now = _now() if now is None else now
-    lanes = load() if lanes is None else lanes
-    late = [(x["id"], s["step"]) for x in lanes if _ours(x) and x["id"] not in handles and (s := _queued_head(x)) and now - s.get("entered_at", now) > STARVED_S
-            and (x["id"], s["step"]) not in STARVED_TOLD]
-    if not late:
-        return []
-    STARVED_TOLD.update(late)
-    by_id = {x["id"]: x for x in lanes}
-    holders = sorted(k for k in handles if (x := by_id.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING)
-    names = ", ".join(f"{a}/{b}" for a, b in late[:12]) + (f" and {len(late) - 12} more" if len(late) > 12 else "")
-    alert("-", "starved", f"{len(late)} lane(s) have a queued head with no writer for over {STARVED_S // 3600} h: {names}; the {len(holders)} writer slot(s) are held by: {', '.join(holders) or 'none'}",
-          str(journal.STATE / "queue.json"), [])
-    return [a for a, _ in late]
-
-
 def _green_first(lane: dict) -> int:
     """#6506: a lane whose cursor step is a fresh `done` (a worker's or its own) ticks before one whose step an alert retried;
     a triage-only burn step (no code, cheap) ticks right after those."""
@@ -4590,7 +4545,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(requeue_stranded_trains)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    for lane in tick_order(lanes := load(), handles):
+    for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
         try:
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
@@ -4614,7 +4569,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
     _mark("alerts")
     _safe(idle_alert, chains)
-    _safe(starved_alert, handles)
+    _safe(lane_priority.starved_alert, handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json"))
     _safe(external_pane_alert)
     _safe(late_start_alert)
     _safe(park_alert)
@@ -5014,9 +4969,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     global ROUNDS
     ROUNDS = int(cfg.get("rounds", ROUNDS))
     MAX_ROUNDS[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0]))
-    ONLY[0] = tuple(cfg.get("only", ()))
-    PRIORITY[0] = tuple(cfg.get("priority", ()))
-    DISPATCH[0] = tuple(cfg.get("dispatch", ()))
+    ONLY[0], DISPATCH[0], lane_priority.PRIORITY[0] = (tuple(cfg.get(k, ())) for k in ("only", "dispatch", "priority"))
     BLOCKED_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0]))
     CLOSE_IDLE[0] = bool(cfg.get("close_idle_sessions", False))
     SENT_H[0] = float(cfg.get("sent_hours", SENT_H[0]))

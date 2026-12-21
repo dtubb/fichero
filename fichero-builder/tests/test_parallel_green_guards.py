@@ -8,7 +8,7 @@ from dataclasses import replace
 
 import pytest
 
-from fichero_builder import check_tool
+from fichero_builder import check_tool, guard_driver
 
 FILES = ["a/tests/test_x.py", "b/tests/test_y.py"]
 
@@ -79,6 +79,6 @@ def test_the_guard_driver_runs_its_jobs_in_a_pool_and_returns_each_result():
     with tempfile.TemporaryDirectory() as d:
         jobs = [["g1", [sys.executable, "-c", barrier_py, d, "one"]], ["g2", [sys.executable, "-c", barrier_py, d, "two"]]]
         payload = {"jobs": jobs, "env": {}, "cwd": d, "timeout": 20, "bp": "", "workers": 2}
-        r = subprocess.run([sys.executable, "-I", "-c", check_tool._GUARD_DRIVER], input=json.dumps(payload), capture_output=True, text=True, timeout=60)
+        r = subprocess.run([sys.executable, "-I", "-c", guard_driver.SOURCE], input=json.dumps(payload), capture_output=True, text=True, timeout=60)
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["g1"]["ok"] and out["g2"]["ok"], "each guard saw the other running: they ran at once"

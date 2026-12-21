@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, hosted_compile, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -1820,28 +1820,6 @@ def _guard_away(script: Path, cfg: Config) -> bool:
 
 
 GUARD_WORKERS = 4  # #8279: the remote guard batch runs this many guards at once on the runner (guards are light)
-_GUARD_DRIVER = """
-import json, os, shutil, subprocess, sys, tempfile, time
-from concurrent.futures import ThreadPoolExecutor
-p = json.load(sys.stdin)
-out = {}
-def one(job):
-    name, argv = job
-    b = tempfile.mkdtemp()
-    env = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin", **p["env"], **({p["bp"]: b} if p["bp"] else {})}
-    t = time.time()
-    try:
-        c = subprocess.run(argv, cwd=p["cwd"], env=env, capture_output=True, text=True, timeout=p["timeout"])
-        rc, o, e, to = c.returncode, c.stdout, c.stderr, False
-    except subprocess.TimeoutExpired as x:
-        rc, o, e, to = -9, str(x.stdout or ""), str(x.stderr or ""), True
-    shutil.rmtree(b, ignore_errors=True)
-    out[name] = {"exit_code": rc, "ok": rc == 0 and not to, "timed_out": to, "seconds": round(time.time() - t, 1),
-                 "stdout_tail": o[-4000:], "stderr_tail": e[-4000:]}
-with ThreadPoolExecutor(max_workers=max(1, p.get("workers", 1))) as pool:
-    list(pool.map(one, p["jobs"]))
-print(json.dumps(out))
-"""
 
 
 def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
@@ -1862,7 +1840,7 @@ def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
         jobs = [[s.stem, [py if a == _py(cfg) else sub(a) for a in _isolated(s, root, cfg)]] for s in scripts]
         env = {k: sub(v) for k, v in _env(root, cfg).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
         payload = json.dumps({"jobs": jobs, "env": env, "cwd": rdir, "timeout": cfg.guard_timeout_s, "bp": cfg.base_path_env, "workers": GUARD_WORKERS})
-        r = _ssh(host, f"{shlex.quote(py)} -I -c {shlex.quote(_GUARD_DRIVER)}", cfg.guard_timeout_s * -(-len(jobs) // GUARD_WORKERS) + 60, payload.encode())
+        r = _ssh(host, f"{shlex.quote(py)} -I -c {shlex.quote(guard_driver.SOURCE)}", cfg.guard_timeout_s * -(-len(jobs) // GUARD_WORKERS) + 60, payload.encode())
         try:
             out = json.loads(r.stdout.decode().strip().splitlines()[-1]) if r.returncode == 0 else None
         except (ValueError, IndexError):
