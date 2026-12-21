@@ -315,7 +315,7 @@ Rules for every format
   It was `[PARTIAL]` until 2026-09-27 because the library-page builder mapped columns and not
   `metadata["foreign"]`: the write-back half was true format-to-format and **false
   library-to-format**, which is how it passed every round trip — a round trip never puts a library in
-  the middle. Not yet: (#8185, source model review 2026-12-19) pinned for PAGE XML's `custom` and hOCR's `x_wconf` and baseline only. ALTO keeps `TYPE` on a `ComposedBlock` alone (`formats/alto.py`), so a `TextBlock`'s unfamiliar attribute is lost, and `segment-metadata.md` lists six attributes PAGE and ALTO import drops (`source.metadata.import-keeps-what-the-file-said`). The general contract is `source.format.every-construct-is-classified`.
+  the middle. Not yet: (#8185, source model review 2026-12-19) pinned for PAGE XML's `custom` and hOCR's `x_wconf` and baseline only. ALTO keeps `TYPE` on a `ComposedBlock`, a word's `SUBS_TYPE`/`SUBS_CONTENT`, its following `HYP`, its `ALTERNATIVE` children, the declared `Styles` with `STYLEREFS`, and `WC` as the word's confidence (also stored on the imported reading; a value outside 0-1 is skipped), and the import puts a page's language on a document that states none (`formats/alto.py`), so a `TextBlock`'s unfamiliar attribute is lost, and `segment-metadata.md` lists six attributes PAGE and ALTO import drops (`source.metadata.import-keeps-what-the-file-said`). The general contract is `source.format.every-construct-is-classified`.
 - `source.format.every-construct-is-classified` — **[GAP]** (#8185, #4943, #6551; source model review 2026-12-19) every element and attribute an
   importer meets is in one of four classes, written in the importer's own table: kept (on the segment, with its element's
   identity, and written back), turned into a field, reported lost (named in the import's loss report), or refused.
@@ -642,6 +642,8 @@ Each format (one import and one export behaviour each)
   written back, rather than converted into points that would claim a precision the file lacks.
   **Residue**: the fixture is ours, not a real engine's — `tesseract` is not installed here and the
   Apache-2.0 third-party corpus has no bounding boxes (see `fixtures/PROVENANCE.md`).
+  Built: `x_wconf` is also read as the word's 0-1 confidence when it is a number from 0 to 100 (a malformed one is skipped,
+  not fatal); the file is decoded by its declared charset, else UTF-8; `lang` and `dir` are read and written (#8318).
 - `source.format.foreign-package-in` · `source.format.foreign-package-out` — **[GAP]** (#4946) a Transkribus or
   eScriptorium project as a whole.
 - `source.format.yolo-in` · `source.format.yolo-out` — **[OK]** (→ #4944), pinned by

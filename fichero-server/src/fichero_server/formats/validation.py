@@ -268,7 +268,7 @@ def _schema_parser(schema_dir: Path) -> Any:
     return parser
 
 
-def parse_html(data: bytes) -> Any:
+def parse_html(data: bytes, encoding: str | None = None) -> Any:
     """Parse outside HTML safely, for the formats that ARE HTML rather than XML.
 
     hOCR is a microformat over HTML, so the XML parser is the wrong tool: real
@@ -281,7 +281,7 @@ def parse_html(data: bytes) -> Any:
     """
     from lxml import etree
 
-    parser = etree.HTMLParser(no_network=True, huge_tree=False)
+    parser = etree.HTMLParser(no_network=True, huge_tree=False, encoding=encoding)
     tree = etree.fromstring(data, parser=parser)
     if tree is None:
         raise ValueError("not parseable as HTML")
