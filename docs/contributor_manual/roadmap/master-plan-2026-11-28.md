@@ -191,6 +191,14 @@ Jobs or on a cluster, the bench scores them, and a result is kept only if it bea
 other language or script gets worse. The draft spec, with its proposal for the orchestration and its questions for
 the owner, is `specs/compute/model-quality-loop.md`.
 
+**A stress corpus, so the app is improved by using it (owner 2026-12-20, #8300).** Small public sets with checked
+truth, 3 to 5 pages each, for every script, combination of scripts, hand, document type and source-model case the app
+claims to handle; fetched into a scratch library and run every night through the CLI and MCP; what breaks becomes a
+bug that lands through the builder with a repro test, and each score is evidence for the reading card (#8293) and the
+app's measure views (#8298). The draft spec is `specs/harness/stress-corpus.md`; it builds on the test and benchmark
+system (`specs/harness/test-and-benchmark-system.md`, #8272) and on the ground-truth catalogue
+(`testing/ground-truth-catalogue.yaml`), and adds no second scorer, judge or catalogue.
+
 ### 0.3 The owner's rulings of 2026-12-19
 
 As they were given to the step that wrote this section, paraphrased; only row 4 carries the owner's own words (in
