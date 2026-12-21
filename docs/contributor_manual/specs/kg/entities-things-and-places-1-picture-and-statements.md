@@ -806,7 +806,7 @@ These are the only deterministic code in the path, and each is the same for ever
   adds a relation the words imply, each as a reading with its span. The review also checks that every statement
   about a thing or a place is joined to it: where a passage concerns an entity and no role holds it, the review
   adds the role as a fix or flags "object not linked". *Use:* what the extractor got wrong is caught before a
-  person spends time on it, and the person sees why. *Built (#7824, Step 11.15):* `knowledge/statement_review.py`, run by `extract_svo_only` when the recipe turns `review` on (this Mac's local model unless a `review_provider` and `review_model` are chosen; a cloud model costs under the recipe's cap): one call per page, keep / fix / reject with a reason, a fix under the proposal's grounding check, the verdict and reason on the claim's `metadata["review"]` with who proposed and who reviewed. *Not built:* the verdict is remembered for the life of the process, not stored; linking, reported speech, implied relations and the "object not linked" flag. *Test:* test_review_stage_by_page.py.
+  person spends time on it, and the person sees why. *Test:* test_review_stage_by_page.py. *Built (#7824, Step 11.15):* `knowledge/statement_review.py`, run by `extract_svo_only` when the recipe turns `review` on (this Mac's local model unless a `review_provider` and `review_model` are chosen; a cloud model costs under the recipe's cap): one call per page, keep / fix / reject with a reason, a fix under the proposal's grounding check, the verdict and reason on the claim's `metadata["review"]` with who proposed and who reviewed. *Not built:* the verdict is kept on the page, one per reviewer model; linking, reported speech, implied relations and the "object not linked" flag.
 - `etp.extract.the-parser-tier-is-an-optional-proposer` — **[PARTIAL]** (#7823; R43) the parser tier that ships
   (`knowledge/spacy_svo.py`) stays, as a proposer that costs nothing and needs no model: it is off by default
   where a model is chosen, it is the fallback where none is, and what it proposes is in the same shape,
@@ -1027,7 +1027,7 @@ methods section can say what the models did.
   and the time; Revert to This Version, which is undoable; and a mark on a statement whose evidence changed,
   which opens both readings side by side. Identifiers `inspector.statement.history`,
   `inspector.statement.history.version.<n>`, `inspector.statement.history.revert`. *Use:* trust in a fix comes
-  from seeing it. *Test:* StatementHistoryTests.swift.
+  from seeing it. *Test:* StatementHistoryTests.swift. *Built (#7972):* the engine side: `GET /api/claims/{claim_id}/revisions` lists a statement's versions, paged by `limit` and `offset` (404 for a missing claim, 403 when the page cannot be read), and `POST /api/claims/{claim_id}/revert` goes back to one (audited and undoable through the action registry). The app plan: `StatementService.history` and `revert` call both through the generated client and `StatementHistory` in FicheroCore builds the rows, shown by `StatementHistoryView`.
 
 ### Extraction speaks the taxonomy
 
