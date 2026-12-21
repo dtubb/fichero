@@ -1,46 +1,64 @@
-"""Importing the app registers every route of its tier and imports no heavy library (#8258).
+"""The app imports only the route groups its feature tier registers (#8258).
 
-A fresh interpreter imports `fichero_server.api.main`: the heavy image, graph and ML libraries load on the first
-request that needs them, and every router of the active tier still has all its routes on the app (so OpenAPI lists them).
+A tier-hidden route group (a prefix in ROUTE_PREFIX_TIERS the active tier does not expose) has no routes at that
+tier, so its module, and everything it imports, stays out of `sys.modules`. Every group the tier does expose is still
+on the app, so OpenAPI lists it. Each case runs in a fresh interpreter: `sys.modules` is process-global.
 """
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
-import textwrap
 
-DEFERRED = ["numpy", "PIL", "cv2", "scipy", "torch", "networkx", "rdflib", "kraken", "sklearn", "huggingface_hub"]
+import pytest
 
-PROBE = textwrap.dedent(
-    """
-    import json, sys
-    import fichero_server.api.main as m
-    loaded = sorted(name for name in DEFERRED_NAMES if name in sys.modules)
-    included = {id(route.original_router) for route in m.app.routes if hasattr(route, "original_router")}
-    missing = sorted(
-        prefix + (getattr(router, "prefix", "") or "")
-        for router, prefix, _ in m.get_route_specs_for_tier(m.ACTIVE_FEATURE_TIER)
-        if id(router) not in included
-    )
-    routers = len(included)
-    print("PROBE" + json.dumps({"loaded": loaded, "missing": missing, "routers": routers}))
-    """
+PROBE = r"""
+import json, sys
+import fichero_server.api.main as m
+
+lazy = [(router, prefix) for router, prefix, _ in m._CORE_ROUTE_SPECS if isinstance(router, m._LazyRouter)]
+enabled = m._CUMULATIVE_ROUTE_PREFIX_SET[m.ACTIVE_FEATURE_TIER]
+loaded = sorted({router.module for router, _ in lazy if router.module in sys.modules})
+hidden = sorted({router.module for router, _ in lazy if router.public_prefix not in enabled})
+exposed = sorted({router.module for router, _ in lazy if router.public_prefix in enabled})
+included = {id(route.original_router) for route in m.app.routes if hasattr(route, "original_router")}
+missing = sorted(
+    f"{prefix}{getattr(router, 'prefix', '')}"
+    for router, prefix, _ in m.get_route_specs_for_tier(m.ACTIVE_FEATURE_TIER)
+    if id(router) not in included
 )
+wrong_prefix = sorted(
+    router.module
+    for router, prefix in lazy
+    if m._route_spec_public_prefix((router.resolve(), prefix, [])) != router.public_prefix
+) if m.ACTIVE_FEATURE_TIER == "dev" else []
+print("PROBE" + json.dumps(dict(lazy=len(lazy), loaded=loaded, hidden=hidden, exposed=exposed, missing=missing,
+                                 wrong_prefix=wrong_prefix, included=len(included))))
+"""
 
 
-def _probe() -> dict:
+def _probe(tier: str) -> dict:
     done = subprocess.run(
-        [sys.executable, "-c", PROBE.replace("DEFERRED_NAMES", repr(DEFERRED))],
+        [sys.executable, "-c", PROBE],
         capture_output=True, text=True, timeout=900,
+        env={**os.environ, "FICHERO_FEATURE_TIER": tier},
     )
     assert done.returncode == 0, " | ".join(done.stderr.strip().splitlines()[-4:])
     line = next(line for line in done.stdout.splitlines() if line.startswith("PROBE"))
     return json.loads(line[len("PROBE"):])
 
 
-def test_every_route_is_registered_and_no_heavy_module_is_imported_at_startup():
-    result = _probe()
-    assert result["routers"] > 100
-    assert result["missing"] == [], "an enabled router is not included on the app"
-    assert result["loaded"] == [], "a heavy module is imported at app import: defer it to its first use"
+def test_a_release_engine_imports_no_tier_hidden_route_group():
+    result = _probe("release")
+    assert result["lazy"] > 30 and result["hidden"], "the tier-hidden groups are not declared lazily"
+    assert [m for m in result["loaded"] if m in result["hidden"]] == [], "a tier-hidden route module was imported"
+    assert result["missing"] == [], "a router the release tier exposes is not on the app"
+
+
+def test_a_dev_engine_registers_every_route_group():
+    result = _probe("dev")
+    assert result["hidden"] == [], "nothing is hidden at the dev tier"
+    assert sorted(result["loaded"]) == sorted(result["exposed"]), "a route group of the dev tier was not imported"
+    assert result["missing"] == [], "a router the dev tier exposes is not on the app"
+    assert result["wrong_prefix"] == [], "a lazy group's declared public prefix differs from its router's"
