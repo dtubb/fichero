@@ -50,6 +50,7 @@ from fichero_server.media.ocr_geometry import (
     lines_only,
     parse_vlm_geometry,
 )
+from fichero_server.llm.script_guard import WRONG_SCRIPT, check_script, expected_script, failure_of
 from fichero_server.llm.read_guard import (
     READ_FLAG_KEY,
     check_read,
@@ -3559,15 +3560,14 @@ def _flag_for_read(
     geometry: OCRGeometryResult | None,
     line_count: int | None,
     model: str | None,
+    expected_script: str | None = None,
 ) -> dict | None:
-    """The read checker's verdict on one page's read, as the flag a saved reading carries (#5522).
-
-    The line reader checks each line itself and puts the page's flag on the geometry it returns;
-    that flag is the answer when present. Otherwise the page's text is checked whole."""
+    """The read checker's verdict on one page's read, as the flag a saved reading carries (#5522). The line
+    reader's own flag on the geometry is the answer when present; else the whole text is checked, then its script."""
     carried = geometry.metadata.get(READ_FLAG_KEY) if geometry is not None else None
     if isinstance(carried, dict):
         return carried
-    flag = check_read(text or "", finish_reason=finish_reason, line_count=line_count, model=model)
+    flag = check_read(text or "", finish_reason=finish_reason, line_count=line_count, model=model) or check_script(text or "", expected_script, model=model)
     return flag.as_data() if flag is not None else None
 
 
@@ -5666,17 +5666,15 @@ async def process_vision(
                     values.append(None)
                     return _outcome()
 
-            # A model's read is checked before it lands (#5522): a loop, more text than the page's
-            # lines hold, or the model's own "ran out of room" flags it. A flagged read is still
-            # saved, marked, so a person can look at it and choose it -- but it never becomes the
-            # page's text and never displaces a better reading. Only a MODEL's read is checked: a
-            # text layer or Apple/Kraken recognition does not loop or run out of tokens.
+            # A model's read is checked before it lands (#5522); a flagged read lands marked, never as the page's text.
+            # Only a MODEL's read is checked: a text layer or Apple/Kraken recognition does not loop.
             _model_read = not pdf_layer_used and (
                 vision_mode == "llm"
                 or (vision_mode == "kraken" and lines_read_by == "model" and not kraken_recognition_model)
             )
             _read_flag: dict | None = None
             _page_flags: list[dict | None] | None = None
+            _expected = await asyncio.to_thread(expected_script, library_path, doc_id_for_file, reading_kind=tool_config.reading_kind, target_language=tool_config.target_language) if _model_read else None
             if _model_read:
                 _reader = _reader_label(vision_mode, effective_config, kraken_recognition_model, lines_read_by)[1]
                 if per_page_texts and requested_page_index is None:
@@ -5686,7 +5684,7 @@ async def process_vision(
                             finish_reason=per_page_finish[_pi] if per_page_finish and _pi < len(per_page_finish) else None,
                             geometry=per_page_geometries[_pi] if per_page_geometries and _pi < len(per_page_geometries) else None,
                             line_count=None,
-                            model=_reader,
+                            model=_reader, expected_script=_expected,
                         )
                         for _pi, _pt_text in enumerate(per_page_texts)
                     ]
@@ -5706,7 +5704,7 @@ async def process_vision(
                         _lines = None
                     _read_flag = _flag_for_read(
                         text, finish_reason=_finish_reason, geometry=page_geometry,
-                        line_count=_lines if isinstance(_lines, int) else None, model=_reader,
+                        line_count=_lines if isinstance(_lines, int) else None, model=_reader, expected_script=_expected,
                     )
                     if _read_flag is not None:
                         _kept = (
@@ -5721,6 +5719,8 @@ async def process_vision(
             if _read_flag is not None:
                 result[READ_FLAG_KEY] = _read_flag
                 result["warning"] = notes[-1]
+                if failure_of(_read_flag):  # a confident wrong script fails the page; every other flag stays a warning
+                    result.update(error=_read_flag["reason"], error_kind=WRONG_SCRIPT)
             if _page_flags is not None:
                 result["page_read_flags"] = _page_flags
 
