@@ -11437,6 +11437,16 @@
               }
             }
           },
+          "404": {
+            "description": "No training job with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -11587,6 +11597,16 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No training job with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -14434,6 +14454,16 @@
               }
             }
           },
+          "404": {
+            "description": "The folder is not a live document of this project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -14566,6 +14596,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConcordanceResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The folder is not a live document of this project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -119907,6 +119947,13 @@
             "type": "object",
             "nullable": true,
             "title": "Measured"
+          },
+          "held_out_score": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Held Out Score",
+            "description": "The landed reader's score on the held-out pages: `state` scoring (with the evaluation job's id) or not measured (with why); the score itself lands on the model's card."
           }
         },
         "type": "object",
