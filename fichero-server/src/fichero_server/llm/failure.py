@@ -137,7 +137,26 @@ def redact(text: str, names: Iterable[str] | re.Pattern[str] | None = ()) -> str
 _ICLOUD = ("stored in icloud", "not downloaded locally", ".icloud", "is in icloud")
 _MISSING_FILE = ("no such file", "file not found")
 _NETWORK = ("dns", "connection", "timeout", "timed out", "network", "unreachable")
-_MODEL_NOT_FOUND = ("model_not_found", "model not found", "unknown model")
+_MODEL_NOT_FOUND = ("model_not_found", "model not found", "unknown model", "is no longer available", "is not a valid model id",
+                    "no endpoints found for")
+#: A provider that answered, and would not do what was asked of this model (#8297): the model's failure, never Fichero's bug.
+_MODEL_REFUSED = ("refused this request", "reasoning is mandatory", "requires reasoning")
+_MODEL_ID = re.compile(r"\b[a-z0-9][\w.-]*/[a-z0-9][\w.:-]*[a-z0-9]\b", re.IGNORECASE)
+
+
+def _is_model_not_found(exc: BaseException | None, text: str) -> bool:
+    low = (text or (str(exc) if exc is not None else "")).lower()
+    return _status(exc, text) == 404 or any(w in low for w in _MODEL_NOT_FOUND)
+
+
+def _model_named(exc: BaseException | None, text: str) -> str | None:
+    """The model id a provider's "no such model" names (`anthropic/claude-3-sonnet is no longer available ...`), read
+    before the text is redacted: a model id is not private, and it is the one thing the person needs (#8297)."""
+    raw = text or (str(exc) if exc is not None else "")
+    ident = _MODEL_ID.pattern
+    found = (re.search(rf"({ident})['\"]?\s+(?:is no longer available|is not a valid model)", raw, re.IGNORECASE)
+             or re.search(rf"(?:found for|model)\s+['\"]?({ident})", raw, re.IGNORECASE))
+    return found.group(1) if found else None
 
 
 def _first_line(exc: BaseException | None, text: str) -> str:
@@ -274,7 +293,7 @@ def kind_of(exc: BaseException | None, text: str = "") -> tuple[str, CloudRefusa
     kind = _provider_kind(exc, text, status)
     if kind:
         return kind, None
-    if status == 404 or any(w in low for w in _MODEL_NOT_FOUND):
+    if status == 404 or any(w in low for w in (*_MODEL_NOT_FOUND, *_MODEL_REFUSED)):
         return "model-error", None
     if (status is not None and status >= 500) or "internal server error" in low or any(w in low for w in _NETWORK):
         return "network", None
@@ -379,6 +398,12 @@ def _build(kind: str, refusal: CloudRefusal | None, exc: BaseException | None, t
     detail = _first_line(exc, text)
     words, fix, acts = _WORDS[kind](name=name, model=shown_model, stopped=stopped, kept=kept, detail=detail, step=step or "this step",
                                     kind_exc=type(exc).__name__ if exc is not None else "an error", done=done, total=total)
+    if kind == "model-error" and _is_model_not_found(exc, text):
+        # A retired or misspelt model id (#8297): the provider's sentence is a long quoted string, which redaction turns into
+        # `<text>`; the model is named instead.
+        gone = mdl or _model_named(exc, text)
+        words = (f"{name} has no model called {gone}" if gone else f"{name} does not have the model this step asked for") + \
+            " (it may have been retired or renamed), so this step could not run."
     if refusal is not None:
         words = refusal.words
         fix = "Use one of the buttons, then run it again." if kind in ("cap-refused", "images-refused") else fix

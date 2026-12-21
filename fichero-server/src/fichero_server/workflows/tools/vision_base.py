@@ -4309,8 +4309,8 @@ async def process_vision(
     # Build output constraint
     output_constraint = build_output_constraint(output_format, output_options)
 
-    # Build thinking preamble
-    thinking_preamble = build_thinking_preamble(thinking_mode)
+    from fichero_server.llm.reasoning_policy import written_reasoning_mode  # the preamble, not where the maker refuses it (#8297)
+    thinking_preamble = build_thinking_preamble(written_reasoning_mode(effective_config, thinking_mode))
 
     results = []
     texts = []
@@ -5438,16 +5438,10 @@ async def process_vision(
                     reasoning_effort="disabled",
                 )
                 try:
-                    # A NATIVE-reasoning model (qwen3.6-plus, 2026-08-24) can
-                    # burn the entire max_tokens budget in its reasoning
-                    # channel and hand back EMPTY content — the log signature
-                    # is output ≈ max_tokens exactly. Retrying with the same
-                    # cap fails identically, so the retry raises the ceiling;
-                    # a genuinely empty page still comes back empty and fails
-                    # loudly below. A default-reasoning model can drown ANY
-                    # cap (run 3: the 8192 retry burned 8193), so reasoning is
-                    # disabled outright above — the answer channel is what
-                    # we're here for.
+                    # A reasoning model can burn its whole ceiling in the reasoning channel and hand back EMPTY content
+                    # (qwen3.6-plus, 2026-08-24: output = max_tokens exactly), so the retry raises the ceiling and asks for
+                    # the least reasoning the model allows (`llm/reasoning_policy.py`: off, or its lowest effort where
+                    # reasoning is mandatory, #8297). A genuinely empty page still comes back empty and fails below.
                     text = await _vision_resilient(
                         lambda: vision(
                             images=[image_uri],
@@ -5585,7 +5579,10 @@ async def process_vision(
                 values.append(None)
                 return _outcome()
 
-            if not (text or "").strip() and vision_mode != "kraken" and not _lines_found_without_text:
+            # A model asked to read Kraken's lines that answered for none of them wrote nothing: a failure too (#8297).
+            _no_line_answered = (page_geometry.metadata.get("partial_read") if vision_mode == "kraken" and page_geometry is not None
+                                 and page_geometry.metadata.get("lines_read") == 0 else None)
+            if not (text or "").strip() and (vision_mode != "kraken" or _no_line_answered) and not _lines_found_without_text:
                 # Kraken is a SEGMENTER: it reads nothing, so empty text is the
                 # expected result, not a failed transcription — its baseline/
                 # polygon geometry (page_geometry) is what this run produces and
@@ -5598,7 +5595,7 @@ async def process_vision(
                 error_kind = _empty_failure_kind or classify_vision_failure(None)
                 msg = (
                     f"Vision LLM returned no transcription for "
-                    f"{Path(file_path).name} after retries [{error_kind}]: "
+                    f"{Path(file_path).name} after retries [{error_kind}]: {f'{_no_line_answered}; ' if _no_line_answered else ''}"
                     f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}"
                     f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. "
                     f"Model {effective_config.model}, provider {effective_config.provider}. No transcription artifact saved."
@@ -5611,7 +5608,7 @@ async def process_vision(
                         "text": "",
                         "value": "",
                         "error": msg,
-                        "error_kind": error_kind,
+                        "error_kind": error_kind, **({"lines_read": 0} if _no_line_answered else {}),
                     }
                 )
                 texts.append("")
@@ -5700,6 +5697,9 @@ async def process_vision(
                 else:
                     if vision_mode == "kraken" and page_geometry is not None:
                         _lines = page_geometry.metadata.get("lines_found")
+                        if _partial := page_geometry.metadata.get("partial_read"):  # lines read of lines found (#8297)
+                            notes.append(f"{_partial} on {_page_label(_preloaded_doc, file_path)}")
+                            _log_vision_warning(notes[-1], file_path)
                     elif save_to_db and library_path and doc_id_for_file:
                         _lines = await asyncio.to_thread(_page_lines, library_path, doc_id_for_file)
                     else:

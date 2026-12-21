@@ -16,6 +16,8 @@ from pathlib import Path
 COMMITTED = Path(__file__).with_name("manifest.json")
 OPEN_LICENCES = {"CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "public-domain"}
 NON_COMMERCIAL_LICENCES = {"CC-BY-NC-4.0", "CC-BY-NC-SA-4.0"}
+TRACKS = ("public", "open_blind", "private")
+CLAIM_MIN_PER_TRACK, CLAIM_MIN_CENTURIES, CLAIM_MIN_LANGUAGES, CLAIM_MIN_SCRIPTS = 8, 5, 6, 3
 HAND_KEYS = {"id", "script", "period", "licence", "may_leave_this_mac", "pool", "held_out", "manuscripts"}
 
 
@@ -30,8 +32,28 @@ def page_list_digest(hands: list[dict]) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
 
-def validate(manifest: dict, *, private: bool = False) -> dict:
-    """Return the manifest if it holds, else raise ManifestError naming the first fault."""
+def _check_track(hand: dict, *, private: bool) -> None:
+    hid, track = hand["id"], hand.get("track")
+    if not track:
+        raise ManifestError(f"hand {hid!r} has no track (one of {', '.join(TRACKS)})")
+    if track not in TRACKS:
+        raise ManifestError(f"hand {hid!r} is in the unknown track {track!r}")
+    if track == "private" and not private:
+        raise ManifestError(f"hand {hid!r} is in the private track, which the committed manifest never holds")
+    if track == "private" and hand["may_leave_this_mac"]:
+        raise ManifestError(f"private hand {hid!r} may leave this Mac")
+    if track == "public":
+        if not hand.get("benchmark") or not hand.get("split"):
+            raise ManifestError(f"public hand {hid!r} names no benchmark and split")
+        if sorted(hand["held_out"]) != sorted(hand.get("benchmark_test_pages", [])):
+            raise ManifestError(f"public hand {hid!r}: the held-out pages are not the benchmark's test pages")
+
+
+def validate(manifest: dict, *, private: bool = False, require_tracks: bool = False) -> dict:
+    """Return the manifest if it holds, else raise ManifestError naming the first fault.
+
+    `require_tracks` (#7356) also demands that every hand is in exactly one of the three tracks, and a public hand
+    names its benchmark, its split and the benchmark's test pages, which are its held-out pages."""
     if not isinstance(manifest.get("version"), int) or manifest["version"] < 0:
         raise ManifestError("the manifest has no integer version")
     hands = manifest.get("hands")
@@ -45,6 +67,8 @@ def validate(manifest: dict, *, private: bool = False) -> dict:
         if missing:
             raise ManifestError(f"hand {hand.get('id')!r} lacks {sorted(missing)}")
         hid = hand["id"]
+        if require_tracks:
+            _check_track(hand, private=private)
         if hid in seen_hands:
             raise ManifestError(f"hand {hid!r} is listed twice")
         seen_hands.add(hid)
@@ -69,8 +93,26 @@ def validate(manifest: dict, *, private: bool = False) -> dict:
     return manifest
 
 
-def load(path: Path = COMMITTED, *, private: bool = False) -> dict:
-    return validate(json.loads(Path(path).read_text()), private=private)
+def load(path: Path = COMMITTED, *, private: bool = False, require_tracks: bool = False) -> dict:
+    return validate(json.loads(Path(path).read_text()), private=private, require_tracks=require_tracks)
+
+
+def check_claim_round(*manifests: dict) -> dict:
+    """The counts of the claim round's hands over the committed and the private manifest; raises naming the short one.
+
+    At least 8 hands in each track, and in all at least 5 centuries, 6 languages and 3 scripts (a hand's `century`,
+    `language` and `script`)."""
+    hands = [h for m in manifests for h in m["hands"]]
+    per_track = {t: sum(1 for h in hands if h.get("track") == t) for t in TRACKS}
+    for track, n in per_track.items():
+        if n < CLAIM_MIN_PER_TRACK:
+            raise ManifestError(f"the {track} track has {n} hands, fewer than {CLAIM_MIN_PER_TRACK}")
+    counts = {name: len({h[key] for h in hands if h.get(key) is not None})
+              for name, key in (("centuries", "century"), ("languages", "language"), ("scripts", "script"))}
+    for name, floor in (("centuries", CLAIM_MIN_CENTURIES), ("languages", CLAIM_MIN_LANGUAGES), ("scripts", CLAIM_MIN_SCRIPTS)):
+        if counts[name] < floor:
+            raise ManifestError(f"the hands cover {counts[name]} {name}, fewer than {floor}")
+    return {"hands": per_track, **counts}
 
 
 def check_committed(committed: dict, private: dict) -> None:

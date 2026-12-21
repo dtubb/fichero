@@ -556,13 +556,16 @@ async def transcribe(
         again = [i for i, f in enumerate(files) if f in empty]
         if again:
             dropped = await asyncio.to_thread(_drop_empty_readings, library_path, result["results"])
+            # A line pass that answered for no line fails that pass (#8297); here the page is then read whole, so that
+            # failure is this fallback's reason and not the step's error.
+            lines_only = all(r.get("lines_read") == 0 for r in result.get("results") or [] if r.get("error"))
             redo = await process_vision(**{**read, "files": [files[i] for i in again],
                                            "documents": [documents[i] for i in again if i < len(documents or [])],
                                            "vision_mode": page_vision_mode, "lines_read_by": page_lines_read_by})
             by_file = {r.get("file"): r for r in redo.get("results") or []}
             result["results"] = [by_file.get(r.get("file"), r) for r in result.get("results") or []]
             result["artifacts"] = [a for a in result.get("artifacts", []) if a not in dropped] + redo.get("artifacts", [])
-            result["error"] = result.get("error") or redo.get("error")
+            result["error"] = (None if lines_only else result.get("error")) or redo.get("error")
             if len(again) == len(files):
                 result, onto_lines = redo, False
             result.setdefault("notes", []).extend(

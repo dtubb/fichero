@@ -41,7 +41,8 @@ def test_the_gate_is_inside_the_model_factory_and_every_caller_is_in_the_llm_mod
     factory = next(n for n in ast.walk(ast.parse((SRC / "llm/__init__.py").read_text()))
                    if isinstance(n, ast.FunctionDef) and n.name == "get_langchain_model")
     assert "_enforce_local_only_provider" in ast.unparse(factory), "the gate is in the factory, not left to each caller"
-    outside = {f for f, _ in _callers() if f not in {"llm/__init__.py", "api/routes/system/chat.py"}}
+    # `llm/vision_call.py` is `llm.vision`'s own call (#8297): reached only through `vision`, which meets the gate first.
+    outside = {f for f, _ in _callers() if f not in {"llm/__init__.py", "llm/vision_call.py", "api/routes/system/chat.py"}}
     assert outside == set(), f"a new caller of the model factory outside the reviewed ones: {outside}; add a case below"
 
 
@@ -55,7 +56,8 @@ def test_a_local_only_project_refuses_a_cloud_provider_through_the_factory_and_e
     class Schema(BaseModel):
         x: int = 0
 
-    for call in (lambda: llm.chat_with_tools("hi", [], config), lambda: llm.structured_output("hi", Schema, config)):
+    for call in (lambda: llm.chat_with_tools("hi", [], config), lambda: llm.structured_output("hi", Schema, config),
+                 lambda: llm.vision(["data:image/png;base64,AAAA"], "hi", config)):
         with pytest.raises(LocalOnlyViolationError):  # the two the review found skipping the gate
             asyncio.run(call())
 
@@ -177,6 +179,8 @@ ALLOWED = {
     "llm/local_models.py::_fetch_into_folder": _HUB_FETCH,
     "llm/model_downloads.py::_open": _OWN_FETCH,
     "llm/model_types.py::_refresh_registry_cache": _OWN_FETCH,
+    "llm/reasoning_policy.py::_fetch": "a bodyless GET of OpenRouter's public model catalogue, made only when a call to "
+                                       "OpenRouter has already passed the gate (`vision_call`): no key, no library content",
     "llm/script_coverage.py::_http_get_bytes": _OWN_FETCH,
     "loaders/iiif_loader.py::load": _FETCHES_THE_SOURCE,
     "media/iiif_fetch.py::urllib_get": _FETCHES_THE_SOURCE,
