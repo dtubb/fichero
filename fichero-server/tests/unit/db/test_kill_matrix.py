@@ -137,6 +137,9 @@ out = {}
 conn = connect_utc(path)
 out["rows"] = conn.execute("SELECT count(*) FROM t").fetchone()[0]
 out["expected"] = ROWS + (0 if spec["alter"] else spec["wal_rows"])
+out["columns"] = [r[1] for r in conn.execute("PRAGMA table_info(t)").fetchall()]
+# integrity: a full scan reads every row and the primary key still holds one row per id
+out["distinct_ids"] = conn.execute("SELECT count(DISTINCT id) FROM t").fetchone()[0]
 errors = []
 for column in ("id", "u", "k"):
     try:
@@ -217,7 +220,13 @@ def _shape_params():
 
 @pytest.mark.parametrize(("shape", "alter"), list(_shape_params()))
 def test_a_table_shape_killed_after_a_write_or_an_alter_reopens(tmp_path, shape, alter):
-    assert not run_shape(tmp_path, shape, alter)["errors"]
+    out = run_shape(tmp_path, shape, alter)
+    assert out["errors"] == []
+    # opened, and nothing committed before the kill is missing (an ALTER's own set-aside WAL rows may be)
+    assert out["rows"] >= out["expected"] if alter else out["rows"] == out["expected"]
+    # the altered column is there only if the ALTER was asked for, and the table is scannable and consistent
+    assert alter or "extra" not in out["columns"]
+    assert out["distinct_ids"] == out["rows"]
 
 
 def run_shape(tmp_path, shape, alter):
