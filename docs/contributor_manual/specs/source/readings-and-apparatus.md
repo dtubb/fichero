@@ -674,7 +674,7 @@ Dates
   of a diocese; a row per language for the rest of the world's calendars.
 
 Marks and descriptions
-- `source.mark.any-level` — **[GAP]** (#4937) notes, highlights, checks and tags go on any segment, using the same
+- `source.mark.any-level` — **[OK]** (#4937; `fichero-server/tests/unit/api/test_a_mark_goes_on_any_segment_4937.py::test_a_mark_goes_on_a_segment_of_any_level`, a note, a highlight and a check (the `rating` kind) with tags, each on a region, a line and a word) notes, highlights, checks and tags go on any segment, using the same
   annotation records a document uses (owner: `ui/reading-markup-annotations.md`).
 - `source.mark.authored-sets` — **[GAP]** (#4937) marks live in named, authored sets that can be shown apart or
   together.
