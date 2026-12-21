@@ -43,6 +43,7 @@ from fichero_server.llm import (
 )
 from fichero_server.models import Artifact
 from fichero_server.workflows.registry import register_tool
+from fichero_server.workflows.tools._entity_writer import index_entity_written
 from fichero_server.workflows.tools.catalogue import _resolve_write_target
 from fichero_server.workflows.tools.progress import emit_progress_event
 from fichero_server.workflows.tools.llm_base import (
@@ -820,6 +821,7 @@ def _apply_groups(
             except Exception as exc:
                 logger.warning(f"merge save failed for {absorbed.id}: {exc}")
                 continue
+            index_entity_written(absorbed)  # the run's entity index drops it (#8220)
             if name not in new_aliases:
                 new_aliases.append(name)
             changed_ids.append(absorbed.id)
@@ -829,6 +831,7 @@ def _apply_groups(
             try:
                 db.save(canonical_entity)
                 changed_ids.append(canonical_entity.id)
+                index_entity_written(canonical_entity)
             except Exception as exc:
                 logger.warning(f"alias update failed for {canonical_entity.id}: {exc}")
     if changed_ids:
