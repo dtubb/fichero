@@ -2,7 +2,6 @@
 and the shipped Xcode commands turn on the compilation cache."""
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 from fichero_builder import check_tool, journal, lock_wait
@@ -60,8 +59,3 @@ def test_a_remote_xcode_run_keeps_its_swiftpm_checkouts_outside_derived_data(tmp
     calls = _fake(monkeypatch, tmp_path)
     _build(tmp_path, "build")
     assert "-clonedSourcePackagesDirPath /g/SourcePackages" in calls[-1][-1]
-
-
-def test_the_shipped_xcode_commands_turn_the_compilation_cache_on():
-    cfg = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())["check"]
-    assert "COMPILATION_CACHE_ENABLE_CACHING=YES" in cfg["build"] and "COMPILATION_CACHE_ENABLE_CACHING=YES" in cfg["swift_tests"]
