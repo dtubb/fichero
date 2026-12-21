@@ -42,3 +42,24 @@ def test_a_person_category_names_its_basis(temp_db):
         tx.propose_membership(temp_db, ent("Ana", "person"), "weavers", maker="person")
     m = tx.propose_membership(temp_db, ent("Ana", "person"), "weavers", maker="person", basis="source")
     assert m.basis == "source"
+
+
+def test_a_library_made_before_the_taxonomy_opens_and_its_entities_hydrate(temp_db):
+    from pathlib import Path
+
+    from fichero_server.db import Database
+    from fichero_server.models.knowledge import KnowledgeEntity
+
+    e = ent("an old entry")
+    temp_db.save(e)
+    table = temp_db._table_name(KnowledgeEntity)
+    path = temp_db.path
+    for column in ("kinds", "source_word", "memberships"):
+        temp_db.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+    temp_db.close()
+    reopened = Database(Path(path))
+    try:
+        got = reopened.get(KnowledgeEntity, e.id)
+        assert got.kinds == [] and got.source_word is None and got.memberships == []
+    finally:
+        reopened.close()

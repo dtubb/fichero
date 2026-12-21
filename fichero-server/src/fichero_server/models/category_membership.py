@@ -31,11 +31,3 @@ class CategoryMembership(BaseModel):
     method: str | None = None
     decided_by: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
-
-
-class EntityTaxonomyFields(BaseModel):
-    #: What sort of thing it is: a subset of `entity_taxonomy.KINDS`; empty is "no kind".
-    kinds: list[str] = Field(default_factory=list)
-    #: The sources' word for it, kept when it fits no category.
-    source_word: str | None = None
-    memberships: list[CategoryMembership] = Field(default_factory=list)
