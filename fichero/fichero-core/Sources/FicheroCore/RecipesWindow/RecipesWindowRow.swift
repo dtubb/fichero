@@ -1,7 +1,7 @@
 import Foundation
 
 /// A row of the Recipes window a link can select.
-enum RecipesWindowRow: Hashable, Sendable {
+public enum RecipesWindowRow: Hashable, Sendable {
     /// A step (a saved workflow) by its id.
     case step(String)
     /// The front project's recipe (its Set Up store), by the project's id.
