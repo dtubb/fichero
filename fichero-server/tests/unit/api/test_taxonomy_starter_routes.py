@@ -1,0 +1,29 @@
+"""etp.taxonomy: a starter tree is imported through the audited create action, once; the route's decision path works."""
+
+import fichero_server.actions.taxonomy  # noqa: F401  (registers the actions)
+import fichero_server.api.routes.document.classifications  # noqa: F401  (registers classification.create)
+from fichero_server.actions.registry import ActionContext, registry
+from fichero_server.knowledge import starter_trees
+from fichero_server.models.knowledge import ClassificationValue, KnowledgeEntity
+
+ui = ActionContext(actor="ui", library_path="/lib/test.fichero")
+
+
+def test_import_goes_through_the_audited_create_action_once(db):
+    create = lambda req: registry.invoke(db, "classification.create", req, ui)  # noqa: E731
+    made = starter_trees.import_tree(db, "aat_objects", "es", create=create)
+    assert "aat_objects.statues" in made
+    assert starter_trees.import_tree(db, "aat_objects", create=create) == []
+    albs = [v for v in db.query(ClassificationValue) if v.key == "aat_objects.albs"][0]
+    assert albs.label == "Albas" and albs.parent_key == "aat_objects.vestments"
+
+
+def test_a_proposal_into_an_imported_branch_is_decided_by_a_person(db):
+    starter_trees.import_tree(db, "aat_objects")
+    e = KnowledgeEntity(canonical_name="a chasuble")
+    db.save(e)
+    registry.invoke(db, "taxonomy.set_kinds", {"entity_id": e.id, "kinds": ["object"]}, ui)
+    registry.invoke(db, "taxonomy.propose_membership", {"entity_id": e.id, "category_key": "aat_objects.chasubles"}, ui)
+    out = registry.invoke(db, "taxonomy.decide_membership",
+                          {"entity_id": e.id, "category_key": "aat_objects.chasubles", "accept": True}, ui).result
+    assert out["memberships"][0]["state"] == "accepted"

@@ -1,7 +1,7 @@
 """etp.taxonomy: a model's kinds and categories go through the project's own trees; nothing is invented."""
 
 from fichero_server.knowledge import starter_trees, taxonomy_gate as gate
-from fichero_server.knowledge.taxonomy_groups import decide_by_category, group_line, membership_rows
+from fichero_server.knowledge.taxonomy_groups import group_line, membership_rows
 from fichero_server.models import entity_taxonomy as tx
 from tests.unit.models._taxonomy_fixtures import cat, ent, temp_db  # noqa: F401
 
@@ -33,12 +33,14 @@ def test_a_proposal_into_an_accepted_starter_branch(temp_db):
 def test_import_is_idempotent_and_marks_the_equivalent(temp_db):
     first = starter_trees.import_tree(temp_db, "aat_objects")
     assert first and starter_trees.import_tree(temp_db, "aat_objects") == []
-    statues = [v for v in first if v.key.endswith(".statues")][0]
+    from fichero_server.models.knowledge import ClassificationValue
+    by_key = {v.key: v for v in temp_db.query(ClassificationValue)}
+    statues = by_key["aat_objects.statues"]
     assert statues.attributes["la:equivalent"].endswith("/300047600") and statues.attributes["starter"] == "aat_objects"
-    assert "la:equivalent" not in [v for v in first if v.key.endswith(".albs")][0].attributes
+    assert "la:equivalent" not in by_key["aat_objects.albs"].attributes
 
 
-def test_grouping_by_a_parent_category_and_bulk_decision(temp_db):
+def test_grouping_by_a_parent_category_and_training_rows(temp_db):
     starter_trees.import_tree(temp_db, "aat_objects")
     es = [ent(f"c{i}", "object") for i in range(3)] + [ent(f"a{i}", "object") for i in range(4)]
     for e in es[:3]:
@@ -46,7 +48,8 @@ def test_grouping_by_a_parent_category_and_bulk_decision(temp_db):
     for e in es[3:]:
         tx.propose_membership(temp_db, e, "aat_objects.albs", maker="model")
     assert group_line(es, temp_db, "aat_objects.vestments") == "Liturgical vestments"
-    assert len(decide_by_category(es, temp_db, "aat_objects.vestments", accept=True, by="the historian")) == 7
+    for e in es:
+        tx.decide_membership(e, e.memberships[0].category_key, accept=True, by="the historian")
     assert group_line(es, temp_db, "aat_objects.vestments") == "4 Albs, 3 Chasubles - Liturgical vestments"
     rows = membership_rows(es)
     assert len(rows) == 7 and {r["label"] for r in rows} == {"positive"}

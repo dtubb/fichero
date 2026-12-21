@@ -1,6 +1,7 @@
 """Starter trees shipped as JSON: offered to a project, copied into its own tree only when a person asks."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -22,15 +23,16 @@ def _get(tree_id: str) -> dict[str, Any]:
     raise TaxonomyError(f"no starter tree {tree_id!r}")
 
 
-def import_tree(db, tree_id: str, lang: str = "en") -> list[ClassificationValue]:
-    """Copy a starter tree into the project's own tree. A second import adds nothing; a category a person
-    already has under the same key is left as it is. Returns the categories this call created."""
+def import_tree(db, tree_id: str, lang: str = "en", create: Callable[[dict], Any] | None = None) -> list[str]:
+    """Copy a starter tree into the project's own tree, parents first. A second import adds nothing; a category a
+    person already has under the same key is left as it is. `create` takes one `classification.create` request (the
+    route passes the audited action); by default the value is saved directly. Returns the keys this call created."""
     spec = _get(tree_id)
     dimension = ClassificationDimension(spec["tree"])
     if dimension not in TREES:
         raise TaxonomyError(f"{spec['tree']!r} is not a taxonomy tree")
     have = {v.key for v in db.query(ClassificationValue) if v.dimension in TREES}
-    made: list[ClassificationValue] = []
+    made: list[str] = []
     for c in spec["categories"]:
         key = f"{tree_id}.{c['key']}"
         if key in have:
@@ -38,9 +40,11 @@ def import_tree(db, tree_id: str, lang: str = "en") -> list[ClassificationValue]
         attrs: dict[str, Any] = {"starter": tree_id, "labels": c["label"]}
         if c["aat"]:
             attrs["la:equivalent"] = f"http://vocab.getty.edu/aat/{c['aat']}"
-        value = ClassificationValue(
-            dimension=dimension, key=key, label=c["label"].get(lang, c["label"]["en"]),
-            parent_key=f"{tree_id}.{c['parent']}" if c["parent"] else None, attributes=attrs)
-        db.save(value)
-        made.append(value)
+        request = {"dimension": dimension.value, "key": key, "label": c["label"].get(lang, c["label"]["en"]),
+                   "parent_key": f"{tree_id}.{c['parent']}" if c["parent"] else None, "attributes": attrs}
+        if create:
+            create(request)
+        else:
+            db.save(ClassificationValue(**{**request, "dimension": dimension}))
+        made.append(key)
     return made

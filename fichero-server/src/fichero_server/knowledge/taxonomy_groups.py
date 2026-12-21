@@ -1,8 +1,8 @@
-"""Grouping and bulk review over the taxonomy: what a parent category holds, and proposals decided by category."""
+"""Grouping and training rows over the taxonomy: what a parent category holds, and each decided membership as a label."""
 
 from collections.abc import Iterable
 
-from fichero_server.models.entity_taxonomy import decide_membership, members_of, under
+from fichero_server.models.entity_taxonomy import members_of
 from fichero_server.models.knowledge import ClassificationValue, KnowledgeEntity
 
 
@@ -17,19 +17,6 @@ def group_line(entities: Iterable[KnowledgeEntity], db, parent_key: str) -> str:
         if n:
             parts.append(f"{n} {kid.label}")
     return f"{', '.join(parts)} - {cats[parent_key].label}" if parts else cats[parent_key].label
-
-
-def decide_by_category(entities: Iterable[KnowledgeEntity], db, category_key: str, *, accept: bool, by: str) -> list[str]:
-    """A person's one decision over every proposal in `category_key` or beneath it; returns the entity ids decided."""
-    keys = under(db, category_key)
-    done: list[str] = []
-    for e in entities:
-        pending = [m.category_key for m in e.memberships if m.state == "proposed" and m.category_key in keys]
-        for key in pending:
-            decide_membership(e, key, accept=accept, by=by)
-        if pending:
-            done.append(e.id)
-    return done
 
 
 def membership_rows(entities: Iterable[KnowledgeEntity]) -> list[dict]:
