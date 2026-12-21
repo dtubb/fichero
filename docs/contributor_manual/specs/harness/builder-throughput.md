@@ -481,6 +481,21 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   by default, a shared change fails before boarding and an unrelated area stays unexecuted, an unplaceable change runs only its area,
   a mixed change with an unplaceable path runs the whole suite, a red on base too is left out).
 
+- `local.throughput.hosted-path-equivalence` [GAP] (#6589; review 2026-12-19: `python-check.yml` accepts ASCII paths only,
+  `tests.yml` deselects only `macos_only` while the roadmap reserves `requires_apple_intelligence` for Macs too, and no landing test
+  covers non-ASCII file names) — before a hosted run may take a rung from the Mac, one check proves the hosted run covers what the
+  Mac's rung covers. (1) Shards: the hosted shards together select exactly the tests the Mac's rung selects for the same paths;
+  a test in no shard, or in two, fails the check. (2) Markers: every marker that keeps a test off hosted Linux (`macos_only`,
+  `requires_apple_intelligence`) is deselected on the hosted run and still run by the Mac's rung; a test with a Mac-only marker
+  that no Mac rung runs fails the check. (3) Paths: a changed path that is not plain ASCII (decomposed or precomposed Latin with
+  combining marks, MUFI private-use characters, Arabic and Hebrew, Chinese and Thai without spaces, Japanese vertical-writing
+  sources, Devanagari and Bengali, names with spaces, and Git's quoted form of each) is classified, guard-selected and
+  failing-case-identified identically on both sides and round-trips the journal; where `python-check.yml` cannot take such a path
+  the Mac runs that rung and the journal names the path as the reason, so the test is not lost. A result the check cannot
+  establish is "no equivalence", never agreement. Vertical layout itself is outside this pipeline. Serves: reliable. Test (to
+  write): fichero-builder/tests/test_hosted_track.py (a test in no shard, a test in two shards, a Mac-only marker
+  with no Mac run, one specimen per script family through classification and the local fallback).
+
 ## Later, if the metrics say so
 
 Not built now. Each has the number that would start it, read from `builder throughput` after 48 hours of Phases 0 to 3
@@ -516,7 +531,6 @@ without-patch run for every red, fix-forward with minimal gates, Xcode Cloud as 
 5. Nothing in this plan changes what a pinned check, a review or a security rung accepts.
 6. After Phase 3 has run 48 hours, `builder throughput --against` decides what in "Later" starts, and Phase 4's
    removals.
-
 ## What this changes in other specs
 
 In `building-fichero-locally.md` (notes appended 2026-12-14; each line's status is unchanged until the line here is built):
@@ -578,6 +592,11 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 
 #### Step 0.5 — a second train on hosted runners (#7762)
 - Behaviours: `local.throughput.hosted-train-track`
+- Tests: fichero-builder/tests/test_hosted_track.py
+- Size: M
+
+#### Step 0.6 — hosted shards, markers and non-ASCII paths are proven equivalent before a rung moves (#6589)
+- Behaviours: `local.throughput.hosted-path-equivalence`
 - Tests: fichero-builder/tests/test_hosted_track.py
 - Size: M
 
