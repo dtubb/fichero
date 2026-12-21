@@ -2506,3 +2506,20 @@ def test_a_fresh_train_hands_its_size_and_left_count_to_train_run_for_its_record
     for th in list(queue.BUILDS):
         th.join(5)
     assert asked and "size" in asked[0] and "left" in asked[0]
+
+
+def test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step(world, monkeypatch):
+    """Codex 2026-12-19: the hosted track bypassed the tip-watch hold the local picker obeys: a held engine step and its stacked child
+    boarded; the docs step beside them still does."""
+    tmp, _clock = world
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=1, hosted_min_steps=1))
+    lanes = queue.load()
+    for x, h in zip(lanes, ("h1", "h2", "h3")):
+        x["steps"][0].update(state="train", head=h, train_since=1.0)
+    lanes[0]["steps"].append({"step": "1b", "state": "train", "head": "h1b", "train_since": 2.0, "stacked_on": "1", "stack_base": "h1"})
+    queue.save(lanes)
+    t.fake.procs.touches_app = lambda lane, step: False
+    t.fake.procs.area_of = lambda head: "docs" if head == "h3" else "other"
+    monkeypatch.setattr(queue.tip_watch, "held_areas", lambda st=None: {"other"})
+    got = queue._pick_train("train-first", t.fake.procs, True)
+    assert got and [x["key"] for x in got[1]] == ["l3/3"], "only the docs step boards; the held engine step and its stacked child stay"
