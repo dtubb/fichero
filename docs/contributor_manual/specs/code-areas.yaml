@@ -174,7 +174,7 @@ areas:
     specs: []
   - id: builder
     path: fichero-builder/fichero_builder
-    specs: [harness/building-fichero-locally.md, harness/builder-console.md, harness/dev-orchestration-harness.md, perf/builder-speed.md, perf/multi-machine-reliability.md]
+    specs: [harness/building-fichero-locally.md, harness/builder-console.md, harness/dev-orchestration-harness.md, perf/multi-machine-reliability.md]
   - id: ios
     path: fichero/fichero/FicheroApp_iOS.swift
     specs: [transport/ios-sign-in.md]

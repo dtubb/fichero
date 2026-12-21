@@ -9,7 +9,7 @@
 > #8272).** Tags as in the harness spec: [OK] built and tested by name · [PARTIAL] exists, not wired or not complete ·
 > [GAP] not built. Read against the land branch at `b2c60c7e09`.
 
-Siblings: `builder-speed.md`, `engine-and-runner-speed.md`, `multi-machine-reliability.md`. Kept apart and linked, not
+Siblings: `harness/builder-throughput.md`, `engine-and-runner-speed.md`, `multi-machine-reliability.md`. Kept apart and linked, not
 folded: `testing/ui-test-harness.md` (APPROVED; owns the stall ratchet's gate line `perf.stall-ratchet-in-the-gate`),
 `harness/engine-startup-lifecycle.md` (APPROVED; owns the instant window and the live-data times).
 

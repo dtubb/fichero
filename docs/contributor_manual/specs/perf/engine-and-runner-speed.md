@@ -11,7 +11,7 @@
 > #8272).** Tags as in the harness spec: [OK] built and tested by name · [PARTIAL] exists, not wired or not complete ·
 > [GAP] not built. Read against the land branch at `b2c60c7e09`.
 
-Siblings: `builder-speed.md`, `app-speed.md`, `multi-machine-reliability.md`. The bench below is the measurement method
+Siblings: `harness/builder-throughput.md`, `app-speed.md`, `multi-machine-reliability.md`. The bench below is the measurement method
 all four use: its corpus, its stub cloud and its joint quality-and-speed ratchet.
 
 ## What is true today
