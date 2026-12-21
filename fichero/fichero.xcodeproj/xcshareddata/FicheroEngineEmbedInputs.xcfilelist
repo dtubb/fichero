@@ -410,9 +410,12 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/renderer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/review_precision.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_ner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/spacy_svo.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/starter_trees.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/statements_scorer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_cleanup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/svo_quality.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/taxonomy_gate.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/taxonomy_groups.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/trash_visibility.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triangulation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triples.py
@@ -810,6 +813,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/eap_digital
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/eap_page.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/resources/server.icns
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/resources/server.png
+$(SRCROOT)/../fichero-server/src/fichero_server/resources/starter_trees/aat_objects.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/workflow_folders.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/workflow_meta/preset_name_ledger.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/workflow_meta/preset_version_manifest.json
