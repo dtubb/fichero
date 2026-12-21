@@ -1885,11 +1885,9 @@ class Database(DatabaseEmbeddingMixin):
             SavedSearch,
             SearchLogEntry,
             SearchSource,
-            # Source-model slice 3 (#4921), slice 4 (#4922) and slice 5
-            # (#4923): registered here so the empty tables and their
-            # indexes arrive at OPEN (`_materialize_schema`) with every
-            # other table -- schema on open, data on first edit, never a
-            # side effect of a GET.
+            # Source-model slices 3-5 (#4921, #4922, #4923): registered here so the empty tables and
+            # their indexes arrive at OPEN (`_materialize_schema`) with every other table -- schema
+            # on open, data on first edit, never a side effect of a GET.
             Segment,
             SegmentCarry,
             SegmentForwarding,
