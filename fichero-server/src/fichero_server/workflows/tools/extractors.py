@@ -542,6 +542,17 @@ _EPISTEMIC_FIELD = Field(
         "set because the source's sentence is negative. When in doubt, use 'tentative'."
     ),
 )
+# How the source says the statement (#7819): one value, never mixed into epistemic_status. A proposed value is
+# kept only when it is one of the six; the default is 'stated'.
+_MODALITY_FIELD = Field(
+    default="stated",
+    description=(
+        "How the source says it: 'stated' (it happened or is so), 'reported' (a named or unnamed voice says it), "
+        "'hearsay' (a voice says another said it), 'conditional' ('if', 'on condition that'), "
+        "'intended' (a wish, an order, a bequest not yet carried out), 'obliged' (a debt, a promise, a duty). "
+        "Default 'stated'."
+    ),
+)
 # Ontological status — what *kind* of knowledge the claim is. Peer
 # axis to epistemic_status: epistemic = how firmly, ontological =
 # what type. Drives downstream filtering / colour-coding in the KG
@@ -656,6 +667,7 @@ class _SectionPerson(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -675,6 +687,7 @@ class _SectionPlace(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -694,6 +707,7 @@ class _SectionOrganization(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -721,6 +735,7 @@ class _SectionDate(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -740,6 +755,7 @@ class _SectionRiver(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -759,6 +775,7 @@ class _SectionEvent(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -777,6 +794,7 @@ class _SectionMine(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -795,6 +813,7 @@ class _SectionProperty(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -813,6 +832,7 @@ class _SectionLegalReference(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -879,6 +899,7 @@ class _SectionQuote(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
+    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -2474,6 +2495,7 @@ def _write_kg_rows(
         EpistemicStatus,
         KnowledgeClaim,
     )
+    from fichero_server.models.statement_shape import Modality
     from fichero_server.workflows.tools._entity_writer import run_attribution, upsert_entity, save_claim
     from fichero_server.workflows.curation_guard import adopt_run, run_stamp, supersede_earlier_runs
     from fichero_server.knowledge._common import slug_verb
@@ -3107,6 +3129,9 @@ def _write_kg_rows(
         # model_dump(). Unknown LLM strings → None → model default.
         epistemic = _coerce_enum(item.get("epistemic_status"), EpistemicStatus)
         ctype = _coerce_enum(item.get("claim_type"), ClaimType)
+        # The proposed modality rides on the statement's shape; an unknown or absent value leaves the default (#7819).
+        modality = _coerce_enum(item.get("modality"), Modality)
+        modality_shape = {"modality": modality} if modality else None
 
         # No confidence and no confidence source are written here: nobody measured the claim
         # (`kg.confidence.no-made-up-figure`), and a model's own stated certainty is not read.
@@ -3166,6 +3191,7 @@ def _write_kg_rows(
                 claim_type=ctype or ClaimType.fact,
                 metadata=meta,
                 epistemic_status=epistemic,
+                shape=modality_shape,
                 time_start=t_start,
                 time_end=t_end,
                 time_precision=t_precision,
@@ -3229,6 +3255,7 @@ def _write_kg_rows(
                     claim_type=ctype or ClaimType.fact,
                     metadata=meta,
                     epistemic_status=epistemic,
+                    shape=modality_shape,
                     source_anchor=source_anchor,
                     evidence_anchors=evidence_anchors,
                     component_anchors=component_anchors,
@@ -3341,6 +3368,7 @@ def _write_kg_rows(
             claim_type=ctype or ClaimType.fact,
             metadata=meta,
             epistemic_status=epistemic,
+            shape=modality_shape,
             # WHEN (#4667/#4670). The entity branch computed a temporal scope
             # and then never forwarded it: only the DATE-claim branch above
             # passed these through, so an event with a date on the page landed
