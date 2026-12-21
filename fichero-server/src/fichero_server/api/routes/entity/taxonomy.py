@@ -13,7 +13,7 @@ from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.actions import taxonomy as taxonomy_actions
 from fichero_server.actions.taxonomy import DecisionBody, KindsBody, MembershipBody
 from fichero_server.api.auth import action_context
-from fichero_server.api.main import get_library_database, get_library_database_for_write
+from fichero_server.api.main import get_library_database, get_library_database_for_write, whole_library_reader_only
 from fichero_server.db import Database
 from fichero_server.knowledge import starter_trees
 from fichero_server.knowledge.trash_visibility import visible_entities
@@ -89,7 +89,7 @@ async def list_kinds() -> dict:
     return {"kinds": [{"kind": k, "stored_as": tx.KIND_STORED_AS[k]} for k in tx.KINDS]}
 
 
-@router.get("/trees/{tree}", summary="A tree of categories with its counts (accepted, beneath, proposed)",
+@router.get("/trees/{tree}", dependencies=[Depends(whole_library_reader_only)], summary="A tree of categories with its counts (accepted, beneath, proposed)",
             response_model=TreeWithCounts)
 async def tree_with_counts(tree: ClassificationDimension, db: Database = Depends(get_library_database)) -> dict:
     if tree not in tx.TREES:
@@ -150,13 +150,13 @@ async def import_starter_tree(tree_id: str = Path(max_length=200), lang: str = Q
     return {"created": made, "audit_ids": audit_ids}
 
 
-@router.post("/category-decision", summary="Accept or reject every proposal in a category and beneath it",
+@router.post("/category-decision", dependencies=[Depends(whole_library_reader_only)], summary="Accept or reject every proposal in a category and beneath it",
              response_model=CategoryDecision)
 async def decide_category(body: CategoryDecisionBody, db: Database = Depends(get_library_database_for_write),
                           ctx: ActionContext = Depends(action_context)) -> dict:
     try:
         return taxonomy_actions.decide_category(
-            db, body.category_key, body.accept, visible_entities(db, db.query(KnowledgeEntity)),
+            db, body.category_key, visible_entities(db, db.query(KnowledgeEntity)),
             lambda entity_id, key: registry.invoke(
                 db, "taxonomy.decide_membership", {"entity_id": entity_id, "category_key": key, "accept": body.accept}, ctx).audit_id)
     except tx.TaxonomyError as exc:

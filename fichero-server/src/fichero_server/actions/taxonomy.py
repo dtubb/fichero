@@ -135,7 +135,7 @@ def _decide(db: Database, params: DecisionParams, ctx: ActionContext) -> tuple[d
     return _snap(entity), _spec(entity, before, "entity.updated")
 
 
-def decide_category(db: Database, category_key: str, accept: bool, entities: Iterable[KnowledgeEntity], decide: Callable[[str, str], str]) -> dict:
+def decide_category(db: Database, category_key: str, entities: Iterable[KnowledgeEntity], decide: Callable[[str, str], str]) -> dict:
     """Accept or reject every proposal in a category and beneath it; `decide(entity_id, key)` makes one audited decision and returns its audit id."""
     tx.category_or_refuse(db, category_key)
     keys = tx.under(db, category_key)

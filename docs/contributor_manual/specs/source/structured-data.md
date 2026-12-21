@@ -895,7 +895,7 @@ places this spec's earlier behaviours (sections 1 to 10), one step per group of 
 #### Step 4.1 — The card in the Inspector and at the head of the life page; the taxonomy browser
 - Behaviours: `kg.card.shown-and-edited-where-the-entity-is`, `proto.taxonomy.browser-is-a-table-with-counts`
 - Tests: EntityCardSectionTests.swift, TaxonomyBrowserTests.swift
-- What the person sees: the menu command Page and Project > Categories… opens a sheet over the Library with a table of the project's categories (a switch between things and people), each at its depth with the count in it, the count with those beneath it, and the count only proposed (`Views/Library/TaxonomyBrowserView.swift`, rows from `TaxonomyTable`). Not built: choosing a category to see its members, accepting or rejecting from the table, editing the tree there. Not verified: the Swift builds and tests were red on the base here, so the view has not been compiled.
+- What the person sees: the menu command Page and Project > Categories… opens a sheet over the Library with a table of the project's categories (a switch between things and people), each at its depth with the count in it, the count with those beneath it, and the count only proposed (`Views/Library/TaxonomyBrowserView.swift`, rows from `TaxonomyTable`); a retired category carries the word "(retired)", not only a muted colour. While the rows load it shows a progress indicator; with no categories it says "No categories yet…"; if the read fails it says the categories could not be read. Not built: choosing a category to see its members, accepting or rejecting from the table, editing the tree there. Not verified: the Swift builds and tests were red on the base here, so the view has not been compiled.
 - Depends on: 2.4, 3.1
 - Size: M
 

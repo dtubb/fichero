@@ -28,15 +28,23 @@ struct TaxonomyBrowserView: View {
 
             if let failure {
                 Text(failure).foregroundStyle(.secondary)
+            } else if !loaded {
+                ProgressView("Reading the categories…")
             } else if loaded && rows.isEmpty {
                 Text("No categories yet. A starter tree can be copied into the project when you ask.")
                     .foregroundStyle(.secondary)
             }
             Table(rows) {
                 TableColumn("Category") { row in
-                    Text(row.label)
-                        .padding(.leading, CGFloat(row.depth) * 14)
-                        .foregroundStyle(row.retired ? .secondary : .primary)
+                    HStack(spacing: 4) {
+                        Text(row.label)
+                        if row.retired {
+                            Text("(retired)")
+                        }
+                    }
+                    .padding(.leading, CGFloat(row.depth) * 14)
+                    .foregroundStyle(row.retired ? .secondary : .primary)
+                    .accessibilityElement(children: .combine)
                 }
                 TableColumn("In it") { row in Text("\(row.own)") }
                 TableColumn("With those beneath") { row in Text("\(row.beneath)") }
@@ -59,7 +67,7 @@ struct TaxonomyBrowserView: View {
             failure = nil
         } catch {
             rows = []
-            failure = "The categories could not be read."
+            failure = String(localized: "The categories could not be read.", comment: "Taxonomy browser: shown when the categories cannot be loaded")
         }
         loaded = true
     }

@@ -82,10 +82,8 @@ extension EntityService {
     /// Set an entity's kinds (a subset of the closed list).
     @MainActor
     func setKinds(entityId: String, kinds: [String], undo: (any UndoSetEngine)?, steps: WindowSteps?) async throws {
-        let (status, data) = try await client.requestData(
-            path: "/api/taxonomy/entities/\(entityId)/kinds", method: "PUT", queryItems: [],
-            jsonBody: try JSONSerialization.data(withJSONObject: kinds))
-        guard (200..<300).contains(status) else { throw ServiceError.unexpectedResponse(status) }
+        let data = try await endpointData(
+            path: "/api/taxonomy/entities/\(entityId)/kinds", method: "PUT", jsonBody: ["kinds": kinds])
         filed(data, named: "Set Kinds", undo: undo, steps: steps)
     }
 
