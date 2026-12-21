@@ -3631,14 +3631,10 @@ async def chat_structured(
     if method == "json_schema":
         structured_kwargs["strict"] = False
     structured_model = model.with_structured_output(schema, **structured_kwargs)
-
+    from fichero_server.llm.cloud_pages import cacheable_system
     messages: list[Any] = []
     if system:
-        from fichero_server.llm.cloud_pages import MARKED_CACHE_PROVIDERS
-
-        # the system prompt is what every page of a step shares: marked, so a provider that caches by marker reads it back (#8220)
-        messages.append(SystemMessage(content=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
-                                      if config.provider.lower() in MARKED_CACHE_PROVIDERS else system))
+        messages.append(SystemMessage(content=cacheable_system(system, config.provider)))  # shared by every page of a step (#8220)
     messages.append(HumanMessage(content=prompt))
     # Wall-clock timeout (#844 robustness, mirrors chat()). Some
     # backends ignore the per-model timeout kwarg under HTTP keepalive;
