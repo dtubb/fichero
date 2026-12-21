@@ -1916,22 +1916,13 @@ def _upsert_entity_matched(
             return prior.id
         # Symmetric: existing row is specific, new request is `concept`.
         # Keep the existing specific type; just return the same id.
-        if new_type_val == "concept" and prior_type_val != "concept":
+        if prior_type_val != "concept" and (new_type_val == "concept" or source_document_id in (prior.source_document_ids or [])  # a re-run keeps the stored type (#8183)):
             logger.info(
                 "upsert_entity: ignoring concept-typed upsert for "
                 "existing specific entity %r (%s) (#1114)",
                 canonical_name, prior_type_val,
             )
             _record_source_page(db, prior, source_document_id)  # #1562
-            return prior.id
-        # A re-run over a page the stored row already lists reads the same string again; a flip of
-        # its type there is noise, not new evidence, so the stored type stands (#8183). Evidence
-        # from a page the row does not list still falls through to the review path below.
-        if source_document_id and source_document_id in (prior.source_document_ids or []):
-            logger.info(
-                "upsert_entity: re-run keeps stored type %s for %r over %s (#8183)",
-                prior_type_val, canonical_name, new_type_val,
-            )
             return prior.id
         # Both types are specific (location vs event, etc.) — log and
         # fall through to create a new row. Human review can later
