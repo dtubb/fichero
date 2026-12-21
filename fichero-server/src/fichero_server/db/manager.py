@@ -237,9 +237,6 @@ class DatabaseManager:
         from fichero_server.db.migrations.schema import (
             migrate_catalogue_chunk_artifact_type,
             migrate_checkpoint_tables,
-            migrate_provider_refs_table,
-            migrate_saved_search_table,
-            migrate_workflow_table,
         )
         from fichero_server.db.paths import is_global_library_package
         from fichero_server.workflows.default_workflows import (
@@ -284,17 +281,7 @@ class DatabaseManager:
 
                 db = Database(path=db_path)
                 try:
-                    # #4983 phase 1: same shared `db.migration_failures` list
-                    # `Database.__init__` populated, and the same
-                    # `migrate_workflow_table` re-raises on failure (the one
-                    # migration that still fails loudly) — an atomic
-                    # rollback + ERROR log + recorded failure happen inside
-                    # each function now (`_run_atomic_migration`), so this
-                    # `except` below only ever fires for that one function,
-                    # exactly as before this phase.
-                    migrate_workflow_table(db.conn, db.migration_failures)
-                    migrate_saved_search_table(db.conn, db.migration_failures)
-                    migrate_provider_refs_table(db.conn, db.migration_failures)
+                    # The workflow, saved-search and provider-refs migrations ran in `Database.__init__` (#8258).
                     # #5645: the activity store keeps its rows as models now; the old `activities` table is no
                     # longer made at every open (a library that has one keeps it, and folds it once).
                     # #4426: collapse unbounded catalogue.chunk.N types.
