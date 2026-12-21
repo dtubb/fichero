@@ -282,6 +282,8 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/worker_addresses.py
 $(SRCROOT)/../fichero-server/src/fichero_server/editorial/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/editorial/leiden.py
 $(SRCROOT)/../fichero-server/src/fichero_server/errors.py
+$(SRCROOT)/../fichero-server/src/fichero_server/evaluation/__init__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/evaluation/language_bench.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/batch.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/cancellation.py
