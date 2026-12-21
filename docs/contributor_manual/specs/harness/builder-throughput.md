@@ -452,10 +452,6 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   `red-on-base` rung's `seconds` before the switch is `rung` and after (`builder throughput`), and the share of `python-report`
   rows with `agree`; `rung` is turned on after seven days of `report` rows agree. Test: fichero-builder/tests/test_ci_hosted_python.py
   (dispatch arguments, no run started, queued run, infrastructure end, a hosted red is the Mac's to judge, no changed test, report agreement).
-  Built 2026-12-19 (#8187): a `python-report` row's `agree` is null when GitHub gave no verdict (a run that never started or is still
-  queued), and a null row counts as no agreement, never as agreement; the metric's share is of rows with a non-null `agree`. In base
-  mode a file is red only when pytest exits 1 and names a `FAILED` test; exit 0 prints `OWED-GREEN`, and any other exit (a collection
-  error, a usage error, no tests) prints `INDETERMINATE`, neither is a red. Tests: `fichero-builder/tests/test_ci_hosted_python.py::test_report_mode_counts_no_agreement_when_github_gave_no_verdict` and the base-step tests there.
 
 - `local.throughput.hosted-train-track` [PARTIAL] (#7762) — `[train].hosted_track` = `off` (default) | `report` | `on`, and
   `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no second train does, `on` boards that many waiting steps
@@ -472,9 +468,6 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   down, known-red subtraction, conflicts, report agreement, the queue boarding on the local candidate and landing after it).
   Open: tests.yml's Swift job is report-only and the hosted track runs no Swift build or shards, so steps that touch the app stay on the
   local train; no test drives `real_procs`'s `hosted_report` and `train_run(hosted=True)` wiring.
-  Built 2026-12-19 (#8187): `hosted_track.run` and `report` push a candidate only past the push gate (`push_gate.candidate_blocker`): the
-  boundary passes and the scan ran a clean gitleaks; with no clean scan or no boundary pass nothing is pushed and the result is `infra`.
-  Test: `fichero-builder/tests/test_hosted_track.py::test_a_candidate_the_scan_rejects_or_cannot_scan_is_never_pushed_by_either_mode`.
 
 - `local.throughput.preboard-affected` [OK] (#6589; review 2026-12-19: the builder lands about 2 steps an hour against 5-6, and a
   whole-test red found only on the combined train costs the whole train) — `[check].preboard_affected` (default false). On, the unit
