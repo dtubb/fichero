@@ -117,7 +117,7 @@ struct PageAndProjectMenuCommands: Commands {
             || featureManager.isAutomationEnabled
             || featureManager.isWorkflowRunOnSelectionEnabled {
             Menu("Workflows") {
-                if featureManager.isWorkflowsEnabled {
+                if featureManager.showsWorkflowsInMainWindow {
                     FocusedNewWorkflowButton()
                 }
 

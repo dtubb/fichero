@@ -78,7 +78,10 @@ enum SidebarMode: String, CaseIterable {
     /// `"search"` pattern for `AppViewMode` (`ContentView+Persistence.swift:
     /// 69-72`).
     static func restored(from rawValue: String) -> SidebarMode {
-        SidebarMode(rawValue: rawValue) ?? .library
+        let mode = SidebarMode(rawValue: rawValue) ?? .library
+        // A workspace saved in the hidden Workflows mode opens in Library (`recipes-window.main-window.saved-workspace-falls-back`).
+        if mode == .workflows && !FeatureManager.shared.isMainWindowWorkflowsEnabled { return .library }
+        return mode
     }
 }
 

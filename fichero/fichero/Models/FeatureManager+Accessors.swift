@@ -102,6 +102,12 @@ extension FeatureManager {
     }
 
     var isWorkflowsEnabled: Bool { isEnabled(.workflows, workflowsEnabledInternal) }
+    /// The main window's Workflows mode, its key, the Workflows section, Project > Workflows and the Add menu's workflow item
+    /// (`recipes-window.main-sidebar.has-no-workflows`). Off: the Recipes window edits workflows. No stored switch, so a
+    /// preference or `allFeaturesEnabled` cannot turn it on.
+    var isMainWindowWorkflowsEnabled: Bool { false }
+    /// `isWorkflowsEnabled` for the places the main window shows workflows.
+    var showsWorkflowsInMainWindow: Bool { isWorkflowsEnabled && isMainWindowWorkflowsEnabled }
     var isSearchEnabled: Bool { isEnabled(.search, searchEnabledInternal) }
     var isWorkflowEditorAdvancedViewsEnabled: Bool {
         isEnabled(.workflowEditorAdvancedViews, workflowEditorAdvancedViewsEnabled)
