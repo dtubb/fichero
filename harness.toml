@@ -133,6 +133,8 @@ swift_tests = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme",
                "-testPlan", "fichero", "-jobs", "10", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO"]
 # Only the owner's process takes this lock, so it lives in the owner's own state dir (~ expands), not the shared area.
 build_lock = "~/.local/state/fichero-builder/build.lock"
+# manager 2026-12-19, OWNER: use all the machines (#8257): one build lock and one stable tree per build runner entry (and per Mac / iOS tree), so a compile, a Swift test run and an iOS build on different gate dirs stop waiting on one lock. build_remotes stays the iMac only (owner 2026-12-06).
+build_lock_per_runner = true
 # one STABLE tree for the build rung (and build-check), so xcodebuild is incremental (manager 2026-11-03: every ladder built
 # in a new path, median 8.5 min); the jail user's workroot, beside its own derived dir, never the owner's Xcode data
 build_tree = "/Users/Shared/fichero-worker/build-tree"
