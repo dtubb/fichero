@@ -18749,11 +18749,16 @@ def register_generated_openapi_commands(
     @target_app.command("list")
     def signs_list_get(
         ctx: typer.Context,
+        authority: Optional[str] = typer.Option(None, '--authority', help='Only signs listed by this authority (a catalogue, MUFI), whatever its case.'),
+        number: Optional[str] = typer.Option(None, '--number', help="Only signs with this number in a list; with `authority`, in that authority's list."),
     ) -> None:
         """List Signs (GET /api/signs)."""
         def op_call(client: FicheroClient) -> Any:
             endpoint_path = "/api/signs"
-            params = None
+            params = {
+                "authority": authority,
+                "number": number,
+            }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 

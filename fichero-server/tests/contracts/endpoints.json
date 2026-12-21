@@ -12828,7 +12828,18 @@
         "operation_id": "list_signs_api_signs_get",
         "summary": "List Signs",
         "path_params": [],
-        "query_params": [],
+        "query_params": [
+          {
+            "name": "authority",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "number",
+            "required": false,
+            "type": "string"
+          }
+        ],
         "request_model": null,
         "response_model": "SignListResponse"
       },

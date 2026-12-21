@@ -15692,7 +15692,34 @@
           "signs"
         ],
         "summary": "List Signs",
+        "description": "The project's sign list, or the signs in it found by an authority and a catalogue number\n(`source.sign.list-authority`).",
         "operationId": "list_signs_api_signs_get",
+        "parameters": [
+          {
+            "name": "authority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "Only signs listed by this authority (a catalogue, MUFI), whatever its case.",
+              "title": "Authority"
+            },
+            "description": "Only signs listed by this authority (a catalogue, MUFI), whatever its case."
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "Only signs with this number in a list; with `authority`, in that authority's list.",
+              "title": "Number"
+            },
+            "description": "Only signs with this number in a list; with `authority`, in that authority's list."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -15700,6 +15727,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
