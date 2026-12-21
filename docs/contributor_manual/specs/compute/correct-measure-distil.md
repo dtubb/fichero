@@ -218,6 +218,9 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   name. Owed: the same function for readings, names, statements, concept marks and spelling groupings, the cut by
   hand, and the guard. *Test (to write):*
   test_step_ground_truth_reader.py (six steps, one function; a builder that reads another path fails a guard).
+  Built also for modernizing: `training/modernization_set.py` `build_modernization_set` pairs a page's source reading with
+  the reading a person marked ground truth, for one target (fichero-server/tests/unit/training/test_modernization_set.py);
+  it reads `ground_truth_at` and `retracted_at` off the rows itself, a second path until the one function exists.
 - `correct.truth.unsure-teaches-nothing` — **[GAP]** (#5545, #4692) for every step, "cannot tell" and "unsure" are
   kept and counted, are in no training set and no fit, and are scored as neither right nor wrong. *Test (to write):*
   test_unsure_teaches_nothing.py.
@@ -260,6 +263,8 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   fichero-server/tests/unit/knowledge/test_check_set_held_out.py. Owed: the unit read from each step's contract (none exists,
   `stepcontract.every-step-declares-six`), and the whole-page draw for names. *Test (to write):*
   test_held_out_unit_per_step.py (each step draws over its declared unit; the same unit draws the same way twice).
+  Built also: the modernization set splits by page from the kept draws (`held_out.drawn`)
+  (fichero-server/tests/unit/training/test_modernization_set.py).
 - `measure.error.per-step-hand-project` — **[GAP]** (#5441, #5545) one engine answer gives, for a step, its error by
   the contract's scorer on the report half: for the project, and per hand where the step has hands, each with its
   range, the number of held-out units behind it, the reference's kind (a person's, or a model's and then called
