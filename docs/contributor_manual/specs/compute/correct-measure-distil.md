@@ -271,6 +271,9 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   agreement, `hands.truth.every-figure-says-its-reference`) and the date. Under the minimum the answer is "too few to
   say" with the count. *Test (to write):* test_step_error_answer.py (two hands, one under the minimum: one figure
   with a range, one "too few").
+  Built also for modernizing: `training/modernization_score.py` `score_candidates` gives each candidate's pooled CER on
+  the same held-out pairs of the modernization set under a named policy (fichero-server/tests/unit/training/test_modernization_score.py);
+  no range, hand split or minimum yet.
 - `measure.error.range-is-stated` — **[GAP]** (#5441, #6763) every error figure carries a range at the app's one
   level: Wilson's interval for a share, a bootstrap over held-out pages for CER and WER. A figure is never shown
   without it. *Test (to write):* test_error_range.py (known counts give the known interval; a single page gives "too
