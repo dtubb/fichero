@@ -81,7 +81,7 @@ def test_the_handoff_successor_keeps_the_role_its_window_and_its_label(state):
     from test_dry_run import HEALTHY, Fake  # the same fake session the handoff test uses
 
     (state / "wt").mkdir()
-    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "last_text": "HANDOFF READY"}, HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "context": 900, "tokens": 900, "fresh": 900, "last_text": "HANDOFF READY"}, HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
     starts = []
     real = fake.start
     fake.procs.start = lambda *a: starts.append(a[4]) or real(*a)
