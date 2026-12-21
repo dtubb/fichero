@@ -1924,6 +1924,15 @@ def _upsert_entity_matched(
             )
             _record_source_page(db, prior, source_document_id)  # #1562
             return prior.id
+        # A re-run over a page the stored row already lists reads the same string again; a flip of
+        # its type there is noise, not new evidence, so the stored type stands (#8183). Evidence
+        # from a page the row does not list still falls through to the review path below.
+        if source_document_id and source_document_id in (prior.source_document_ids or []):
+            logger.info(
+                "upsert_entity: re-run keeps stored type %s for %r over %s (#8183)",
+                prior_type_val, canonical_name, new_type_val,
+            )
+            return prior.id
         # Both types are specific (location vs event, etc.) — log and
         # fall through to create a new row. Human review can later
         # decide whether to collapse them.
