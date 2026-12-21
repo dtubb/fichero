@@ -164,7 +164,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
   (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`); File ▸ Import… on a spreadsheet reads it first and
   the person picks a document per record or one for the file (`ImportService+Spreadsheet.swift`). *Not built:* a
-  column-mapping panel; only that per-record / one-document choice exists.
+  column-mapping panel; only that per-record / one-document choice exists. The engine names a row's document from
+  a `name` or `title` key and keeps every other mapped key as metadata (`import_xlsx_impl`); it gives a `date` or a
+  `text` key no meaning, so what the panel's date and text choices do is not yet said here.
 
 ### PDFs
 
@@ -223,8 +225,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   is in the sidebar with a spinner on its row; pages fill in as they arrive; a failed import leaves the row with
   its reason, never a vanished row. *Built:* the engine makes and announces the folder before it answers
   (`fichero-server/tests/unit/importers/test_folder_shows_at_once.py`); the client marks and clears the row
-  (`fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`). *Not built:* the row's drawing (spinner,
-  error mark, reveal) is untested, and a corpus import answers no folder id. Tracked with the Dock drop, the
+  (`fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`); the row's label, rendered, draws the
+  spinner while the import runs, the error mark once it failed and the plain icon after
+  (`fichero/Tests/Unit/general/Views/FolderRowDrawsItsImportMarkTests.swift`, which reads the label's test-only
+  probe). *Not built:* the reveal of the row is untested, and a corpus import answers no folder id: a manifest can
+  make several top folders and which one the start answer names is not said here. Tracked with the Dock drop, the
   same step.
 - `import.dock-drop-folder-reliable` — **[PARTIAL]** (#4182) a folder dropped on the Dock icon imports like one
   dropped on the window and the sidebar updates live. *Built:* the app takes the URL and imports it through the same batches as a window drop
