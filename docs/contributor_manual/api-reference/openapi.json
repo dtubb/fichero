@@ -69642,14 +69642,12 @@
         "properties": {
           "file": {
             "type": "string",
-            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
-            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -69667,7 +69665,6 @@
           "files": {
             "items": {
               "type": "string",
-              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
