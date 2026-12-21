@@ -101,7 +101,6 @@ watchdog
 # --- Document processing ---
 kreuzberg
 pypdfium2
-pypdf>=6.0
 fastembed
 Pillow>=13.0.0
 pillow-heif>=1.1.0
