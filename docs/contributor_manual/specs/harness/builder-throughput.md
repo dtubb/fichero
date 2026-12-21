@@ -140,7 +140,7 @@ manager flips them by the rollout rule, one at a time, and the report shows what
 |---|---|---|---|---|
 | `[train].infra_is_not_red` | unset (false) | unset | true, with Phase 1 | `local.train.runner-trouble-is-not-red` |
 | `[train].python_at_once` | unset | true | commit true | `local.train.python-rungs-at-once` |
-| `[train].min_steps` / `max_wait_min` | 4 / 45 | 1 / 15 | commit 2 / 15 once Phase 1 is on (replaces `gather_min`) | `local.train.start` |
+| `[train].min_steps` / `max_wait_min` | 4 / 45 | 1 / 15 | live 3 / 15; `gather_min` live 1, `lone_wait_min` live 3 (#8217) | `local.train.start`, `local.train.lone-step-leaves-early` |
 | `[train].max_steps` | unset (6) | 8 | commit 8 | `local.train.size-follows-the-last-result` |
 | `[train].size_min` | unset (1: no floor) | unset | 4, by a config commit of its own | `local.train.size-has-a-floor` (below) |
 | `[tip].every_min` | no `[tip]` table: the tip watch is off | off | 60, with Phase 2 | `local.tip.watch-runs-everything` |

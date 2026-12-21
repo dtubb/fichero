@@ -2045,3 +2045,52 @@ def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_in
     queue._gathering(waiting)
     row = [r for r in journal.read() if r.get("state") == "train-gathering"][-1]
     assert row["near"] == ["l4/4"]
+
+
+def _lone_world(world, area="other", n=2, state=None):
+    tmp, clock = world
+    for i in range(1, n + 1):
+        (tmp / f"b{i}").write_text("brief")
+        queue.add(f"l{i}", f"/w/l{i}", str(i), str(tmp / f"b{i}"), [i])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t, train_area=area, train_area_head="h1")
+    if state:
+        lanes[1]["steps"][0].update(state=state, train_area=area)
+    queue.save(lanes)
+    queue.TRAIN[0] = train.Cfg(min_steps=3, max_wait_min=15, max_steps=8, by_area=True, gather_min=1, lone_wait_min=3)
+    lane = queue.load()[0]
+    return clock, [(lane, lane["steps"][0])]
+
+
+def test_a_lone_non_swift_step_leaves_after_lone_wait_min_not_max_wait_min(world):
+    """local.train.lone-step-leaves-early (#8217)."""
+    clock, waiting = _lone_world(world)
+    assert not queue._is_due(waiting, [], ""), "just arrived: waits"
+    clock.t += 3 * 60
+    assert queue._is_due(waiting, [], ""), "alone for 3 min: it leaves"
+    queue.TRAIN[0] = train.Cfg(min_steps=3, max_wait_min=15, max_steps=8, by_area=True, gather_min=1)
+    assert not queue._is_due(waiting, [], ""), "lone_wait_min unset: waits for min_steps or max_wait_min"
+
+
+def test_a_lone_step_waits_for_an_imminent_same_area_companion_but_not_another_area(world):
+    clock, waiting = _lone_world(world, state="checking")
+    clock.t += 4 * 60
+    assert not queue._is_due(waiting, [], ""), "a same-area step is in its check: it rides along"
+    clock, waiting = _lone_world(world, state="checking")
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_area"] = "app"
+    queue.save(lanes)
+    clock.t += 4 * 60
+    assert queue._is_due(waiting, [], ""), "the one in its check is an app step: not within reach, the lone step leaves"
+
+
+def test_a_lone_swift_step_and_a_busy_runner_keep_batching(world):
+    clock, waiting = _lone_world(world, area="app")
+    clock.t += 4 * 60
+    assert not queue._is_due(waiting, [], ""), "an app step keeps batching"
+    clock, waiting = _lone_world(world)
+    clock.t += 4 * 60
+    assert not queue._is_due(waiting, [], "t1"), "a train runs: the second train needs min_steps"
+    assert queue._is_due(waiting, [], "") and train.load({"train": {"lone_wait_min": 3}}).lone_wait_min == 3
+    with pytest.raises(ValueError, match="lone_wait_min"):
+        train.load({"train": {"lone_wait_min": 99}})

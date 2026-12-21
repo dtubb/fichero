@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
+from fichero_builder import stale, brief_tool, budget, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, try_run, watcher, work, worker_cli
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -3873,11 +3873,12 @@ def _area(procs: Procs, s: dict) -> str:
 
 
 def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0) -> bool:
-    return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], recent)) \
+    return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), TRAIN[0], recent)
+                or lone.left(TRAIN[0], waiting, _now(), base_tid, need,
+                lambda: lone.near(waiting, load(), _ours, TRAIN[0].by_area))) \
         and not (base_tid and len(waiting) < (need or TRAIN[0].min_steps)) and not _gathering(waiting, base_tid)
 
 
-GATHERING = ("checking", "reviewing")  # a step in its check now: minutes from waiting for a train
 GATHER_TOLD: list = [0.0]  # the oldest wait a `train-gathering` row was written for: one row a spell
 
 
@@ -3893,8 +3894,7 @@ def _gathering(waiting: list, base_tid: str = "") -> bool:
     oldest = min(s.get("train_since", 0) for _l, s in waiting)
     if _now() - oldest >= g * 60:
         return False
-    have = {x["id"] for x, _s in waiting}
-    near = [f"{x['id']}/{s['step']}" for x in load() if _ours(x) and x["id"] not in have and not x.get("paused") for s in x["steps"] if s["state"] in GATHERING and (not TRAIN[0].by_area or s.get("train_area") in (None, *{w.get("train_area") for _l, w in waiting}))]  # by area, only a same or unclassified one rides along
+    near = lone.near(waiting, load(), _ours, TRAIN[0].by_area)
     if near and GATHER_TOLD[0] != oldest:
         GATHER_TOLD[0] = oldest
         journal.append("train", state="train-gathering", waiting=len(waiting), near=near[:8],
