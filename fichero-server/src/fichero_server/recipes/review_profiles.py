@@ -258,7 +258,7 @@ def with_project_facts(prompt: str, library_path: str) -> str:
     from fichero_server.db import db_manager
     from fichero_server.recipes.project import read_project_setup
 
-    answers = read_project_setup(Path(db_manager.get_database(library_path).path).parent)["answers"] if library_path else None
+    answers = read_project_setup(Path(db_manager.get_database(library_path).path).parent)["answers"] if library_path and Path(library_path).exists() else None
     stated = facts(answers)
     return "\n\n".join(p for p in (prompt, stated, choose(answers)[0].context if stated else "") if p)
 
