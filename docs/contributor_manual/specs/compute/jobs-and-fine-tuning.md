@@ -1,5 +1,7 @@
 # Remote Compute — Jobs, engines, fine-tuning and publishing — Design Spec (#TBD)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps the training job, the one trainer and a model's card.
+
 > Milestone: remote-compute
 > Manual: TBD — "Sending work away, and training your own model": choosing where a run
 > happens; what queued, running and finished mean on a cluster; cancelling; training Kraken on

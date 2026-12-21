@@ -1,5 +1,7 @@
 # Settings, AI — providers, keys, local runtimes, compute targets and downloads — Design Spec (#TBD)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps provider rows, keys and the one model list.
+
 > **Consolidating design:** `ai/where-models-run.md` (#5582) owns choosing a model together with where it runs and the one list of places; this spec keeps the Settings surface, keys and runtime status.
 > **The window replaces this surface (owner 2026-11-24, 2026-12-08, 2026-12-09):** `ui/models-and-compute-window.md` is the one spec of the Models & Cluster window, where every provider, key, default, download and cluster now lives; its Steps 2.3 and 2.4 remove the Settings views this spec describes, and the `settings.*`, `keys.*` and `runtime.*` lines here are re-homed or retired with those steps. The proposal of 2026-11-18 read: `ui/models-and-compute-window.md` takes the provider rows, the local models and runtimes, the downloads, the clusters and "Where work runs" OUT of Settings into one window in Activity's style; Settings › AI keeps the preferences (Allow cloud, the caps, the defaults, the download location). Until it is approved this spec stands as written; its table "What leaves Settings, what stays" names each section's new home.
 

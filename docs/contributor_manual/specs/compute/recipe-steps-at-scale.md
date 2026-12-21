@@ -1,5 +1,7 @@
 # A recipe's steps at scale: cloud batch, Hugging Face, ACEnet — batched, resumable — APPROVED (#5642, #5940, #6233)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps a recipe's steps on a provider's batch API, Hugging Face Jobs and a cluster.
+
 > Milestone: remote-compute
 > Manual: docs/contributor_manual/guide/08-workflows-activity-and-curation.md (the user manual's "Running on a
 > university cluster" page grows a "Sending a big run to a cloud provider's batch" section as this is built)
