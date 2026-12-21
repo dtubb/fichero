@@ -16,10 +16,10 @@ max_commits = 100  # the most commits a lane may be ahead of origin/integration 
 guard_glob = "scripts/check_*.py"
 guard_timeout_s = 60
 # ci.actions-or-local: rungs a GitHub Actions run of the batch head (tests.yml, pushed to the lane's branch) may supply; no run in
-# actions_timeout_s, or Actions down, and the rung runs on the Macs. "compile" (#8257) asks swift.yml mode compile. Other Swift, red-on-base, perf and security never come from here.
+# actions_timeout_s, or Actions down, and the rung runs on the Macs. Swift, red-on-base, perf and security never come from here.
 # "guards" (local.speed.guards-may-come-from-actions, #8091 2026-12-18): the portable guards run in guards.yml on ubuntu (124 of 126
 # green in 3 min, run 50255855948); the Mac-only ones (swiftlint, xcodebuild, xcrun) stay here; a hosted red or no run runs the whole rung here.
-actions = ["unit", "guards", "compile"]
+actions = ["unit", "guards"]
 actions_timeout_s = 1500
 min_guards = 20
 parallel = 8  # owner 2026-12-15 "you have iMac and pro… as fast as you can": iMac 3 gate dirs + the Pro (its hours) = 8. Was 6 (#7762 2026-12-14): the ceiling. With slots_per_runner = 2 the four gate dirs give up to 8; 6 is what the iMac (10 cores, 24 GB) and the Pro at night carry. Was 16: OWNER 2026-12-03 (never reached: the count sat at 1 to 3)
@@ -119,7 +119,7 @@ product_paths = ["fichero/", "fichero-server/src/", "fichero-cli/src/", "fichero
 # (10 cores, 16 GB); the iMac sat at load 2 with 71% memory free during a train. The swap guard still stops a runner that swaps.
 build = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (Dev Local)",
          "-destination", "platform=macOS", "-derivedDataPath", "/Users/Shared/fichero-worker/derived", "-jobs", "10",
-         "-skipPackagePluginValidation", "-disableAutomaticPackageResolution", "CODE_SIGNING_ALLOWED=NO", "COMPILATION_CACHE_ENABLE_CACHING=YES", "build"]
+         "-skipPackagePluginValidation", "-disableAutomaticPackageResolution", "CODE_SIGNING_ALLOWED=NO", "build"]
 # #7183: the same rung compiles the iOS app after the Mac one (unsigned, generic iOS, the App Store scheme), so an iOS-only
 # error is caught at the train and not at the release. Its own derived data.
 build_ios = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (App Store)", "-configuration", "App Store",
@@ -130,7 +130,7 @@ parallel_builds = true  # manager 2026-12-03: the Mac and iOS builds run at once
 # The Swift unit tests (the merge train runs them once per train, never per step): `builder` appends build-for-testing, then
 # test-without-building, and runs both on [check].build_remote in the runner's one kept derived data. The UI test target stays out.
 swift_tests = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (Dev Local)", "-destination", "platform=macOS",
-               "-testPlan", "fichero", "-jobs", "10", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO", "COMPILATION_CACHE_ENABLE_CACHING=YES"]
+               "-testPlan", "fichero", "-jobs", "10", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO"]
 # Only the owner's process takes this lock, so it lives in the owner's own state dir (~ expands), not the shared area.
 build_lock = "~/.local/state/fichero-builder/build.lock"
 # manager 2026-12-19, OWNER: use all the machines (#8257): one build lock and one stable tree per build runner entry (and per Mac / iOS tree), so a compile, a Swift test run and an iOS build on different gate dirs stop waiting on one lock. build_remotes stays the iMac only (owner 2026-12-06).
