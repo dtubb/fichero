@@ -613,8 +613,8 @@ Each format (one import and one export behaviour each)
   declares an entity is reported as not written, never expanded and never a crash. *Test:*
   `tests/unit/formats/test_tei.py::TestDialectsAHandWrittenFileStandsInFor::test_a_stored_header_with_an_external_entity_does_not_read_the_file`.
 - `source.format.mei-in` · `source.format.mei-out` **[GAP]** (#4945)
-- `source.format.w3c-in` — **[PARTIAL]** (#4946) a W3C Web Annotation page is read into the one page model.
-  *Built:* 2026-12-20 the `w3c-annotation` reader (`formats/w3c_annotation.py`). An annotation whose target
+- `source.format.w3c-in` · `source.format.w3c-out` **[PARTIAL]** (#4946)
+  *Built:* 2026-12-20, reading (`w3c-in`): the `w3c-annotation` reader (`formats/w3c_annotation.py`). An annotation whose target
   states a shape becomes a segment: a Media Fragments box in pixels or percent, or an SvgSelector polygon,
   rect or straight path. Pixels are placed by the target's stated size, else the page's recorded size; with
   neither the import answers 422. A `supplementing` TextualBody is the reading, with its language and maker;
@@ -624,12 +624,12 @@ Each format (one import and one export behaviour each)
   `::TestText::test_a_line_the_engine_wrote_comes_back_with_its_reading_maker_and_baseline`,
   `::TestText::test_a_comment_is_kept_as_the_annotation_said_it_and_is_not_a_reading`,
   `::TestItImportsAsAPass::test_the_lines_land_on_the_page_at_its_recorded_size`.
-  **Not built:** the import's answer does not count the annotations left without a segment (they stay in the
+  **Not built:** writing through the harness (`w3c-out`: the IIIF routes write annotations, no format
+  writer does); for reading, the import's answer does not count the annotations left without a segment (they stay in the
   kept file); a comment or tag as a person's mark on its segment (`source.mark.any-level`); notes on notes; an
   annotation matched to the segment it was exported from by its id (`iiif.round-trip`); a curved outline. No
   file from another tool is in the tests: the cases are written in the shapes IIIF Cookbook recipes 0261 and
   0306 publish, and the cookbook states no licence to vendor under.
-- `source.format.w3c-out` **[GAP]** (#4946)
 - `source.format.hocr-in` · `source.format.hocr-out` — **[OK]** (→ #4944), pinned by
   `tests/unit/formats/test_hocr_and_yolo.py::TestReadingHocr` and `::TestHocrRoundTrip`.
   **hOCR is the honest `schema=None` case**: HTML with an agreed microformat, so there is nothing to
