@@ -1,4 +1,4 @@
-"""local.train.whole-tests-search-budget (#8306): the whole-tests culprit search has a time budget inside `[train].max_run_min`; past it the
+"""local.train.bisect-with-budget (#8306): the whole-tests culprit search has a time budget inside `[train].max_run_min`; past it the
 proven greens land, the step the search was closing on is sent back (parked by its second red, #8091) and the rest wait. It never ends
 the train `timeout` with greens unlanded."""
 from __future__ import annotations

@@ -1097,11 +1097,11 @@ def _ssh(host: str, script: str, timeout_s: float, stdin=None, probe: bool = Fal
     and a connect clears it. A command that outruns `timeout_s` answers SSH_TIMEOUT, never 255, and marks nothing."""
     if not probe and _host_marked(host):
         return subprocess.CompletedProcess([], 255, b"", f"{host} marked down (a connect failed in the last {HOST_DOWN_S // 60} min)".encode())
+    allowed = timeout_s if (at := getattr(TRAIN_LIMIT, "at", None)) is None else min(timeout_s, max(1.0, at - time.time()))  # #8308: a train's ssh ends at its deadline
     try:
-        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin,
-                           capture_output=True, timeout=min(timeout_s, max(1.0, at - time.time())) if (at := getattr(TRAIN_LIMIT, "at", None)) is not None else timeout_s)  # #8308: a train's ssh ends at its deadline
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], input=stdin, capture_output=True, timeout=allowed)
     except subprocess.TimeoutExpired:  # the command's own budget (ConnectTimeout covers connecting): the host did connect
-        return subprocess.CompletedProcess([], SSH_TIMEOUT, b"", f"ssh {host}: the command timed out after {timeout_s:g} s".encode())
+        return subprocess.CompletedProcess([], SSH_TIMEOUT, b"", f"ssh {host}: the command timed out after {allowed:g} s".encode())
     except OSError as e:
         _host_mark(host, True)
         return subprocess.CompletedProcess([], 255, b"", str(e).encode())
