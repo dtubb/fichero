@@ -855,7 +855,7 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
             why[name] = "no row in three ticks"
         else:
             why[name] = runner_unfit(r, cfg, now) or f"counts {cfg.slots_per_runner}"
-    n = sum(cfg.slots_per_runner for w in why.values() if w.startswith("counts"))
+    n = cfg.slots_per_runner * len({k.partition(":")[0] for k, w in why.items() if w.startswith("counts")})  # one CPU a host (#8091)
     return max(1, min(max(n, cfg.slots_min), cfg.parallel)), why
 
 
@@ -1273,6 +1273,7 @@ def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     return None
 
 
+@machines_.pytest_row
 def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cwd=None, remote: bool = False, log=None) -> dict:
     """run_command with a fresh scratch env, its HOME and base dirs removed afterwards (no litter per rung). `remote`: an
     engine pytest run, sent to the first reachable of [check].remote when one is set; a red that appears only because the runner
@@ -1287,7 +1288,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()
-    order = lambda: _runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))  # noqa: E731
+    order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
     runners, res, used, tried = order(), None, "", set()
     while (rem := next((x for x in order() if x not in tried and not _dead(x)), None)) is not None:  # re-read: a runner that just failed
         tried.add(rem)  # moves its slot to the next free gate dir
@@ -1297,8 +1298,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     if res is None and getattr(TRAIN_LIMIT, "no_local", False):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
                 "stdout_tail": "NOT RUN: no check runner answered: " + "; ".join(_DOWN[-3:]), "stderr_tail": "", "runner": ",".join(tried)}
-    if res is None:
-        res = _local(name, argv, root, timeout_s, cfg, extra, cwd)
+    res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
     # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
     if runners and not BASE_RUN[0] and not res.get("ok") and (used != runners[0] or runner_trouble(res)) and _KEY[0] not in RED_STOOD:
