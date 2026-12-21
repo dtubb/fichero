@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server.execution import jobs
+from fichero_server.execution import jobs, pause_all
 
 KIND = "t-run-controls"
 
@@ -53,7 +53,7 @@ def test_pause_all_holds_the_waiting_work_and_play_lets_go_only_that(lane, clien
     assert [_state(lane, j) for j in (a, b)] == ["waiting", "waiting"]
     assert _state(lane, by_hand) == "paused", "a row paused by hand before stays paused"
     assert not jobs.is_paused()
-    assert jobs.held_count(lane) == 0
+    assert pause_all.held_count(lane) == 0
     jobs.set_paused(True)
 
 
@@ -63,7 +63,7 @@ def test_a_held_run_is_resumed_from_its_checkpoint_by_play(lane, client, monkeyp
 
     jobs._record(lane, "run-1", kind="workflow", subject="run-1", parent_id=None, state="paused", reason="Paused by you",
                  name="Read the letters")
-    lane.execute("UPDATE jobs SET held_by = ? WHERE id = 'run-1'", [jobs.HELD_BY_PAUSE_ALL])
+    lane.execute("UPDATE jobs SET held_by = ? WHERE id = 'run-1'", [pause_all.HELD_BY_PAUSE_ALL])
     resumed = []
 
     async def resume(thread_id, _http, request=None, db=None, library_path=None):
@@ -83,7 +83,7 @@ def test_stop_all_stops_everything_and_ends_the_hold(lane, client):
     answer = client.post("/api/activity/stop-all").json()
     assert sorted(answer["ids"]) == sorted([a, b])
     assert [_state(lane, j) for j in (a, b)] == ["cancelled", "cancelled"]
-    assert jobs.held_count(lane) == 0 and not jobs.is_paused()
+    assert pause_all.held_count(lane) == 0 and not jobs.is_paused()
     assert _summary(client)["controls"] == "none"
     jobs.set_paused(True)
 

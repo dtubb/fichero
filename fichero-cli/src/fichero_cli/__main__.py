@@ -79,6 +79,7 @@ app.add_typer(export_app, name="export")
 
 def _register_export_commands() -> None:
     from fichero_cli.client import FicheroClient as _FC
+
     def _make(fmt: str):
         @export_app.command(fmt, help=f"Export the library as {fmt} to --output.")
         def _cmd(
@@ -96,7 +97,6 @@ def _register_export_commands() -> None:
 
 
 _register_export_commands()
-run_failure.register_resume(workflow_app, lambda *a: _invoke(*a))
 
 
 def _write_page_export(data: dict[str, Any], output: str | None) -> tuple[Path, list[str]]:

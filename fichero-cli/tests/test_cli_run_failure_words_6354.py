@@ -189,3 +189,11 @@ def test_a_parked_recipe_runs_cause_is_said_with_continue_as_its_command(monkeyp
     assert "recipe-9: OpenRouter has no credit left, so the run is paused." in said
     assert "continue it: fichero activity-api set-job-paused recipe-9 --no-paused" in said
     assert "recipe-10" not in said and "retry-job" not in said
+
+
+def test_a_paused_wait_names_commands_the_cli_really_has_8377():
+    hint = run_failure.paused_hint("paused", "t-1")
+    assert "fichero workflow threads resume t-1" in hint and "fichero activity-api continue-all" in hint
+    assert run_failure.paused_hint("running", "t-1") == ""
+    for args in (["workflow", "threads", "resume", "--help"], ["activity-api", "continue-all", "--help"]):
+        assert CliRunner().invoke(cli.app, args).exit_code == 0, args

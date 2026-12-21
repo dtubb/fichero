@@ -17,7 +17,7 @@ import uuid
 from collections import deque
 from datetime import datetime
 from fichero_server.core.timeutil import utc_now
-from typing import Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 
 from fichero_server.workflows.activity_types import (
     Activity,
@@ -28,6 +28,9 @@ from fichero_server.workflows.activity_types import (
 )
 from fichero_server.workflows import run_account
 from fichero_server.workflows.activity_store import ActivityStore
+
+if TYPE_CHECKING:
+    from fichero_server.db import Database
 
 logger = logging.getLogger(__name__)
 
@@ -58,16 +61,15 @@ def paused_words(workflow_name: str | None, why: str, failure_words: str = "") -
     return f"{name} paused by user"
 
 
-def pause_why(db, run_id: str, reason: str, paused_failure: dict | None) -> tuple[str, str]:
+def pause_why(db: "Database", run_id: str, reason: str, paused_failure: dict | None) -> tuple[str, str]:
     """(why, failure words) for a run settling as paused: "answer" (a person's answer is awaited), "failure", "all" or "user"."""
-    from fichero_server.execution import jobs as job_queue  # noqa: PLC0415
+    from fichero_server.execution import jobs, pause_all  # noqa: PLC0415
 
     if reason != "user_requested":
         return "answer", ""
     if paused_failure:
         return "failure", str(paused_failure.get("words") or "")
-    row = db.execute_fetchone("SELECT held_by FROM jobs WHERE id = ?", [run_id], committed=True)
-    if job_queue.is_paused() or (row and row[0] == job_queue.HELD_BY_PAUSE_ALL):
+    if jobs.is_paused() or pause_all.held_by_pause_all(db, run_id):
         return "all", ""
     return "user", ""
 
