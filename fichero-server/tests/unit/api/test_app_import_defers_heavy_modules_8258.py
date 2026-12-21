@@ -52,7 +52,8 @@ def _probe(tier: str) -> dict:
 def test_a_release_engine_imports_no_tier_hidden_route_group():
     result = _probe("release")
     assert result["lazy"] > 30 and result["hidden"], "the tier-hidden groups are not declared lazily"
-    assert [m for m in result["loaded"] if m in result["hidden"]] == [], "a tier-hidden route module was imported"
+    imported = [m for m in result["loaded"] if m in result["hidden"]]
+    assert imported == [], f"a tier-hidden route module was imported: {imported}"
     assert result["missing"] == [], "a router the release tier exposes is not on the app"
 
 
