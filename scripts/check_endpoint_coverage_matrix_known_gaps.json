@@ -1174,14 +1174,6 @@
     "spec": "no spec",
     "user": "an operator, from the CLI"
   },
-  "POST /api/documents/{doc_id}/duplicate": {
-    "class": "not-for-app",
-    "area": "sources",
-    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action document.duplicate",
-    "spec": "no spec",
-    "app_reach": "action:document.duplicate",
-    "user": "the CLI and MCP"
-  },
   "POST /api/entities/bulk": {
     "class": "not-for-app",
     "area": "sources",
@@ -1356,14 +1348,6 @@
     "issue": "to-file"
   },
   "POST /api/images/{document_id}/split": {
-    "class": "app-todo",
-    "area": "sources",
-    "why": "splitting a two-page image into pages and taking it back; actions image.split and image.unsplit exist",
-    "spec": "docs/contributor_manual/specs/ui/preview-image-editing.md",
-    "surface": "Preview image editing tools",
-    "surface_home": "drafted"
-  },
-  "POST /api/images/{document_id}/uncrop": {
     "class": "app-todo",
     "area": "sources",
     "why": "splitting a two-page image into pages and taking it back; actions image.split and image.unsplit exist",
@@ -2045,14 +2029,6 @@
     "area": "sources",
     "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action document.copy_into_project (ledger claim; the static scan does not find the name in Swift, verify)",
     "spec": "docs/contributor_manual/specs/source/moving-between-projects.md",
-    "user": "the CLI and MCP"
-  },
-  "POST /api/documents/relink-originals": {
-    "class": "not-for-app",
-    "area": "sources",
-    "why": "typed door for the CLI and MCP; the app reaches the same capability as the audited action document.relink_originals",
-    "spec": "no spec",
-    "app_reach": "action:document.relink_originals",
     "user": "the CLI and MCP"
   },
   "GET /api/actions/registry/{name}": {

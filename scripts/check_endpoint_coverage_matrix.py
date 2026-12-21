@@ -192,6 +192,28 @@ def swift_action_names(paths: list[Path]) -> set[str]:
     return names
 
 
+def _is_registry_invoke(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == "invoke"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "registry"
+    )
+
+
+def _invoked_action(call: ast.Call) -> str | None:
+    """The action literal of `registry.invoke(db, "<a>", ...)` or `asyncio.to_thread(registry.invoke, db, "<a>", ...)`."""
+    if _is_registry_invoke(call.func):
+        args = call.args
+    elif call.args and _is_registry_invoke(call.args[0]):
+        args = call.args[1:]
+    else:
+        return None
+    if len(args) >= 2 and isinstance(args[1], ast.Constant) and isinstance(args[1].value, str):
+        return args[1].value
+    return None
+
+
 def handler_actions(paths: list[Path]) -> dict[str, set[str]]:
     """Function name -> the actions its body invokes as `registry.invoke(db, "<name>", ...)`."""
     found: dict[str, set[str]] = {}
@@ -199,18 +221,7 @@ def handler_actions(paths: list[Path]) -> dict[str, set[str]]:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            names = {
-                call.args[1].value
-                for call in ast.walk(node)
-                if isinstance(call, ast.Call)
-                and isinstance(call.func, ast.Attribute)
-                and call.func.attr == "invoke"
-                and isinstance(call.func.value, ast.Name)
-                and call.func.value.id == "registry"
-                and len(call.args) >= 2
-                and isinstance(call.args[1], ast.Constant)
-                and isinstance(call.args[1].value, str)
-            }
+            names = {name for call in ast.walk(node) if isinstance(call, ast.Call) if (name := _invoked_action(call))}
             if names:
                 found.setdefault(node.name, set()).update(names)
     return found
