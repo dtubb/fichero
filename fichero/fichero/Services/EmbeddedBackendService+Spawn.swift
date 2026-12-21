@@ -108,8 +108,7 @@ extension EmbeddedBackendService {
     /// address, no cached TLS material yet (the first launch of a version), or a live engine on the
     /// socket (somebody else's -- the conflict path handles it).
     func launchEngineAheadOfTheWindow() async throws -> Bool {
-        guard Self.launchesAheadOfTheWindow,
-              pendingPortConflictResolution == nil,
+        guard pendingPortConflictResolution == nil,
               case .uds(let socketPath) = EngineConfig.transportMode else { return false }
         // The same material `prepareAccessMaterial` would pick, but only from its cache; none in local socket mode (#8258).
         let publicBaseURL: URL?

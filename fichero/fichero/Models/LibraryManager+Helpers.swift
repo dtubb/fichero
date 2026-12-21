@@ -124,7 +124,7 @@ extension LibraryManager {
         // The paired host's library BEFORE anything loads (#6555): adopting it after `backendDidBecomeReady` let the guest's own
         // local `global.fichero` load first, a path the remote host rejects (403) and the load retried.
         adoptPairedRemoteLibrary()
-        restoreSavedLibraries()
+        if !savedLibrariesRestoredAtLaunch { restoreSavedLibraries() }
         LaunchProfile.milestone("saved libraries restored")
         // The libraries the app restored load NOW, beside the registry fetch, not after it (#5228):
         // a restored library is never dropped by the reconcile (3cf1e94cf), so its load needs
