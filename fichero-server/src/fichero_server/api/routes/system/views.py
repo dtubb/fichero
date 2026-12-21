@@ -17,6 +17,7 @@ from fichero_server.db import Database
 from fichero_server.models.knowledge import Annotation, KnowledgeClaim, KnowledgeEntity
 from fichero_server.models import Artifact, ContentRepresentation, DocType, Document, FileType, Segment
 from fichero_server.core.off_loop import off_loop
+from fichero_server.core.utf16_offsets import codepoint_range_to_utf16_range, utf16_range_to_codepoint_range
 
 router = APIRouter(prefix="/view", tags=["views"])
 #: A whole page of HTML for the Reader: bulk by nature, never trimmed for an agent (`openapi.mcp.answers-fit-an-agent`).
@@ -437,7 +438,10 @@ def annotation_groups(
             and ann.char_end is not None
             and ann.char_end > ann.char_start
         ):
-            anchored = str(page.get("content") or "")[ann.char_start:ann.char_end].strip() or None
+            # The app's offsets are UTF-16 (core/utf16_offsets.py); slice by code point.
+            content = str(page.get("content") or "")
+            cp_start, cp_end = utf16_range_to_codepoint_range(content, ann.char_start, ann.char_end)
+            anchored = content[cp_start:cp_end].strip() or None
         if anchored is None and getattr(ann, "ocr_text", None):
             anchored = ann.ocr_text
 
@@ -843,7 +847,18 @@ def _strip_document_rtf(content: str) -> str:
 def _claim_payload(
     claims: list[KnowledgeClaim],
     entities_by_id: dict[str, KnowledgeEntity],
+    transcript: str | None = None,
 ) -> list[dict[str, object]]:
+    """The claims for the Reader. Stored claim spans are code points into the transcript; the Reader slices
+    JavaScript strings and DOM text, which count UTF-16 units, so the span is converted here, once, when the
+    transcript it indexes is known (#8184)."""
+
+    def span(claim: KnowledgeClaim) -> tuple[int | None, int | None]:
+        start, end = claim.source_char_start, claim.source_char_end
+        if transcript is None or start is None or end is None:
+            return start, end
+        return codepoint_range_to_utf16_range(transcript, start, end)
+
     return [
         {
             "id": claim.id,
@@ -852,8 +867,8 @@ def _claim_payload(
             "source_page_label": claim.source_page_label,
             "page_number": _page_number(claim.source_page_label),
             "source_excerpt": claim.source_excerpt,
-            "source_char_start": claim.source_char_start,
-            "source_char_end": claim.source_char_end,
+            "source_char_start": span(claim)[0],
+            "source_char_end": span(claim)[1],
             "entity_ids": list(claim.entity_ids or []),
             "subject_entity_id": claim.subject_entity_id,
             "subject_canonical": claim.subject_canonical,
@@ -1152,7 +1167,7 @@ def document_view(
         }
         for entity in entities
     ]
-    claim_payload = _claim_payload(claims, entities_by_id)
+    claim_payload = _claim_payload(claims, entities_by_id, transcript)
 
     return _templates().TemplateResponse(
         request=request,
