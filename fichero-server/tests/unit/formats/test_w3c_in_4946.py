@@ -120,6 +120,60 @@ class TestShapes:
         assert page.segments == [] and page.foreign[UNPLACED_KEY] == [curved]
 
 
+class TestAMalformedFileIsRefusedInWords:
+    """Each of these was a TypeError or ZeroDivisionError (a 500 from the import) before; the route
+    turns only a ValueError into a 422."""
+
+    def test_a_granularity_that_is_not_a_word_gives_a_region(self):
+        item = {**_line("l1", "x", f"{CANVAS}#xywh=pct:10,20,50,5"), "textGranularity": ["line"]}
+        [segment] = read_page("w3c-annotation", _page(item)).segments
+        assert (segment.kind, segment.kind_raw) == ("region", None)
+
+    @pytest.mark.parametrize("baseline", [[5, 6], [["a", "b"]], [[1, 2, 3]], [[1, True]]])
+    def test_a_baseline_that_is_not_pairs_of_numbers_is_refused(self, baseline):
+        item = {**_line("l1", "x", f"{CANVAS}#xywh=400,600,1600,150"), "baseline": baseline}
+        with pytest.raises(ValueError, match="baseline"):
+            read_annotations(_page(item), SIZE)
+
+    def test_a_target_that_states_a_size_of_zero_states_no_size(self):
+        item = _comment_on_a_box()
+        item["target"]["source"].update(width=0, height=0)
+        with pytest.raises(ValueError, match="pixels"):
+            read_page("w3c-annotation", _page(item))
+        assert read_annotations(_page(item), SIZE).segments[0].rect == pytest.approx([0.1, 0.2, 0.3, 0.3])
+
+    def test_a_page_size_of_zero_from_the_caller_is_no_size(self):
+        with pytest.raises(ValueError, match="pixels"):
+            read_annotations(_page(_comment_on_a_box()), (0, 0))
+
+    def test_a_curved_path_on_a_page_of_no_size_is_kept_not_refused(self):
+        curved = _tag_on_a_path()
+        curved["target"]["selector"]["value"] = "<svg><path d='M10,10 C20,20 40,20 50,10 Z'/></svg>"
+        page = read_page("w3c-annotation", _page(curved))
+        assert page.segments == [] and page.foreign[UNPLACED_KEY] == [curved]
+
+    def test_the_import_answers_422_for_a_bad_baseline(self, db, tmp_path):
+        from fastapi import HTTPException
+
+        doc = Document(name="p1", doc_type=DocType.file, file_type=FileType.image, path="/p/p1.jpg",
+                       status=Status.completed, metadata={"width": SIZE[0], "height": SIZE[1]})
+        db.save(doc)
+        path = tmp_path / "lines.json"
+        path.write_bytes(_page({**_line("l1", "x", f"{CANVAS}#xywh=400,600,1600,150"), "baseline": [5, 6]}))
+        with pytest.raises(HTTPException) as refused:
+            registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(path)}, BOOT)
+        assert refused.value.status_code == 422 and "baseline" in refused.value.detail
+
+
+class TestTheGeoreferenceFormatIsLeftAsItWas:
+    def test_a_straight_path_selector_is_still_no_mask_there(self):
+        """The straight-path outline is this reader's; `iiif-georef` reads a polygon or a rect, as before."""
+        from fichero_server.formats.iiif_georef import _svg_polygon
+
+        path = {"type": "SvgSelector", "value": '<svg><path d="M0,0 L10,0 L10,10 Z"/></svg>'}
+        assert _svg_polygon(path, 100, 100) is None
+
+
 class TestText:
     def test_a_line_the_engine_wrote_comes_back_with_its_reading_maker_and_baseline(self):
         outline = {"type": "SpecificResource", "source": CANVAS, "selector": {
