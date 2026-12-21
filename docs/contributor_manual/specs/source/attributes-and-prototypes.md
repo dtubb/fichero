@@ -491,19 +491,19 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   a re-run asks only entities whose evidence changed. *Test (to write):* test_card_questions_from_evidence.py (a
   thing with two rows: "what did it sell for" is found and cited; "where was it made" is `not_found`; a value the
   lines do not hold is refused).
-- `proto.taxonomy.is-the-prototype-tree` — **[PARTIAL]** (#5365, #1678 → #NEW-5) a project's categories, of things
+- `proto.taxonomy.is-the-prototype-tree` — **[OK]** (#5365, #1678 → #NEW-5) a project's categories, of things
   and of people, are prototypes in trees, each inheriting its parent chain's card fields and adding its own; a query,
   a filter or a count on a category includes every kind beneath it; no tree exists in a project until a person
   makes or accepts one. *Built:* a prototype with a `parent_key`, declarations merged root to leaf with a cycle
   refused (`models/node_prototypes.py` `resolve_prototype_attributes`), the audited create, patch, delete and
   restore (`api/routes/document/classifications.py`), and a kind read with those beneath it in the table step
   (`recipes/table.py` `_kinds_under`). *Not built:* prototypes that describe an entity, the dataset query including
-  sub-kinds. *Test (to write):* test_taxonomy_is_the_prototype_tree.py.
-- `proto.taxonomy.edits-keep-what-rests-on-them` — **[GAP]** (#5365 → #NEW-5) rename keeps the key; a move to another
+  sub-kinds. *Test:* fichero-server/tests/unit/models/test_taxonomy_is_the_prototype_tree.py.
+- `proto.taxonomy.edits-keep-what-rests-on-them` — **[OK]** (#5365 → #NEW-5) rename keeps the key; a move to another
   parent keeps every value and shows a value whose field is no longer declared as "no longer asked"; a merge of two
   categories repoints their things and their children in one audited action with one undo and answers the old key;
-  retiring hides a category and changes no entity. *Test (to write):* test_taxonomy_edits.py.
-- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[GAP]** (#5365, #1678 → #NEW-5) membership of an
+  retiring hides a category and changes no entity. *Test:* fichero-server/tests/unit/models/test_taxonomy_edits.py.
+- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[OK]** (#5365, #1678 → #NEW-5) membership of an
   entity in a category the person made is proposed by a labelled method (a person's own mapping of a source word to
   a category, applied by rule; or a model, with the words it read, which answers "cannot tell" and proposes nothing
   where it cannot); a proposal is labelled, is in no count and no export of accepted values, and becomes a
@@ -512,7 +512,7 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`) and, by the owner's ruling of 2026-12-15
   (R47), a model when nothing fits and the project's setting allows it
   (`etp.taxonomy.a-model-may-add-a-category-when-nothing-fits`: marked as the model's, shown as proposed, its
-  members counted as proposed). *Test (to write):* test_category_proposals.py
+  members counted as proposed). *Test:* fichero-server/tests/unit/models/test_category_proposals.py
   (a model's account is refused on writing a category to a tree where the project's setting is "never", and on
   renaming, moving, merging or retiring one under any setting).
 - `proto.taxonomy.several-categories-fields-merged` — **[GAP]** (#5365 → #NEW-18) an entity holds a set of
