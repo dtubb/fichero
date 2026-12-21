@@ -3006,7 +3006,7 @@ and node, not by job); a retry action for failed pages.
 - `activity.lane.thumbnails-first` — **[PARTIAL]** (#5585) a new import's thumbnails are made before
   heavy local work queued after them: they are cheap, and they are what the person sees. The local
   ML lane takes no job of a library while a thumbnail job of that library queued at or before it is
-  still waiting or running (a job a person started or watches is never held: #8220, `test_a_job_a_person_started_is_not_held_behind_500_thumbnails_8220`), so a reading started on a new box and the import's own embeds wait for
+  still waiting or running, so a reading started on a new box and the import's own embeds wait for
   the box's thumbnails; work queued earlier keeps its place. While Background Work is paused the hold
   is off (paused thumbnails never run, and a page a person waits for still does). A held row says
   "Waiting: thumbnails are made first". Built as the smallest change on the existing lanes: the
@@ -3015,7 +3015,10 @@ and node, not by job); a retry action for failed pages.
   the box stayed blank (2026-10-07, 100 of 251 after 30 minutes). Tested through the real
   `import.folder` action, thumbnail stage and lanes (`fichero-server/tests/unit/jobs/test_thumbnails_first.py`);
   not yet seen in the app. Still a gap: a reading on a cloud model (the network lane) is not held,
-  and the small display image is made on first view, not at import.
+  and the small display image is made on first view, not at import. Built (#8220): a job a person started
+  (starter person, owner, correction or ui) or watches is never held by the thumbnails; a run's page row and
+  background work still are (`fichero-server/tests/unit/jobs/test_thumbnails_first.py`,
+  `test_a_job_a_person_started_is_not_held_behind_500_thumbnails_8220`).
 - `activity.lane.measures-processors` — **[PARTIAL]** (#5358) each job's row shows what it uses (CPU, GPU, Neural
   Engine, memory), measured by the engine. Built: the engine's CPU %, memory and energy (watts) are measured
   process-wide, the last two summed over its child processes (`process_tree_rusage`), the last two from `proc_pid_rusage` RUSAGE_INFO_V6, which needs no root (probed on the M4), and
