@@ -168,16 +168,16 @@
   "sha256": "0ee565bd85620221df667efae544b494af5f09b0520ee4541aa4b2d928079beb"
  },
  "transcribe_auto_detect.json": {
-  "preset_version": 8,
-  "sha256": "e09163ef65fe8db319307c5e384d819b1ffb1fceb50bacac183ce0fba29084ec"
+  "preset_version": 9,
+  "sha256": "0a8e7da3becaf8d4ae96fcfe93587f59870a4543b90d9952b4aff3cad31966b8"
  },
  "transcribe_cloud.json": {
   "preset_version": 5,
   "sha256": "091efc0361e6c70c27eb10f2948b6789fc1493111366f19351c4a6032239fed8"
  },
  "transcribe_htr.json": {
-  "preset_version": 9,
-  "sha256": "3bc310998c35411cc3b4d8ae4338aea0532976c2382003fbeffd2bfe20ae665d"
+  "preset_version": 10,
+  "sha256": "0c08b4445b698bba2d82e532080483f0a575ee8580f683c94bd848b0cd836a5f"
  },
  "transcribe_kraken.json": {
   "preset_version": 4,

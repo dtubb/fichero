@@ -2,6 +2,7 @@
 in another language and script is never sent Spanish examples. Real pages from the public ground-truth sets."""
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -60,17 +61,15 @@ async def _asked(test_package, monkeypatch, image: Path, answers: dict) -> str:
     return seen[0]
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("name,answers", PAGES, ids=[p[0] for p in PAGES])
-async def test_a_page_in_another_language_is_sent_no_spanish_examples(test_package, monkeypatch, name, answers):
-    prompt = await _asked(test_package, monkeypatch, _first_page(name), answers)
+def test_a_page_in_another_language_is_sent_no_spanish_examples(test_package, monkeypatch, name, answers):
+    prompt = asyncio.run(_asked(test_package, monkeypatch, _first_page(name), answers))
     assert [w for w in SPANISH_ONLY if w in prompt] == []
     assert "The project states:" in prompt and ("period" in prompt or "script" in prompt)  # its own facts are there instead
 
 
-@pytest.mark.asyncio
-async def test_a_spanish_page_is_told_it_is_spanish_and_its_period_and_place(test_package, monkeypatch):
-    prompt = await _asked(test_package, monkeypatch, _first_page("spanish-early-modern-notarial-register"),
-                          {"languages": ["es"], "scripts": ["Latn"], "period": "1650", "place": "Popayán", "hand": "procesal"})
+def test_a_spanish_page_is_told_it_is_spanish_and_its_period_and_place(test_package, monkeypatch):
+    prompt = asyncio.run(_asked(test_package, monkeypatch, _first_page("spanish-early-modern-notarial-register"),
+                                {"languages": ["es"], "scripts": ["Latn"], "period": "1650", "place": "Popayán", "hand": "procesal"}))
     assert "language: Spanish" in prompt and "written about: 1650" in prompt and "place: Popayán" in prompt
     assert "hand: procesal" in prompt
