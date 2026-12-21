@@ -167,3 +167,55 @@ def score_by_part(gold: dict[str, list[dict[str, Any]]], predicted: dict[str, li
     return {"by_language": {k: _cell(v, gold, predicted, runs) for k, v in by["language"].items()},
             "by_genre": {k: _cell(v, gold, predicted, runs) for k, v in by["genre"].items()},
             "total": _cell(sorted(pages), gold, predicted, runs)}
+
+
+#: `etp.extract.gold-set-spans-domains-and-languages` (#7943): what the gold set must cover, as the line words it.
+#: A page record is `{"genre", "language" (ISO 639-1), "script" (ISO 15924), "source", "licence", "transcribed_by",
+#: "held_out", "living_people", "invented", "permission", "label", "citation"}`; the statements are not part of it,
+#: so reading coverage never reads a held-out page's content.
+DOCUMENTARY_GENRES = ("will", "sale", "baptism", "deposition", "inventory", "auction", "account", "certification")
+OTHER_GENRES = ("excavation record", "museum catalogue entry", "interview", "newspaper article",
+                "notebook of observations", "letter", "literary passage")
+LANGUAGES = ("es", "en", "fr", "pt", "ar", "la")
+LATIN_OR_ARABIC = ("Latn", "Arab")
+RECORDED = ("source", "licence", "transcribed_by")
+MACHINE_READ_CREDIT = "Transcription: Fichero project (machine-read)"
+MACHINE_READ_LABEL = "uncorrected machine transcription"
+CITATION = ("archive", "series", "signature", "folio")
+
+
+def gold_set_coverage(pages: dict[str, dict[str, Any]]) -> list[str]:
+    """Where the gold set falls short of `etp.extract.gold-set-spans-domains-and-languages`, one sentence a gap;
+    an empty list when it meets the line. Documentary genres (`DOCUMENTARY_GENRES`)
+    must be at least half the pages; every one of `OTHER_GENRES` and `LANGUAGES` must appear, and
+    one script that is neither Latin nor Arabic; at least a third of the pages must be held out."""
+    gaps: list[str] = []
+    n = len(pages)
+    genres = {p.get("genre") for p in pages.values()}
+    documentary = sum(1 for p in pages.values() if p.get("genre") in DOCUMENTARY_GENRES)
+    if documentary * 2 < n:
+        gaps.append(f"documentary genres are {documentary} of {n} pages, fewer than half")
+    gaps += [f"no page of the genre {g!r}" for g in OTHER_GENRES if g not in genres]
+    languages = {p.get("language") for p in pages.values()}
+    gaps += [f"no page in the language {lang!r}" for lang in LANGUAGES if lang not in languages]
+    if not any(p.get("script") and p["script"] not in LATIN_OR_ARABIC for p in pages.values()):
+        gaps.append("no page in a script that is neither Latin nor Arabic")
+    held = sum(1 for p in pages.values() if p.get("held_out"))
+    if held * 3 < n:
+        gaps.append(f"{held} of {n} pages are held out, fewer than a third")
+    for page, rec in sorted(pages.items()):
+        gaps += [f"page {page} records no {field}" for field in RECORDED if not rec.get(field)]
+        if rec.get("living_people") and not rec.get("invented"):
+            gaps.append(f"page {page} names living people and is not invented")
+        if rec.get("transcribed_by") == MACHINE_READ_CREDIT:
+            if rec.get("label") != MACHINE_READ_LABEL:
+                gaps.append(f"page {page} is machine-read and is not labelled {MACHINE_READ_LABEL!r}")
+            citation = rec.get("citation") or {}
+            gaps += [f"page {page} is machine-read and its citation names no {f}" for f in CITATION
+                     if not citation.get(f)]
+    return gaps
+
+
+def may_send_to_cloud(page: dict[str, Any]) -> bool:
+    """Only public-domain, invented and expressly permitted gold pages are sent to a cloud model."""
+    return page.get("licence") == "public-domain" or bool(page.get("invented")) or bool(page.get("permission"))
