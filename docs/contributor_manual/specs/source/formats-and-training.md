@@ -639,10 +639,11 @@ Each format (one import and one export behaviour each)
   validate against — a different fact from a schema missing off an install, which raises. It is read
   with an **HTML** parser, not the XML one (real engine output has unclosed `<meta>` tags; our own
   writer's output proved it). `x_wconf`, `x_size` and the baseline POLYNOMIAL are kept verbatim and
-  written back (`x_wconf` is also read as the word's 0-1 confidence when it is a number from 0 to 100, and a malformed
-  one is skipped, not fatal; the file is decoded by its declared charset, else UTF-8; `lang` and `dir` are read and written), rather than converted into points that would claim a precision the file lacks.
+  written back, rather than converted into points that would claim a precision the file lacks.
   **Residue**: the fixture is ours, not a real engine's — `tesseract` is not installed here and the
   Apache-2.0 third-party corpus has no bounding boxes (see `fixtures/PROVENANCE.md`).
+  Built: `x_wconf` is also read as the word's 0-1 confidence when it is a number from 0 to 100 (a malformed one is skipped,
+  not fatal); the file is decoded by its declared charset, else UTF-8; `lang` and `dir` are read and written (#8318).
 - `source.format.foreign-package-in` · `source.format.foreign-package-out` — **[GAP]** (#4946) a Transkribus or
   eScriptorium project as a whole.
 - `source.format.yolo-in` · `source.format.yolo-out` — **[OK]** (→ #4944), pinned by
