@@ -162,10 +162,10 @@ Rules for every format
   from disk and an unvendored one **raises** rather than being fetched or ignored. Pinned by
   `tests/unit/formats/test_pagexml_read.py::TestTheFileIsParsedSafely::test_an_external_entity_is_not_resolved`
   — an archival tool is exactly the program people aim at files they did not write.
-- `source.format.first-four` — **[PARTIAL]** (#4943) PageXML, ALTO, TEI and YOLO text labels are the
-  first formats built on it. **PAGE XML, hOCR and YOLO are complete both ways; ALTO reads and its
-  writer is complete but its export refuses** until the xlink schema ALTO imports is vendored (#5082);
-  TEI is the other lane's (#4945). `first-four` is data rather than a branch: the registry is the
+- `source.format.first-four` — **[OK]** (#4943) PageXML, ALTO, TEI and YOLO text labels are the
+  first formats built on it. All of them, and hOCR, go both ways: `tests/unit/formats/test_pagexml_round_trip.py`,
+  `test_alto.py::TestTheAltoRoundTrip` (the xlink schema is vendored, `formats/schemas/xlink.xsd`, #5082),
+  `test_tei.py::TestTheRoundTripHolds` (#4945), `test_hocr_and_yolo.py::TestYoloIsHonestAboutLosingAlmostEverything`. `first-four` is data rather than a branch: the registry is the
   only thing that knows the list, and it now holds five.
 - `source.format.package-folder` — **[PARTIAL]** (→ #5132) a folder exported by eScriptorium or
   Transkribus, meaning page images with a PAGE XML, ALTO or hOCR file for each, dropped onto Fichero
@@ -217,7 +217,7 @@ Rules for every format
   (`::test_a_txt_with_no_image_of_its_stem_stays_an_ordinary_file`,
   `::test_yolo_labels_named_after_their_image_are_not_read_as_a_transcription`). One file can be
   forced with `fichero import-page DOC FILE --format plain-text`. Both are read only.
-- `source.format.import-is-pass` — **[PARTIAL]** (→ #4943) an import arrives as a new pass with its provenance and
+- `source.format.import-is-pass` — **[OK]** (→ #4943) an import arrives as a new pass with its provenance and
   overwrites nothing. `format.import` writes a pass, its segments, their readings and the file's
   order in four batches; the pass records `import_file` and `import_checksum` (fields slice 1 had
   already put there). Pinned by
@@ -581,14 +581,14 @@ Each format (one import and one export behaviour each)
   Acceptance: three malformed fixtures beside `tests/unit/formats/test_alto.py`, each refused with its own message,
   and the import route answers each as a refused import. *Test (to write):*
   `test_alto_malformed_geometry_8185.py`.
-- `source.format.alto-out` — **[PARTIAL]** (#4943, #6799, → #6800, → #6801, → #6802): the writer emits and validates against **ALTO 4.4**,
+- `source.format.alto-out` — **[OK]** (#4943, #6799, → #6800, → #6801, → #6802): the writer emits and validates against **ALTO 4.4**,
   the latest release (ruled 2026-09-27), declaring it (`SCHEMAVERSION` and the schema file, since
   4.x shares one namespace), and names what it cannot carry. (Measured 2026-11-20: valid against
   the published 4.4 schema on all 17 library pages; it did not write outlines, `Processing`, or
   tags for a type the file did not bring, and did not name outlines, editorial facts or names as
   lost. Since #6799 and #6800 it writes outlines and names the editorial facts and names it drops:
-  `source.format.alto-out-outlines`, `source.format.undeclared-losses-are-declared`. `Processing`
-  and the types are still missing: `source.format.who-made-it-out`, `source.format.kind-raw-out`.) `Page@LANG`, which 4.4 added, is
+  `source.format.alto-out-outlines`, `source.format.undeclared-losses-are-declared`. Since
+  #6801 and #6802 it writes the types and `Processing`: `source.format.kind-raw-out`, `source.format.who-made-it-out`.) `Page@LANG`, which 4.4 added, is
   written when it is a BCP 47 tag and is no longer a loss
   (`test_alto.py::TestARealHebrewExportStatesItsLanguageWhereAltoDoesNotAllowIt::test_the_page_language_is_written_back_in_4_4_and_is_no_longer_a_loss`).
   An **untranscribed** word or line is written `CONTENT=""` and not left without `String`. The schema
@@ -600,7 +600,7 @@ Each format (one import and one export behaviour each)
   and re-imports gets their word back rather than a block nobody drew. Pinned by
   `test_alto.py::TestTheImplicitParentIsWrittenAndMarked` (5 tests, including that a real page with
   proper parents invents nothing).
-  **Built:** (#6802; `tests/unit/core/test_who_made_it_round_trips_6802.py`) `Processing/processingSoftware` is written, naming the producer. **Not built:** the segment types (`source.format.kind-raw-out`).
+  **Built:** (#6802; `tests/unit/core/test_who_made_it_round_trips_6802.py`) `Processing/processingSoftware` is written, naming the producer. The segment types are written as `fichero-kind-` tags (#6801; `tests/unit/formats/test_type_and_confidence_reach_the_writers_6801.py::test_alto_declares_the_type_as_a_tag_the_element_references`).
 - `source.format.tei-in` · `source.format.tei-out` — **[OK]** (→ #4945), pinned by
   `tests/unit/formats/test_tei.py::TestTheRoundTripHolds` — granularity and nesting, language,
   script and direction both ways, right-to-left text byte for byte, shapes and baselines to the

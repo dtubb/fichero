@@ -963,13 +963,12 @@ Pointing and statements
   letters, NFC beside NFD, Arabic with digits, Chinese, Devanagari conjuncts with vowel signs) round trips a stretch
   between engine and app with the same characters selected. *Test (to write):*
   `test_offsets_are_utf16_8185.py`, `TextOffsetUnitTests.swift`.
-- `source.point.unpointed-anchor-follows-its-box` — **[GAP]** (#4932) an anchor with no segment id, whose
+- `source.point.unpointed-anchor-follows-its-box` — **[OK]** (#4932; `tests/unit/api/test_anchor_resolution.py::TestAMarkFollowsItsLine::test_the_read_carries_the_resolved_place_beside_the_stored_one`, `tests/unit/maintenance/test_converted_box_origins.py::test_a_mark_drawn_before_conversion_follows_its_box_without_the_block`, app `AnnotationWireMappingTests.swift::theDrawnMarkCarriesTheNewPlace`; the match is made against the result's `ConvertedBoxOrigin` records, which replaced the kept block) an anchor with no segment id, whose
   rectangle equals a box of a converted result, is resolved through that box's segment at
   read time, storing nothing, so a mark drawn before conversion follows its box when it moves.
   The match is made against the result's kept block, whose boxes never move, so it can still
   be found after the box has moved. The read carries the resolved shape beside the stored
-  one, and the app's one accessor for a mark's rectangle uses it (today every mark is drawn
-  from its stored rectangle and stays behind when its box moves, before or after conversion).
+  one, and the app's one accessor for a mark's rectangle uses it.
 - `source.statement.old-segment-field-left-alone` — **[OK]** (→ #4932) the claim field
   `source_segment_id`, which predates this model and names an entry in a segmentation artifact,
   keeps its meaning and its data, is described as such in the contract, and is never given a

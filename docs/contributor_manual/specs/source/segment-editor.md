@@ -963,14 +963,14 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   on the screen.
 - `source.textedit.no-second-path` — **[GAP]** (#5001) every change made from the text is one of the existing
   segment, reading and reading-order actions; the text surface defines none of its own.
-- `source.segments-pane.exists` — **[PARTIAL]** (#4942; approved 2026-09-27) a Segments pane kind lists the segments
+- `source.segments-pane.exists` — **[OK]** (#4942; approved 2026-09-27) a Segments pane kind lists the segments
   of the page (or source) in scope beside the Preview, never inside it, as rows of kind, reading and
   place in the order; a row opens to its children, with a path back up.
-  *Correction* (read on disk 2026-11-28; the tag said not built): the pane exists, `fichero/fichero/Views/Segments/SegmentsPaneView.swift`, with rows that open to their children and a path back up. *Tests:* `fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift`, `fichero/Tests/Unit/general/Views/SegmentsPaneHostingTests.swift`. Not checked on screen in this review.
-- `source.segments-pane.selection-shared` — **[PARTIAL]** (#4942) picking rows in the Segments pane makes them the
+  *Correction* (read on disk 2026-11-28; the tag said not built): the pane exists, `fichero/fichero/Views/Segments/SegmentsPaneView.swift`, with rows that open to their children and a path back up. *Tests:* `fichero/Tests/Unit/general/Models/SegmentsPaneTests.swift`, `fichero/Tests/Unit/general/Views/SegmentsPaneHostingTests.swift`.
+- `source.segments-pane.selection-shared` — **[OK]** (#4942) picking rows in the Segments pane makes them the
   focused Source view's selection on that page, the same selection the Order list and the Reader
   write, so the boxes light up and the Inspector follows.
-  *Correction* (read on disk 2026-11-28): a row picked in the pane goes into the window's shared selection (`InspectorPath.select` into `sharedRegionSelection`, `fichero/fichero/Views/Segments/SegmentsPaneView.swift`). No test of this line by name was found; tagged in part for that reason.
+  *Correction* (read on disk 2026-11-28): a row picked in the pane goes into the window's shared selection (`InspectorPath.select` into `sharedRegionSelection`, `fichero/fichero/Views/Segments/SegmentsPaneView.swift`). Pinned by `fichero/Tests/Unit/general/Models/ListPicksReachTheSelectionTests.swift::pickIsTheSharedSelection` (the Inspector reads the pick back).
 - `source.segments-pane.reorders` — **[PARTIAL]** (#4942; Q5) the Segments pane reorders by drag-and-drop and by
   ⌥⌘↑ / ⌥⌘↓ / ⌥⌘⇞ / ⌥⌘⇟ through the same reading-order store and verbs as the Inspector's Order list,
   each change undoable with ⌘Z.
