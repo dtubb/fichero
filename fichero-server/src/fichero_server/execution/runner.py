@@ -1276,6 +1276,7 @@ async def _run_workflow_body(
     # Predeclared so the terminal-path document finalizer (#4315) can reach the
     # checkpointer/config even when the failure happened before graph build.
     checkpointer = None
+    entity_index_token = None
     config: dict[str, Any] = {
         "configurable": {
             "thread_id": thread_id,
@@ -2074,6 +2075,10 @@ async def _run_workflow_body(
 
             return aggregate_usage(entries).to_activity_metadata()
 
+        # The run's entity index: the writers read the entity table once a run, not once a mention (#8220).
+        from fichero_server.workflows.tools._entity_writer import begin_run_index, end_run_index
+        entity_index_token = begin_run_index()
+
         # Stream execution events
         async for event in app.astream_events(
             stream_input,
@@ -2846,6 +2851,9 @@ async def _run_workflow_body(
 
     finally:
         peak_memory.stop()
+        if entity_index_token is not None:
+            from fichero_server.workflows.tools._entity_writer import end_run_index
+            end_run_index(entity_index_token)
         if checkpointer is not None:
             await checkpointer.__aexit__(None, None, None)  # its own DuckDB connection closes with the run (#8220)
         # The run stopped, however: the pages it saved are embedded once, on their final text (#8112).

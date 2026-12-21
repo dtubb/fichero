@@ -17,8 +17,10 @@ import logging
 import re
 import threading
 import unicodedata
+from contextvars import ContextVar, Token
 from functools import lru_cache, wraps
-from typing import Optional
+from types import SimpleNamespace
+from typing import Any, Optional
 
 from fichero_server.db import Database
 from fichero_server.knowledge._common import is_bare_is_a_copula
@@ -75,9 +77,10 @@ def _matching_entity_resolution_rules(
     entity_type: EntityType,
 ) -> list[EntityResolutionRule]:
     normalized_name = _norm_rule_text(canonical_name)
+    held = _run_index()
     rules = [
         rule
-        for rule in db.query(EntityResolutionRule)
+        for rule in (held.resolution_rules(db) if held is not None else db.query(EntityResolutionRule))
         if _norm_rule_text(rule.match_canonical_name) == normalized_name
     ]
     matched = [
@@ -194,7 +197,8 @@ def _matching_claim_suppression_rules(
     predicate_norm = _norm_rule_text(predicate_verb)
     object_norm = _norm_rule_text(object_phrase)
     matches: list[ClaimSuppressionRule] = []
-    for rule in db.all(ClaimSuppressionRule):
+    held = _run_index()
+    for rule in (held.claim_suppression_rules(db) if held is not None else db.all(ClaimSuppressionRule)):
         if rule.match_source_document_id and rule.match_source_document_id != source_document_id:
             continue
         if rule.match_subject_name and _norm_rule_text(rule.match_subject_name) != subject_norm:
@@ -1758,6 +1762,156 @@ def run_attribution(provider: Optional[str], model: Optional[str], run_id: Optio
             "document_id": document_id, "at": utc_now().isoformat()}
 
 
+# =============================================================================
+# The run's index of entities (#8220)
+# =============================================================================
+# A mention used to read every same-type entity (names, aliases) and every resolution rule from the database and
+# derive their normalized names again, so a page of N names cost N whole-table reads. During a run the writers keep one
+# index in memory instead: read on first use, then updated by each entity the writers insert, rename or delete, so it
+# answers as the scan would. It lasts one run (`begin_run_index` ... `end_run_index`) and is dropped with it; outside a
+# run, each mention builds a one-off index, which is the old scan. A resolution rule or an entity another process
+# changes during the run is seen from the next run.
+
+_RUN_INDEX: ContextVar["RunIndex | None"] = ContextVar("entity_run_index", default=None)
+
+
+def begin_run_index() -> Token:
+    """Start the run's entity index; the caller hands the token to `end_run_index` when the run ends."""
+    return _RUN_INDEX.set(RunIndex())
+
+
+def end_run_index(token: Token) -> None:
+    _RUN_INDEX.reset(token)
+
+
+def _run_index() -> "RunIndex | None":
+    return _RUN_INDEX.get()
+
+
+class _TypeIndex:
+    """The live (not merged away) entities of one type, in the order the database gave them, and the first of them
+    that answers to each normalized name."""
+
+    def __init__(self, rows: list[SimpleNamespace]) -> None:
+        from fichero_server.knowledge.dedupe import normalize_name
+        from fichero_server.models.knowledge import derived_aliases
+
+        self._normalize, self._derive = normalize_name, derived_aliases
+        self.rows: dict[str, SimpleNamespace] = {}
+        self._order: dict[str, int] = {}
+        self._owner: dict[str, str] = {}  # normalized name -> id of the first row (in order) that has it
+        self._next = 0
+        for row in rows:
+            if row.merged_into_id is None:
+                self.put(row)
+
+    def put(self, row: SimpleNamespace) -> None:
+        """Add a row, or replace its names with `row`'s (it keeps its place in the order)."""
+        row.aliases = self._derive(row.aliases, row.names, row.canonical_name)
+        if row.id not in self.rows:
+            self._order[row.id] = self._next
+            self._next += 1
+        else:
+            self._forget_keys(row.id)
+        self.rows[row.id] = row
+        for name in (row.canonical_name, *row.aliases):
+            key = self._normalize(name)
+            owner = self._owner.get(key)
+            if owner is None or self._order[row.id] < self._order[owner]:
+                self._owner[key] = row.id
+
+    def drop(self, entity_id: str) -> None:
+        if entity_id in self.rows:
+            self._forget_keys(entity_id)
+            del self.rows[entity_id]
+            del self._order[entity_id]
+
+    def _forget_keys(self, entity_id: str) -> None:
+        gone = [key for key, owner in self._owner.items() if owner == entity_id]
+        for key in gone:
+            del self._owner[key]
+        if gone:  # a later row that has the name now owns it
+            wanted = set(gone)
+            for row in sorted((r for r in self.rows.values() if r.id != entity_id), key=lambda r: self._order[r.id]):
+                for name in (row.canonical_name, *row.aliases):
+                    key = self._normalize(name)
+                    if key in wanted and key not in self._owner:
+                        self._owner[key] = row.id
+
+    def first_with(self, key: str) -> SimpleNamespace | None:
+        owner = self._owner.get(key)
+        return self.rows[owner] if owner is not None else None
+
+
+def _names_row(entity: Any) -> SimpleNamespace:
+    return SimpleNamespace(id=entity.id, canonical_name=entity.canonical_name, aliases=list(entity.aliases or []),
+                           names=entity.names, merged_into_id=entity.merged_into_id)
+
+
+class RunIndex:
+    """What the writers read from the database once a run: each type's entities and the resolution rules."""
+
+    def __init__(self) -> None:
+        self._types: dict[str, _TypeIndex] = {}
+        self._rules: list | None = None
+        self._claim_rules: list | None = None
+
+    @staticmethod
+    def _type_key(entity_type: Any) -> str:
+        return str(getattr(entity_type, "value", entity_type))
+
+    def of_type(self, db: Database, entity_type: Any) -> _TypeIndex:
+        key = self._type_key(entity_type)
+        if key not in self._types:
+            self._types[key] = _type_index_from_db(db, entity_type)
+        return self._types[key]
+
+    def resolution_rules(self, db: Database) -> list:
+        if self._rules is None:
+            self._rules = list(db.query(EntityResolutionRule))
+        return self._rules
+
+    def claim_suppression_rules(self, db: Database) -> list:
+        if self._claim_rules is None:
+            self._claim_rules = list(db.all(ClaimSuppressionRule))
+        return self._claim_rules
+
+    def entity_written(self, entity: Any) -> None:
+        """An entity the writers inserted or changed: its names, and its type, as they are now."""
+        for key, index in self._types.items():
+            if key != self._type_key(entity.entity_type):
+                index.drop(entity.id)
+        index = self._types.get(self._type_key(entity.entity_type))
+        if index is not None:
+            if entity.merged_into_id is None:
+                index.put(_names_row(entity))
+            else:
+                index.drop(entity.id)
+
+    def entity_removed(self, entity_id: str) -> None:
+        for index in self._types.values():
+            index.drop(entity_id)
+
+
+def _type_index_from_db(db: Database, entity_type: Any) -> _TypeIndex:
+    # Only the names of every same-type row: reading each whole (its mentions and all) cost a page most of its
+    # time (#6236).
+    return _TypeIndex(db.query_fields(KnowledgeEntity, ["id", "canonical_name", "aliases", "names", "merged_into_id"],
+                                      entity_type=entity_type))
+
+
+def _entities_of_type(db: Database, entity_type: Any) -> _TypeIndex:
+    held = _run_index()
+    return held.of_type(db, entity_type) if held is not None else _type_index_from_db(db, entity_type)
+
+
+def index_entity_written(entity: Any) -> None:
+    """For a writer elsewhere in a run that changed an entity (renamed, merged away): the run's index follows."""
+    held = _run_index()
+    if held is not None:
+        held.entity_written(entity)
+
+
 def upsert_entity(
     db: Database,
     canonical_name: str,
@@ -1912,6 +2066,7 @@ def _upsert_entity_matched(
             )
             prior.entity_type = entity_type
             db.save(prior)
+            index_entity_written(prior)
             _record_source_page(db, prior, source_document_id)  # #1562
             return prior.id
         # Symmetric: existing row is specific, new request is `concept`.
@@ -1941,24 +2096,20 @@ def _upsert_entity_matched(
     # merely SIMILAR match below (admin qualifier, vector neighbour, SequenceMatcher) makes a new
     # entity and proposes the pair for a person; a model never decides two names are one.
     from fichero_server.knowledge.dedupe import normalize_name
-    from fichero_server.models.knowledge import derived_aliases
-
-    # Only the names of every same-type row: reading each whole (its mentions and all) cost a page most of its
-    # time (#6236). ponytail: still one scan per new name; a name-key column when a type passes ~100k entities.
-    same_type = db.query_fields(KnowledgeEntity, ["id", "canonical_name", "aliases", "names", "merged_into_id"],
-                                entity_type=entity_type)
-    for row in same_type:  # as the validator derives them: a romanized form an older row's column lacks still matches
-        row.aliases = derived_aliases(row.aliases, row.names, row.canonical_name)
+    # The type's names come from the run's index (one read a type a run, #8220); outside a run, one read now.
+    # Each row's aliases are as the validator derives them: a romanized form an older row's column lacks still matches.
+    same_type = _entities_of_type(db, entity_type)
     key = normalize_name(canonical_name)
     if key:
-        for row in same_type:
-            if row.merged_into_id is None and key in {normalize_name(n) for n in [row.canonical_name, *row.aliases]}:
-                ent = db.get(KnowledgeEntity, row.id)
-                if canonical_name not in [ent.canonical_name, *ent.aliases]:
-                    ent.aliases = sorted({*ent.aliases, canonical_name})
-                    db.save(ent)
-                _record_source_page(db, ent, source_document_id)  # #1562
-                return ent.id
+        row = same_type.first_with(key)
+        if row is not None:
+            ent = db.get(KnowledgeEntity, row.id)
+            if canonical_name not in [ent.canonical_name, *ent.aliases]:
+                ent.aliases = sorted({*ent.aliases, canonical_name})
+                db.save(ent)
+                index_entity_written(ent)
+            _record_source_page(db, ent, source_document_id)  # #1562
+            return ent.id
 
     # _pending_review: (survivor_id, score, survivor_name, method) when a merely similar entity exists;
     # written after stage 4 creates the new entity, so the pair names a real candidate id.
@@ -2023,7 +2174,7 @@ def _upsert_entity_matched(
     # Stage 3: SequenceMatcher floor. Only run when embeddings didn't
     # decide a merge; mirrors the 0.0.2 behaviour as a safety net.
     if _pending_review is None:
-        similar = _fuzzy_match_existing([e for e in same_type if e.merged_into_id is None], canonical_name)
+        similar = _fuzzy_match_existing(list(same_type.rows.values()), canonical_name)
         if similar is not None:
             from difflib import SequenceMatcher
 
@@ -2039,6 +2190,7 @@ def _upsert_entity_matched(
         source_document_ids=[source_document_id] if source_document_id else [],  # #1562
     )
     db.save(entity)
+    index_entity_written(entity)
 
     # Stage 4.5 — Race recovery (#1121)
     # ---------------------------------
@@ -2093,8 +2245,12 @@ def _upsert_entity_matched(
                 if key != canonical_key and key not in seen_folded:
                     seen_folded[key] = surface.strip()
             db.delete(dup)
+            held = _run_index()
+            if held is not None:
+                held.entity_removed(dup.id)
         survivor.aliases = sorted(seen_folded.values())
         db.save(survivor)
+        index_entity_written(survivor)
         logger.warning(
             "upsert_entity: race-recovery merged %d duplicate(s) of "
             "%r → %s and repointed %d claim(s) (#1121)",

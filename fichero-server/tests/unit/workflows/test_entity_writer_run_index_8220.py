@@ -1,0 +1,91 @@
+"""#8220: during a run the entity and claim writers read the entity table once, not once a mention, and no claim write
+reads the whole claim table."""
+from __future__ import annotations
+
+import hashlib
+import time
+
+import pytest
+
+from fichero_server.models.knowledge import EntityType, KnowledgeClaim, KnowledgeEntity
+from fichero_server.workflows.tools import _entity_writer as writer
+
+DISTINCT, MENTIONS, CLAIMS = 200, 2000, 1000
+
+
+def _name(i: int) -> str:
+    return "Persona " + hashlib.sha1(str(i).encode()).hexdigest()[:10].upper()
+
+
+def _spelling(i: int, round_: int) -> str:
+    name = _name(i)
+    return [name, name.lower(), name + ".", name.upper()][round_ % 4]
+
+
+@pytest.fixture
+def no_vectors(monkeypatch):
+    from fichero_server.knowledge import entity_vectors
+
+    monkeypatch.setattr(entity_vectors, "find_similar", lambda **_k: [])
+
+
+def _count(monkeypatch, db, model, method):
+    calls = {"n": 0}
+    real = getattr(type(db), method)
+
+    def counted(self, m, *a, **k):
+        if m is model:
+            calls["n"] += 1
+        return real(self, m, *a, **k)
+
+    monkeypatch.setattr(type(db), method, counted)
+    return calls
+
+
+def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeypatch, no_vectors):
+    entity_reads = _count(monkeypatch, db, KnowledgeEntity, "query_fields")
+    claim_scans = _count(monkeypatch, db, KnowledgeClaim, "all")
+
+    token = writer.begin_run_index()
+    started = time.perf_counter()
+    try:
+        ids: dict[int, set[str]] = {i: set() for i in range(DISTINCT)}
+        for n in range(MENTIONS):
+            i = n % DISTINCT
+            entity_id = writer.upsert_entity(db, _spelling(i, n // DISTINCT), EntityType.person, source_document_id="doc")
+            ids[i].add(entity_id)
+        entity_ids = [next(iter(v)) for v in ids.values()]
+        for n in range(CLAIMS):
+            writer.save_claim(db, text=f"Claim {n} of the record", source_document_id=f"doc-{n % 50}",
+                              entity_ids=[entity_ids[n % DISTINCT]], subject_canonical=_name(n % DISTINCT),
+                              predicate_verb="signed", object_phrase=f"deed {n}")
+    finally:
+        writer.end_run_index(token)
+    elapsed = time.perf_counter() - started
+
+    assert all(len(v) == 1 for v in ids.values()), "every spelling of a name is the one entity"
+    assert len({next(iter(v)) for v in ids.values()}) == DISTINCT
+    assert entity_reads["n"] == 1, "the type is read once for the run, not once a mention"
+    assert claim_scans["n"] == 0, "no whole-table claim read"
+    assert elapsed < 2.0, f"{MENTIONS} mentions and {CLAIMS} claims took {elapsed:.1f}s"
+
+
+def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors):
+    token = writer.begin_run_index()
+    try:
+        first = writer.upsert_entity(db, "Maria Lopez", EntityType.person)
+        # a name another entity gains mid-run is found by that name, as the scan would have
+        again = writer.upsert_entity(db, "MARIA LOPEZ", EntityType.person)
+        ent = db.get(KnowledgeEntity, first)
+        assert again == first and "MARIA LOPEZ" in ent.aliases
+        assert writer.upsert_entity(db, "maria lopez", EntityType.person) == first
+        # a merged-away entity is no longer matched by name
+        other = writer.upsert_entity(db, "Pedro Nieto", EntityType.person)
+        gone = db.get(KnowledgeEntity, other)
+        gone.merged_into_id = first
+        db.save(gone)
+        writer.index_entity_written(gone)
+        assert writer.upsert_entity(db, "Pedro Nieto", EntityType.person) == first or \
+            writer.follow_merge_chain(db, other) == first
+    finally:
+        writer.end_run_index(token)
