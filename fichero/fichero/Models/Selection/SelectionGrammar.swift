@@ -47,18 +47,18 @@ import Foundation
 /// Pure, platform-free and `enum`-namespaced on purpose. Every rule below is a
 /// row in `SelectionGrammarTests`' table, which is the thing that stops a third
 /// copy of these rules appearing.
-enum SelectionGrammar {
+public enum SelectionGrammar {
 
     // MARK: - Inputs
 
     /// The modifiers that change what a click means. Deliberately NOT
     /// `NSEvent.ModifierFlags`: this type has to be constructible in a test and
     /// on iOS, so the platform event is translated at the call site.
-    struct Modifiers: OptionSet, Equatable, Sendable {
-        let rawValue: Int
+    public struct Modifiers: OptionSet, Equatable, Sendable {
+        public let rawValue: Int
 
-        static let shift = Modifiers(rawValue: 1 << 0)
-        static let command = Modifiers(rawValue: 1 << 1)
+        public static let shift = Modifiers(rawValue: 1 << 0)
+        public static let command = Modifiers(rawValue: 1 << 1)
         /// ⌥ — a TOGGLE, exactly like ⌘ (Daniel, 2026-09-01).
         ///
         /// It is here because of a specific complaint: with everything
@@ -71,14 +71,14 @@ enum SelectionGrammar {
         /// Ranking it ABOVE `.shift` (see `click`) is the whole point. ⌥ is
         /// only ever added to a chord deliberately, so when it is present the
         /// user is naming an item, not a span.
-        static let option = Modifiers(rawValue: 1 << 2)
+        public static let option = Modifiers(rawValue: 1 << 2)
 
         /// True when this chord means "toggle exactly the row I clicked".
-        var togglesOneRow: Bool {
+        public var togglesOneRow: Bool {
             contains(.command) || contains(.option)
         }
 
-        init(rawValue: Int) {
+        public init(rawValue: Int) {
             self.rawValue = rawValue
         }
     }
@@ -89,15 +89,21 @@ enum SelectionGrammar {
     /// returned together because they must move together: a result that
     /// updated the selection but left the anchor or cursor stale is precisely
     /// how the two old implementations drifted.
-    struct Result: Equatable {
+    public struct Result: Equatable {
         /// The ids that are now selected.
-        let selection: Set<String>
+        public let selection: Set<String>
         /// The row a future range extends FROM. Nil only when nothing is
         /// selected.
-        let anchor: String?
+        public let anchor: String?
         /// The row the arrows resume from — the moving end of a range, which
         /// is NOT the anchor.
-        let cursor: String?
+        public let cursor: String?
+
+        public init(selection: Set<String>, anchor: String?, cursor: String?) {
+            self.selection = selection
+            self.anchor = anchor
+            self.cursor = cursor
+        }
     }
 
     // MARK: - Anchor resolution
@@ -110,7 +116,7 @@ enum SelectionGrammar {
     ///
     /// Never `selection.first` — that is `Set` hash order, which would make
     /// the same gesture produce different ranges on different runs.
-    static func resolvedAnchor(
+    public static func resolvedAnchor(
         anchor: String?,
         selection: Set<String>,
         ids: [String],
@@ -149,7 +155,7 @@ enum SelectionGrammar {
     /// `ids` at all — a deep Miller-column child, which lives in a different
     /// ordered list — a range across two lists has no meaning, so it degrades
     /// to selecting that row. It never degrades to doing nothing.
-    static func click(
+    public static func click(
         id: String,
         in ids: [String],
         selection: Set<String>,
@@ -193,7 +199,7 @@ enum SelectionGrammar {
     /// The anchor follows a toggle even when the toggle DESELECTED the row:
     /// Finder extends from where you last acted, not from where you last
     /// landed a selection (rule 1 above).
-    static func toggle(id: String, in selection: Set<String>) -> Result {
+    public static func toggle(id: String, in selection: Set<String>) -> Result {
         var updated = selection
         if updated.contains(id) {
             updated.remove(id)
@@ -210,7 +216,7 @@ enum SelectionGrammar {
     /// Same anchor rule as `click`: during an extend the anchor never moves,
     /// only the cursor end does — which is what lets ⇧↓ ⇧↓ ⇧↑ SHRINK the
     /// selection instead of only ever growing it.
-    static func extend(
+    public static func extend(
         to targetId: String,
         in ids: [String],
         selection: Set<String>,
@@ -248,7 +254,7 @@ enum SelectionGrammar {
     /// Finder does. Leaving the anchor wherever the last click happened would
     /// make the next ⇧-click extend from a row the user can no longer see —
     /// the #4377 defect in a different disguise.
-    static func selectAll(in ids: [String]) -> Result {
+    public static func selectAll(in ids: [String]) -> Result {
         guard let first = ids.first, let last = ids.last else {
             return Result(selection: [], anchor: nil, cursor: nil)
         }
@@ -256,7 +262,7 @@ enum SelectionGrammar {
     }
 
     /// Escape, or a click on empty space.
-    static func clear() -> Result {
+    public static func clear() -> Result {
         Result(selection: [], anchor: nil, cursor: nil)
     }
 
@@ -278,7 +284,7 @@ enum SelectionGrammar {
     /// a document opened from another window, an empty selection. Needing a
     /// list you have to invent is how a caller ends up passing the wrong one,
     /// which is the other half of this same issue.
-    static func select(_ id: String) -> Result {
+    public static func select(_ id: String) -> Result {
         Result(selection: [id], anchor: id, cursor: id)
     }
 
@@ -301,7 +307,7 @@ enum SelectionGrammar {
     /// order, which would make the same drag leave a different anchor on
     /// different runs. Deterministic beats meaningful when meaningful is not
     /// available; the ordered choice belongs to #4460.
-    static func marquee(
+    public static func marquee(
         ids: Set<String>,
         selection: Set<String>,
         modifiers: Modifiers
@@ -349,7 +355,7 @@ enum SelectionGrammar {
     /// holds, whatever the count; otherwise a single-row change is a click and
     /// the anchor follows it. Callers with no gesture context pass nothing and
     /// get the old click-leaning defaults.
-    static func reconcile(
+    public static func reconcile(
         from previous: Set<String>,
         to current: Set<String>,
         anchor: String?,
