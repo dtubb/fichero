@@ -40,19 +40,22 @@ async def tree_with_counts(tree: ClassificationDimension, db: Database = Depends
 @router.put("/entities/{entity_id}/kinds", summary="Set an entity's kinds (a subset of the closed list)")
 async def put_kinds(entity_id: str, kinds: list[str], db: Database = Depends(get_library_database_for_write),
                     ctx: ActionContext = Depends(action_context)) -> dict:
-    return registry.invoke(db, "taxonomy.set_kinds", {"entity_id": entity_id, "kinds": kinds}, ctx).result
+    r = registry.invoke(db, "taxonomy.set_kinds", {"entity_id": entity_id, "kinds": kinds}, ctx)
+    return {**r.result, "audit_id": r.audit_id}
 
 
 @router.post("/entities/{entity_id}/memberships", summary="Propose an entity into a category")
 async def post_membership(entity_id: str, body: MembershipParams, db: Database = Depends(get_library_database_for_write),
                           ctx: ActionContext = Depends(action_context)) -> dict:
-    return registry.invoke(db, "taxonomy.propose_membership", {**body.model_dump(), "entity_id": entity_id}, ctx).result
+    r = registry.invoke(db, "taxonomy.propose_membership", {**body.model_dump(), "entity_id": entity_id}, ctx)
+    return {**r.result, "audit_id": r.audit_id}
 
 
 @router.post("/entities/{entity_id}/memberships/decision", summary="Accept or reject a proposed membership")
 async def post_decision(entity_id: str, body: DecisionParams, db: Database = Depends(get_library_database_for_write),
                         ctx: ActionContext = Depends(action_context)) -> dict:
-    return registry.invoke(db, "taxonomy.decide_membership", {**body.model_dump(), "entity_id": entity_id}, ctx).result
+    r = registry.invoke(db, "taxonomy.decide_membership", {**body.model_dump(), "entity_id": entity_id}, ctx)
+    return {**r.result, "audit_id": r.audit_id}
 
 
 @router.get("/starter-trees", summary="The starter trees the app carries (offered, never imposed)")
@@ -64,24 +67,26 @@ async def list_starter_trees() -> dict:
 @router.post("/starter-trees/{tree_id}/import", summary="Copy a starter tree into the project's own tree")
 async def import_starter_tree(tree_id: str, lang: str = "en", db: Database = Depends(get_library_database_for_write),
                               ctx: ActionContext = Depends(action_context)) -> dict:
+    audit_ids: list[str] = []
     try:
         made = starter_trees.import_tree(
-            db, tree_id, lang, create=lambda req: registry.invoke(db, "classification.create", req, ctx))
+            db, tree_id, lang, create=lambda req: audit_ids.append(registry.invoke(db, "classification.create", req, ctx).audit_id))
     except tx.TaxonomyError as exc:
         raise HTTPException(404, str(exc)) from exc
-    return {"created": made}
+    return {"created": made, "audit_ids": audit_ids}
 
 
 @router.post("/categories/{category_key}/decision", summary="Accept or reject every proposal in a category and beneath it")
 async def decide_category(category_key: str, accept: bool, db: Database = Depends(get_library_database_for_write),
                           ctx: ActionContext = Depends(action_context)) -> dict:
     tx.category_or_refuse(db, category_key)
-    decided = []
+    decided, audit_ids = [], []
     for entity in visible_entities(db, db.query(KnowledgeEntity)):
         keys = tx.under(db, category_key)
         if any(m.state == "proposed" and m.category_key in keys for m in entity.memberships):
             for m in [m for m in entity.memberships if m.state == "proposed" and m.category_key in keys]:
-                registry.invoke(db, "taxonomy.decide_membership",
-                                {"entity_id": entity.id, "category_key": m.category_key, "accept": accept}, ctx)
+                audit_ids.append(registry.invoke(
+                    db, "taxonomy.decide_membership",
+                    {"entity_id": entity.id, "category_key": m.category_key, "accept": accept}, ctx).audit_id)
             decided.append(entity.id)
-    return {"decided": decided}
+    return {"decided": decided, "audit_ids": audit_ids}
