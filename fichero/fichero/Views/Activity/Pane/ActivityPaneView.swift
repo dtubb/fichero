@@ -45,6 +45,7 @@ struct ActivityPaneView: View {
     @SceneStorage("activity.graphs.full") var graphsFull = false
 
     @Environment(LibraryManager.self) var libraryManager
+    @Environment(\.openWindow) var openWindow
     /// The window's step stack: Delete, Archive and Put Back are steps on it, so Edit › Undo takes them back.
     @Environment(WindowSteps.self) var windowSteps: WindowSteps?
     /// Optional: a host that does not inherit the window's environment opens Settings on its last tab rather than trapping.

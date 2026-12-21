@@ -5,6 +5,7 @@ import SwiftUI
 struct ModelsCardInspector<Action: View>: View {
     let card: ModelsCard
     @ViewBuilder let action: () -> Action
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Form {
@@ -21,7 +22,16 @@ struct ModelsCardInspector<Action: View>: View {
                 ForEach(card.lines, id: \.label) { LabeledContent($0.label, value: $0.value) }
                 if let link = card.link { Link("Visit Its Page", destination: link) }
             }
-            Section { action() }
+            Section {
+                action()
+                if let step = card.trainedForStep {
+                    Button("Show Step") {
+                        RecipesWindowRequest.shared.show(.step(step))
+                        openWindow(id: RecipesWindowModel.windowID)
+                    }
+                    .accessibilityIdentifier("recipes-window.way-in.models-show-step")
+                }
+            }
         }
         .formStyle(.grouped)
         .accessibilityIdentifier("models.inspector.card")

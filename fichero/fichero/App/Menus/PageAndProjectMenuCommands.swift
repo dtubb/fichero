@@ -54,6 +54,7 @@ struct PageAndProjectMenuCommands: Commands {
         // and Workflows ▸ / Chat ▸ follow the stages.
         CommandMenu("Project") {
             FocusedSetUpButton()
+            FocusedEditRecipeButton()
             FocusedStartRecipeButton()
             FocusedCloudSwitchButton()
             // The key window's project's document types: its row's own item (#5652).

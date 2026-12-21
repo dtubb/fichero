@@ -83,6 +83,21 @@ struct FocusedSetUpButton: View {
     }
 }
 
+/// Project › Edit Recipe…: the Recipes window on the key window's project's recipe (`recipes-window.way-in.project-menu`).
+struct FocusedEditRecipeButton: View {
+    @FocusedValue(\.projectMenu) private var target
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Edit Recipe…") {
+            guard let projectId = target?.projectId else { return }
+            RecipesWindowRequest.shared.show(RecipesWindowModel.recipeRow(libraryId: projectId))
+            openWindow(id: RecipesWindowModel.windowID)
+        }
+        .disabled(target == nil)
+    }
+}
+
 // MARK: - Cloud
 
 /// the project switch for the key window's project (`ai.cloud.switch-in-the-project`, #6022 place 1): the
