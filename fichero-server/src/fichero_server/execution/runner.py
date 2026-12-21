@@ -1216,6 +1216,7 @@ async def _run_workflow_body(
     activity_tracker = get_activity_tracker(str(db.path))
     start_time = datetime.now(timezone.utc)
     node_start_times: dict[str, datetime] = {}
+    announced_parallel_nodes: set[str] = set()
     execution_log_lines = BoundedLog()  # the run's log, bounded in memory (#5376)
     # How many of those lines the node-boundary flush has written (#5645): None until the first flush, which replaces
     # the stored log as before; each later flush appends only the lines since, so a flush stays the same size however
@@ -2155,6 +2156,13 @@ async def _run_workflow_body(
                     else:
                         await log_execution(f"Node '{original_id}' started")
 
+                    # A parallel node announces itself once, like on_chain_end skips each page's
+                    # `_process`: a page's start is a log line, not a job row, a timeline step and a frame (#8220).
+                    if node_name.endswith("_process"):
+                        if original_id in announced_parallel_nodes:
+                            continue
+                        announced_parallel_nodes.add(original_id)
+
                     # Log activity: node started
                     if of_a_child_run:  # a step of the sub-workflow's run: its row, under that run
                         from fichero_server.execution import jobs as _jobs
@@ -2838,6 +2846,8 @@ async def _run_workflow_body(
 
     finally:
         peak_memory.stop()
+        if checkpointer is not None:
+            await checkpointer.__aexit__(None, None, None)  # its own DuckDB connection closes with the run (#8220)
         # The run stopped, however: the pages it saved are embedded once, on their final text (#8112).
         from fichero_server.importers.embed_hold import release_held_embeds
         release_held_embeds(thread_id)  # logs its own failure: the cleanup below and the stream end still run
