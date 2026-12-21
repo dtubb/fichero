@@ -232,6 +232,31 @@ As they were given to the step that wrote this section, paraphrased; only row 4 
 | 8 | **Releases are made on the iMac** with `release-all.sh`, on the owner's go | 1.0a, 2.1 (which still describe other release paths) |
 | 9 | **Codex is a builder provider** | 8.1 |
 
+### 0.4 The owner's directions of 2026-12-20
+
+As they were given to the step that wrote this section, paraphrased, as 0.2's later paragraphs and 0.3 are. Each row
+names the issues that carry it and the milestone of 9.3's table they are placed in; the same placements are 9.3's
+"Placed 2026-12-20". The stress corpus (#8300), the usage harness (#8302) and text that is not on the page (#8305)
+are the same day's and are in 0.2.
+
+| # | The direction | Issues | Milestone in 9.3 |
+|---|---|---|---|
+| 1 | **Recipes build on the source model and speak to it; nothing is hardcoded.** A recipe's steps read the source's languages, scripts and signs from the source model: any language, any Glottolog languoid, any script, any sign list. Each writing tradition has a reading guide. "Look at the material" detects them, and a source may hold several languages | #8276 | 2 Source model, and 7 Recipes |
+| 2 | **Every step is audited, and pages are split properly.** A step audit, and the page splitter | #8273, #8267 | 3 Runner |
+| 3 | **The PDF refusal and the setup and Start bugs are fixed** | #8268, #8269, #8270 | 3 Runner |
+| 4 | **A test and benchmark system that costs no tokens**, with 45 public ground-truth sets, measured engine profiling, and ground truth for under-served languages | #8272, #8275, #8277, #8263 | 0 Builder and quality, beside every phase |
+| 5 | **Model choice, A/B testing and runtimes**, with provider batch APIs and Hugging Face Jobs: Fichero ranks a model and its place for each step from measurements, and the person need not choose | #8278 (`specs/ai/choosing-and-running-models.md`) | 8 Training; Phase 3, "Choose and compare" |
+| 6 | **The Recipes window's Stages 1, 2, 3.1 and 5 are approved to build**, with the A/B and the Fine-tune and Distil screens | #7702 to #7717 | 7 Recipes, and 8 Training |
+| 7 | **The entity taxonomy is built from `specs/kg/ontological-layer.md`** | #7929, #7973, #7936 | 5 Structured data and entity cards |
+| 8 | **The statements Opus lane is resumed** (0.3, row 7) | none new | 6 Knowledge graph and languages |
+| 9 | **PyMuPDF is removed, for licensing** | #4609 | 1 Foundations |
+| 10 | **A disk sweep** | #8274 | 0 Builder and quality |
+
+Directions given the same day that have their own specs and are placed by them: Fichero runs on CPU as well as GPU on
+Hugging Face Jobs and clusters (#8292; `specs/source/recipes-run.md`, section 17, and
+`specs/ui/models-and-compute-window.md`), in 3 Runner; and reading cards, the shipped default chain for each language
+and script with its measured result (#8293; `specs/source/reading-cards.md`), in 7 Recipes.
+
 ---
 
 ## 1. The roadmap on one page
@@ -1415,6 +1440,23 @@ row 7), which go at their own pace: about 4 steps a day each is a guess, and not
 | 9 Search, export, sharing, the shell and the rest of tier 7 (sharing is 138 lines, 130 of them `[PARTIAL]`) | 1,009 | 504 to 1,009 | 2.4 to 4.8 | 0.8 to 1.7 |
 | 10 Research | 134 | 67 to 134 | 0.3 to 0.6 | 0.1 to 0.2 |
 | **All** | **about 4,390** | **about 2,190 to 4,390** | **10.4 to 20.9** | **3.6 to 7.3** |
+
+**Placed 2026-12-20 (0.4).** The issues of the owner's directions of 2026-12-20, by the milestone of the table above
+they are worked in. The table's line counts are still those of 2026-12-19: these issues' spec lines are not in them.
+
+| Milestone | Placed here on 2026-12-20 |
+|---|---|
+| 0 Builder speed and quality, beside every phase | the token-free test and benchmark system with 45 public ground-truth sets (#8272, which folds the engine benchmark #8263), measured engine profiling (#8275), ground truth for under-served languages (#8277), the disk sweep (#8274) |
+| 1 Foundations | PyMuPDF removed for licensing (#4609) |
+| 2 Source model | recipes read the source model: languages, Glottolog languoids, scripts and sign lists, several languages per source, "Look at the material" (#8276, its source-model half) |
+| 3 Runner and Activity | the step audit (#8273), the page splitter (#8267), the PDF refusal and the setup and Start bugs (#8268, #8269, #8270), CPU as well as GPU for remote runs (#8292) |
+| 5 Structured data and entity cards | the entity taxonomy built from `specs/kg/ontological-layer.md` (#7929, #7973, #7936) |
+| 6 Knowledge graph and languages | the statements Opus lane, resumed |
+| 7 Recipes and the Recipes window | recipes speak to the source model and reading guides per writing tradition (#8276, its recipes half); the Recipes window's Stages 1, 2, 3.1 and 5, approved to build (#7702 to #7717, the part that is not training); reading cards (#8293) |
+| 8 Training, step by step | model choice, A/B and runtimes including provider batch and Hugging Face Jobs (#8278; also Phase 3, "Choose and compare"); the A/B and the Fine-tune and Distil screens (#7702 to #7717, the training part) |
+
+**2026-12-20 and the next re-measure.** 2026-12-20 lost about 6 hours to a restart of the iMac and had 9 landings, so
+it is not a day to read the pace from. The next weekly re-measure of this section is due 2026-12-26.
 
 **Not counted, because no spec holds the lines yet.** The knowledge-graph scope of 0.3, row 6: the three layers,
 every language from the source model's language registry, RDF and RDF-star with SPARQL, the Wikibase export
