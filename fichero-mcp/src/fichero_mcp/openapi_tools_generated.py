@@ -9262,32 +9262,31 @@ def fichero_tasks_get_result(
 
 def fichero_taxonomy_decide_category(
     *,
-    category_key: Annotated[str, Field(description='Category Key')],
-    accept: Annotated[bool, Field(description='Accept')],
+    accept: Annotated[bool, Field(description='Accept.')],
+    category_key: Annotated[str, Field(description='Category Key.')],
 ) -> Any:
-    'Accept or reject every proposal in a category and beneath it\n\nRoute: POST /api/taxonomy/categories/{category_key}/decision (toolset `taxonomy`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/taxonomy/categories/{category_key}/decision", params={"accept": accept})
+    'Accept or reject every proposal in a category and beneath it\n\nRoute: POST /api/taxonomy/category-decision (toolset `taxonomy`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/taxonomy/category-decision", json=_rt.body({"accept": accept, "category_key": category_key}))
 
 
 def fichero_taxonomy_put_kinds(
     *,
     entity_id: Annotated[str, Field(description='Entity Id')],
-    body: Annotated[Any, Field(description='The JSON request body.')],
+    kinds: Annotated[list[Any], Field(description='Kinds.')],
 ) -> Any:
     "Set an entity's kinds (a subset of the closed list)\n\nRoute: PUT /api/taxonomy/entities/{entity_id}/kinds (toolset `taxonomy`; changes data, as the agent account when one exists)."
-    return _rt.call("PUT", f"/api/taxonomy/entities/{entity_id}/kinds", json=body)
+    return _rt.call("PUT", f"/api/taxonomy/entities/{entity_id}/kinds", json=_rt.body({"kinds": kinds}))
 
 
 def fichero_taxonomy_post_membership(
     *,
     entity_id: Annotated[str, Field(description='Entity Id')],
-    basis: Annotated[Optional[str], Field(description='Basis.')] = None,
+    basis: Annotated[Optional[str], Field(description='Basis. One of: source, researcher.')] = None,
     category_key: Annotated[str, Field(description='Category Key.')],
-    entity_id_2: Annotated[str, Field(description='Entity Id.')],
     source_word: Annotated[Optional[str], Field(description='Source Word.')] = None,
 ) -> Any:
     'Propose an entity into a category\n\nRoute: POST /api/taxonomy/entities/{entity_id}/memberships (toolset `taxonomy`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/taxonomy/entities/{entity_id}/memberships", json=_rt.body({"basis": basis, "category_key": category_key, "entity_id": entity_id_2, "source_word": source_word}))
+    return _rt.call("POST", f"/api/taxonomy/entities/{entity_id}/memberships", json=_rt.body({"basis": basis, "category_key": category_key, "source_word": source_word}))
 
 
 def fichero_taxonomy_post_decision(
@@ -9295,10 +9294,9 @@ def fichero_taxonomy_post_decision(
     entity_id: Annotated[str, Field(description='Entity Id')],
     accept: Annotated[bool, Field(description='Accept.')],
     category_key: Annotated[str, Field(description='Category Key.')],
-    entity_id_2: Annotated[str, Field(description='Entity Id.')],
 ) -> Any:
     'Accept or reject a proposed membership\n\nRoute: POST /api/taxonomy/entities/{entity_id}/memberships/decision (toolset `taxonomy`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", f"/api/taxonomy/entities/{entity_id}/memberships/decision", json=_rt.body({"accept": accept, "category_key": category_key, "entity_id": entity_id_2}))
+    return _rt.call("POST", f"/api/taxonomy/entities/{entity_id}/memberships/decision", json=_rt.body({"accept": accept, "category_key": category_key}))
 
 
 def fichero_taxonomy_list_kinds(
@@ -11137,7 +11135,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_tasks_get", "tasks", "GET", "/api/tasks/{task_id}", fichero_tasks_get),
     GeneratedTool("fichero_tasks_cancel", "tasks", "POST", "/api/tasks/{task_id}/cancel", fichero_tasks_cancel),
     GeneratedTool("fichero_tasks_get_result", "tasks", "GET", "/api/tasks/{task_id}/result", fichero_tasks_get_result),
-    GeneratedTool("fichero_taxonomy_decide_category", "taxonomy", "POST", "/api/taxonomy/categories/{category_key}/decision", fichero_taxonomy_decide_category),
+    GeneratedTool("fichero_taxonomy_decide_category", "taxonomy", "POST", "/api/taxonomy/category-decision", fichero_taxonomy_decide_category),
     GeneratedTool("fichero_taxonomy_put_kinds", "taxonomy", "PUT", "/api/taxonomy/entities/{entity_id}/kinds", fichero_taxonomy_put_kinds),
     GeneratedTool("fichero_taxonomy_post_membership", "taxonomy", "POST", "/api/taxonomy/entities/{entity_id}/memberships", fichero_taxonomy_post_membership),
     GeneratedTool("fichero_taxonomy_post_decision", "taxonomy", "POST", "/api/taxonomy/entities/{entity_id}/memberships/decision", fichero_taxonomy_post_decision),

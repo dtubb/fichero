@@ -13470,21 +13470,13 @@
     "taxonomy": [
       {
         "method": "POST",
-        "path": "/taxonomy/categories/{category_key}/decision",
-        "operation_id": "decide_category_api_taxonomy_categories__category_key__decision_post",
+        "path": "/taxonomy/category-decision",
+        "operation_id": "decide_category_api_taxonomy_category_decision_post",
         "summary": "Accept or reject every proposal in a category and beneath it",
-        "path_params": [
-          "category_key"
-        ],
-        "query_params": [
-          {
-            "name": "accept",
-            "required": true,
-            "type": "boolean"
-          }
-        ],
-        "request_model": null,
-        "response_model": null
+        "path_params": [],
+        "query_params": [],
+        "request_model": "CategoryDecisionBody",
+        "response_model": "CategoryDecision"
       },
       {
         "method": "PUT",
@@ -13495,8 +13487,8 @@
           "entity_id"
         ],
         "query_params": [],
-        "request_model": null,
-        "response_model": null
+        "request_model": "KindsBody",
+        "response_model": "EntityTaxonomy"
       },
       {
         "method": "POST",
@@ -13507,8 +13499,8 @@
           "entity_id"
         ],
         "query_params": [],
-        "request_model": "MembershipParams",
-        "response_model": null
+        "request_model": "MembershipBody",
+        "response_model": "EntityTaxonomy"
       },
       {
         "method": "POST",
@@ -13519,8 +13511,8 @@
           "entity_id"
         ],
         "query_params": [],
-        "request_model": "DecisionParams",
-        "response_model": null
+        "request_model": "DecisionBody",
+        "response_model": "EntityTaxonomy"
       },
       {
         "method": "GET",
@@ -13530,7 +13522,7 @@
         "path_params": [],
         "query_params": [],
         "request_model": null,
-        "response_model": null
+        "response_model": "KindList"
       },
       {
         "method": "GET",
@@ -13540,7 +13532,7 @@
         "path_params": [],
         "query_params": [],
         "request_model": null,
-        "response_model": null
+        "response_model": "StarterTreeList"
       },
       {
         "method": "POST",
@@ -13558,7 +13550,7 @@
           }
         ],
         "request_model": null,
-        "response_model": null
+        "response_model": "ImportedTree"
       },
       {
         "method": "GET",
@@ -13570,7 +13562,7 @@
         ],
         "query_params": [],
         "request_model": null,
-        "response_model": null
+        "response_model": "TreeWithCounts"
       }
     ],
     "terms": [
