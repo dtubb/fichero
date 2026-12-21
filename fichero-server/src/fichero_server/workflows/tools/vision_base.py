@@ -55,6 +55,7 @@ from fichero_server.llm.read_guard import (
     READ_FLAG_KEY,
     check_read,
     diagnostics_of, diagnostics_words, failed_pages, finish_reason_of,
+    is_truncation,
     page_line_count,
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
@@ -2778,6 +2779,15 @@ _RATE_LIMIT_MARKERS = ("rate limit", "rate_limit", "429", "quota", "too many req
 _EMPTY_RETRY_BACKOFF_SECONDS = 5.0
 
 
+def _empty_retry_cap(first_reason: str | None, max_tokens: int) -> int:
+    """The output cap for the retry after an empty answer (#8218). A model that ran out of room (or
+    reported no reason) gets the raised ceiling; one that stopped on its own with nothing to say (a
+    blank page) gets the same cap, so a pathological page does not buy another 8192 tokens."""
+    if first_reason and not is_truncation(first_reason):
+        return max_tokens
+    return max(8192, max_tokens * 2)
+
+
 def classify_vision_failure(exc: BaseException | None) -> str:
     """Name the shape of a vision failure so the caller need not guess.
 
@@ -5358,7 +5368,7 @@ async def process_vision(
                 # handler cannot trip over an unbound name.
                 retry_config = dataclasses.replace(
                     effective_config,
-                    max_tokens=max(8192, effective_config.max_tokens * 2),
+                    max_tokens=_empty_retry_cap(finish_reason_of(text), effective_config.max_tokens),
                     reasoning_effort="disabled",
                 )
                 try:
