@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<alto xmlns="http://www.loc.gov/standards/alto/ns-v4#" xmlns:xlink="http://www.w3.org/1999/xlink">
+<Description><MeasurementUnit>pixel</MeasurementUnit><sourceImageInformation><fileName>x.jpg</fileName></sourceImageInformation><OCRProcessing ID="p1"><ocrProcessingStep><processingSoftware><softwareName>rich-alto-probe</softwareName></processingSoftware></ocrProcessingStep></OCRProcessing></Description>
+<Styles><TextStyle ID="ts_bold" FONTSTYLE="bold"/><ParagraphStyle ID="ps_c" ALIGN="Center"/></Styles>
+<Tags><NamedEntityTag ID="ne1" TYPE="person" LABEL="Petrus Canisius"/></Tags>
+<Layout><Page ID="pg" WIDTH="2000" HEIGHT="3000" PHYSICAL_IMG_NR="1" LANG="la">
+<PrintSpace HPOS="0" VPOS="0" WIDTH="2000" HEIGHT="3000">
+<TextBlock ID="b1" HPOS="100" VPOS="100" WIDTH="1400" HEIGHT="400" LANG="la" STYLEREFS="ps_c" ROTATION="0">
+ <TextLine ID="tl1" HPOS="100" VPOS="100" WIDTH="1400" HEIGHT="100" BASELINE="180" LANG="la">
+  <String ID="s1" HPOS="100" VPOS="100" WIDTH="200" HEIGHT="100" CONTENT="Dns" WC="0.88" STYLEREFS="ts_bold"><ALTERNATIVE PURPOSE="expansion">Dominus</ALTERNATIVE></String><SP WIDTH="20"/>
+  <String ID="s2" HPOS="320" VPOS="100" WIDTH="300" HEIGHT="100" CONTENT="Petrus" WC="0.95" TAGREFS="ne1"/><SP WIDTH="20"/>
+  <String ID="s3" HPOS="640" VPOS="100" WIDTH="300" HEIGHT="100" CONTENT="Cani-" WC="0.70" SUBS_TYPE="HypPart1" SUBS_CONTENT="Canisius" TAGREFS="ne1"/><HYP CONTENT="-"/>
+ </TextLine>
+ <TextLine ID="tl2" HPOS="100" VPOS="220" WIDTH="1400" HEIGHT="100" LANG="de">
+  <String ID="s4" HPOS="100" VPOS="220" WIDTH="200" HEIGHT="100" CONTENT="sius" WC="0.71" SUBS_TYPE="HypPart2" SUBS_CONTENT="Canisius" TAGREFS="ne1"/><SP WIDTH="20"/>
+  <String ID="s5" HPOS="320" VPOS="220" WIDTH="300" HEIGHT="100" CONTENT="vnd" WC="0.66"/>
+ </TextLine></TextBlock>
+<TextBlock ID="b2" HPOS="1600" VPOS="300" WIDTH="300" HEIGHT="1200" ROTATION="90"><TextLine ID="tl3" HPOS="1600" VPOS="300" WIDTH="300" HEIGHT="1200"><String ID="s6" CONTENT="nota" HPOS="1600" VPOS="300" WIDTH="300" HEIGHT="400" WC="0.9"/></TextLine></TextBlock>
+<Illustration ID="i1" HPOS="100" VPOS="2100" WIDTH="800" HEIGHT="700"/>
+<GraphicalElement ID="g1" HPOS="100" VPOS="2050" WIDTH="1800" HEIGHT="10"/>
+</PrintSpace></Page></Layout></alto>
