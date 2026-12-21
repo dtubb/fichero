@@ -387,6 +387,24 @@ def _stated_maker(root: Any) -> str | None:
     return "; ".join(p for p in parts if p) or None
 
 
+#: `person {offset:10; length:6;}`: PAGE's `custom` marks a named entity by its span, kind and all.
+_ENTITY_CUSTOM = re.compile(r"\b(?:person|place|organization|organisation|date|work|event)\s*\{[^}]*\boffset\s*:")
+
+
+def _name_what_is_not_kept(root: Any, page_el: Any, page: SourcePage) -> None:
+    """The things this file states that a library has no place for, said once each (#8318)."""
+    if page_el.get("textLineOrder"):
+        page.not_kept.append(f"the page's textLineOrder ({page_el.get('textLineOrder')}): a document has no line progression")
+    entities = sum(1 for el in page_el.iter() if _ENTITY_CUSTOM.search(el.get("custom") or ""))
+    if entities:
+        page.not_kept.append(f"{entities} named-entity marks in custom (person, place...): no entity or mention is made from them")
+    groups = [el for el in root.iter() if _tag(el) in ("UnorderedGroup", "UnorderedGroupIndexed", "OrderedGroupIndexed")]
+    if groups:
+        page.not_kept.append(f"{len(groups)} nested or unordered reading-order groups: only the top-level ordered group is kept")
+    if any(_tag(el) == "Comments" and (el.text or "").strip() for el in root.iter()):
+        page.not_kept.append("the file's Metadata Comments")
+
+
 def read(data: bytes) -> SourcePage:
     """One PAGE XML file as the model would have stored it.
 
@@ -412,6 +430,7 @@ def read(data: bytes) -> SourcePage:
     page.direction = _direction_in(page_el)
 
     page.producer = _stated_maker(root)
+    _name_what_is_not_kept(root, page_el, page)
     # What the file says it is (#4952): Fichero's own metadata items, read back so a renamed file
     # is still matched to its source (`source.sync.files-carry-ids`).
     page.identity = {
@@ -434,6 +453,8 @@ def read(data: bytes) -> SourcePage:
         if parent is not None and not _is_implicit(parent):
             segment.parent_ref = parent.get("id")
 
+        equivs: list[tuple[int, int, str, float | None]] = []
+        plain: list[str] = []
         for child in element:
             child_tag = _tag(child)
             if (
@@ -465,8 +486,23 @@ def read(data: bytes) -> SourcePage:
             elif child_tag == "TextEquiv":
                 text_el = next((c for c in child if _tag(c) == "Unicode"), None)
                 text = (text_el.text if text_el is not None else child.text) or ""
+                plain_el = next((c for c in child if _tag(c) == "PlainText"), None)
+                if plain_el is not None and (plain_el.text or "").strip():
+                    plain.append(plain_el.text)
                 if text.strip():
-                    segment.readings.append(("transcription", text))
+                    equivs.append((_int_or(child.get("index"), len(equivs)), len(equivs), text, _conf(child.get("conf"))))
+
+        # `index` is the file's own rank of its TextEquivs (0 first): read in that order, ties and
+        # missing indexes in file order (#8318), so the first reading is the file's first.
+        for _index, _position, text, conf in sorted(equivs):
+            segment.readings.append(("transcription", text))
+            segment.reading_confidences.append(conf)
+        if segment.readings and plain and plain[0] != segment.readings[0][1]:
+            # `PlainText` is the same words in plain form: a regularised reading beside the written one (#8318).
+            segment.readings.append(("normalized_text", plain[0]))
+            segment.reading_confidences.append(None)
+        if segment.reading_confidences:
+            segment.reading_confidence = segment.reading_confidences[0]
 
         if segment.polygon and segment.rect is None:
             xs = [point[0] for point in segment.polygon]
@@ -547,6 +583,13 @@ def read(data: bytes) -> SourcePage:
 _CUSTOM_ORDER_INDEX = re.compile(r"readingOrder\s*\{[^}]*?index\s*:\s*(\d+)")
 #: `foreign` key on a region whose place the two sources of order disagree about (#5145).
 ORDER_NOTE = "pagexml:reading-order"
+
+
+def _conf(value: str | None) -> float | None:
+    try:
+        return min(1.0, max(0.0, float(value))) if value is not None else None
+    except ValueError:
+        return None
 
 
 def _int_or(value: str | None, default: int) -> int:
@@ -814,14 +857,23 @@ def write(page: SourcePage, report: LossReport) -> bytes:
         if segment.foreign.get("readingDirection") and not segment.direction:
             element.set("readingDirection", str(segment.foreign["readingDirection"]))
 
-        for reading_index, (_kind, text) in enumerate(segment.readings):
+        # A regularised reading is PAGE's `PlainText`, inside the first TextEquiv, not a rival reading.
+        written = [(i, r) for i, r in enumerate(segment.readings) if r[0] != "normalized_text"]
+        plain = next((r[1] for r in segment.readings if r[0] == "normalized_text"), None)
+        for reading_index, (source_index, (_kind, text)) in enumerate(written):
             equiv = etree.SubElement(
                 element, f"{{{PAGE_NS_2019}}}TextEquiv", index=str(reading_index)
             )
-            if reading_index == 0 and segment.reading_confidence is not None:
-                equiv.set("conf", f"{segment.reading_confidence:.2f}")
+            stated = (segment.reading_confidences[source_index:source_index + 1] or [None])[0]
+            if stated is None and reading_index == 0:
+                stated = segment.reading_confidence
+            if stated is not None:
+                equiv.set("conf", f"{stated:.2f}")
+            if reading_index == 0 and plain is not None:
+                # The schema's sequence is PlainText, then Unicode.
+                etree.SubElement(equiv, f"{{{PAGE_NS_2019}}}PlainText").text = plain
             etree.SubElement(equiv, f"{{{PAGE_NS_2019}}}Unicode").text = text
-        if len(segment.readings) > 1:
+        if len(written) > 1:
             report.note(
                 "which reading counts",
                 1,

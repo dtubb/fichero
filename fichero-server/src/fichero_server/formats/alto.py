@@ -252,6 +252,8 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
                     )
                     if owner is not None and not owner.readings:
                         owner.readings.append(("transcription", element.get("CONTENT")))
+                        owner.reading_confidences.append(_float(element.get("WC")))
+                        owner.reading_confidence = owner.reading_confidences[0]
             continue
         segment = PageSegment(kind=kind, ref=element.get("ID"))
         if _tag(element) == "ComposedBlock":
