@@ -34,7 +34,7 @@ def _probe() -> dict:
         [sys.executable, "-c", PROBE.format(deferred=DEFERRED)],
         capture_output=True, text=True, timeout=900,
     )
-    assert done.returncode == 0, done.stderr[-3000:]
+    assert done.returncode == 0, " | ".join(done.stderr.strip().splitlines()[-4:])
     line = next(line for line in done.stdout.splitlines() if line.startswith("PROBE"))
     return json.loads(line[len("PROBE"):])
 
