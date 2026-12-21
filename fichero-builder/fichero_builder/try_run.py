@@ -10,6 +10,7 @@ Its tries hold at most `[ci].try_share` of GitHub's `[ci].max_concurrent` jobs; 
 The result is `try-<lane>.result.json` beside the request: {ok, state, kind, head, run_url, why, seconds, fell_back}."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -329,16 +330,50 @@ def base_red_guards(repo: str, tip: str, pin: str, names: list[str], lane: str, 
     return {n for n in names if have.get(n) is False}
 
 
-def report(res: dict) -> str:
-    """The worker's printout of a result: the verdict and URL, then each red guard (its tail) or failing test (its error)."""
+OUTPUT_CHARS = 6000  # the one character budget for what a worker is shown of a try or of review findings (output-budget, #8216)
+LINE_CHARS = 300  # no line of it is longer than this
+
+
+def bound(text: str, log: str = "", limit: int = OUTPUT_CHARS) -> str:
+    """`text` within `limit` characters: each line cut to LINE_CHARS, whole lines kept from the top (ids and first errors come first),
+    then one line saying how many were left out and where the full text is (`log`)."""
+    lines = [ln if len(ln) <= LINE_CHARS else ln[:LINE_CHARS] + " ..." for ln in text.splitlines()]
+    kept, used = [], 0
+    for i, ln in enumerate(lines):
+        left = f"[{len(lines) - i} more lines left out; full text: {log or 'not kept'}]"
+        if used + len(ln) + 1 + len(left) > limit and (i < len(lines) - 1 or used + len(ln) + 1 > limit):
+            return "\n".join([*kept, left])
+        kept.append(ln)
+        used += len(ln) + 1
+    return "\n".join(kept)
+
+
+def bound_kept(text: str, keep_dir: Path, name: str) -> str:
+    """`text` as is when it fits the budget; else the bounded text, with the full text written under `keep_dir` and named in it."""
+    if len(text) <= OUTPUT_CHARS and all(len(ln) <= LINE_CHARS for ln in text.splitlines()):
+        return text
+    full = keep_dir / f"{name}-{hashlib.sha1(text.encode()).hexdigest()[:8]}.txt"
+    full.write_text(text)
+    return bound(text, str(full))
+
+
+def report(res: dict, log: str = "") -> str:
+    """The worker's printout of a result: the verdict and URL, then each red guard (its tail) or failing test (its error), within
+    OUTPUT_CHARS. Past it the failing test ids come first, one per line with no error, and `log` (the full result file) is named."""
     lines = [f"{res.get('state', '?').upper()}: {res.get('run_url') or ''} {res.get('why') or ''}".rstrip()]
-    for f in res.get("failed") or []:
+    failed = res.get("failed") or []
+    for f in failed:
         if "guard" in f:
             also = " (red on integration too: not yours)" if f.get("red_on_integration") else ""
             lines += [f"--- GUARD {f['guard']} red{also}", f.get("tail", "")]
         else:
             lines.append(f"FAILED {f['test']}" + (f" - {f['error']}" if f.get("error") else ""))
-    return "\n".join(lines)
+    full = "\n".join(lines)
+    if len(full) <= OUTPUT_CHARS:
+        return full
+    ids = [ln for ln in lines if ln.startswith(("FAILED ", "--- GUARD "))]
+    ids = [ln.split(" - ", 1)[0] for ln in ids]
+    return bound("\n".join([lines[0], *ids, *(ln for ln in lines[1:] if ln not in ids)]), log)
 
 
 SWIFT_RUNGS = {"build", "build-ios", "swift-core", "test", "ui"}  # a check row's `failed` that is a Swift build or test rung

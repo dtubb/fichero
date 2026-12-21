@@ -183,8 +183,8 @@ def fix_text(step: str, kind: str, findings: str) -> str:
     """The fix brief's text. Owner paths quoted in a finding are cut (brief_preflight would refuse the whole brief: alert 528); a
     boundary refusal says, per hit, that the COMMIT is rewritten: its added line is pushed as history whether a later commit removes it."""
     findings = OWNER_PATH.sub("<a path outside the jail>", findings)
-    if "REFUSED (boundary)" in findings:
-        findings = BOUNDARY_HIT.sub(lambda m: f"{m.group(0)} -- commit {m.group(1)[:10]}, {m.group(2)}: {REWRITE}", findings)
+    findings = BOUNDARY_HIT.sub(lambda m: f"{m.group(0)} -- commit {m.group(1)[:10]}, {m.group(2)}: {REWRITE}", findings) if "REFUSED (boundary)" in findings else findings
+    findings = try_run.bound_kept(findings, journal.STATE, f"findings-{step}")  # one budget with `builder try` (#8216)
     return FIX.format(step=step, kind=kind, findings=findings) + test_python_line()
 
 
