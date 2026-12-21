@@ -883,7 +883,7 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
 
 ### Measured, never tuned to
 
-- `etp.extract.gold-set-spans-domains-and-languages` — **[GAP]** (#7824; R43) the gold set is for measurement
+- `etp.extract.gold-set-spans-domains-and-languages` — **[PARTIAL]** (#7824, #7943; R43) the gold set is for measurement
   only and is never the source of a rule. It is pages with hand-checked statements in the shape above (a model
   may draft, a person checks every one): documentary genres for at least half (a will, a sale, a baptism, a
   deposition, an inventory or auction, an account, a certification), and beside them an excavation record, a
@@ -895,14 +895,20 @@ tried and compared: **Extract** (a model) → **Review** (a model) → **Check**
   with living people are invented. Six pages of a real archive are one part among these (R46): they are in the
   repository labelled "uncorrected machine transcription", credited "Transcription: Fichero project
   (machine-read)", and cited by archive, series, signature and folio; no person's name stands in the credit. Only public-domain,
-  invented and expressly permitted pages are sent to a cloud model. *Test:* test_gold_set_coverage.py.
+  invented and expressly permitted pages are sent to a cloud model. *Built:* (#7943) the coverage reader,
+  `knowledge/statements_scorer.gold_set_coverage`, which reads each page's record (genre, language, script, source,
+  licence, transcriber, held out, living people, invented, label and citation; never its statements) and names each
+  gap from this line in words, and `may_send_to_cloud`; tested by
+  fichero-server/tests/unit/knowledge/test_gold_set_coverage.py. *Not built:* the pages themselves and their
+  checked statements, which need a person to check them, the six archive pages, and a held-out third kept where no
+  worker reads it. *Test:* test_gold_set_coverage.py.
 - `etp.extract.statements-are-scored-part-by-part` — **[PARTIAL]** (#7824) one scorer compares a system's statements
   for a page with the gold ones and reports, by language and by genre: statements found and missed, and for
   those found, each part right or wrong (roles, speaker, modality, polarity, date, place, amount, entity
   link), spans refused by the gate, cost and time per page; and it says in words when a cell rests on fewer
   than ten pages. The bake-off runs it over the parser tier, a local model with and without review, and the
   cloud models chosen, within a cap of five dollars; its numbers feed the model-precision screen (#7758).
-  *Built:* (audit 2026-12-20, #8183) the scorer of `kg/kg-confidence-and-provenance.md` (`kg.teach.statements-set-and-scorer`, which owns it: `knowledge/statements_scorer.score_statements`, `fichero-server/tests/unit/knowledge/test_statements_set_and_scorer.py`); this line adds only the parts below. *Not built:* scores by part, by language and by genre, cost and time, the fewer-than-ten-pages note. *Test:* test_statement_scorer.py.
+  *Built:* (audit 2026-12-20, #8183) the scorer of `kg/kg-confidence-and-provenance.md` (`kg.teach.statements-set-and-scorer`, which owns it: `knowledge/statements_scorer.score_statements`, `fichero-server/tests/unit/knowledge/test_statements_set_and_scorer.py`); this line adds only the parts below. *Built:* (#7943) `knowledge/statements_scorer.score_by_part`: found and missed, each part right or wrong, spans refused, cost and time per page, by language, by genre and in total, and the fewer-than-ten-pages note; tested by fichero-server/tests/unit/knowledge/test_statement_scorer.py. *Not built:* the bake-off (Step 11.21, day 31) and its numbers on the model-precision screen (#7758). *Test:* test_statement_scorer.py.
 - `etp.para.gold-pages-are-read-end-to-end` — **[GAP]** (#7819) the gold pages are put through extraction, review
   and the paragraph, and the paragraph's own scorer reads the result: every clause traces to a statement,
   nothing a voice reports is said as fact, every denial is said. The paragraph's hand-made evaluation set
