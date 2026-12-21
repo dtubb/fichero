@@ -477,7 +477,7 @@ Where the readers disagree (#5665; the engine half is worker C's, the app half b
   when you open a page, from the readers above; there is nothing to run"), never under `skipped`, and Ready shows it under
   "Built in" in the plain style of any line (owner ruling: built in is never a warning; Swift test `RecipeRunVisibleTests`,
   `testReady_listsABuiltInStepAsBuiltIn_neverAmongTheSkipped`). No model is searched for, asked for, or warned about.
-- `source.disagree.built-in-needs-second-reader` — **[OK]** (#5812 residue, owner blocker 2026-10-19) the step is Fichero's own algorithm over the readers' readings, so the plan marks it `built_in` with no model: never "Fichero has no model for it yet", never Choose a model…, and Remove from Plan always works. It joins only when ticked. With two readers in the plan it says which (`compares`, "Compares Kraken with Apple Vision"); with one reader that can be sampled (a vision model) it keeps sampling it (`source.disagree.recipe-step`); with one that cannot (Kraken) it says `needs` "needs a second reader: tick one in Read" and Start skips it with that sentence, never blocking the plan. The Ready row reads `built_in`, `compares` and `needs` (`RecipeStepsView.lines`, tested in `IntoWhatRunsTests`); one helper (`start.line_reader_pin`) serves the plan's words and Start, so they look at the same reader (review 319). *Test:* `fichero-server/tests/unit/recipes/test_disagree_needs_no_model_5812.py`. (Not yet written: the other built-in steps, #5812: sweep for the same wording.)
+- `source.disagree.built-in-needs-second-reader` — **[OK]** (#5812 residue, owner blocker 2026-10-19; engine built, Ready row needs compile) the step is Fichero's own algorithm over the readers' readings, so the plan marks it `built_in` with no model: never "Fichero has no model for it yet", never Choose a model…, and Remove from Plan always works. It joins only when ticked. With two readers in the plan it says which (`compares`, "Compares Kraken with Apple Vision"); with one reader that can be sampled (a vision model) it keeps sampling it (`source.disagree.recipe-step`); with one that cannot (Kraken) it says `needs` "needs a second reader: tick one in Read" and Start skips it with that sentence, never blocking the plan. The Ready row reads `built_in`, `compares` and `needs` (`RecipeStepsView.lines`, tested in `IntoWhatRunsTests`; needs compile after the regen of the three new `RecipeStep` fields); one helper (`start.line_reader_pin`) serves the plan's words and Start, so they look at the same reader (review 319). *Test:* `fichero-server/tests/unit/recipes/test_disagree_needs_no_model_5812.py`. (Not yet written: the other built-in steps, #5812: sweep for the same wording.)
 - `source.disagree.one-reader-says-which-to-add` — **[OK]** (#5812; `fichero-server/tests/unit/recipes/test_disagree_needs_no_model_5812.py`) with one reader in the plan the step
   cannot compare anything unless that reader is sampled. A vision reader is sampled (`source.disagree.recipe-step`); a reader
   that cannot be (Kraken) is not a reason to choose a model for THIS step: the line names the reader to add ("add a second
@@ -511,14 +511,14 @@ Where the readers disagree (#5665; the engine half is worker C's, the app half b
   below the page, as before. Wiring pinned by `fichero/Tests/Unit/general/Models/DisagreementWiringTests.swift`.
 - `source.disagree.popover` — **[OK]** (#5665) clicking a word lists its variants, most readers first,
   each with the readers that gave it by label and how many of how many. **Built 2026-10-11 (app):**
-  `DisagreementWordPopover`, its rows from `ReadingDisagreement.variantRows`; pinned by `ReadingDisagreementTests.swift` ("a word's popover lists its variants most readers first…").
+  `DisagreementWordPopover`, its rows from `ReadingDisagreement.variantRows`; pinned by `fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift` ("a word's popover lists its variants most readers first…").
 - `source.disagree.inspector` — **[OK]** (#5665) the Inspector shows the page's agreement and each line's,
   as percentages labelled agreement, for a page read by two readers or more. **Built 2026-10-11 (app):**
-  `ReadingAgreementInspectorSection`; pinned as above.
+  `ReadingAgreementInspectorSection`; pinned by `fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift` ("the Inspector's figures are the page's and each line's, labelled agreement").
 - `source.disagree.next-doubtful` — **[OK]** (#5665) Page › Next Doubtful Word (⌃⌘G; the Read menu became Page, #5652) and Previous Doubtful
   Word (⇧⌃⌘G) move the selection to the next or previous word below unanimous, in reading order (line by
   line, word by word), wrapping at the page's end; with none, they are disabled. **Built 2026-10-11 (app):**
-  `ReadingDisagreement.doubtful(after:)` / `(before:)` and the Read menu's buttons; pinned by `ReadingDisagreementTests.swift` ("Next Doubtful Word walks… and wraps").
+  `ReadingDisagreement.doubtful(after:)` / `(before:)` and the Read menu's buttons; pinned by `fichero/Tests/Unit/general/Models/ReadingDisagreementTests.swift` ("Next Doubtful Word walks… and wraps").
 - `source.disagree.fewer-than-two` — **[PARTIAL]** (#5665) with fewer than two readings the lens says so in one
   line and offers Read with Another Model…, which opens Set Up at the Read stage, where its model is chosen, and
   Find Where the Readers Disagree, which adds the step `find-where-readers-disagree` to the project's plan (the
@@ -586,7 +586,7 @@ Sureness and damage
   are separate fields, never combined.
 - `source.sure.editorial-facts` — **[OK]** (#4935) unclear, lost, restored, supplied, superfluous, deleted and
   added are recorded as facts with extent, reason and author.
-  **Built engine-side:** `editorial.record` / `withdraw` with extent, reason, place, certainty and author (`fichero-server/tests/unit/api/test_editorial_facts.py::test_a_fact_is_recorded_with_its_extent_reason_and_author_and_drawn_not_stored`, `fichero-server/tests/unit/api/test_editorial_facts.py::test_a_lost_stretch_with_no_text_is_recorded_by_its_extent`). The app: the Inspector's `InspectorEditorialSection` (`InspectorEditorialTests.swift`, "each fact says where, how much, why, who and how sure"); a file's own marks: below (#5179).
+  **Built engine-side:** `editorial.record` / `withdraw` with extent, reason, place, certainty and author (`fichero-server/tests/unit/api/test_editorial_facts.py::test_a_fact_is_recorded_with_its_extent_reason_and_author_and_drawn_not_stored`, `fichero-server/tests/unit/api/test_editorial_facts.py::test_a_lost_stretch_with_no_text_is_recorded_by_its_extent`). The app: the Inspector's `InspectorEditorialSection` (`fichero/Tests/Unit/general/Models/InspectorEditorialTests.swift`, "each fact says where, how much, why, who and how sure"); a file's own marks: below (#5179).
   **From a file (2026-09-28, #5179):** `format.import` writes a file's marks as facts on the reading
   it made -- PAGE `unclear {offset;length}`; TEI `<unclear>`, `<supplied>` (lost -> restored,
   omitted -> supplied), `<gap>` (a position; illegible -> unclear with no span), `<surplus>`, `<add>`
@@ -636,10 +636,10 @@ Sureness and damage
 Letterforms
 - `source.letterform.chain` — **[OK]** (#4935) a character segment can name its character, its allograph and
   its scribe's form.
-  **Built engine-side:** `letterform.describe` names character, allograph and hand (`fichero-server/tests/unit/api/test_letterforms.py::test_a_mark_names_its_chain_and_features_and_is_gathered_across_hands`). The Inspector shows it read-only (`InspectorSignsTests.swift`, "a letterform reads character › allograph › hand…").
+  **Built engine-side:** `letterform.describe` names character, allograph and hand (`fichero-server/tests/unit/api/test_letterforms.py::test_a_mark_names_its_chain_and_features_and_is_gathered_across_hands`). The Inspector shows it read-only (`fichero/Tests/Unit/general/Models/InspectorSignsTests.swift`, "a letterform reads character › allograph › hand…").
 - `source.letterform.features` — **[OK]** (#4935) a character segment can carry components and features from
   open lists.
-  **Built engine-side:** components and features from open lists; describing again supersedes and undoes (`fichero-server/tests/unit/api/test_letterforms.py::test_describing_a_mark_again_supersedes_and_undo_and_redo_swap_them_back`). The Inspector shows them (the same `InspectorSignsTests.swift` case).
+  **Built engine-side:** components and features from open lists; describing again supersedes and undoes (`fichero-server/tests/unit/api/test_letterforms.py::test_describing_a_mark_again_supersedes_and_undo_and_redo_swap_them_back`). The Inspector shows them (the same `fichero/Tests/Unit/general/Models/InspectorSignsTests.swift` case).
 - `source.letterform.compare` — **[PARTIAL]** (#4935) marks of the same character can be gathered and compared
   across hands and sources.
   **Built engine-side:** `GET /api/letterforms` gathers by character, allograph or hand across sources (`fichero-server/tests/unit/api/test_letterforms.py::test_a_mark_names_its_chain_and_features_and_is_gathered_across_hands`). **Missing:** the app shows none of it yet.
@@ -674,12 +674,17 @@ Dates
   of a diocese; a row per language for the rest of the world's calendars.
 
 Marks and descriptions
-- `source.mark.any-level` — **[OK]** (#4937; `fichero-server/tests/unit/api/test_a_mark_goes_on_any_segment_4937.py::test_a_mark_goes_on_a_segment_of_any_level`, a note, a highlight and a check (the `rating` kind) with tags, each on a region, a line and a word) notes, highlights, checks and tags go on any segment, using the same
+- `source.mark.any-level` — **[OK]** (#4937) notes, highlights, checks and tags go on any segment, using the same
   annotation records a document uses (owner: `ui/reading-markup-annotations.md`).
+  **Built:** a note, a highlight and a check (the `rating` kind) with tags, each on a region, a line and a word
+  (`fichero-server/tests/unit/api/test_a_mark_goes_on_any_segment_4937.py::test_a_mark_goes_on_a_segment_of_any_level`).
 - `source.mark.authored-sets` — **[GAP]** (#4937) marks live in named, authored sets that can be shown apart or
   together.
-- `source.mark.many-segments` — **[OK]** (#4937; `fichero-server/tests/unit/api/test_marks_on_a_selection.py::test_a_highlight_on_two_selected_lines_keeps_them_and_is_drawn_over_both`, one of them a stretch of its reading; `::test_a_mark_on_a_selection_undoes`; the segments are on one page) one mark can cover several separate segments, or a stretch of
+- `source.mark.many-segments` — **[OK]** (#4937) one mark can cover several separate segments, or a stretch of
   a reading.
+  **Built:** one mark over two lines of a page, one of them a stretch of its reading, and its undo
+  (`fichero-server/tests/unit/api/test_marks_on_a_selection.py::test_a_highlight_on_two_selected_lines_keeps_them_and_is_drawn_over_both`,
+  `fichero-server/tests/unit/api/test_marks_on_a_selection.py::test_a_mark_on_a_selection_undoes`).
 - `source.picture.described` — **[GAP]** (#4937) a non-text segment has descriptions and classifications as
   readings, with authors; one is chosen.
 

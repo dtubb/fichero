@@ -970,7 +970,8 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
 - `source.segments-pane.selection-shared` — **[OK]** (#4942) picking rows in the Segments pane makes them the
   focused Source view's selection on that page, the same selection the Order list and the Reader
   write, so the boxes light up and the Inspector follows.
-  *Correction* (read on disk 2026-11-28): a row picked in the pane goes into the window's shared selection (`InspectorPath.select` into `sharedRegionSelection`, `fichero/fichero/Views/Segments/SegmentsPaneView.swift`). Pinned by `fichero/Tests/Unit/general/Models/ListPicksReachTheSelectionTests.swift::pickIsTheSharedSelection` (the Inspector reads the pick back).
+  *Correction* (read on disk 2026-11-28): a row picked in the pane goes into the window's shared selection (`InspectorPath.select` into `sharedRegionSelection`, `fichero/fichero/Views/Segments/SegmentsPaneView.swift`). No test of this line by name was found; tagged in part for that reason.
+  **Built** (audit 2026-12-21): pinned by `fichero/Tests/Unit/general/Models/ListPicksReachTheSelectionTests.swift::pickIsTheSharedSelection` (the Inspector reads the pick back).
 - `source.segments-pane.reorders` — **[PARTIAL]** (#4942; Q5) the Segments pane reorders by drag-and-drop and by
   ⌥⌘↑ / ⌥⌘↓ / ⌥⌘⇞ / ⌥⌘⇟ through the same reading-order store and verbs as the Inspector's Order list,
   each change undoable with ⌘Z.

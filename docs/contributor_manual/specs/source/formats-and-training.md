@@ -163,10 +163,13 @@ Rules for every format
   `tests/unit/formats/test_pagexml_read.py::TestTheFileIsParsedSafely::test_an_external_entity_is_not_resolved`
   — an archival tool is exactly the program people aim at files they did not write.
 - `source.format.first-four` — **[OK]** (#4943) PageXML, ALTO, TEI and YOLO text labels are the
-  first formats built on it. All of them, and hOCR, go both ways: `tests/unit/formats/test_pagexml_round_trip.py`,
-  `test_alto.py::TestTheAltoRoundTrip` (the xlink schema is vendored, `formats/schemas/xlink.xsd`, #5082),
-  `test_tei.py::TestTheRoundTripHolds` (#4945), `test_hocr_and_yolo.py::TestYoloIsHonestAboutLosingAlmostEverything`. `first-four` is data rather than a branch: the registry is the
+  first formats built on it. **PAGE XML, hOCR and YOLO are complete both ways; ALTO reads and its
+  writer is complete but its export refuses** until the xlink schema ALTO imports is vendored (#5082);
+  TEI is the other lane's (#4945). `first-four` is data rather than a branch: the registry is the
   only thing that knows the list, and it now holds five.
+  **Built** (audit 2026-12-21): the xlink schema is vendored (`formats/schemas/xlink.xsd`, #5082) and all five go both ways:
+  `tests/unit/formats/test_pagexml_round_trip.py`, `test_alto.py::TestTheAltoRoundTrip`,
+  `test_tei.py::TestTheRoundTripHolds` (#4945), `test_hocr_and_yolo.py::TestYoloIsHonestAboutLosingAlmostEverything`.
 - `source.format.package-folder` — **[PARTIAL]** (→ #5132) a folder exported by eScriptorium or
   Transkribus, meaning page images with a PAGE XML, ALTO or hOCR file for each, dropped onto Fichero
   gives **pages carrying their passes**. It does not give a text document of raw XML beside each
@@ -587,8 +590,8 @@ Each format (one import and one export behaviour each)
   the published 4.4 schema on all 17 library pages; it did not write outlines, `Processing`, or
   tags for a type the file did not bring, and did not name outlines, editorial facts or names as
   lost. Since #6799 and #6800 it writes outlines and names the editorial facts and names it drops:
-  `source.format.alto-out-outlines`, `source.format.undeclared-losses-are-declared`. Since
-  #6801 and #6802 it writes the types and `Processing`: `source.format.kind-raw-out`, `source.format.who-made-it-out`.) `Page@LANG`, which 4.4 added, is
+  `source.format.alto-out-outlines`, `source.format.undeclared-losses-are-declared`. `Processing`
+  and the types are still missing: `source.format.who-made-it-out`, `source.format.kind-raw-out`.) `Page@LANG`, which 4.4 added, is
   written when it is a BCP 47 tag and is no longer a loss
   (`test_alto.py::TestARealHebrewExportStatesItsLanguageWhereAltoDoesNotAllowIt::test_the_page_language_is_written_back_in_4_4_and_is_no_longer_a_loss`).
   An **untranscribed** word or line is written `CONTENT=""` and not left without `String`. The schema
