@@ -144,7 +144,7 @@ class TestTheScriptSaysWhatItDidNotCheck:
         assert script.main([str(_FIXTURES), "--inputs"]) == 1
         out = capsys.readouterr().out
         # 3 no schema: the Tesseract .box (#5174) is a known, read-only format with no schema (2026-09-28).
-        assert "7 valid, 3 INVALID, 1 other version, 3 no schema, 1 unrecognised" in out
+        assert "8 valid, 4 INVALID, 1 other version, 3 no schema, 1 unrecognised" in out
 
 
 class TestTheDefaultIsOurExport:
@@ -156,8 +156,8 @@ class TestTheDefaultIsOurExport:
         assert script.main([str(_FIXTURES)]) == 0
         out = capsys.readouterr().out
         # 2 not exported: PROVENANCE.md, and the read-only Tesseract .box (#5174), which we import but never write.
-        assert "13 exported, 0 EXPORT INVALID, 0 UNREADABLE, 0 UNWRITABLE, 2 not exported" in out
-        assert "3 INVALID" in out  # the inputs, reported as information
+        assert "15 exported, 0 EXPORT INVALID, 0 UNREADABLE, 0 UNWRITABLE, 2 not exported" in out
+        assert "4 INVALID" in out  # the inputs, reported as information
 
     def test_one_invalid_export_of_ours_is_a_red(self, tmp_path, monkeypatch):
         import fichero_server.formats as formats
