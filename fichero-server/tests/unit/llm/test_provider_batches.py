@@ -33,7 +33,7 @@ def test_a_step_goes_as_a_batch_from_the_threshold_and_never_when_a_person_waits
 def test_a_recipe_batch_past_the_providers_byte_cap_is_cut_into_batches_that_fit():
     """WHY: a provider refuses a batch over its cap (256 MB Anthropic); the pages are cut into as many as fit, in order."""
     reqs = _requests(5)
-    cut = pb.cut_to_cap(reqs, cap_bytes=2 * pb.request_bytes(reqs[0]))
+    cut = list(pb.chunks(reqs, cap_bytes=2 * pb.request_bytes(reqs[0])))
     assert [len(c) for c in cut] == [2, 2, 1] and [r.key for c in cut for r in c] == [r.key for r in reqs]
 
 
@@ -376,7 +376,7 @@ def test_a_lone_request_bigger_than_the_cap_is_refused_in_words():
     """WHY (review 2, LOW): the provider would refuse the whole batch; say which page, before anything is sent."""
     (big,) = _requests(1)
     with pytest.raises(ValueError, match="larger than"):
-        pb.cut_to_cap([big], cap_bytes=pb.request_bytes(big) - 1)
+        list(pb.chunks([big], cap_bytes=pb.request_bytes(big) - 1))
 
 
 # --- what a batch costs, and the cap --------------------------------------------------------------------------------

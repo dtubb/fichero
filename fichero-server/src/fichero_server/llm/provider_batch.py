@@ -80,9 +80,6 @@ def chunks(requests: Iterable[BatchRequest], *, cap_bytes: int, max_requests: in
         yield batch
 
 
-def cut_to_cap(requests: Iterable[BatchRequest], *, cap_bytes: int, max_requests: int | None = None) -> list[list[BatchRequest]]:
-    return list(chunks(requests, cap_bytes=cap_bytes, max_requests=max_requests))
-
 
 def _is_gone(exc: Exception) -> bool:
     """The SDKs' answer for an id the provider no longer keeps (past retention): an error carrying HTTP 404."""
