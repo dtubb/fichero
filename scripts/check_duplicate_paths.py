@@ -366,6 +366,7 @@ def main() -> int:
         return 0
 
     if violations:
+        _mp = _mounted_route_prefixes(ENGINE_SRC); print("DEBUG", len(_mp), {k: v for k, v in _mp.items() if "iiif" in k or "workflows" in k}, ENGINE_SRC)
         print("Duplicate concern(s) detected:")
         for concern, occs in sorted(violations.items()):
             print(f"  - {concern}")
