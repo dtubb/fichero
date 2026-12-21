@@ -177,8 +177,8 @@ the other deleted; Stage 1 does that before anything else is built on the import
   the size and orientation PyMuPDF gave, a rotated page and an encrypted one included, and with PyMuPDF
   unimportable (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`). PDF text and metadata are
   `importer.no-agpl-pdf-dependency`.
-- `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
-  come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
+- `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text, metadata,
+  the outline and pictures come through pypdfium2, the dependency is gone from the lock, and a guard fails the
   build if `fitz` or `pymupdf` is imported again. Tests:
   `test_no_engine_module_imports_pymupdf_and_the_lock_does_not_carry_it` in
   `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`;
@@ -186,14 +186,15 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `test_no_engine_module_imports_pymupdf` in
   `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`;
   `fichero-server/tests/unit/media/test_pdf_text.py` for the reader (`media/pdf_text.py`).
-  *Built:* a PDF's info dictionary is read through pypdf (`PdfFile.metadata`;
+  *Built:* a PDF's info dictionary is read through pypdfium2 (`PdfFile.metadata`;
   `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); a page's text layer is read through
   pypdfium2 (`PdfPages.text`, the reader the import uses) by the page-text repair and by `PDFLoader`, which takes
-  its page count and info dictionary through pypdf (`PdfFile.page_count`, `PdfFile.metadata`;
+  its page count and info dictionary through pypdfium2 (`PdfFile.page_count`, `PdfFile.metadata`;
   `fichero-server/tests/unit/workflows/test_metadata_tools_never_write_page_text.py`,
   `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the chapter split and the book structure
-  read the outline through pypdf (`PdfFile.outline`), and the chapter split walks pypdf's pages only for heading
-  sizes; each page's text (`PdfPages.text`) and the page labels (`PdfPages.label`) come through pypdfium2
+  read the outline through pypdfium2 (`PdfFile.outline`), and the chapter split takes heading sizes from
+  `PdfPages.lines`, with pypdf not importable (`fichero-server/tests/unit/media/test_pdf_text.py`); each page's
+  text (`PdfPages.text`) and the page labels (`PdfPages.label`) come through pypdfium2
   (`fichero-server/tests/unit/cli/test_split_chapters.py`,
   `fichero-server/tests/unit/workflows/test_book_structure.py`); a page's words with their boxes are read through
   pypdfium2 (`PdfPages.words`, which joins pdfium's characters into words, and `rotation`), and the import (page
@@ -531,7 +532,7 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 - Tests: new: a PDF page renders to the same size and orientation through pypdfium2, a rotated page and an encrypted one included; the new tests are cases in `fichero-server/tests/unit/workflows/test_pdf_batch_render.py`
 - Size: M
 
-#### Step 2.2 — PDF text and metadata through pypdf; PyMuPDF removed (#4609)
+#### Step 2.2 — PDF text and metadata through pypdfium2; PyMuPDF removed (#4609)
 - Behaviours: `importer.no-agpl-pdf-dependency`
 - Tests: new: no module under `fichero-server/src` imports `fitz` or `pymupdf`, and neither is in the lock; new: a PDF's text and page count match the fixtures' recorded values; the new tests are cases in `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py` and `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`
 - Depends on: 2.1
