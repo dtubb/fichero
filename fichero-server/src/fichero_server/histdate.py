@@ -292,9 +292,10 @@ def parse_historical_date(
     # --- Old Style double year: "10 Feb 1723/4" or "10 February 1723/24"
     m = re.match(r"^(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})/(\d{1,2})$", low)
     if m and year_start_march:
-        day, mon_name, year_os, _year_ns = m.groups()
+        day, mon_name, year_os, year_ns = m.groups()
         month = _MONTHS.get(mon_name)
-        if month:
+        # The suffix must be the following year's last digits, and only 1 Jan to 24 Mar carry a double year (#8184).
+        if month and (month < 3 or (month == 3 and int(day) <= 24)) and int(year_ns) == (int(year_os) + 1) % 10 ** len(year_ns):
             # The double year appears only for Jan–Mar 24 dates, where the
             # historical (New Style) year is OS year + 1. Julian calendar.
             year = int(year_os) + 1
