@@ -1191,8 +1191,16 @@ def _hub_material(words: frozenset[str]) -> frozenset[str]:
     return frozenset(found)
 
 
+#: Hub tags that name a library or runtime, never a language, though some are also ISO 639-3 codes (`mlx`, `jax`).
+FRAMEWORK_TAGS = frozenset({"mlx", "jax", "tf", "onnx", "gguf", "peft", "safetensors", "kraken", "pylaia"})
+
+
 def _hub_tags(model: dict[str, Any]) -> frozenset[str] | None:
-    return _tags([t for t in model.get("tags") or [] if re.fullmatch(r"[a-z]{2,3}", str(t))])
+    """The languages a listing's tags state: only registered language codes (`names._as_tag`), never a library tag
+    (its `library_name` or `FRAMEWORK_TAGS`) that happens to look like one (#8282)."""
+    library = str(model.get("library_name") or "").lower()
+    return _tags([t for t in model.get("tags") or []
+                  if re.fullmatch(r"[a-z]{2,3}", str(t)) and t != library and t not in FRAMEWORK_TAGS])
 
 
 def _hf_card(model: dict[str, Any], what: str, how: str, wanted: frozenset[str],
