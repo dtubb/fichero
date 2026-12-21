@@ -26,7 +26,7 @@ struct RecipesWindowTests {
     }
 
     @Test func aStepShowsTheCanvasEditorThatExists() throws {
-        let editor = try read("Views/RecipesWindow/RecipesWindow.swift")
+        let editor = try read("Views/RecipesWindow/RecipesEditorView.swift")
         #expect(editor.contains("WorkflowEditor("))
         #expect(editor.contains("recipes-window.step.canvas"))
     }

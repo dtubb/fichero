@@ -295,7 +295,7 @@ extension ActivityPaneView {
             }
             .disabled(!verb.isEnabled(for: rows))
         }
-        // TODO(recipes-window.way-in.activity): a row carries no saved-workflow id, so Show in Recipes opens the row's project
+        // TODO(#7704, recipes-window.way-in.activity): a row carries no saved-workflow id, so Show in Recipes opens the row's project
         // recipe; it opens the step once the activity tree names the workflow a step ran.
         if let libraryId = rows.first?.libraryId, rows.count == 1 {
             Divider()

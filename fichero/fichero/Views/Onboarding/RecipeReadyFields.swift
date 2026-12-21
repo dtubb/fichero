@@ -87,7 +87,7 @@ struct RecipeReadyFields: View {
                     RecipeStepRunLine(store: store, step: step)
                     RecipeStepChainLine(store: store, stepId: step.id)
                     if let onOpenInEditor {
-                        // TODO: a recipe step carries no saved-workflow id; the step's id names the Recipes row until the engine returns one.
+                        // TODO(#7704): a recipe step carries no saved-workflow id; the step's id names the Recipes row until the engine returns one.
                         Button("Open in the Editor") { onOpenInEditor(step.id) }
                             .accessibilityIdentifier("recipes-window.way-in.set-up-ready")
                     }

@@ -43,87 +43,10 @@ struct RecipesWindow: View {
     }
 }
 
-/// The sidebar: search, then the five sections.
-struct RecipesSidebarView: View {
-    let library: LibraryManager.LibraryReference?
-    @Binding var query: String
-    @Binding var selection: RecipesWindowModel.Row?
-
-    private var content: RecipesSidebarModel.Library {
-        guard let library else { return .init() }
-        let store = library.recipeSetupStore
-        let steps = (store.recipe?.steps ?? []).map { store.title(of: $0) }
-        return .init(
-            projectRecipe: steps.isEmpty ? nil : (id: library.id.uuidString, title: library.displayName, steps: steps),
-            steps: library.workflowStore.workflows.map {
-                .init(id: $0.id, name: $0.displayName, folder: $0.folderPath, isLocked: $0.isSystem, isUntested: $0.isUntested)
-            },
-            tools: library.workflowStore.toolRegistry.values.map {
-                .init(name: $0.name, title: $0.displayName, category: $0.category, summary: $0.description)
-            })
-    }
-
-    var body: some View {
-        let sections = RecipesSidebarModel.sections(content, query: query)
-        List(selection: $selection) {
-            ForEach(sections, id: \.section) { entry in
-                Section(entry.section.title) {
-                    if entry.rows.isEmpty, let line = RecipesSidebarModel.emptyLine(entry.section, hasProject: library != nil) {
-                        Text(line).foregroundStyle(.secondary)
-                    }
-                    OutlineGroup(entry.rows, children: \.optionalChildren) { row in
-                        RecipesSidebarRowView(row: row)
-                    }
-                }
-            }
-        }
-        .searchable(text: $query, placement: .sidebar, prompt: "Search")
-        .accessibilityIdentifier("recipes-window.sidebar.search")
-        .task(id: library?.id) {
-            await library?.workflowStore.loadWorkflowsIfNeeded()
-            _ = try? await library?.workflowStore.loadToolRegistry()
-        }
-    }
-}
-
-private extension RecipesSidebarModel.SidebarRow {
-    var optionalChildren: [RecipesSidebarModel.SidebarRow]? { children.isEmpty ? nil : children }
-}
-
-private struct RecipesSidebarRowView: View {
-    let row: RecipesSidebarModel.SidebarRow
-
-    var body: some View {
-        HStack {
-            Text(row.title)
-            Spacer()
-            if let state = row.state { Text(state.rawValue).font(.caption).foregroundStyle(.secondary) }
-            if let count = row.count { Text("\(count)").font(.caption).foregroundStyle(.secondary) }
-        }
-        .tag(row.row)
-        .accessibilityIdentifier("recipes-window.sidebar.row.\(row.id)")
-    }
-}
-
-/// The editor: a step shows the canvas editor that exists, and a built-in step is read-only there.
-struct RecipesEditorView: View {
-    let library: LibraryManager.LibraryReference
-    let selection: RecipesWindowModel.Row?
-    @State private var workflow = Workflow(name: "", description: "")
-
-    var body: some View {
-        switch selection {
-        case .step(let id):
-            let item = library.workflowStore.workflows.first { $0.id == id }
-            WorkflowEditor(
-                selectedWorkflow: item, editingWorkflow: $workflow, displayMode: .icon, selectedDocumentIds: [])
-                .accessibilityIdentifier("recipes-window.step.canvas")
-                .task(id: id) {
-                    if let full = try? await library.workflowStore.getWorkflow(id) { workflow = Workflow(from: full) }
-                }
-        default:
-            ContentUnavailableView("Choose a recipe, step or tool.", systemImage: "list.bullet.rectangle")
-        }
-    }
+#Preview("The Recipes window") {
+    RecipesWindow()
+        .environment(LibraryManager.shared)
+        .environment(WorkflowExecutionObserver())
+        .frame(width: 1100, height: 600)
 }
 #endif

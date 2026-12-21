@@ -46,7 +46,7 @@ struct RecipesInspectorView: View {
             switch tab {
             case .step: stepTab
             case .teach:
-                // TODO(recipes-window.inspector.follows-the-selection): Teach Step waits for the teach route that names a step.
+                // TODO(#7705, recipes-window.inspector.follows-the-selection): Teach Step waits for the teach route that names a step.
                 ContentUnavailableView("Teach this step with pages you have corrected.", systemImage: "graduationcap")
             case .runs:
                 Form {
@@ -112,5 +112,10 @@ struct RecipesInspectorView: View {
         }
         .formStyle(.grouped)
     }
+}
+
+#Preview("The Recipes Inspector on a step") {
+    RecipesInspectorView(library: LibraryPreviewFixtures.library, selection: .step("preview"))
+        .frame(width: 300, height: 480)
 }
 #endif
