@@ -67,7 +67,9 @@ struct TaxonomyBrowserView: View {
             failure = nil
         } catch {
             rows = []
-            failure = String(localized: "The categories could not be read.", comment: "Taxonomy browser: shown when the categories cannot be loaded")
+            failure = String(
+                localized: "The categories could not be read.",
+                comment: "Taxonomy browser: shown when the categories cannot be loaded")
         }
         loaded = true
     }
