@@ -118,8 +118,8 @@ async def _fetch() -> None:
 
 
 async def ensure_catalogue(config: Any) -> None:
-    """Read the catalogue when a call to OpenRouter is about to be made and the facts are missing or old. Never raises:
-    a catalogue that cannot be read leaves the facts as they were (``unknown`` for a model never seen). Not under pytest:
+    """Read the catalogue when a call to OpenRouter is about to be made and the facts are missing or old. Raises nothing for a network, HTTP or
+    parse failure: a catalogue that cannot be read leaves the facts as they were (``unknown`` for a model never seen). Not under pytest:
     a test hands its catalogue to ``set_catalogue``."""
     global _inflight, _tried_at
     if not _is_openrouter(config) or os.environ.get("PYTEST_CURRENT_TEST"):
@@ -134,9 +134,11 @@ async def ensure_catalogue(config: Any) -> None:
             return
         _tried_at = now
         task = _inflight = loop.create_task(_fetch())
+    import httpx
+
     try:
         await asyncio.shield(task)
-    except Exception as exc:  # noqa: BLE001 -- the catalogue is a help, never a reason a read fails
+    except (httpx.HTTPError, ValueError, OSError) as exc:  # the catalogue is a help, never a reason a read fails
         logger.warning("reasoning policy: OpenRouter's catalogue could not be read (%s); reasoning is asked off and a "
                        "refusal that says it is mandatory is retried with the least effort", type(exc).__name__)
 
