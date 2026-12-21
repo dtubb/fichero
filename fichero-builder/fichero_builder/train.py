@@ -64,12 +64,13 @@ class Cfg:
     reds_fix_after_min: float = 120.0  # local.reds.each-entry-has-a-fix-step-a-cap-and-an-end: an entry this old with no fix step gets one
     reds_max: int = 25  # more entries: one alert, and no new flaky entry while over
     reds_expire_h: float = 72.0  # an entry this old: one alert naming it and its fix step
+    areas: dict = field(default_factory=dict)  # local.train.settings-per-area: {area: {AREA_KEYS key: value}} from `[train.<area>]`; train_areas.overlay applies it
 
 
 def load(rules: dict) -> Cfg:
     """`[train]` of the rules; a missing table is the defaults, an unknown key or a bad value refuses."""
     t = rules.get("train", {})
-    if unknown := sorted(set(t) - KEYS):
+    if unknown := sorted(set(t) - KEYS - {"docs", "app", "other"}):
         raise ValueError(f"harness.toml [train]: unknown keys {unknown}")
     cfg = Cfg(enabled=bool(t.get("enabled", True)), min_steps=int(t.get("min_steps", 4)), max_wait_min=float(t.get("max_wait_min", 45)),
               max_run_min=float(t.get("max_run_min", 30)), max_steps=int(t.get("max_steps", 6)), overlap=int(t.get("overlap", 1)),
@@ -80,8 +81,6 @@ def load(rules: dict) -> Cfg:
               by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
               python_at_once=bool(t.get("python_at_once", False)), overlap_min_green=int(t.get("overlap_min_green", 4)),
               gather_min=float(t.get("gather_min", 0)), lone_wait_min=float(t.get("lone_wait_min", 0)), hosted_track=str(t.get("hosted_track", "off")), hosted_min_steps=int(t.get("hosted_min_steps", 3)), reds_list=bool(t.get("reds_list", False)), reds_never=tuple(t.get("reds_never", ())), reds_fix_after_min=float(t.get("reds_fix_after_min", 120)), reds_max=int(t.get("reds_max", 25)), reds_expire_h=float(t.get("reds_expire_h", 72)))
-    if not (0 <= cfg.gather_min <= cfg.max_wait_min and 0 <= cfg.lone_wait_min <= cfg.max_wait_min):
-        raise ValueError("harness.toml [train]: gather_min and lone_wait_min are 0 (off) to max_wait_min minutes")
     if t.get("security_perf", False) not in (True, False, "train", "tip"):
         raise ValueError('harness.toml [train]: security_perf is true, false, "train" or "tip"')
     if cfg.scans_at_tip and not rules.get("tip", {}).get("every_min", 0) > 0:
@@ -100,7 +99,8 @@ def load(rules: dict) -> Cfg:
         raise ValueError("harness.toml [train]: size_min is 1 (no floor) or more")
     if cfg.min_steps < 1 or cfg.max_steps < 1 or cfg.max_wait_min <= 0 or cfg.max_run_min <= 0:
         raise ValueError("harness.toml [train]: min_steps and max_steps must be at least 1, max_wait_min and max_run_min above 0")
-    return cfg
+    from fichero_builder import train_areas
+    return train_areas.apply(cfg, t)
 
 
 def size_after(size: int, res: Result, cfg: Cfg) -> int:

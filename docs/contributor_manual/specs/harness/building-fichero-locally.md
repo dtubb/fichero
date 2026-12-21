@@ -1749,6 +1749,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `[train].max_wait_min` (default 45). One train runs at a time by default; with `[train].overlap = 2` a second one may start on the
   first's candidate (`local.train.second-train-on-the-first`), never more than two.
 - `local.train.lone-step-leaves-early` [OK] (#8217) — with `[train].lone_wait_min` (minutes; 0 or unset = off; at most `max_wait_min`; live 3), fewer waiting steps than `min_steps` and the oldest has waited that long: the train starts without waiting for `min_steps` or `max_wait_min` when no waiting step touches Swift code (area `docs` or `other` only), no train is running, and no step of the same area (or an unclassified one) is in its check or review now (such a step rides along, `local.train.gathers-what-is-near`). Swift batching, a running train and an imminent companion keep today's wait. Live `gather_min` is 1 (was 5), so the gather hold ends before the lone wait. Tests: `fichero-builder/tests/test_train_queue.py::test_a_lone_non_swift_step_leaves_after_lone_wait_min_not_max_wait_min`, `::test_a_lone_step_waits_for_an_imminent_same_area_companion_but_not_another_area`, `::test_a_lone_swift_step_and_a_busy_runner_keep_batching`.
+- `local.train.settings-per-area` [OK] (#8219) — `[train.<area>]` tables (one each for the docs area, the Swift-code area and `other`) (keys `min_steps`, `max_wait_min`, `gather_min`, `lone_wait_min` only; any other key refuses the load, and each area's merged values pass the same range checks as `[train]`) lay their values over `[train]` for that area's boarding decision (`train_areas.overlay`, read by `queue._is_due` and `queue._gathering`): the due test, the gather hold and the lone leave. An area with no table keeps `[train]`. Live: `other` boards a pair or, alone, after 2 min (`max_wait_min` 5, `gather_min` 0.5); the Swift area keeps batching (`min_steps` 3, `max_wait_min` 15, `gather_min` 3). Tests: `fichero-builder/tests/test_train_queue.py::test_an_area_table_overrides_boarding_for_that_area_only`, `::test_area_tables_are_validated`.
 - `local.train.one-candidate-run` [OK] (#6589; test `fichero-builder/tests/test_train_queue.py::test_four_green_steps_land_together_after_one_swift_run`; `fichero-builder/tests/test_train_queue.py::test_a_merge_conflict_drops_one_step_and_the_train_goes_on`) — a train merges every waiting step's head onto the land branch in queue order into a
   throwaway candidate and runs the build, the Swift tests, the UI pass and the unit tier on it once. A step that does not merge
   cleanly is sent back with the conflict and the rest go on. A green candidate lands every step in it. A conflict in only
@@ -2036,12 +2037,16 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `burn-<milestone>` (the milestone `(none)` is the lane `burn-unplaced`). It adds the lane to `[loop].only` and queues its first
   step: `spec-1` (write or convert the milestone's spec; the `Spec` and `Builder format` cells of `specs/build-order.md` say which)
   when the milestone has no spec in the builder's format, else `burn-1`. **Continuation:** when a `burn-N` step lands, the loop
-  applies its verdicts and queues `burn-<N+1>` from what is still open, a batch of at most 30 issues, smallest text first; the lane
+  applies its verdicts, queues one coding step `burn-<N>-<issue>` for each `never-done` verdict, then `burn-<N+1>` over the other open
+  issues, a batch of at most 10, smallest text first (#8219: was 30, triaged and built in one session, now triaged read-only first); the lane
   ends with a `burn` row when nothing is open that the builder may work; a step already queued is never queued twice.
-  **Verdicts:** each step's worker triages every issue in its brief before writing code and writes one JSON row an issue to
+  **Triage step:** `burn-<N>` is read-only (queue step fields `read_only` and `model_role`): it runs on the `[models].triage` role (Haiku)
+  instead of the lane's, in a session of its own, writes no commit, and lands on its DONE with no check, review or train; with its
+  verdict file missing it is blocked, not landed. A coding step has one issue, the lane's own role and the normal ladder.
+  **Verdicts:** each triage step's worker reads every issue in its brief, builds nothing, and writes one JSON row an issue to
   `<workroot>/<lane>/verdicts-<step>.jsonl` (the worker has no GitHub token): `done`, `obsolete` and `duplicate` close the issue
   with the evidence as a comment (a duplicate names `of`), `partial` rewrites the issue text to what is left, `never-done` is built
-  by the step and closed by its `Fixes #N`, `owner` labels it `awaiting-owner` with the one-line question, `place` moves an
+  by its own coding step and closed by its `Fixes #N`, `owner` labels it `awaiting-owner` with the one-line question, `place` moves an
   unplaced issue to a milestone. The file is data: a row for an issue outside the step, an unknown verdict, a missing verdict or a
   closing verdict with no evidence changes nothing and is a `burn` row. **Never close an owner's issue:** an issue labelled
   `awaiting-owner` or `owner` is never briefed and never closed by a burn verdict, the labels re-read live when the verdict is
@@ -2056,7 +2061,11 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `::test_a_forged_or_incomplete_verdict_file_changes_nothing`, `::test_place_moves_an_unplaced_issue`,
   `::test_add_lane_picks_spec_1_without_a_builder_spec_and_burn_1_with_one`,
   `::test_unplaced_pass_is_a_triage_only_step_that_ticks_first`, `::test_counts_per_milestone_open_closed_this_week_and_verdicts`,
-  `::test_landing_a_burn_step_applies_and_continues`, `::test_console_roadmap_carries_the_burn_counts`.
+  `::test_landing_a_burn_step_applies_and_continues`, `::test_console_roadmap_carries_the_burn_counts`,
+  `::test_a_triage_batch_is_ten_and_its_brief_is_read_only`, `::test_a_triage_step_is_queued_read_only_on_the_triage_role`,
+  `::test_never_done_issues_get_one_issue_coding_steps_before_the_next_triage`, `::test_a_coding_step_landing_queues_nothing`,
+  `::test_queue_add_records_read_only_and_model_role`, `::test_a_read_only_step_lands_on_its_done_with_no_commit_check_or_train`,
+  `::test_a_step_runs_on_its_own_role_in_a_session_of_its_own`.
 - `dev-workflows.tool.work` [PARTIAL] (#6116) — `builder work --brief FILE --worktree W --name N --issues N...` is the build,
   check, review and land chain as one process: `builder run`, then on end `done` the worktree's commits as patches
   (`git format-patch` over `origin/<[land].branch>` into `<state>/patches-<name>/`), the branch fetched into

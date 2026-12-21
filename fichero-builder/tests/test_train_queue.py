@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import check_tool, ci, journal, queue, train
+from fichero_builder import check_tool, ci, journal, queue, train, train_areas
 from test_queue_verb import Fake
 
 
@@ -2094,3 +2094,19 @@ def test_a_lone_swift_step_and_a_busy_runner_keep_batching(world):
     assert queue._is_due(waiting, [], "") and train.load({"train": {"lone_wait_min": 3}}).lone_wait_min == 3
     with pytest.raises(ValueError, match="lone_wait_min"):
         train.load({"train": {"lone_wait_min": 99}})
+
+
+def test_an_area_table_overrides_boarding_for_that_area_only(world):
+    """local.train.settings-per-area: [train.other] max_wait_min boards an "other" step early; an app step keeps [train]'s."""
+    clock, waiting = _lone_world(world, n=1)
+    queue.TRAIN[0] = train.load({"train": {"by_area": True, "min_steps": 3, "max_wait_min": 15, "other": {"max_wait_min": 2, "min_steps": 1}}})
+    clock.t += 3 * 60
+    assert queue._is_due(waiting, [], "", 0, "other") and not queue._is_due(waiting, [], "", 0, "app")
+
+
+def test_area_tables_are_validated():
+    cfg = train.load({"train": {"min_steps": 3, "max_wait_min": 15, "app": {"min_steps": 2, "gather_min": 3}}})
+    assert (train_areas.overlay(cfg, "app").min_steps, train_areas.overlay(cfg, "app").gather_min, train_areas.overlay(cfg, "other").min_steps, cfg.areas["app"]) == (2, 3.0, 3, {"min_steps": 2, "gather_min": 3.0})
+    for bad in ({"app": {"max_steps": 2}}, {"app": {"gather_min": 99}}, {"docs": 3}, {"lone_wait_min": 3, "other": {"lone_wait_min": 99}}):
+        with pytest.raises(ValueError, match=r"\[train"):
+            train.load({"train": {"max_wait_min": 15, **bad}})

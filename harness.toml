@@ -634,6 +634,17 @@ overlap_min_green = 4  # manager 2026-12-06 21:35: two trains at once collide on
 python_at_once = true  # manager 2026-12-06 16:31: each Python rung on its own runner slot (owner: use every machine)
 size_floor = 0  # manager 2026-12-07 Fable landing review: small light trains, one at a time; was 4
 
+[train.other]  # manager 2026-12-19 OWNER (#8219, local.train.settings-per-area): Python and other steps are cheap to run: a pair leaves fast, a lone one after 2 min
+min_steps = 2
+max_wait_min = 5
+gather_min = 0.5
+lone_wait_min = 2
+
+[train.app]  # same: a Swift build is paid per train, so app steps keep batching (these are [train]'s values, now this area's own)
+min_steps = 3
+max_wait_min = 15
+gather_min = 3
+
 [review]
 beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap rungs, not after them (sink 3)
 
@@ -693,6 +704,7 @@ spec-writer = { provider = "claude-code", model = "opus" }
 opus-builder = { provider = "claude-code", model = "sonnet" }  # OWNER 2026-12-04: Sonnet writes code (11-30 ruling), was opus; owner 2026-12-01: an Opus implementer for the builder speed gains (lane builder-gains)
 haiku-trial = { provider = "claude-code", model = "haiku" }  # owner 2026-11-21 (B11): Haiku trial on SwiftLint/ruff batches and tests for existing code, 20 steps a kind, measured against Sonnet
 helper = { provider = "claude-code", model = "haiku" }
+triage = { provider = "claude-code", model = "haiku" }  # manager 2026-12-19 OWNER (#8219): a burn triage step reads issues and writes verdicts only; Haiku (dev-workflows.tool.burn)
 manager = { provider = "claude-code", model = "haiku" }  # reads alerts and answers them (dev-workflows.run.loop-roles)
 researcher = { provider = "claude-code", model = "sonnet" }
 # owner 2026-11-18: a lane runs its worker on this role (`builder queue add --role maintainer-fable`); its handoff mark is 85 % of `context`
