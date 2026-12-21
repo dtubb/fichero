@@ -12,8 +12,9 @@ import pytest
 from PIL import Image
 
 from fichero_server import llm
-from fichero_server.llm import LLMConfig
+from fichero_server.llm import LLMConfig, usage
 from fichero_server.llm.read_guard import ModelText
+from fichero_server.observability import episodes
 from tests.unit.workflows.test_review_step_precise_errors_8113 import _read
 
 
@@ -23,7 +24,19 @@ def _png_uri() -> tuple[str, int]:
     return "data:image/png;base64," + base64.b64encode(out.getvalue()).decode(), len(out.getvalue())
 
 
-def test_the_openrouter_metadata_rides_the_answer(monkeypatch):
+@pytest.fixture
+def library(tmp_path, monkeypatch):
+    monkeypatch.setattr(usage, "_registry_entry", lambda model, provider="": {
+        "input_cost_per_token": 1e-6, "output_cost_per_token": 1e-5, "max_output_tokens": 8192})
+    folder = tmp_path / "Cap.fichero" / "recipe"
+    folder.mkdir(parents=True)
+    (folder / "setup.yaml").write_text("cloud_allowed: true\n", encoding="utf-8")
+    token = episodes.set_library(str(tmp_path / "Cap.fichero"))
+    yield
+    episodes._episode_library_path.reset(token)
+
+
+def test_the_openrouter_metadata_rides_the_answer(library, monkeypatch):
     meta = {"finish_reason": "stop", "native_finish_reason": "content_filter", "provider": "Anthropic",
             "model_name": "anthropic/claude-sonnet", "secret": "do not carry"}
     answer = SimpleNamespace(content="", usage_metadata=None, response_metadata=meta)
