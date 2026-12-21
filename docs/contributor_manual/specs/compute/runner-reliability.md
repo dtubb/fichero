@@ -253,6 +253,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   Continue enables when the wait is up. *Test:* `fichero/Tests/Unit/general/Views/RunFailureAlertTests.swift` (extend: a `no-credit`
   pause builds one prompt with those buttons; two pages meeting it build one prompt), `fichero/Tests/Unit/general/Models/CreditPausePromptTests.swift`
   (`oneDialoguePerCause`, `dialogueHoldsEveryRun`). Built for `no-credit` (`CreditPausePrompt.isCreditPause` reads `kind == "no-credit"` only); the other pausing kinds raise no dialogue yet.
+- `runner.surface.page-failure-keeps-provider-diagnostics` — **[OK]** (#8268) a page that fails empty or declined keeps the facts that tell a provider's
+  refusal from a fault of Fichero's own page rendering, in the failure's detail: OpenRouter's native finish reason, the upstream provider, the page
+  (file and number) and the sent image's size and byte count. Only those named facts, each cut to one short line; never the image's data nor the
+  model's text. *Test:* `fichero-server/tests/unit/workflows/test_pdf_provider_diagnostics_8268.py` (mocked OpenRouter metadata).
 - `runner.surface.one-row-one-alert` — **[PARTIAL]** (#6354, #6597, #6599) the failure is shown in the Activity row (the
   kind's ≤ 8 row words and its fix button; `activity.pane.failure-with-its-fix-in-the-row`), in the opened run, and as the
   one alert; a job row never carries exception text (`activity.failure.no-raw-text-ever`). Built: `failed_reason` writes row
