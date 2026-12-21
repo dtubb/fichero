@@ -79,3 +79,20 @@ def test_declared_styles_and_their_references_survive_a_round_trip():
     assert {s["ID"] for s in page.foreign["alto:Styles"]} == {"ts_bold", "ps_c"}
     assert _word(page, "Dns").foreign["alto:STYLEREFS"] == "ts_bold"
     assert data.index(b"<Styles") < data.index(b"<Tags")
+
+
+def test_import_gives_the_document_the_pages_language_when_it_has_none(db, client):
+    from fichero_server.models import Document as Doc
+
+    doc = Doc(name="y.jpg", doc_type=DocType.file, file_type=FileType.image, path="/p/y.jpg", status=Status.completed)
+    db.save(doc)
+    assert client.post(f"/api/documents/{doc.id}/import", files={"file": ("probe.xml", PROBE, "application/xml")}).status_code == 200
+    stored = db.get(Doc, doc.id)
+    assert stored.language == "Latin"
+    assert stored.language_meta["level"] == "document" and stored.language_meta["source"] == "metadata"
+
+    other = Doc(name="z.jpg", doc_type=DocType.file, file_type=FileType.image, path="/p/z.jpg", status=Status.completed,
+                language="German", language_meta={"status": "known", "source": "user", "level": "document"})
+    db.save(other)
+    assert client.post(f"/api/documents/{other.id}/import", files={"file": ("probe.xml", PROBE, "application/xml")}).status_code == 200
+    assert db.get(Doc, other.id).language == "German"

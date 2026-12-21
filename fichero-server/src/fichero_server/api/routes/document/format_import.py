@@ -684,6 +684,19 @@ def write_page_into_library(
     )
     db.save(pass_row)
 
+    # The page's own language (ALTO `Page@LANG`, hOCR/TEI root) goes on the document when the document states
+    # none, so its lines inherit it; a language a person or an earlier run set is never overwritten.
+    owner = db.get(Document, document_id)
+    if page.language and owner is not None and not owner.language and not owner.language_meta:
+        from fichero_server.llm.language_policy import LEVEL_DOCUMENT, SOURCE_METADATA, STATUS_KNOWN, build_language_meta
+
+        owner.language = canonical_language(page.language)
+        owner.language_meta = build_language_meta(
+            status=STATUS_KNOWN, source=SOURCE_METADATA, level=LEVEL_DOCUMENT,
+            basis=f"stated by the imported {format_name} file's page",
+        )
+        db.save(owner)
+
     # The file's own ids are resolved to OURS here and nowhere else: a format's ref
     # is how the file refers to itself, never an id we store.
     rows: list[Segment] = []
