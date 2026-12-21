@@ -560,6 +560,8 @@ def _action_reapply_copy(
 ) -> tuple[dict, ChangeSpec]:
     from fichero_server.api.routes.document.documents import restore_documents_impl
 
+    if not ctx.is_undo:
+        raise HTTPException(403, "classification.reapply_copy only puts back a reverted copy; it is reached by undo alone")
     original_documents = _documents_now(db, params.documents)
     for snapshot in params.values:
         db.save(ClassificationValue(**snapshot))
@@ -627,6 +629,11 @@ def _action_patch_value(
 def _action_delete_value(
     db: Database, params: ClassificationDeleteParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
+    from fichero_server.models.entity_taxonomy import TREES
+
+    existing = db.get(ClassificationValue, params.value_id)
+    if existing is not None and existing.dimension in TREES and (ctx.run_id or ctx.via_mcp):
+        raise HTTPException(403, "a person edits the categories; a model proposes into them and never deletes one")
     deleted = delete_value_impl(db, params.value_id)
     before = _snap_value(deleted)
     spec = ChangeSpec(
@@ -649,7 +656,9 @@ def _action_delete_value(
 def _action_restore_value(
     db: Database, params: ClassificationRestoreParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    """Re-create a deleted value from its snapshot (preserving its id)."""
+    """Re-create a deleted value from its snapshot (preserving its id); reached by undo alone."""
+    if not ctx.is_undo:
+        raise HTTPException(403, "classification.restore only puts back what a delete removed; it is reached by undo alone")
     value = ClassificationValue(**params.snapshot)
     db.save(value)
     after = _snap_value(value)
