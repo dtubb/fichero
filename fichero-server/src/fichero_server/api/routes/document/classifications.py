@@ -172,14 +172,19 @@ def _validate_prototype_schema(
         raise HTTPException(422, str(exc)) from exc
 
 
-def _check_category_parent(db: Database, dimension: ClassificationDimension, parent_key: str | None) -> None:
-    """A category's parent is in its own tree: a person is never under a thing (`kg.card.person-is-never-under-thing`)."""
-    from fichero_server.models.entity_taxonomy import TREES, TaxonomyError, check_parent
+def _check_category_parent(
+    db: Database, dimension: ClassificationDimension, parent_key: str | None, *, key: str | None = None
+) -> None:
+    """A category's parent is in its own tree: a person is never under a thing (`kg.card.person-is-never-under-thing`).
+    With `key` (a move), the parent is not the category itself nor beneath it: a cycle would break every read of the tree."""
+    from fichero_server.models.entity_taxonomy import TREES, TaxonomyError, ancestry, check_parent
 
     if dimension not in TREES:
         return
     try:
         check_parent(db, dimension, parent_key)
+        if key is not None and parent_key is not None and key in ancestry(db, parent_key):
+            raise TaxonomyError(f"{key!r} cannot go under {parent_key!r}, which is beneath it")
     except TaxonomyError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -249,7 +254,7 @@ def patch_value_impl(
     if request.attributes is not None:
         _validate_prototype_schema(value.dimension, request.attributes, db=db, key=value.key)
     if request.parent_key is not None:
-        _check_category_parent(db, value.dimension, request.parent_key)
+        _check_category_parent(db, value.dimension, request.parent_key, key=value.key)
     for field, val in request.model_dump(exclude_unset=True).items():
         setattr(value, field, val)
     value.updated_at = utc_now()
@@ -579,6 +584,10 @@ def _action_patch_value(
     existing = db.get(ClassificationValue, params.value_id)
     if existing is None:
         raise HTTPException(404, f"Value not found: {params.value_id}")
+    from fichero_server.models.entity_taxonomy import TREES
+
+    if existing.dimension in TREES and (ctx.run_id or ctx.via_mcp):
+        raise HTTPException(403, "a person edits the categories; a model proposes into them and never renames, moves or retires one")
     before = _snap_value(existing)
     patch = ClassificationPatchRequest(
         **params.model_dump(exclude={"value_id"}, exclude_unset=True)

@@ -80,3 +80,35 @@ def test_the_agent_account_over_mcp_proposes_but_never_decides(db):
     with pytest.raises(HTTPException) as e:
         registry.invoke(db, "taxonomy.decide_membership", {"entity_id": eid, "category_key": "tools", "accept": True}, agent)
     assert e.value.status_code == 403
+
+
+def _two_levels(db):
+    import fichero_server.api.routes.document.classifications  # noqa: F401  (registers classification.*)
+
+    top = ClassificationValue(dimension=ClassificationDimension.thing_category, key="tools", label="Tools")
+    low = ClassificationValue(dimension=ClassificationDimension.thing_category, key="spades", label="Spades", parent_key="tools")
+    db.save(top)
+    db.save(low)
+    return top, low
+
+
+def test_a_model_or_agent_never_edits_a_category(db):
+    top, _ = _two_levels(db)
+    for ctx in (ActionContext(actor="model", library_path=LIB, run_id="r1"),
+                ActionContext(actor="agent", library_path=LIB, via_mcp=True)):
+        with pytest.raises(HTTPException) as e:
+            registry.invoke(db, "classification.patch", {"value_id": top.id, "label": "Gear"}, ctx)
+        assert e.value.status_code == 403
+    assert db.get(ClassificationValue, top.id).label == "Tools"
+    ui = ActionContext(actor="ui", library_path=LIB)
+    assert registry.invoke(db, "classification.patch", {"value_id": top.id, "label": "Gear"}, ui).result["label"] == "Gear"
+
+
+def test_a_category_cannot_move_under_itself_or_its_descendant(db):
+    top, low = _two_levels(db)
+    ui = ActionContext(actor="ui", library_path=LIB)
+    for value, parent in ((top, "spades"), (top, "tools")):
+        with pytest.raises(HTTPException) as e:
+            registry.invoke(db, "classification.patch", {"value_id": value.id, "parent_key": parent}, ui)
+        assert e.value.status_code == 422
+    assert db.get(ClassificationValue, top.id).parent_key is None
