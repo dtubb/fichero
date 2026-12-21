@@ -205,6 +205,20 @@ def _as_tag(value: str) -> str | None:
     return None if tag is None else (f"{tag}-{rest}" if rest else tag)
 
 
+#: Library and runtime tags that are also ISO 639-3 codes (`mlx`, `jax`) but never languages (#8282).
+FRAMEWORK_TAGS = frozenset({"mlx", "jax", "tf", "onnx", "gguf", "peft", "safetensors", "kraken", "pylaia"})
+
+
+def hub_tags(model: dict) -> frozenset[str] | None:
+    """The languages a Hub listing's tags state: registered language codes only, never its library or a framework
+    tag that is also a code; None when it states none (#8282)."""
+    library = str(model.get("library_name") or "").lower()
+    codes = (_as_tag(str(t)) for t in model.get("tags") or []
+             if len(str(t)) in (2, 3) and str(t).isascii() and str(t).islower() and str(t).isalpha()
+             and t != library and t not in FRAMEWORK_TAGS)
+    return frozenset(c for c in codes if c) or None
+
+
 def resolve_language(value: str) -> str:
     """A language's tag for what setup was given: a tag stays a tag (an ISO 639-2/3 code becomes the
     BCP 47 tag, `spa` -> `es`); a name resolves when exactly one language has it ("spanish" -> `es`).

@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from fichero_server.recipes.assemble import Answers, Card
+from fichero_server.recipes.names import hub_tags as _hub_tags
 from fichero_server.llm.local_model_facts import GIB, gib
 
 logger = logging.getLogger(__name__)
@@ -1189,10 +1190,6 @@ def _hub_material(words: frozenset[str]) -> frozenset[str]:
     if words & {"print", "printed", "newspaper", "newspapers"}:
         found.add("print")
     return frozenset(found)
-
-
-def _hub_tags(model: dict[str, Any]) -> frozenset[str] | None:
-    return _tags([t for t in model.get("tags") or [] if re.fullmatch(r"[a-z]{2,3}", str(t))])
 
 
 def _hf_card(model: dict[str, Any], what: str, how: str, wanted: frozenset[str],
