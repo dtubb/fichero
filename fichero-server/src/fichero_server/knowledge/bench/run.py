@@ -12,15 +12,28 @@ from typing import Any
 from fichero_server.knowledge import svo_gold
 from fichero_server.knowledge.bench import datasets, scorer
 
-_MARKERS = str.maketrans("", "", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 
 
 def predict_entities(text: str, language: str) -> list[dict[str, Any]]:
     from fichero_server.importers.nlp_draft import passes_draft_quality_gate
     from fichero_server.knowledge import spacy_ner
 
-    return [{"start": s.start, "end": s.end, "type": s.fichero_type, "id": None}
-            for s in spacy_ner.extract_entities(text, language=language) if passes_draft_quality_gate(s.text, s.fichero_type)]
+    return [{"start": start, "end": end, "type": s.fichero_type, "id": None, "text": s.text}
+            for s in spacy_ner.extract_entities(text, language=language) if passes_draft_quality_gate(s.text, s.fichero_type)
+            for start, end in (s.occurrences or ((s.start, s.end),))]
+
+
+def assign_ids(per_doc: list[list[dict[str, Any]]]) -> None:
+    """Give each predicted mention the id of its alias cluster over the whole language's mentions: the engine's own merge
+    (`spacy_ner.cluster_aliases`), so the merge scores measure it."""
+    from fichero_server.knowledge import spacy_ner
+
+    spans = {(m["text"], m["type"]): spacy_ner.EntitySpan(text=m["text"], fichero_type=m["type"], start=0, end=0, label="")
+             for preds in per_doc for m in preds}
+    canonical = {(name, c.fichero_type): c.text for c, aliases in spacy_ner.cluster_aliases(list(spans.values())).items() for name in (c.text, *aliases)}
+    for preds in per_doc:
+        for m in preds:
+            m["id"] = f"{m['type']}:{canonical[(m['text'], m['type'])]}"
 
 
 def predict_triples(text: str, language: str) -> list[dict[str, Any]]:
@@ -41,16 +54,11 @@ def _unavailable(language: str, step: str) -> str | None:
 
 
 def name_only(triples: list[dict[str, Any]]) -> dict[str, Any]:
-    """The sentences the paragraph renderer writes for these statements, and how many say only an entity's name."""
-    from fichero_server.knowledge.paragraph import render_paragraph_claims
-    from fichero_server.models.knowledge import KnowledgeClaim
+    """The sentences the claim-text composer writes for these statements, and how many say only an entity's name."""
+    from fichero_server.knowledge._common import compose_claim_sentence
 
     names = [t[k] for t in triples for k in ("subject", "object") if t[k]]
-    sentences = [
-        render_paragraph_claims([KnowledgeClaim(text=t["subject"] or t["object"], svo_subject=t["subject"], svo_verb=t["relation"],
-                                                svo_object=t["object"])]).text.translate(_MARKERS)
-        for t in triples
-    ]
+    sentences = [compose_claim_sentence(t["subject"], t["relation"], t["object"]) for t in triples]
     return scorer.name_only_share(sentences, names)
 
 
@@ -68,7 +76,9 @@ def run_dataset(name: str, *, limit: int | None = None, languages: set[str] | No
         if why:
             skipped[lang] = why
         elif step == "entities":
-            results[lang] = scorer.score_entities([{"gold": d["mentions"], "pred": predict_entities(d["text"], lang)} for d in rows])
+            preds = [predict_entities(d["text"], lang) for d in rows]
+            assign_ids(preds)
+            results[lang] = scorer.score_entities([{"gold": d["mentions"], "pred": p} for d, p in zip(rows, preds)])
         else:
             pairs = [{"gold": d["triples"], "pred": predict_triples(d["text"], lang)} for d in rows]
             results[lang] = {**scorer.score_statements(pairs), "paragraph": name_only([t for p in pairs for t in p["pred"]])}

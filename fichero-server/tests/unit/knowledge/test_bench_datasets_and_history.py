@@ -57,10 +57,16 @@ def test_a_language_without_a_model_is_skipped_not_scored(monkeypatch):
     docs = [{"language": "es", "text": "t", "mentions": ENTITY_DOC["gold"]}, {"language": "la", "text": "t", "mentions": []}]
     monkeypatch.setitem(datasets.LOADERS, "fake", ("entities", lambda **kw: docs))
     monkeypatch.setattr(run, "_unavailable", lambda lang, step: "no model" if lang == "la" else None)
-    monkeypatch.setattr(run, "predict_entities", lambda text, lang: ENTITY_DOC["pred"])
+    monkeypatch.setattr(run, "predict_entities", lambda text, lang: [{**m, "text": "x"} for m in ENTITY_DOC["pred"]])
     out = run.run_dataset("fake")
     assert list(out["languages"]) == ["es"] and out["skipped"] == {"la": "no model"}
     assert out["languages"]["es"]["overall"]["f1"] == 0.5
+
+
+def test_predicted_mentions_share_an_id_when_one_name_is_inside_the_other():
+    preds = [[{"text": "Hernán Cortés", "type": "person"}, {"text": "Cortés", "type": "person"}, {"text": "Cortés", "type": "location"}]]
+    run.assign_ids(preds)
+    assert preds[0][0]["id"] == preds[0][1]["id"] != preds[0][2]["id"]
 
 
 def _result(f1):
