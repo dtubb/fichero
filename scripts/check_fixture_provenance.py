@@ -12,9 +12,10 @@ Exit codes: 0 clean, 1 a file with no note (or a stale baseline entry), 2 no fix
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
+
+from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 BASELINE = Path("scripts") / "fixture_provenance_baseline.json"
@@ -44,12 +45,11 @@ def noted(root: Path, rel: Path, top: int) -> bool:
 def violations(root: Path) -> list[str] | None:
     baseline = set(json.loads((root / BASELINE).read_text(encoding="utf-8"))["files"])
     files: list[tuple[Path, int]] = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS)
-        rel_dir = Path(dirpath).relative_to(root)
-        top = fixture_root(rel_dir)
-        if top is not None:
-            files += [(rel_dir / name, top) for name in sorted(filenames) if name != NOTE]
+    for path in sorted(scan_rglob(root, "*", prune=SKIP_DIRS)):
+        rel = path.relative_to(root)
+        top = fixture_root(rel.parent)
+        if top is not None and path.name != NOTE and path.is_file():
+            files.append((rel, top))
     if not files:
         return None
     out, seen = [], set()
