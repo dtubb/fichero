@@ -914,6 +914,11 @@ Regions, and Names, whose trainer nothing starts). A teacher wired: 1. Rows 7, 1
 have nothing to distil; they are in the list because they run a model, and whether each gets a student is still
 question 57.
 
+**Every language (#8183).** Rows 1 and 2 are scored per language, not once: the draft
+`specs/knowledge/kg-all-languages.md` gives each language a profile, a cell per step in a coverage matrix scored by
+the knowledge bench, a tier (Supported, Measured, Unknown), a multilingual base model for every language and a
+specialist per language where its scores call for one, brought in by script family.
+
 ### 4.8 Segment editor — the tools work; the owner's list has not landed
 
 Specs: `source/segment-editor.md` 15 OK, 66 PARTIAL, 35 GAP; `ui/segment-editor.md` 30, 42, 15;
