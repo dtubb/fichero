@@ -853,6 +853,49 @@ why. No figure here is computed by the window; each is the engine's answer.
   warning. Acceptance: a finished CPU run's row says CPU and shows no failure mark. *Test:* RemoteJobRowDeviceTests
   (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
 
+### J. A trained model's project, cards written by runs, and a provider the engine has a key for (owner 2026-12-21; DRAFT for review)
+
+The owner's rulings of 2026-12-21, paraphrased; each line is DRAFT until reviewed. The issues are #5439, #8330 and
+#8342; the brief that carried the rulings names the three together, so each line cites the three. These lines add
+to `models.trained.are-rows`, `models.row.shows-what-was-measured` and `models.cards.say-who-and-what` and change
+none of them. The project's side of the first line is `training-window.trained-model.shows-in-its-project-only` in
+`training-window.md`.
+
+- `models.trained.listed-with-its-project` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
+  2026-12-21; DRAFT) a model trained or changed in a project is listed in Models & Providers whichever project is
+  open, and its row and card name the project it was made in. Models & Providers is the one place that lists the
+  trained models of every project. *Test (to write):* test_trained_models_carry_their_project.py
+  (fichero-server/tests/unit/training/), test_a_trained_model_is_listed_with_the_project_it_was_made_in;
+  TrainedModelRowsTests, aTrainedModelIsListedWhicheverProjectIsOpenAndNamesItsProject.
+- `models.cards.every-measured-run-updates-the-card` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
+  2026-12-21; DRAFT) every measured run updates the model's card. The card has a "Measured here" table with one row
+  per language × script × material the model was measured on, and each row says: the character and word error rates
+  (CER, WER), the lines and pages it rests on, the cost per page, the speed, the set it was measured on and the
+  truth level of that set. A run that measured nothing adds no row. How a figure is worded stays rule 2 and rule 4
+  of "How a score is shown" (`models.row.shows-what-was-measured`). *Test (to write):*
+  test_model_card_measured_here.py (fichero-server/tests/unit/training/),
+  test_a_measured_run_adds_or_updates_the_row_for_its_language_script_and_material; ModelCardMeasuredHereTests,
+  theCardShowsOneRowPerLanguageScriptAndMaterial.
+- `models.cards.script-and-language-cards` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
+  2026-12-21; DRAFT) beside the model cards there is a card for each script and a card for each language. Each
+  says: the best readers measured here, the open models for it, the tokenizer coverage, the corpus sets, the checked
+  lines ready for training, the models trained for it, and the gaps (what has no reader, no set or no measurement).
+  *Test (to write):* test_script_and_language_cards.py (fichero-server/tests/unit/training/),
+  test_a_script_card_lists_its_best_readers_sets_and_gaps; ScriptAndLanguageCardTests,
+  aLanguageCardShowsItsSectionsAndSaysItsGaps.
+- `models.cards.figures-are-written-by-runs` — **[GAP]** (#5439, #8330, #8342; Fichero Server; owner 2026-12-21;
+  DRAFT) every figure on a model, script or language card is written by a run, with the run it came from; no route,
+  form or file lets a figure be typed in, and the app has no field to edit one. *Test (to write):*
+  test_model_card_measured_here.py, test_a_card_figure_names_the_run_that_wrote_it and
+  test_no_route_accepts_a_typed_figure.
+- `models.providers.engine-key-shows-connected` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
+  2026-12-21; DRAFT) a provider whose key Fichero Server already has is shown as connected, never "Not added": the
+  provider's row and its card read the same answer a call would use (the place's `account`, built under
+  `models.place.every-place-listed`), whether the key was typed in the window or came to the engine another way.
+  *Test (to write):* test_a_provider_with_an_engine_key_is_connected
+  (fichero-server/tests/unit/api/test_activity_models_6588.py); ProviderRowStateTests,
+  aProviderTheEngineHasAKeyForReadsConnected.
+
 ## Build order
 
 ### Stage 1 — The window over the one list
@@ -1026,6 +1069,26 @@ After Stage 9 of `source/recipes-run.md` (the runner, the pilot and the chooser)
 #### Step 8.2 — A step's "Where it runs" offers both; the job's row says the device (#8292, #7630)
 - Behaviours: `models.place.step-where-it-runs-offers-both`, `models.place.job-row-says-the-device`
 - Tests: StepWhereItRunsTests, RemoteJobRowDeviceTests (to write)
+- Size: M
+
+### Stage 9 — A trained model's project, cards written by runs, a provider with a key (owner 2026-12-21; DRAFT for review)
+
+Section J. Fichero Server first in each step, then the app.
+
+#### Step 9.1 — A trained model is listed with its project; a provider the engine has a key for reads connected (#5439, #8330, #8342)
+- Behaviours: `models.trained.listed-with-its-project`, `models.providers.engine-key-shows-connected`
+- Tests: test_trained_models_carry_their_project.py (to write), test_activity_models_6588.py, TrainedModelRowsTests (to write), ProviderRowStateTests (to write)
+- Size: M
+
+#### Step 9.2 — Every measured run updates the model card; no figure is typed (#5439, #8330, #8342)
+- Behaviours: `models.cards.every-measured-run-updates-the-card`, `models.cards.figures-are-written-by-runs`
+- Tests: test_model_card_measured_here.py (to write), ModelCardMeasuredHereTests (to write)
+- Size: M
+
+#### Step 9.3 — Script cards and language cards (#5439, #8330, #8342)
+- Behaviours: `models.cards.script-and-language-cards`
+- Tests: test_script_and_language_cards.py (to write), ScriptAndLanguageCardTests (to write)
+- Depends on: 9.2
 - Size: M
 
 ## Test matrix
