@@ -275,8 +275,9 @@ class LlamaCpp:
     def generate(self, prompt: str, image: Path | None, max_tokens: int) -> Generation:
         import base64
 
-        content: list[dict] = [{"type": "text", "text": prompt}]
+        content: str | list[dict] = prompt  # the text-only chat template concatenates a plain string
         if image is not None:
+            content = [{"type": "text", "text": prompt}]
             uri = "data:image/png;base64," + base64.b64encode(image.read_bytes()).decode()
             content.insert(0, {"type": "image_url", "image_url": {"url": uri}})
         stream = self.llm.create_chat_completion(
