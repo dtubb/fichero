@@ -154,6 +154,8 @@ class PageSegment:
     language: str | None = None
     script: str | None = None
     direction: str | None = None
+    #: A region's lines-or-columns succession (`Segment.line_progression`: ltr, rtl, ttb, btt); None = unstated.
+    line_progression: str | None = None
     #: Degrees clockwise the text is turned from upright (`Segment.orientation`); None = the
     #: file said nothing. Both formats that carry it write the angle that corrects it
     #: (`orientation_to_file`).

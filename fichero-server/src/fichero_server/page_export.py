@@ -240,6 +240,7 @@ def page_from_library(
                 script=row.script,
                 direction=row.direction,
                 orientation=row.orientation,
+                line_progression=row.line_progression,
                 readings=[("normalized_text" if i.kind == "transcription" and counting_level(i.level) == "regularised" else i.kind, i.content)
                           for i in items],
                 ref=row.id,

@@ -599,11 +599,14 @@ def raw_kind(segment: Any) -> str | None:
     the dataset's class name. None when the file names nothing.
     """
     for tag in segment.foreign.get("alto:tags", []):
-        if tag.get("LABEL"):
+        # A named entity's tag names a person or place, not what the block is (#8318).
+        if tag.get("LABEL") and tag.get("element") != "NamedEntityTag":
             return str(tag["LABEL"])
     match = _PAGE_STRUCTURE_TYPE.search(str(segment.foreign.get("custom") or ""))
     if match:
         return match.group(1).strip()
+    if segment.foreign.get("pagexml:type"):
+        return str(segment.foreign["pagexml:type"])
     name = segment.foreign.get("yolo:class_name")
     return str(name) if name else None
 
@@ -769,6 +772,8 @@ def write_page_into_library(
         row.direction = segment.direction
         if row.kind in ("line", "region"):
             row.orientation = segment.orientation
+        if row.kind == "region":
+            row.line_progression = segment.line_progression
         meta = _from_the_file(format_name)
         if segment.language:
             row.language_meta = dict(meta)

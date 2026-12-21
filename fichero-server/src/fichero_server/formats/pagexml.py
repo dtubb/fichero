@@ -210,6 +210,15 @@ def _schema_vocabularies() -> tuple[dict[str, str], dict[str, str]]:
     return languages, scripts
 
 
+def _text_types() -> list[str]:
+    """The schema's own `TextTypeSimpleType` values: a region type outside them is not written as `type`."""
+    from fichero_server.formats.harness import SCHEMA_DIR
+
+    text = (SCHEMA_DIR / "pagecontent-2019-07-15.xsd").read_text(encoding="utf-8")
+    block = re.search(r'<simpleType name="TextTypeSimpleType".*?</simpleType>', text, re.S)
+    return re.findall(r'value="([^"]+)"', block.group(0)) if block else []
+
+
 def _language_out(value: str | None, report: LossReport) -> str | None:
     """The model's language as PAGE XML's enumerated NAME, or None plus a loss.
 
@@ -481,6 +490,14 @@ def read(data: bytes) -> SourcePage:
                         min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
                     ]
                     segment.foreign["pagexml:coords"] = child.get("points")
+            elif child_tag == "Roles":
+                # PAGE 2019 puts a cell's place in a table in `Roles/TableCellRole` (#8318).
+                role = next((c for c in child if _tag(c) == "TableCellRole"), None)
+                if role is not None:
+                    for attribute, stated in (("row", "rowIndex"), ("col", "columnIndex"),
+                                              ("rowSpan", "rowSpan"), ("colSpan", "colSpan")):
+                        if role.get(stated) is not None:
+                            segment.foreign[f"pagexml:{attribute}"] = role.get(stated)
             elif child_tag == "Baseline" and child.get("points"):
                 segment.baseline = _points(child.get("points"), width, height) or None
             elif child_tag == "TextEquiv":
@@ -517,6 +534,8 @@ def read(data: bytes) -> SourcePage:
         segment.script = _script_in(
             element.get("primaryScript") or element.get("script")
         )
+        if _tag(element) == "TextRegion" and _direction_in(element) != DIRECTION_TTB_LR:
+            segment.line_progression = DIRECTIONS_IN.get(element.get("textLineOrder") or "")
         direction = element.get("readingDirection")
         if direction:
             segment.direction = _direction_in(element)
@@ -555,6 +574,8 @@ def read(data: bytes) -> SourcePage:
         # (`source.segment.table-cells`, #4928): dropping it would lose the ONE thing
         # that makes a table a table, and inventing a field for it here would decide a
         # behaviour that is not this format's to decide.
+        if element.get("type") and _tag(element) == "TextRegion":
+            segment.foreign["pagexml:type"] = element.get("type")
         for attribute in ("row", "col", "rowSpan", "colSpan"):
             if element.get(attribute) is not None:
                 segment.foreign[f"pagexml:{attribute}"] = element.get(attribute)
@@ -783,6 +804,20 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                 coords.set("conf", f"{segment.confidence:.2f}")
         else:
             report.note_confidence_not_written(segment, "PAGE XML (a segment with no Coords)", reading=False)
+        if element_name == "TextRegion":
+            stated = segment.foreign.get("pagexml:type") or segment.kind_raw
+            if stated in _text_types():
+                element.set("type", stated)
+            row, column = segment.foreign.get("pagexml:row"), segment.foreign.get("pagexml:col")
+            if row is not None and column is not None:
+                roles = etree.SubElement(element, f"{{{PAGE_NS_2019}}}Roles")
+                role = etree.SubElement(roles, f"{{{PAGE_NS_2019}}}TableCellRole",
+                                        rowIndex=str(row), columnIndex=str(column))
+                for attribute, stated_as in (("rowSpan", "rowSpan"), ("colSpan", "colSpan")):
+                    if segment.foreign.get(f"pagexml:{attribute}") is not None:
+                        role.set(stated_as, str(segment.foreign[f"pagexml:{attribute}"]))
+            elif row is not None or column is not None:
+                report.note("a table cell's place", 1, "PAGE XML's TableCellRole needs both a row and a column")
         if segment.baseline and element_name == "TextLine":
             etree.SubElement(
                 element,
@@ -854,6 +889,8 @@ def write(page: SourcePage, report: LossReport) -> bytes:
             # Composed with the derived-coords marker, never over it: overwriting it made
             # a worked-out region shape read back as one the source drew.
             element.set("custom", " ".join(filter(None, [custom, element.get("custom")])))
+        if element_name == "TextRegion" and segment.line_progression in DIRECTIONS_OUT:
+            element.set("textLineOrder", DIRECTIONS_OUT[segment.line_progression])
         if segment.foreign.get("readingDirection") and not segment.direction:
             element.set("readingDirection", str(segment.foreign["readingDirection"]))
 
