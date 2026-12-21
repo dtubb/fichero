@@ -53,8 +53,7 @@ from fichero_server.media.ocr_geometry import (
 from fichero_server.llm.read_guard import (
     READ_FLAG_KEY,
     check_read,
-    diagnostics_of,
-    finish_reason_of,
+    diagnostics_of, diagnostics_words, finish_reason_of,
     page_line_count,
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
@@ -2842,27 +2841,6 @@ def is_retryable_vision_failure(kind: str) -> bool:
     return kind == VISION_ERROR_TIMEOUT
 
 
-def _provider_diagnostics_words(diagnostics: dict[str, str] | None, file_path: str, page_index: int | None,
-                                image_uri: str | None) -> str:
-    """The sanitized facts that tell a provider's refusal from our own rendering fault (#8268): the provider's native finish
-    reason and upstream provider, the page, and the image's size and bytes. Never the image's data or the model's text."""
-    facts = [f"{label}: {(diagnostics or {})[key]}" for label, key in
-             (("native finish reason", "native_finish_reason"), ("upstream provider", "upstream_provider"))
-             if (diagnostics or {}).get(key)]
-    facts.append(f"page: {Path(file_path).name}" + (f" (page {page_index + 1})" if page_index is not None else ""))
-    if image_uri and image_uri.startswith("data:") and "," in image_uri:
-        from PIL import Image
-
-        raw = base64.b64decode(image_uri.split(",", 1)[1], validate=False)
-        try:
-            with Image.open(io.BytesIO(raw)) as shown:
-                size = f"{shown.width}x{shown.height}, "
-        except Exception:  # a format Pillow cannot open still has its byte count
-            size = ""
-        facts.append(f"image: {size}{len(raw)} bytes")
-    return "Diagnostics: " + "; ".join(facts) + ". "
-
-
 def describe_vision_failure(kind: str, *, detail: str | None = None) -> str:
     """One human sentence per kind — what happened and what to do about it."""
     sentences = {
@@ -4697,8 +4675,7 @@ async def process_vision(
             per_page_thinking: list[str | None] | None = None
             page_thinking_single: str | None = None
             # The model's own finish reason for this read (#5522): "length" means it stopped short.
-            _finish_reason: str | None = None
-            _diagnostics: dict[str, str] | None = None  # the provider's sanitized facts about the last answer (#8268)
+            _finish_reason, _diagnostics = None, None  # finish reason (#5522) and sanitized provider facts (#8268) of the last answer
             per_page_finish: list[str | None] | None = None
 
             # PDF text-layer short-circuit (#957, #1033, #1064). A born-digital
@@ -5404,8 +5381,7 @@ async def process_vision(
                                 ),
                             )
                         )
-                        _finish_reason = finish_reason_of(text)
-                        _diagnostics = diagnostics_of(text)
+                        _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                         # Parse output according to format
                         parsed = parse_output(text, output_format, output_options)
                     if _boxes_requested:
@@ -5477,8 +5453,7 @@ async def process_vision(
                             ),
                         )
                     )
-                    _finish_reason = finish_reason_of(text)
-                    _diagnostics = diagnostics_of(text)
+                    _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                     parsed = parse_output(text, output_format, output_options)
                     if reference_values:
                         parsed = apply_reference_matching(parsed, reference_values)
@@ -5519,8 +5494,7 @@ async def process_vision(
                                     ),
                                 )
                             )
-                            _finish_reason = finish_reason_of(text)
-                            _diagnostics = diagnostics_of(text)
+                            _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                             parsed = parse_output(
                                 text, output_format, output_options
                             )
@@ -5582,8 +5556,7 @@ async def process_vision(
                             ),
                         )
                     )
-                    _finish_reason = finish_reason_of(text)
-                    _diagnostics = diagnostics_of(text)
+                    _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                     text = postprocess_text(text)
                 parsed = parse_output(text, output_format, output_options)
                 if reference_values:
@@ -5624,8 +5597,7 @@ async def process_vision(
                     f"Vision LLM returned no transcription for "
                     f"{Path(file_path).name} after retries [{error_kind}]: {f'{_no_line_answered}; ' if _no_line_answered else ''}"
                     f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}"
-                    f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. "
-                    f"{_provider_diagnostics_words(_diagnostics, file_path, requested_page_index, image_uri)}"
+                    f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. " f"{diagnostics_words(_diagnostics, file_path, requested_page_index, image_uri)}"
                     f"Model {effective_config.model}, provider {effective_config.provider}. No transcription artifact saved."
                 )
                 logger.warning(msg)
