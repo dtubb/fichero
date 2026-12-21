@@ -10,6 +10,8 @@
 > Right now I just choose a Google cloud model, not sure which is best." Read against the land branch at `2836de41a6`.
 > Tags: [OK] built and tested by name · [PARTIAL] exists, not wired or not complete · [GAP] not built. Paths are
 > relative to `fichero-server/src/fichero_server/`. Files this spec proposes are named in plain text until they exist.
+> Section G and Stage 7 (no silent fallback, #8382) were added on 2026-12-21 from the owner's ruling of that day and are DRAFT for review.
+> Section H and Stage 8 (finding readers for any script, #8383) were added on 2026-12-21 and are DRAFT for review.
 
 ## Intent
 
@@ -432,6 +434,151 @@ landed page: 0 duplicate calls on resume in the fault cases.
   calls as "price not known: 12 calls", not $0. Built: booking and totals per call (`llm/usage.py:317`). Not built:
   the per-step comparison.
 
+### G. No silent fallback, and an alert instead of a quiet failure (owner 2026-12-21, #8382; DRAFT for review)
+
+The owner's ruling of 2026-12-21, paraphrased: no silent fallbacks, and alert instead of failing quietly. Found on
+the test engine that day: Transcribe on a page in traditional Mongolian script ended as done in 2 seconds with one
+Cyrillic library label read. The reader the step named, a local model, was not installed; the run used Apple Vision,
+which does not read the script, and reported success. Cloud runs failed the other way: a refused key (401) and a
+budget guardrail (403) were shown as "paused by user" (#8377). The rule holds everywhere a reader, model, provider,
+key or step is chosen.
+
+What the code does today, read on 2026-12-21. `recipes/start.py::local_models_this_mac_cannot_serve` refuses a local
+model the Mac cannot serve, and leaves out one that is only not installed: "the plan offers its download and any
+installed model instead" (#5583). When a step's provider has no key, `start.plan_start` runs the next local entry of
+the step's ranked `chain` on its own and records it in the plan's `fallbacks` with `used: true`
+(`source.recipe.candidates-fallback-chain`, `source.recipe.missing-key-never-substitutes`). The call that put Apple
+Vision in the Mongolian run was not traced in this pass; Step 7.1 finds it with its failing test first.
+
+Three lines elsewhere say part of this and stand as written: `runner.no-fallback-without-asking` ([OK] in
+`compute/runner-reliability.md`), `ai.where.fallback-free-and-asked` and `ai.where.no-first-provider-fallback`
+([OK] in `ai/where-models-run.md`). The finding contradicts the first; Step 7.1's test decides whether its tag
+holds, and this spec does not retag it. The ranked chain running by itself is narrower under this ruling than under
+the one of 2026-10-17 those two `source.recipe.*` lines record; question 5 asks whether a ranked chain counts as
+named in advance.
+
+- `ai.choice.nofallback.unrunnable-reader-stops-the-step` — **[BROKEN]** (#8382; Fichero Server; owner 2026-12-21;
+  DRAFT) when the reader, model or provider a step names cannot run (not installed, a key missing or refused, a
+  budget or cap reached, the page's script not supported), the step stops for the pages it cannot do and no other
+  reader is used in its place. Nothing a substitute produced is saved. Today a model that is only not installed is
+  not refused and an installed one is used instead, and the test engine saved an Apple Vision reading for a step
+  that named another reader. *Test (to write):* test_no_silent_fallback_8382.py,
+  test_a_model_not_installed_stops_the_step_and_saves_no_apple_vision_reading.
+- `ai.choice.nofallback.stop-raises-an-alert` — **[PARTIAL]** (#8382; Fichero Server and app; owner 2026-12-21;
+  DRAFT) a step stopped by the line above raises an alert: a row in Activity with the reason, a notification, and
+  from the CLI and MCP a non-zero exit with the reason in words. It is never shown as done, and never as paused by
+  the person. *Built:* the served failure with its words and actions (`llm/failure.py`), read by the app's one alert
+  and by the CLI and MCP (`ai.choice.fail.one-message-one-choice`, `runner.cli-mcp.same-words`). *Not built:* the
+  failure for a reader not installed and for a script not supported; the notification for these. *Test (to write):*
+  test_no_silent_fallback_8382.py, test_a_stopped_step_is_a_failure_row_and_a_non_zero_exit; ReaderCannotRunAlertTests,
+  theAlertNamesTheReasonAndIsNotShownAsPaused.
+- `ai.choice.nofallback.refused-key-and-budget-say-the-providers-words` — **[BROKEN]** (#8382, #8377; Fichero Server;
+  owner 2026-12-21; DRAFT) a refused key (401) and a budget or guardrail refusal (403) are failures of their own
+  kinds, shown with the provider's own words and the provider's name; neither is shown as "paused by user", which is
+  what a person's own Pause is called (`execution/cancellation.py`). The tag rests on the finding of 2026-12-21 on
+  the test engine; it was not reproduced in this pass. *Test (to write):* test_no_silent_fallback_8382.py,
+  test_a_401_and_a_403_alert_with_the_providers_words_and_are_not_paused_by_user.
+- `ai.choice.nofallback.fallback-only-when-named-in-advance` — **[PARTIAL]** (#8382; Fichero Server; owner
+  2026-12-21; DRAFT) another reader runs in place of the named one only when the recipe or the person named it as
+  the fallback before the run started; with none named, the step stops. *Built:* the plan's `fallbacks` entries
+  (`from`, `to`, `why`, `used`), and a place offered at Start and used only on the person's press
+  (`ai.where.fallback-free-and-asked`). *Not built:* a fallback a recipe step or a person declares, kept apart from
+  the ranked `chain`; today a local entry of the ranked chain runs by itself when a key is missing. *Test (to
+  write):* test_no_silent_fallback_8382.py, test_with_no_fallback_named_the_step_stops and
+  test_a_named_fallback_runs_in_its_place.
+- `ai.choice.nofallback.recorded-on-each-page` — **[GAP]** (#8382; Fichero Server; owner 2026-12-21; DRAFT) a page
+  read by a fallback records it on the page's reading: "fell back from X to Y because Z", with the run. Today the
+  record is one entry a step in the Start plan, on no page. *Test (to write):* test_no_silent_fallback_8382.py,
+  test_a_declared_fallback_is_recorded_on_each_page_it_read.
+- `ai.choice.nofallback.undeclared-script-is-flagged-not-done` — **[GAP]** (#8382; Fichero Server; owner 2026-12-21;
+  DRAFT; with `ai.choice.fail.no-silent-wrong-answer` and `readers.kinds.apple-vision-says-what-it-reads`) a result
+  produced by a reader whose card does not declare the page's script is flagged, and the page is not counted as done
+  for that step: the run's summary counts it apart, and the step is offered again with a reader that declares the
+  script. *Test (to write):* test_no_silent_fallback_8382.py,
+  test_a_reading_by_a_reader_that_does_not_declare_the_script_is_flagged_and_not_done.
+- `ai.choice.nofallback.wait-and-run-sheet-show-the-way-out` — **[PARTIAL]** (#8382; app and CLI; owner 2026-12-21;
+  DRAFT) the CLI's `--wait` and the app's run sheet show the reason a step stopped and the way out as an action:
+  install the model, fix the key, raise the cap, or pick a reader. *Built:* `--wait` prints a run's failure words
+  and fix (`runner.cli-mcp.same-words`); the app's alert carries the served actions. *Not built:* these four ways
+  out for these reasons, in both. *Test (to write):* test_cli_wait_shows_the_way_out_8382 (fichero-cli/tests);
+  RunSheetWayOutTests, eachReasonOffersItsWayOut.
+
+### H. Finding readers for any script (#8383, #8373, #8342; DRAFT for review)
+
+From #8383, with the owner's addition of 2026-12-21 under #8382: improve the search itself (better ranking and
+recall), and test readers both locally on MLX and on Hugging Face inference. Tried on 2026-12-21 with
+`fichero models search-hf --search`, a keyword search: "burmese ocr" and "syriac htr" each found a useful reader;
+"mongolian ocr", "traditional mongolian" and "ethiopic ocr" found nothing; "geez" and "yi ocr" matched names of
+unrelated models.
+
+What exists, read on 2026-12-21. `recipes/discovery.py` gathers reader candidates as cards the one set of rules
+ranks, from the shipped cards, the MLX models installed here, Kraken's model repository on Zenodo and Hugging Face
+(`search_hugging_face`, by language, hand tags and words; only builds this Mac can run).
+`search_hugging_face_for_step` lists a step's job runnable first, then by downloads, and lists a build this Mac
+cannot run with the reason (`ai.where.never-dropped-silently`). `api/routes/system/recipes.py::htr_united_datasets`
+reads HTR-United. `api/routes/ai/models.py::search_hf_models` is the keyword route the command above calls. No
+search takes a script. Section A's ranking (`ai.choice.ranked-per-step-and-profile`) orders what a search found; it
+does not find.
+
+- `ai.choice.find.by-script-and-language` — **[PARTIAL]** (#8383; Fichero Server; DRAFT) readers are searched by the
+  page's script (ISO 15924: Mong, Yiii, Ethi, Mymr, Syrc) and language (ISO 639-3, Glottolog where the language has
+  no code), read from the unit's resolved facts (`source.inherit.*` in
+  `source/folders-attributes-prototypes-recipes.md`). A match is a model whose tags name the language or script, or
+  whose card text does, or a multilingual reader whose card lists the script. *Built:* the search by language.
+  *Not built:* the script as a key, the card text, the multilingual readers, and the same search behind
+  `models search-hf`. *Test:* `fichero-server/tests/unit/recipes/test_reader_search_wide_5660.py` (by language);
+  test_reader_search_by_script_8383.py, test_a_mong_script_search_finds_the_models_that_declare_mong (to write).
+- `ai.choice.find.every-source` — **[PARTIAL]** (#8383; Fichero Server; DRAFT) one search asks every source and
+  answers one list: Hugging Face by language and script tags; Kraken's repository on Zenodo and HTR-United;
+  Calamari, PaddleOCR and Tesseract models; MLX builds; and the vision models offered through OpenRouter and Hugging
+  Face inference. A source that could not be reached is named in the answer, never left out quietly. *Built:*
+  Hugging Face, Kraken's repository, the installed MLX models, HTR-United's datasets. *Not built:* Calamari,
+  PaddleOCR and Tesseract (`source.model.tesseract-provider`) as sources, and the hosted vision models as
+  candidates for a script. *Test:* `fichero-server/tests/unit/recipes/test_model_discovery.py`;
+  test_reader_search_by_script_8383.py, test_every_source_answers_or_is_named_as_unreached (to write).
+- `ai.choice.find.ranked-with-format-and-runs-here` — **[PARTIAL]** (#8383; Fichero Server; DRAFT) the list ranks
+  readers first: models whose task is image to text or image and text to text, a declared match of script and
+  language above a match in the card's text, above a general model. Each row says its format (MLX, GGUF, Kraken,
+  Calamari, PaddleOCR, hosted) and whether this Mac can run it, with the reason when it cannot. A model that is not
+  a reader (a chat model, a reader for comics) is not in the list for matching a word of its name. *Built:* runnable
+  first then downloads for a step's job; a build this Mac cannot run listed with why. *Not built:* the order above,
+  the format on every row, and names no longer matching. *Test:*
+  `fichero-server/tests/unit/recipes/test_step_search_drops_nothing_silently_5519.py`,
+  `fichero-server/tests/unit/recipes/test_hub_discovery_quality_5594.py`; test_reader_search_by_script_8383.py,
+  test_declared_matches_rank_first_and_each_row_says_its_format (to write).
+- `ai.choice.find.general-model-is-labelled` — **[GAP]** (#8383; Fichero Server; DRAFT) a general multilingual
+  vision model that does not declare the script is offered only labelled as such ("general model: does not declare
+  Mongolian script"), below every model that declares it. A folder in Mong script is proposed only models that
+  declare Mong, or general models with that label. *Test (to write):* test_reader_search_by_script_8383.py,
+  test_a_mong_folder_is_proposed_only_declared_or_labelled_general_models.
+- `ai.choice.find.recall-is-measured-on-a-fixture` — **[GAP]** (#8383, #8382; Fichero Server; DRAFT) the search is
+  tested against a fixture catalogue of tagged models, with a list of queries and the models each must find and must
+  not: the probes of 2026-12-21 are its first rows (Burmese and Syriac found; a tagged Mongolian and an Ethiopic
+  reader found by script; "geez" and "yi ocr" returning no unrelated model). A change to the search that loses a
+  listed model fails. *Test (to write):* test_reader_search_recall_8383.py,
+  test_each_listed_query_finds_its_models_and_none_it_must_not.
+- `ai.choice.find.tried-on-a-sample-page-before-proposed` — **[PARTIAL]** (#8383, #8382; Fichero Server; DRAFT) a
+  found reader is tried on a sample page of the unit before it is proposed: locally for an MLX or Kraken model this
+  Mac can run, on Hugging Face inference for one it cannot or one that is hosted, under the egress gate and the
+  spend cap (`ai.where.one-egress-gate`). The proposal carries what the try read and how long it took; a reader
+  that returned nothing, or text in another script, is listed as tried and not proposed. *Built:* readers compared
+  on a project's pages on this Mac (`recipes/bakeoff.py`). *Not built:* the try of a found reader before it is
+  proposed, and Hugging Face inference as a place for it. *Test (to write):* test_reader_try_before_proposing_8383.py,
+  test_a_found_reader_is_tried_locally_or_on_inference_and_one_that_reads_nothing_is_not_proposed.
+- `ai.choice.find.results-feed-candidates-and-cards` — **[PARTIAL]** (#8373, #8342, #8383; Fichero Server; DRAFT)
+  what the search found is written once and read twice: as the candidates of the recipe's read step
+  (`ai.choice.ranked-per-step-and-profile`), so a folder's script proposes readers that can read it, and on the
+  model, script and language cards (`models.cards.script-and-language-cards` in
+  `ui/models-and-compute-window.md`: "open models", "gaps"). *Built:* a found model becomes a card the ranking
+  reads. *Not built:* the script and language cards, and a folder's own script as the search's key. *Test (to
+  write):* test_reader_search_by_script_8383.py, test_a_found_reader_is_a_candidate_and_is_on_its_scripts_card.
+- `ai.choice.find.none-found-is-an-explicit-answer` — **[GAP]** (#8383, #8382; Fichero Server and app; DRAFT; with
+  `source.onboard.nothing-fits-names-nearest`) when no reader is found for a script, the answer says so: "No known
+  reader for <script>. Try a closed model, or train one.", with those two as actions. No reader is substituted
+  (`ai.choice.nofallback.unrunnable-reader-stops-the-step`), and the script's card lists it under gaps. *Test (to
+  write):* test_reader_search_by_script_8383.py, test_no_reader_found_is_an_explicit_answer_with_two_ways_on;
+  NoReaderFoundTests, theAnswerNamesTheScriptAndOffersAClosedModelOrTraining.
+
 ## Build order
 
 Fifteen steps, each about one worker-hour, engine before app. Steps other specs already hold are named in the table
@@ -529,6 +676,96 @@ after the list and are not repeated here.
 
 Step 6.1 is built after Steps 1.3, 3.1 and 4.1 have landed.
 
+### Stage 7 — No silent fallback (section G; #8382; DRAFT for review)
+
+Before the other stages: it is a fault that reports wrong work as done. Each step writes its failing test first.
+
+#### Step 7.1 — A reader that cannot run stops the step and alerts; a refused key and a budget say so (#8382, #8377)
+- Behaviours: `ai.choice.nofallback.unrunnable-reader-stops-the-step`, `ai.choice.nofallback.stop-raises-an-alert`, `ai.choice.nofallback.refused-key-and-budget-say-the-providers-words`
+- Tests: test_no_silent_fallback_8382.py (to write, in the engine's recipes unit tests), ReaderCannotRunAlertTests (to write, in the app's unit tests)
+- Size: M
+
+Area: Fichero Server, the Start plan and the read step (`recipes/start.py`, `workflows/tools/transcribe.py`,
+`llm/failure.py`, `execution/cancellation.py`). The test plants a step naming a local model that is not installed
+and a page in Mong script, runs it, and expects a failure row with the reason and no reading saved by another
+reader; it also finds which call used Apple Vision in the run of 2026-12-21. A planted 401 and 403 each end as a
+failure of its kind with the provider's words. The result decides the tag of `runner.no-fallback-without-asking`.
+
+#### Step 7.2 — A fallback only when named in advance, recorded on each page (#8382)
+- Behaviours: `ai.choice.nofallback.fallback-only-when-named-in-advance`, `ai.choice.nofallback.recorded-on-each-page`
+- Tests: test_no_silent_fallback_8382.py (to write)
+- Depends on: 7.1
+- Size: M
+
+Area: Fichero Server, the recipe's step and the reading's record (`recipes/start.py`, `recipes/recipe.py`,
+`models/readings.py`). A recipe step and the Start sheet can name a fallback reader; only that one runs in place of
+the named reader, and each page it reads records from, to and why. The ranked chain no longer runs by itself,
+subject to question 5.
+
+#### Step 7.3 — A reading by a reader that does not declare the script is flagged, not done (#8382)
+- Behaviours: `ai.choice.nofallback.undeclared-script-is-flagged-not-done`
+- Tests: test_no_silent_fallback_8382.py (to write)
+- Depends on: 7.1
+- Size: S
+
+Area: Fichero Server, the read guard and the done count (`llm/read_guard.py`, `recipes/done.py`). The page's
+resolved script is checked against the reader's card when the reading lands; a mismatch flags the reading and the
+page stays not done for the step.
+
+#### Step 7.4 — `--wait` and the run sheet show the reason and the way out (#8382)
+- Behaviours: `ai.choice.nofallback.wait-and-run-sheet-show-the-way-out`
+- Tests: test_cli_wait_shows_the_way_out_8382 (to write, fichero-cli/tests), RunSheetWayOutTests (to write)
+- Depends on: 7.1
+- Size: S
+
+Area: the CLI (`fichero-cli/src/fichero_cli/__main__.py`) and the app's run sheet
+(`App/Menus/FocusedCommands/RunSheet/`). Each of the four reasons carries its action from the served failure;
+neither surface words a reason of its own.
+
+### Stage 8 — Finding readers for any script (section H; #8383, #8373, #8342; DRAFT for review)
+
+After Step 7.1, so that a search that finds nothing has a stop to rely on.
+
+#### Step 8.1 — One search by script and language over every source (#8383)
+- Behaviours: `ai.choice.find.by-script-and-language`, `ai.choice.find.every-source`
+- Tests: test_reader_search_by_script_8383.py (to write), fichero-server/tests/unit/recipes/test_reader_search_wide_5660.py, fichero-server/tests/unit/recipes/test_model_discovery.py
+- Size: M
+
+Area: Fichero Server, discovery (`recipes/discovery.py`, `api/routes/ai/models.py`). `search_hugging_face` gains the
+script as a key and reads tags and card text; Calamari, PaddleOCR and Tesseract models and the hosted vision models
+join as sources that answer cards; `models search-hf` calls the same search, and its keyword route is removed with
+its callers moved.
+
+#### Step 8.2 — Ranking, the format on every row, general models labelled, recall on a fixture (#8383)
+- Behaviours: `ai.choice.find.ranked-with-format-and-runs-here`, `ai.choice.find.general-model-is-labelled`, `ai.choice.find.recall-is-measured-on-a-fixture`
+- Tests: test_reader_search_by_script_8383.py (to write), test_reader_search_recall_8383.py (to write)
+- Depends on: 8.1
+- Size: M
+
+Area: Fichero Server, discovery and the ranking rules (`recipes/discovery.py`, `recipes/assemble.py`). The fixture
+catalogue of tagged models and the list of queries are written first; the order and the label follow until the
+list passes.
+
+#### Step 8.3 — A found reader is tried on a sample page, locally or on Hugging Face inference (#8383, #8382)
+- Behaviours: `ai.choice.find.tried-on-a-sample-page-before-proposed`
+- Tests: test_reader_try_before_proposing_8383.py (to write)
+- Depends on: 8.2
+- Size: M
+
+Area: Fichero Server, the bake-off and the places (`recipes/bakeoff.py`, `recipes/samples.py`,
+`recipes/where_it_runs.py`). The try is the bake-off on one sample page, with Hugging Face inference added as a
+place for it under the egress gate and the cap; its answers are recorded so the tests replay them.
+
+#### Step 8.4 — What was found feeds the candidates and the cards; none found is an explicit answer (#8383, #8373, #8342)
+- Behaviours: `ai.choice.find.results-feed-candidates-and-cards`, `ai.choice.find.none-found-is-an-explicit-answer`
+- Tests: test_reader_search_by_script_8383.py (to write), NoReaderFoundTests (to write, in the app's unit tests)
+- Depends on: 8.2
+- Size: M
+
+Area: Fichero Server, the recipe's candidates and the cards (`recipes/assemble.py`, `recipes/cards.py`); app, the
+designer's reader list. With `ui/models-and-compute-window.md` Step 9.3 (the script and language cards) and
+`source/folders-attributes-prototypes-recipes.md` Step 2.1 (a folder's script).
+
 ### Steps other specs already hold (named, not repeated)
 
 | Needed here for | The step that builds it |
@@ -568,3 +805,7 @@ Step 6.1 is built after Steps 1.3, 3.1 and 4.1 have landed.
 3. OpenRouter is treated as leaving to two parties. Should a project that allows a provider by name also allow that
    provider's models through OpenRouter?
 4. The rollback watch is 200 pages and 2 points. Both are proposals with no measurement behind them yet.
+5. **A ranked chain and "named in advance" (#8382).** Today a step carries the ranked list of the other readers that
+   passed the rules, and a local one runs by itself when the first has no key (ruled 2026-10-17). Under the ruling of
+   2026-12-21, does that ranked list count as a fallback the recipe named in advance, or must a fallback be named by
+   the recipe's author or the person, one by one? Section G is written for the second.

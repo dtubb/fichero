@@ -921,6 +921,25 @@ resolved and moved; the other three's status is corrected below.
   `library-view-modes.md`, or anything else read this pass) squarely owns "is the iOS text
   editor as capable as the Mac one." Left on milestone "Library View" (#117).
 
+### M. The item list asks for one folder, and stays quick while an import runs (owner 2026-12-21, #8346; DRAFT for review)
+
+The owner's rulings of 2026-12-21, paraphrased; each line is DRAFT until reviewed. They extend
+`library.listing.slim-rows-paged-by-cursor` (#5260, under "Triaged from the backlog"), which stands as written: that
+line says what a row carries and that it comes a screen at a time; these say what is asked for and how fast the
+list is drawn while the engine is busy.
+
+- `library.items.folder-open-asks-for-its-children` — **[GAP]** (#8346; Fichero Server and app; owner 2026-12-21;
+  DRAFT) opening a folder in the item list asks Fichero Server for that folder's children, paged, and for nothing
+  else: the request names the folder, the answer holds one page of its direct children and a cursor, and the app
+  does not fetch the whole library to show one folder. *Test (to write):* test_folder_children_are_paged.py
+  (fichero-server/tests/unit/api/), test_a_folders_listing_holds_only_its_children_one_page_at_a_time;
+  ItemListFolderOpenTests, openingAFolderMakesOneRequestForItsChildren.
+- `library.items.drawn-under-100ms-while-importing` — **[GAP]** (#8346; Fichero Server and app; owner 2026-12-21;
+  DRAFT) from opening a folder of a few hundred items to its list drawn takes under 100 ms, and that holds while an
+  import is running. *Test (to write):* test_folder_children_are_paged.py,
+  test_a_few_hundred_children_answer_within_the_budget_while_an_import_runs; ItemListFolderOpenTests,
+  aFewHundredItemsAreDrawnWithin100msWhileAnImportRuns.
+
 ## Build order
 
 #### Step 1.1 — each Preview pane chooses its folder view: Canvas, List or Table, remembered per pane (#6365)
@@ -961,6 +980,11 @@ Engine none: a PDF's pages are already its children in order. Order inside the s
 
 - test (to write): `PDFOpensAsItsPagesTests.swift` in fichero/Tests/Unit/general/Views/Library/ (a PDF beside a folder and a group through every classifier a surface renders from; the crumb names the PDF; Columns lists its pages in the next column)
 - test (to write): `ContentsDoubleClickSelectsTests.swift` in fichero/Tests/Unit/general/Views/Library/ (per view mode: the window's selection after the double-click, the pane's selection equal to it, a container entered in the clicked pane, a page previewed)
+
+#### Step 1.4 — the item list asks for one folder's children, paged, and is drawn under 100 ms while an import runs (#8346; DRAFT for review)
+- Behaviours: `library.items.folder-open-asks-for-its-children`, `library.items.drawn-under-100ms-while-importing`
+- Tests: test_folder_children_are_paged.py (to write), ItemListFolderOpenTests (to write)
+- Size: M
 
 ## Cross-references — rulings honored, not restated here
 

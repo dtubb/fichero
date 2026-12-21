@@ -124,6 +124,18 @@ Dropped on 2026-12-11 with the window: `training-window.window.opens-on-the-row`
   recipe plan and its start, the end score and the switch history are MCP tools and CLI commands
   generated from the same routes. Test:
   `test_training_tree.py::test_the_tree_route_is_in_the_generated_surfaces`.
+- `training-window.trained-model.shows-in-its-project-only` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app;
+  owner 2026-12-21; DRAFT for review) a model trained or changed in a project shows in that project and in no other
+  project: the project's Models (`training.model.node-under-models` in `../compute/training-and-evaluation.md`) and a
+  step's Teach tab list the models made in the open project only. Every project's trained models are listed together
+  in Models & Providers alone (`models.trained.listed-with-its-project`). Test (to write):
+  `test_trained_models_carry_their_project.py::test_a_projects_list_holds_only_the_models_made_in_it`.
+- `training-window.runs-write-the-cards` — **[GAP]** (#5439, #8330, #8342; Fichero Server; owner 2026-12-21; DRAFT
+  for review) a training run and an evaluation started from a step's Teach tab are measured runs: each writes its
+  figures to the model's card and to the cards of its script and language
+  (`models.cards.every-measured-run-updates-the-card`, `models.cards.script-and-language-cards`), and the Teach tab
+  shows those figures from the cards, never a second copy. Test (to write):
+  `test_model_card_measured_here.py::test_an_evaluation_from_the_teach_tab_updates_the_card`.
 
 ## Build order
 
@@ -134,6 +146,12 @@ The steps that build teaching a step are `recipes-window.md` Stages 3 and 5. One
 - Behaviours: `training-window.small-screens`, `training-window.mcp-cli`
 - Tests: TrainingWindowTests.swift, test_training_tree.py
 - Work: after `recipes-window.md` Step 5.6.
+- Size: S
+
+#### Step 5.2 — A trained model shows in its project only; training and evaluation write the cards (#5439, #8330, #8342; DRAFT for review)
+- Behaviours: `training-window.trained-model.shows-in-its-project-only`, `training-window.runs-write-the-cards`
+- Tests: test_trained_models_carry_their_project.py (to write), test_model_card_measured_here.py (to write)
+- Work: with `models-and-compute-window.md` Steps 9.1 and 9.2.
 - Size: S
 
 ## Test matrix

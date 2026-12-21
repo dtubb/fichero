@@ -1398,6 +1398,36 @@ they run. **Proposed name** is given only where this spec proposes a change.
   the registered names, and no two kinds share a name. *Test:* to write, test_job_kind_names_use_the_products_words
   (`fichero-server/tests/unit/jobs/`).
 
+### Ruled 2026-12-21 (owner, #8347; DRAFT for review): Where lists every place, and choosing a place is not a typed filter
+
+The owner's rulings of 2026-12-21, paraphrased; each line is DRAFT until reviewed. They extend the 2026-11-16 ruling
+recorded under `activity.window.models-tree` (the places are the children of Where, listed before anything ran
+there). Two things change in it: a place that is not set up is listed too, and the `model:` token that a picked
+place or provider puts in the bottom bar's filter field is no longer shown.
+
+- `activity.where.every-place-from-the-one-source` — **[GAP]** (#8347; Fichero Server and app; owner 2026-12-21;
+  DRAFT) Where lists every place work can run, from the same source Models & Providers reads
+  (`models.place.every-place-listed` in `models-and-compute-window.md`), in four groups: **This Mac**; **Other Macs**;
+  **Cloud**, the providers paid per request (OpenRouter, Hugging Face inference); **Clusters**, batch jobs on rented
+  or shared machines (Hugging Face Jobs, ACENET and other HPC). The two windows never disagree about which places
+  exist, because neither keeps a list of its own. *Test (to write):* test_activity_where_lists_every_place.py
+  (fichero-server/tests/unit/api/), test_where_and_models_providers_list_the_same_places; ActivityWhereTests,
+  whereHasFourGroupsInOrder.
+- `activity.where.a-place-not-set-up-is-shown` — **[GAP]** (#8347; Fichero Server and app; owner 2026-12-21; DRAFT) a
+  place that is not set up is listed, never hidden: its row says "Not set up" and offers the way to set it up (the
+  place's sheet in Models & Providers). This holds for each cluster kind (Hugging Face Jobs, ACENET) before any
+  cluster was added. *Test (to write):* test_activity_where_lists_every_place.py,
+  test_a_cluster_not_set_up_is_listed_as_not_set_up; ActivityWhereTests, aPlaceNotSetUpSaysSoAndOffersSetUp.
+- `activity.where.choosing-a-place-scopes-the-list` — **[GAP]** (#8347; app; owner 2026-12-21; DRAFT) choosing a place,
+  or a provider or model under it, shows in the centre only the work that ran or runs there; choosing Where itself
+  shows the work of every place. *Test (to write):* ActivityWhereTests, choosingAPlaceShowsOnlyItsRows.
+- `activity.where.scope-is-not-a-typed-filter` — **[GAP]** (#8347; app; owner 2026-12-21; DRAFT; supersedes the shown
+  `model:` token of `activity.window.models-tree`) where the scope of a chosen place works through a filter, that
+  filter is hidden. The bottom bar's filter field (`activity.pane.bottom-bar-like-every-pane`) shows only what the
+  person typed: choosing Hugging Face Jobs in Where never writes "model: Hugging Face Jobs" there, and clearing the
+  field never clears the place's scope. What the person typed narrows the rows inside the chosen place. *Test (to
+  write):* ActivityWhereTests, choosingAPlaceLeavesTheFilterFieldAsTyped and clearingTheFieldKeepsThePlacesScope.
+
 ## The one job model, the lanes, the throttle, durability and automatic work (carried from the former Activity spec, merged 2026-11-18)
 
 The former Activity spec (#5352, APPROVED 2026-10-27) was the spec of the one job model, the Activity window, the lanes and
@@ -4751,6 +4781,21 @@ Beside the other stages: it changes names and adds tests, and waits on none of t
 #### Step 15.1 — Every kind has a name in the product's words, and the table is kept by a test
 - Behaviours: `activity.kinds.every-kind-has-a-name`, `activity.kinds.names-in-the-products-words`, `activity.kinds.the-table-is-the-registry`
 - Tests: test_every_job_kind_has_a_name_in_words, test_job_kind_names_use_the_products_words, test_every_job_kind_is_in_the_spec_table (fichero-server/tests/unit/jobs/, to write)
+- Size: S
+
+### Stage 16 — Where lists every place; a place's scope is not a typed filter (owner 2026-12-21, #8347; DRAFT for review)
+
+Beside the other stages. Fichero Server first, then the app.
+
+#### Step 16.1 — Where lists every place from the one source, a place not set up included (#8347)
+- Behaviours: `activity.where.every-place-from-the-one-source`, `activity.where.a-place-not-set-up-is-shown`
+- Tests: test_activity_where_lists_every_place.py (fichero-server/tests/unit/api/, to write), ActivityWhereTests (to write)
+- Size: M
+
+#### Step 16.2 — Choosing a place scopes the list, and the filter field shows only what was typed (#8347)
+- Behaviours: `activity.where.choosing-a-place-scopes-the-list`, `activity.where.scope-is-not-a-typed-filter`
+- Tests: ActivityWhereTests (to write)
+- Depends on: 16.1
 - Size: S
 
 ## Test matrix
