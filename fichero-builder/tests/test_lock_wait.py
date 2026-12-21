@@ -1,8 +1,6 @@
-"""swift-incremental (#8256): the compile rung has its own remote tree, the heavy lock's wait is reported apart from the build's seconds,
-and the shipped Xcode commands turn on the compilation cache."""
+"""swift-incremental (#8256): the compile rung has its own remote tree, the heavy lock's wait is reported apart from the build's seconds."""
 import subprocess
 import sys
-from pathlib import Path
 
 from fichero_builder import check_tool, journal, lock_wait
 
