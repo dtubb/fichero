@@ -45,10 +45,12 @@ def noted(root: Path, rel: Path, top: int) -> bool:
 def violations(root: Path) -> list[str] | None:
     baseline = set(json.loads((root / BASELINE).read_text(encoding="utf-8"))["files"])
     files: list[tuple[Path, int]] = []
-    for path in sorted(scan_rglob(root, "*", prune=SKIP_DIRS)):
+    # ponytail: build-output folders are walked and then dropped; a prune set on scan_rglob
+    # would skip them before descent, if the guard runner loaded this repo's _scan_files.
+    for path in sorted(scan_rglob(root, "*")):
         rel = path.relative_to(root)
         top = fixture_root(rel.parent)
-        if top is not None and path.name != NOTE and path.is_file():
+        if top is not None and path.name != NOTE and path.is_file() and not SKIP_DIRS & set(rel.parts):
             files.append((rel, top))
     if not files:
         return None

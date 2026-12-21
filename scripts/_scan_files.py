@@ -28,7 +28,7 @@ from typing import Iterator
 
 
 def scan_rglob(
-    root: Path | str, pattern: str = "*", *, optional: bool = False, prune: frozenset[str] = frozenset()
+    root: Path | str, pattern: str = "*", *, optional: bool = False
 ) -> Iterator[Path]:
     """Like `Path(root).rglob(pattern)`, but never descends into a hidden directory.
 
@@ -36,8 +36,7 @@ def scan_rglob(
     that does not exist is the other way a scan reads clean while looking at nothing: a
     test computed its root with `parents[4]` (one level too high), searched no files, and
     its absence assertion passed on 2026-09-27. Pass `optional=True` only for a root that
-    may legitimately not exist in a checkout, and say why at the call site. Directories
-    named in `prune` (build output such as `node_modules`) are skipped like hidden ones.
+    may legitimately not exist in a checkout, and say why at the call site.
     """
     root = Path(root)
     if not root.is_dir():
@@ -45,7 +44,7 @@ def scan_rglob(
             return
         raise FileNotFoundError(f"scan root does not exist (a walk of it would find nothing): {root}")
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in prune]
+        dirnames[:] = [d for d in dirnames if not d.startswith(".")]
         base = Path(dirpath)
         for name in (*dirnames, *filenames):
             if fnmatchcase(name, pattern):
