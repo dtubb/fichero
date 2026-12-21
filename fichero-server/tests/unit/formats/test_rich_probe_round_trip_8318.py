@@ -73,7 +73,7 @@ def test_the_first_ranked_text_equiv_is_the_one_that_counts_and_keeps_its_confid
     root, _report = _export(db, doc, "pagexml")
     equivs = root.xpath("//p:TextLine[@id and p:TextEquiv]", namespaces=NS)
     written = [(e.get("conf"), e.findtext("p:Unicode", namespaces=NS))
-               for e in next(l for l in equivs if l.xpath(".//p:Unicode[.='Dns Petrus Canisius']", namespaces=NS))
+               for e in next(ln for ln in equivs if ln.xpath(".//p:Unicode[.='Dns Petrus Canisius']", namespaces=NS))
                .xpath("p:TextEquiv", namespaces=NS)]
     # the derived `expanded` twins (#6803) follow the written readings; they are not the file's
     written = [w for w in written if not w[1].startswith("Dominus")]
