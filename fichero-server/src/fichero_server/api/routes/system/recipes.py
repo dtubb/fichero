@@ -44,6 +44,7 @@ from fichero_server.recipes.cloud_cap import (
     only_if_set,
 )
 from fichero_server.recipes.assemble import PURPOSE_PARENT, PURPOSE_STEPS, PURPOSES, READING_JOBS, Answers, assemble
+from fichero_server.recipes.names import with_aliases
 from fichero_server.recipes.run_view import RecipeRunStep, RecipeRunSummary, SkippedStep
 from fichero_server.api.routes.system.recipe_start_models import (
     TryCost,
@@ -1930,7 +1931,7 @@ def _worth(c: "ModelCandidate") -> bool:
 def _fits_project(c: "ModelCandidate", languages: frozenset[str]) -> bool:
     """A card the rules rank for the project, made for its period (or stating none), and naming one of its languages."""
     return (bool(languages) and c.rule_rank is not None and not c.other_period and c.in_recipe_rules
-            and c.languages is not None and bool(set(c.languages) & languages))
+            and c.languages is not None and bool(set(c.languages) & with_aliases(languages)))
 
 
 def worth_listing(items: list["ModelCandidate"], per_tier: int = PER_TIER,
@@ -1958,7 +1959,7 @@ def for_the_project(cards: list[Any], job: str, a: Any, material: str, chosen_id
     def fits(c: Any) -> bool:
         if (_refusal(job, c, a, material) or ("",))[0] in _OFF_PROJECT:
             return False
-        return c.languages is None or not a.languages or bool(c.languages & a.languages)
+        return c.languages is None or not a.languages or bool(c.languages & with_aliases(a.languages))
 
     return [c for c in cards if c.id == chosen_id or fits(c)]
 
