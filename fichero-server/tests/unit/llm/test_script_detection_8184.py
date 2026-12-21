@@ -60,4 +60,4 @@ def test_the_stored_language_is_the_detectors_code():
 def test_every_detector_code_is_a_supported_language():
     for text in ("漢字中文語言文字", "東京に行きました", "한국어를 테스트합니다", "هذا نص عربي", "Україна та її історія",
                  "Это русский текст", "זוהי טקסט בעברית", "นี่คือข้อความภาษาไทย", "यह हिंदी पाठ है"):
-        assert detect_language(text).language in SUPPORTED_LANGUAGES | {"he"}
+        assert detect_language(text).language in set(SUPPORTED_LANGUAGES) | {"he"}
