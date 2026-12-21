@@ -2767,19 +2767,12 @@ def _write_kg_rows(
 
     # Language detection (#1113): detect from page_excerpt once per
     # call rather than per-item. The lang_detect helper is stdlib-only
-    # (no langdetect/fasttext dep) and returns canonical names like
-    # "English" / "Spanish"; we lower+truncate to a 2-3 letter code so
-    # the field stays compact for SPARQL filters.
+    # (no langdetect/fasttext dep) and returns the detector's own language code ("zh", "nl"), stored as it is.
     detected_language: str | None = None
     if page_excerpt:
         try:
-            from fichero_server.llm.lang_detect import detected_language_name as _detect
-            full = _detect(page_excerpt[:2000], default="")
-            if full:
-                detected_language = full[:2].lower()  # "English"→"en", "Spanish"→"sp"
-                # Map our canonical names to stable ISO-ish codes.
-                _ISO = {"en": "en", "sp": "es", "fr": "fr", "de": "de", "po": "pt", "it": "it"}
-                detected_language = _ISO.get(detected_language, detected_language)
+            from fichero_server.llm.lang_detect import detected_language_code as _detect
+            detected_language = _detect(page_excerpt[:2000])
         except Exception:
             detected_language = None
 
