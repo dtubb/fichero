@@ -592,3 +592,17 @@ def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_
     assert order == ["daily sim", "train", "daily tests"]
     rows = [r for r in journal.read() if r.get("event") == "daily-builds"]
     assert [r["state"] for r in rows] == ["start", "end"] and rows[0]["builds"] == ["sim", "tests"] and rows[1]["took_s"] >= 0 and rows[1]["freed_mb"] == 2
+
+
+def test_a_trains_linger_holds_the_build_lock_for_15_s_by_default(tmp_path):
+    """#8279: the linger was 180 s and made every check wait 100-220 s between a train's rungs; its default is 15 s (the file's age is set, no sleep)."""
+    import os
+    import time
+    assert check_tool.TRAIN_LINGER_S == 15.0
+    lp = tmp_path / "build.lock"
+    linger = tmp_path / f"build.lock.train-{os.getpid()}-linger"
+    linger.touch()
+    assert check_tool._train_waiting(lp), "a fresh linger holds the next build"
+    old = time.time() - 16
+    os.utime(linger, (old, old))
+    assert not check_tool._train_waiting(lp), "a linger older than 15 s holds nothing"
