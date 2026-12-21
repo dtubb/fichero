@@ -451,6 +451,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/llm/refusal.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/retry.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/run_overrides.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/script_coverage.py
+$(SRCROOT)/../fichero-server/src/fichero_server/llm/script_guard.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/spend.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/trocr_runtime.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/usage.py
