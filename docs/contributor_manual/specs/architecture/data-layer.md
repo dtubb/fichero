@@ -176,7 +176,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   Guard: a test that pairs a device, kills the engine, removes the `.wal`, and still finds the device.
   Step 1.11, #8052. Built: `checkpoint_threshold` is 256 KB on the app connection. Test: `fichero-server/tests/unit/db/test_app_db_backup.py`. Not built: no Swift test cites it.
 - `data.durability.quit-checkpoints-first` [PARTIAL] — at quit the first thing the engine does to its databases is
-  checkpoint them, before it stops runs or closes streams.
+  checkpoint them, before it stops runs or closes streams. Today four steps come first (`api/main.py:1308-1322`).
   Guard: a test that holds a run paused for longer than the app's wait and finds no `.wal` after the kill.
   Step 1.10, #8053. Built: `_teardown` signals the SSE streams, then checkpoints the libraries and the app database, then pauses runs, bounded at 3 s; `Database.close` waits at most 5 s for the gate. Test: `fichero-server/tests/unit/api/test_quit_checkpoints_first.py` (the order and the bound; it fakes the run and does not kill the process). Not built: no test kills the engine and looks for a `.wal`.
 - `data.durability.quit-budget` [PARTIAL] — the app gives the engine the same wait at quit and at a restart the
@@ -238,9 +238,8 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   `fichero-server/tests/unit/api/test_health_answers_while_a_writer_holds_the_gate_6178.py`,
   `fichero-server/tests/unit/db/test_get_committed_read_path.py`.
 - `data.concurrency.checkpoint-is-outside-every-transaction` [PARTIAL] — a checkpoint takes the gate, then the
-  lock. Held by `copy_database_file`, and by `quiesce_database`, `checkpoint_all` and `Database.checkpoint` through
-  `gate_then_lock` (`core/duckdb_session.py`), bounded; the manager lock is released before the checkpoint. Step 1.10, #8053.
-  Test: `fichero-server/tests/unit/api/test_quit_checkpoints_first.py`.
+  lock. Held by `copy_database_file` (`db/manager.py:654-714`); not by `quiesce_database` (`:562-570`),
+  `checkpoint_all` (`:764-768`) or `Database.checkpoint` (`db/__init__.py:6330-6331`). Step 1.10, #8053. Built: `quiesce_database`, `checkpoint_all` and `Database.checkpoint` take the gate then the lock, bounded, through `gate_then_lock` (`core/duckdb_session.py`), and the manager lock is released before the checkpoint. Test: `fichero-server/tests/unit/api/test_quit_checkpoints_first.py`.
 - `data.concurrency.app-database-steps-are-atomic` [PARTIAL] — an account change that touches several rows is one
   transaction. Today none is (`db/app.py` has no `BEGIN`), and `_update_user_fk_safe` (`:1342-1385`) deletes a
   person's sessions, devices and roles and puts them back from memory. Guard: a test that kills between the two
