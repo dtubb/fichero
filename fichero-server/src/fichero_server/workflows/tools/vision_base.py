@@ -3362,9 +3362,9 @@ def file_to_data_uri(file_path: str, max_dimension: int = 2048) -> str:
 
 
 def _pdf_page_to_data_uri(file_path: str, page_index: int = 0, max_dimension: int = 2048) -> str:
-    """Render a single PDF page to a PNG and return a base64 data URI.
+    """Render a single PDF page and return a base64 data URI.
 
-    Reuses the cached Quartz batch render so the LLM vision path receives a
+    Rasterises only that page through Quartz, so the LLM vision path receives a
     proper raster image instead of raw PDF bytes.
     Falls back to a simple PIL open attempt on non-macOS hosts (CI / Linux).
 
@@ -3382,27 +3382,9 @@ def _pdf_page_to_data_uri(file_path: str, page_index: int = 0, max_dimension: in
     assert_source_readable(file_path)
 
     try:
-        # Primary path: reuse the cached batch render for the source PDF.
-        #
-        # The lock is load-bearing, and only became so when this function
-        # started running on worker threads. `lru_cache` does not serialize
-        # computation of a missing key: N page tasks that all miss together
-        # each rasterize the WHOLE document, so a 7-page PDF renders 7 times
-        # over instead of once. While this ran inline on the event loop, the
-        # blocking call was an accidental mutex — the first task populated the
-        # cache before any other could look. Moving the work off the loop
-        # removes that accident, so the mutual exclusion has to be said out
-        # loud.
-        #
-        # ponytail: one global lock, not one per path — two DIFFERENT PDFs
-        # rendering at once is exactly what happened before (the event loop
-        # serialized them anyway), so this loses nothing that existed. Go
-        # per-path if multi-document render throughput ever matters.
-        with _PDF_RENDER_LOCK:
-            cg_images, _ = _batch_render_pdf_pages_to_cgimages(file_path)
-        cg_image = cg_images[page_index]
-        if cg_image is None:
-            raise ValueError(f"PDF page {page_index + 1} not found in: {file_path}")
+        # Primary path: Quartz draws only the requested page (300 dpi, ~25 MB for an A4 page), never the whole document: a
+        # 153-page PDF held every page at once in the old batch render (~5 GB, #8268).
+        cg_image, _ = _render_pdf_page_to_cgimage(file_path, page_index)
         return _cgimage_to_data_uri(cg_image, max_dimension=max_dimension)
 
     except Exception as quartz_err:
@@ -3437,17 +3419,15 @@ async def _pdf_page_to_data_uri_async(
 ) -> str:
     """Render a PDF page to a data URI WITHOUT blocking the event loop.
 
-    The sync version is CPU-bound twice over: on a cache miss it rasterizes
-    every page of the document at 300 dpi through Quartz, and it then
-    PNG-encodes the requested page through PIL. Called inline from the per-file
+    The sync version is CPU-bound twice over: it rasterizes the requested page
+    at 300 dpi through Quartz, and it then encodes it through PIL. Called inline from the per-file
     fan-out (`asyncio.gather`, concurrency `VISION_FAN_OUT_CONCURRENCY`), that
     work runs ON the event loop — so the first page of a PDF to arrive stops
     every other task in the process until the whole document has been
     rasterized, and nothing anywhere reports the stall.
 
-    The render itself is not made cheaper here and is not meant to be: the
-    `lru_cache` still means one rasterization per document. This only stops it
-    happening on the thread that is supposed to be handing out work.
+    The render itself is not made cheaper here: this only stops it happening on
+    the thread that is supposed to be handing out work.
     """
     # Keyword args preserved deliberately: the shipped tests pin this call's
     # SHAPE, and a thread hop is not a licence to change a contract.

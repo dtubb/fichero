@@ -3,18 +3,17 @@
 `process_vision` fans its files out with `asyncio.gather`, capped at
 `VISION_FAN_OUT_CONCURRENCY`. Inside each task it built the image to send by
 calling `_pdf_page_to_data_uri` / `file_to_data_uri` INLINE — both CPU-bound,
-and the PDF one doubly so: on a cache miss it rasterizes EVERY page of the
-document at 300 dpi through Quartz before PNG-encoding the one page it wants.
+and the PDF one doubly so: it rasterizes the page at 300 dpi through Quartz
+before encoding it.
 
 Run on the event loop, that means the first page of a PDF to arrive halts every
-other task in the process until the whole document has been rasterized — the
+other task in the process until the page has been rasterized — the
 other fan-out slots, the run's own progress reporting, every unrelated request
 the engine is serving. And nothing reports it, so it reads as "slow", which is
 how a stall like this survives.
 
-The fix does not make the render cheaper — the `lru_cache` still means one
-rasterization per document. It stops that work happening on the thread whose
-job is to hand out work.
+The fix does not make the render cheaper. It stops that work happening on the
+thread whose job is to hand out work.
 
 Both tests below use a fake that blocks a real thread, so they measure the
 property rather than the implementation: with a correct wrapper the loop keeps
@@ -27,7 +26,6 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from functools import lru_cache
 
 import pytest
 
@@ -137,103 +135,52 @@ async def test_a_render_failure_still_propagates(monkeypatch) -> None:
         await vision_base._pdf_page_to_data_uri_async("/nope.pdf", 0, 2048)
 
 
-@pytest.mark.asyncio
-async def test_concurrent_pages_rasterize_the_document_only_once(
-    monkeypatch, tmp_path
-) -> None:
-    """N pages of one PDF must not each rasterize the whole document.
-
-    `lru_cache` deduplicates RESULTS; it does not serialize COMPUTATION. Once
-    the render moved onto worker threads, every page task that missed the cache
-    together would rasterize all N pages — a 7-page PDF rendered 7 times over.
-
-    While the render ran inline on the event loop this could not happen: the
-    blocking call was an accidental mutex. That accident is exactly what moving
-    the work off the loop removes, which is why the lock is explicit now — and
-    why this test exists rather than being assumed from the cache.
-    """
-    pdf = tmp_path / "same.pdf"
-    pdf.write_bytes(b"%PDF-1.4 stub")  # the readability guard runs for real here
-
-    renders = 0
-    renders_lock = threading.Lock()
-
-    # The fake carries lru_cache because the REAL function does. Cache and lock
-    # are a pair: the cache stops repeat work, the lock stops SIMULTANEOUS work
-    # that the cache has not recorded yet. A fake without the cache would be
-    # testing a different function than the one that ships.
-    @lru_cache(maxsize=4)
-    def counting_render(pdf_path, dpi=300):
-        nonlocal renders
-        with renders_lock:
-            renders += 1
-        # Wide enough that every sibling task is inside the window.
-        threading.Event().wait(0.05)
-        return ([object()] * 7, 7)
-
-    monkeypatch.setattr(
-        vision_base, "_batch_render_pdf_pages_to_cgimages", counting_render
-    )
-    monkeypatch.setattr(
-        vision_base, "_cgimage_to_data_uri", lambda img, max_dimension=2048: "data:,x"
-    )
-
-    results = await asyncio.gather(
-        *(
-            vision_base._pdf_page_to_data_uri_async(str(pdf), page, 2048)
-            for page in range(7)
-        )
-    )
-
-    assert results == ["data:,x"] * 7
-    assert renders == 1, (
-        f"the document was rasterized {renders} times for 7 pages — concurrent "
-        "cache misses are each rendering the whole PDF"
-    )
+def _generated_pdf(path, pages: int) -> None:
+    """A generated PDF of `pages` pages, each drawing its own marker (`MARK-<n>`)."""
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    kids = []
+    for n in range(1, pages + 1):
+        page_id = len(objects) + 1
+        kids.append(f"{page_id} 0 R")
+        stream = f"BT /F1 24 Tf 72 700 Td (MARK-{n}) Tj ET".encode()
+        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> "
+                       f"/Contents {page_id + 1} 0 R >>".encode())
+        objects.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
+    objects[1] = f"<< /Type /Pages /Count {pages} /Kids [{' '.join(kids)}] >>".encode()
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    start = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % at for at in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, start)
+    path.write_bytes(bytes(out))
 
 
 @pytest.mark.asyncio
-async def test_without_the_lock_the_stampede_really_happens(
-    monkeypatch, tmp_path
-) -> None:
-    """Proof that the LOCK is what prevents it, not the cache alone.
+async def test_a_requested_page_is_the_only_page_rasterized(monkeypatch, tmp_path) -> None:
+    """#8268: asking for page 117 of a 153-page PDF draws page 117 once, and nothing else.
 
-    Same setup as the test above with the lock replaced by a no-op. If this
-    does not stampede, the test above is passing for some other reason and is
-    not guarding what it claims to guard.
+    The render used to draw every page at 300 dpi and keep them all (~5 GB for 153 A4 pages) before handing
+    over the one the model reads.
     """
-    import contextlib
+    pdf = tmp_path / "manuscript.pdf"
+    _generated_pdf(pdf, 153)
+    drawn: list[tuple[str, int]] = []
 
-    pdf = tmp_path / "same.pdf"
-    pdf.write_bytes(b"%PDF-1.4 stub")
+    def one_page(pdf_path, page_index=0, dpi=300):
+        drawn.append((pdf_path, page_index))
+        return (f"MARK-{page_index + 1}", 153)
 
-    renders = 0
-    renders_lock = threading.Lock()
+    def never_whole_document(*_a, **_k):
+        raise AssertionError("the whole document was rasterized for one page")
 
-    @lru_cache(maxsize=4)
-    def counting_render(pdf_path, dpi=300):
-        nonlocal renders
-        with renders_lock:
-            renders += 1
-        threading.Event().wait(0.05)
-        return ([object()] * 7, 7)
+    monkeypatch.setattr(vision_base, "_render_pdf_page_to_cgimage", one_page)
+    monkeypatch.setattr(vision_base, "_batch_render_pdf_pages_to_cgimages", never_whole_document)
+    monkeypatch.setattr(vision_base, "_cgimage_to_data_uri", lambda image, max_dimension=2048: f"data:,{image}")
 
-    monkeypatch.setattr(
-        vision_base, "_batch_render_pdf_pages_to_cgimages", counting_render
-    )
-    monkeypatch.setattr(
-        vision_base, "_cgimage_to_data_uri", lambda img, max_dimension=2048: "data:,x"
-    )
-    monkeypatch.setattr(vision_base, "_PDF_RENDER_LOCK", contextlib.nullcontext())
+    uri = await vision_base._pdf_page_to_data_uri_async(str(pdf), 116, 2048)
 
-    await asyncio.gather(
-        *(
-            vision_base._pdf_page_to_data_uri_async(str(pdf), page, 2048)
-            for page in range(7)
-        )
-    )
-
-    assert renders > 1, (
-        "expected concurrent cache misses to each rasterize the document; if "
-        "they do not, the lock test above proves nothing"
-    )
+    assert drawn == [(str(pdf), 116)]
+    assert uri == "data:,MARK-117"
