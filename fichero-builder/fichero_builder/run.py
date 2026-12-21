@@ -280,6 +280,8 @@ def without_index_rule(brief, worktree, name: str) -> Path:
 
 DONE_INSTRUCTION = "When every item is committed, end your turn with the exact line DONE <short sha of the branch head>."
 
+NAV_INSTRUCTION = (INDEX_RULE + ": your first navigation call is resolve_repo, then plan_turn, search_symbols and get_symbol_source; "
+                   "Read a file only just before you edit it.")
 
 LIKELY = "## Likely code"
 WHERE = "## Where to start"  # a cluster brief already lists its files with their symbols
@@ -312,6 +314,7 @@ def with_done_line(brief, worktree, name: str, binary: str = ""):
     add = ([] if "DONE <" in text else [DONE_INSTRUCTION]) + ([b] if LIKELY not in text and WHERE not in text and (b := likely_block(text, worktree, binary)) else [])
     if not add:
         return p
+    add += [] if INDEX_RULE in text or GREP_RULE in text else [NAV_INSTRUCTION]  # a copy made anyway says how to navigate (#8296); a brief with its own index rule keeps it
     copy = Path(worktree) / f".builder-brief-{name}-1.txt"
     copy.write_text(text.rstrip("\n") + "\n\n" + "\n\n".join(add) + "\n")
     return copy

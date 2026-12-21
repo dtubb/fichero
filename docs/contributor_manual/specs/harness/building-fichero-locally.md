@@ -7238,19 +7238,22 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
 
 **3. Output budgets.**
 
-- `local.pace.check-output-is-cut-to-the-failing-parts` [GAP] (#8216) — everything the builder feeds a worker from a
-  test, a build, a guard or a review is cut to what failed, under one limit for the whole message,
-  `[brief].finding_chars` (a new setting, 6,000). In order: the name of every failing test, guard or file, up to 50
-  and then a count; for each, its first error with at most 20 lines (the `SAID` of
-  `local.small.fix-brief-has-one-form`); a line over 500 characters cut with its length; and on the last line the
-  path of a file holding the whole output. A green run is one line. Nothing passing is repeated. Today a red
-  finding is the last 3,000 characters of the output (`work.py`), which can cut the failing name away; `builder try`
-  keeps 40 lines for each guard and each test error with no limit on their sum (`try_run.py`); the queue takes
-  findings of any length and joins review text whole. Measure: bytes of check output fed to a worker, per session
-  and per landed step; fix rounds on the same failing name, which shows a cut that hid the cause. Test: owed, in
-  `fichero-builder/tests/test_try_run.py` and the builder's loop tests (100 failing tests with one line of 20,000
-  characters render under the limit with the first 50 names, the count of the rest and the log's path; a green run
-  renders one line; a review of five findings sent to a worker is under the same limit). Serves: fast.
+- `local.pace.check-output-is-cut-to-the-failing-parts` [OK] (#8216; built 2026-12-21) — what `builder try` prints and what the
+  queue feeds a worker from a review is cut to what failed, under one limit of 6,000 characters (a constant in
+  `try_run.py`; the `[brief].finding_chars` setting is not built). In order: the name of every failing test or guard, up to
+  50 and then a count; the first errors; a line over 500 characters cut with its length; and on the last line the path of a
+  file holding the whole text (`try-<lane>.json` for a try, `findings-<step>.txt` in the journal state for findings, one file
+  per step overwritten each time). Text within the limit is printed whole. Test: fichero-builder/tests/test_try_run.py (100
+  failing tests with one line of 100,000 characters render under the limit with the first 50 names, the count of the rest and
+  the log's path; findings with one oversized line keep the full text in a file). The `work.py` 3,000-character cut is not
+  changed here. Serves: fast.
+
+- `local.pace.every-worker-brief-says-how-to-navigate` [OK] (#8296; built 2026-12-21) — a worker's start journals an
+  `mcp-delivered` row naming the servers its `mcp.json` carries (jcodemunch and jdocmunch always); a brief copy the builder
+  makes gets the standing index rule, naming `resolve_repo`, `plan_turn`, `search_symbols` and `get_symbol_source`, unless the
+  brief has its own or the grep fallback. The index of a removed worktree is already dropped by `queue.drop_index`. Not
+  measured yet: tokens and Bash/Read calls per landing with and without the index. Test: fichero-builder/tests/test_token_brief.py
+  and fichero-builder/tests/test_mcp_servers.py. Serves: fast.
 
 **4. The measures, and the target for each.**
 
