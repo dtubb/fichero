@@ -184,3 +184,28 @@ async def test_a_requested_page_is_the_only_page_rasterized(monkeypatch, tmp_pat
 
     assert drawn == [(str(pdf), 116)]
     assert uri == "data:,MARK-117"
+
+
+@pytest.mark.asyncio
+async def test_concurrent_pages_of_one_pdf_each_draw_only_their_own_page(monkeypatch, tmp_path) -> None:
+    """#8268: seven pages of one PDF asked for at once are drawn once each, never as a whole document."""
+    pdf = tmp_path / "manuscript.pdf"
+    _generated_pdf(pdf, 153)
+    asked = [3, 17, 40, 62, 99, 116, 152]
+    drawn: list[int] = []
+
+    def one_page(pdf_path, page_index=0, dpi=300):
+        drawn.append(page_index)
+        return (f"MARK-{page_index + 1}", 153)
+
+    def never_whole_document(*_a, **_k):
+        raise AssertionError("the whole document was rasterized for one page")
+
+    monkeypatch.setattr(vision_base, "_render_pdf_page_to_cgimage", one_page)
+    monkeypatch.setattr(vision_base, "_batch_render_pdf_pages_to_cgimages", never_whole_document)
+    monkeypatch.setattr(vision_base, "_cgimage_to_data_uri", lambda image, max_dimension=2048: f"data:,{image}")
+
+    uris = await asyncio.gather(*(vision_base._pdf_page_to_data_uri_async(str(pdf), i, 2048) for i in asked))
+
+    assert sorted(drawn) == sorted(asked)
+    assert uris == [f"data:,MARK-{i + 1}" for i in asked]
