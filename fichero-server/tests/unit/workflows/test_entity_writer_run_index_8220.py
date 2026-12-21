@@ -2,7 +2,10 @@
 reads the whole claim table."""
 from __future__ import annotations
 
+import cProfile
 import hashlib
+import io
+import pstats
 import time
 
 import pytest
@@ -47,7 +50,9 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
     claim_scans = _count(monkeypatch, db, KnowledgeClaim, "all")
 
     token = writer.begin_run_index()
+    profile = cProfile.Profile()
     started = time.perf_counter()
+    profile.enable()
     try:
         ids: dict[int, set[str]] = {i: set() for i in range(DISTINCT)}
         for n in range(MENTIONS):
@@ -55,19 +60,25 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
             entity_id = writer.upsert_entity(db, _spelling(i, n // DISTINCT), EntityType.person, source_document_id="doc")
             ids[i].add(entity_id)
         entity_ids = [next(iter(v)) for v in ids.values()]
+        entities_done = time.perf_counter()
         for n in range(CLAIMS):
             writer.save_claim(db, text=f"Claim {n} of the record", source_document_id=f"doc-{n % 50}",
                               entity_ids=[entity_ids[n % DISTINCT]], subject_canonical=_name(n % DISTINCT),
                               predicate_verb="signed", object_phrase=f"deed {n}")
     finally:
+        profile.disable()
         writer.end_run_index(token)
     elapsed = time.perf_counter() - started
+    split = f"mentions {entities_done - started:.1f}s, claims {elapsed - (entities_done - started):.1f}s"
 
+    out = io.StringIO()
+    pstats.Stats(profile, stream=out).sort_stats("tottime").print_stats(10)
+    top = out.getvalue()
     assert all(len(v) == 1 for v in ids.values()), "every spelling of a name is the one entity"
     assert len({next(iter(v)) for v in ids.values()}) == DISTINCT
     assert entity_reads["n"] == 1, "the type is read once for the run, not once a mention"
     assert claim_scans["n"] == 0, "no whole-table claim read"
-    assert elapsed < 2.0, f"{MENTIONS} mentions and {CLAIMS} claims took {elapsed:.1f}s"
+    assert elapsed < 2.0, f"{MENTIONS} mentions and {CLAIMS} claims took {elapsed:.1f}s ({split})\n{top}"
 
 
 def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors, hashed_text_embedder):
