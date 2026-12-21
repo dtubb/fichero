@@ -2544,3 +2544,17 @@ def test_a_wait_on_a_first_train_ends_with_that_train_not_with_the_next_first_tr
     finally:
         stop.set(), later.join(5)
         hosted_track.FIRST_THREADS.clear()
+
+
+def test_a_first_train_leaves_no_thread_entry_behind_when_it_ends(world):
+    from fichero_builder import hosted_track
+    tmp, _clock = world
+    _held_train(tmp)
+    fake = Fake()
+    fake.procs.root = str(tmp)
+    fake.procs.train_run = lambda spec_, tid, **kw: train.Result(id=tid, steps=[x["key"] for x in spec_], landed=[x["key"] for x in spec_], result="green")
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, {})
+    for th in list(queue.BUILDS) + [queue.TRAIN_THREAD[0]]:
+        th.join(5)
+    assert not hosted_track.FIRST_THREADS

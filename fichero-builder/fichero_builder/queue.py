@@ -4288,7 +4288,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         try:
             body()
         finally:
-            TRAIN_STARTED.pop(tid, None)
+            TRAIN_STARTED.pop(tid, None), hosted_track.FIRST_THREADS.pop(tid, None)  # a first train's thread entry goes with it
             ABANDONED.discard(tid)
     if base_tid:
         def base_failed(b=base_tid) -> str:  # it stops at its next run once the first train has a result that is not all landed
