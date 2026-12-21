@@ -38,7 +38,7 @@ def test_a_count_on_a_category_includes_every_category_beneath_it(temp_db):
 
 
 def test_a_cycle_is_refused(temp_db):
-    cat(temp_db, "a")
+    cat(temp_db, "a", "b")
     cat(temp_db, "b", "a")
     with pytest.raises(tx.TaxonomyError):
-        tx.move(temp_db, "a", "b")
+        tx.ancestry(temp_db, "a")

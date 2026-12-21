@@ -19,7 +19,7 @@ def test_import_goes_through_the_audited_create_action_once(db):
 
 
 def test_a_proposal_into_an_imported_branch_is_decided_by_a_person(db):
-    starter_trees.import_tree(db, "aat_objects")
+    starter_trees.import_tree(db, "aat_objects", create=lambda req: registry.invoke(db, "classification.create", req, ui))
     e = KnowledgeEntity(canonical_name="a chasuble")
     db.save(e)
     registry.invoke(db, "taxonomy.set_kinds", {"entity_id": e.id, "kinds": ["object"]}, ui)
@@ -27,3 +27,11 @@ def test_a_proposal_into_an_imported_branch_is_decided_by_a_person(db):
     out = registry.invoke(db, "taxonomy.decide_membership",
                           {"entity_id": e.id, "category_key": "aat_objects.chasubles", "accept": True}, ui).result
     assert out["memberships"][0]["state"] == "accepted"
+
+
+def test_import_marks_the_getty_equivalent_where_there_is_one(db):
+    starter_trees.import_tree(db, "aat_objects", create=lambda req: registry.invoke(db, "classification.create", req, ui))
+    by_key = {v.key: v for v in db.query(ClassificationValue)}
+    statues = by_key["aat_objects.statues"]
+    assert statues.attributes["la:equivalent"].endswith("/300047600") and statues.attributes["starter"] == "aat_objects"
+    assert "la:equivalent" not in by_key["aat_objects.albs"].attributes

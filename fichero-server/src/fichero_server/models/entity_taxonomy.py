@@ -12,9 +12,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterable
+from typing import Iterable
 
-from fichero_server.core.timeutil import utc_now
 from .category_membership import CategoryMembership
 from .knowledge import ClassificationDimension, ClassificationValue, KnowledgeEntity
 
@@ -183,80 +182,3 @@ def counts(entities: Iterable[KnowledgeEntity], db, dimension: ClassificationDim
         proposed = {e.id for e in entities if any(m.category_key in keys and m.state == "proposed" for m in e.memberships)}
         out[c.key] = {"own": len(own), "beneath": len(beneath), "proposed": len(proposed)}
     return out
-
-
-# ---- edits that keep what rests on them -----------------------------------------------------------------------
-
-def rename(db, key: str, label: str) -> ClassificationValue:
-    """A new label; the key, and so every membership and child, stays."""
-    cat = category_or_refuse(db, key)
-    cat.label = label
-    cat.updated_at = utc_now()
-    db.save(cat)
-    return cat
-
-
-def move(db, key: str, parent_key: str | None) -> ClassificationValue:
-    """Under another parent in the same tree, a cycle refused; members and values are untouched."""
-    cat = category_or_refuse(db, key)
-    check_parent(db, cat.dimension, parent_key)
-    if parent_key is not None and key in ancestry(db, parent_key):
-        raise TaxonomyError(f"{key!r} cannot go under {parent_key!r}, which is beneath it")
-    cat.parent_key = parent_key
-    cat.updated_at = utc_now()
-    db.save(cat)
-    return cat
-
-
-def retire(db, key: str) -> ClassificationValue:
-    """Hide a category from pickers. No entity changes."""
-    cat = category_or_refuse(db, key)
-    cat.attributes = {**cat.attributes, "retired": True}
-    db.save(cat)
-    return cat
-
-
-def merge(db, entities: Iterable[KnowledgeEntity], from_key: str, into_key: str) -> dict[str, Any]:
-    """Repoint `from_key`'s members and children to `into_key`, remember the old key as `merged_into`, in one step.
-    The old key answers as the new one (`resolve_key`)."""
-    src, dst = category_or_refuse(db, from_key), category_or_refuse(db, into_key)
-    if src.dimension != dst.dimension:
-        raise TaxonomyError("two trees cannot be merged")
-    if from_key == into_key or from_key in ancestry(db, into_key):
-        raise TaxonomyError(f"{from_key!r} cannot be merged into itself or a category beneath it")
-    changed = []
-    for e in entities:
-        touched = False
-        for m in e.memberships:
-            if m.category_key == from_key:
-                m.category_key = into_key
-                touched = True
-        seen: set[str] = set()
-        kept = []
-        for m in e.memberships:  # one membership per category: keep the accepted one over a proposal
-            if m.category_key in seen:
-                continue
-            seen.add(m.category_key)
-            kept.append(m)
-        e.memberships = kept
-        if touched:
-            changed.append(e)
-    for child in [v for v in db.query(ClassificationValue) if v.dimension in TREES and v.parent_key == from_key]:
-        child.parent_key = into_key
-        db.save(child)
-    src.attributes = {**src.attributes, "retired": True, "merged_into": into_key}
-    db.save(src)
-    return {"entities": changed, "from": from_key, "into": into_key}
-
-
-def resolve_key(db, key: str) -> str:
-    """The key a category answers as, following a merge (the old key stays valid)."""
-    seen: set[str] = set()
-    while key not in seen:
-        seen.add(key)
-        cat = _category(db, key)
-        nxt = cat.attributes.get("merged_into") if cat else None
-        if not nxt:
-            break
-        key = nxt
-    return key
