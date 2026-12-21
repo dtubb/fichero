@@ -28,3 +28,26 @@ def _imported_lines(db, client) -> list[dict]:
 def test_a_latin_line_reads_its_words_left_to_right(db, client):
     texts = {s["text"] for s in _imported_lines(db, client)}
     assert {"Dns Petrus Cani-", "sius vnd"} <= texts
+
+
+def _word(page, text):
+    return next(s for s in page.segments if s.kind == "word" and s.readings and s.readings[0][1] == text)
+
+
+def test_word_confidence_is_read_and_written_back():
+    from fichero_server.formats import read_page, write_page
+
+    page = read_page("alto", PROBE)
+    assert _word(page, "Dns").reading_confidence == pytest.approx(0.88)
+    data, _report = write_page("alto", page)
+    assert _word(read_page("alto", data), "Petrus").reading_confidence == pytest.approx(0.95)
+
+
+def test_import_stores_word_confidence_and_page_language(db, client):
+    from fichero_server.models import ContentRepresentation
+
+    lines = _imported_lines(db, client)
+    assert lines
+    readings = {r.content: r for r in db.query(ContentRepresentation) if r.content in {"Dns", "Petrus", "vnd"}}
+    assert readings["Dns"].machine_confidence == pytest.approx(0.88)
+    assert readings["vnd"].machine_confidence == pytest.approx(0.66)

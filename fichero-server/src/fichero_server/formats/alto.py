@@ -329,6 +329,8 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
                 segment.foreign["alto:BASELINE"] = element.get("BASELINE")
         if element.get("CONTENT"):
             segment.readings.append(("transcription", element.get("CONTENT")))
+        if kind == "word" and _float(element.get("WC")) is not None:
+            segment.reading_confidence = _float(element.get("WC"))
         # ALTO's LANG is `xsd:language` -- a BCP 47 TAG, where PAGE XML's
         # primaryLanguage is a closed list of NAMES. The two interchange formats
         # disagree, so whichever the model stores, one export has to map.

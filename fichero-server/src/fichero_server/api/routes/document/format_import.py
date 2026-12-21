@@ -800,6 +800,7 @@ def write_page_into_library(
                     ),
                     provenance_kind=ProvenanceKind.human if person else imported,
                     created_by=person["name"] if person else ctx.actor or None,
+                    machine_confidence=segment.reading_confidence if position == 0 else None,
                 )
             )
     readings.extend(_expanded_readings(readings, {ids_by_ref[ref]: segment for ref, segment in order}))
