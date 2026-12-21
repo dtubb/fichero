@@ -100,7 +100,7 @@ def test_three_handoff_generations_and_two_reopens_stay_bounded(tmp_path, monkey
     h = wt / "HANDOFF.md"
     for gen in range(1, 4):  # the worker writes more each time; the run slims it before the successor reads it
         h.write_text(h.read_text() + "".join(f"note {gen} line {i} " + "x" * 200 + "\n" for i in range(400)) if h.exists() else "head abc\n" * 1000)
-        h.write_text(try_run.bound_kept(h.read_text(), journal.STATE, f"handoff-full-w-{gen}", try_run.HANDOFF_CHARS))
+        run.slim_handoff(h, "w", gen)
         sizes.append(len(h.read_text()) + len(run.successor_brief("w", gen + 1, wt, h)))
     assert max(sizes) <= try_run.HANDOFF_CHARS + 1000 and len(list(tmp_path.glob("handoff-full-w-*.txt"))) == 3
     brief = tmp_path / "brief.txt"
@@ -113,3 +113,11 @@ def test_three_handoff_generations_and_two_reopens_stay_bounded(tmp_path, monkey
         queue._reopen_brief(lane, s)
         text = Path(s["resume_brief"]).read_text()
         assert len(text) <= try_run.HANDOFF_CHARS + 1000 and text.count(queue.HANDOFF_NOTE) == 1
+    for n in range(2, 5):  # more reopens reuse the two names: nothing grows
+        keep = tmp_path / f"keep{n}.md"
+        keep.write_text(h.read_text() + f"\nreopen {n}\n" * 3000)
+        s["handoff"] = str(keep)
+        queue._reopen_brief(lane, s)
+    assert len(list(tmp_path.glob("handoff-full-L-1.1-*"))) == 2
+    import inspect
+    assert "slim_handoff(handoff, name, gen - 1)" in inspect.getsource(run.run)  # the successor path goes through it
