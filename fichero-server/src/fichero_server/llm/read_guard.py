@@ -95,16 +95,23 @@ class ModelText(str):
     """
 
     finish_reason: str | None
+    diagnostics: dict[str, str] | None
 
-    def __new__(cls, value: str, finish_reason: str | None = None) -> "ModelText":
+    def __new__(cls, value: str, finish_reason: str | None = None, diagnostics: dict[str, str] | None = None) -> "ModelText":
         made = super().__new__(cls, value)
         made.finish_reason = finish_reason
+        made.diagnostics = diagnostics  # sanitized provider facts (#8268): short strings only, never the image or the transcript
         return made
 
 
 def finish_reason_of(text: Any) -> str | None:
     """The model's finish reason, when ``text`` came straight from a model call; None otherwise."""
     return getattr(text, "finish_reason", None)
+
+
+def diagnostics_of(text: Any) -> dict[str, str] | None:
+    """The provider's sanitized facts about this answer, when ``text`` came straight from a model call; None otherwise."""
+    return getattr(text, "diagnostics", None)
 
 
 def is_truncation(finish_reason: str | None) -> bool:
@@ -229,3 +236,37 @@ def typed_read_flag(holder: Any):
     measure = flag.get("measure")
     return ReadFlagInfo(kind=str(flag.get("kind") or ""), reason=str(flag.get("reason") or ""),
                         measure=dict(measure) if isinstance(measure, dict) and measure else None)
+
+
+def provider_diagnostics(meta: Any) -> dict[str, str] | None:
+    """OpenRouter's native finish reason, the upstream provider and the model that answered, as short one-line strings (#8268).
+    Only these named keys are copied, so nothing else the provider sent (a message, an id, a transcript) is carried."""
+    if not isinstance(meta, dict):
+        return None
+    named = {"native_finish_reason": "native_finish_reason", "upstream_provider": "provider", "model": "model_name"}
+    found = {out: " ".join(str(meta[key]).split())[:80] for out, key in named.items() if meta.get(key)}
+    return found or None
+
+
+def diagnostics_words(diagnostics: dict[str, str] | None, file_path: str, page_index: int | None, image_uri: str | None) -> str:
+    """The sanitized facts that tell a provider's refusal from our own rendering fault (#8268): the provider's native finish
+    reason and upstream provider, the page, and the image's size and bytes. Never the image's data or the model's text."""
+    import base64
+    import io
+    from pathlib import Path
+
+    facts = [f"{label}: {(diagnostics or {})[key]}" for label, key in
+             (("native finish reason", "native_finish_reason"), ("upstream provider", "upstream_provider"))
+             if (diagnostics or {}).get(key)]
+    facts.append(f"page: {Path(file_path).name}" + (f" (page {page_index + 1})" if page_index is not None else ""))
+    if image_uri and image_uri.startswith("data:") and "," in image_uri:
+        from PIL import Image
+
+        raw = base64.b64decode(image_uri.split(",", 1)[1], validate=False)
+        try:
+            with Image.open(io.BytesIO(raw)) as shown:
+                size = f"{shown.width}x{shown.height}, "
+        except (OSError, Image.UnidentifiedImageError):  # a format Pillow cannot open still has its byte count
+            size = ""
+        facts.append(f"image: {size}{len(raw)} bytes")
+    return "Diagnostics: " + "; ".join(facts) + ". "

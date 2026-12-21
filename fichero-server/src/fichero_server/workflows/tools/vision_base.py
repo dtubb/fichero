@@ -53,7 +53,7 @@ from fichero_server.media.ocr_geometry import (
 from fichero_server.llm.read_guard import (
     READ_FLAG_KEY,
     check_read,
-    finish_reason_of,
+    diagnostics_of, diagnostics_words, finish_reason_of,
     page_line_count,
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
@@ -4675,7 +4675,7 @@ async def process_vision(
             per_page_thinking: list[str | None] | None = None
             page_thinking_single: str | None = None
             # The model's own finish reason for this read (#5522): "length" means it stopped short.
-            _finish_reason: str | None = None
+            _finish_reason, _diagnostics = None, None  # finish reason (#5522) and sanitized provider facts (#8268) of the last answer
             per_page_finish: list[str | None] | None = None
 
             # PDF text-layer short-circuit (#957, #1033, #1064). A born-digital
@@ -5381,7 +5381,7 @@ async def process_vision(
                                 ),
                             )
                         )
-                        _finish_reason = finish_reason_of(text)
+                        _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                         # Parse output according to format
                         parsed = parse_output(text, output_format, output_options)
                     if _boxes_requested:
@@ -5453,7 +5453,7 @@ async def process_vision(
                             ),
                         )
                     )
-                    _finish_reason = finish_reason_of(text)
+                    _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                     parsed = parse_output(text, output_format, output_options)
                     if reference_values:
                         parsed = apply_reference_matching(parsed, reference_values)
@@ -5494,7 +5494,7 @@ async def process_vision(
                                     ),
                                 )
                             )
-                            _finish_reason = finish_reason_of(text)
+                            _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                             parsed = parse_output(
                                 text, output_format, output_options
                             )
@@ -5556,7 +5556,7 @@ async def process_vision(
                             ),
                         )
                     )
-                    _finish_reason = finish_reason_of(text)
+                    _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                     text = postprocess_text(text)
                 parsed = parse_output(text, output_format, output_options)
                 if reference_values:
@@ -5597,7 +5597,7 @@ async def process_vision(
                     f"Vision LLM returned no transcription for "
                     f"{Path(file_path).name} after retries [{error_kind}]: {f'{_no_line_answered}; ' if _no_line_answered else ''}"
                     f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}"
-                    f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. "
+                    f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. " f"{diagnostics_words(_diagnostics, file_path, requested_page_index, image_uri)}"
                     f"Model {effective_config.model}, provider {effective_config.provider}. No transcription artifact saved."
                 )
                 logger.warning(msg)
