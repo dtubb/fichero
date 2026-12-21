@@ -7739,9 +7739,11 @@ def fichero_research_list_plans(
 def fichero_research_list_search_log(
     *,
     project_id: Annotated[str, Field(description='Project Id')],
+    limit: Annotated[Optional[int], Field(description='Rows per page')] = None,
+    offset: Annotated[Optional[int], Field(description='Rows to skip, newest first')] = None,
 ) -> Any:
     'List Search Log\n\nRoute: GET /api/research/projects/{project_id}/search-log (toolset `research`; reads).'
-    return _rt.call("GET", f"/api/research/projects/{project_id}/search-log")
+    return _rt.call("GET", f"/api/research/projects/{project_id}/search-log", params={"limit": limit, "offset": offset})
 
 
 def fichero_research_list_search_sources(

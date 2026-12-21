@@ -70,3 +70,16 @@ def test_a_deleted_row_leaves_the_list(client):
     assert client.delete(f"/api/research/search-log/{row['id']}").status_code == 200
     items = client.get(f"/api/research/projects/{project['id']}/search-log").json()["items"]
     assert items == []
+
+
+def test_searches_pages_newest_first_and_counts_the_whole_log(client):
+    project, lead, step = _search_pass(client)
+    for month in (1, 2, 3):
+        _log(client, project, lead, step, terms=f"m{month}", searched_at=f"2026-0{month}-01T00:00:00Z")
+    url = f"/api/research/projects/{project['id']}/search-log"
+    page = client.get(url, params={"limit": 2}).json()
+    assert [i["terms"] for i in page["items"]] == ["m3", "m2"]
+    assert page["count"] == 3
+    rest = client.get(url, params={"limit": 2, "offset": 2}).json()
+    assert [i["terms"] for i in rest["items"]] == ["m1"]
+    assert client.get(url, params={"limit": 0}).status_code == 422

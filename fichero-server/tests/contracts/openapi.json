@@ -56632,6 +56632,33 @@
               "type": "string",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "Rows per page",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Rows per page"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Rows to skip, newest first",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Rows to skip, newest first"
           }
         ],
         "responses": {
