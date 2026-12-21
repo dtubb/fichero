@@ -531,7 +531,8 @@ def ingest_file(
         # PDFs are containers of pages. Create a child Document for each page
         # so workflows (transcribe, extract, etc.) can fan out per-page and
         # each page is searchable on its own.
-        if file_type == FileType.pdf and not text_extraction_failed:
+        # A PDF whose text extraction failed (a scan with no text layer) is still a container of pages (#8268).
+        if file_type == FileType.pdf:
             created_pages = _create_pdf_page_children(
                 doc, content_path, db, auto_embed=auto_embed
             )
@@ -842,6 +843,18 @@ def _create_pdf_page_children(
             path.name,
         )
 
+    # #8268: pdfium's count is the authority. An extractor that returned fewer pages than the file has
+    # must not leave the rest out of the project; each missing page becomes an empty (blank) child.
+    if page_records and pdfium_page_count > len(page_records):
+        have = {record.get("page_number") for record in page_records}
+        page_records = sorted(
+            [*page_records, *(
+                {"page_number": n, "content": "", "is_blank": True}
+                for n in range(1, pdfium_page_count + 1) if n not in have
+            )],
+            key=lambda record: record.get("page_number") or 0,
+        )
+
     if not page_records:
         # Both splitters failed. Surface loudly and stamp the parent so the
         # failure is diagnosable; downstream per-page tools refuse to transcribe
@@ -934,7 +947,19 @@ def _create_pdf_page_children(
 
     _log_embed_summary(embed_counts, path.name, len(pages), auto_embed=auto_embed)
     logger.info("Created %d page children for PDF %s", len(pages), path.name)
+    _announce_pdf_pages(db, [page.id for page in pages])
     return pages
+
+
+def _announce_pdf_pages(db: Database, page_ids: list[str]) -> None:
+    """Tell the library's listeners (and the Start plan's cache, which lives until a change is announced) that one
+    PDF became these pages: setup must count the pages, not the file (#8268). A db with no path announces nothing."""
+    library = getattr(db, "path", None)
+    if library is None or not page_ids:
+        return
+    from fichero_server.api.change_stream import emit_change
+
+    emit_change(str(Path(library).parent), type="document.updated", document_ids=page_ids, actor="import")
 
 
 def _log_embed_summary(
