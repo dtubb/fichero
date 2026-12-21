@@ -162,6 +162,7 @@ class HfJobsTarget:
         self.api = api
         self.token = token or hf_token()
         self._namespace: str | None = None
+        self._catalogue: list | None = None
 
     def check_token(self) -> str:
         """Ask Hugging Face who this token is and whether it may run Jobs and write the bucket, before
@@ -217,7 +218,9 @@ class HfJobsTarget:
 
     def price_per_hour(self, flavor: str) -> float | None:
         """The hardware's price in US dollars an hour, as the service lists it; None when unlisted."""
-        for row in self.api.list_jobs_hardware(token=self.token):
+        if self._catalogue is None:  # one listing a submission: choosing a flavour and pricing it read the same snapshot (#8310)
+            self._catalogue = list(self.api.list_jobs_hardware(token=self.token))
+        for row in self._catalogue:
             if row.name == flavor:
                 per = {"second": 3600, "minute": 60, "hour": 1}.get(str(row.unit_label), None)
                 return round(float(row.unit_cost_usd) * per, 4) if per else None

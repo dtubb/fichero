@@ -37,6 +37,7 @@ correctness concern and not only a speed one.
 
 from __future__ import annotations
 
+import asyncio
 import re
 
 import hashlib
@@ -1012,6 +1013,7 @@ def write_page_into_library(
         "pass_id": pass_row.id,
         "format": format_name,
         "segments": len(rows),
+        "geometry_problems": sum(1 for row in rows if row.metadata.get("geometry_problem")),  # counted here, not by reloading every segment (#8310)
         "readings": len(readings),
         "order_entries": len(entries),
         "checksum": checksum,
@@ -1402,7 +1404,8 @@ async def import_document_page(
         if dataset is not None:
             (folder / Path(dataset.filename).name).write_bytes(await dataset.read())
         # The pass is named after the file the PERSON chose, not the temporary copy.
-        result = registry.invoke(
+        result = (await asyncio.to_thread(
+            registry.invoke,
             db,
             "format.import",
             {
@@ -1414,14 +1417,8 @@ async def import_document_page(
                 **({"ground_truth": ground_truth} if ground_truth is not None else {}),
             },
             ctx,
-        ).result
+        )).result
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
-    problems = sum(
-        1
-        for row in db.query(Segment, pass_id=result["pass_id"])
-        if row.metadata.get("geometry_problem")
-    )
-    return ImportResponse(**result, geometry_problems=problems,
-                          ground_truth_offered=result["readings"] > 0 and not result["ground_truth"])
+    return ImportResponse(**result, ground_truth_offered=result["readings"] > 0 and not result["ground_truth"])

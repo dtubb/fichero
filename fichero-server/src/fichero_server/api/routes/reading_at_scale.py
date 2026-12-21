@@ -8,6 +8,7 @@ what landed.
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -133,7 +134,7 @@ async def start_reading_at_scale(
     passes as it finishes. Refused, with nothing queued, without `pages_may_leave` (403), without a
     Hugging Face token (412), or with a reader that cannot run off this Mac (422)."""
     try:
-        result = registry.invoke(db, "reading.start_at_scale", request.model_dump(), ctx)
+        result = await asyncio.to_thread(registry.invoke, db, "reading.start_at_scale", request.model_dump(), ctx)
     except _read_job().PagesMayNotLeave as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except _refusals()[0] as exc:

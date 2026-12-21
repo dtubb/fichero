@@ -7,6 +7,7 @@ the training set's counts, the price per hour, the last log lines, and the reade
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -177,7 +178,7 @@ async def start_kraken_training(
     person's yes for the pages to leave, without a Hugging Face token, or with a base reader that is
     not installed."""
     try:
-        result = registry.invoke(db, "training.start", request.model_dump(), ctx)
+        result = await asyncio.to_thread(registry.invoke, db, "training.start", request.model_dump(), ctx)
     except _training_job().PagesMayNotLeave as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except _no_token() as exc:
@@ -238,7 +239,7 @@ async def start_vision_lora_training(
     converted to 4-bit MLX on this Mac and landed as `fichero-trained/<name>`, the adapter kept beside
     it. The same refusals as the Kraken card."""
     try:
-        result = registry.invoke(db, "training.start_vision_lora", request.model_dump(), ctx)
+        result = await asyncio.to_thread(registry.invoke, db, "training.start_vision_lora", request.model_dump(), ctx)
     except _training_job().PagesMayNotLeave as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except _no_token() as exc:

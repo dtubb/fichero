@@ -17,6 +17,7 @@ own body.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -6706,8 +6707,8 @@ async def set_pass_ground_truth(
         actor=actor, library_path=x_fichero_library_path,
         origin_window=x_fichero_origin_window, db=db,
     )
-    result = registry.invoke(
-        db, "segment.pass_ground_truth", {"pass_id": pass_id, "ground_truth": body.ground_truth}, ctx,
+    result = await asyncio.to_thread(
+        registry.invoke, db, "segment.pass_ground_truth", {"pass_id": pass_id, "ground_truth": body.ground_truth}, ctx,
     )
     return PassGroundTruthResponse(**result.result)
 
