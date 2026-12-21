@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import subprocess
 from collections import Counter
+from pathlib import Path
 
 from fichero_builder import journal, run
 
@@ -88,3 +89,27 @@ def test_every_brief_copy_says_how_to_navigate_with_jcodemunch_once(tmp_path):
     assert text.count("resolve_repo") == 1 and "get_symbol_source" in text
     assert run.with_done_line(run.with_done_line(b, wt, "w"), wt, "w").read_text().count("resolve_repo") == 1
     assert run.GREP_RULE in run.without_index_rule(run.with_done_line(b, wt, "w"), wt, "w").read_text()  # the grep fallback replaces this line too
+
+
+def test_three_handoff_generations_and_two_reopens_stay_bounded(tmp_path, monkeypatch):
+    """handoff-slim (#8216): a long handoff is cut with its full text by reference; a reopen brief carries one handoff, never the earlier ones."""
+    from fichero_builder import queue, try_run
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    wt, sizes = tmp_path / "wt", []
+    wt.mkdir()
+    h = wt / "HANDOFF.md"
+    for gen in range(1, 4):  # the worker writes more each time; the run slims it before the successor reads it
+        h.write_text(h.read_text() + "".join(f"note {gen} line {i} " + "x" * 200 + "\n" for i in range(400)) if h.exists() else "head abc\n" * 1000)
+        h.write_text(try_run.bound_kept(h.read_text(), journal.STATE, f"handoff-full-w-{gen}", try_run.HANDOFF_CHARS))
+        sizes.append(len(h.read_text()) + len(run.successor_brief("w", gen + 1, wt, h)))
+    assert max(sizes) <= try_run.HANDOFF_CHARS + 1000 and len(list(tmp_path.glob("handoff-full-w-*.txt"))) == 3
+    brief = tmp_path / "brief.txt"
+    brief.write_text("the step\n")
+    lane, s = {"id": "L"}, {"step": "1.1", "brief": str(brief)}
+    for n in range(2):
+        keep = tmp_path / f"keep{n}.md"
+        keep.write_text(h.read_text() + f"\nreopen {n}\n" * 3000)
+        s["handoff"] = str(keep)
+        queue._reopen_brief(lane, s)
+        text = Path(s["resume_brief"]).read_text()
+        assert len(text) <= try_run.HANDOFF_CHARS + 1000 and text.count(queue.HANDOFF_NOTE) == 1

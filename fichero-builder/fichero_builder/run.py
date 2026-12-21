@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import client, codemap, journal, milestone, models, session, watcher
+from fichero_builder import client, codemap, journal, milestone, models, session, try_run, watcher
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -627,6 +627,8 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             stale = (state.get("turns"), state.get("tokens"))
             _live(name, 0.0)  # the cost row now holds it; the successor starts from nothing
             gen += 1
+            if handoff.is_file():  # the handoff is a fixed short shape; a longer one is cut and its full text kept by reference
+                handoff.write_text(try_run.bound_kept(handoff.read_text(), journal.STATE, f"handoff-full-{name}-{gen - 1}", try_run.HANDOFF_CHARS))
             b = Path(worktree) / f".builder-brief-{name}-{gen}.txt"
             b.write_text(successor_brief(name, gen, worktree, handoff))
             pane = procs.start(root, worktree, b, name, model, tmux_session, **xs)

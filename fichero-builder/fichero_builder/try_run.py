@@ -331,6 +331,7 @@ def base_red_guards(repo: str, tip: str, pin: str, names: list[str], lane: str, 
 
 OUTPUT_CHARS = 6000  # the one character budget for what a worker is shown of a try or of review findings (output-budget, #8216)
 LINE_CHARS = 500  # no line of it is longer than this
+HANDOFF_CHARS = 3000  # a HANDOFF.md as a successor or a reopened session reads it (handoff-slim, #8216)
 MAX_NAMES = 50  # failing names listed before a count
 
 
@@ -348,13 +349,13 @@ def bound(text: str, log: str = "", limit: int = OUTPUT_CHARS) -> str:
     return "\n".join(kept)
 
 
-def bound_kept(text: str, keep_dir: Path, name: str) -> str:
+def bound_kept(text: str, keep_dir: Path, name: str, limit: int = OUTPUT_CHARS) -> str:
     """`text` as is when it fits the budget; else the bounded text, with the full text written under `keep_dir` and named in it."""
-    if len(text) <= OUTPUT_CHARS and all(len(ln) <= LINE_CHARS for ln in text.splitlines()):
+    if len(text) <= limit and all(len(ln) <= LINE_CHARS for ln in text.splitlines()):
         return text
     full = keep_dir / f"{name}.txt"  # one file per name, overwritten each time
     full.write_text(text)
-    return bound(text, str(full))
+    return bound(text, str(full), limit)
 
 
 def report(res: dict, log: str = "") -> str:

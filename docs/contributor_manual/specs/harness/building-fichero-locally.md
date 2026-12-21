@@ -7255,6 +7255,9 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   first edit; the share of sessions that end in a context handoff. Test: owed, in the builder's run tests (three
   generations and two idle reopens of one step leave a successor brief under the limit that names the newest head
   once; each restart's row carries its reason). Serves: fast, reliable.
+  Built so far (2026-12-21): the common prompt gives the fixed shape; a handoff over 3,000 characters is cut with its full text
+  kept by path before a successor or a reopen reads it; a reopen brief carries one handoff note, never the earlier ones. Test:
+  fichero-builder/tests/test_token_brief.py. Not built: the restart reason on the `cost` row, and the newest-head check.
 
 **2. The model ladder.**
 

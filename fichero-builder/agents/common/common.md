@@ -104,5 +104,7 @@ into that spec. Your DONE says what you reused and what you deleted.
 
 When every item is committed or marked WAITING, print on its own line `DONE <short sha of the branch head>`, then one line
 per commit, the tests you ran with their results, and any item you skipped with its evidence. If the builder tells you
-to hand off (85 % of context), finish the current commit, write `HANDOFF.md` in the worktree (items with state and sha,
-commands run, the failing tail, decisions, files touched, what not to do) and end with `HANDOFF READY` on its own line.
+to hand off (85 % of context), finish the current commit, write `HANDOFF.md` in the worktree in this shape and no longer than about 40 lines: `head` (the short sha), `remaining`
+(the acceptance lines not yet met), `next` (the one command to run first), `files` (changed files), `open failure` (the failing
+test and its first error). History, logs and earlier notes go by path, never pasted. Rewrite the file whole each time; never
+append to it. End with `HANDOFF READY` on its own line.
