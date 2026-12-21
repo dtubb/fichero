@@ -17,6 +17,8 @@ struct RecipesEditorView: View {
                 .task(id: id) {
                     if let full = try? await library.workflowStore.getWorkflow(id) { workflow = Workflow(from: full) }
                 }
+        case .recipe:
+            RecipeStepListView(store: library.recipeSetupStore, title: library.displayName)
         default:
             ContentUnavailableView("Choose a recipe, step or tool.", systemImage: "list.bullet.rectangle")
         }
