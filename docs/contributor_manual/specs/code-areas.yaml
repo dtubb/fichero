@@ -33,7 +33,7 @@ areas:
     specs: []
   - id: engine/evaluation
     path: fichero-server/src/fichero_server/evaluation
-    specs: [compute/training-and-evaluation.md]
+    specs: [compute/training-and-evaluation.md, harness/test-and-benchmark-system.md]
   - id: engine/execution
     path: fichero-server/src/fichero_server/execution
     specs: [source/recipes-run.md, perf/engine-and-runner-speed.md]
@@ -147,7 +147,7 @@ areas:
     specs: [source/structured-data.md, source/attributes-and-prototypes.md]
   - id: app/RecipesWindow
     path: fichero/fichero/Views/RecipesWindow
-    specs: [source/models-chains-and-projects.md]
+    specs: [source/models-chains-and-projects.md, ui/recipes-window.md, source/recipe-designer.md]
   - id: app/Reader
     path: fichero/fichero/Views/Reader
     specs: [ui/affordances-and-commands.md, ui/reader-view.md, architecture/one-path.md]
