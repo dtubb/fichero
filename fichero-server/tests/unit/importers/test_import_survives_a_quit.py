@@ -153,6 +153,26 @@ def test_dismissing_the_offered_import_removes_it_and_it_is_not_offered_at_the_n
     assert not db.query(Document), "dismissing runs nothing"
 
 
+def test_dismissing_a_cut_off_import_leaves_the_pages_it_made(lib):
+    db, folder, library = lib
+    row = interrupted_import.begin(db, _request(folder).model_dump(mode="json"))
+    state = {"n": 0}
+
+    def on_progress(current, total, fetching=0.0):
+        state["n"] = current
+        interrupted_import.record_progress(db, row, current, total)
+
+    import_folder_impl(db, _request(folder), library, on_progress=on_progress, should_cancel=lambda: state["n"] >= 100)
+    made = sorted(d.id for d in db.query(Document))
+    assert 0 < len(made) < FILES
+    jobs.resume(db)  # the process died with the row running
+
+    assert jobs.delete_jobs(db, [row]) == ([row], [])
+
+    assert sorted(d.id for d in db.query(Document)) == made, "Dismiss drops the offer, never a page"
+    assert [s for s in jobs.stopped_at_quit(db) if s["kind"] == interrupted_import.IMPORT_KIND] == []
+
+
 def test_a_running_import_is_named_by_its_count_and_not_as_stopped(lib):
     db, folder, library = lib
     detail = {"name": "Box 3", "done": 100, "total": FILES}

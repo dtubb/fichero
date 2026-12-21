@@ -14,6 +14,9 @@ final class OriginalsStore {
 
     /// The missing originals, or nil when none are (or before they are read).
     private(set) var missing: Components.Schemas.MissingOriginals?
+    /// The Locate Originals sheet's first line: the engine's sentence ("92 pages' originals are not where the project
+    /// says.", "All 214 originals were found."); nil with no answer (not read yet, or a project that links no original).
+    var sheetSentence: String? { missing?.sentence }
     /// `projectMissing.ids` as a set: each page's lookup is one hash, not a scan of the array.
     @ObservationIgnored private var missingIds: Set<String> = []
     /// The last answer for the whole project; a folder's read never writes it. The at-open relink, the alert and
