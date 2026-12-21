@@ -14,6 +14,14 @@ from typing import Callable
 
 from fichero_builder import ci, journal, train
 
+FIRST_THREADS: dict = {}  # first train id -> its thread: a wait on a first train binds to that train, not to whichever runs now
+
+
+def await_first(tid: str, abandoned: set) -> None:
+    """Block until the first train `tid` has ended (or been abandoned); a later first train does not extend the wait."""
+    while (th := FIRST_THREADS.get(tid)) is not None and th.is_alive() and tid not in abandoned:
+        th.join(5)
+
 PREFIX = "builder/train-hosted-"
 # the hosted check names that stand for a local rung (a rung with no entry is not run on the hosted side)
 HOSTED_OF = {"unit": ("engine (", "Engine contract tier", "Builder's own suite"), "whole-tests": ("engine (", "Engine contract tier", "Builder's own suite"),

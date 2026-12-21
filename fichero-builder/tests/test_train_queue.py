@@ -2497,7 +2497,7 @@ def test_a_fresh_train_hands_its_size_and_left_count_to_train_run_for_its_record
     fake.procs.root = str(tmp)
 
     def run_train(spec_, tid, **kw):
-        asked.append(kw)
+        asked.append(queue.TRAIN_STARTED[tid][3:])
         keys = [x["key"] for x in spec_]
         return train.Result(id=tid, steps=keys, landed=keys, result="green")
     fake.procs.train_run = run_train
@@ -2505,7 +2505,7 @@ def test_a_fresh_train_hands_its_size_and_left_count_to_train_run_for_its_record
     queue.train_when_due(fake.procs, None)
     for th in list(queue.BUILDS):
         th.join(5)
-    assert asked and "size" in asked[0] and "left" in asked[0]
+    assert asked and asked[0][0] > 0, "the size and left count train_run writes into its record"
 
 
 def test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step(world, monkeypatch):
@@ -2523,3 +2523,24 @@ def test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step(world, m
     monkeypatch.setattr(queue.tip_watch, "held_areas", lambda st=None: {"other"})
     got = queue._pick_train("train-first", t.fake.procs, True)
     assert got and [x["key"] for x in got[1]] == ["l3/3"], "only the docs step boards; the held engine step and its stacked child stay"
+
+
+def test_a_wait_on_a_first_train_ends_with_that_train_not_with_the_next_first_train(world):
+    """Codex 2026-12-19: the waits read the mutable TRAIN_THREAD[0]: with a second first train running, the report of the earlier one
+    (and a second train's base wait) waited on the unrelated thread."""
+    import threading
+    import time as _time
+    from fichero_builder import hosted_track
+    stop = threading.Event()
+    first, later = threading.Thread(target=lambda: None), threading.Thread(target=stop.wait, daemon=True)
+    first.start(), first.join(), later.start()
+    hosted_track.FIRST_THREADS.update({"t1": first, "t2": later})
+    queue.TRAIN_THREAD[0] = later
+    try:
+        t0 = _time.time()
+        hosted_track.await_first("t1", set())
+        assert _time.time() - t0 < 2, "t1 ended: no wait on t2's thread"
+        hosted_track.await_first("t2", {"t2"})  # an abandoned train is not waited for
+    finally:
+        stop.set(), later.join(5)
+        hosted_track.FIRST_THREADS.clear()
