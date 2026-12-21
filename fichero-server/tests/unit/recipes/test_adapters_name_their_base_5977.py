@@ -123,7 +123,9 @@ def test_the_runner_loads_the_base_then_the_adapter_and_merges_it(monkeypatch):
 
     base = Model()
     transformers = types.SimpleNamespace(
-        AutoProcessor=types.SimpleNamespace(from_pretrained=lambda name, **k: calls.append(("processor", name, k.get("revision")))),
+        AutoProcessor=types.SimpleNamespace(from_pretrained=lambda name, **k: (
+            calls.append(("processor", name, k.get("revision"))),
+            types.SimpleNamespace(tokenizer=types.SimpleNamespace(), apply_chat_template=lambda *a, **kw: "T"))[1]),
         AutoModelForImageTextToText=types.SimpleNamespace(
             from_pretrained=lambda name, **k: (calls.append(("base", name, k.get("revision"), k.get("use_safetensors"))), base)[1]))
     peft = types.SimpleNamespace(PeftModel=types.SimpleNamespace(
