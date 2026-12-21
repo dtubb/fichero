@@ -13,8 +13,9 @@ _held_lock = threading.Lock()
 _held_embeds: dict[str, dict[str, Any]] = {}
 
 
-def hold_for_run(run_id: str, doc_id: str, db: Any, library: str) -> bool:
-    """True, and noted, when `run_id` is a live run: the page's embed is collected, once per page, not queued."""
+def hold_for_run(run_id: str, doc_id: str, db: Any, library: str, *, names: bool = False) -> bool:
+    """True, and noted, when `run_id` is a live run: the page's embed is collected, once per page, not queued.
+    `names` also collects the page's re-read of names, queued with the embed (#8220: a line write is not a correction)."""
     from fichero_server.execution.runner import LIVE_RUN_STATUSES, _running_workflows
 
     state = _running_workflows.get(run_id) or {}
@@ -22,8 +23,10 @@ def hold_for_run(run_id: str, doc_id: str, db: Any, library: str) -> bool:
         return False
     run_id = state.get("recipe_run") or run_id  # a recipe step's pages wait for the recipe's last step, not the step's end
     with _held_lock:
-        held = _held_embeds.setdefault(run_id, {"docs": {}, "db": db, "library": library})
+        held = _held_embeds.setdefault(run_id, {"docs": {}, "names": {}, "db": db, "library": library})
         held["docs"][doc_id] = None  # a dict keeps the order the pages were saved in
+        if names:
+            held["names"][doc_id] = None
     return True
 
 
@@ -38,6 +41,11 @@ def release_held_embeds(run_id: str) -> int:
 
     try:
         _enqueue_embeds(held["db"], held["library"], list(held["docs"]))
+        if held["names"]:
+            from fichero_server.actions.page_text_cache import queue_reread_names
+            from fichero_server.core.timeutil import utc_now
+
+            queue_reread_names(held["db"], list(held["names"]), utc_now(), started_by="automatic")
     except Exception:  # noqa: BLE001 -- the run's own cleanup and its stream end come after this call
         logger.exception("run %s: the held embeds could not be queued", run_id)
         return 0

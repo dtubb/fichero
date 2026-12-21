@@ -407,7 +407,7 @@ REEMBED_KIND = "make-a-vector"
 QUIET_SECONDS = 5.0
 
 
-def queue_reembed(db: Any, document_ids: list[str]) -> None:
+def queue_reembed(db: Any, document_ids: list[str], *, run_id: str | None = None, library: str | None = None) -> None:
     """Queue the re-embed of each changed page as a durable job, in the action's own transaction
     (`activity.correction-reembed-visible`, `activity.durable.enqueue-with-the-change`).
 
@@ -415,8 +415,22 @@ def queue_reembed(db: Any, document_ids: list[str]) -> None:
     line after line pays it every time, so it runs OFF the request path, on the engine's job
     scheduler. The job reads the page's CURRENT text when it runs, so corrections that arrive while
     one is waiting are covered by it: one waiting job per page. Being a row, it shows in Activity,
-    obeys the global pause, and survives quit (it used to be a daemon thread, lost on quit)."""
+    obeys the global pause, and survives quit (it used to be a daemon thread, lost on quit).
+
+    A line written under a live run (`run_id`, a recipe step's reading) queues neither the re-embed nor the names
+    re-read: the run's pages are collected and queued once, as plain background work, when the run settles
+    (`runner.local.embed-once-the-run-settles`, #8220). A correction by a person has no run and queues at once."""
     from fichero_server.execution import jobs
+
+    if run_id and document_ids:
+        from pathlib import Path
+
+        from fichero_server.importers.embed_hold import hold_for_run
+
+        where = library or str(Path(db.path).parent)
+        document_ids = [d for d in document_ids if not hold_for_run(run_id, d, db, where, names=True)]
+        if not document_ids:
+            return
 
     from datetime import timedelta
 
@@ -433,7 +447,7 @@ def queue_reembed(db: Any, document_ids: list[str]) -> None:
 REREAD_NAMES_KIND = "read-names-again"
 
 
-def queue_reread_names(db: Any, document_ids: list[str], run_after: Any) -> None:
+def queue_reread_names(db: Any, document_ids: list[str], run_after: Any, *, started_by: str = "correction") -> None:
     """Queue, in the change's own transaction, one re-read of each corrected page's names
     (`activity.auto.reextract-on-change`). Only where the library reads names automatically:
     nothing is queued that the library did not ask for. The job reads the page's current text
@@ -448,7 +462,7 @@ def queue_reread_names(db: Any, document_ids: list[str], run_after: Any) -> None
     from fichero_server.execution import jobs
 
     for document_id in document_ids:
-        jobs.enqueue(db, REREAD_NAMES_KIND, document_id, started_by="correction", run_after=run_after)
+        jobs.enqueue(db, REREAD_NAMES_KIND, document_id, started_by=started_by, run_after=run_after)
 
 
 #: The subject of a batch job: `batch:<id>`; its pages are the job's detail (`{"documents": [...]}`).
