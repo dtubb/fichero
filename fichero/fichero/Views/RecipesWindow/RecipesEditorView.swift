@@ -22,4 +22,9 @@ struct RecipesEditorView: View {
         }
     }
 }
+
+#Preview("The Recipes editor with nothing chosen") {
+    RecipesEditorView(library: LibraryPreviewFixtures.library, selection: nil)
+        .frame(width: 600, height: 400)
+}
 #endif

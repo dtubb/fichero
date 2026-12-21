@@ -62,4 +62,9 @@ private struct RecipesSidebarRowView: View {
         .accessibilityIdentifier("recipes-window.sidebar.row.\(row.id)")
     }
 }
+
+#Preview("The Recipes sidebar") {
+    RecipesSidebarView(library: LibraryPreviewFixtures.library, query: .constant(""), selection: .constant(nil))
+        .frame(width: 260, height: 500)
+}
 #endif

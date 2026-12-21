@@ -10,4 +10,8 @@ struct RecipesWindowMenuButton: View {
             .keyboardShortcut("8", modifiers: [.option, .command])
     }
 }
+
+#Preview("The Window menu's Recipes button") {
+    RecipesWindowMenuButton()
+}
 #endif
