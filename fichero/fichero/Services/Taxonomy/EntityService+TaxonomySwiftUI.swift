@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import Foundation
 
 // MARK: - Kinds, categories and memberships (`proto.taxonomy.*`, #7936)
@@ -32,7 +33,9 @@ extension EntityService {
 
     /// Copy a starter tree into the project, on a person's asking. One undo step for all its categories.
     @MainActor
-    func importStarterTree(_ id: String, language: String = "en", undo: (any UndoSetEngine)?, steps: WindowSteps?) async throws -> [String] {
+    func importStarterTree(
+        _ id: String, language: String = "en", undo: (any UndoSetEngine)?, steps: WindowSteps?
+    ) async throws -> [String] {
         let data = try await endpointData(
             path: "/api/taxonomy/starter-trees/\(id)/import", method: "POST",
             queryItems: [URLQueryItem(name: "lang", value: language)])
@@ -53,7 +56,9 @@ extension EntityService {
 
     /// Accept or reject a proposed membership.
     @MainActor
-    func decideMembership(entityId: String, categoryKey: String, accept: Bool, undo: (any UndoSetEngine)?, steps: WindowSteps?) async throws {
+    func decideMembership(
+        entityId: String, categoryKey: String, accept: Bool, undo: (any UndoSetEngine)?, steps: WindowSteps?
+    ) async throws {
         let data = try await endpointData(
             path: "/api/taxonomy/entities/\(entityId)/memberships/decision", method: "POST",
             jsonBody: ["category_key": categoryKey, "accept": accept])

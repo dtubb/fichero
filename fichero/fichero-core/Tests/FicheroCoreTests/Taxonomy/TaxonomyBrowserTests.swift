@@ -1,4 +1,4 @@
-@testable import Fichero
+@testable import FicheroCore
 import Foundation
 import XCTest
 
