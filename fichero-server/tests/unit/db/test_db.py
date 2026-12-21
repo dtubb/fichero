@@ -2887,6 +2887,10 @@ class TestEmbeddingsModelLoading:
                 for _ in texts:
                     yield [0.1, 0.2]
 
+            @classmethod
+            def _list_supported_models(cls):  # the one-folder check reads the model's file list (#6591)
+                return []
+
         fake_fastembed = types.SimpleNamespace(TextEmbedding=FakeTextEmbedding)
         monkeypatch.setitem(sys.modules, "fastembed", fake_fastembed)
         # _ensure_embedder registers the model via _register_fastembed_model_for_space
