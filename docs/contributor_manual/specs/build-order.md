@@ -495,6 +495,66 @@ No In order line moved and no count changed: the knowledge milestones keep lines
 exception at the head of this file. The safety rule of 2026-12-11 for the entity work stands: no change to the segment store
 or to the runner's contracts, tests first, nothing turned off.
 
+## Mac interface quality (#8203)
+
+Not a milestone: the steps that build the #8203 interface rulings, which sit on the milestones the specs name (the
+milestone audit above has no line for #8203). Names here are plain text, as in the audit, so the builder's readers of
+this file see no new milestone. The specs are `ui/keyboard-shortcuts.md` (steps 1 to 5), `ui/icons.md` (step 6),
+`ui/menus-and-commands.md`, section "The menu bar" (steps 7 and 8), `ui/accessibility.md` (steps 9 to 13) and
+`ui/drag-and-drop.md` (steps 14 to 16); the search keys are `search.keyboard.command-f-finds` in `ui/search.md`. The
+guards and the order come from the 2026-12-19 interface review (section 7, guards; section 9, build order), with the
+order changed where the owner's #8203 rulings came later. Every step is one worker day or less, Swift or script only,
+tests first.
+
+### Guards
+
+Each is a ratchet in the repo's idiom: a baseline that only shrinks, a self-test and a wrong-case fixture. G1 to G3 fix
+guards that exist and come first. Baselines are the review's counts of 2026-12-19; each is recounted the day its guard
+lands, and that count is the baseline.
+
+| Guard | What it checks | Baseline and ratchet | Step |
+|---|---|---|---|
+| G1 shortcut scan reads the whole app | every chord, whoever mints it: `MenuShortcutUniquenessTests` drops its two file-name lists, scans everywhere, resolves the button types that mint chords (`PreviewModeButton`, `SidebarModeButton`, `LibraryLayoutButton`, the markup tool buttons) and reads the chords minted from data | today it misses ⌃⌘H minted twice (`ViewMenuSortAndModeSections.swift:145`, `SegmentMenuCommands.swift:179`); the allowlist takes that one entry with #8203 and is empty again after step 3 | 1 |
+| G2 standard chords are reserved | no command takes a chord in Apple's keyboard table; each reserved chord names the one command allowed to hold it, or none (`shortcuts.standard-chords-reserved`) | `systemReservedChords` grows from 8 entries to the table; today's holders (⌥⌘M, ⌥⌘W, ⇧⌘W, ⌘G, ⇧⌘G, ⇧⌘A, ⌘I, ⌥⌘I, ⌘L, ⌘R) listed by file and line, shrink-only | 2 |
+| G3 tests follow the decision | `MenuShortcutUniquenessTests.pageMenuChordsAreUnique` and `projectMenuChordsAreUnique` pin ⌘L, ⌘R and ⇧⌘D; `MenuTerminologyBoundaryTests` lines 30 and 34 require "Move Files..." with three ASCII dots | none: corrections, replaced by one table test | 2 |
+| G4 one command table | every menu-bar and context-menu item is a row: id, title, icon, chord, group, surfaces; until every menu renders from it, a count of title and label literals in `Commands` bodies and `.contextMenu` closures | the count per file (22 "Delete" buttons, 18 "Delete" labels, 9 "Open in Window"), shrink-only | 5, 6 |
+| G5 three dots | no title ends in ASCII `...`; a title ends in `…` only when it opens a sheet, panel or window (the second half a reviewed list) | 26 sites, shrink-only | 2 |
+| G6 one icon per meaning | a title has one symbol app-wide and a symbol in a menu one meaning (`icons.one-symbol-per-command`, `icons.one-meaning-per-symbol`) | three titles with two symbols (Inspector, Compare Models, Capture Document) plus named exceptions, shrink-only | 6 |
+| G7 one state idiom in menus | no hand-placed checkmark in a `Commands` body, a `Menu` or a `.contextMenu`; no `Toggle` titled "Show …" or "Hide …" | 16 sites, shrink-only | 7 |
+| G8 tooltips do not type chords | a tooltip gets its chord from the command, in the order ⌃⌥⇧⌘ (`shortcuts.tooltip-from-command`) | 11 sites, among them the Join tooltip's ⌘J, shrink-only | 5 |
+| G9 tap gestures are controls | `.onTapGesture` on a view that is not a control carries the button trait and a label, or is a `Button` (`accessibility.tap-targets-are-buttons`) | 55 sites in 45 files, shrink-only | 10 |
+| G10 no invisible controls | `Button("")` and a `Button` at opacity 0 fail unless hidden from accessibility with a menu item holding the same chord (`accessibility.no-invisible-controls`) | 4 sites, the hidden ⌘F button among them | 4 |
+| G11 motion | a repeating animation, a symbol effect or `withAnimation` in a file that does not read Reduce Motion through one shared helper (`accessibility.reduce-motion`) | 53 files less the 5 that read it, shrink-only | 12 |
+| G12 text size | `.font(.system(size:` (`accessibility.text-follows-the-size-setting`) | 72 sites in 49 files, shrink-only | 12 |
+| G13 accessibility audit in UI tests | each main surface (window, Settings, Models, Activity, Set Up) passes `performAccessibilityAudit()` (`accessibility.every-ui-flow-ends-with-an-audit`) | the first run's issue list, shrink-only; runs on the Mac UI leg | 13 |
+| G14 rotors and segment labels | the Reader and Source expose their rotors; a segment's label holds its ordinal and reading (`accessibility.rotors`, `accessibility.segment-says-its-reading`) | none (new), unit tests on pure values | 10, 11 |
+| G15 drop table | each drop site is a row of one table: payloads, target, outcome, highlight; no target accepts a payload it then discards (`dnd.table-of-payloads-and-targets`, `dnd.no-silent-swallow`) | 16 sites; Chat and Citations as known silent acceptors | 14, 15 |
+| G16 manual appendix is the table | `docs/reference_manual/3-appendix-c-keyboard-shortcuts.md` equals the chord table (`shortcuts.manual-appendix-is-the-table`) | none: the docs build writes it | 5 |
+| G17 empty states use one view | a "No …" or "Nothing …" text as a container's only content (`accessibility.empty-states-differ`) | 81 sites, shrink-only | 13 |
+
+### Order
+
+Guards that are wrong first, then the decided chords, then icons, the View menu, accessibility, and drag and drop.
+
+| Step | What | Tests |
+|---|---|---|
+| 1 | The shortcut guard's blind spots (G1). It then fails on ⌃⌘H; allowlist it with #8203. (`shortcuts.minted-once`) | `MenuShortcutUniquenessTests`: one inline-source case per button type that mints chords; a chord minted in an unlisted file is found; the scan count stays above a floor |
+| 2 | The stale guards, the reserved table and the three dots (G2, G3, G5) | `MenuShortcutUniquenessTests` with the reserved table; `MenuTerminologyBoundaryTests` lines 30 and 34 read "Move Files…"; `test_check_ellipsis.py` |
+| 3 | The decided chords in one commit (`shortcuts.decided-chords-built`, `shortcuts.tools-free-or-none`): ⌃⌘H off the Hand item, ⌥⌘V off the Select tool, the reserved holders of G2 moved off; the allowlist from step 1 empty | `MenuShortcutUniquenessTests`, `MenuShortcutBoundaryTests`, `PageMenuTests` |
+| 4 | Find (`shortcuts.find-submenu`, `search.keyboard.command-f-finds`): Edit › Find ▸ with Find… ⌘F in the focused pane, Find Next ⌘G, Find Previous ⇧⌘G, Use Selection for Find ⌘E and Search the Project ⌥⌘F; the hidden ⌘F button goes (G10) | `FindMenuTests.swift` (⌘F and ⌥⌘F each minted once, on a menu item); `SearchKeyboardTests.swift`; `test_check_invisible_controls.py` |
+| 5 | The chord table as a value; tooltips and the manual appendix read it (`shortcuts.one-table`, `shortcuts.tooltip-from-command`, `shortcuts.one-spelling`, `shortcuts.manual-appendix-is-the-table`; G4's first half, G8, G16) | `MenuTableTests.swift` (each chord minted once, at its home); a formatter test (⌃⌥⇧⌘ order, no chord gives no parentheses); `test_check_tooltip_chords.py`; the appendix check |
+| 6 | Icons: one symbol per command from one table (`icons.one-table`, `icons.one-symbol-per-command`, `icons.one-meaning-per-symbol`, `icons.group-never-mixed`, `icons.symbols-available`; G4's second half, G6) | `CommandSymbolTableTests.swift`, `MenuGroupIconTests.swift`, `test_check_symbol_meanings.py`; `ToolbarSymbolsTests` reads the same table |
+| 7 | The View menu's one state idiom (G7): a `Picker` for each mode group, Show / Hide titles for panes and bars, no hand-placed checkmark | `test_check_menu_checkmarks.py`; `ViewMenuStateIdiomTests.swift` (each pane item's title flips with its binding; each mode group is one `Picker`) |
+| 8 | The bar as "The menu bar" section lists it: Format after Edit, the Read and Knowledge comment retired, View › Pane ▸ with Next Pane and Previous Pane, at the chords `shortcuts.pane-navigation-keys` gives | `MenuBarOrderTests.swift` (the source order of the `Commands` body); `PaneMenuTests` extended (Next Pane visits every leaf once); one UI test that reads the bar's titles in order |
+| 9 | Tab is control traversal (`accessibility.tab-is-control-traversal`, `accessibility.focus-lands-somewhere-visible`): the window stops taking Tab for pane cycling now that step 8 gives panes their keys | a focus test that Tab moves between controls inside a pane with Full Keyboard Access; the step 8 pane test still passes |
+| 10 | The contract table and the segment label (`accessibility.labels-and-values-follow-the-contract`, `accessibility.segment-says-its-reading`, `accessibility.tap-targets-are-buttons`; G9, G14's first half) | `SegmentAccessibilityLabelTests.swift`; G9's self-test; the existing segment box identifiers still pass |
+| 11 | Rotors and the canvases' list twins (`accessibility.rotors`, `accessibility.canvases-have-a-list-twin`; G14's second half) | `ReaderRotorTests.swift` (entry lists are pure values); `CanvasAccessibleListTests.swift`, as the graph's list test does |
+| 12 | Motion and text size behind their counting guards (`accessibility.reduce-motion`, `accessibility.text-follows-the-size-setting`; G11, G12) | the two guard self-tests; a test that the motion helper gives no animation with Reduce Motion on |
+| 13 | Contrast, colour, announcements, empty states and the audit leg (`accessibility.increase-contrast`, `accessibility.never-colour-alone`, `accessibility.changes-are-announced`, `accessibility.empty-states-differ`, `accessibility.settings-controls-are-named`, `accessibility.every-ui-flow-ends-with-an-audit`; G13, G17) | the G17 self-test; one UI test per main surface ending in `performAccessibilityAudit()` with a shrinking known-issues list |
+| 14 | The payload table written first as a test (G15), then the between-projects grammar and the Dock sheet (`dnd.table-of-payloads-and-targets`, `dnd.between-projects-copies`, `dnd.dock-drop-asks-link-copy-move`, `dnd.dock-drop-says-what-happened`) | `test_check_drop_targets.py`; a table test that no target accepts a payload it then discards, Chat and Citations as known gaps; a Dock drop test that the sheet's choice reaches the import |
+| 15 | The silent targets and the drops between panes (`dnd.no-silent-swallow`, `dnd.between-panes`) | the step 14 table test with its known gaps removed |
+| 16 | Path drops, spring loading and drags out (`dnd.pane-head-path-takes-drops`, `dnd.spring-loaded-folders`, `dnd.content-drags-out-as-files`, `dnd.export-carries-the-right-file`) | one table row and one test per new target or source |
+
 ## In order
 
 1. `observable-data-layer` — tier 1 · GAP 2 · BROKEN 4 · Spec: harness/observable-data-layer.md — live updates that reach every window; every pane the source model fills reads through this (#6309, #4913, #4825, #8141)

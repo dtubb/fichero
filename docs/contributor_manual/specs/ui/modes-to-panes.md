@@ -1,5 +1,8 @@
 # Modes → Panes — Design Spec (#4705)
 
+> **A slice, not the owner (2026-12-20, #8203).** The pane system has one owner spec, `ui/panes-workspaces.md`; this file is its slice on how selecting a workflow, chat, schedule or entity changes what the panes show.
+> Read the owner first; the chords are `ui/keyboard-shortcuts.md` and the menu bar is `ui/menus-and-commands.md`.
+
 > Milestone: modes-to-panes
 > Manual: TBD — a short note in the Getting Started section explaining: selecting a
 > workflow, chat, research project, schedule or entity changes what the panes SHOW, never
