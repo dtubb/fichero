@@ -363,7 +363,7 @@ Tests for `distill.reasoning.*` and `distill.set.keeps-reasons`:
   and without reasoning at run time, trace and training cost); the reasoning student is adopted
   only if it beats the answer-only one beyond the noise band, and both cards record the result.
 - `distill.train.card-names-teacher` — **[GAP]** (#5337, #8125) a student's card names its teacher,
-  set, base model and every licence. Built (#8125): each student example carries its teacher. Not built: the card.
+  set, base model and every licence. **Built** (#8125): each student example carries its teacher. **Not built**: the card.
 - `distill.measure.against-people` — **[GAP]** (#5337) the student is measured on held-out
   checked pages beside the teacher and the people's corrections, per hand, page kind and sign,
   with speed and cost per page; the error rate is the one CER, called *agreement* where no person
@@ -467,7 +467,7 @@ for the teacher and the trainer.
   input and model are never sent twice (`activity.read.page-read-once`). Built for reading a line
   (`distill.collect.teacher-reads-the-lines`) and for reasons (`distill.reasoning.gather-is-a-job`); not for regions,
   normalising, names, claims or fields. *Test (to write):* test_teacher_any_step.py (a fake teacher proposes
-  regions on five pages: a region pass per page with its maker and cost; a second run sends nothing). Built (#8125): the teacher outputs of Names and Modernize become attributed student examples. Not built: the other steps.
+  regions on five pages: a region pass per page with its maker and cost; a second run sends nothing). **Built** (#8125): the teacher outputs of Names and Modernize become attributed student examples. **Not built**: the other steps.
 - `distill.loop.thinking-kept-every-step` — **[GAP]** (#4642, #5337) where a teacher returns reasoning, the episode of
   each call keeps it for every step, not only reading, tied to the unit the step works on (a line, a region, a name);
   a trace enters a training set only where the teacher's own answer for that unit agrees with the checked one
