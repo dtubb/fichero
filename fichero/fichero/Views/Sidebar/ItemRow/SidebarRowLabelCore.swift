@@ -28,6 +28,11 @@ struct SidebarRowLabelCore: View, Equatable {
     /// A IIIF folder's tooltip (its provider, else the source's host) and, while its import runs, the sentence under the name.
     let iiifHelp: String?
     let iiifImporting: String?
+    /// Test-only: where the icon's parts landed (`reportsFrame`). Nil in the app; not part of `==`.
+    var onPartFrame: ((String, CGRect) -> Void)?
+    static let spinnerPart = "SidebarRowSpinner"
+    static let badgePart = "SidebarRowBadge"
+    static let plainIconPart = "SidebarRowPlainIcon"
 
     /// Excluded from == (only stored `let`s above are compared by the
     /// synthesized conformance? NO — synthesis compares ALL stored
@@ -158,6 +163,7 @@ struct SidebarRowLabelCore: View, Equatable {
                 // See above (#4371): the List tint is a fill colour, not an
                 // accent, so progress restates its own.
                 .tint(.accentColor)
+                .reportsFrame(Self.spinnerPart, to: onPartFrame)
         } else if showsRunProgress, let progress = containerProgress {
             // The container's CONTENTS are being worked on (#4417). A
             // determinate ring, deliberately unlike the leaf spinner: a
@@ -200,6 +206,7 @@ struct SidebarRowLabelCore: View, Equatable {
                     .padding(1)
                     .background(Circle().fill(.background))
                     .offset(x: 4, y: 4)
+                    .reportsFrame(Self.badgePart, to: onPartFrame)
             }
             .frame(width: SidebarNodeLabel.iconWidth, alignment: .center)
         } else if isDefaultWorkflowFolder {
@@ -217,6 +224,7 @@ struct SidebarRowLabelCore: View, Equatable {
             Image(systemName: icon.isEmpty ? "doc" : icon)
                 .foregroundStyle(iconTint)
                 .frame(width: SidebarNodeLabel.iconWidth, alignment: .center)
+                .reportsFrame(Self.plainIconPart, to: onPartFrame)
         }
     }
 }
