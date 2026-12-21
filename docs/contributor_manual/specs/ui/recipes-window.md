@@ -13,6 +13,7 @@
 > 2026-12-18 (the table under "Positions pending the owner"); the others are not ruled, and each is written here as
 > the spec's position and marked "pending owner ruling (Recipes question N)", so a ruling is a one-line edit. The
 > questions are listed once, in `windows-models-recipes-training.md`.
+> The section "The improvement loop" (#8281), with section F and Stage 7, was added on 2026-12-20 and is DRAFT, not approved.
 >
 > **Owns / Does not own.** This spec OWNS the Recipes window: its sidebar, the editor (a recipe's step list, a step's
 > List, Canvas and Teach views, a tool's page), its Inspector, where recipes and steps are kept, teaching a step (the
@@ -161,6 +162,191 @@ removed as the Models scene's are: a scene that mounts the File menu a further t
   ("About 4 wrong characters in 100 (between 3 and 6), on 120 held-out lines"; #8124); Fine-tune… shows an estimate and
   starts a run that is a row in Activity and in the Runs tab; Duplicate puts a copy of the recipe under My Recipes;
   opening a second project lists that copy there too; the main window has no Workflows mode.
+
+## The improvement loop (#8281)
+
+**Status: DRAFT, written 2026-12-20; not approved.** The owner's finding (2026-12-20, paraphrased): nothing in the app
+lets a person improve a recipe and its models round after round, and an endangered-archives project (thousands of
+photographed pages, several hands, a language few readers were trained on) needs exactly that. This section is one
+journey through screens that are already specified, approved or queued; it adds only what joins them: a kept
+**round**. Its new lines are section F of "Behaviours" and Stage 7 of "Build order".
+
+A **round** is one turn of the loop on one share of a project's pages: run the recipe on the share, see how good each
+step is for each hand, correct the lines the recipe is least sure of, try a change, take it or not, and go on to the
+next share. Each round is kept and can be run again (`recipes-window.loop.round-is-kept`,
+`recipes-window.loop.round-runs-again`).
+
+**What it is built from.** Tags are the owning spec's, read on 2026-12-20; the app tree was read the same day and
+holds no Recipes scene (nothing under `fichero/fichero/Views` names one), so every line of this window is [GAP] app.
+
+| Part | Where it is specified | State |
+|---|---|---|
+| The window, a recipe's step list, a step's three views | Stages 1 and 2 here | [GAP]; Stage 1 approved to build |
+| Teach, first cut: Fine-tune…, Distil…, Evaluate, the model cycle | Step 3.1 here | [GAP]; approved to build; the model cycle section [PARTIAL] |
+| Teach in full: ground truth, measure, trend, the full table, worst lines, Use This with Undo | Stage 5 here | [GAP]; DRAFT |
+| The unsure-line queue, a line corrected in place, a better reader taking over a hand | `../source/read-any-hand.md` (`hands.correct.*`, `hands.loop.better-reader-takes-over`, `hands.journey.*`); `../compute/correct-measure-distil.md` (`correct.ui.*`) | [GAP] |
+| One comparison on the same held-out lines, its table and Use This | `../compute/training-and-evaluation.md` (`training.ab.*`); the queued gate steps `ab-*` (#8278) | the engine's table, order and Use This [OK]; the one compare and its screens [BROKEN] |
+| The scorer, the worst lines, the confusion report | `training.eval.one-scorer` [OK], `training.errors.worst-lines` [GAP], `training.errors.confusions` [GAP]; queued (#8280) | as tagged |
+| Look at the material: propose the source model's facts and a recipe from a sample | the queued detect-recipe step; `designer.material.*` in `../source/recipe-designer.md`; the source model as the one home of those facts (#8276, `../source/source-model.md`) | queued; no line in this spec until section F |
+| Teach on a sample, run at scale on Hugging Face Jobs | queued (#8278); `source.recipe.step-runs-on-huggingface` [PARTIAL], `source.recipe.placement-by-scale` [PARTIAL], `training.place.hf-priced-first` [PARTIAL], `../compute/recipe-steps-at-scale.md` | as tagged |
+
+**Rules that hold on every screen of the journey.** The app computes no count, score, verdict, estimate or next
+action: it draws Fichero Server's answer for the round (`recipes-window.loop.round-is-kept`). A score is drawn the
+one way ("How a score is shown", `../compute/training-and-evaluation.md`). Each screen has one primary action, the
+one the round's answer names as next; every other control is secondary. Nothing leaves the Mac before the person has
+seen what will leave and what it costs (`training.place.nothing-leaves-until-train`,
+`training.ab.says-who-and-the-cost-first`).
+
+```
+┌ Recipes ─ Parish Registers ─────────────────────────────────────────────────────────────────────────┐
+│ ROUNDS   1 ✓ 40 pages    2 ✓ 200 pages    3 ● 400 pages    [Run the Next Share…]                    │
+│ Round 3: 212 lines are unsure in 2 hands. Correct 60 to score Hand B.          [Correct Lines…]     │
+├─────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│    Step                 Hand A                  Hand B                    All                       │
+│  1 Find Lines           found 57 of 61          found 40 of 52            found 97 of 113           │
+│  2 Read Each Line       about 4 in 100          Not scored; 2 readers     about 9 in 100            │
+│                         on 120 held-out lines   agree on 6 lines in 10    (between 7 and 12)        │
+│  3 Review the Reading   about 3 in 100          Not scored                about 8 in 100            │
+│                                                                                                     │
+│  Worst lines (10)   Confusions   Trend                                        [Try a Change… ▾]     │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Screen 1 — Look at the material
+
+- **Sees.** For a project with pages and no recipe, This Project says so and offers Look at the Material…. Its sheet
+  shows the sample it will look at (how many pages, from which folders), then what it found, each as a sentence with
+  where it came from: the script and language, the kinds of page, the hands it can tell apart, the condition, any
+  transcriptions that came with the pages; and the recipe it proposes, as its steps in order with a reason each.
+- **The one action.** Use This Recipe, which writes the facts to the source model and the recipe to the project;
+  both are one audited, undoable action. Each fact can be changed before it.
+- **Measured.** Nothing yet. A transcription that came with the pages is offered as ground truth once
+  (`designer.material.imported-truth-asked-once`) and, if taken, gives round 1 a score at once.
+- **Empty.** A project with no pages says to add some and offers Import. **Loading.** "Looking at 12 of 3,400
+  pages…" with Stop (rule 7). **Error.** A page that cannot be read is named and skipped; if none can, the sheet says
+  why and proposes nothing. A script no reader covers still gets a recipe, with the sentence that says so
+  (`hands.journey.no-setup-first-hand`).
+- **Built by.** `recipes-window.loop.look-at-the-material-door` [GAP]; the queued detect-recipe step;
+  `designer.material.condition-suggested-from-a-sample` [PARTIAL], `designer.material.imported-transcriptions-detected`
+  [MISSING]; the facts' home, #8276.
+
+### Screen 2 — Run on a small share
+
+- **Sees.** Run a Sample… on the recipe: how many pages (40 at first), drawn across the folders and the hands found,
+  the place each step runs, and the estimate of time and cost with its basis, before anything starts.
+- **The one action.** Start. The run is one row in Activity and round 1 in the Rounds strip.
+- **Measured.** Time and cost a page for each step on each place, kept with the round; they are the basis of every
+  later estimate (`recipes-window.loop.estimate-from-the-last-share`).
+- **Empty.** With no recipe the button is disabled with its reason. **Loading.** The round's row says its phase in
+  words, with Stop (rule 7; `training.run.one-row-in-activity`). **Error.** A failed page is counted and named, the
+  rest land (`compute.recipe.stop-keeps-what-landed`); a refused place says why and names the places that can run it.
+- **Built by.** `recipes-window.loop.share-is-drawn-across-hands-and-folders` [GAP],
+  `recipes-window.loop.run-a-share-sheet` [GAP]; `recipes-window.recipe.use-run-share` [GAP] (Step 6.3),
+  `workflows.defaults.declared-scope`, `recipes-run.timing.plan-says-time-from-measured-pages` [PARTIAL].
+
+### Screen 3 — How good is it
+
+- **Sees.** The round's table, a row for each step and a column for each hand, then All. A cell with enough corrected
+  lines holds the error in words with its range and the lines it rests on. A cell without holds "Not scored", the
+  agreement of two readers named as agreement, and the count of unsure lines. Under the table: the worst lines, each
+  as its picture, the corrected text and the reading with the differing characters marked; and Confusions, what was
+  read as what.
+- **The one action.** Correct Lines…, on the cell or on the round's sentence.
+- **Measured.** Per step and per hand: the contract's error on held-out lines (`measure.error.per-step-hand-project`);
+  where there is no truth, agreement (`hands.calib.agreement-of-two-readers`) and unsure lines; the worst lines
+  (`training.errors.worst-lines`); the confusions (`training.errors.confusions`).
+- **Empty.** A round with no corrected line shows no figure anywhere, only the sentence that says how many
+  corrections give one (rule 8; `training.eval.no-figure-without-truth`). **Loading.** Counts at once, figures as
+  they arrive. **Error.** An answer that cannot be read says so and keeps the last one with its time.
+- **Built by.** `recipes-window.loop.how-good-answer` [GAP], `recipes-window.loop.how-good-view` [GAP];
+  `training-window.recipe.pane` [GAP] (Step 5.6), `training-window.stage.worst-first` [GAP] (Step 5.4); the scorer
+  and confusion report, #8280.
+
+### Screen 4 — Correct the unsure lines in place
+
+- **Sees.** The Reader, on the round's queue, the least sure line first, with the line's picture and its reading; the
+  status line says how many are corrected in this hand and what that buys ("38 corrected in Hand B; 22 more to
+  score").
+- **The one action.** Return confirms the line; typing fixes it in place; one key marks it not readable. Each is one
+  audited action with undo, and the focus moves to the next line (`hands.correct.line-in-place`,
+  `correct.ui.one-gesture`).
+- **Measured.** A confirmed or fixed line is ground truth; one in ten pages is set aside, held out, and no screen
+  says which (`hands.heldout.one-in-ten-silently`). "Not readable" teaches nothing
+  (`correct.truth.unsure-teaches-nothing`).
+- **Empty.** A round with no unsure line says so and offers the next action. **Loading.** The first line is shown
+  before the queue is whole. **Error.** A correction that did not save stays in the field with the reason.
+- **Built by.** `recipes-window.loop.correct-lines-from-the-round` [GAP]; `hands.correct.line-in-place` [GAP],
+  `hands.correct.progress-per-hand` [GAP], `correct.ui.least-sure-first` [GAP] (the engine's `least_sure` in
+  `fichero-server/src/fichero_server/recipes/what_to_check.py` orders pages today, not lines),
+  `correct.ui.progress-line` [PARTIAL].
+
+### Screen 5 — Try a change and compare
+
+- **Sees.** Try a Change… on a step: Another Model…, Add a Review Pass, Change the Instructions… (the prompt or the
+  guide), Fine-tune…, Distil… (a reasoning student among the students). Each says what it will run, where and at
+  what cost, then adds a row to the one table: the step as it runs now and every candidate, on the same held-out
+  lines, headed by the result in one sentence.
+- **The one action.** Compare, on the sheet of the change chosen.
+- **Measured.** Each candidate by the one scorer on the same held-out lines, with time and cost a page beside it
+  (`training.ab.same-pages-one-scorer` [OK], `training.ab.cost-and-time-beside` [PARTIAL]); a difference inside the
+  noise band reads "too close to call" (`training.ab.beats-current-by-noise-band` [GAP]).
+- **Empty.** With too few corrected lines the table shows readings side by side and the sentence of rule 8.
+  **Loading.** Each wait says what it waits for (`training.ab.waiting-says-why`). **Error.** A candidate that could
+  not run stays as a row with its reason.
+- **Built by.** `recipes-window.loop.a-change-is-a-candidate` [GAP], `recipes-window.loop.try-a-change-menu` [GAP];
+  `training.ab.one-compare` [BROKEN], `training-window.actions.distil-fine-tune-evaluate` [GAP] (Step 3.1),
+  `training-window.stage.teacher-and-students` [GAP] (Step 5.4), `training.ab.reasons` [PARTIAL]; the `ab-*` steps,
+  #8278.
+
+### Screen 6 — Use This, with Undo
+
+- **Sees.** On a candidate that passed the gate, Use This; after it, the row reads In Use and one line names the
+  step, what changed and both scores, with Undo. A better reader for one hand takes over that hand only.
+- **The one action.** Use This.
+- **Measured.** The gate's verdict in words (`distill.gate.one-rule`); the change is listed in the step's history
+  with who or what made it and both scores.
+- **Empty.** No candidate passed: no button, and the verdict is the sentence. **Loading.** None; the press answers
+  at once and pages no person corrected are read again as a job. **Error.** A refused change says the engine's
+  reason and changes nothing.
+- **Built by.** `training.ab.use-this-audited` [OK], `training.ab.result-names-the-winner` [BROKEN],
+  `training-window.switch.offered-within-the-margin` [GAP] (Step 5.4),
+  `training-window.switch.never-silent-always-undoable` [GAP] (Step 5.2), `hands.loop.better-reader-takes-over`
+  [GAP]. Nothing new.
+
+### Screen 7 — Run the next share, or the whole archive
+
+- **Sees.** Run the Next Share…: the pages left, a share size or All, the places that can run it (this Mac, other
+  Macs, Hugging Face Jobs), and for each the time and the cost with their range and what they rest on ("from 240
+  pages of round 3: about 9 hours on this Mac; about 50 minutes and $14 on Hugging Face Jobs"), against the
+  project's cap.
+- **The one action.** Start.
+- **Measured.** Pages landed, time and cost against the estimate, kept with the round.
+- **Empty.** Every page read: the sheet says so and offers Run Again on a round. **Loading.** The round's row in
+  Activity, by step and by place (`compute.recipe.folder-shows-steps-done`). **Error.** A cost over the cap is
+  refused before anything is sent, with the figure; a place that fell away mid-run keeps what landed.
+- **Built by.** `recipes-window.loop.estimate-from-the-last-share` [GAP], `recipes-window.loop.run-a-share-sheet`
+  [GAP]; `source.recipe.step-runs-on-huggingface` [PARTIAL], `source.recipe.placement-by-scale` [PARTIAL],
+  `compute.recipe.cloud-batch-consent-and-cost` [PARTIAL]; run at scale on Hugging Face Jobs, #8278.
+
+### Screen 8 — The trend over rounds
+
+- **Sees.** For a step, one line a hand and one for all: the error at each round, a mark where the step changed
+  (a model, the instructions, a review pass), and under it the corrected lines a round. Hovering a point names its
+  round, model, lines and range.
+- **The one action.** Run Again on a round, which repeats it on the same pages as they were then.
+- **Measured.** The kept evaluations in round order on the same held-out lines; a changed held-out set starts a new
+  line and says so (`training-window.trend.from-kept-evaluations`).
+- **Empty.** One round: a single point and "One round so far". **Loading.** The points as they arrive.
+  **Error.** A round whose model is gone is listed, and Run Again on it names what is missing and runs nothing.
+- **Built by.** `recipes-window.loop.trend-over-rounds` [GAP], `recipes-window.loop.trend-shows-rounds-and-hands`
+  [GAP], `recipes-window.loop.round-runs-again` [GAP]; `training-window.stage.trend` [GAP] (Step 5.3),
+  `training.eval.per-facet` [GAP], `loopstate.correction-rate-falls` [GAP].
+
+**Acceptance of the journey.** First, the whole of it in one UI test on public ground-truth sets, with every model's
+answer recorded so that no token is spent (`recipes-window.loop.works-end-to-end`). Then a pilot, started by the
+owner and not a builder step: the same eight screens on a COPY of a real archive the owner chooses, the originals
+never written. Private material is in no fixture, no recorded answer, no spec, commit or issue; a pilot's report
+holds counts and figures only.
 
 ## Behaviours
 
@@ -527,6 +713,102 @@ is untouched. Today one flag (`isWorkflowsEnabled`) shows all of these; it becom
   Instructions; the text field inside that group may be labelled Prompt. *Test (to write):* RecipesWindowWordsTests,
   noLabelSaysReadsWritesOrInputs.
 
+### F. The improvement loop (#8281)
+
+The lines the journey of "The improvement loop" adds; every other line it draws is cited there under its own id and
+is not restated. A round's record, its share, its answer, its estimate and its trend are Fichero Server's; the app
+draws them.
+
+- `recipes-window.loop.round-is-kept` — **[GAP]** (#8281; Fichero Server) a round is one kept record of a project's
+  recipe: its number, the pages of its share and how they were drawn, the recipe's version with each step's model,
+  place and instructions as they were, the run, the corrected lines counted when it was measured, each step's and
+  hand's measure, each change tried and the one taken, and the time and cost measured. One bounded, paged read lists
+  a recipe's rounds, and the newest carries its state in words and the one next action (look at the material, run a
+  sample, correct lines with the count, try a change, use the candidate that passed, run the next share). *Test (to
+  write):* test_improvement_rounds, a share run and then 20 corrected lines read back as round 1 with the next
+  action "try a change".
+- `recipes-window.loop.share-is-drawn-across-hands-and-folders` — **[GAP]** (#8281; Fichero Server) a share is N
+  pages drawn by one function from the pages no earlier round read, spread over the project's folders and, where
+  hands are known, its hands (a page of no known hand belongs to the default hand); the same project, seed and N
+  draw the same pages; the next share never repeats a page unless the person asks. *Test (to write):*
+  test_improvement_share, 40 pages of 3 folders and 2 hands hold every folder and both hands, and a second draw
+  shares no page with the first.
+- `recipes-window.loop.how-good-answer` — **[GAP]** (#8281, #8280; Fichero Server) one answer for a round gives, for
+  each step and each hand and for all hands: the step's error with its range and the held-out lines behind it where
+  the corrected lines meet the minimum (`measure.error.per-step-hand-project`); otherwise no figure, the agreement
+  of two readers named as agreement (`hands.calib.agreement-of-two-readers`), the count of unsure lines and the
+  sentence that says how many corrections give a score; and the round's worst lines and confusions
+  (`training.errors.worst-lines`, `training.errors.confusions`). *Test (to write):* test_round_how_good, two hands,
+  one under the minimum: one figure with its range, one agreement with its sentence and no figure.
+- `recipes-window.loop.a-change-is-a-candidate` — **[GAP]** (#8281, #8278; Fichero Server) a change to a step that
+  is not a model (its instructions, its guide, a review pass added after it) is a candidate of the one comparison
+  (`training.ab.one-compare`) as a model is: run on the same held-out lines, scored by the one scorer, kept with
+  the round, and taken only by the one audited, undoable action, which writes the change to the project's recipe
+  and bumps its version. A candidate not taken changes nothing in the recipe. *Test (to write):*
+  test_change_is_a_candidate, changed instructions are scored beside the step as it runs, taking them changes the
+  recipe's version and undo restores the earlier text.
+- `recipes-window.loop.estimate-from-the-last-share` — **[GAP]** (#8281, #8278; Fichero Server) the estimate for a
+  share or for every page left gives, for each place that can run the recipe (this Mac, the person's other Macs,
+  Hugging Face Jobs), the time and the cost with their range, from the time and cost a page the last round measured
+  for each step on that place (`recipes-run.timing.plan-says-time-from-measured-pages`), and says what it rests on;
+  a place no round measured is estimated from the model's card and says so; a cost over the project's cap is
+  refused with the figure. *Test (to write):* test_round_estimate, 40 measured pages at 12 s a page estimate 1,000
+  pages at 200 minutes with a range, and an unmeasured place says "estimated".
+- `recipes-window.loop.round-runs-again` — **[GAP]** (#8281; Fichero Server) Run Again on a round runs its pages
+  with the recipe's version, models, places and instructions the round kept, as one audited run that is a new
+  round naming the one it repeats; the earlier readings stay as versions and a person's correction is never
+  overwritten; where a model or a place the round names is gone, nothing runs and the answer names what is missing.
+  *Test (to write):* test_round_runs_again, a repeated round reads the same pages with the kept version and leaves
+  a corrected line alone; a round whose model was removed is refused by name.
+- `recipes-window.loop.trend-over-rounds` — **[GAP]** (#8281; Fichero Server) a step's trend
+  (`training-window.trend.from-kept-evaluations`) is also answered per hand, each point naming its round, with the
+  corrected lines a round and a mark at each change taken (a model, the instructions, a review pass). *Test (to
+  write):* test_round_trend, three rounds and one change give three points a hand and one mark.
+- `recipes-window.loop.look-at-the-material-door` — **[GAP]** (#8281, #8276; app) This Project, for a project with
+  pages and no recipe, offers Look at the Material…; the recipe's Inspector offers it again later. Its sheet draws
+  the queued detect-recipe answer: the sample, each fact found with where it came from, and the recipe proposed
+  with a reason a step. Use This Recipe writes the facts to the source model and the recipe to the project and
+  selects the recipe in the window. *Test (to write):* RecipesLoopTests,
+  lookAtTheMaterialShowsTheFactsAndTheRecipeAndUseThisSelectsIt.
+- `recipes-window.loop.rounds-strip` — **[GAP]** (#8281; app) a recipe under This Project shows its rounds above its
+  step list: one item a round with its number and pages, the newest round's state as one sentence, and the round's
+  next action as the one prominent button; choosing an earlier round shows that round's table. The strip and the
+  button are drawn from the rounds read and from nothing the app works out. *Test (to write):* RecipesLoopTests,
+  theStripShowsEachRoundAndTheServersNextActionIsTheOneProminentButton.
+- `recipes-window.loop.run-a-share-sheet` — **[GAP]** (#8281; app) Run a Sample… and Run the Next Share… open one
+  sheet, the scope of Run… (`recipes-window.recipe.use-run-share`) set to a share: its size or All, where its pages
+  come from, each place with its time and cost, their range and their basis, and the project's cap; Start is
+  disabled with the reason when the engine refuses. *Test (to write):* RecipesLoopTests,
+  theShareSheetShowsEachPlacesEstimateAndItsBasisBeforeStart.
+- `recipes-window.loop.how-good-view` — **[GAP]** (#8281, #8280; app) the round's table has a row a step and a column
+  a hand, then All; a cell draws the answer's figure in the words of "How a score is shown", or "Not scored" with
+  the agreement and the unsure lines, never a dash; Worst Lines and Confusions open under it; a cell's Correct
+  Lines… opens that step's and hand's queue. *Test (to write):* RecipesLoopTests,
+  aHandWithoutTruthShowsAgreementAndUnsureLinesAndNoFigure.
+- `recipes-window.loop.correct-lines-from-the-round` — **[GAP]** (#8281; app) Correct Lines… opens the Reader on the
+  round's queue, the first line focused (`hands.correct.line-in-place`); the Reader's status line says the lines
+  corrected in the hand and how many more give a score; the window's round sentence and its cells follow each
+  correction without a reload. *Test (to write):* RecipesLoopTests,
+  correctLinesOpensTheReaderOnTheQueueAndTheRoundsCountFollows.
+- `recipes-window.loop.try-a-change-menu` — **[GAP]** (#8281, #8278; app) Try a Change… on a step offers Another
+  Model…, Add a Review Pass, Change the Instructions…, Fine-tune… and Distil…; each opens its existing sheet
+  (Compare Readers…, the step's Instructions, `training-window.actions.distil-fine-tune-evaluate`) with its cost
+  first, and its result is a row of the one table (`training-window.stage.teacher-and-students`), where Use This
+  and Undo are. *Test (to write):* RecipesLoopTests, changedInstructionsBecomeARowOfTheOneTableWithUseThis.
+- `recipes-window.loop.trend-shows-rounds-and-hands` — **[GAP]** (#8281; app) the Teach view's trend
+  (`training-window.stage.trend`) draws one line a hand and one for all, a point a round, the marks of the changes
+  taken and the corrected lines a round; a point offers Run Again. *Test (to write):* RecipesLoopTests,
+  theTrendHasALineAHandAndAPointARound.
+- `recipes-window.loop.works-end-to-end` — **[GAP]** (#8281; app and Fichero Server) the journey as a person runs
+  it, in one UI test on a seeded project of public ground-truth pages in two hands, every model's answer recorded
+  and replayed so that no token is spent and no network is used: Look at the Material… proposes a recipe; a sample
+  of the pages runs as round 1; the table shows a figure for the hand with truth and agreement for the other;
+  correcting the asked lines gives the second hand its figure; changed instructions and a second reader are
+  compared on the same held-out lines; Use This changes the step and Undo restores it; the next share shows its
+  estimate and runs as round 2; the trend shows two points a hand; Run Again on round 1 reads its pages with round
+  1's version. A recorded answer that is missing fails the test, never skips it. *Test (to write):*
+  ImprovementLoopUITests, theWholeJourneyOnPublicGroundTruthWithRecordedAnswers.
+
 ## What it replaces: the existing specs, mapped
 
 | Spec | Moves into the window | Stays where it is | Goes |
@@ -663,6 +945,85 @@ Smallest first; each step lands alone. Stages 1 to 3 need no change to Fichero S
 - Tests: RecipeDetailTests (to write)
 - Depends on: 6.2, 2.1
 - Size: S
+
+### Stage 7 — The improvement loop (#8281)
+
+The steps the journey adds, in order, about one worker-hour each; Fichero Server before the app. They come after
+the steps that build what the journey draws: Stages 1, 2 and 3.1 and Stage 5 here, the correction queue and the
+per-hand measure (`../source/read-any-hand.md`, `../compute/correct-measure-distil.md`), the one comparison and its
+gate (`../compute/training-and-evaluation.md`; the `ab-*` steps, #8278), the scorer and confusion report (#8280),
+detect-recipe, and the source model as the home of the material's facts (#8276).
+
+#### Step 7.1 — Fichero Server: a round is kept, and its share is drawn
+- Behaviours: `recipes-window.loop.round-is-kept`, `recipes-window.loop.share-is-drawn-across-hands-and-folders`
+- Tests: test_improvement_rounds, test_improvement_share (to write)
+- Size: M
+
+#### Step 7.2 — Fichero Server: how good a round is, per step and per hand
+- Behaviours: `recipes-window.loop.how-good-answer`
+- Tests: test_round_how_good (to write)
+- Depends on: 7.1
+- Work: after `measure.error.per-step-hand-project` and the scorer's confusion report (#8280).
+- Size: M
+
+#### Step 7.3 — Fichero Server: a change to a step is a candidate
+- Behaviours: `recipes-window.loop.a-change-is-a-candidate`
+- Tests: test_change_is_a_candidate (to write)
+- Depends on: 7.1
+- Work: after `training.ab.one-compare` (#8278).
+- Size: M
+
+#### Step 7.4 — Fichero Server: the estimate from the last share; a round runs again
+- Behaviours: `recipes-window.loop.estimate-from-the-last-share`, `recipes-window.loop.round-runs-again`
+- Tests: test_round_estimate, test_round_runs_again (to write)
+- Depends on: 7.1
+- Size: M
+
+#### Step 7.5 — Fichero Server: the trend per hand over rounds
+- Behaviours: `recipes-window.loop.trend-over-rounds`
+- Tests: test_round_trend (to write)
+- Depends on: 5.2, 7.1
+- Size: S
+
+#### Step 7.6 — The Rounds strip and Look at the Material…
+- Behaviours: `recipes-window.loop.rounds-strip`, `recipes-window.loop.look-at-the-material-door`
+- Tests: RecipesLoopTests (to write)
+- Depends on: 2.1, 7.1
+- Work: after detect-recipe.
+- Size: M
+
+#### Step 7.7 — Run a Sample… and Run the Next Share…
+- Behaviours: `recipes-window.loop.run-a-share-sheet`
+- Tests: RecipesLoopTests (to write)
+- Depends on: 7.4, 7.6
+- Size: S
+
+#### Step 7.8 — The round's table and Correct Lines…
+- Behaviours: `recipes-window.loop.how-good-view`, `recipes-window.loop.correct-lines-from-the-round`
+- Tests: RecipesLoopTests (to write)
+- Depends on: 7.2, 7.6
+- Work: after `hands.correct.line-in-place`.
+- Size: M
+
+#### Step 7.9 — Try a Change…
+- Behaviours: `recipes-window.loop.try-a-change-menu`
+- Tests: RecipesLoopTests (to write)
+- Depends on: 3.1, 5.4, 7.3
+- Size: M
+
+#### Step 7.10 — The trend shows rounds and hands
+- Behaviours: `recipes-window.loop.trend-shows-rounds-and-hands`
+- Tests: RecipesLoopTests (to write)
+- Depends on: 5.3, 7.5
+- Size: S
+
+#### Step 7.11 — The whole journey in one UI test, with recorded answers
+- Behaviours: `recipes-window.loop.works-end-to-end`
+- Tests: ImprovementLoopUITests (to write)
+- Depends on: 7.7, 7.8, 7.9, 7.10
+- Size: M
+
+After Stage 7, the pilot of "The improvement loop": the owner's to start, on a copy of an archive the owner chooses.
 
 After these: one name for a step on every screen and Translate as a step of its own
 (`../source/recipe-designer.md` Stage 20), once the owner rules on them (Recipes question 6).
