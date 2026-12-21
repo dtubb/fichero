@@ -2068,3 +2068,15 @@ def test_a_whole_tests_search_inside_its_budget_is_the_ordinary_bisect():
     r = _timed_whole("d", deadline=100000)
     assert r.result == "red" and r.landed == ["l/a", "l/b", "l/c"] and set(r.back) == {"l/d"} and not r.again
     assert not any("past its budget" in x for x in r.bisect)
+
+
+def test_max_steps_by_area_caps_the_size_of_that_area_only_and_refuses_an_unknown_area_or_a_bad_cap():
+    """local.train.size-follows-the-last-result: `[train].max_steps_by_area = {app = 3}`: the app size doubles up to 3, docs up to max_steps."""
+    cfg = train.load({"train": {"max_steps": 8, "max_steps_by_area": {"app": 3}}})
+    assert train.next_size(2, "green", cfg, "app") == 3 and train.next_size(2, "green", cfg, "docs") == 4
+    assert train.next_size(8, "green", cfg, "docs") == 8 and train.next_size(2, "green", cfg) == 4, "no area: max_steps"
+    assert train.size_after(3, train.Result(id="x", result="green"), cfg, "app") == 3
+    assert train.next_size(3, "red-landed", train.load({"train": {"size_min": 5, "max_steps_by_area": {"app": 3}}}), "app") == 3, "the floor never passes the cap"
+    for bad in ({"api": 3}, {"app": 0}, {"app": "3"}, {"app": True}):
+        with pytest.raises(ValueError, match="max_steps_by_area"):
+            train.load({"train": {"max_steps_by_area": bad}})

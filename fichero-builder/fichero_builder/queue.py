@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -3840,10 +3840,10 @@ def _train_memory(save_it: bool = False) -> None:
     MEMORY_READ[0] = True
     with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
         d = json.loads(f.read_text())
-        TRAIN_SIZE[0], RECENT[:] = (lift := lambda n: max(n, min(TRAIN[0].size_min, TRAIN[0].max_steps)) if n else n)(int(d.get("size", 0))), [str(r) for r in d.get("recent", [])][-5:]
+        TRAIN_SIZE[0], RECENT[:] = (lift := lambda n, a="app" if TRAIN[0].by_area else "": max(n, min(TRAIN[0].size_min, train_size.cap(TRAIN[0], a))) if n else n)(int(d.get("size", 0))), [str(r) for r in d.get("recent", [])][-5:]
         for a in ("docs", "other"):
             m = (d.get("areas") or {}).get(a) or {"size": TRAIN_SIZE[0], "recent": RECENT}
-            AREA_MEM[a] = ([int(m.get("size", 0)) if a == "docs" else lift(int(m.get("size", 0)))], [str(r) for r in m.get("recent", [])][-5:])
+            AREA_MEM[a] = ([int(m.get("size", 0)) if a == "docs" else lift(int(m.get("size", 0)), a)], [str(r) for r in m.get("recent", [])][-5:])
         GATE.update({str(a): [str(r) for r in g][-5:] for a, g in (d.get("gate") or {}).items()})
 
 
@@ -3981,20 +3981,20 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     elif not _is_due(waiting, RECENT[-5:], base_tid, TRAIN[0].hosted_min_steps if hosted else 0):
         return None
     sizes = _mem(area)[0]
-    size = min(sizes[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
+    top, size = (t := train_size.cap(TRAIN[0], area)), min(sizes[0] or t, t)  # the area's own cap (`[train].max_steps_by_area`), else max_steps
     if TRAIN[0].size_floor:  # the floor: the memory's size never leaves green, cleared steps waiting (one named in a red rides alone or waits)
         eligible = [p for p in waiting if p[1].get("train_red_head") != p[1].get("head")]
-        floor = min(TRAIN[0].size_floor, TRAIN[0].max_steps, len(eligible))
+        floor = min(TRAIN[0].size_floor, top, len(eligible))
         if size < floor:
             journal.append("size-floor", size=floor, was=size, waiting=len(waiting), eligible=len(eligible),
                            detail=f"the size memory gave {size}; {len(eligible)} of {len(waiting)} waiting step(s) are eligible: the train takes {floor}",
                            **({"area": area} if area else {}))
             size, waiting = floor, eligible
-    elif sizes[0] == 1 and len(waiting) >= 4 and TRAIN[0].max_steps >= 2:  # a size of 1 left 4+ green steps landing one per train
+    elif sizes[0] == 1 and len(waiting) >= 4 and top >= 2:  # a size of 1 left 4+ green steps landing one per train
         sizes[0] = 2
         journal.append("train-size", size=2, was=1, waiting=len(waiting), **({"area": area} if area else {}))
         _train_memory(save_it=True)
-        size = min(sizes[0], TRAIN[0].max_steps)
+        size = min(sizes[0], top)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
     # rides first, then the longest wait; a stacked step still follows its base
@@ -4286,7 +4286,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             sizes, recent = _mem(area)
             recent.append(train.verdict(res))
             del recent[:-5]
-            sizes[0] = train.size_after(size, res, TRAIN[0])
+            sizes[0] = train.size_after(size, res, TRAIN[0], area)
             _train_memory(save_it=True)
         apply_train(res, spec, procs)
         area_trains.rebase(TRAIN[0], tid, area, res, _live_train_ids(), TRAIN_STARTED, base_tid)
