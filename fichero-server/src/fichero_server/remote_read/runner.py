@@ -134,6 +134,9 @@ def kraken_reader(package: Path, step: dict[str, Any], device: str) -> Callable[
     return read
 
 
+VLM_BATCH = 16  # line pictures per `generate` call on the Job's GPU
+
+
 def vlm_reader(package: Path, step: dict[str, Any], device: str) -> Callable[..., list[dict[str, Any]]]:
     import torch
     from transformers import AutoModelForImageTextToText, AutoProcessor
@@ -150,25 +153,29 @@ def vlm_reader(package: Path, step: dict[str, Any], device: str) -> Callable[...
                                    allow_patterns=["*.safetensors", "*.json"])  # no pickle is fetched, so none can load
         model = PeftModel.from_pretrained(model, folder).merge_and_unload()
     prompt = step["prompt"]
+    processor.tokenizer.padding_side = "left"  # a batch is padded on the left so every row's answer starts at one column
+    chat = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt}]}]
+    template = processor.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)  # the same for every line
 
-    def ask(picture: Any) -> str | None:
-        chat = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": prompt}]}]
-        text = processor.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)
-        inputs = processor(text=[text], images=[picture], return_tensors="pt").to(model.device)
-        with torch.no_grad():
-            generated = model.generate(**inputs, max_new_tokens=256, do_sample=False)
-        answer = processor.batch_decode(generated[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)[0]
-        parsed = parse_answer(answer, 1)
-        return parsed[0] if parsed else None
+    def ask(pictures: list[Any]) -> list[str | None]:
+        """One `generate` call for up to VLM_BATCH line pictures; the answers come back in the pictures' order."""
+        out: list[str | None] = []
+        for start in range(0, len(pictures), VLM_BATCH):
+            batch = pictures[start:start + VLM_BATCH]
+            inputs = processor(text=[template] * len(batch), images=batch, return_tensors="pt",
+                               padding=True).to(model.device)
+            with torch.no_grad():
+                generated = model.generate(**inputs, max_new_tokens=256, do_sample=False)
+            for answer in processor.batch_decode(generated[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True):
+                parsed = parse_answer(answer, 1)
+                out.append(parsed[0] if parsed else None)
+        return out
 
     def read(image: Any, found: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         lines = find_lines(image) if found is None else found
-        kept = []
-        for line in lines:
-            text = ask(crop_line(image, line["polygon"], line.get("orientation")))
-            if text is not None:  # no writing on this line: dropped, as the line reader does
-                kept.append({**line, "text": text})
-        return kept
+        texts = ask([crop_line(image, line["polygon"], line.get("orientation")) for line in lines]) if lines else []
+        # no writing on a line (None): dropped, as the line reader does
+        return [{**line, "text": text} for line, text in zip(lines, texts) if text is not None]
 
     return read
 
