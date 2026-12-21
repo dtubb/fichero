@@ -426,7 +426,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             save(lanes)
             return ""
         target = next((s for s in lane["steps"][lane["cursor"]:] if s["state"] == "queued"), None) if batch and not alone and len(issues) == 1 and lane["kind"] == "worker" else None
-        if target and len(target["issues"]) < CFG["batch_max"] and issues[0] not in target["issues"] and not target.get("resume_brief") and not target["rounds"] and not target["head"]:
+        if target and target["issues"] and len(target["issues"]) < CFG["batch_max"] and issues[0] not in target["issues"] and not target.get("resume_brief") and not target["rounds"] and not target["head"]:
             f, new = Path(target["brief"]), Path(brief).read_text().rstrip("\n")
             old = f.read_text().rstrip("\n")
             if not parts_of(old):
