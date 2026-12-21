@@ -23,7 +23,7 @@ def _stub(seen):
         seen["text"] = "".join(p.read_text(encoding="utf-8") for p in data.iterdir())
         say("trained")
         (out / "model.bin").write_bytes(b"stub")
-        held = [json.loads(l) for l in (data / "held_out_sources.jsonl").read_text(encoding="utf-8").splitlines()]
+        held = [json.loads(line) for line in (data / "held_out_sources.jsonl").read_text(encoding="utf-8").splitlines()]
         return {"model": "model.bin", "answers": {h["id"]: "SECRET-CHECKED-READING" for h in held}}
     return trainer
 
