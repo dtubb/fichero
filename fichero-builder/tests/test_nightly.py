@@ -190,6 +190,7 @@ def test_the_perf_part_runs_in_a_clone_of_its_own_on_the_check_runner_with_its_o
     perf, dmg = seen
     assert perf[0] == "imac" and "scripts/perf_engine_run.py" in perf[1] and perf[2] == nightly.PERF_S
     assert "build.lock" not in perf[1]
+    assert "/venv/bin/python scripts/perf_engine_run.py" in perf[1] and "&& python3 scripts/perf_engine_run.py" not in perf[1], "a remote runner uses the gate venv, never a bare python3"
 
     def tree(script):
         return script.split("cd ")[1].split(" ")[0]

@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
-from fichero_builder import client, journal, perf_rung, tip_full
+from fichero_builder import check_tool, client, journal, perf_rung, tip_full
 
 LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
 BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
@@ -456,7 +456,9 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
 
     def perf(sha):  # a clone of its own on the check runner's Python gate: never the build lock, never the build tree
         t = tree(cfg.check_runner, "perf")
-        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && python3 scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
+        # a remote runner's bare python3 has no fichero-server dependencies: its gate venv's interpreter (check_tool._gate_python)
+        py = "python3" if cfg.check_runner == "local" else _q(check_tool._gate_python(check_tool.load(root), t.rsplit("/", 1)[0]))
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {py} scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
 
     def publish(sha):
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)
