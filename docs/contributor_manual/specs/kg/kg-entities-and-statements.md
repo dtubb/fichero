@@ -612,15 +612,16 @@ The translation record, one per statement (or name form) and target:
   holds `language` and `script` per form. Not built: extraction fills them from the mention's
   segment; a form with no known language holds none. Test (to write):
   `test_name_form_language_is_its_mentions.py` in fichero-server/tests/unit/kg/.
-- `kg.lang.translation-is-a-field-on-the-statement` — **[OK]** (#7162) a statement holds a list
+- `kg.lang.translation-is-a-field-on-the-statement` — **[PARTIAL]** (#7162) a statement holds a list
   `translations` of the record above, at most one current entry per target; a name form holds
   the same list. No other table, artifact or app store holds a statement's translation
   (section G). Acceptance: a statement saved with a translation returns it from the claim
   routes with every field of the record; a second write for the same target replaces the entry
   and keeps the old one in the audit. Built: `StatementTranslation` on `KnowledgeClaim` and
   `EntityName`; the claim create route takes the list, the patch route replaces each sent entry
-  by target and keeps the others, and a write naming one target twice is refused (422). The
-  English display fields are not migrated yet (section G's row). *Test:*
+  by target and keeps the others, and a write naming one target twice is refused (422). Not
+  built: the English display fields are not migrated into it (section G's row), and no Swift
+  test shows that no app store holds a translation. *Test:*
   `fichero-server/tests/unit/kg/test_statement_translation_record.py`.
 - `kg.lang.original-is-never-replaced` — **[PARTIAL]** (#7162) no write path puts translated
   words into `predicate_verb`, `object_phrase`, `text` or a name's preferred form, and grounding,
