@@ -279,6 +279,50 @@ class ScratchEngine:
             self.ep.stop()
 
 
+class StandInEngine:
+    """--stand-in: no engine at all (an engine start and each CLI call take minutes on a loaded Mac, far past a guard's budget)."""
+
+    env: dict[str, str] = {}
+
+    def __init__(self, work: Path):
+        pass
+
+    def __enter__(self) -> "StandInEngine":
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        return None
+
+
+class StandInCli:
+    """What the CLI answers for the commands --mode fake-cloud sends: the imported images as documents, a pass per import-page,
+    the pass's own PAGE text back from export. A command it does not know raises: the bench and this stand-in move together."""
+
+    imports: list[str] = []
+
+    def __init__(self, env: dict[str, str], library: str):
+        self.library = library
+        self.passes: dict[str, str] = {}
+
+    def run(self, *args: str, library: bool = True, check: bool = True) -> Any:
+        if args[0] == "library":
+            return {"status": "created"}
+        if args[0] == "import":
+            StandInCli.imports = sorted(p.name for p in Path(args[1]).iterdir())
+            return {"documents": StandInCli.imports}
+        if args[:2] == ("docs", "list-documents"):
+            return {"items": [{"id": f"doc-{n}", "name": n, "doc_type": "page"} for n in StandInCli.imports]
+                    + [{"id": "folder", "name": "Sources", "doc_type": "folder"}]}
+        if args[0] == "import-page":
+            self.passes[f"{args[1]}:{args[-1]}"] = Path(args[2]).read_text(encoding="utf-8")
+            return {"pass_id": args[-1]}
+        if args[:2] == ("export", "page"):
+            out = Path(args[args.index("--output") + 1])
+            out.write_text(self.passes[f"{args[2]}:{args[args.index('--pass') + 1]}"], encoding="utf-8")
+            return {"path": str(out)}
+        raise AssertionError(f"the bench sent a command the stand-in does not know: {args}")
+
+
 # --- reading: the modes ------------------------------------------------------------------------------------------------
 
 def canned(lines: list[str], every: int) -> list[str]:
@@ -364,7 +408,7 @@ def read_recipe(cli: Cli, docs: dict[str, str], sample: list[tuple[Path, Path]],
 
 # --- one set, the whole run --------------------------------------------------------------------------------------------
 
-def run_set(slug: str, folder: Path, args: argparse.Namespace, work: Path, engine_factory: Callable[[Path], Any] = ScratchEngine,
+def run_set(slug: str, folder: Path, args: argparse.Namespace, work: Path, engine_factory: Callable[[Path], Any] | None = None,
             reader: Callable[..., dict] | None = None) -> dict[str, Any]:
     row: dict[str, Any] = {"set": slug, "mode": args.mode, "time": time.strftime("%Y-%m-%dT%H:%M:%S")}
     pairs = pairs_in(folder)
@@ -377,8 +421,10 @@ def run_set(slug: str, folder: Path, args: argparse.Namespace, work: Path, engin
     staged.mkdir(parents=True)
     for image, _ in sample:
         shutil.copy2(image, staged / image.name)
-    with engine_factory(work) as engine:
-        cli = Cli(engine.env, str(work / "bench.fichero"))
+    stand_in = getattr(args, "stand_in", False)
+    factory = engine_factory or (StandInEngine if stand_in else ScratchEngine)
+    with factory(work) as engine:
+        cli = (StandInCli if stand_in else Cli)(engine.env, str(work / "bench.fichero"))
         cli.run("library", "create", cli.library, library=False)
         cli.run("import", str(staged))
         docs = page_documents(cli)
@@ -402,6 +448,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--pages-per-set", type=int, default=3)
     ap.add_argument("--threshold", type=float, default=0.02, help="flag a set whose CER rose by more than this (absolute)")
     ap.add_argument("--cloud-cap-usd", type=float, default=0.5)
+    ap.add_argument("--stand-in", action="store_true", help="fake-cloud against a stand-in CLI, no engine (the guard's plumbing check)")
     ap.add_argument("--work", default="", help="scratch folder (default: a new temp folder, removed afterwards)")
     args = ap.parse_args(argv)
     sets = Path(args.sets)

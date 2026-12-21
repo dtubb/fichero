@@ -284,6 +284,16 @@ VOID and INCONCLUSIVE ones with the reason, then the coverage line (steps with a
   deterministic leg.
 - `testbench.run.one-command` — **[GAP]** (#8272) one bench script runs either leg on either set, for all steps or named
   ones, appends to one history file and prints one `PERF-RESULT` line; the perf rung and the GitHub job call it.
+- `testbench.run.language-bench-guard` — **[OK]** (#8272) `scripts/check_language_bench.py` runs the language bench
+  (`python -m fichero_server.evaluation.language_bench --mode fake-cloud --stand-in`) over two fixture sets under
+  `fichero-server/tests/fixtures/language_bench` and fails when a set has no row, a pass (first-read, review) is missing from
+  the export, or a pass scores other than the error rate its canned reading was built with. It answers the CLI in process, not
+  through an engine: an engine start and each CLI call took minutes on a loaded Mac, past the guards' 60 s. Test:
+  `tests/unit/evaluation/test_check_language_bench.py` (a pass dropped from the export fails it).
+- `testbench.run.language-bench-nightly` — **[PARTIAL]** (#8272) `fichero-server/scripts/language_bench_nightly.sh` runs
+  `--mode local` over every ground-truth set through a scratch engine and Fichero's CLI and appends one row per set to the
+  history file beside the sets; a set whose error rate rose past the threshold exits 1. Not a train rung. Built: the script;
+  not built: the nightly scheduler entry that calls it (harness.toml is a pinned file).
 - `testbench.run.nightly-report` — **[GAP]** (#8272, #8263) the nightly writes one Markdown report of every step and slice
   against baseline, moved figures first, VOID and INCONCLUSIVE with their reason, and the coverage line.
 
