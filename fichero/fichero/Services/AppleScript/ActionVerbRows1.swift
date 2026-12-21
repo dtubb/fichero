@@ -90,6 +90,7 @@ enum ActionVerbRows1 {
         "claim prune trivial": "claim.prune_trivial",
         "claim restore": "claim.restore",
         "claim restore link": "claim.restore_link",
+        "claim revert": "claim.revert",
         "claim transition": "claim.transition",
         "claim unmerge": "claim.unmerge",
         "claim update link": "claim.update_link",
