@@ -22,6 +22,7 @@ mapping loses nothing.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fichero_server.formats import register
@@ -82,8 +83,41 @@ def _properties(title: str | None) -> dict[str, str]:
     return out
 
 
+_META_CHARSET = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9_.:-]+)""", re.I)
+_XML_ENCODING = re.compile(rb"""^\s*<\?xml[^>]+encoding\s*=\s*["']([A-Za-z0-9_.:-]+)""", re.I)
+
+
+def _declared_charset(data: bytes) -> str:
+    """The charset a hOCR file declares, else UTF-8.
+
+    lxml's HTML parser falls back to Latin-1 when nothing is declared, which turned every
+    non-ASCII hOCR file into mojibake ("ſo" became "Å¿o", Hebrew became "×©×..."; #8318).
+    hOCR from Tesseract and Kraken is UTF-8, and XHTML's own default is UTF-8.
+    """
+    if data.startswith(b"\xef\xbb\xbf"):
+        return "utf-8"
+    head = data[:4096]
+    found = _XML_ENCODING.match(head) or _META_CHARSET.search(head)
+    if found:
+        name = found.group(1).decode("ascii")
+        try:
+            import codecs
+
+            codecs.lookup(name)
+        except LookupError:
+            raise ValueError(f"hOCR declares an unknown charset {name!r}") from None
+        return name
+    return "utf-8"
+
+
 def _classes(element: Any) -> list[str]:
     return (element.get("class") or "").split()
+
+
+def _direction(value: str | None) -> str | None:
+    """HTML's `dir` as the model's direction; `auto` and anything else state none."""
+    value = (value or "").strip().lower()
+    return value if value in ("ltr", "rtl") else None
 
 
 def read(data: bytes) -> SourcePage:
@@ -95,7 +129,7 @@ def read(data: bytes) -> SourcePage:
     """
     # An HTML parser, not the XML one: hOCR IS HTML, and real engine output has
     # unclosed `<meta>` tags. Found by our own writer's output failing to read back.
-    root = parse_html(data)
+    root = parse_html(data, _declared_charset(data))
 
     page_el = next(
         (el for el in root.iter() if "ocr_page" in _classes(el)), None
@@ -120,6 +154,9 @@ def read(data: bytes) -> SourcePage:
         None,
     )
     page.producer = system or None
+    # The page's language is the `lang` of the `<html>` root or the page div; direction its `dir`.
+    page.language = page_el.get("lang") or root.get("lang") or None
+    page.direction = _direction(page_el.get("dir") or root.get("dir"))
     for key, value in page_props.items():
         if key not in ("bbox", "image", "ppageno", "scan_res"):
             page.foreign[f"hocr:{key}"] = value
@@ -165,6 +202,10 @@ def read(data: bytes) -> SourcePage:
         # HTML's `lang` is a BCP 47 tag, like ALTO's LANG and unlike PAGE XML's name.
         if element.get("lang"):
             segment.language = element.get("lang")
+        segment.direction = _direction(element.get("dir"))
+        if kind == "word" and props.get("x_wconf"):
+            # hOCR's x_wconf is 0-100; the model's confidence is 0-1.
+            segment.reading_confidence = float(props["x_wconf"]) / 100
         for key, value in props.items():
             if key not in ("bbox", "baseline"):
                 segment.foreign[f"hocr:{key}"] = value
@@ -200,6 +241,10 @@ def write(page: SourcePage, report: LossReport) -> bytes:
         name="ocr-capabilities",
         content="ocr_page ocr_carea ocr_line ocrx_word",
     )
+    if page.language:
+        html.set("lang", page.language)
+    if page.direction in ("ltr", "rtl"):
+        html.set("dir", page.direction)
     body = etree.SubElement(html, "body")
     page_div = etree.SubElement(
         body,
@@ -255,18 +300,19 @@ def write(page: SourcePage, report: LossReport) -> bytes:
         )
         by_ref[ref] = element
         report.note_marks_not_written(segment, "hOCR")
+        report.note_confidence_not_written(segment, "hOCR", reading=segment.kind != "word")
 
+        if segment.reading_confidence is not None and segment.kind == "word":
+            title_parts.append(f"x_wconf {round(segment.reading_confidence * 100)}")
+            element.set("title", "; ".join(title_parts))
         if segment.language:
             element.set("lang", segment.language)
         if segment.script:
             report.note("script", 1, "hOCR has no script attribute")
-        if segment.direction:
-            report.note(
-                "direction",
-                1,
-                "hOCR relies on HTML's `dir`, which is about display rather than the "
-                "source's own direction, so it is not written",
-            )
+        if segment.direction in ("ltr", "rtl"):
+            element.set("dir", segment.direction)
+        elif segment.direction:
+            report.note("direction", 1, f"HTML's `dir` has no {segment.direction} direction")
         if segment.readings and segment.kind == "line" and segment.ref in has_words:
             report.note(
                 "text on a line with words",
