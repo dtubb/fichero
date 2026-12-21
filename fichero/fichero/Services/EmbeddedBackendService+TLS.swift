@@ -145,7 +145,11 @@ extension EmbeddedBackendService {
     /// Local socket mode with sharing off: the engine serves no TLS, so nothing is prepared and no second engine
     /// process is spawned to prepare it (#8258). TLS is prepared only when sharing or remote access is on.
     static var skipsTLSPreparation: Bool {
-        guard !RemoteAccessConfig.hostingEnabled, case .uds = EngineConfig.transportMode else { return false }
+        skipsTLSPreparation(hostingEnabled: RemoteAccessConfig.hostingEnabled, transport: EngineConfig.transportMode)
+    }
+
+    static func skipsTLSPreparation(hostingEnabled: Bool, transport: TransportMode) -> Bool {
+        guard !hostingEnabled, case .uds = transport else { return false }
         return true
     }
 

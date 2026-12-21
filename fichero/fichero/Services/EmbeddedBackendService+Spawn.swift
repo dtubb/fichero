@@ -113,10 +113,11 @@ extension EmbeddedBackendService {
               case .uds(let socketPath) = EngineConfig.transportMode else { return false }
         // The same material `prepareAccessMaterial` would pick, but only from its cache; none in local socket mode (#8258).
         let publicBaseURL: URL?
-        var accessMaterial: RemoteAccessTLSMaterial?
+        let accessMaterial: RemoteAccessTLSMaterial?
         let executablePath = try resolveEngineExecutablePath()
         if Self.skipsTLSPreparation {
             publicBaseURL = nil
+            accessMaterial = nil
         } else {
             guard let url = RemoteAccessConfig.publicBaseURL, RemoteAccessConfig.hostingEnabled else { return false }
             publicBaseURL = url
