@@ -405,7 +405,8 @@ def _copy_release_tree(src: Path, dst: Path) -> None:
 
 
 def _tree_bytes(root: Path) -> int:
-    return sum(p.stat().st_size for p in root.rglob("*") if p.is_file() and not p.is_symlink())
+    """Disk use of `root`, hidden folders included (`du`, not a walk that skips `.build`)."""
+    return int(subprocess.run(["du", "-sk", str(root)], capture_output=True, text=True, check=True).stdout.split()[0]) * 1024
 
 
 def test_the_release_tree_copy_leaves_swift_build_output_behind(tmp_path: Path) -> None:
