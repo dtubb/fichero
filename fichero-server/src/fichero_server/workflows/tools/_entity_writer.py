@@ -1916,7 +1916,7 @@ def _upsert_entity_matched(
             return prior.id
         # Symmetric: existing row is specific, new request is `concept`.
         # Keep the existing specific type; just return the same id.
-        if new_type_val == "concept" and prior_type_val != "concept":
+        if prior_type_val != "concept" and (new_type_val == "concept" or source_document_id in (prior.source_document_ids or [])):  # a re-run keeps the stored type (#8183)
             logger.info(
                 "upsert_entity: ignoring concept-typed upsert for "
                 "existing specific entity %r (%s) (#1114)",

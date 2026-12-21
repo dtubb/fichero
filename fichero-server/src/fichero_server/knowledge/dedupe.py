@@ -42,6 +42,11 @@ BASIS_SIMILARITY = "similarity"
 BASIS_SPELLING = "spelling-variant"
 
 
+_FOLDING_SCRIPTS = ("LATIN", "GREEK", "CYRILLIC")
+#: The letters and marks only Vietnamese writes: a name holding one keeps all its marks.
+_VIETNAMESE = re.compile("[ăơưđĂƠƯĐ\u1ea0-\u1ef9]")
+
+
 @functools.lru_cache(maxsize=65536)  # #6236: upsert_entity keys every stored name per call
 def normalize_name(name: str) -> str:
     """Accent-, case-, punctuation- and whitespace-insensitive name key.
@@ -52,8 +57,19 @@ def normalize_name(name: str) -> str:
     ``Laura C Hall``.
     """
     decomposed = unicodedata.normalize("NFKD", name)
-    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
-    return " ".join(re.sub(r"[^\w\s]", " ", stripped.casefold()).split())
+    # Accents fold only on Latin, Greek and Cyrillic letters, and not in a Vietnamese name, where the marks tell names
+    # apart; the marks of every other script (Indic vowel signs, Arabic vowels) are part of the word (#8184).
+    fold = not _VIETNAMESE.search(unicodedata.normalize("NFC", name))
+    kept: list[str] = []
+    base = ""
+    for c in decomposed:
+        if unicodedata.combining(c):
+            if fold and base.startswith(_FOLDING_SCRIPTS):
+                continue
+        elif unicodedata.category(c)[0] != "M":
+            base = unicodedata.name(c, "")
+        kept.append(c if c.isalnum() or c == "_" or c.isspace() or unicodedata.category(c)[0] == "M" else " ")
+    return " ".join("".join(kept).casefold().split())
 
 
 # --- The same name written differently (kg.entity.variant-spellings-proposed) ------------------------------------
@@ -71,7 +87,7 @@ _MARKED_ABBREVIATIONS = {
 _CONTRACTIONS = {
     "fco": "francisco", "frco": "francisco", "dgo": "domingo", "xpoval": "cristobal", "xptoval": "cristobal",
     "xpobal": "cristobal", "xpl": "cristobal", "jn": "juan", "bme": "bartolome", "bartme": "bartolome",
-    "manl": "manuel", "migl": "miguel", "jph": "joseph", "fernz": "fernandez", "frz": "fernandez",
+    "manl": "manuel", "jphe": "joseph", "joph": "joseph", "migl": "miguel", "jph": "joseph", "fernz": "fernandez", "frz": "fernandez",
     "glz": "gonzalez", "gonz": "gonzalez", "gzlez": "gonzalez", "rodz": "rodriguez", "rodrz": "rodriguez",
     "mrz": "martinez", "mtz": "martinez", "hdz": "hernandez", "hernz": "hernandez", "lopz": "lopez",
 }
@@ -81,6 +97,7 @@ _SAME_NAME = {"josef": "joseph", "jose": "joseph"}
 _TITLES = frozenset({
     "don", "dn", "d", "dona", "da", "senor", "sr", "sra", "senora", "capitan", "cap", "capn", "fray", "fr",
     "padre", "licenciado", "lic", "ldo", "doctor", "dr", "alferez", "maestre", "mro", "presbitero", "pbro",
+    "yo",  # the writer's "I" opening a signature or a clause, read into the name (#8183)
 })
 
 
@@ -105,6 +122,8 @@ def spelling_key(name: str) -> str:
         marked = bool(re.search(r"[.:ºª]", raw))
         token = "".join(c for c in unicodedata.normalize("NFKD", raw) if not unicodedata.combining(c))
         token = re.sub(r"[^\w]", "", token)
+        if not token.isdigit():
+            token = re.sub(r"\d+", "", token)  # a year or digits glued onto a name are noise (#8183); a number alone is kept
         if not token or token in _TITLES:
             continue
         token = _CONTRACTIONS.get(token) or _SAME_NAME.get(token) or (

@@ -24,6 +24,13 @@ def detected_language_name(text: str, default: str = "English") -> str:
     return SUPPORTED_LANGUAGES.get(result.language, default)
 
 
+def detected_language_code(text: str) -> str | None:
+    """The code `multilingual.detect_language` finds in `text` (``zh``, ``nl``, ...), or None when it is not reliable.
+    A stored claim language is this code as it is, never cut from the language's English name (#8184)."""
+    result = detect_language(text)
+    return result.language if result.is_reliable else None
+
+
 #: What it takes to call a page another language than its project's (#5708): this many function words, and the
 #: winner this many times the other. A page of HTR noise ("L isdusnt. crst a it") has a handful of stray "a"/"it"
 #: and is never confidently English.
