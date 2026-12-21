@@ -14,6 +14,7 @@
 > the spec's position and marked "pending owner ruling (Recipes question N)", so a ruling is a one-line edit. The
 > questions are listed once, in `windows-models-recipes-training.md`.
 > The section "The improvement loop" (#8281), with section F and Stage 7, was added on 2026-12-20 and is DRAFT, not approved.
+> Section G and Stage 8 (closing the window, the sidebar's rows, a recipe drawn as a flow; #8341) were added on 2026-12-21 from the owner's rulings of that day and are DRAFT for review.
 >
 > **Owns / Does not own.** This spec OWNS the Recipes window: its sidebar, the editor (a recipe's step list, a step's
 > List, Canvas and Teach views, a tool's page), its Inspector, where recipes and steps are kept, teaching a step (the
@@ -809,6 +810,49 @@ draws them.
   1's version. A recorded answer that is missing fails the test, never skips it. *Test (to write):*
   ImprovementLoopUITests, theWholeJourneyOnPublicGroundTruthWithRecordedAnswers.
 
+### G. Closing the window, the sidebar's rows, and a recipe shown as it works (owner 2026-12-21, #8341; DRAFT for review)
+
+The owner's rulings of 2026-12-21, paraphrased; each line is DRAFT until reviewed. They add to section B and change
+none of its lines: where `recipes-window.sidebar.five-sections-and-search` says a row shows "its name, count and
+state", the lines here say how the state is drawn and what a section with no rows shows.
+
+- `recipes-window.close.closes-wherever-it-opens` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) the Recipes window
+  can be closed wherever it opens: as a window, by its close button and ⌘W; where Esc closes the surface it is shown
+  in, by Esc; and when it is shown inside the main window, by a back control that returns the main window to what it
+  showed before. No presentation of Recipes leaves the person without a way out. *Test (to write):*
+  RecipesWindowCloseTests, theWindowClosesByItsButtonAndCommandW and shownInTheMainWindowItHasABackControl.
+- `recipes-window.sidebar.icon-per-section-and-group` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) every section
+  of the sidebar and every step group has an icon before its name; no section or group row is text alone. *Test (to
+  write):* RecipesSidebarTests, everySectionAndStepGroupHasAnIcon.
+- `recipes-window.sidebar.group-names-have-no-leading-slash` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) a step
+  group's name is drawn without a leading slash: "Books", not "/Books". The stored folder path is not changed; only
+  the name the person reads. *Test (to write):* RecipesSidebarTests, aGroupNameIsDrawnWithoutALeadingSlash.
+- `recipes-window.sidebar.empty-section-is-hidden-or-one-line` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) a
+  section with no rows is either not drawn or drawn as its heading with one clear line saying what goes there; never
+  a heading with nothing under it. *Test (to write):* RecipesSidebarTests,
+  anEmptySectionIsHiddenOrSaysOneLine.
+- `recipes-window.sidebar.state-is-a-badge-not-the-name` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) a row's
+  state ("Locked", "Untested") is a small badge on the row or a line in the Inspector; it takes no width from the
+  name, which is cut short only when the sidebar is too narrow for the name alone. *Test (to write):*
+  RecipesSidebarTests, theStateBadgeTakesNoWidthFromTheName.
+- `recipes-window.sidebar.full-name-on-hover` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) a row whose name is
+  cut short shows the name in full on hover (its tooltip), and the accessibility label is the full name. *Test (to
+  write):* RecipesSidebarTests, aRowsHelpAndLabelAreItsFullName.
+- `recipes-window.recipe.drawn-as-a-flow` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) a recipe is drawn as a
+  flow, input → step → step → output, so the window shows how the recipe works. Each step in the flow says its
+  purpose, its model, what it suits, its measured quality and its cost. The figures are Fichero Server's for that
+  step (the scores of section D, the cost of a run); a step never measured says "Not measured", never a number the
+  app made. The flow draws the same recipe the step list does (`recipes-window.recipe.steps-in-order`) and changes
+  nothing that list cannot. *Test (to write):* RecipeFlowTests, theFlowIsInputStepsOutputInRunOrder and
+  anUnmeasuredStepSaysNotMeasured.
+- `recipes-window.step.says-what-it-needs-and-an-example` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) a step
+  shows what it needs (its ingredients, and what must have run before it) and one example of what it does, the
+  material before the step and after it. *Test (to write):* RecipeFlowTests, aStepShowsItsNeedsAndABeforeAfterExample.
+- `recipes-window.empty.explains-and-offers-starters` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) with no recipe
+  selected or none in the project, the window's empty state says in a sentence or two what a recipe is and offers two
+  or three recipes to start with, each one click to open. *Test (to write):* RecipesEmptyStateTests,
+  theEmptyStateExplainsRecipesAndOffersTwoOrThree.
+
 ## What it replaces: the existing specs, mapped
 
 | Spec | Moves into the window | Stays where it is | Goes |
@@ -1027,6 +1071,34 @@ After Stage 7, the pilot of "The improvement loop": the owner's to start, on a c
 
 After these: one name for a step on every screen and Translate as a step of its own
 (`../source/recipe-designer.md` Stage 20), once the owner rules on them (Recipes question 6).
+
+### Stage 8 — Closing, the sidebar's rows, a recipe as a flow (owner 2026-12-21, #8341; DRAFT for review)
+
+Section G. App only; after Stage 1, which builds the window these steps change.
+
+#### Step 8.1 — The window closes wherever it opens (#8341)
+- Behaviours: `recipes-window.close.closes-wherever-it-opens`
+- Tests: RecipesWindowCloseTests (to write)
+- Depends on: 1.2
+- Size: S
+
+#### Step 8.2 — The sidebar's rows: icons, names without a slash, empty sections, the state as a badge, the full name on hover (#8341)
+- Behaviours: `recipes-window.sidebar.icon-per-section-and-group`, `recipes-window.sidebar.group-names-have-no-leading-slash`, `recipes-window.sidebar.empty-section-is-hidden-or-one-line`, `recipes-window.sidebar.state-is-a-badge-not-the-name`, `recipes-window.sidebar.full-name-on-hover`
+- Tests: RecipesSidebarTests (to write)
+- Depends on: 1.2
+- Size: M
+
+#### Step 8.3 — A recipe drawn as a flow; a step says what it needs and shows an example (#8341)
+- Behaviours: `recipes-window.recipe.drawn-as-a-flow`, `recipes-window.step.says-what-it-needs-and-an-example`
+- Tests: RecipeFlowTests (to write)
+- Depends on: 2.1
+- Size: M
+
+#### Step 8.4 — The empty state explains recipes and offers two or three (#8341)
+- Behaviours: `recipes-window.empty.explains-and-offers-starters`
+- Tests: RecipesEmptyStateTests (to write)
+- Depends on: 1.2
+- Size: S
 
 ## Accessibility identifiers
 
