@@ -475,7 +475,7 @@ paging, ranking and decisions over engine data are the engine's (`AGENTS.md`, th
 and a rule that is in the app only because nobody moved it to the engine is not promoted by being moved to the package.
 A move is a move: no behaviour changes in the batch that moves a file.
 
-- `code-org.core.package` [PARTIAL] — One local Swift package, `fichero/fichero-core` (module `FicheroCore`), beside
+- `code-org.core.package` [GAP] — One local Swift package, `fichero/fichero-core` (module `FicheroCore`), beside
   `fichero/fichero-api-client` and named the same way, but with tools version 6.2, which `defaultIsolation` and `swiftLanguageMode` need: `Sources/FicheroCore/<Feature>/` by feature as
   `code-org.folders.swift-models-services-by-feature` names them, `Tests/FicheroCoreTests/<Feature>/` as their mirror
   (`code-org.folders.swift-test-mirror`). It depends on `FicheroAPIClient` by path and on nothing else; its
@@ -485,8 +485,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   milestone). Test (to write): the suite `PackageShapeTests` in the package's test target (the package builds
   and its one product is `FicheroCore`); guard `check_swift_core_boundary` rule 1 (the pins the three files share are equal: both packages' `Package.resolved` and the workspace's
   `fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`; Step 0.1 first brings the client's file to the workspace's; no file name is in both trees), with a `--self-test`.
-  Built: the package, `FicheroCore.swift`, `PackageShapeTests`, the client dependency by path, the project link and `App/CoreModule.swift`; `check_swift_core_boundary` rule 1 holds the three `Package.resolved` files' pins at today's 21 differing identities and fails on a file name in both trees. Open: the pins equal (Step 0.1), and a test that proves symbol visibility and type identity across the module line (first production move).
-- `code-org.core.settings-match-the-target` [OK] — The package compiles its sources as the `Fichero` target compiles
+- `code-org.core.settings-match-the-target` [GAP] — The package compiles its sources as the `Fichero` target compiles
   them, and its tests as `FicheroTests` compiles them, so a file means the same thing on both sides of a move: sources
   in Swift language mode 6 with no default actor isolation and no upcoming feature the target does not set; tests in
   language mode 5 with `MainActor` default isolation (Swift Testing runs a suite off the main actor otherwise, and a
@@ -495,7 +494,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   approachable concurrency), the package adopts it in the same commit (#1944; issue to file). Test (built):
   `check_swift_core_boundary` rule 2 reads `Package.swift` and `project.pbxproj` and fails on a language mode, a
   default isolation or an upcoming feature that differs, with a `--self-test` planting each.
-- `code-org.core.no-ui-imports` [OK] — No file of the package imports a UI framework, in sources or in tests:
+- `code-org.core.no-ui-imports` [GAP] — No file of the package imports a UI framework, in sources or in tests:
   `SwiftUI`, `AppKit`, `UIKit`, `WebKit`, `PDFKit`, `MapKit`, `QuickLook`, `QuickLookUI`, `Charts`, `AVKit`, `SceneKit`,
   `RealityKit`, `Sparkle`, `AppIntents`. The allowed set is a closed list in the guard, today's measured imports:
   `Foundation`, `Observation`, `OSLog`, `os`, `CoreGraphics`, `Combine`, `CryptoKit`, `Security`, `Network`,
@@ -503,15 +502,14 @@ A move is a move: no behaviour changes in the batch that moves a file.
   a new one is added to the list in its own commit with its reason. An `@Observable` store needs `Observation`, never
   `SwiftUI` (#1944; issue to file). Test (built): `check_swift_core_boundary` rule 3, per batch, with a
   `--self-test` planting `import SwiftUI` and an import outside the list.
-- `code-org.core.tests-run-hostless` [OK] — The package's tests run with `swift test --package-path fichero/fichero-core`:
+- `code-org.core.tests-run-hostless` [GAP] — The package's tests run with `swift test --package-path fichero/fichero-core`:
   no app host, no screen session, no signing, over plain ssh. A test moves with the code it tests, in the same batch,
   and exists once: it leaves `fichero/Tests/Unit` when it enters `Tests/FicheroCoreTests`, with `@testable import
   FicheroCore` as its only change. A test stays hosted when it names a type still in the target, reads the app's source
   text (`AppSource`), or starts an engine (`EngineHarness`); it moves when those are gone (#1944; issue to file). Test
   (to write): the Builder pytest `test_swift_core_rung` (the rung's command has no `xcodebuild`, no `-destination`
   and no `TEST_HOST`); `check_swift_core_boundary` rule 4 (no test file name is in both test trees).
-  Built: `fichero-builder/tests/test_swift_core_rung.py` (the command has no Xcode build tool, `-destination` or `TEST_HOST`) and rule 4.
-- `code-org.core.rung` [OK] — The builder's check has a rung that runs `swift test` on both Swift packages
+- `code-org.core.rung` [GAP] — The builder's check has a rung that runs `swift test` on both Swift packages
   (`fichero/fichero-api-client`, whose 132 tests no rung runs today, and `fichero/fichero-core`), on any runner Mac,
   with or without a screen session, for every step whose diff touches a package or a file a package compiles, never
   only once per train. It uses the pins of the committed `Package.resolved` (no resolve on a runner), one kept build
@@ -522,9 +520,11 @@ A move is a move: no behaviour changes in the batch that moves a file.
   the rung). Test (to write): the Builder pytest `test_swift_core_rung` (the rung is chosen for a diff under either
   package and not for a diff under `Views/`; it is routed to a runner that reports no screen session; a missing kept
   folder is built once and kept).
-  Built: `check_tool.swift_core` is on the ladder after the build, with its own budget, a kept folder outside the tree and a runner that needs no screen session (`test_swift_core_rung`). The train rung is `code-org.core.train-skips-hosted`.
-- `code-org.core.train-skips-hosted` [GAP] — One rule for what a package change costs, and the only one: `harness/building-fichero-locally.md` (`local.pace.core-package-first`) points here and states no second version. A diff (one step, or a whole train) is **package-only** when every Swift file it touches lies under `fichero/fichero-core` or `fichero/fichero-api-client`, it moves no file into or out of a package, and it adds, removes or changes no `public` or `package` declaration. A package-only diff is judged by `swift test` of the packages it touches on the actual candidate, and by nothing else: no app build, no build lock, no hosted run; the nightly hosted run catches a package change that breaks a hosted test's behaviour (manager's ruling 2026-12-06, on the owner's goal of the same safety with less compute). Any other diff that touches a package (a move into the package, a changed public interface, a train mixing package and app files, a change to a `Package.swift` or `Package.resolved`) is **not** package-only: it runs `swift test` and the app's compile for Mac and iOS (`build-for-testing` of `FicheroTests`, so a moved test file is compiled too), and the hosted run when the diff also touches the app target, under the build lock as today (#1944). The earlier lines of this spec and of the building spec that kept an app compile for every package-only train, or that dropped it for every package step, are both replaced by this paragraph. Test (to write): the Builder pytest for the train rule, one case per row: package-only diff gets `swift test` and no build, lock or hosted run; a diff that adds a `public` declaration, one that moves a file into the package, a mixed train, and a `Package.resolved` change each get `swift test` plus the compile; a train that touches no package keeps the hosted run. Order: the train needs a `swift-core` rung in `RUNG_ORDER` (calling `check_tool.swift_core` on the candidate, with the package list from `check_tool.swift_packages`) before it may drop `swift-tests`; dropping it first leaves a package-only train with no Swift test run.
-- `code-org.core.one-import-line` [PARTIAL] — A move edits the moved files and nothing that calls them. The target sees
+- `code-org.core.train-skips-hosted` [GAP] — A train whose Swift diff lies wholly under the two packages
+  runs `swift test` and a compile-only `build-for-testing` of `FicheroTests`, not the hosted run; the full hosted run
+  stays on every other train and nightly, so a package change that breaks a hosted test's behaviour surfaces by the next
+  nightly at the latest (manager's ruling 2026-12-06, on the owner's goal of the same safety with less compute) (#1944). Test (to write): the Builder pytest for the train rule (a train whose Swift diff lies wholly under the two packages gets `swift test` and a compile-only `build-for-testing` and no hosted run; any other train keeps the hosted run). Order: the train needs a `swift-core` rung in `RUNG_ORDER` (calling `check_tool.swift_core` on the candidate, with the package list from `check_tool.swift_packages`) before it may drop `swift-tests`; dropping it first leaves a package-only train with no Swift test run.
+- `code-org.core.one-import-line` [GAP] — A move edits the moved files and nothing that calls them. The target sees
   the package through one line, `@_exported import FicheroCore`, in one file (`CoreModule`, under `App/`), and
   `FicheroTests` the same way (it imports the module and does not link the product; its symbols come from the host app,
   so no type exists twice at run time), so no caller gains an import and a move never touches a file another lane has open.
@@ -537,8 +537,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   the pytest `test_move_to_core` (the engine's `tests/unit/scripts/`) (a temp tree: one struct with two stored properties and one
   caller; after the tool the caller is unchanged and the struct has a `public` initialiser); `check_swift_core_boundary`
   rule 5 (exactly one `@_exported import FicheroCore` in the target).
-  Built: `App/CoreModule.swift` holds the one `@_exported import FicheroCore` and rule 5 fails on none or two. Open: the move tool `move_to_core` and `test_move_to_core`.
-- `code-org.core.move-is-only-a-move` [OK] — The batch that moves a file into the package changes nothing in it
+- `code-org.core.move-is-only-a-move` [GAP] — The batch that moves a file into the package changes nothing in it
   but its path, its access words and its imports, and adds no logic to the package. A file with `#if FICHERO_APP_STORE`,
   or any compile condition the package does not define, does not move (`check_swift_core_boundary` rule 7 fails on one under
   `Sources/`): a rule that sorts, filters, counts,
@@ -547,7 +546,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   `check_swift_core_boundary --since <base>` rule 6: for each file renamed into `fichero/fichero-core/Sources`, the
   diff of its body with access words and import lines removed is empty, with a `--self-test` planting a moved file
   with one changed line.
-- `code-org.core.closed-once-moved` [OK] — New logic does not land in the target where the package is its home.
+- `code-org.core.closed-once-moved` [GAP] — New logic does not land in the target where the package is its home.
   Per batch, an added Swift file under `fichero/fichero/Models/` or `fichero/fichero/Services/` that imports no UI
   framework and names no type of the target is red, with the package folder it belongs in; and once a feature folder
   exists under `Sources/FicheroCore/`, an added file for that feature under `Models/` or `Services/` is red whatever it
@@ -556,7 +555,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   issue to file). Test (to write): the placement guard's own pytest gains the two cases;
   `check_file_placement --self-test`.
   Built: `check_file_placement --since` judges both cases (a new `Models/` or `Services/` file that imports no UI framework and names no Views/App type; a new file for a feature that has a folder in the package, unless it is `Type+SwiftUI.swift`), with the self-test and pytest cases (#7514); the two ratchets of 355 and 220 files are held by the folder guard.
-- `code-org.core.no-upward-names` [OK] — A file under `Models/` or `Services/` names no type declared under `Views/`
+- `code-org.core.no-upward-names` [GAP] — A file under `Models/` or `Services/` names no type declared under `Views/`
   or `App/`. Today 58 files name 74 view-declared types and 22 name an app-declared one (`LaunchProfile` is one); most
   of those types are not views at all (`ActivityDetails`, `WorkflowStatus`, `SidebarDestination`, `WorkflowBarPolicy`),
   they are shared types written beside the first view that used them, so the fix is to move the declaration to its
@@ -564,7 +563,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   that never rises (#1944; issue to file). Test (built): guard `check_swift_layer_direction`, baselined on today's
   80 files, with a `--self-test` planting a model that names a view-declared type; `--list` prints each type with the
   files that name it, most-named first.
-- `code-org.core.models-services-import-no-ui` [OK] — A file under `Models/` or `Services/` imports no UI framework.
+- `code-org.core.models-services-import-no-ui` [GAP] — A file under `Models/` or `Services/` imports no UI framework.
   Today 54 do (38 and 16). Where a type needs one for a small part (a `Color`, an `NSImage`, a `Binding`), that part
   goes into an extension file beside the views that use it (`Views/<Feature>/Type+SwiftUI.swift`) and the type itself
   is free to move. The count is a committed baseline that never rises (#1944; issue to file). Test (built):
@@ -576,7 +575,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   `harness.toml` (`[check.guard_inputs]`), which name the package so a diff there runs them (#1944; issue to file).
   Test (to write): the pytest `test_swift_guards_scan_the_core_package` (the engine's `tests/unit/scripts/`) (each guard, given a
   temp tree with one offending file under the package, reports it).
-- `code-org.core.hostless-share` [OK] — One number says how far this has gone: the share of Swift unit test
+- `code-org.core.hostless-share` [GAP] — One number says how far this has gone: the share of Swift unit test
   declarations that run with no app host (both packages' tests over all unit tests), printed with the two counts by
   `check_swift_hostless_share` and held in a committed baseline that never falls; a batch that moves a test back into
   the hosted target, or adds hosted tests for code that is in the package, is red. Today 132 of about 9,430 (1.4 in

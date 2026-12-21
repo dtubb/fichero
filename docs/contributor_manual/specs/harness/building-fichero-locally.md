@@ -6969,9 +6969,8 @@ Swift checks in minutes:
 
 - `local.pace.core-package-first` [GAP] (#7513; after #8118 lands) — FicheroCore is the first Swift priority once
   #8118 has landed: logic moves out of the app target into Swift packages (`code-organization.md`) and is tested
-  hostless with `swift test`, on the Macs and on GitHub's macOS runners. What counts as package-only, and which diffs
-  still run the app's compile and take the build lock, is one rule: `code-organization.md`
-  `code-org.core.train-skips-hosted`. A package-only step is judged by `swift test` of the packages it touches, with no app build and no build lock.
+  hostless with `swift test`, on the Macs and on GitHub's macOS runners, with no app build and no build lock. A
+  step that changes only package code is judged by `swift test` of the packages it touches.
   Measure: minutes per check of a package-only step, beside the same step judged by the app's Swift rung; and the
   share of Swift steps that are package-only. Test: owed, in the builder's check tests (a step that changes one
   package runs `swift test` for it and takes no build lock). Serves: fast.
