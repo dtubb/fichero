@@ -266,7 +266,7 @@ def diagnostics_words(diagnostics: dict[str, str] | None, file_path: str, page_i
         try:
             with Image.open(io.BytesIO(raw)) as shown:
                 size = f"{shown.width}x{shown.height}, "
-        except Exception:  # a format Pillow cannot open still has its byte count
+        except (OSError, Image.UnidentifiedImageError):  # a format Pillow cannot open still has its byte count
             size = ""
         facts.append(f"image: {size}{len(raw)} bytes")
     return "Diagnostics: " + "; ".join(facts) + ". "
