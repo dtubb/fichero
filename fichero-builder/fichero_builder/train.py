@@ -1320,7 +1320,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         check_tool._KEY[0] = f"train {tid} rebake"
         tree = None
         try:
-            tree = check_tool._scratch_tree(repo, merged, pinned, cfg, overlay=False)
+            tree = check_tool._scratch_tree(repo, merged, pinned, cfg, overlay=False, since=base)
             # 2026-11-27 10:46: the tree is the owner's checkout, read-only to the jailed worker; sync_openapi_schema.sh could not write
             # tests/contracts/openapi.json, so the re-bake "did not run" and the conflict stood. This throwaway tree is the worker's to write
             # ponytail: world-writable for the run's minutes; the files it yields are only generated ones, checked again by the train's rungs
@@ -1419,7 +1419,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if name == "guards":  # a known-gap row for an endpoint this candidate adds is the candidate's, not the pinned copy (#7196)
                 stricter += tuple(f for f in check_tool.new_route_gap_files(repo, base, cand, cfg, pinned) if f not in stricter)
             data = approved_data(cand) if name == "guards" else ()  # #7728: as the step's own ladder judged it
-            tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), data_from_head=data, stricter_from_head=stricter)
+            tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), data_from_head=data, stricter_from_head=stricter, lazy=name in ("unit", "whole-tests"), since=base)
             if name == "whole-tests" and only:  # the step search: the whole file of each named case, on one step alone
                 from fichero_builder import ci
                 r = check_tool.rerun_files(tree, check_tool._whole_tests(files, cfg), list(only), cfg, 1800, place_anywhere=reds_on())
@@ -1585,7 +1585,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         def on_base() -> dict:
             btree = None
             try:
-                btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
+                btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False, since=base)
                 bonly = {d: tuple(x for x in fs if (Path(btree) / Path(d).parent / x).exists()) for d, fs in (only or {}).items()}  # a test the diff adds is not on the base
                 held = {c.split("::")[0] for c in failing} | {h for c in failing for h, _f in check_tool.case_homes(btree, [d for d in dirs if not d.endswith(".py")], c.split("::")[0])}
                 bdirs = tuple(d for d in dirs if (not only or d.endswith(".py") or bonly.get(d)) and (d in held or not held & set(dirs)))  # #8091: only the reds' packages
@@ -1661,7 +1661,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         """Only `names` of the guards, over a scratch tree of `sha` (the train's base, or the candidate with its approved `data`)."""
         tree = None
         try:
-            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, data_from_head=data)
+            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, data_from_head=data, since=base)
             every = {p.stem for p in Path(tree).glob(cfg.guard_glob)} if cfg.guard_glob else set()
             return check_tool.guards(tree, replace(cfg, guard_skip=frozenset(every - set(names)), min_guards=0))
         finally:
@@ -1713,7 +1713,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         check_tool._KEY[0] = f"train {tid} {label} base"
         tree = None
         try:
-            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, overlay=True)
+            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, overlay=True, since=base)
             return run(tree)
         finally:
             check_tool._jail_exit()
