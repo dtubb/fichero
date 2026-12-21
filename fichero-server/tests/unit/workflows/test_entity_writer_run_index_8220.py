@@ -31,6 +31,16 @@ def no_vectors(monkeypatch):
     monkeypatch.setattr(entity_vectors, "find_similar", lambda **_k: [])
 
 
+@pytest.fixture
+def no_vector_writes(monkeypatch):
+    """Outside an event loop a save embeds its row inline (a LanceDB delete and write each); the writers' reads are what
+    these tests time, so the vector writes are left out."""
+    from fichero_server.db import Database
+
+    for name in ("schedule_entity_embedding", "schedule_claim_embedding", "schedule_claim_embeddings"):
+        monkeypatch.setattr(Database, name, lambda self, *_a, **_k: None)
+
+
 def _count(monkeypatch, db, model, method):
     calls = {"n": 0}
     real = getattr(type(db), method)
@@ -44,7 +54,7 @@ def _count(monkeypatch, db, model, method):
     return calls
 
 
-def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeypatch, no_vectors, hashed_text_embedder):
+def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeypatch, no_vectors, no_vector_writes):
     entity_reads = _count(monkeypatch, db, KnowledgeEntity, "query_fields")
     claim_scans = _count(monkeypatch, db, KnowledgeClaim, "all")
 
@@ -80,7 +90,7 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
     assert elapsed < 2.0, f"{MENTIONS} mentions and {CLAIMS} claims took {elapsed:.1f}s ({split}); top: {top}"
 
 
-def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors, hashed_text_embedder):
+def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors, no_vector_writes):
     token = writer.begin_run_index()
     try:
         first = writer.upsert_entity(db, "Maria Lopez", EntityType.person)
@@ -101,7 +111,7 @@ def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch
         writer.end_run_index(token)
 
 
-def test_two_runs_do_not_share_an_index(db, no_vectors, hashed_text_embedder):
+def test_two_runs_do_not_share_an_index(db, no_vectors, no_vector_writes):
     token = writer.begin_run_index()
     try:
         first_run = writer._run_index()
