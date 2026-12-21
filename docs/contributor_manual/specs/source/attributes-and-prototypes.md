@@ -546,10 +546,13 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   from; a new project has no tree until the person accepts a proposed one, picks a starter or makes one by hand; a
   picked starter is copied into the project and is the person's from then on. *Test (to write):*
   test_starter_trees_offered.py (a new project lists no category).
-- `proto.taxonomy.browser-is-a-table-with-counts` — **[GAP]** (#5032, #1678 → #NEW-12) a Library view shows the tree
+- `proto.taxonomy.browser-is-a-table-with-counts` — **[PARTIAL]** (#5032, #1678 → #NEW-12) a Library view shows the tree
   of kinds with, per kind, the things in it and beneath it, the rows naming them and the sum of their amounts per
   unit system, each number opening to its rows; create, rename, move, merge and retire are done there.
-  *Test (to write):* TaxonomyBrowserTests.swift.
+  *Built:* the indented table with own, beneath and proposed counts (`Views/Library/TaxonomyBrowserView.swift`,
+  opened from "Categories…"). *Not built:* the rows naming the things, the sums per unit system, each number opening
+  to its rows, and create, rename, move, merge and retire done in the browser.
+  *Test:* TaxonomyBrowserTests.swift.
 
 - `proto.tags.project-list-with-colours` — **[GAP]** (#7182; owner 2026-11-30) a project has a tag list
   (name, optional colour from the Finder's seven, order); a new project starts with the seven colour
@@ -652,7 +655,7 @@ step in this spec; the work is done once, there, on the resolvers of Stage 1 abo
 
 #### Step 4.4 — The taxonomy browser (structured-data.md Step 4.1) (#5365)
 - Behaviours: `proto.taxonomy.browser-is-a-table-with-counts`
-- Tests: TaxonomyBrowserTests.swift (to write)
+- Tests: TaxonomyBrowserTests.swift
 - Depends on: 4.2
 - Size: M
 
