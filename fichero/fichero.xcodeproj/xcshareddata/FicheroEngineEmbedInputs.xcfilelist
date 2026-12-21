@@ -70,6 +70,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/claims.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/curation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/links.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/requests.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/subject_refusal.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/annotations.py
@@ -595,6 +596,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/models/segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/shipped_prototypes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/signs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/source_declarations.py
+$(SRCROOT)/../fichero-server/src/fichero_server/models/statement_translation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/transfer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/typed_links.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/word_spans.py
