@@ -1,5 +1,0 @@
-close #8172 done : the sheet prints the engine's sentence and none of its own (`theSheetPrintsTheEnginesSentence`); what is left of `importer.originals.one-is-it-there-test` is a test of the sheet after a null answer, and Retry using the one test, Step 6.1 (#6733).
-close #8170 done : `importer.resume.an-interrupted-import-is-offered-again` and `importer.resume.launch-alert-is-one-row-per-queue`, both [OK]; the tests its step names exist, the Dismiss case with pages added in this step.
-close #8151 done : `importer.one-path.local-client-sends-paths` and `importer.copy-mode-drop-pairs-layout-with-image`, both [OK]; the tests its step names exist.
-close #8157 duplicate #4182 : the same spec step and behaviours; what is left of it is the text of #4182 (and of #2386 for the PDF drop).
-close #8166 duplicate #7264 : the same spec step and behaviours; what is left of it is the text of #7264.
