@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, journal, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, hosted_compile, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -955,7 +955,7 @@ def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, oth
     (`otherwise` when no runner), why."""
     is_heavy = heavy(argv) if heavy_ is None else heavy_
     place, why = where(argv, cfg, runner_rows(), time.time(), busy, is_heavy, gui)
-    journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, gui=gui, where=place or otherwise, why=why[:300])
+    journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, gui=gui, where=place or otherwise, runner=place or otherwise, why=why[:300])
     return place
 
 
@@ -1167,8 +1167,8 @@ _LOCK_CODE = (
     "    except BlockingIOError:\n"
     "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
     "        time.sleep(1)\n"
-    "p = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
-    "try:\n    sys.exit(p.wait(None if limit is None else max(1, limit - (time.time() - t))))\n"
+    "got = time.time() - t\np = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
+    "try:\n    rc = p.wait(None if limit is None else max(1, limit - (time.time() - t)))\n    print('heavy-lock-waited %.1f' % got, file=sys.stderr, flush=True)\n    sys.exit(rc)\n"
     "except subprocess.TimeoutExpired:\n"
     "    try:\n        os.killpg(p.pid, signal.SIGKILL)\n    except ProcessLookupError:\n        pass\n"
     "    p.wait()\n    print(f'the run holding the heavy lock passed {limit:g} s and was killed', file=sys.stderr)\n    sys.exit(76)")
@@ -1345,7 +1345,7 @@ def _run_placed(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
         m, why = machines_.place(cfg.machines, runner_rows(), "check", now, history=_runner_history(now), exclude=exclude,
                                  land_load=_land_load(cfg))
         journal.append("route", kind=name, cmd=shlex.join(map(str, argv))[:300], heavy=True, gui=False,
-                       where=m.name if m else "not run", why=why[:300])
+                       where=m.name if m else "not run", runner=m.name if m else "not run", why=why[:300])
         if m is None:
             return {**not_configured(name, why), "name": name}
         with machines_.take(m, "check", what=f"{_KEY[0]} {name}") as i:
@@ -2050,14 +2050,14 @@ def _build_for_testing_cmd(cfg: Config) -> tuple:
     return (*cfg.swift_tests, *(() if "-derivedDataPath" in cfg.swift_tests else ("-derivedDataPath", "derived")), "build-for-testing")
 
 
-def compile_rung(root, changed: list[str], cfg: Config) -> dict:
+def compile_rung(root, changed: list[str], cfg: Config, hosted=None) -> dict:
     """local.train.compile-before-train: with the train on (the ladder skips `build`), a step whose diff has a `[check].build_paths` file is
     compiled once before it boards: build-for-testing, no tests, in its own `<gate>/derived-compile` (never the train's `derived`), under the same build lock and slots as
     every build, so one runs at a time. A compile error is this rung's red and sends the step back to its worker; the row carries the seconds."""
     if "build" not in SKIP_RUNGS[0] or not cfg.build or not cfg.swift_tests or not cfg.swift_test_target or not any(f.startswith(cfg.build_paths) for f in changed) or (len(rs := _build_hosts(cfg)) == 1 and rs[0] != "local"):  # #8279: one remote build runner is the train's host; a compile there queues on its lock
         return {"ok": True, "skipped": True, "results": [], "detail": "no per-step compile (no app file, no train, or one remote build runner)"}
     t0 = time.time()
-    r = _build_one(root, changed, replace(cfg, parallel_builds=False), _build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
+    r = (hosted() if hosted else None) or _build_one(root, changed, replace(cfg, parallel_builds=False), _build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
     return {**r, "seconds": round(time.time() - t0, 1)}
 
 
@@ -2124,7 +2124,7 @@ def _build_placed(root, cfg: Config, cmd: tuple, name: str) -> dict:
         now = time.time()
         m, why = machines_.place(cfg.machines, runner_rows(), "build", now, history=_runner_history(now), exclude=exclude)
         journal.append("route", kind=name, cmd=shlex.join(map(str, cmd))[:300], heavy=True, gui=False,
-                       where=m.name if m else "not run", why=why[:300])
+                       where=m.name if m else "not run", runner=m.name if m else "not run", why=why[:300])
         if m is None:
             return {**not_configured(name, why), "name": name}
         gates = [r for r in _runners(cfg) if r.partition(":")[0] == m.ssh]
@@ -2357,7 +2357,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         journal.append("check", state="build-reused", rung=name, detail=f"green at {hit.get('head', '?')[:9]} {hit.get('ts', '')}: {key[:12]}")
         return {"ok": True, "skipped": False, "results": [{"name": "build", "ok": True, "exit_code": 0, "timed_out": False, "seconds": 0,
                                                            "stdout_tail": f"reused: the same build key built green at {hit.get('head', '?')[:9]}", "stderr_tail": "", "reused": key}]}
-    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'worker-tree' if name == WORKER_TEST else name if name.startswith(MEASURE) else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
+    tree, derived = f"{rbase}/{'security-tree' if keep_git else 'build-tree-ios' if name == 'build-ios' and cfg.parallel_builds else 'worker-tree' if name == WORKER_TEST else 'build-tree-compile' if name == 'compile' else name if name.startswith(MEASURE) else 'build-tree'}", f"{rbase}/derived" + ("" if name in SHARED_DERIVED else f"-{name}")  # a daily build: its own derived data
     if keep_git:
         # the exact commit, never the shared `scan` ref: another ladder's push may have moved it since this run's push
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
@@ -2373,7 +2373,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     b = [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"]  # that flag goes: its first build there resolves the packages into its own derived data
     i = b.index("-derivedDataPath") if "-derivedDataPath" in b[:-1] else 1 if Path(b[0]).name == "xcodebuild" else -1  # #8039: without one, Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
     if i >= 0:
-        b[i:i + 2 * (b[i] == "-derivedDataPath")] = ["-derivedDataPath", derived]
+        b[i:i + 2 * (b[i] == "-derivedDataPath")] = ["-derivedDataPath", derived, "-clonedSourcePackagesDirPath", f"{rbase}/SourcePackages"]  # SwiftPM checkouts outside every derived dir: a derived-data clean never refetches them
     bundle = f"{rbase}/results/{name}.xcresult"  # a build only: Xcode refuses a bundle path that exists, so it is removed first
     b = with_result_bundle(b, bundle)
     pre = f"rm -rf {shlex.quote(bundle)} && mkdir -p {shlex.quote(rbase + '/results')} && " if "-resultBundlePath" in b else ""
@@ -2383,9 +2383,9 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     proj = _project_blob(src, b) if shared and not clean else ""  # local.train.build-reuses-derived: the derived dir is cleaned when the land base's project file changed
     dkey = cfg.build_remote if cfg.build_lock_per_runner else host  # per runner entry: each gate dir keeps its own derived data
     if proj and (seen := _state_json_read(DERIVED_PROJECT, {}).get(dkey)) and seen != proj:
-        journal.append("check", state="derived-cleaned", rung=name, runner=host, detail=f"the base's project file changed ({seen[:9]} -> {proj[:9]}): {derived} cleared")
+        journal.append("check", state="derived-cleaned", rung=name, runner=host, detail=f"the base's project file changed ({seen[:9]} -> {proj[:9]}): {derived}/Build/Intermediates.noindex cleared")
         clean = True
-        pre = f"(rm -rf {shlex.quote(derived)}/* {shlex.quote(derived)}/.[!.]* 2>/dev/null; true) && {pre}"
+        pre = f"rm -rf {shlex.quote(derived)}/Build/Intermediates.noindex && {pre}"
     warm = shared and not clean and _ssh(host, f"test -d {shlex.quote(derived)}/Build/Products && echo warm", 30).stdout.decode().strip() == "warm"
     if shared and (name == "ui" or b[-1] in ("build", "build-for-testing", "test")):  # the products of an earlier build-for-testing change
         _built_set(cfg.build_remote, None)
@@ -2410,7 +2410,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if watch:
         watch.start()
     try:
-        r = run_command(name, [*SSH_RUN, host, script], src, timeout_s or cfg.build_timeout_s, None, as_jail=False, log=log)
+        r = lock_wait.seen(run_command(name, [*SSH_RUN, host, script], src, timeout_s or cfg.build_timeout_s, None, as_jail=False, log=log), name, host)
     finally:
         stop.set()
         if watch:
@@ -4997,7 +4997,7 @@ def _ladder(rungs: list, together: tuple, pool) -> dict:
             r = {"name": name, **fn()}
         # every rung row: its own wall time and the machine's load at its start and end (manager 2026-11-04: the ladder-time report
         # had no load and no wall time for the multi-result rungs)
-        ACTIVITY(kind="check", key=_KEY[0], state="rung", rung=name, ok=bool(r.get("ok")), not_run=rung_not_run(r), seconds=r.get("seconds"),
+        ACTIVITY(kind="check", key=_KEY[0], state="rung", rung=name, ok=bool(r.get("ok")), not_run=rung_not_run(r), seconds=r.get("seconds"), runner=hosted_compile.rung_runner(r),
                  wall_s=round(time.time() - t0, 1), load=_load())
         out.append(r)
         if ON_RUNG[0]:
@@ -5525,7 +5525,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("since-guards", lambda: since_guards(tree, since, names, cfg)),
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
             ("swift-core", lambda: swift_core(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-            ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg)),
+            ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg, hosted=lambda: hosted_compile.run(root, head, cfg, lambda: push_blocker(root, pinned, since, head, scan()), lane, client.land_branch(root)))),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
         ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines else ())  # declared machines: on different slots at once (#6887)
