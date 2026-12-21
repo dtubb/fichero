@@ -1107,13 +1107,16 @@ workflow was designed). Read from the code at a6114b99b2. Nothing below is built
   run on three pages with a stub model ends with each page holding one translation reading in English made from its
   reading, the step done, and the summary counting the pages translated. *Tests (to write):*
   `test_a_recipe_run_translates_to_a_reading` in fichero-server/tests/unit/recipes/.
-- `recipes-run.translate.done-is-per-language-and-source` — **[BROKEN]** (#6212, #6452) a page counts as translated when
+- `recipes-run.translate.done-is-per-language-and-source` — **[PARTIAL]** (#6212, #6452, #8213) a page counts as translated when
   it holds any `translation` artifact by the step's model (`recipes/done.py`), so after English is done a run asked
   for French skips every page, and a page whose reading was corrected since is never translated again. Proposed: a
   page is done for a language when it holds a translation reading in that language, by the step's model, made from
   the reading the step would read now. Acceptance: with English done, adding French runs every page for French and
   none for English; correcting one line of one page leaves that page, and no other, to run again. *Tests (to
-  write):* `test_translate_done_is_per_language_and_source` in fichero-server/tests/unit/recipes/.
+  write):* `test_translate_done_is_per_language_and_source` in fichero-server/tests/unit/recipes/. Built (#8213): a translation
+  records its target language, and done asks for it (`chain.into_language`); a stale one is not done (#8187); the
+  model, the step's workflow and the language are the key: `test_done_identity_8213.py`. Not built: the source
+  revision as part of the key beyond staleness.
 - `recipes-run.translate.out-of-date-is-said-and-never-paid-unasked` — **[GAP]** (#6212, #6069) a translation whose
   source reading changed is marked out of date on the page and in the run's summary ("4 pages have a translation
   older than their text"); Run again on what was missed includes them when the step's model is free on this Mac,

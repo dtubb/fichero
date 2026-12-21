@@ -776,14 +776,14 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
         if job == "translate-transliterate-normalise":
             # One run per level asked under "Into what" (a list; a project saved with one value reads as one), each
             # writing its reading level; a translation is a reading of kind translation (#5660 item 1).
-            from fichero_server.recipes.answers import TRANSLATION_PREFIX, normalise_levels, predecessor_level
+            from fichero_server.recipes.answers import TRANSLATION_PREFIX, normalise_levels, predecessor_level, target_language
 
             asked, _ = normalise_levels(settings.get("target") or ["regularised"])
             together = together_for(asked)  # the independent levels: one request per page answers them all
             for target in asked:
                 run = entry
                 if target.startswith(TRANSLATION_PREFIX):
-                    config = {"reading_kind": "translation", "reading_level": None, "prompt": _level_prompt(target), "after": predecessor_level(asked, target)}
+                    config = {"reading_kind": "translation", "reading_level": None, "prompt": _level_prompt(target), "after": predecessor_level(asked, target), "target_language": target_language(target)}
                     run = {**entry, "translation": target[len(TRANSLATION_PREFIX):], **dict(zip(("workflow", "workflow_id"), _shipped("paleo_translate_english")))}  # Translate's own run (#6452), never Modernización's (#8114)
                 elif target in LEVEL_PROMPTS:
                     config = {"reading_kind": "transcription", "reading_level": target, "prompt": _level_prompt(target)}

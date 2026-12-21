@@ -556,6 +556,7 @@ def _has_rewrite(db: Any, doc_id: str, card: dict[str, Any]) -> bool:
     kind = tool_config_for(config.get("reading_kind"), config.get("reading_level")).artifact_type
     model = effective_model(db, card)
     return any(a.artifact_type == kind and _by_the_step(a, model, card.get("workflow_id")) and not chain.is_stale(a)
+               and chain.into_language(a, config.get("target_language"))
                for a in db.query(Artifact, document_id=doc_id))
 
 
@@ -810,7 +811,7 @@ def _artifacts_of_type(db: Any, kind: str, pages: list[str], *, stale_too: bool 
     """The artifacts of `kind` on these pages, the columns a step's "done" asks of: by type over a library, by page in a folder."""
     from fichero_server.models import Artifact
 
-    fields = ("document_id", "artifact_type", "model", "workflow_id") + (() if stale_too else ("data",))
+    fields = ("document_id", "artifact_type", "model", "workflow_id") + (() if stale_too else ("data",))  # data: staleness, language
     if len(pages) > _LINES_AT_ONCE:
         wanted = set(pages)
         found = [a for a in db.query_fields(Artifact, fields, artifact_type=kind) if a.document_id in wanted]
@@ -843,7 +844,8 @@ def _done_in_one_read(db: Any, card: dict[str, Any], pages: list[str]) -> set[st
         config = (card.get("tool_config") or {}).get("analyze") or {}
         kind = tool_config_for(config.get("reading_kind"), config.get("reading_level")).artifact_type
         model, workflow_id = effective_model(db, card), card.get("workflow_id")
-        return {a.document_id for a in _artifacts_of_type(db, kind, pages, stale_too=False) if _by_the_step(a, model, workflow_id)}
+        return {a.document_id for a in _artifacts_of_type(db, kind, pages, stale_too=False) if _by_the_step(a, model, workflow_id)
+                and chain.into_language(a, config.get("target_language"))}
     if job in ("split-pages", "split-into-entries"):
         kids = db.query_fields_in(Document, ("parent_id", "node_kind", "deleted_at"), "parent_id", pages)
         return {c.parent_id for c in kids if not c.deleted_at and (job == "split-pages" or c.node_kind == "entry")}

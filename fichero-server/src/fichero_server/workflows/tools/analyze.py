@@ -68,6 +68,11 @@ ANALYZE_CONFIG = {
         ),
         "x-hidden": True,
     },
+    "target_language": {
+        "type": "string",
+        "description": "The language tag a translation is into; the artifact records it, so a translation into one language is never done for another.",
+        "x-hidden": True,
+    },
     "together": {
         "type": "array",
         "description": (
@@ -194,8 +199,8 @@ async def analyze(
             save_to_file_flag=inputs.get("save_to_file", False),
             metadata_field=inputs.get("metadata_field"),
         )
-    if sources:
-        _record_sources(state.get("library_path", ""), result.get("artifacts") or [], sources)
+    if sources or inputs.get("target_language"):
+        _record_sources(state.get("library_path", ""), result.get("artifacts") or [], sources, inputs.get("target_language"))
     return result
 
 
@@ -217,7 +222,7 @@ def _predecessor_context(library_path: str, documents: list, kind: str) -> tuple
     return context, sources
 
 
-def _record_sources(library_path: str, artifact_ids: list[str], sources: dict[str, Any]) -> None:
+def _record_sources(library_path: str, artifact_ids: list[str], sources: dict[str, Any], language: str | None = None) -> None:
     from fichero_server.db import db_manager
     from fichero_server.models import Artifact
     from fichero_server.recipes import chain
@@ -227,3 +232,5 @@ def _record_sources(library_path: str, artifact_ids: list[str], sources: dict[st
         made = db.get(Artifact, artifact_id)
         if made is not None and made.document_id in sources:
             chain.record_source(db, artifact_id, sources[made.document_id])
+        if made is not None and language:
+            chain.record_language(db, artifact_id, language)
