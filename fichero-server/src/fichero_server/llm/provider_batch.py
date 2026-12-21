@@ -80,7 +80,6 @@ def chunks(requests: Iterable[BatchRequest], *, cap_bytes: int, max_requests: in
         yield batch
 
 
-
 def _is_gone(exc: Exception) -> bool:
     """The SDKs' answer for an id the provider no longer keeps (past retention): an error carrying HTTP 404."""
     return 404 in (getattr(exc, "status_code", None), getattr(exc, "code", None))
