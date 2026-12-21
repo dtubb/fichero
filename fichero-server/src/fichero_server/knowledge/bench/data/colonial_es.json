@@ -1,0 +1,2347 @@
+{
+ "name": "colonial-es",
+ "language": "es",
+ "source": "Bernal Díaz del Castillo, Verdadera historia de los sucesos de la conquista de la Nueva-España (1 de 3), Project Gutenberg eBook #64945 (Madrid 1795 edition, public domain)",
+ "source_sha256": "cd6615144b3cefebde30d3e0aee97c35510e0f0cd2f58485e6ab4e5d641d9328",
+ "annotated": "2026-12",
+ "entities": {
+  "aguilar": "Jerónimo de Aguilar",
+  "alaminos": "Antón de Alaminos",
+  "albarado": "Pedro de Albarado",
+  "alonso_avila": "Alonso de Ávila (capitán)",
+  "alonso_avila_chipiona": "Alonso de Ávila (Chipiona)",
+  "alonso_gonzalez": "Alonso Gonzalez",
+  "amador": "Amador de Lares",
+  "balboa": "Vasco Nuñez de Balboa",
+  "banderas": "rio de Banderas",
+  "bernardino": "Bernardino Iñiguez",
+  "cacamatzin": "Cacamatzin",
+  "carlos": "don Cárlos",
+  "castilla": "Castilla",
+  "cempoal": "Cempoal",
+  "chipiona": "Chipiona",
+  "cortes": "Hernán Cortés",
+  "cuba": "Cuba",
+  "cuesco": "Cuesco",
+  "culua": "Culúa",
+  "duero": "Andrés de Duero",
+  "escalante": "Juan de Escalante",
+  "flandes": "Flandes",
+  "grijalva": "Juan de Grijalva",
+  "guerrero": "Gonzalo Guerrero",
+  "habana": "Habana",
+  "heredia": "Heredia",
+  "hernandez_cordoba": "Francisco Hernandez de Córdoba",
+  "indio_francisco": "Francisco (indio)",
+  "juan_diaz": "Juan Diaz",
+  "lugo": "Francisco de Lugo",
+  "mar_del_sur": "mar del Sur",
+  "marina": "doña Marina",
+  "masse_escaci": "Masse-Escaci",
+  "medina": "Antonio de Medina",
+  "mejico": "Méjico",
+  "melchorejo": "Melchorejo",
+  "merced": "Orden de la Merced",
+  "mesa": "Mesa",
+  "montejo": "Francisco de Montejo",
+  "montezuma": "Montezuma",
+  "nombre_de_dios": "Nombre de Dios",
+  "nueva_espana": "Nueva-España",
+  "olmedo": "fray Bartolomé de Olmedo",
+  "ordas": "Diego de Ordás",
+  "palos": "Pálos",
+  "pedro_arias": "Pedro Arias de Ávila",
+  "peru": "Perú",
+  "pitalpitoque": "Pitalpitoque",
+  "pizarro": "Pizarro",
+  "pueblo_tabasco": "Tabasco (pueblo)",
+  "punta_cotoche": "Punta de Cotoche",
+  "puntas_palmares": "Punta de los Palmares",
+  "rio_grijalva": "rio Grijalva",
+  "san_cristobal": "San Cristóbal",
+  "san_juan_ulua": "San Juan de Ulúa",
+  "sandoval": "Gonzalo de Sandoval",
+  "sandoval_other": "un Sandoval (Chipiona)",
+  "santiago_cuba": "Santiago de Cuba",
+  "santo_domingo_calzada": "Santo Domingo de la Calzada",
+  "tendile": "Tendile",
+  "tierra_firme": "Tierra-Firme",
+  "tlascala": "Tlascala",
+  "trinidad": "Trinidad",
+  "umbria": "Umbría",
+  "velazquez": "Diego Velazquez",
+  "velazquez_leon": "Juan Velazquez de Leon",
+  "villa_rica": "Villa-Rica",
+  "xicotenga": "Xicotenga",
+  "yucatan": "Yucatan"
+ },
+ "pages": [
+  {
+   "id": "bd-00",
+   "chapter": "PRIMERO",
+   "variant": "clean",
+   "text": "En el año de 1514 salí de Castilla en compañía del gobernador Pedro Arias de Ávila, que en aquella sazon le dieron la gobernacion de Tierra-Firme; y viniendo por la mar con buen tiempo, y otras veces con contrario, llegamos al Nombre de Dios; y en aquel tiempo hubo pestilencia, de que se nos murieron muchos soldados, y demás desto, todos los más adolecimos, y se nos hacian unas malas llagas en las piernas; y tambien en aquel tiempo tuvo diferencias el mismo gobernador con un hidalgo que en aquella sazon estaba por capitan y habia conquistado aquella provincia, que se decia Vasco Nuñez de Balboa; hombre rico, con quien Pedro Arias de Ávila casó en aquel tiempo una su hija doncella con el mismo Balboa; y despues que la hubo desposado, segun pareció, y sobre sospechas que tuvo que el yerno se le queria alzar con copia de soldados por la mar del Sur, por sentencia le mandó degollar.",
+   "mentions": [
+    {
+     "start": 26,
+     "end": 34,
+     "type": "location",
+     "id": "castilla"
+    },
+    {
+     "start": 62,
+     "end": 82,
+     "type": "person",
+     "id": "pedro_arias"
+    },
+    {
+     "start": 133,
+     "end": 145,
+     "type": "location",
+     "id": "tierra_firme"
+    },
+    {
+     "start": 227,
+     "end": 241,
+     "type": "location",
+     "id": "nombre_de_dios"
+    },
+    {
+     "start": 580,
+     "end": 601,
+     "type": "person",
+     "id": "balboa"
+    },
+    {
+     "start": 626,
+     "end": 646,
+     "type": "person",
+     "id": "pedro_arias"
+    },
+    {
+     "start": 702,
+     "end": 708,
+     "type": "person",
+     "id": "balboa"
+    },
+    {
+     "start": 846,
+     "end": 857,
+     "type": "location",
+     "id": "mar_del_sur"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Pedro Arias de Ávila",
+     "relation": [
+      "mandar degollar",
+      "mandó degollar"
+     ],
+     "object": "Vasco Nuñez de Balboa",
+     "date": ""
+    },
+    {
+     "subject": "Pedro Arias de Ávila",
+     "relation": [
+      "casar",
+      "casó"
+     ],
+     "object": "Vasco Nuñez de Balboa",
+     "date": ""
+    },
+    {
+     "subject": "Vasco Nuñez de Balboa",
+     "relation": [
+      "conquistar",
+      "habia conquistado"
+     ],
+     "object": "aquella provincia",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-01",
+   "chapter": "PRIMERO",
+   "variant": "clean",
+   "text": "Y para que con buen fundamento fuese encaminada nuestra armada, hubimos de llevar un Clérigo que estaba en la misma villa de San Cristóbal, que se decia Alonso Gonzalez, que con buenas palabras y prometimientos que le hicimos se fué con nosotros; y demás desto elegimos por veedor, en nombre de su majestad, á un soldado que se decia Bernardino Iñiguez, natural de Santo Domingo de la Calzada, para que si Dios fuese servido que topásemos tierras que tuviesen oro ó perlas ó plata, hubiese persona suficiente que guardase el real quinto.",
+   "mentions": [
+    {
+     "start": 125,
+     "end": 138,
+     "type": "location",
+     "id": "san_cristobal"
+    },
+    {
+     "start": 153,
+     "end": 168,
+     "type": "person",
+     "id": "alonso_gonzalez"
+    },
+    {
+     "start": 334,
+     "end": 352,
+     "type": "person",
+     "id": "bernardino"
+    },
+    {
+     "start": 365,
+     "end": 392,
+     "type": "location",
+     "id": "santo_domingo_calzada"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Alonso Gonzalez",
+     "relation": [
+      "estar",
+      "estaba"
+     ],
+     "object": "San Cristóbal",
+     "date": ""
+    },
+    {
+     "subject": "Bernardino Iñiguez",
+     "relation": [
+      "ser natural",
+      "era natural"
+     ],
+     "object": "Santo Domingo de la Calzada",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-03",
+   "chapter": "VII",
+   "variant": "clean",
+   "text": "Y otro dia fuimos hasta otro pueblo que se decia Chipiona, que era de un Alonso de Ávila é de un Sandoval (no digo del capitan Sandoval el de la Nueva-España), y desde allí á la Trinidad; y un amigo mio, que se decia Antonio de Medina, me remedió de vestidos, segun que en la villa se usaban, y así hicieron á mis compañeros otros vecinos de aquella villa; y desde allí con mi pobreza y trabajos me fuí á Santiago de Cuba, adonde estaba el gobernador Diego Velazquez, el cual andaba dando mucha priesa en enviar otra armada; y cuando le fuí á besar las manos, que éramos algo deudos, él se holgó conmigo, y de unas pláticas en otras me dijo que si estaba bueno de las heridas, para volver á Yucatan.",
+   "mentions": [
+    {
+     "start": 49,
+     "end": 57,
+     "type": "location",
+     "id": "chipiona"
+    },
+    {
+     "start": 73,
+     "end": 88,
+     "type": "person",
+     "id": "alonso_avila_chipiona",
+     "doubtful": true
+    },
+    {
+     "start": 97,
+     "end": 105,
+     "type": "person",
+     "id": "sandoval_other",
+     "doubtful": true
+    },
+    {
+     "start": 127,
+     "end": 135,
+     "type": "person",
+     "id": "sandoval"
+    },
+    {
+     "start": 145,
+     "end": 157,
+     "type": "location",
+     "id": "nueva_espana"
+    },
+    {
+     "start": 178,
+     "end": 186,
+     "type": "location",
+     "id": "trinidad"
+    },
+    {
+     "start": 217,
+     "end": 234,
+     "type": "person",
+     "id": "medina"
+    },
+    {
+     "start": 405,
+     "end": 421,
+     "type": "location",
+     "id": "santiago_cuba"
+    },
+    {
+     "start": 451,
+     "end": 466,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 691,
+     "end": 698,
+     "type": "location",
+     "id": "yucatan"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Antonio de Medina",
+     "relation": [
+      "remediar",
+      "remedió"
+     ],
+     "object": "vestidos",
+     "date": ""
+    },
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "estar",
+      "estaba"
+     ],
+     "object": "Santiago de Cuba",
+     "date": ""
+    },
+    {
+     "subject": "Chipiona",
+     "relation": [
+      "ser",
+      "era"
+     ],
+     "object": "Alonso de Ávila",
+     "date": "",
+     "doubtful": true
+    }
+   ]
+  },
+  {
+   "id": "bd-04",
+   "chapter": "VIII",
+   "variant": "clean",
+   "text": "En el año de 1518 años, viendo Diego Velazquez, gobernador de Cuba, la buena relacion de las tierras que descubrimos, que se dice Yucatan, ordenó enviar una armada, y para ella se buscaron cuatro navíos; los dos fueron los que hubimos comprado los soldados que fuimos en compañía del capitan Francisco Hernandez de Córdoba á descubrir á Yucatan (segun más largamente lo tengo escrito en el descubrimiento), y los otros dos navíos compró el Diego Velazquez de sus dineros.",
+   "mentions": [
+    {
+     "start": 31,
+     "end": 46,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 62,
+     "end": 66,
+     "type": "location",
+     "id": "cuba"
+    },
+    {
+     "start": 130,
+     "end": 137,
+     "type": "location",
+     "id": "yucatan"
+    },
+    {
+     "start": 292,
+     "end": 322,
+     "type": "person",
+     "id": "hernandez_cordoba"
+    },
+    {
+     "start": 337,
+     "end": 344,
+     "type": "location",
+     "id": "yucatan"
+    },
+    {
+     "start": 440,
+     "end": 455,
+     "type": "person",
+     "id": "velazquez"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "ordenar",
+      "ordenó"
+     ],
+     "object": "enviar una armada",
+     "date": "1518"
+    },
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "comprar",
+      "compró"
+     ],
+     "object": "dos navíos",
+     "date": "1518"
+    }
+   ]
+  },
+  {
+   "id": "bd-04-ocr",
+   "chapter": "VIII",
+   "variant": "ocr",
+   "text": "En el año de 1518 años, viendo Diego Velazquez, gobernador de Cuba, la buena relacion de las tierras q̃ deſcubrimos, q̃ ſe dice Yucatan, ordenó enviar vna armada, y para ella ſe buſcaron cuatro nauíos; los dos fueron los q̃ hubimos comprado los ſoldados q̃ fuimos en compañía del capitan Franciſco Hernandez de Córdoba á deſcubrir á Yucatan (ſegun más largamente lo tengo eſcrito enel deſcubrimiento), y los otros dos nauíos compró el Diego Velazquez de ſus dineros.",
+   "mentions": [
+    {
+     "start": 31,
+     "end": 46,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 62,
+     "end": 66,
+     "type": "location",
+     "id": "cuba"
+    },
+    {
+     "start": 128,
+     "end": 135,
+     "type": "location",
+     "id": "yucatan"
+    },
+    {
+     "start": 288,
+     "end": 318,
+     "type": "person",
+     "id": "hernandez_cordoba"
+    },
+    {
+     "start": 333,
+     "end": 340,
+     "type": "location",
+     "id": "yucatan"
+    },
+    {
+     "start": 435,
+     "end": 450,
+     "type": "person",
+     "id": "velazquez"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "ordenar",
+      "ordenó"
+     ],
+     "object": "enviar una armada",
+     "date": "1518"
+    },
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "comprar",
+      "compró"
+     ],
+     "object": "dos navíos",
+     "date": "1518"
+    }
+   ]
+  },
+  {
+   "id": "bd-05",
+   "chapter": "XIV",
+   "variant": "clean",
+   "text": "Y el general preguntó al indio Francisco; que traiamos del rio de Banderas, que parecia algo entendido, que por qué hacian aquello, y esto le decia medio por señas, porque entónces no teniamos lengua ninguna, como ya otras veces he dicho. Y respondió que los de Culúa lo mandaban sacrificar; y como era torpe de lengua, decia: Olúa, Olúa. Y como nuestro capitan estaba presente y se llamaba Juan, y asimismo era dia de San Juan, pusimos por nombre á aquella isleta San Juan de Ulúa, y este puerto es agora muy nombrado, y están hechos en él grandes reparos para los navíos, y allí vienen á desembarcar las mercaderías para Méjico é Nueva-España.",
+   "mentions": [
+    {
+     "start": 31,
+     "end": 40,
+     "type": "person",
+     "id": "indio_francisco"
+    },
+    {
+     "start": 59,
+     "end": 74,
+     "type": "location",
+     "id": "banderas"
+    },
+    {
+     "start": 262,
+     "end": 267,
+     "type": "location",
+     "id": "culua",
+     "doubtful": true
+    },
+    {
+     "start": 327,
+     "end": 331,
+     "type": "location",
+     "id": "san_juan_ulua",
+     "doubtful": true
+    },
+    {
+     "start": 333,
+     "end": 337,
+     "type": "location",
+     "id": "san_juan_ulua",
+     "doubtful": true
+    },
+    {
+     "start": 391,
+     "end": 395,
+     "type": "person",
+     "id": "grijalva",
+     "doubtful": true
+    },
+    {
+     "start": 423,
+     "end": 427,
+     "type": "person",
+     "id": "grijalva",
+     "doubtful": true
+    },
+    {
+     "start": 465,
+     "end": 481,
+     "type": "location",
+     "id": "san_juan_ulua"
+    },
+    {
+     "start": 623,
+     "end": 629,
+     "type": "location",
+     "id": "mejico"
+    },
+    {
+     "start": 632,
+     "end": 644,
+     "type": "location",
+     "id": "nueva_espana"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Juan de Grijalva",
+     "relation": [
+      "preguntar",
+      "preguntó"
+     ],
+     "object": "Francisco (indio)",
+     "date": "",
+     "doubtful": true
+    },
+    {
+     "subject": "Culúa",
+     "relation": [
+      "mandar",
+      "mandaban"
+     ],
+     "object": "sacrificar",
+     "date": "",
+     "doubtful": true
+    }
+   ]
+  },
+  {
+   "id": "bd-06",
+   "chapter": "XV",
+   "variant": "clean",
+   "text": "Y cuando los oficiales del Rey tomaron el Real quinto que venia á su majestad estaban espantados de cuán ricas tierras habiamos descubierto; y como el Pedro de Albarado se lo sabia muy bien praticar, dice que no hacia el Diego Velazquez sino abrazallo, y en ocho dias tener gran regocijo y jugar cañas; y si mucha fama tenian de ántes de ricas tierras, agora con este oro se sublimó en todas las islas y en Castilla, como adelante diré; y dejaré al Diego Velazquez haciendo fiestas, y volveré á nuestros navíos, que estábamos en San Juan de Ulúa.",
+   "mentions": [
+    {
+     "start": 151,
+     "end": 168,
+     "type": "person",
+     "id": "albarado"
+    },
+    {
+     "start": 221,
+     "end": 236,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 407,
+     "end": 415,
+     "type": "location",
+     "id": "castilla"
+    },
+    {
+     "start": 449,
+     "end": 464,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 529,
+     "end": 545,
+     "type": "location",
+     "id": "san_juan_ulua"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "hacer",
+      "haciendo"
+     ],
+     "object": "fiestas",
+     "date": "",
+     "doubtful": true
+    }
+   ]
+  },
+  {
+   "id": "bd-07",
+   "chapter": "XIX",
+   "variant": "clean",
+   "text": "En 15 dias del mes de Noviembre de 1518 años, vuelto el capitan Juan de Grijalva de descubrir las tierras nuevas (como dicho habemos), el gobernador Diego Velazquez ordenaba de enviar otra armada muy mayor que las de ántes, y para ello tenia ya diez navíos en el puerto de Santiago de Cuba; los cuatro dellos eran en los que volvimos cuando lo de Juan de Grijalva, porque luego les hizo dar carena y adobar, y los otros seis recogieron de toda la isla, y los hizo proveer de bastimento, que era pan cazabe y tocino, porque en aquella sazon no habia en la isla de Cuba ganado vacuno ni carneros, y este bastimento no era para más de hasta llegar á la Habana, porque allí habiamos de hacer todo el matalotaje, como se hizo.",
+   "mentions": [
+    {
+     "start": 64,
+     "end": 80,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 149,
+     "end": 164,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 273,
+     "end": 289,
+     "type": "location",
+     "id": "santiago_cuba"
+    },
+    {
+     "start": 347,
+     "end": 363,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 563,
+     "end": 567,
+     "type": "location",
+     "id": "cuba"
+    },
+    {
+     "start": 650,
+     "end": 656,
+     "type": "location",
+     "id": "habana"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "ordenar",
+      "ordenaba"
+     ],
+     "object": "enviar otra armada muy mayor",
+     "date": "1518-11-15"
+    },
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "tener",
+      "tenia"
+     ],
+     "object": "diez navíos",
+     "date": "1518-11-15"
+    },
+    {
+     "subject": "Juan de Grijalva",
+     "relation": [
+      "volver",
+      "vuelto"
+     ],
+     "object": "descubrir las tierras nuevas",
+     "date": "1518-11-15"
+    }
+   ]
+  },
+  {
+   "id": "bd-07-ocr",
+   "chapter": "XIX",
+   "variant": "ocr",
+   "text": "En 15 dias del mes de Nouiembre de 1518 años, vuelto el capitan Juan de Grijalva de deſcubrir las tierras nueuas (como dicho habemos), el gobernador Diego Velazquez ordenaba de enviar otra armada muy mayor q̃ las de ántes, y para ello tenia ya diez nauíos enel puerto de Santiago de Cuba; los cuatro dellos eran en los q̃ volvimos cuando lo de Juan de Grijalva, porque luego les hizo dar carena y adobar, y los otros ſeis recogieron de toda la iſla, y los hizo proueer de baſtimento, q̃ era pan cazabe y tocino, porque en aquella ſazon no habia enla iſla de Cuba ganado vacuno ni carneros, y eſte baſtimento no era para más de haſta llegar á la Habana, porque allí habiamos de hacer todo el matalotaje, como ſe hizo.",
+   "mentions": [
+    {
+     "start": 64,
+     "end": 80,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 149,
+     "end": 164,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 271,
+     "end": 287,
+     "type": "location",
+     "id": "santiago_cuba"
+    },
+    {
+     "start": 344,
+     "end": 360,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 558,
+     "end": 562,
+     "type": "location",
+     "id": "cuba"
+    },
+    {
+     "start": 645,
+     "end": 651,
+     "type": "location",
+     "id": "habana"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "ordenar",
+      "ordenaba"
+     ],
+     "object": "enviar otra armada muy mayor",
+     "date": "1518-11-15"
+    },
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "tener",
+      "tenia"
+     ],
+     "object": "diez navíos",
+     "date": "1518-11-15"
+    },
+    {
+     "subject": "Juan de Grijalva",
+     "relation": [
+      "volver",
+      "vuelto"
+     ],
+     "object": "descubrir las tierras nuevas",
+     "date": "1518-11-15"
+    }
+   ]
+  },
+  {
+   "id": "bd-08",
+   "chapter": "XX",
+   "variant": "clean",
+   "text": "Y desque aquello tuvo mandado y los vió todos embarcados, se fué á despedir del Diego Velazquez, acompañado de aquellos sus grandes amigos y compañeros, Andrés de Duero y el contador Amador de Lares, y todos los más nobles vecinos de aquella villa; y despues de muchos ofrecimientos y abrazos de Cortés al gobernador y del gobernador á Cortés, se despidió dél; y otro dia muy de mañana, despues de haber oido Misa, nos fuimos á los navíos, y el mismo Diego Velazquez le tornó á acompañar, y otros muchos hidalgos, hasta acercarnos á la vela, y con próspero tiempo en pocos dias llegamos á la villa de la Trinidad; y tomado puerto y saltados en tierra, lo que allí le avino á Cortés adelante se dirá.",
+   "mentions": [
+    {
+     "start": 80,
+     "end": 95,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 153,
+     "end": 168,
+     "type": "person",
+     "id": "duero"
+    },
+    {
+     "start": 183,
+     "end": 198,
+     "type": "person",
+     "id": "amador"
+    },
+    {
+     "start": 296,
+     "end": 302,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 336,
+     "end": 342,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 451,
+     "end": 466,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 604,
+     "end": 612,
+     "type": "location",
+     "id": "trinidad"
+    },
+    {
+     "start": 675,
+     "end": 681,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "despedir",
+      "despedir"
+     ],
+     "object": "Diego Velazquez",
+     "date": ""
+    },
+    {
+     "subject": "Diego Velazquez",
+     "relation": [
+      "acompañar",
+      "acompañar"
+     ],
+     "object": "Hernán Cortés",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-09",
+   "chapter": "XXIX",
+   "variant": "clean",
+   "text": "Y luego le preguntó por el Gonzalo Guerrero, é dijo que estaba casado y tenia tres hijos, y que tenia labrada la cara é horadadas las orejas y el bezo de abajo, y que era hombre de la mar, natural de Pálos, y que los indios le tienen por esforzado; y que habia poco más de un año que cuando vinieron á la Punta de Cotoche una capitanía con tres navíos (parece ser que fueron cuando venimos los de Francisco Hernandez de Córdoba), que él fué inventor que nos diesen la guerra que nos dieron, y que vino él allí por capitan, juntamente con un cacique de un gran pueblo, segun ya he dicho en lo de Francisco Hernandez de Córdoba.",
+   "mentions": [
+    {
+     "start": 27,
+     "end": 43,
+     "type": "person",
+     "id": "guerrero"
+    },
+    {
+     "start": 200,
+     "end": 205,
+     "type": "location",
+     "id": "palos"
+    },
+    {
+     "start": 305,
+     "end": 321,
+     "type": "location",
+     "id": "punta_cotoche"
+    },
+    {
+     "start": 397,
+     "end": 427,
+     "type": "person",
+     "id": "hernandez_cordoba"
+    },
+    {
+     "start": 595,
+     "end": 625,
+     "type": "person",
+     "id": "hernandez_cordoba"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Gonzalo Guerrero",
+     "relation": [
+      "estar",
+      "estaba casado"
+     ],
+     "object": "casado",
+     "date": ""
+    },
+    {
+     "subject": "Gonzalo Guerrero",
+     "relation": [
+      "tener",
+      "tenia"
+     ],
+     "object": "tres hijos",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-10",
+   "chapter": "XXX",
+   "variant": "clean",
+   "text": "Yendo navegando con buen tiempo, revuelve un tiempo, ya que queria anochecer, tan recio y contrario, que echó cada navío por su parte, con harto riesgo de dar en tierra; y quiso Dios que á media noche aflojó, y desque amaneció luego se volvieron á juntar todos los navíos, excepto uno en que iba Juan Velazquez de Leon; é íbamos nuestro viaje sin saber dél hasta medio dia, de lo cual llevábamos pena, creyendo fuese perdido en unos bajos, y desque se pasaba el dia é no parecia, dijo Cortés al piloto Alaminos que no era ir bien más adelante sin saber dél, y el piloto hizo señas á todos los navíos que estuviesen al reparo, aguardando si por ventura le echó el tiempo en alguna ensenada, donde no podia salir por ser el tiempo contrario; é como vió que no venia, dijo el piloto á Cortés:",
+   "mentions": [
+    {
+     "start": 296,
+     "end": 318,
+     "type": "person",
+     "id": "velazquez_leon"
+    },
+    {
+     "start": 485,
+     "end": 491,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 502,
+     "end": 510,
+     "type": "person",
+     "id": "alaminos"
+    },
+    {
+     "start": 782,
+     "end": 788,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "decir",
+      "dijo"
+     ],
+     "object": "Antón de Alaminos",
+     "date": ""
+    },
+    {
+     "subject": "Antón de Alaminos",
+     "relation": [
+      "decir",
+      "dijo"
+     ],
+     "object": "Hernán Cortés",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-11",
+   "chapter": "XXXI",
+   "variant": "clean",
+   "text": "En 12 dias del mes de Marzo de 1519 años llegamos con toda la armada al rio Grijalva, que se dice de Tabasco; y como sabiamos ya de cuando lo de Grijalva que en aquel puerto é rio no podian entrar navíos de mucho porte, surgieron en la mar los mayores, y con los pequeños é los bateles fuimos todos los soldados á desembarcar á la Punta de los Palmares (como cuando con Grijalva), que estaba del pueblo de Tabasco otra media legua, y andaban por el rio, en la ribera, entre unos manglares todo lleno de indios guerreros; de lo cual nos maravillamos los que habiamos venido con Grijalva; y demás desto, estaban juntos en el pueblo más de doce mil guerreros aparejados para darnos guerra, porque en aquella sazon aquel pueblo era de mucho trato y estaban sujetos á él otros grandes pueblos, y todos los tenian apercebidos con todo género de armas segun las usaban.",
+   "mentions": [
+    {
+     "start": 72,
+     "end": 84,
+     "type": "location",
+     "id": "rio_grijalva"
+    },
+    {
+     "start": 101,
+     "end": 108,
+     "type": "location",
+     "id": "rio_grijalva",
+     "doubtful": true
+    },
+    {
+     "start": 145,
+     "end": 153,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 331,
+     "end": 352,
+     "type": "location",
+     "id": "puntas_palmares"
+    },
+    {
+     "start": 370,
+     "end": 378,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 406,
+     "end": 413,
+     "type": "location",
+     "id": "pueblo_tabasco"
+    },
+    {
+     "start": 577,
+     "end": 585,
+     "type": "person",
+     "id": "grijalva"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "otros grandes pueblos",
+     "relation": [
+      "estar sujeto",
+      "estaban sujetos"
+     ],
+     "object": "Tabasco",
+     "date": ""
+    },
+    {
+     "subject": "la armada",
+     "relation": [
+      "llegar",
+      "llegamos"
+     ],
+     "object": "rio Grijalva",
+     "date": "1519-03-12",
+     "doubtful": true
+    }
+   ]
+  },
+  {
+   "id": "bd-11-ocr",
+   "chapter": "XXXI",
+   "variant": "ocr",
+   "text": "En 12 dias del mes de Marzo de 1519 años llegamos con toda la armada al rio Grijalva, q̃ ſe dice de Tabaſco; y como ſabiamos ya de cuando lo de Grijalva q̃ en aquel puerto é rio no podian entrar nauíos de mucho porte, ſurgieron enla mar los mayores, y con los pequeños é los bateles fuimos todos los ſoldados á deſembarcar á la Punta de los Palmares (como cuando con Grijalva), q̃ eſtaba del pueblo de Tabaſco otra media legua, y andaban por el rio, enla ribera, entre vnos manglares todo lleno de indios guerreros; de lo cual nos marauillamos los q̃ habiamos venido con Grijalva; y demás deſto, eſtaban juntos enel pueblo más de doce mil guerreros aparejados para darnos guerra, porque en aquella ſazon aquel pueblo era de mucho trato y eſtaban ſujetos á él otros grandes pueblos, y todos los tenian apercebidos con todo género de armas ſegun las vſaban.",
+   "mentions": [
+    {
+     "start": 72,
+     "end": 84,
+     "type": "location",
+     "id": "rio_grijalva"
+    },
+    {
+     "start": 100,
+     "end": 107,
+     "type": "location",
+     "id": "rio_grijalva",
+     "doubtful": true
+    },
+    {
+     "start": 144,
+     "end": 152,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 328,
+     "end": 349,
+     "type": "location",
+     "id": "puntas_palmares"
+    },
+    {
+     "start": 367,
+     "end": 375,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 402,
+     "end": 409,
+     "type": "location",
+     "id": "pueblo_tabasco"
+    },
+    {
+     "start": 571,
+     "end": 579,
+     "type": "person",
+     "id": "grijalva"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "otros grandes pueblos",
+     "relation": [
+      "estar sujeto",
+      "estaban sujetos"
+     ],
+     "object": "Tabasco",
+     "date": ""
+    },
+    {
+     "subject": "la armada",
+     "relation": [
+      "llegar",
+      "llegamos"
+     ],
+     "object": "rio Grijalva",
+     "date": "1519-03-12",
+     "doubtful": true
+    }
+   ]
+  },
+  {
+   "id": "bd-12",
+   "chapter": "XXXII",
+   "variant": "clean",
+   "text": "Otro dia de mañana mandó Cortés á Pedro de Albarado que saliese por capitan con cien soldados, y entre ellos quince ballesteros y escopeteros, y que fuese á ver la tierra adentro hasta andadura de dos leguas, y que llevase en su compañía á Melchorejo, la lengua de la Punta de Cotoche; y cuando le fueron á llamar al Melchorejo, no le hallaron, que se habia ya huido con los de aquel pueblo de Tabasco; porque, segun parecia, el dia ántes en las Puntas de los Palmares dejó colgados sus vestidos que tenia de Castilla, y se fué de noche en una canoa; y Cortés sintió enojo con su ida, porque no dijese á los indios sus naturales algunas cosas que no trujesen provecho.",
+   "mentions": [
+    {
+     "start": 25,
+     "end": 31,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 34,
+     "end": 51,
+     "type": "person",
+     "id": "albarado"
+    },
+    {
+     "start": 240,
+     "end": 250,
+     "type": "person",
+     "id": "melchorejo"
+    },
+    {
+     "start": 268,
+     "end": 284,
+     "type": "location",
+     "id": "punta_cotoche"
+    },
+    {
+     "start": 317,
+     "end": 327,
+     "type": "person",
+     "id": "melchorejo"
+    },
+    {
+     "start": 394,
+     "end": 401,
+     "type": "location",
+     "id": "pueblo_tabasco"
+    },
+    {
+     "start": 446,
+     "end": 468,
+     "type": "location",
+     "id": "puntas_palmares"
+    },
+    {
+     "start": 509,
+     "end": 517,
+     "type": "location",
+     "id": "castilla"
+    },
+    {
+     "start": 553,
+     "end": 559,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "mandar",
+      "mandó"
+     ],
+     "object": "Pedro de Albarado",
+     "date": ""
+    },
+    {
+     "subject": "Melchorejo",
+     "relation": [
+      "huir",
+      "huido"
+     ],
+     "object": "Tabasco",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "sentir",
+      "sintió"
+     ],
+     "object": "enojo",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-16",
+   "chapter": "XXXVIII",
+   "variant": "clean",
+   "text": "En Juéves Santo de la Cena del Señor de 1519 años llegamos con toda la armada al puerto de San Juan de Ulúa; y como el piloto Alaminos lo sabia muy bien desde cuando venimos con Juan de Grijalva, luego mandó surgir en parte que los navíos estuviesen seguros del Norte, y pusieron en la nao capitana sus estandartes reales y veletas, y desde obra de media hora que surgimos, vinieron dos canoas muy grandes (que en aquellas partes á las canoas grandes llaman piraguas), y en ellas vinieron muchos indios mejicanos, y como vieron los estandartes y navío grande, conocieron que allí habian de ir á hablar al capitan, y fuéronse derechos al navío, y entran dentro y preguntan quién era el Tlatoan, que en su lengua dicen el señor. Y doña Marina, bien lo entendió, porque sabia muy bien la lengua, se lo mostró.",
+   "mentions": [
+    {
+     "start": 91,
+     "end": 107,
+     "type": "location",
+     "id": "san_juan_ulua"
+    },
+    {
+     "start": 126,
+     "end": 134,
+     "type": "person",
+     "id": "alaminos"
+    },
+    {
+     "start": 178,
+     "end": 194,
+     "type": "person",
+     "id": "grijalva"
+    },
+    {
+     "start": 729,
+     "end": 740,
+     "type": "person",
+     "id": "marina"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Antón de Alaminos",
+     "relation": [
+      "mandar",
+      "mandó"
+     ],
+     "object": "surgir",
+     "date": "1519"
+    },
+    {
+     "subject": "doña Marina",
+     "relation": [
+      "saber",
+      "sabia"
+     ],
+     "object": "la lengua",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-17",
+   "chapter": "XXXVIII",
+   "variant": "clean",
+   "text": "Y los mensajeros se volvieron muy contentos á su tierra; y otro dia, que fué Viérnes Santo de la Cruz, desembarcamos, así caballos como artillería, en unos montones de arena, que no habia tierra llana, sino todos arenales, y asestaron los tiros como mejor le pareció al artillero, que se decia Mesa, y hicimos un altar, adonde se dijo luego Misa, é hicieron chozas y enramadas para Cortés y para los capitanes, y entre tres soldados acarreábamos madera é hicimos nuestras chozas, y los caballos se pusieron adonde estuviesen seguros; y en esto se pasó aquel Viérnes Santo.",
+   "mentions": [
+    {
+     "start": 294,
+     "end": 298,
+     "type": "person",
+     "id": "mesa"
+    },
+    {
+     "start": 382,
+     "end": 388,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Mesa",
+     "relation": [
+      "ser",
+      "decia"
+     ],
+     "object": "artillero",
+     "date": "",
+     "doubtful": true
+    }
+   ]
+  },
+  {
+   "id": "bd-18",
+   "chapter": "XXXVIII",
+   "variant": "clean",
+   "text": "Y otro dia sábado, víspera de Pascua, vinieron muchos indios que envió un principal que era gobernador de Montezuma, que se decia Pitalpitoque, que despues le llamamos Ovandillo, y trujeron hachas y adobaron las chozas del capitan Cortés y los ranchos que más cerca hallaron, y les pusieron mantas grandes encima, por amor del sol, que era cuaresma é hacia muy gran calor, y trujeron gallinas y pan de maíz y ciruelas, que era tiempo dellas, y paréceme que entónces trujeron unas joyas de oro, y todo lo presentaron á Cortés, é dijeron que otro dia habia de venir un gobernador á traer más bastimento. Cortés se lo agradeció mucho y les mandó dar ciertas cosas de rescate, con que fueron muy contentos.",
+   "mentions": [
+    {
+     "start": 106,
+     "end": 115,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 130,
+     "end": 142,
+     "type": "person",
+     "id": "pitalpitoque"
+    },
+    {
+     "start": 168,
+     "end": 177,
+     "type": "person",
+     "id": "pitalpitoque"
+    },
+    {
+     "start": 231,
+     "end": 237,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 518,
+     "end": 524,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 602,
+     "end": 608,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Pitalpitoque",
+     "relation": [
+      "enviar",
+      "envió"
+     ],
+     "object": "muchos indios",
+     "date": ""
+    },
+    {
+     "subject": "Pitalpitoque",
+     "relation": [
+      "ser",
+      "era"
+     ],
+     "object": "Montezuma",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-19",
+   "chapter": "XXXVIII",
+   "variant": "clean",
+   "text": "Y otro dia, Pascua santa de Resurreccion, vino el gobernador que habian dicho, que se decia Tendile, hombre de negocios, é trujo con él á Pitalpitoque, que tambien era persona entre ellos principal, y traia detrás de sí muchos indios con presentes y gallinas y otras legumbres, y á estos que los traian mandó Tendile que se apartasen un poco á un cabo, y con mucha humildad hizo tres reverencias á Cortés á su usanza, y despues á todos los soldados que más cercanos nos hallamos.",
+   "mentions": [
+    {
+     "start": 92,
+     "end": 99,
+     "type": "person",
+     "id": "tendile"
+    },
+    {
+     "start": 138,
+     "end": 150,
+     "type": "person",
+     "id": "pitalpitoque"
+    },
+    {
+     "start": 309,
+     "end": 316,
+     "type": "person",
+     "id": "tendile"
+    },
+    {
+     "start": 398,
+     "end": 404,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Tendile",
+     "relation": [
+      "traer",
+      "trujo"
+     ],
+     "object": "Pitalpitoque",
+     "date": ""
+    },
+    {
+     "subject": "Tendile",
+     "relation": [
+      "hacer",
+      "hizo"
+     ],
+     "object": "tres reverencias",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-20",
+   "chapter": "XXXVIII",
+   "variant": "clean",
+   "text": "Y alzadas las mesas, se apartó Cortés con las dos nuestras lenguas doña Marina y Jerónimo de Aguilar y con aquellos caciques, y les dijimos cómo éramos cristianos y vasallos del mayor señor que hay en el mundo, que se dice el Emperador don Cárlos, y que tiene por vasallos y criados á muchos grandes señores, y que por su mandado veniamos á aquestas tierras, porque há muchos años que tienen noticia dellas y del gran señor que les manda, y que lo quiere tener por amigo y decille muchas cosas en su Real nombre, y cuando las sepa é haya entendido se holgará dello, y para contratar con él y sus indios y vasallos de buena amistad, y queria saber dónde manda que se vean y se hablen.",
+   "mentions": [
+    {
+     "start": 31,
+     "end": 37,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 67,
+     "end": 78,
+     "type": "person",
+     "id": "marina"
+    },
+    {
+     "start": 81,
+     "end": 100,
+     "type": "person",
+     "id": "aguilar"
+    },
+    {
+     "start": 226,
+     "end": 235,
+     "type": "person",
+     "id": "carlos",
+     "doubtful": true
+    },
+    {
+     "start": 236,
+     "end": 246,
+     "type": "person",
+     "id": "carlos"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "apartar",
+      "apartó"
+     ],
+     "object": "doña Marina",
+     "date": ""
+    },
+    {
+     "subject": "don Cárlos",
+     "relation": [
+      "tener",
+      "tiene"
+     ],
+     "object": "muchos grandes señores",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-23",
+   "chapter": "XLIX",
+   "variant": "clean",
+   "text": "Y cuando entendió que habia llegado el Heredia al rio que le habia dicho, mandó de presto que le fuesen á llamar, y vueltos los caciques y el viejo Heredia, les tornó á decir Cortés á los caciques que por la buena voluntad que les tenia que el propio Cortés en persona con algunos de sus hermanos queria ir á hacelles aquel socorro y á ver aquellas tierras y fortalezas, y que luego le trujesen cien hombres tamemes para llevar los tepuzques, que son los tiros, y vinieron otro dia por la mañana; y habiamos de partir aquel mismo dia con cuatrocientos soldados y catorce de á caballo y ballesteros y escopeteros, que estaban apercebidos; y ciertos soldados que eran de la parcialidad de Diego Velazquez dijeron que no querian ir, y que se fuese Cortés con los que quisiese, que ellos á Cuba se querian volver; y lo que sobre ello se hizo diré adelante.",
+   "mentions": [
+    {
+     "start": 39,
+     "end": 46,
+     "type": "person",
+     "id": "heredia"
+    },
+    {
+     "start": 148,
+     "end": 155,
+     "type": "person",
+     "id": "heredia"
+    },
+    {
+     "start": 175,
+     "end": 181,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 251,
+     "end": 257,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 687,
+     "end": 702,
+     "type": "person",
+     "id": "velazquez"
+    },
+    {
+     "start": 745,
+     "end": 751,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 786,
+     "end": 790,
+     "type": "location",
+     "id": "cuba"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "mandar",
+      "mandó llamar"
+     ],
+     "object": "Heredia",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "querer",
+      "queria ir"
+     ],
+     "object": "hacelles aquel socorro",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-25",
+   "chapter": "LIV",
+   "variant": "clean",
+   "text": "Pues ya puesto todo á punto para se ir á embarcar, dijo misa el padre fray Bartolomé de Olmedo, de la Merced, y encomendándoles al Espíritu Santo que les guiase, en 26 dias del mes de Julio de 1519 años partieron de San Juan de Ulúa, y con buen tiempo llegaron á la Habana; y el Francisco de Montejo con grandes importunaciones convocó é atrajo al piloto Alaminos guiase á su estancia, diciendo que iba á tomar bastimentos de puercos y cazabe, hasta que le hizo hacer lo que quiso.",
+   "mentions": [
+    {
+     "start": 70,
+     "end": 94,
+     "type": "person",
+     "id": "olmedo"
+    },
+    {
+     "start": 102,
+     "end": 108,
+     "type": "organization",
+     "id": "merced"
+    },
+    {
+     "start": 216,
+     "end": 232,
+     "type": "location",
+     "id": "san_juan_ulua"
+    },
+    {
+     "start": 266,
+     "end": 272,
+     "type": "location",
+     "id": "habana"
+    },
+    {
+     "start": 279,
+     "end": 299,
+     "type": "person",
+     "id": "montejo"
+    },
+    {
+     "start": 355,
+     "end": 363,
+     "type": "person",
+     "id": "alaminos"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "fray Bartolomé de Olmedo",
+     "relation": [
+      "decir",
+      "dijo"
+     ],
+     "object": "misa",
+     "date": "1519-07-26",
+     "doubtful": true
+    },
+    {
+     "subject": "Francisco de Montejo",
+     "relation": [
+      "atraer",
+      "atrajo"
+     ],
+     "object": "Antón de Alaminos",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-25-ocr",
+   "chapter": "LIV",
+   "variant": "ocr",
+   "text": "Pues ya pueſto todo á punto para ſe ir á embarcar, dijo miſa el padre fray Bartolomé de Olmedo, dela Merced, y encomendándoles al Eſpíritu Santo q̃ les guiaſe, en 26 dias del mes de Julio de 1519 años partieron de S. Juan de Ulúa, y con buen tiempo llegaron á la Habana; y el Franciſco de Montejo con grandes importunaciones convocó é atrajo al piloto Alaminos guiaſe á ſu eſtancia, diciendo q̃ iba á tomar baſtimentos de puercos y cazabe, haſta q̃ le hizo hacer lo q̃ quiſo.",
+   "mentions": [
+    {
+     "start": 70,
+     "end": 94,
+     "type": "person",
+     "id": "olmedo"
+    },
+    {
+     "start": 101,
+     "end": 107,
+     "type": "organization",
+     "id": "merced"
+    },
+    {
+     "start": 214,
+     "end": 229,
+     "type": "location",
+     "id": "san_juan_ulua"
+    },
+    {
+     "start": 263,
+     "end": 269,
+     "type": "location",
+     "id": "habana"
+    },
+    {
+     "start": 276,
+     "end": 296,
+     "type": "person",
+     "id": "montejo"
+    },
+    {
+     "start": 352,
+     "end": 360,
+     "type": "person",
+     "id": "alaminos"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "fray Bartolomé de Olmedo",
+     "relation": [
+      "decir",
+      "dijo"
+     ],
+     "object": "misa",
+     "date": "1519-07-26",
+     "doubtful": true
+    },
+    {
+     "subject": "Francisco de Montejo",
+     "relation": [
+      "atraer",
+      "atrajo"
+     ],
+     "object": "Antón de Alaminos",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-26",
+   "chapter": "LVI",
+   "variant": "clean",
+   "text": "Todo lo cual alcanzó á saber el mismo Obispo, que se lo escribieron desde Flandes, de lo cual recibió muy grande enojo, y si de ántes que fuesen nuestras cartas ante su majestad el Obispo decia muchos males de Cortés y de todos nosotros, de allí adelante á boca llena nos llamaba traidores; mas quiso Dios que perdió la furia y braveza, que desde ahí á dos años fué recusado y aun quedó corrido y afrentado, y nosotros quedamos por muy leales servidores, como adelante diré de que venga á coyuntura; y escribió su majestad que presto vendria á Castilla y entenderia en lo que nos conviniese, é nos haria mercedes.",
+   "mentions": [
+    {
+     "start": 74,
+     "end": 81,
+     "type": "location",
+     "id": "flandes"
+    },
+    {
+     "start": 210,
+     "end": 216,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 544,
+     "end": 552,
+     "type": "location",
+     "id": "castilla"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "el Obispo",
+     "relation": [
+      "decir",
+      "decia"
+     ],
+     "object": "muchos males de Cortés",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-27",
+   "chapter": "LXXVI",
+   "variant": "clean",
+   "text": "Otro dia de mañana mandó Cortés que se pusiese un altar para que se dijese Misa, porque ya teniamos vino é hostias; la cual Misa dijo el clérigo Juan Diaz, porque el padre de la Merced estaba con calenturas y muy flaco, y estando presente Masse-Escaci el viejo y Xicotenga y otros caciques; y acabada la Misa, Cortés se entró en su aposento, y con él parte de los soldados que le soliamos acompañar, y tambien los dos caciques viejos y nuestras lenguas, y díjole el Xicotenga que le querian traer un presente, y Cortés les mostraba mucho amor, y les dijo que cuando quisiesen; y luego tendieron unas esteras, y una manta encima, y trujeron seis ó siete pecezuelos de oro y piedras de poco valor, y ciertas cargas de ropa de nequen, que toda era muy pobre que no valía veinte pesos; y cuando lo daban, dijeron aquellos caciques riendo:",
+   "mentions": [
+    {
+     "start": 25,
+     "end": 31,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 145,
+     "end": 154,
+     "type": "person",
+     "id": "juan_diaz"
+    },
+    {
+     "start": 178,
+     "end": 184,
+     "type": "organization",
+     "id": "merced"
+    },
+    {
+     "start": 239,
+     "end": 251,
+     "type": "person",
+     "id": "masse_escaci"
+    },
+    {
+     "start": 263,
+     "end": 272,
+     "type": "person",
+     "id": "xicotenga"
+    },
+    {
+     "start": 310,
+     "end": 316,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 466,
+     "end": 475,
+     "type": "person",
+     "id": "xicotenga"
+    },
+    {
+     "start": 512,
+     "end": 518,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Juan Diaz",
+     "relation": [
+      "decir",
+      "dijo"
+     ],
+     "object": "Misa",
+     "date": ""
+    },
+    {
+     "subject": "Xicotenga",
+     "relation": [
+      "decir",
+      "dijo"
+     ],
+     "object": "Hernán Cortés",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "mostrar",
+      "mostraba"
+     ],
+     "object": "mucho amor",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-31",
+   "chapter": "LXXXV",
+   "variant": "clean",
+   "text": "Y mandó traer muchas cargas de mantas ricas, é se las repartió entre todos, é tambien envió al cacique gordo, nuestro amigo, señor de Cempoal, dos cargas de mantas para él y para su sobrino Cuesco, que así se llamaba otro gran cacique, y escribió al teniente Juan de Escalante, que dejábamos por capitan, y era en aquella sazon alguacil mayor, todo lo que nos habia acaecido, y cómo ya íbamos camino de Méjico, é que mirase muy bien por todos los vecinos, é se velase, que siempre estuviese de dia é de noche con gran cuidado; que acabase de hacer la fortaleza, é que á los naturales de aquellos pueblos que los favoreciese contra mejicanos, y no les hiciese agravio, ni ningun soldado de los que con él estaban; y escritas estas cartas, y partidos los de Cempoal, comenzamos de ir de nuestro camino muy apercebidos.",
+   "mentions": [
+    {
+     "start": 134,
+     "end": 141,
+     "type": "location",
+     "id": "cempoal"
+    },
+    {
+     "start": 190,
+     "end": 196,
+     "type": "person",
+     "id": "cuesco"
+    },
+    {
+     "start": 259,
+     "end": 276,
+     "type": "person",
+     "id": "escalante"
+    },
+    {
+     "start": 403,
+     "end": 409,
+     "type": "location",
+     "id": "mejico"
+    },
+    {
+     "start": 756,
+     "end": 763,
+     "type": "location",
+     "id": "cempoal"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "enviar",
+      "envió"
+     ],
+     "object": "dos cargas de mantas",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "escribir",
+      "escribió"
+     ],
+     "object": "Juan de Escalante",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-34",
+   "chapter": "XC",
+   "variant": "clean",
+   "text": "Otro dia acordó Cortés de ir á los palacios de Montezuma, é primero envió á saber qué hacia, y supiese cómo íbamos, y llevó consigo cuatro capitanes, que fué Pedro de Albarado y Juan Velazquez de Leon y Diego de Ordás, é á Gonzalo de Sandoval, y tambien fuimos cinco soldados, y como el Montezuma lo supo, salió á nos recebir á la mitad de la sala, muy acompañado de sus sobrinos, porque otros señores no entraban ni comunicaban donde el Montezuma estaba, si no era á negocios importantes; y con gran acato que hizo á Cortés, y Cortés á él, le tomaron por las manos, é adonde estaba su estrado le hizo sentar á la mano derecha; y asimismo nos mandó sentar á todos nosotros en asientos que allí mandó traer.",
+   "mentions": [
+    {
+     "start": 16,
+     "end": 22,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 47,
+     "end": 56,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 158,
+     "end": 175,
+     "type": "person",
+     "id": "albarado"
+    },
+    {
+     "start": 178,
+     "end": 200,
+     "type": "person",
+     "id": "velazquez_leon"
+    },
+    {
+     "start": 203,
+     "end": 217,
+     "type": "person",
+     "id": "ordas"
+    },
+    {
+     "start": 223,
+     "end": 242,
+     "type": "person",
+     "id": "sandoval"
+    },
+    {
+     "start": 287,
+     "end": 296,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 438,
+     "end": 447,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 518,
+     "end": 524,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 528,
+     "end": 534,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "llevar consigo",
+      "llevó consigo"
+     ],
+     "object": "Pedro de Albarado",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "llevar consigo",
+      "llevó consigo"
+     ],
+     "object": "Gonzalo de Sandoval",
+     "date": ""
+    },
+    {
+     "subject": "Montezuma",
+     "relation": [
+      "hacer sentar",
+      "hizo sentar"
+     ],
+     "object": "Hernán Cortés",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-34-ocr",
+   "chapter": "XC",
+   "variant": "ocr",
+   "text": "Otro dia acordó Cortés de ir á los palacios de Montezuma, é primero envió á ſaber qué hacia, y ſupieſe cómo íbamos, y lleuó conſigo cuatro capitanes, q̃ fué Pº de Albarado y Juan Velazquez de Leon y Diego de Ordás, é á Gonzalo de Sandoual, y tambien fuimos cinco ſoldados, y como el Montezuma lo ſupo, ſalió á nos recebir á la mitad dela ſala, muy acompañado de ſus ſobrinos, porque otros ſeñores no entraban ni comunicaban donde el Montezuma eſtaba, ſi no era á negocios importantes; y con gran acato q̃ hizo á Cortés, y Cortés á él, le tomaron por las manos, é adonde eſtaba ſu eſtrado le hizo ſentar á la mano derecha; y aſimiſmo nos mandó ſentar á todos noſotros en aſientos q̃ allí mandó traer.",
+   "mentions": [
+    {
+     "start": 16,
+     "end": 22,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 47,
+     "end": 56,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 157,
+     "end": 171,
+     "type": "person",
+     "id": "albarado"
+    },
+    {
+     "start": 174,
+     "end": 196,
+     "type": "person",
+     "id": "velazquez_leon"
+    },
+    {
+     "start": 199,
+     "end": 213,
+     "type": "person",
+     "id": "ordas"
+    },
+    {
+     "start": 219,
+     "end": 238,
+     "type": "person",
+     "id": "sandoval"
+    },
+    {
+     "start": 283,
+     "end": 292,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 433,
+     "end": 442,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 512,
+     "end": 518,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 522,
+     "end": 528,
+     "type": "person",
+     "id": "cortes"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "llevar consigo",
+      "llevó consigo"
+     ],
+     "object": "Pedro de Albarado",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "llevar consigo",
+      "llevó consigo"
+     ],
+     "object": "Gonzalo de Sandoval",
+     "date": ""
+    },
+    {
+     "subject": "Montezuma",
+     "relation": [
+      "hacer sentar",
+      "hizo sentar"
+     ],
+     "object": "Hernán Cortés",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-36",
+   "chapter": "XCIII",
+   "variant": "clean",
+   "text": "Despues destas pláticas, otro dia por la mañana vinieron dos indios de Tlascala muy secretamente con unas cartas de la Villa-Rica, y lo que se contenia en ello decia que Juan de Escalante, que quedó por alguacil mayor, era muerto, y seis soldados juntamente con él, en una batalla que le dieron los mejicanos; y tambien le mataron el caballo y á nuestros indios totonaques, que llevó en su compañía, y que todos los pueblos de la sierra y Cempoal y su sujeto están alterados y no les quieren dar comida ni servir en la fortaleza, y que no saben qué se hacer; y que como de ántes los tenian por teules, que ahora, que han visto aquel desbarate, les hacen fieros, así los totonaques como los mejicanos, y que no les tienen en nada, ni saben qué remedio tomar. Y cuando oimos aquellas nuevas, sabe Dios cuánto pesar tuvimos todos.",
+   "mentions": [
+    {
+     "start": 71,
+     "end": 79,
+     "type": "location",
+     "id": "tlascala"
+    },
+    {
+     "start": 119,
+     "end": 129,
+     "type": "location",
+     "id": "villa_rica"
+    },
+    {
+     "start": 170,
+     "end": 187,
+     "type": "person",
+     "id": "escalante"
+    },
+    {
+     "start": 439,
+     "end": 446,
+     "type": "location",
+     "id": "cempoal"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "los mejicanos",
+     "relation": [
+      "matar",
+      "mataron"
+     ],
+     "object": "Juan de Escalante",
+     "date": "",
+     "doubtful": true
+    },
+    {
+     "subject": "Juan de Escalante",
+     "relation": [
+      "quedar",
+      "quedó"
+     ],
+     "object": "alguacil mayor",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-38",
+   "chapter": "XCV",
+   "variant": "clean",
+   "text": "Llevó consigo Cortés cinco capitanes, que fueron Pedro de Albarado y Gonzalo de Sandoval y Juan Velazquez de Leon y Francisco de Lugo y Alonso de Ávila y con nuestras lenguas doña Marina y Aguilar; y todos nosotros mandó que estuviésemos muy á punto y los caballos ensillados y enfrenados; y en lo de las armas no habia necesidad de ponello yo aquí por memoria, porque siempre de dia y de noche estábamos armados y calzados nuestros alpargates, que en aquella sazon era nuestro calzado; y cuando soliamos ir á hablar al Montezuma siempre nos veia armados de aquella manera; y esto digo porque, puesto que Cortés con los cinco capitanes iban con todas sus armas para le prender, el Montezuma no lo tendria por cosa nueva ni se alteraria dello.",
+   "mentions": [
+    {
+     "start": 14,
+     "end": 20,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 49,
+     "end": 66,
+     "type": "person",
+     "id": "albarado"
+    },
+    {
+     "start": 69,
+     "end": 88,
+     "type": "person",
+     "id": "sandoval"
+    },
+    {
+     "start": 91,
+     "end": 113,
+     "type": "person",
+     "id": "velazquez_leon"
+    },
+    {
+     "start": 116,
+     "end": 133,
+     "type": "person",
+     "id": "lugo"
+    },
+    {
+     "start": 136,
+     "end": 151,
+     "type": "person",
+     "id": "alonso_avila"
+    },
+    {
+     "start": 175,
+     "end": 186,
+     "type": "person",
+     "id": "marina"
+    },
+    {
+     "start": 189,
+     "end": 196,
+     "type": "person",
+     "id": "aguilar"
+    },
+    {
+     "start": 520,
+     "end": 529,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 605,
+     "end": 611,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 681,
+     "end": 690,
+     "type": "person",
+     "id": "montezuma"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "llevar consigo",
+      "llevó consigo"
+     ],
+     "object": "Pedro de Albarado",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "llevar consigo",
+      "llevó consigo"
+     ],
+     "object": "Francisco de Lugo",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "prender",
+      "prender"
+     ],
+     "object": "Montezuma",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-39",
+   "chapter": "XCVII",
+   "variant": "clean",
+   "text": "É volvamos al juego: y si ganaba Cortés, daba las joyas á aquellos sus sobrinos y privados del Montezuma que le servian; y si ganaba Montezuma, nos lo repartia á los soldados que le haciamos guarda; y aun no contento por lo que nos daba del juego, no dejaba cada dia de darnos presentes de oro y ropa, así á nosotros como al capitan de la guarda, que entónces era Juan Velazquez de Leon, y en todo se mostraba Juan Velazquez, grande amigo é servidor de Montezuma.",
+   "mentions": [
+    {
+     "start": 33,
+     "end": 39,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 95,
+     "end": 104,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 133,
+     "end": 142,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 364,
+     "end": 386,
+     "type": "person",
+     "id": "velazquez_leon"
+    },
+    {
+     "start": 410,
+     "end": 424,
+     "type": "person",
+     "id": "velazquez_leon"
+    },
+    {
+     "start": 453,
+     "end": 462,
+     "type": "person",
+     "id": "montezuma"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "dar",
+      "daba"
+     ],
+     "object": "joyas",
+     "date": ""
+    },
+    {
+     "subject": "Montezuma",
+     "relation": [
+      "repartir",
+      "repartia"
+     ],
+     "object": "joyas",
+     "date": ""
+    },
+    {
+     "subject": "Juan Velazquez de Leon",
+     "relation": [
+      "mostrarse",
+      "se mostraba"
+     ],
+     "object": "grande amigo é servidor de Montezuma",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-42",
+   "chapter": "C",
+   "variant": "clean",
+   "text": "Por manera que ya tenia el Cacamatzin apercibidos los pueblos y señores por mí ya nombrados, y tenia concertado que para tal dia viniesen sobre Méjico, é con los señores que dentro estaban de su parte les darian lugar á la entrada; é andando en estos tratos, lo supo muy bien Montezuma por la parte de su gran deudo, que no quiso conceder en lo que Cacamatzin queria; y para mejor lo saber envió Montezuma á llamar todos sus caciques y principales de aquella ciudad, y le dijeron cómo el Cacamatzin los andaba convocando á todos con palabras é dádivas para que le ayudasen á darnos guerra y soltar al tio.",
+   "mentions": [
+    {
+     "start": 27,
+     "end": 37,
+     "type": "person",
+     "id": "cacamatzin"
+    },
+    {
+     "start": 144,
+     "end": 150,
+     "type": "location",
+     "id": "mejico"
+    },
+    {
+     "start": 276,
+     "end": 285,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 349,
+     "end": 359,
+     "type": "person",
+     "id": "cacamatzin"
+    },
+    {
+     "start": 396,
+     "end": 405,
+     "type": "person",
+     "id": "montezuma"
+    },
+    {
+     "start": 488,
+     "end": 498,
+     "type": "person",
+     "id": "cacamatzin"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Cacamatzin",
+     "relation": [
+      "convocar",
+      "andaba convocando"
+     ],
+     "object": "caciques",
+     "date": ""
+    },
+    {
+     "subject": "Montezuma",
+     "relation": [
+      "saber",
+      "supo"
+     ],
+     "object": "Cacamatzin",
+     "date": ""
+    }
+   ]
+  },
+  {
+   "id": "bd-43",
+   "chapter": "CII",
+   "variant": "clean",
+   "text": "Dejemos de contar más en lo pasado, y digamos cómo fueron con el Umbría, y se les dió de plazo para ir é volver cuarenta dias. É por la banda del Norte despachó para ver las minas á un capitan que se decia Pizarro, mancebo hasta de veinte y cinco años; y á este Pizarro trataba Cortés como á pariente. En aquel tiempo no habia fama del Perú ni se nombraban Pizarros en esta tierra; é con cuatro soldados mineros fué, y llevó de plazo otros cuarenta dias para ir é volver, porque habia desde Méjico obra de ochenta leguas, é con cuatro principales mejicanos.",
+   "mentions": [
+    {
+     "start": 65,
+     "end": 71,
+     "type": "person",
+     "id": "umbria"
+    },
+    {
+     "start": 206,
+     "end": 213,
+     "type": "person",
+     "id": "pizarro"
+    },
+    {
+     "start": 262,
+     "end": 269,
+     "type": "person",
+     "id": "pizarro"
+    },
+    {
+     "start": 278,
+     "end": 284,
+     "type": "person",
+     "id": "cortes"
+    },
+    {
+     "start": 336,
+     "end": 340,
+     "type": "location",
+     "id": "peru"
+    },
+    {
+     "start": 491,
+     "end": 497,
+     "type": "location",
+     "id": "mejico"
+    }
+   ],
+   "triples": [
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "despachar",
+      "despachó"
+     ],
+     "object": "Pizarro",
+     "date": ""
+    },
+    {
+     "subject": "Hernán Cortés",
+     "relation": [
+      "tratar",
+      "trataba"
+     ],
+     "object": "Pizarro",
+     "date": ""
+    }
+   ]
+  }
+ ]
+}
