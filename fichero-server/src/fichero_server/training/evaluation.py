@@ -357,7 +357,7 @@ def reference_page(db: Any, page_id: str, checked: str | None) -> tuple[dict[str
     from fichero_server.media.upright import pass_frame
 
     return {"document_id": page_id, "name": doc.name, "photo": photo, "pass_id": chosen.id,
-            "trust": trust, "lines": lines, "frame": pass_frame(db, chosen)}, None
+            "dataset": str((doc.metadata or {}).get("dataset") or ""), "trust": trust, "lines": lines, "frame": pass_frame(db, chosen)}, None
 
 
 # --- reading and scoring -----------------------------------------------------------------------------
@@ -667,6 +667,52 @@ def read_peak(read: Callable[[], Any]) -> tuple[Any, int]:
     return result, max(seen, default=0)
 
 
+#: What a reader was trained on, by its id: the open datasets whose pages it has already seen (#8342). A
+#: score on pages from one of these measures memory, not reading. CATMuS is built from CREMMA among others.
+TRAINING_DATA: dict[str, tuple[str, ...]] = {
+    "kraken-catmus-medieval": ("CATMuS", "CREMMA"),
+    "kraken-mccatmus": ("CATMuS", "CREMMA"),
+}
+
+
+def leakage_warnings(model: str, page_names: list[str], page_datasets: list[str]) -> list[str]:
+    """One warning per dataset in the reader's training data that the evaluated pages say they come from (their
+    dataset note, else their name), in words; empty when none does."""
+    said = " ".join([*page_names, *page_datasets]).lower()
+    return [f"The pages may be in {model}'s training data: {name} is part of it, so its score here may be too good "
+            "(measure it on pages from a different source)"
+            for name in TRAINING_DATA.get(model, ()) if name.lower() in said]
+
+
+def page_cost(candidate: EvaluationCandidate, usage: list[dict[str, Any]]) -> float | None:
+    """What one page's reading cost in US dollars: nothing for a reader on this Mac, else the priced calls it made;
+    None when a call could not be priced (never a guess)."""
+    if candidate.reader in ("kraken", "trocr") or candidate.provider in LOCAL_PROVIDERS:
+        return 0.0
+    from fichero_server.llm.usage import aggregate_usage
+
+    totals = aggregate_usage(usage)
+    return totals.cost_usd if totals.priced else None
+
+
+def cost_summary(per_page: list[dict[str, Any]]) -> dict[str, float] | None:
+    """The cost of the pages read, in total and a page, or None when any page's cost is unknown (a sum of the priced
+    pages would be a floor shown as the cost)."""
+    costs = [p.get("cost_usd") for p in per_page]
+    if not costs or any(c is None for c in costs):
+        return None
+    return {"total": round(sum(costs), 6), "per_page": round(sum(costs) / len(costs), 6)}
+
+
+def project_scope(db: Any) -> dict[str, list[str]]:
+    """The script, language and hand of the project the pages are in, as its saved answers name them: what a
+    reader's score on its card is a score for (#8342)."""
+    from fichero_server.recipes.project import read_project_setup
+
+    answers = read_project_setup(Path(db.path).parent).get("answers") or {}
+    return {key: [str(v) for v in answers.get(key) or []] for key in ("scripts", "languages", "hands")}
+
+
 # --- the job -------------------------------------------------------------------------------------------
 
 
@@ -775,6 +821,7 @@ def _calibration_row(db: Any, per_page: list[dict[str, Any]], fitted_at: str) ->
 
 def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[str, Any],
              *, progress: Any = None) -> dict[str, Any]:
+    from fichero_server.llm import collect_usage
     from fichero_server.workflows.transcription_accuracy import CER_DEFINITION, DEFAULT_POLICY_NAME
 
     candidates = [EvaluationCandidate(**c) for c in planned["candidates"]]
@@ -803,19 +850,23 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                          + (f", asked by {asked}" if asked else ""))
             reference = [ln["text"] for ln in page["lines"]]
             began = time.monotonic()
+            usage: list[dict[str, Any]] = []
             try:
-                (reads, why), page_peak = read_peak(
-                    lambda: (read_with_kraken(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "kraken"
-                             else read_with_trocr(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "trocr"
-                             else read_with_vision(page["photo"], c, page["lines"], request.language, page.get("frame"))))
+                with collect_usage() as usage:
+                    (reads, why), page_peak = read_peak(
+                        lambda: (read_with_kraken(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "kraken"
+                                 else read_with_trocr(page["photo"], c.model, page["lines"], page.get("frame")) if c.reader == "trocr"
+                                 else read_with_vision(page["photo"], c, page["lines"], request.language, page.get("frame"))))
                 peak = max(peak, page_peak) if on_this_mac_reader else 0
             except MemoryShortError:
                 raise  # not the reader's failure: the job waits for memory and carries on (#5524)
             except Exception as exc:  # recorded on the page as why it was not read (#5531), never 100% CER
                 reads, why = [], f"failed: {exc}"
-            seconds += time.monotonic() - began
+            page_seconds = time.monotonic() - began
+            seconds += page_seconds
             judged_page = judge_page({"document_id": page["document_id"], "name": page["name"],
                                       "trust": page["trust"], "lines": len(reference),
+                                      "seconds": round(page_seconds, 3), "cost_usd": page_cost(c, usage),
                                       "scores": score_page(reference, reads),
                                       "words": word_errors(reference, reads)}, why)
             pairs = _confidence_pairs(reference, reads)
@@ -840,6 +891,7 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
 
         write_noise_band(Path(db.path).parent, band, pages=ranked[0]["pages_read"], model=ranked[0]["model"])
     verdicts = gate_trained(models, Path(db.path).parent)
+    scope = project_scope(db)
     measured_at = datetime.now(timezone.utc).isoformat()
     for m in models:
         fit = _calibration_row(db, m["per_page"], measured_at)
@@ -853,6 +905,9 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             "lines": sum(p["lines"] for p in m["per_page"] if p.get("read", True)),
             "granularity": m["granularity"], "lines_per_request": m["lines_per_request"],
             "verdict": verdicts.get(m["model"]),
+            "scope": scope, "cost_usd": cost_summary(m["per_page"]),
+            **({"leakage": leaks} if (leaks := leakage_warnings(m["model"], [p["name"] for p in pages],
+                                                                  [p["dataset"] for p in pages])) else {}),
             "compared_with": list(dict.fromkeys(o["model"] for o in models if o["model"] != m["model"]))})
     return {"stopped": False, "measured_at": measured_at, "definition": CER_DEFINITION, "trust": trust,
             "noise_band": band,
