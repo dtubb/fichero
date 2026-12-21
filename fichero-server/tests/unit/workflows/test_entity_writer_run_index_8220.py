@@ -42,7 +42,7 @@ def _count(monkeypatch, db, model, method):
     return calls
 
 
-def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeypatch, no_vectors):
+def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeypatch, no_vectors, hashed_text_embedder):
     entity_reads = _count(monkeypatch, db, KnowledgeEntity, "query_fields")
     claim_scans = _count(monkeypatch, db, KnowledgeClaim, "all")
 
@@ -70,7 +70,7 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
     assert elapsed < 2.0, f"{MENTIONS} mentions and {CLAIMS} claims took {elapsed:.1f}s"
 
 
-def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors):
+def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors, hashed_text_embedder):
     token = writer.begin_run_index()
     try:
         first = writer.upsert_entity(db, "Maria Lopez", EntityType.person)
