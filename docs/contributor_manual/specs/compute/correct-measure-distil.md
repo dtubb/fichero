@@ -177,7 +177,7 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   and the surface; where its ground truth is kept; its held-out unit (page or decision); its error measure and the
   scorer that computes it; and whether it can be distilled, trained, both, or neither with the reason in words. One
   read returns every step's contract. *Test (to write):* test_step_contract.py (each of the six flagship steps reads
-  back with six filled parts; "neither" without a reason is refused).
+  back with six filled parts; "neither" without a reason is refused). **Built** (#8125): the two pilot steps, Names and Modernize, declare theirs in `recipes/jobs.py` with the missing pieces named. **Not built**: the other steps.
 - `stepcontract.recipe-refuses-a-step-without-one` — **[GAP]** (#5941) a model-capable job with no contract, or with a
   part left empty, cannot be registered or added to a recipe: the engine refuses in words that name the job and the
   missing part, and a test walks the registry and fails for any such job. *Test (to write):*
