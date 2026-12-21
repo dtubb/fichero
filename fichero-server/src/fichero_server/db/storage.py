@@ -157,7 +157,7 @@ class StorageSettings(BaseSettings):
     max_workers: int = 2
 
     # Periodic snapshot scheduler polls for due libraries at this cadence.
-    scheduled_snapshot_poll_interval_seconds: float = 60.0
+    scheduled_snapshot_poll_interval_seconds: float = 300.0
     max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
 
     @computed_field

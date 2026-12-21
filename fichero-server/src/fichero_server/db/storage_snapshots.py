@@ -997,7 +997,7 @@ async def periodic_snapshot_loop(
     """Background loop that runs due scheduled snapshots until cancelled."""
     interval = poll_interval_seconds
     if interval is None:
-        interval = getattr(settings, "scheduled_snapshot_poll_interval_seconds", 60.0)
+        interval = getattr(settings, "scheduled_snapshot_poll_interval_seconds", 300.0)
     interval = max(float(interval), 0.01)
 
     while True:
