@@ -375,7 +375,7 @@ def _spent_today(name: str) -> float:
 def slim_handoff(handoff: Path, name: str, gen: int) -> None:
     """The handoff is a fixed short shape; a longer one is cut and its full text kept by reference (#8216)."""
     if handoff.is_file():
-        handoff.write_text(try_run.bound_kept(handoff.read_text(), journal.STATE, f"handoff-full-{name}-{gen}", try_run.HANDOFF_CHARS))
+        handoff.write_text(try_run.bound_kept(handoff.read_text(), journal.STATE, f"handoff-full-{name}-{gen % 2}", try_run.HANDOFF_CHARS))  # two names alternate: the newest full text stays
 
 
 def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = "claude", tmux_session: str = "harness",

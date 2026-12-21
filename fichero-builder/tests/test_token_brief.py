@@ -102,7 +102,7 @@ def test_three_handoff_generations_and_two_reopens_stay_bounded(tmp_path, monkey
         h.write_text(h.read_text() + "".join(f"note {gen} line {i} " + "x" * 200 + "\n" for i in range(400)) if h.exists() else "head abc\n" * 1000)
         run.slim_handoff(h, "w", gen)
         sizes.append(len(h.read_text()) + len(run.successor_brief("w", gen + 1, wt, h)))
-    assert max(sizes) <= try_run.HANDOFF_CHARS + 1000 and len(list(tmp_path.glob("handoff-full-w-*.txt"))) == 3
+    assert max(sizes) <= try_run.HANDOFF_CHARS + 1000 and len(list(tmp_path.glob("handoff-full-w-*"))) == 2
     brief = tmp_path / "brief.txt"
     brief.write_text("the step\n")
     lane, s = {"id": "L"}, {"step": "1.1", "brief": str(brief)}
@@ -119,5 +119,26 @@ def test_three_handoff_generations_and_two_reopens_stay_bounded(tmp_path, monkey
         s["handoff"] = str(keep)
         queue._reopen_brief(lane, s)
     assert len(list(tmp_path.glob("handoff-full-L-1.1-*"))) == 2
-    import inspect
-    assert "slim_handoff(handoff, name, gen - 1)" in inspect.getsource(run.run)  # the successor path goes through it
+
+
+def test_the_run_slims_the_handoff_before_the_successor_reads_it(tmp_path, monkeypatch):
+    """handoff-slim (#8216): the handoff the successor brief names is cut, its full text kept under one of two names."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setenv("FICHERO_HARNESS_REG", str(tmp_path / "reg"))
+    (tmp_path / "harness.toml").write_text('[spend]\nsession_usd = 1\nday_usd = 5\nwindow = 1000\nprices = { sonnet = [3, 15] }\n')
+    brief, wt = tmp_path / "b.txt", tmp_path / "wt"
+    brief.write_text("step\n")
+    wt.mkdir()
+    (wt / "HANDOFF.md").write_text("head\n" + "x" * 200 + "\n" * 1 + ("line\n" * 5000))
+    heads, t, briefs = iter(range(100)), [0.0], []
+    ready = {**HEALTHY, "idle": True, "last_text": "HANDOFF READY", "turns": 1}
+
+    def read():
+        t[0] += 30
+        return {**ready, "turns": int(t[0]), "tokens": int(t[0])} if len(briefs) < 4 else None
+    procs = run.Procs(start=lambda root, wt_, b, *a, **k: briefs.append(Path(b).read_text()) or "%1", alive=lambda p: len(briefs) < 4, stop=lambda p: None,
+                      read=read, head=lambda: f"c{next(heads)}", sleep=lambda s: None, now=lambda: t[0], tell=lambda pane, words: None)
+    run.run(tmp_path, wt, brief, name="w", procs=procs, out=lambda s: None)
+    assert briefs and len(list((tmp_path / "state").glob("handoff-full-w-*"))) >= 1
+    assert len((wt / "HANDOFF.md").read_text()) <= run.try_run.HANDOFF_CHARS + 1000
+    assert len(list((tmp_path / "state").glob("handoff-full-w-*"))) <= 2

@@ -358,6 +358,13 @@ def bound_kept(text: str, keep_dir: Path, name: str, limit: int = OUTPUT_CHARS) 
     return bound(text, str(full), limit)
 
 
+def reopen_text(brief: str, handoff: str, note: str, keep_dir: Path, name: str) -> str:
+    """A reopened step's brief: its own text (any earlier handoff note cut), then `note` and the one handoff, bounded. The full text goes
+    under one of two names: the one not written yet, else the older; the newer stays for a session that points at it."""
+    pick = min((f"{name}-{i}" for i in (0, 1)), key=lambda n: (p := keep_dir / f"{n}.txt").exists() and p.stat().st_mtime_ns)
+    return brief.split(note)[0].rstrip("\n") + "\n\n" + note + "\n\n" + bound_kept(handoff, keep_dir, pick, HANDOFF_CHARS)
+
+
 def report(res: dict, log: str = "") -> str:
     """The worker's printout of a result: the verdict and URL, then each red guard (its tail) or failing test (its error), within
     OUTPUT_CHARS. Past it the failing test ids come first, one per line with no error, and `log` (the full result file) is named."""

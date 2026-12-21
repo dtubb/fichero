@@ -905,8 +905,8 @@ def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
 
 def _reopen_brief(lane: dict, s: dict) -> None:
     """A step whose session was closed idle: its next session's first prompt is its brief, then the handoff that session left."""
-    f, n = journal.STATE / f"reopen-{lane['id']}-{s['step']}.txt", s.__setitem__("reopens", s.get("reopens", 0) + 1) or s["reopens"]  # two full-text names alternate: the previous one stays for a session that points at it, older ones are overwritten
-    f.write_text(Path(brief_of(s)).read_text().split(HANDOFF_NOTE)[0].rstrip("\n") + "\n\n" + HANDOFF_NOTE + "\n\n" + try_run.bound_kept(Path(s.pop("handoff")).read_text(), journal.STATE, f"handoff-full-{lane['id']}-{s['step']}-{n % 2}", try_run.HANDOFF_CHARS))  # one handoff (#8216)
+    f = journal.STATE / f"reopen-{lane['id']}-{s['step']}.txt"
+    f.write_text(try_run.reopen_text(Path(brief_of(s)).read_text(), Path(s.pop("handoff")).read_text(), HANDOFF_NOTE, journal.STATE, f"handoff-full-{lane['id']}-{s['step']}"))  # one handoff (#8216)
     s["resume_brief"] = str(f)
 
 
