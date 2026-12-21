@@ -39,6 +39,20 @@ def record_source(db: Any, artifact_id: str, source: Any) -> None:
     db.save(artifact)
 
 
+def record_language(db: Any, artifact_id: str, language: str) -> None:
+    """Note on a translation which language it is into: a reading into one language is not done for another."""
+    from fichero_server.models import Artifact
+
+    artifact = db.get(Artifact, artifact_id)
+    artifact.data = {**(artifact.data or {}), "target_language": language}
+    db.save(artifact)
+
+
+def into_language(artifact: Any, language: str | None) -> bool:
+    """The artifact answers a step into `language` (any, when the step names none)."""
+    return language is None or (artifact.data or {}).get("target_language") == language
+
+
 def corrected(db: Any, artifact: Any, new_content: str) -> list[str]:
     """A person corrected `artifact`'s text: its revision goes up and everything made from it, transitively, is marked
     out of date. Returns the ids marked."""

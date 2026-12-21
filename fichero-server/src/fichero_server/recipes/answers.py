@@ -269,6 +269,11 @@ def normalise_levels(value: Any) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(ordered + translations)), problems
 
 
+def target_language(target: str) -> str | None:
+    """The language tag a `translation:<tag>` asks for; None for a level."""
+    return target[len(TRANSLATION_PREFIX):] if target.startswith(TRANSLATION_PREFIX) else None
+
+
 #: Each reading level's title, as Set Up and the Start plan name its run.
 NORMALISE_TITLES = {"as_written": "As written", "expanded": "Abbreviations expanded",
                     "regularised": "Normalised spelling", "modernised": "Modernised"}
