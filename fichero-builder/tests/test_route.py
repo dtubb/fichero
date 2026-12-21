@@ -383,3 +383,56 @@ def test_a_source_path_that_says_tree_denied_after_the_real_answer_does_not_flag
     assert gui is True, why
     gui, why = check_tool._gui_proof(["gui-launch 0 1 tree denied /x/y.swift"], "u", "u")
     assert gui is False and "cannot read its build tree" in why
+
+
+def _fallback_world(monkeypatch, tmp_path, unfit: set):
+    """THREE runners with fresh rows (an injected clock); the runners in `unfit` are over the load limit. Records what is dispatched."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    check_tool._DEAD.clear(), check_tool._DOWN.clear()
+    now = 5000.0
+    monkeypatch.setattr(check_tool.time, "time", lambda: now)
+    rows = {n: _row(n, at=now, load=90.0 if n in unfit else 1.0) for n in THREE.remotes}
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: rows)
+    sent = []
+    monkeypatch.setattr(check_tool, "_remote_run", lambda name, argv, root, t, cfg, extra, cwd, rem: sent.append(rem) or {"name": name, "ok": True, "exit_code": 0})
+    monkeypatch.setattr(check_tool, "_local", lambda *a, **k: sent.append("here") or {"name": a[0], "ok": True, "exit_code": 0})
+    return rows, sent
+
+
+def test_the_one_predicate_is_the_routers_and_a_fallback_never_takes_a_runner_the_router_refuses(monkeypatch, tmp_path):
+    """#8288: where() and every fallback ask check_tool.refusal; a loaded runner is refused by both, an unknown one only by the router."""
+    rows, _ = _fallback_world(monkeypatch, tmp_path, {"imac:~/g"})
+    assert check_tool.refusal(THREE, "imac:~/g", rows, 5000.0) and check_tool.where(["swift", "build"], THREE, rows, 5000.0)[0] != "imac:~/g"
+    assert check_tool.refusal(THREE, "m4:~/g", rows, 5000.0) == ""
+    assert check_tool.refusal(THREE, "m4:~/g", {}, 5000.0), "the router wants a fresh row"
+    assert check_tool.refusal(THREE, "m4:~/g", {}, 5000.0, need_row=False) == "", "a fallback treats no row as unknown, as before"
+
+
+def test_a_base_run_skips_a_loaded_runner_and_with_every_runner_refused_it_dispatches_nothing(monkeypatch, tmp_path):
+    rows, sent = _fallback_world(monkeypatch, tmp_path, {"air:~/g", "imac:~/g"})
+    check_tool.BASE_RUN[0] = True
+    try:
+        r = check_tool._run("pytest", ["python", "-m", "pytest", "a.py", "b.py"], tmp_path, 60, THREE, remote=True)
+        assert sent == ["m4:~/g"] and r["ok"], "only the fit runner is sent the base run"
+        sent.clear()
+        for n in rows:
+            rows[n] = {**rows[n], "load": 90.0}
+        check_tool.TRAIN_LIMIT.no_local = True
+        try:
+            r = check_tool._run("pytest", ["python", "-m", "pytest", "a.py", "b.py"], tmp_path, 60, THREE, remote=True)
+        finally:
+            check_tool.TRAIN_LIMIT.no_local = False
+        assert sent == [] and r.get("infra") and r["not_run"], "all refused: held as infrastructure, nothing dispatched"
+    finally:
+        check_tool.BASE_RUN[0] = False
+
+
+def test_the_guard_batch_skips_a_refused_runner_and_ships_nothing_when_all_are_refused(monkeypatch, tmp_path):
+    rows, _ = _fallback_world(monkeypatch, tmp_path, set(THREE.remotes))
+    shipped = []
+    monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, rem: shipped.append(rem) or (_ for _ in ()).throw(OSError("stop")))
+    monkeypatch.setattr(check_tool, "_remote_down", lambda *a, **k: None)
+    assert check_tool._remote_guard_batch([tmp_path / "check_x.py"], tmp_path, THREE) is None and shipped == []
+    rows["m4:~/g"] = {**rows["m4:~/g"], "load": 1.0}
+    check_tool._remote_guard_batch([tmp_path / "check_x.py"], tmp_path, THREE)
+    assert shipped == ["m4:~/g"], "only the fit runner is sent the guards"

@@ -918,6 +918,23 @@ def heavy(argv) -> bool:
     return len(targets) != 1 or not targets[0].split("::")[0].endswith(".py")
 
 
+def refusal(cfg: Config, name: str, rows: dict, now: float, gui: bool = False, need_row: bool = True) -> str:
+    """The ONE eligibility predicate for a runner ("" = it may be sent a command, else why not): a fresh row (under ROUTE_ROW_S; with
+    `need_row` False a runner with no fresh row is unknown, not refused), not marked down, `runner_unfit` clear, and for `gui` an
+    unlocked console. The router (`where`) and every fallback (the head and base runs' order, the retry, the guard batch) ask it
+    (#8288: the fallbacks asked only `_dead`, so a loaded or low-disk runner took what the router had refused)."""
+    r = rows.get(name)
+    if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
+        return f"no row in {ROUTE_ROW_S} s" if need_row else ("marked down" if _dead(name) else "")
+    if _dead(name):
+        return "marked down"
+    if w := runner_unfit(r, cfg, now):
+        return w
+    if gui and r.get("gui") is not True:
+        return f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
+    return ""
+
+
 def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | None = None, gui: bool = False) -> tuple[str, str]:
     """local.flow.one-router: (runner, why) for a command; runner "" when it runs in place (or, for a rung, in its slot's order).
     Light runs in place; heavy goes to the runner whose row (under ROUTE_ROW_S old, not marked down) fits (runner_unfit) with the
@@ -928,16 +945,10 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
         return "", "light: runs in place"
     fit, why = [], {}
     for name in _runners(cfg):
-        r = rows.get(name)
-        if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
-            why[name] = f"no row in {ROUTE_ROW_S} s"
-        elif _dead(name):
-            why[name] = "marked down"
-        elif w := runner_unfit(r, cfg, now):
+        if w := refusal(cfg, name, rows, now, gui):
             why[name] = w
-        elif gui and r.get("gui") is not True:
-            why[name] = f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
         else:
+            r = rows[name]
             fit.append((name in busy, r["load"] / max(1, r["cores"]), name))
     if not fit:
         return "", "heavy, no runner fits: " + ("; ".join(f"{k}: {v}" for k, v in why.items()) or "no [check].remote")
@@ -1295,7 +1306,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         head[0].set()
     order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
     runners, res, used, tried = order(), None, "", set()
-    while (rem := next((x for x in order() if x not in tried and not _dead(x)), None)) is not None:  # re-read: a runner that just failed
+    while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, runner_rows(), time.time(), need_row=False)), None)) is not None:  # re-read: a runner that just failed
         tried.add(rem)  # moves its slot to the next free gate dir
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
             used = rem
@@ -1312,7 +1323,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
                 continue
             if _dead(rem) and _ssh(rem.partition(":")[0], "true", 15, probe=True).returncode == 0:
                 _DEAD.pop(rem, None)  # it is back
-            if not _dead(rem) and (again := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
+            if not refusal(cfg, rem, runner_rows(), time.time(), need_row=False) and (again := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
                 journal.append("runner-retry", rung=name, first=used or "here", retried=rem, ok=bool(again.get("ok")))
                 if not again.get("ok"):  # red on a second gate dir too: the runner was not the cause; this ladder retries no more
                     RED_STOOD.add(_KEY[0])  # 2026-11-27 18:34-18:38: six retries in four minutes, every one red again
@@ -1827,7 +1838,7 @@ def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
     its own timeout and base dir, under no heavy lock there (guards are light; behind a pytest run they would time out). None when no
     runner is reachable: the caller runs them here."""
     for rem in _runners_for_slot(cfg):
-        if _dead(rem):
+        if refusal(cfg, rem, runner_rows(), time.time(), need_row=False):
             continue
         host = rem.partition(":")[0]
         try:
