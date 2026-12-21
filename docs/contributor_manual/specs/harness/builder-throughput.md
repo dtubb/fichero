@@ -531,6 +531,22 @@ without-patch run for every red, fix-forward with minimal gates, Xcode Cloud as 
 5. Nothing in this plan changes what a pinned check, a review or a security rung accepts.
 6. After Phase 3 has run 48 hours, `builder throughput --against` decides what in "Later" starts, and Phase 4's
    removals.
+7. One order for the hosted and overlap work (#6589; review 2026-12-19). Each stage starts only when the one before it has met
+   its promotion criterion for the minimum observations and elapsed time below; a train or report with no verdict counts as no
+   observation, never as agreement.
+   a. Candidate publication guarded and verdicts trustworthy (`local.throughput.hosted-train-track`'s scan gate, genuine executed
+      failures, `local.throughput.hosted-path-equivalence`). Promotion: the check passes on the last 20 hosted candidates.
+   b. `report` mode: the hosted run of the local candidate, journaled per rung. Promotion: at least 10 reports with a verdict on both
+      sides over at least 7 days, every one in agreement, with the same selection, a current base and complete shard artifacts.
+   c. `on` for steps that touch no app file, one hosted train beside the local first train. Promotion: 7 days with no hosted train
+      landing a step the local rung would have refused.
+   d. Overlap (a second train on the first one's candidate): only with restart-safe area memory, parent cancellation and held-area
+      exclusion tested, and measured agreement kept apart from train greenness.
+   e. Depth three: only after d has held for 7 days, with the limit stated per area, per runner and globally, probe and hosted
+      trains counted.
+8. Rollback prerequisites, checked before a stage's key is flipped: `builder rollback` restores the last known-good sha; the key's
+   flip commit reverts alone; a hosted train in flight is cancelled by the revert, its branch ref is deleted, and its steps return
+   to the local queue; a canary after the revert shows the local path as before. A stage with no tested rollback does not start.
 ## What this changes in other specs
 
 In `building-fichero-locally.md` (notes appended 2026-12-14; each line's status is unchanged until the line here is built):
