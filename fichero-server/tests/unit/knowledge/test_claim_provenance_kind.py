@@ -19,7 +19,8 @@ from types import SimpleNamespace
 import fichero_server.api.routes.claim.claims  # noqa: F401 -- registers claim.* actions
 import fichero_server.api.routes.document.annotations  # noqa: F401 -- registers annotation.* actions
 from fichero_server.actions.registry import ActionContext, registry
-from fichero_server.api.routes.claim.claims import ClaimCreateRequest, create_claim_impl
+from fichero_server.api.routes.claim.claims import create_claim_impl
+from fichero_server.api.routes.claim.requests import ClaimCreateRequest
 from fichero_server.knowledge._common import resolve_claim_provenance_kind
 from fichero_server.models import Document, DocType
 from fichero_server.models.knowledge import KnowledgeClaim, ProvenanceKind

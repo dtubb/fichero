@@ -11,10 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server.api.routes.claim.claims import (
-    ClaimPatchRequest,
-    _apply_claim_patch,
-)
+from fichero_server.api.routes.claim.claims import _apply_claim_patch
+from fichero_server.api.routes.claim.requests import ClaimPatchRequest
 from fichero_server.models.anchors import AnchorSpace, SourceAnchor
 from fichero_server.models.knowledge import KnowledgeClaim
 

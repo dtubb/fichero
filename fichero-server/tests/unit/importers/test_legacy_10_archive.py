@@ -888,7 +888,7 @@ def test_timeline_claims_use_a_real_claim_type(tmp_path: Path) -> None:
 
 def test_claim_payload_from_a_legacy_node_validates(tmp_path: Path) -> None:
     """Build the real request body and let the route's own model judge it."""
-    from fichero_server.api.routes.claim.claims import ClaimCreateRequest
+    from fichero_server.api.routes.claim.requests import ClaimCreateRequest
     from fichero_server.importers.manifest_import import claim_payload
 
     build_folder(tmp_path / "A", name="1936-doc")

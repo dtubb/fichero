@@ -91798,13 +91798,24 @@
             "title": "Source Language",
             "description": "Original language of THIS claim's source text (ISO 639-1). May differ from the document's primary language when a doc contains multilingual passages \u2014 a 17c Spanish record may embed a Latin formula. Mirrors `language` for back-compat; the extractor writes both."
           },
+<<<<<<< HEAD
+=======
+          "translations": {
+            "items": {
+              "$ref": "#/components/schemas/StatementTranslation"
+            },
+            "type": "array",
+            "title": "Translations",
+            "description": "One record per target (#7162)."
+          },
+>>>>>>> c2b76cdfa1 (refactor(kg): keep claims.py and knowledge.py within their size baselines (#7162))
           "translation_chain": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Translation Chain",
-            "description": "Translation history as 'lang:source' tags, e.g. ['es:original', 'en:apple-translate', 'en:human-edit']. Empty list means the text is in its original language."
+            "description": "'lang:source' tags such as 'es:original'; holds no text, retired into `translations`."
           },
           "audience": {
             "type": "string",
@@ -111485,13 +111496,24 @@
             "title": "Source Language",
             "description": "Original language of THIS claim's source text (ISO 639-1). May differ from the document's primary language when a doc contains multilingual passages \u2014 a 17c Spanish record may embed a Latin formula. Mirrors `language` for back-compat; the extractor writes both."
           },
+<<<<<<< HEAD
+=======
+          "translations": {
+            "items": {
+              "$ref": "#/components/schemas/StatementTranslation"
+            },
+            "type": "array",
+            "title": "Translations",
+            "description": "One record per target (#7162)."
+          },
+>>>>>>> c2b76cdfa1 (refactor(kg): keep claims.py and knowledge.py within their size baselines (#7162))
           "translation_chain": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Translation Chain",
-            "description": "Translation history as 'lang:source' tags, e.g. ['es:original', 'en:apple-translate', 'en:human-edit']. Empty list means the text is in its original language."
+            "description": "'lang:source' tags such as 'es:original'; holds no text, retired into `translations`."
           },
           "audience": {
             "type": "string",

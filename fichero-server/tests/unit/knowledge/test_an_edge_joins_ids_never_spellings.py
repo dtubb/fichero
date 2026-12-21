@@ -101,7 +101,8 @@ def test_writing_a_statement_again_keeps_the_object_id_it_has(db):
 
 
 def test_a_rerun_that_reproduces_an_edit_fills_the_object_id(db):
-    from fichero_server.api.routes.claim.claims import ClaimPatchRequest, patch_claim_impl
+    from fichero_server.api.routes.claim.claims import patch_claim_impl
+    from fichero_server.api.routes.claim.requests import ClaimPatchRequest
 
     _people(db)
     first = save_claim(

@@ -20,9 +20,8 @@ from fichero_server.api.routes.entity.entities import (
     get_entity,
     add_entity_aliases,
 )
+from fichero_server.api.routes.claim.requests import ClaimCreateRequest, ClaimPatchRequest
 from fichero_server.api.routes.claim.claims import (
-    ClaimCreateRequest,
-    ClaimPatchRequest,
     create_claim,
     list_claims,
     patch_claim,
