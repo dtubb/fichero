@@ -36,6 +36,9 @@ SUPPORTED_LANGUAGES = {
     "da": "Danish",
     "no": "Norwegian",
     "fi": "Finnish",
+    "uk": "Ukrainian",
+    "fa": "Persian",
+    "ur": "Urdu",
 }
 
 # Word-boundary patterns for the most discriminating high-frequency
@@ -118,6 +121,76 @@ class LanguageDetectionResult:
     is_reliable: bool
 
 
+# Script ranges, by the letters (not marks, digits or punctuation) a text is written in (#8184).
+_SCRIPT_RANGES = (
+    ("kana", 0x3040, 0x30FF), ("han", 0x3400, 0x4DBF), ("han", 0x4E00, 0x9FFF), ("hangul", 0xAC00, 0xD7AF),
+    ("arabic", 0x0600, 0x06FF), ("arabic", 0x0750, 0x077F), ("cyrillic", 0x0400, 0x04FF),
+    ("hebrew", 0x0590, 0x05FF), ("thai", 0x0E00, 0x0E7F), ("devanagari", 0x0900, 0x097F),
+)
+#: A page is read as a script's when that script writes this share of its letters.
+_SCRIPT_SHARE = 0.6
+_URDU_LETTERS = re.compile("[ٹڈڑںےھ]")
+_PERSIAN_LETTERS = re.compile("[پچژگ]")
+_UKRAINIAN_LETTERS = re.compile("[їєґЇЄҐ]")
+_CYRILLIC_SHARED_I = re.compile("[іІ]")
+#: Hindi function words: Devanagari also writes Sanskrit, Marathi and Nepali, which carry none of these.
+_HINDI_WORDS = frozenset("है हैं का की के में और को से यह वह नहीं था थे".split())
+
+
+def _script_of(c: str) -> str:
+    o = ord(c)
+    for name, lo, hi in _SCRIPT_RANGES:
+        if lo <= o <= hi:
+            return name
+    return "other"
+
+
+def _scripted_result(text: str) -> LanguageDetectionResult | None:
+    """The answer for a page written mostly in one non-Latin script, ``None`` for a Latin-script page.
+
+    Script is told from letters only (one Arabic comma or one stray ideograph names no language). Where a script
+    writes several languages, the answer names one only on letters or words that tell them apart, else ``und``.
+    ponytail: Han-only text is read as Chinese; Japanese written wholly in kanji cannot be told apart without a model.
+    """
+    letters = [c for c in text if c.isalpha()]
+    if not letters:
+        return LanguageDetectionResult("und", 0.0, False)
+    counts = Counter(_script_of(c) for c in letters)
+    kana = counts.pop("kana", 0)
+    counts["cjk"] = counts.pop("han", 0) + kana
+    script, n = counts.most_common(1)[0]
+    if script == "other":
+        return None
+    if n < _SCRIPT_SHARE * len(letters):
+        return LanguageDetectionResult("und", 0.0, False)
+    if script == "cjk":
+        if kana:
+            confidence = 0.9 if re.search(r"[\u3040-\u309F]", text) else 0.7
+            return LanguageDetectionResult("ja", confidence, confidence > 0.7)
+        return LanguageDetectionResult("zh", 0.9, True)
+    if script == "hangul":
+        return LanguageDetectionResult("ko", 0.9, True)
+    if script == "arabic":
+        if _URDU_LETTERS.search(text):
+            return LanguageDetectionResult("ur", 0.8, True)
+        if _PERSIAN_LETTERS.search(text):
+            return LanguageDetectionResult("fa", 0.8, True)
+        return LanguageDetectionResult("ar", 0.9, True)
+    if script == "cyrillic":
+        if _UKRAINIAN_LETTERS.search(text):
+            return LanguageDetectionResult("uk", 0.8, True)
+        if _CYRILLIC_SHARED_I.search(text):  # Ukrainian, Belarusian and pre-1918 Russian all write it
+            return LanguageDetectionResult("und", 0.0, False)
+        return LanguageDetectionResult("ru", 0.8, True)
+    if script == "hebrew":
+        return LanguageDetectionResult("he", 0.9, True)
+    if script == "thai":
+        return LanguageDetectionResult("th", 0.9, True)
+    if _HINDI_WORDS.intersection(text.replace("।", " ").replace("॥", " ").split()):
+        return LanguageDetectionResult("hi", 0.9, True)
+    return LanguageDetectionResult("und", 0.0, False)
+
+
 def detect_language(text: str) -> LanguageDetectionResult:
     """Detect language of text by character range (the one detector, #5572).
 
@@ -130,38 +203,9 @@ def detect_language(text: str) -> LanguageDetectionResult:
         return LanguageDetectionResult("und", 0.0, False)
     text = text.strip()
 
-    # Japanese (Hiragana, Katakana, CJK)
-    if re.search(r"[\u3040-\u309F\u30A0-\u30FF]", text):
-        confidence = 0.9 if re.search(r"[\u3040-\u309F]", text) else 0.7
-        return LanguageDetectionResult("ja", confidence, confidence > 0.7)
-
-    # Korean (Hangul)
-    if re.search(r"[\uAC00-\uD7AF]", text):
-        return LanguageDetectionResult("ko", 0.9, True)
-
-    # Chinese (CJK Unified Ideographs)
-    if re.search(r"[\u4E00-\u9FFF]", text):
-        return LanguageDetectionResult("zh", 0.9, True)
-
-    # Arabic
-    if re.search(r"[\u0600-\u06FF]", text):
-        return LanguageDetectionResult("ar", 0.9, True)
-
-    # Cyrillic (Russian)
-    if re.search(r"[\u0400-\u04FF]", text):
-        return LanguageDetectionResult("ru", 0.8, True)
-
-    # Hebrew
-    if re.search(r"[\u0590-\u05FF]", text):
-        return LanguageDetectionResult("he", 0.9, True)
-
-    # Thai
-    if re.search(r"[\u0E00-\u0E7F]", text):
-        return LanguageDetectionResult("th", 0.9, True)
-
-    # Hindi/Devanagari
-    if re.search(r"[\u0900-\u097F]", text):
-        return LanguageDetectionResult("hi", 0.9, True)
+    scripted = _scripted_result(text)
+    if scripted is not None:
+        return scripted
 
     # Latin script has no character range: count function words, never guess "en".
     sample = _select_detection_sample(text)
