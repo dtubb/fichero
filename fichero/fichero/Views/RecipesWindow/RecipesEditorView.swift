@@ -12,7 +12,7 @@ struct RecipesEditorView: View {
         case .step(let id):
             let item = library.workflowStore.workflows.first { $0.id == id }
             WorkflowEditor(
-                selectedWorkflow: item, editingWorkflow: $workflow, displayMode: .icon, selectedDocumentIds: [])
+                workflow: item, editingWorkflow: $workflow, displayMode: .icon, selectedDocumentIds: [])
                 .accessibilityIdentifier("recipes-window.step.canvas")
                 .task(id: id) {
                     if let full = try? await library.workflowStore.getWorkflow(id) { workflow = Workflow(from: full) }
