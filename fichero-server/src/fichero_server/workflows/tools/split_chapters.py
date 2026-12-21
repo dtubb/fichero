@@ -60,7 +60,7 @@ def _outline_rows(doc: Any) -> list[tuple[str, int]]:
     try:
         raw = doc.outline()
     except Exception as exc:
-        logger.debug("pypdf outline read failed for %s: %s", doc.path, exc)
+        logger.debug("PDF outline read failed for %s: %s", doc.path, exc)
         return []
     rows: list[tuple[str, int]] = []
     for _level, title, page in raw:
@@ -71,13 +71,12 @@ def _outline_rows(doc: Any) -> list[tuple[str, int]]:
 
 
 def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
-    """Each page's text through ``PdfPages.text`` (the import's reader) and its large heading through pypdf."""
+    """Each page's text through ``PdfPages.text`` (the import's reader) and its large heading through ``PdfPages.lines``."""
     from fichero_server.media.pdf_render import PdfPages
-    from fichero_server.media.pdf_text import PdfFile
 
     pages: list[PdfPageText] = []
-    with PdfPages(path) as pdf, PdfFile(path) as doc:
-        for index, page in enumerate(doc.pages(), start=1):
+    with PdfPages(path) as pdf:
+        for index in range(1, pdf.count + 1):
             text = pdf.text(index - 1)
             first_lines = tuple(
                 line.strip()
@@ -89,29 +88,16 @@ def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
                     sequence=index,
                     text=text,
                     first_lines=first_lines,
-                    large_heading=_large_heading_from_page(page),
+                    large_heading=_large_heading_from_lines(pdf.lines(index - 1)),
                 )
             )
     return pages
 
 
-def _large_heading_from_page(page: Any) -> str | None:
-    """The biggest text near the top of a pypdf page when it is clearly larger than the page's average."""
-    spans: list[tuple[str, float, float]] = []
-    page_top = float(page.cropbox.top)
-
-    def visit(text: str, cm: list[float], tm: list[float], _font: Any, font_size: float) -> None:
-        text = _normalise_title(text)
-        if not text:
-            return
-        size = float(font_size or 0) * abs(tm[3]) * abs(cm[3])
-        baseline = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
-        spans.append((text, size, page_top - baseline - size))
-
-    try:
-        page.extract_text(visitor_text=visit)
-    except Exception:  # noqa: BLE001 -- a page whose content cannot be walked has no heading to report; its text is read separately
-        return None
+def _large_heading_from_lines(lines: list[tuple[str, float, float]]) -> str | None:
+    """The biggest line near the top of a page (``PdfPages.lines`` rows) when it is clearly larger than the page's
+    average."""
+    spans = [(title, size, top) for text, size, top in lines if (title := _normalise_title(text))]
     if not spans:
         return None
 

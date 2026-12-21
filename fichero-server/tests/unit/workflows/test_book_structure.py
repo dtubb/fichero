@@ -69,7 +69,7 @@ def test_extract_book_structure_from_pdf_builds_hierarchy(tmp_path: Path):
 
 
 def test_the_outline_and_page_labels_are_read_without_pymupdf(tmp_path: Path, monkeypatch):
-    """A PDF's outline levels come through pypdf and its page labels through pypdfium2 (#4609): PyMuPDF is not importable
+    """A PDF's outline levels and its page labels come through pypdfium2 (#4609): PyMuPDF is not importable
     once the file is written."""
     pdf_path = tmp_path / "book.pdf"
     _write_pdf_with_toc(

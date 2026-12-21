@@ -1,72 +1,26 @@
-"""Read a PDF's metadata and outline with pypdf (#4609).
+"""``PdfFile``: an open PDF for the readers that want its page count, info dictionary and outline (#4609).
 
-Page text, page labels, word boxes, page sizes and pictures come from ``PdfPages`` in ``media/pdf_render.py``
-(pypdfium2). PyMuPDF is not used
-anywhere in the engine.
+It is a ``PdfPages`` (``media/pdf_render.py``, pypdfium2): text, labels, word boxes, lines, sizes, pictures,
+metadata and the outline all come through that one reader. Neither PyMuPDF nor pypdf is used in the engine.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+
+from fichero_server.media.pdf_render import PdfPages
 
 __all__ = ["PdfFile"]
 
 
-class PdfFile:
-    """An open PDF read through pypdf: ``metadata`` and ``outline``. Raises when the file
-    is unreadable or needs a password; an encrypted file with the empty password opens."""
+class PdfFile(PdfPages):
+    """An open PDF. Raises ``PdfRenderError`` when the file is unreadable and ``PdfPasswordError`` (a ``ValueError``)
+    when it needs a password; an encrypted file with the empty password opens."""
 
     def __init__(self, path: str | Path):
-        from pypdf import PdfReader
-
+        super().__init__(path)
         self.path = Path(path)
-        self._reader = PdfReader(str(path))
-        if self._reader.is_encrypted and not self._reader.decrypt(""):
-            raise ValueError(f"{self.path.name} needs a password")
 
     @property
     def page_count(self) -> int:
-        return len(self._reader.pages)
-
-    def metadata(self) -> dict[str, str]:
-        """The info dictionary under the PDF's own keys (``Title``, ``Author``, ``Subject``, ``Keywords``,
-        ``Creator``, ``Producer``, ``CreationDate``, ``ModDate``); a key the file does not carry is an empty string."""
-        info = self._reader.metadata or {}
-        keys = ("Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate")
-        return {key: "" if info.get(f"/{key}") is None else str(info[f"/{key}"]) for key in keys}
-
-    def pages(self) -> list[Any]:
-        """The pypdf pages, for a caller that walks a page's content stream (``split_chapters`` reads heading sizes)."""
-        return list(self._reader.pages)
-
-    def outline(self) -> list[tuple[int, str, int]]:
-        """The bookmarks as ``(level, title, 1-based page)`` rows in document order, level 1 for a top-level
-        entry. A bookmark whose destination is not a page of the file is left out."""
-        from pypdf.errors import PyPdfError
-
-        rows: list[tuple[int, str, int]] = []
-
-        def walk(items: list[Any], level: int) -> None:
-            for item in items:
-                if isinstance(item, list):
-                    walk(item, level + 1)
-                    continue
-                try:
-                    page = int(self._reader.get_destination_page_number(item)) + 1
-                except (PyPdfError, KeyError, ValueError, TypeError, IndexError):  # a bookmark pointing nowhere is not a row; the rest of the outline stands
-                    continue
-                if page > 0:
-                    rows.append((level, str(item.title or ""), page))
-
-        walk(list(self._reader.outline or []), 1)
-        return rows
-
-    def close(self) -> None:
-        self._reader.close()
-
-    def __enter__(self) -> PdfFile:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        self.close()
+        return self.count

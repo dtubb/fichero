@@ -1,6 +1,6 @@
 """The tests' own PDF writer (#4609): a test builds its PDF with `tests.pdf_writer`, not with PyMuPDF.
 
-Each case reads the written file back through the engine's readers (`PdfPages`, pypdfium2; `PdfFile`, pypdf).
+Each case reads the written file back through the engine's readers (`PdfPages` and `PdfFile`, both pypdfium2).
 """
 
 from __future__ import annotations

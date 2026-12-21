@@ -154,7 +154,7 @@ def test_the_repair_reads_the_pdf_text_layer_without_pymupdf(db, monkeypatch):
 
 def test_the_repair_restores_the_page_text_the_import_read(db, tmp_path):
     """The repair reads the page through `PdfPages.text`, the reader the import uses (#4609). The page draws
-    "gamma  delta" with two spaces: pdfium reads one, pypdf keeps both."""
+    "gamma  delta" with two spaces: pdfium reads one."""
     from fichero_server.media.pdf_render import PdfPages
     from tests.pdf_writer import PdfPage, write_pdf
 

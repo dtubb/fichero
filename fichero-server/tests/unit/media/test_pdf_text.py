@@ -6,6 +6,7 @@ Real PDFs written by ``tests/pdf_writer.py``; nothing is mocked. No network, no 
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -104,3 +105,21 @@ def test_a_bookmark_pointing_past_the_last_page_is_left_out_of_the_outline(tmp_p
     gone.write_bytes(data.replace(kids[0], cut.ljust(len(kids[0]))))
     with PdfFile(gone) as doc:
         assert [row[1] for row in doc.outline()] == ["Real"]
+
+
+def test_the_metadata_outline_and_headings_are_read_without_pypdf(tmp_path: Path, monkeypatch):
+    """pypdfium2 alone reads the page count, the info dictionary, the outline and a page's large heading (#4609):
+    neither pypdf nor PyMuPDF is importable."""
+    from fichero_server.workflows.tools.split_chapters import ChapterRange, detect_chapter_ranges
+
+    for name in ("pypdf", "fitz", "pymupdf"):
+        monkeypatch.setitem(sys.modules, name, None)
+    path = write_pdf(tmp_path / "book.pdf", [""] * 3, toc=[[1, "One", 1], [2, "One.a", 2]], info={"Title": "Atrato"})
+    with PdfFile(path) as doc:
+        assert (doc.page_count, doc.metadata()["Title"], doc.outline()) == (3, "Atrato", [(1, "One", 1), (2, "One.a", 2)])
+    headed = write_pdf(tmp_path / "headed.pdf", [
+        PdfPage(texts=[(72, 72, heading, 24)] * bool(heading)
+                + [(72, 300 + 20 * row, f"body line {row} of the page", 11) for row in range(4)])
+        for heading in ("The Beginning", None)
+    ])
+    assert detect_chapter_ranges(headed) == [ChapterRange("The Beginning", 1, 2, "large_heading")]

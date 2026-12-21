@@ -37,17 +37,26 @@ class PdfRenderError(RuntimeError):
     """The PDF could not be opened for rendering (unreadable, or it needs a password)."""
 
 
+class PdfPasswordError(PdfRenderError, ValueError):
+    """The PDF needs a password to open."""
+
+
 class PdfPages:
     """An open PDF. ``render(index, scale)`` draws a page at ``scale`` pixels per point (72 dpi = 1.0)."""
 
     def __init__(self, path: str | Path):
         import pypdfium2 as pdfium
+        import pypdfium2.raw as raw
 
         self._path = str(path)
         try:
             with PDFIUM_LOCK:
                 self._pdf = pdfium.PdfDocument(self._path)
-        except (pdfium.PdfiumError, OSError) as exc:
+        except pdfium.PdfiumError as exc:
+            if getattr(exc, "err_code", None) == raw.FPDF_ERR_PASSWORD:
+                raise PdfPasswordError(f"{Path(path).name} needs a password") from exc
+            raise PdfRenderError(f"cannot open {Path(path).name} for rendering: {exc}") from exc
+        except OSError as exc:
             raise PdfRenderError(f"cannot open {Path(path).name} for rendering: {exc}") from exc
 
     @property
@@ -86,6 +95,63 @@ class PdfPages:
     def label(self, index: int) -> str:
         """The page's own label (``iv``, ``Front 3``); an empty string when the file gives it none."""
         return self._pdf.get_page_label(index)
+
+    @_locked
+    def metadata(self) -> dict[str, str]:
+        """The info dictionary under the PDF's own keys (``Title``, ``Author``, ``Subject``, ``Keywords``,
+        ``Creator``, ``Producer``, ``CreationDate``, ``ModDate``); a key the file does not carry is an empty string."""
+        return self._pdf.get_metadata_dict(skip_empty=False)
+
+    @_locked
+    def outline(self) -> list[tuple[int, str, int]]:
+        """The bookmarks as ``(level, title, 1-based page)`` rows in document order, level 1 for a top-level
+        entry. A bookmark's page comes from its ``/Dest`` or its GoTo action; one whose destination is not a page
+        of the file is left out."""
+        import pypdfium2.raw as raw
+
+        rows: list[tuple[int, str, int]] = []
+        for bookmark in self._pdf.get_toc():
+            dest = raw.FPDFBookmark_GetDest(self._pdf, bookmark)
+            if not dest:
+                action = raw.FPDFBookmark_GetAction(bookmark)
+                dest = raw.FPDFAction_GetDest(self._pdf, action) if action else None
+            page = raw.FPDFDest_GetDestPageIndex(self._pdf, dest) if dest else -1
+            if page >= 0:
+                rows.append((bookmark.level + 1, bookmark.get_title(), page + 1))
+        return rows
+
+    @_locked
+    def lines(self, index: int) -> list[tuple[str, float, float]]:
+        """The page's text as lines in file order, a line ending where pdfium reports a line break: (text, size,
+        top), ``size`` the largest font size among its characters in points, ``top`` the distance in points from
+        the top of the page to the highest of its character boxes."""
+        import pypdfium2.raw as raw
+
+        page = self._pdf[index]
+        try:
+            top = page.get_cropbox()[3]
+            textpage = page.get_textpage()
+            try:
+                lines: list[tuple[str, float, float]] = []
+                units: list[int] = []
+                size, high = 0.0, float("-inf")
+                for i in range(textpage.count_chars() + 1):
+                    code = raw.FPDFText_GetUnicode(textpage, i) if i < textpage.count_chars() else 10
+                    if code in (10, 13):
+                        if units and high > float("-inf"):
+                            text = "".join(map(chr, units)).encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+                            lines.append((text, size, top - high))
+                        units, size, high = [], 0.0, float("-inf")
+                        continue
+                    units.append(code)
+                    if code > 32 and not chr(code).isspace():
+                        size = max(size, raw.FPDFText_GetFontSize(textpage, i))
+                        high = max(high, textpage.get_charbox(i)[3])
+                return lines
+            finally:
+                textpage.close()
+        finally:
+            page.close()
 
     @_locked
     def rotation(self, index: int) -> int:

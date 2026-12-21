@@ -92,7 +92,7 @@ def test_pdf_metadata_maps_fields(tmp_path):
 
 
 def test_pdf_metadata_is_read_without_pymupdf(monkeypatch, tmp_path):
-    """The info dictionary is read through pypdf (#4609): with PyMuPDF not importable the title still comes."""
+    """The info dictionary is read through pypdfium2 (#4609): with PyMuPDF not importable the title still comes."""
     monkeypatch.setitem(sys.modules, "fitz", None)
     monkeypatch.setitem(sys.modules, "pymupdf", None)
     assert extract_from_pdf_metadata(_pdf(tmp_path, {"Title": "A Title"})) == {"title": "A Title"}
