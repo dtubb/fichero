@@ -29,6 +29,12 @@ def test_a_fabricated_span_leaves_the_page_out():
     assert rows == [] and left == {"fabricated_span": 2}
 
 
+def test_a_mention_without_an_entity_type_is_a_fabricated_span():
+    untyped = {k: v for k, v in NAME.items() if k != "entity_type"}
+    rows, left = se.names_examples([_names(mentions=[untyped])], is_held_out=lambda p: False)
+    assert rows == [] and left == {"fabricated_span": 1}
+
+
 def test_modernize_example_keeps_teacher_and_target():
     rec = {"page_id": "p1", "teacher": "cloud/big", "target": "modern Spanish", "text": "fazer", "output": "hacer"}
     rows, left = se.modernize_examples([rec, {**rec, "page_id": "p2", "output": " "}], is_held_out=lambda p: False)
