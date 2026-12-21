@@ -55,7 +55,8 @@ def test_a_run_that_fails_appends_one_line_and_still_fails_the_job(db):
 
 def test_a_stopped_run_appends_one_cancelled_line(db):
     def stopped(record, should_stop):
-        experiment_job.request_cancel(db, job_id)
+        db.execute("UPDATE jobs SET state = 'running' WHERE id = ?", [job_id])  # as the scheduler holds it
+        assert experiment_job.request_cancel(db, job_id) == "running"
         assert should_stop()
         return None
     experiment_job.RUNNERS[experiment.CONFIGURATION] = stopped
