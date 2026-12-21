@@ -106,12 +106,12 @@ def test_apple_ocr_batch_render_error_returns_empty_list():
     assert result == [], "A failed batch render must return an empty list, not raise"
 
 
-def test_pdf_page_to_data_uri_reuses_one_batch_render_for_multiple_pages(tmp_path):
-    """#2622: two per-page PDF renders must reuse the same batch open.
+def test_pdf_page_to_data_uri_draws_only_the_requested_page_per_call(tmp_path):
+    """#8268 (replaces #2622's batch reuse): each per-page render draws its own page and no other.
 
-    The page fan-out path calls _pdf_page_to_data_uri once per page task. After
-    the cache fix, those calls should reuse the same opened PDF instead of
-    reopening it for every page.
+    The page fan-out path calls _pdf_page_to_data_uri once per page task. Reusing one batch render
+    kept every page of the document at 300 dpi (~5 GB for 153 A4 pages), so each call now opens the
+    PDF and draws only the page it was asked for; the whole-document batch render is never used.
     """
     import pathlib
     import sys
@@ -131,8 +131,9 @@ def test_pdf_page_to_data_uri_reuses_one_batch_render_for_multiple_pages(tmp_pat
     quartz = ModuleType("Quartz")
     quartz.CGPDFDocumentCreateWithURL = lambda url: open_calls.append(url) or object()
     quartz.CGPDFDocumentGetNumberOfPages = lambda _doc: 2
-    quartz.CGPDFDocumentGetPage = lambda _doc, page_number: SimpleNamespace(
-        page_number=page_number
+    pages_fetched: list[int] = []
+    quartz.CGPDFDocumentGetPage = lambda _doc, page_number: (
+        pages_fetched.append(page_number) or SimpleNamespace(page_number=page_number)
     )
     quartz.CGPDFPageGetBoxRect = lambda _page, _box: SimpleNamespace(
         size=SimpleNamespace(width=1, height=1)
@@ -169,8 +170,10 @@ def test_pdf_page_to_data_uri_reuses_one_batch_render_for_multiple_pages(tmp_pat
             first = _pdf_page_to_data_uri(pdf_path, page_index=0)
             second = _pdf_page_to_data_uri(pdf_path, page_index=1)
 
-        assert open_calls == [pdf_path], (
-            "#2622: the source PDF should be opened once and reused for each page task"
+        assert pages_fetched == [1, 2], "each call must draw only the page it was asked for"
+        assert open_calls == [pdf_path, pdf_path]
+        assert _batch_render_pdf_pages_to_cgimages.cache_info().currsize == 0, (
+            "#8268: the whole-document batch render must not run for a single page"
         )
         assert first == "data:cg0"
         assert second == "data:cg1"
