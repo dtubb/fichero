@@ -85,7 +85,7 @@ from fichero_server.db.busy_evidence import watch_statement
 from fichero_server.db import volume_dropped
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
-from fichero_server.core.duckdb_session import alter_table, fetch_one
+from fichero_server.core.duckdb_session import CLOSE_GATE_WAIT_SECONDS, alter_table, fetch_one, gate_then_lock
 
 logger = logging.getLogger(__name__)
 
@@ -6323,7 +6323,7 @@ class Database(DatabaseEmbeddingMixin):
             raise RuntimeError(f"counting {path} returned no row")
         return int(row[0] or 0)
 
-    def checkpoint(self) -> None:
+    def checkpoint(self, wait: float = 10.0) -> None:
         """Flush this connection's pending writes to the library file (#5070).
 
         A FLUSH, not a close: the connection stays usable afterwards.
@@ -6338,7 +6338,7 @@ class Database(DatabaseEmbeddingMixin):
         TABLES, copying after one produced the full schema. That failure was
         silent — the copy was a valid, non-empty, entirely empty database.
         """
-        with self._lock, self._volume_guard():
+        with gate_then_lock(self, wait, "checkpoint"), self._volume_guard():
             self.conn.execute("CHECKPOINT")
 
     def count(self, model: Type[T], **filters) -> int:
@@ -9273,7 +9273,7 @@ class Database(DatabaseEmbeddingMixin):
                 worker.close()
         # The library's own connection likewise (#6247): a Set Up cancelled mid-import closed it under a running
         # statement, a native crash in the app's engine.
-        with self._transaction_gate, self._lock:
+        with gate_then_lock(self, CLOSE_GATE_WAIT_SECONDS, "close"):
             self._closed_for_good = True
             self._lance_db = None
             self.conn.close()

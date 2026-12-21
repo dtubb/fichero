@@ -258,6 +258,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/activity_queries.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/activity_records.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/app.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/app_backup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/busy_evidence.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/dataset_query.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/document_paths.py

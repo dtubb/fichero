@@ -24,6 +24,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 import weakref
 from datetime import datetime, timezone
 from pathlib import Path
@@ -605,6 +606,36 @@ def wal_set_aside_notes() -> list[str]:
     return list(_wal_set_aside.values())
 
 
+CLOSE_GATE_WAIT_SECONDS = 5.0
+
+
+@contextlib.contextmanager
+def gate_then_lock(db: Any, wait: float, what: str):
+    """A library's transaction gate, then its lock, together bounded by `wait` seconds (#8053). An audited action on another
+    thread holds the gate from BEGIN to COMMIT, so a CHECKPOINT or a close under the lock alone ran inside its unit of work;
+    past `wait` a `TimeoutError` names what was held, and the caller carries on (the WAL replays at the next open)."""
+    deadline = time.monotonic() + wait
+    if not db._transaction_gate.acquire(timeout=wait):
+        raise TimeoutError(f"a transaction did not finish before the {what}")
+    try:
+        if not db._lock.acquire(timeout=max(0.0, deadline - time.monotonic())):
+            raise TimeoutError(f"a statement held the connection's lock before the {what}")
+        try:
+            yield
+        finally:
+            db._lock.release()
+    finally:
+        db._transaction_gate.release()
+
+
+def _newest_backup_note(path: Path) -> str:
+    """For the health note: the newest `app.duckdb` backup, which the person can restore by hand (#8052)."""
+    if path.name != "app.duckdb":
+        return ""
+    newest = max(path.parent.glob(f"{path.name}.last-good-*"), default=None)
+    return f" The newest backup is {newest.name}." if newest else ""
+
+
 def _connect_or_set_wal_aside(database: Any, kwargs: dict, key: str) -> duckdb.DuckDBPyConnection:
     """``duckdb.connect``; when DuckDB cannot replay the file's WAL, move the WAL aside and open again (#8041).
 
@@ -625,7 +656,7 @@ def _connect_or_set_wal_aside(database: Any, kwargs: dict, key: str) -> duckdb.D
         name = Path(key).name
         _wal_set_aside[key] = (
             f"The last session's un-checkpointed changes to {name} could not be read and were set aside "
-            f"as {aside.name}."
+            f"as {aside.name}." + _newest_backup_note(Path(key))
         )
         logger.error(
             "DuckDB could not replay the WAL of %s (%s); set it aside at %s and opened the file without it. "

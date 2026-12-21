@@ -25,9 +25,9 @@ from fichero_server.core.timeutil import ensure_utc, utc_now
 from pathlib import Path
 
 import duckdb
-
-from fichero_server.core.duckdb_session import alter_table, checkpoint_tolerating_writers, connect_utc, rebuild_secondary_indexes
+from fichero_server.core.duckdb_session import alter_table, checkpoint_tolerating_writers, rebuild_secondary_indexes
 from pydantic import BaseModel
+from fichero_server.db import app_backup
 from fichero_server.db.storage import settings
 from fichero_server.models import (
     ML_DSA_65_ALGORITHM, P256_ALGORITHM,
@@ -182,8 +182,7 @@ class AppDatabase:
     }
 
     def __init__(self, path: str | Path | None = None):
-        """
-        Initialize app-wide database connection.
+        """Initialize app-wide database connection.
 
         Args:
             path: Path to app database file. Defaults to ~/Library/Application Support/com.fichero.fichero/app.duckdb
@@ -195,7 +194,7 @@ class AppDatabase:
 
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
-        self.conn = connect_utc(str(path))
+        self.conn = app_backup.connect(path)  # a short WAL, and a copy before the migration (#8052)
         # DuckDB writes wrong indexes after replaying a WAL (#5644, `core/duckdb_session.py`). The app
         # database is small, so every open rebuilds them: after a replay, and any written before.
         rebuild_secondary_indexes(self.conn)
@@ -213,6 +212,7 @@ class AppDatabase:
 
         logger.info(f"Opened app-wide database: {path}")
         self._initialize_schema()
+        app_backup.after_open(self.conn, path)
         #: The error TYPE of a failed device-token migration (None when it ran), shown by /api/health (#5799).
         self.device_token_migration_error: str | None = None
         try:

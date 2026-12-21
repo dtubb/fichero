@@ -1319,6 +1319,12 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
 
     logger.warning("Engine exiting: %s", engine_log.exit_reason or "no signal seen")
     await _step("signal the SSE streams", signal_sse_shutdown)
+    # The checkpoints come FIRST (#8053): the app SIGKILLs the engine ~2 s after SIGTERM; rows a pause writes later replay fine.
+    from fichero_server.db.app import checkpoint_app_db
+    if app_db_started is not None:
+        await _step("let the app database finish opening", lambda: app_db_started)  # a seed mid-write is not closed under
+    await _step("checkpoint the projects", db_manager.checkpoint_all)
+    await _step("checkpoint the app database", checkpoint_app_db)
     # #4553 follow-up: the WORKFLOW SSE stream never participated in shutdown.
     # Its generator loops forever emitting keepalives, so uvicorn's "Waiting for
     # connections to close" blocked on any live run and the app SIGKILLed us
@@ -1327,7 +1333,7 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     from fichero_server.execution.runner import close_all_event_hubs_for_shutdown, pause_live_runs_for_shutdown
 
     async def pause_runs() -> None:
-        paused = await pause_live_runs_for_shutdown()
+        paused = await asyncio.wait_for(pause_live_runs_for_shutdown(), 3.0)  # bounded: a run that will not pause is left to the reopen sweep (#8053)
         if paused:
             logger.info("Shutdown: paused %d live run(s) at their last checkpoint; Resume carries them on (#5357).", paused)
 
@@ -1350,12 +1356,6 @@ async def _teardown(app: FastAPI, *, parent_watcher, periodic_snapshot_task, bon
     # after Bonjour, Tailscale and unloading local models -- meant most quits never got here, leaving every
     # project with a WAL to replay at the next open (#5644; 2026-10-10).
     logger.info("Fichero API shutting down: closing projects")
-    from fichero_server.db.app import checkpoint_app_db
-
-    if app_db_started is not None:
-        await _step("let the app database finish opening", lambda: app_db_started)  # a seed mid-write is not closed under
-    await _step("checkpoint the projects", db_manager.checkpoint_all)  # first, fast: stopping runs below can outlast the app's wait
-    await _step("checkpoint the app database", checkpoint_app_db)
     await _step("close the projects", db_manager.close_all)
 
     # Await the start before stopping: a short-lived process (a test, a failed
