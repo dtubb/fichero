@@ -550,6 +550,7 @@
     "/api/workflow-execution/cache": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/workflow-execution/cache/stats": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/workflow-execution/execute": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
+    "/api/workflow-execution/run-tool": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/workflow-execution/runs/archive": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/workflow-execution/stream/{thread_id}": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
     "/api/workflow-execution/threads": "Current API reference index documents route families and the committed schema render, not per-path markdown callouts yet.",
