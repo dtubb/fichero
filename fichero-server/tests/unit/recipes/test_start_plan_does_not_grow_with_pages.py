@@ -340,7 +340,7 @@ def test_a_reload_after_a_save_does_not_join_the_plan_from_before_it(db, tmp_pat
     monkeypatch.setattr(routes, "StartPlan", lambda **kw: kw)
 
     def reload():
-        return routes.get_start_plan(http=SimpleNamespace(), folder_id=None, summary=False, first_pages=None, steps=None, db=db)
+        return routes.get_start_plan(http=SimpleNamespace(headers={}), folder_id=None, summary=False, first_pages=None, steps=None, db=db)
 
     async def reloaded():
         return json.loads((await reload()).body)
