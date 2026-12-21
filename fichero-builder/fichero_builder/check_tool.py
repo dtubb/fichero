@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, hosted_compile, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -599,6 +599,11 @@ _ALERTED: set = set()  # the runners already alerted in this ladder: one alert e
 
 def _runners(cfg: Config) -> tuple:
     return cfg.remotes or ((cfg.remote,) if cfg.remote else ())
+
+
+def _free_runners(cfg: Config) -> tuple:
+    """The ring's runners not marked down: how many things the ladder may fan out at once (#8279)."""
+    return tuple(x for x in _ring(cfg) if not _dead(x))
 
 
 def _ring(cfg: Config) -> tuple:
@@ -1622,16 +1627,25 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
     files = list(dict.fromkeys([*files, *(d for d in whole if d.endswith(".py"))]))
     whole = tuple(d for d in whole if not d.endswith(".py"))
     expected = len(_by_package(files)) + len(whole)
-    for fs in _by_package(files):
-        if runs and not runs[-1]["ok"] and not all_reds:
-            break
-        runs.append(_retry_flake(lambda fs=fs: pytest_rung(tree, fs, cfg, timeout_s, all_reds), pytest_rung(tree, fs, cfg, timeout_s, all_reds), "green-run"))
+    jobs = [lambda fs=fs: pytest_rung(tree, fs, cfg, timeout_s, all_reds) for fs in _by_package(files)]
     for d in whole:
-        if runs and not runs[-1]["ok"] and not all_reds:
-            break
         sel = tuple((only or {}).get(d, ()))  # tests-by-reach: only these package-relative files of the dir
         extra = (sel,) if sel else ()  # key off / no selection: the call keeps its four-argument shape
-        runs.append(_retry_flake(lambda d=d, extra=extra: whole_tests_rung(tree, d, cfg, timeout_s, *extra), whole_tests_rung(tree, d, cfg, timeout_s, *extra), "green-run"))
+        jobs.append(lambda d=d, extra=extra: whole_tests_rung(tree, d, cfg, timeout_s, *extra))
+    n = len(_free_runners(cfg))
+    if n >= 2 and len(jobs) >= 2:  # #8279: two or more free runners: the packages and dirs run at once, one per runner
+        with ThreadPoolExecutor(max_workers=min(n, len(jobs))) as pool:
+            firsts = [f.result() for f in [pool.submit(_in_thread, _MINE_ROOTS(), _KEY[0], j, slot=SLOT[0] + i) for i, j in enumerate(jobs)]]
+        for j, r in zip(jobs, firsts):  # the serial ladder's shape: a red stops the ones after it from the row (the work already ran)
+            # a load flake is retried alone, once the pool has finished, and none past the first red
+            runs.append(r := _retry_flake(j, r, "green-run"))
+            if not r["ok"] and not all_reds:
+                break
+    else:
+        for j in jobs:
+            if runs and not runs[-1]["ok"] and not all_reds:
+                break
+            runs.append(_retry_flake(j, j(), "green-run"))
     if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
         return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": [], "complete": True}
     row = next((r for r in runs if not r["ok"]), runs[-1])
@@ -1806,24 +1820,7 @@ def _guard_away(script: Path, cfg: Config) -> bool:
     return bool(cfg.remote_guards)
 
 
-_GUARD_DRIVER = """
-import json, os, shutil, subprocess, sys, tempfile, time
-p = json.load(sys.stdin)
-out = {}
-for name, argv in p["jobs"]:
-    b = tempfile.mkdtemp()
-    env = {"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin", **p["env"], **({p["bp"]: b} if p["bp"] else {})}
-    t = time.time()
-    try:
-        c = subprocess.run(argv, cwd=p["cwd"], env=env, capture_output=True, text=True, timeout=p["timeout"])
-        rc, o, e, to = c.returncode, c.stdout, c.stderr, False
-    except subprocess.TimeoutExpired as x:
-        rc, o, e, to = -9, str(x.stdout or ""), str(x.stderr or ""), True
-    shutil.rmtree(b, ignore_errors=True)
-    out[name] = {"exit_code": rc, "ok": rc == 0 and not to, "timed_out": to, "seconds": round(time.time() - t, 1),
-                 "stdout_tail": o[-4000:], "stderr_tail": e[-4000:]}
-print(json.dumps(out))
-"""
+GUARD_WORKERS = 4  # #8279: the remote guard batch runs this many guards at once on the runner (guards are light)
 
 
 def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
@@ -1843,8 +1840,11 @@ def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
         sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731
         jobs = [[s.stem, [py if a == _py(cfg) else sub(a) for a in _isolated(s, root, cfg)]] for s in scripts]
         env = {k: sub(v) for k, v in _env(root, cfg).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
-        payload = json.dumps({"jobs": jobs, "env": env, "cwd": rdir, "timeout": cfg.guard_timeout_s, "bp": cfg.base_path_env})
-        r = _ssh(host, f"{shlex.quote(py)} -I -c {shlex.quote(_GUARD_DRIVER)}", cfg.guard_timeout_s * len(jobs) + 60, payload.encode())
+        payload = json.dumps({"jobs": jobs, "env": env, "cwd": rdir, "timeout": cfg.guard_timeout_s, "bp": cfg.base_path_env,
+                              "workers": GUARD_WORKERS})
+        waves = -(-len(jobs) // GUARD_WORKERS)  # the guards run GUARD_WORKERS at a time: the ssh may take this many timeouts
+        r = _ssh(host, f"{shlex.quote(py)} -I -c {shlex.quote(guard_driver.SOURCE)}", cfg.guard_timeout_s * waves + 60,
+                 payload.encode())
         try:
             out = json.loads(r.stdout.decode().strip().splitlines()[-1]) if r.returncode == 0 else None
         except (ValueError, IndexError):
@@ -5528,7 +5528,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg, hosted=lambda: hosted_compile.run(root, head, cfg, lambda: push_blocker(root, pinned, since, head, scan()), lane, client.land_branch(root)))),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-        ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines else ())  # declared machines: on different slots at once (#6887)
+        ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines or len(_free_runners(cfg)) >= 2 else ())  # declared machines: on different slots at once (#6887)
     finally:
         drop_tree(root, tree)
         drop_tree(root, own)

@@ -19,7 +19,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, codemap, jail, journal, land_tool, landed, models
+from fichero_builder import check_tool, client, codemap, git_locks, jail, journal, land_tool, landed, models
 
 SCRIPTS = client.scripts_dir()  # the checkout's scripts; do_review takes [harness].scripts_dir from the pinned rules
 
@@ -217,6 +217,7 @@ def do_rebase(a, branch: str) -> str:
     rebase the identity is re-baked once more at HEAD and, if that changed it, committed citing `[check].rebake_issue` with the
     lane's own trailers. One `rebake` journal row each."""
     q, g, wt = shlex.quote, shlex.quote(jail_git()), shlex.quote(str(a.worktree))
+    git_locks.clear(lambda s: as_worker(a, s), str(a.worktree), a.name, git=jail_git())  # #8308: a killed git's lock must not stall this rebase
     before = as_worker(a, f"{g} -C {wt} rev-parse HEAD").stdout.strip()
     stashes = as_worker(a, f"{g} -C {wt} stash list").stdout.count("\n")
     # 2026-11-26 (app-bugs files-batch, builder-batch ci-actions-1): a worker told to rebase MERGED origin instead and resolved the
@@ -430,6 +431,7 @@ def do_fetch(a, repo: str, branch: str) -> str:
     state = shared_state(a)
     bundle = state / f"work-{a.name}.bundle"
     q = shlex.quote
+    git_locks.clear(lambda s: as_worker(a, s), str(a.worktree), a.name, git=jail_git())  # #8308
     r = as_worker(a, f"mkdir -p {q(str(state))} && rm -f {q(str(bundle))} && {q(jail_git())} -C {q(str(a.worktree))} bundle create "
                      f"{q(str(bundle))} origin/{q(branch)}..HEAD && chmod a+r {q(str(bundle))}")
     ref = f"refs/heads/work-{a.name}"
