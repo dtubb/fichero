@@ -1,5 +1,7 @@
 # Local Runtimes and Providers — how each model runs — Design Spec (#5367)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps how each runtime on this Mac ships, loads and stays resident.
+
 > **Consolidating design:** `ai/where-models-run.md` (#5582) owns choosing a model together with where it runs, local or remote, under one job model; this spec keeps how each runtime on this Mac ships and loads.
 
 > Milestone: ai-settings

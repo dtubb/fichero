@@ -1,5 +1,7 @@
 # Runner reliability — one contract for every place work runs — Design Spec (#6354, #6675)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps the table of failure kinds, pause or fail, and Continue.
+
 > Milestone: recipes-run (the open issues sit there, in `activity` and in `ai-settings` until the milestone hygiene in
 > "Issue triage" below is done; this spec names no milestone of its own on purpose)
 > Manual: TBD — a "When a run stops" section: what a paused run looks like, what Continue does, which problems Fichero

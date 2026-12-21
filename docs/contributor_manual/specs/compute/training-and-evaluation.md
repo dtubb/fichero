@@ -1,5 +1,7 @@
 # Compute — Training, evaluating and choosing models — Design Spec (#5440)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps the scorers, the A/B table and the evaluation job.
+
 > Milestone: remote-compute
 > Manual: TBD — "Training your own model, and knowing whether it helped": Train a Model… on a
 > folder; what is proposed from what you corrected; where it trains and what it costs; watching
