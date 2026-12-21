@@ -514,8 +514,10 @@ def apply_memory_limit(conn: duckdb.DuckDBPyConnection, key: str | None = None) 
         with _instances_lock:
             known = key in _instances
             refs = _instances.setdefault(key, [])
-            if len(refs) < _REFS_PER_INSTANCE:
-                refs.append(ref)
+            # The newest connections are kept: once the old ones are closed, only a recent one still answers, and an
+            # instance with no answering ref is dropped and left at DuckDB's default 80% of RAM (#8291).
+            refs.append(ref)
+            del refs[:-_REFS_PER_INSTANCE]
             expected = _applied.get(key)
         # Joined an instance that already has its share: its limit is what we set (a reopened one is back at default).
         # (DuckDB prints a size rounded -- "1.6 GiB" -- so "the same" is within 6%, not to the byte.)

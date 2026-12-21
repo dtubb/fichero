@@ -290,3 +290,18 @@ def test_a_global_library_that_grows_in_the_session_is_reshared_at_the_next_conn
     assert _near(_limit(glob), _limit(lib))  # two libraries now, sharing alike
     for c in (glob, lib):
         c.close()
+
+
+def test_a_file_reopened_more_times_than_the_remembered_connections_stays_capped(tmp_path, monkeypatch):
+    """The 5th connection to one file used to be left unremembered; with the first four closed, the instance was
+    forgotten and ran at DuckDB's default (#8291)."""
+    monkeypatch.setattr(ds, "physical_memory_bytes", lambda: 16 * GIB)
+    for _ in range(ds._REFS_PER_INSTANCE):
+        _open(tmp_path, "a").close()
+    kept = _open(tmp_path, "a")  # the connection after the remembered ones
+    again = _open(tmp_path, "a")
+    ds._rebalance()
+    assert len(ds._instances) == 1
+    assert _near(_limit(again), 16 * GIB * ds.BUDGET_FRACTION)
+    kept.close()
+    again.close()
