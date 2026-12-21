@@ -60,7 +60,7 @@ SUGGESTED_SUBFOLDERS: dict[str, str] = {
 # Current folder-organization backlog: folder -> (file count at baseline 2026-11-15, note). A count above it fails; drop
 # entries as directories are split. Regenerate with --generate only to LOWER counts.
 KNOWN_VIOLATIONS: dict[str, tuple[int, str]] = {
-    'Models': (357, '#1944 — 53 Swift files directly in Models'),
+    'Models': (355, '#1944 — 53 Swift files directly in Models'),
     'Services': (220, '#1944 — 60 Swift files directly in Services'),
     'Views/Auth': (1, 'baseline 2026-11-15'),
     'Views/Components': (28, '#1944 sibling — 19 files; grew by DragPreviewLabel (2026-08-09)'),
