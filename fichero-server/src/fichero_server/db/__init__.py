@@ -8924,10 +8924,10 @@ class Database(DatabaseEmbeddingMixin):
             if table in self._tables_created:
                 return
 
-            def _execute_locked(sql: str):
+            def _execute_locked(sql: str, params: Any | None = None):
                 for attempt in range(_DUCKDB_WRITE_CONFLICT_RETRIES + 1):
                     try:
-                        return self.conn.execute(sql)
+                        return self.conn.execute(sql, params)
                     except duckdb.Error as exc:
                         if (down := volume_dropped.classify(self.path, exc)) is not None:
                             raise down from exc
