@@ -263,7 +263,8 @@ extension SidebarView {
         // builds the client-side virtual workflow hierarchy — workflows
         // reach the tree as engine-mirrored document nodes instead. The
         // append stays as the one-line reversal point.
-        if FeatureManager.shared.isWorkflowsEnabled && libraryId == LibraryManager.globalLibraryId {
+        if FeatureManager.shared.isWorkflowsEnabled
+            && FeatureManager.shared.isMainWindowWorkflowsEnabled && libraryId == LibraryManager.globalLibraryId {
             items.append(contentsOf: buckets.workflowItems)
         }
 

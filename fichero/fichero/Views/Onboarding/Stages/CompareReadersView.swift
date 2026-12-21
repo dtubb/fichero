@@ -12,7 +12,10 @@ struct CompareReadersView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let failure = store.failure {
-                Label(failure, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                HStack {
+                    Label(failure, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+                    if store.model == nil { Button("Try Again") { store.start() } }
+                }
             }
             if let model = store.model {
                 if let empty = model.emptyState {
@@ -23,10 +26,15 @@ struct CompareReadersView: View {
                     content(model)
                 }
             } else if store.failure == nil {
-                ProgressView().controlSize(.small)
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(CompareViewModel.waitingWords).font(.callout).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("compare.waiting")
+                    Button("Stop") { store.stop() }.controlSize(.small)
+                }
             }
         }
-        .task { await store.load() }
+        .onAppear { store.start() }
         .focusable()
         .onKeyPress(phases: .down) { press in handle(press) }
     }
@@ -118,9 +126,10 @@ struct CompareReadersView: View {
                             model.visibleReaders.contains { $0.id == pair.element.id }
                         }, id: \.offset) { index, reader in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(row.texts[index] ?? "").font(.callout).textSelection(.enabled)
+                                Text(Self.marked(row.texts[index] ?? "", against: row.differs ? Self.otherText(row, than: index) : nil))
+                                    .font(.callout).textSelection(.enabled)
                                 if row.texts[index] != nil, row.differs, row.canPick {
-                                    Button("Use This") { Task { await store.pick(readerId: reader.id, onLine: row.id) } }
+                                    Button("Use This Reading") { Task { await store.pick(readerId: reader.id, onLine: row.id) } }
                                         .controlSize(.small)
                                 }
                             }
@@ -134,30 +143,40 @@ struct CompareReadersView: View {
                     .accessibilityLabel(model.rowAnnouncement(row))
                 }
             } header: {
-                HStack(alignment: .top) {
-                    ForEach(model.visibleReaders, id: \.id) { reader in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(reader.label).font(.callout.weight(.medium))
-                            if let why = model.notReadBecause(reader: reader.id) {
-                                Text(why).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(model.columnLabel(reader))
-                    }
-                }
-                if CompareViewModel.usesPager(model.platform) {
-                    HStack(spacing: 6) {  // the sample strip: a dot per candidate
-                        ForEach(Array(model.pagerDots.enumerated()), id: \.offset) { _, isCurrent in
-                            Circle().fill(isCurrent ? Color.accentColor : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
-                        }
-                    }
-                    .accessibilityHidden(true)
-                }
+                sideBySideHeader(model)
             }
         }
         .listStyle(.plain)
+    }
+
+    /// The column heads: a reader's name, its figure in words or why it did not read the page, and the sample strip.
+    @ViewBuilder
+    private func sideBySideHeader(_ model: CompareViewModel) -> some View {
+        HStack(alignment: .top) {
+            ForEach(model.visibleReaders, id: \.id) { reader in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(reader.label).font(.callout.weight(.medium))
+                    if let figure = model.headFigure(reader: reader.id) {
+                        Text(figure).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("compare.figure.\(reader.id)")
+                    }
+                    if let why = model.notReadBecause(reader: reader.id) {
+                        Text(why).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(model.columnLabel(reader))
+            }
+        }
+        if CompareViewModel.usesPager(model.platform) {
+            HStack(spacing: 6) {  // the sample strip: a dot per candidate
+                ForEach(Array(model.pagerDots.enumerated()), id: \.offset) { _, isCurrent in
+                    Circle().fill(isCurrent ? Color.accentColor : Color.secondary.opacity(0.4)).frame(width: 7, height: 7)
+                }
+            }
+            .accessibilityHidden(true)
+        }
     }
 
     /// One text per line, from the readers the legend has on; a click on a legend entry switches that reader off.
@@ -192,13 +211,34 @@ struct CompareReadersView: View {
                 }
                 .accessibilityIdentifier("compare.wipe")
             List(model.rows) { row in
-                let first = row.texts.first.flatMap { $0 } ?? ""
-                let second = row.texts.dropFirst().first.flatMap { $0 } ?? ""
-                let cut = model.charactersOnA(of: first)
-                Text(String(first.prefix(cut)) + String(second.dropFirst(min(second.count, cut)))).font(.callout)
+                let sides = model.wipeSides(of: row)
+                HStack(alignment: .top) {
+                    Text(sides.left).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+                    Divider()
+                    Text(sides.right).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .listStyle(.plain)
         }
+    }
+}
+
+extension CompareReadersView {
+    /// The first other reader's text on the line, what a reading is marked against.
+    static func otherText(_ row: CompareViewModel.Row, than index: Int) -> String? {
+        row.texts.enumerated().first { $0.offset != index && $0.element != nil }?.element ?? nil
+    }
+
+    /// A reading with the characters its counterpart lacks in bold and underlined: a mark that does not rest on colour.
+    static func marked(_ text: String, against other: String?) -> AttributedString {
+        var out = AttributedString()
+        let offsets = other.map { CompareViewModel.differingOffsets(of: text, against: $0) } ?? []
+        for (offset, character) in text.enumerated() {
+            var piece = AttributedString(String(character))
+            if offsets.contains(offset) { piece.inlinePresentationIntent = .stronglyEmphasized; piece.underlineStyle = .single }
+            out += piece
+        }
+        return out
     }
 }
 

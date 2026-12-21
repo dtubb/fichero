@@ -17,6 +17,8 @@ struct RecipeReadyFields: View {
     /// Start, pressed in the last box beside the total and why it waits (#5840).
     var onStart: () -> Void = {}
     var isStarting = false
+    /// Open the Recipes window on a step by its id; the host closes Set Up first. nil hides the button.
+    var onOpenInEditor: ((String) -> Void)?
 
     var body: some View {
         // Native grouped sections, as System Settings draws them (#5840): a box per step, then the parts.
@@ -84,6 +86,12 @@ struct RecipeReadyFields: View {
                 if let step = recipe.steps.first(where: { $0.id == stepId }) {
                     RecipeStepRunLine(store: store, step: step)
                     RecipeStepChainLine(store: store, stepId: step.id)
+                    if let onOpenInEditor {
+                        // Open item (#7704): a recipe step carries no saved-workflow id;
+                        // the step's id names the Recipes row until the engine returns one.
+                        Button("Open in the Editor") { onOpenInEditor(step.id) }
+                            .accessibilityIdentifier("recipes-window.way-in.set-up-ready")
+                    }
                 }
             }
         case .runsByItself:

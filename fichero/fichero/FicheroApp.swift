@@ -477,6 +477,7 @@ struct FicheroApp: App {
             // Its item sits in the singleton-windows section, directly under Activity's automatic item, with its own chord.
             CommandGroup(after: .singleWindowList) {
                 ModelsWindowMenuButton()
+                RecipesWindowMenuButton()
             }
 
             // File menu - Database/Library management
@@ -663,6 +664,9 @@ struct FicheroApp: App {
 
         // The Models and Providers window (#6588), its own scene file.
         ModelsWindowScene(appState: appState, libraryManager: libraryManager, observer: appExecutionObserver)
+
+        // The Recipes window (`recipes-window.window.opens-on-the-row`), its own scene file.
+        RecipesWindowScene(appState: appState, libraryManager: libraryManager, observer: appExecutionObserver)
 
         // Activity monitor (#2546 / B2): the poppable live workflow monitor —
         // the window's root IS the hierarchical outline table. Resolves the

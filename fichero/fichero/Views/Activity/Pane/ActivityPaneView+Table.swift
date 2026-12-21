@@ -295,6 +295,15 @@ extension ActivityPaneView {
             }
             .disabled(!verb.isEnabled(for: rows))
         }
+        // Open item (#7704, recipes-window.way-in.activity): a row carries no saved-workflow id, so Show in Recipes opens the row's project
+        // recipe; it opens the step once the activity tree names the workflow a step ran.
+        if let libraryId = rows.first?.libraryId, rows.count == 1 {
+            Divider()
+            Button("Show in Recipes") {
+                RecipesWindowRequest.shared.show(RecipesWindowModel.recipeRow(libraryId: libraryId))
+                openWindow(id: RecipesWindowModel.windowID)
+            }
+        }
         // No Read Again beside Retry: Retry runs a failed run again over its unread pages (`activity.pane.verbs-one-word-each`).
     }
 

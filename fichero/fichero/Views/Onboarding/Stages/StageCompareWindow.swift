@@ -2,7 +2,7 @@ import FicheroAPIClient
 import SwiftUI
 
 /// A page opened from Compare on These Pages (`source.onboard.stages.compare-results-per-model`, #5856): the page's
-/// picture with each model's lines drawn on it, one model at a time or all side by side, and Use This One for each.
+/// picture with each model's lines drawn on it, one model at a time or all side by side, and Use This for each.
 /// The picture comes by storage like every thumbnail (no local path); the shapes are the engine's, normalised to the
 /// page, so they scale to any size.
 struct StageCompareWindow: View {
@@ -31,6 +31,10 @@ struct StageCompareWindow: View {
                 }
                 .pickerStyle(.menu).fixedSize()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+            if shown.isEmpty {
+                Text("No model has lines on this page yet.").font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("stage.compare.empty")
             }
             StageCompareColumns(pageId: pageId, candidates: shown, useThis: useThis.map { use in { use($0); dismiss() } })
             if let readers { Divider(); CompareReadersView(store: readers) }
@@ -90,11 +94,11 @@ struct StageCompareColumns: View {
                 .overlay { ShapesOverlay(shapes: page?.shapes ?? []) }
                 .frame(width: width)
             if let reading = page?.readings?.first?.text, !reading.isEmpty {
-                Text(reading).font(.callout).lineLimit(8).textSelection(.enabled)
+                Text(reading).font(.callout).textSelection(.enabled)
                     .frame(maxWidth: width, alignment: .leading)
             }
             if let useThis {
-                Button("Use This One") { useThis(candidate) }
+                Button("Use This") { useThis(candidate) }
             }
         }
     }

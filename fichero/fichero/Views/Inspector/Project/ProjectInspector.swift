@@ -23,6 +23,7 @@ struct ProjectInspector: View {
     // Optional (#4703): the Inspector is a boundary that does not inherit the window's environment, where a
     // non-optional read traps. Set Up… falls back to the one LibraryManager; sharing needs the app's state.
     @Environment(LibraryManager.self) private var libraryManager: LibraryManager?
+    @Environment(\.openWindow) private var openWindow
     // @AppStorage, not a plain defaults read, so the host mark follows the Sharing switch live.
     @AppStorage(RemoteAccessConfig.hostingEnabledKey) private var hostingEnabled = false
     @Environment(AppState.self) private var appState: AppState?
@@ -71,6 +72,11 @@ struct ProjectInspector: View {
                     InspectorProjectLayers(store: recipeStore)
                 }
                 Button("Set Up…") { (libraryManager ?? LibraryManager.shared).requestSetUp(for: library.id) }
+                Button("Edit…") {
+                    RecipesWindowRequest.shared.show(RecipesWindowModel.recipeRow(libraryId: library.id))
+                    openWindow(id: RecipesWindowModel.windowID)
+                }
+                .accessibilityIdentifier("recipes-window.way-in.inspector-edit")
             }
             // `ai.cloud.switch-in-the-project` (#6022 place 1): on, off, or the app's Settings answer.
             if let recipeStore {

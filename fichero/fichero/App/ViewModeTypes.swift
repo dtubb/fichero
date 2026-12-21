@@ -77,8 +77,12 @@ enum SidebarMode: String, CaseIterable {
     /// (the #4703 restored-state crash class). Mirrors the existing
     /// `"search"` pattern for `AppViewMode` (`ContentView+Persistence.swift:
     /// 69-72`).
+    @MainActor
     static func restored(from rawValue: String) -> SidebarMode {
-        SidebarMode(rawValue: rawValue) ?? .library
+        let mode = SidebarMode(rawValue: rawValue) ?? .library
+        // A workspace saved in the hidden Workflows mode opens in Library (`recipes-window.main-window.saved-workspace-falls-back`).
+        if mode == .workflows && !FeatureManager.shared.isMainWindowWorkflowsEnabled { return .library }
+        return mode
     }
 }
 
@@ -87,7 +91,7 @@ extension String {
     /// `$sidebarModeRaw.asSidebarMode` is the same binding on every render, where a
     /// `Binding(get:set:)` is new each time and re-runs every view it is handed to.
     var asSidebarMode: SidebarMode {
-        get { SidebarMode.restored(from: self) }
+        get { MainActor.assumeIsolated { SidebarMode.restored(from: self) } }
         set { self = newValue.rawValue }
     }
 }

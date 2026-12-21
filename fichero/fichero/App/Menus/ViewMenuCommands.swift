@@ -173,7 +173,7 @@ struct SidebarModeSection: View {
                 }
             }
 
-            if featureManager.isWorkflowsEnabled {
+            if featureManager.showsWorkflowsInMainWindow {
                 SidebarModeButton(
                     mode: .workflows,
                     label: SidebarMode.workflows.label,

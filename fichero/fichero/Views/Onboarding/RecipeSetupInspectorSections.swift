@@ -32,6 +32,7 @@ struct TopicExplanation: View {
 struct InspectorRecipeSection: View {
     let library: LibraryManager.LibraryReference?
     @Environment(LibraryManager.self) private var libraryManager
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         if let library {
@@ -47,8 +48,14 @@ struct InspectorRecipeSection: View {
                 InspectorProjectLanguages(store: store)
                 InspectorProjectLayers(store: store)
                 InspectorProjectEmbedding(library: library)
-                Button("Set Up…") { libraryManager.requestSetUp(for: library.id) }
-                    .controlSize(.small)
+                HStack {
+                    Button("Set Up…") { libraryManager.requestSetUp(for: library.id) }
+                    Button("Edit…") {
+                        RecipesWindowRequest.shared.show(RecipesWindowModel.recipeRow(libraryId: library.id))
+                        openWindow(id: RecipesWindowModel.windowID)
+                    }
+                }
+                .controlSize(.small)
             }
             // Each step's name and explanation (the job and topic registries).
             .task { await store.loadJobs() }

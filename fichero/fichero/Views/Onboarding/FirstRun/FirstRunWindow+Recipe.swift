@@ -54,7 +54,13 @@ extension FirstRunWindow {
                     keptExports: project?.keptExportStore,
                     project: project,
                     onStart: { startFromReady() },
-                    isStarting: isSaving
+                    isStarting: isSaving,
+                    onOpenInEditor: { stepId in
+                        // Close Set Up, then open the window on the step.
+                        dismiss()
+                        RecipesWindowRequest.shared.show(.step(stepId))
+                        openWindow(id: RecipesWindowModel.windowID)
+                    }
                 )
                 .id(Self.scrollResetID(for: step))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
