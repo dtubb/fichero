@@ -2883,6 +2883,11 @@ class TestEmbeddingsModelLoading:
             def __init__(self, *, model_name: str, cache_dir: str, threads=None, **kwargs):
                 calls.append({"model_name": model_name, "cache_dir": cache_dir})
 
+            @staticmethod
+            def _list_supported_models():
+                # embed_process._model_files reads fastembed's model list to find the files to fetch.
+                return []
+
             def embed(self, texts):
                 for _ in texts:
                     yield [0.1, 0.2]
