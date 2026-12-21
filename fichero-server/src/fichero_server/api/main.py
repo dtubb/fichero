@@ -2798,9 +2798,7 @@ from fichero_server.api.routes.citation import (  # noqa: E402
     rendering as citation_rendering,
     usages as citation_usages,
 )
-from fichero_server.api.routes.claim import (  # noqa: E402
-    links as claim_links,
-)
+from fichero_server.api.routes.claim import links as claim_links  # noqa: E402
 from fichero_server.api.routes.document import (  # noqa: E402
     annotations,
     artifacts,
@@ -2839,13 +2837,8 @@ from fichero_server.api.routes.entity import (  # noqa: E402
     entities,
     inspector as entity_inspector, taxonomy as entity_taxonomy_routes,
 )
-from fichero_server.api.routes.ingest import (  # noqa: E402
-    export,
-    image_editing,
-)
-from fichero_server.api.routes.interpretation import (  # noqa: E402
-    canvas,
-)
+from fichero_server.api.routes.ingest import export, image_editing  # noqa: E402
+from fichero_server.api.routes.interpretation import canvas  # noqa: E402
 from fichero_server.api.routes.library import (  # noqa: E402
     entity_types as library_entity_types,
     items as library_items,
@@ -2885,37 +2878,7 @@ _api_stamp("route imports complete")
 
 RouteSpec = tuple[object, str, list[str]]
 
-
-class _LazyRouter:
-    """A route group's router, imported only when its tier registers it (#8258).
-
-    A tier-hidden group has no routes at that tier, so its module (and the libraries it pulls in) is never imported.
-    `public_prefix` is the group's key in ROUTE_PREFIX_TIERS; a test checks it against the real router's.
-    """
-
-    def __init__(self, module: str, attribute: str, public_prefix: str) -> None:
-        self.module = module
-        self.attribute = attribute
-        self.public_prefix = public_prefix
-
-    def resolve(self) -> object:
-        import importlib
-
-        return getattr(importlib.import_module(self.module), self.attribute)
-
-
-class _LazyRouteModule:
-    """Stands in for a route module whose group a tier may hide: `.router` is a `_LazyRouter`, so nothing imports (#8258)."""
-
-    def __init__(self, module: str, **public_prefixes: str) -> None:
-        self._module = module
-        self._public_prefixes = public_prefixes
-
-    def __getattr__(self, attribute: str) -> _LazyRouter:
-        if attribute.startswith("_") or attribute not in self._public_prefixes:
-            raise AttributeError(attribute)
-        return _LazyRouter(self._module, attribute, self._public_prefixes[attribute])
-
+from fichero_server.api.lazy_routes import LazyRouter as _LazyRouter, hidden_route_modules  # noqa: E402
 
 # The tier-hidden route groups (a prefix in ROUTE_PREFIX_TIERS). `TYPE_CHECKING` carries the real import for readers and
 # for scripts/check_duplicate_paths.py, which maps a route name to its file from it; at run time the name is a stand-in.
@@ -2959,46 +2922,7 @@ if TYPE_CHECKING:
     from fichero_server.api.routes import workflow_execution
     from fichero_server.api.routes.workflow import workflows
 else:
-    activity = _LazyRouteModule("fichero_server.api.routes.system.activity", router="/api/activity")
-    activity_history = _LazyRouteModule("fichero_server.api.routes.system.activity_history", router="/api/activity")
-    batch = _LazyRouteModule("fichero_server.api.routes.workflow.batch", router="/api/batches")
-    chains = _LazyRouteModule("fichero_server.api.routes.workflow.chains", router="/api/chains")
-    chat = _LazyRouteModule("fichero_server.api.routes.system.chat", router="/api/chat")
-    claim_curation = _LazyRouteModule("fichero_server.api.routes.claim.curation", router="/api/claims", kg_claims_router="/api/kg")
-    claims = _LazyRouteModule("fichero_server.api.routes.claim.claims", router="/api/claims")
-    hermeneutics = _LazyRouteModule("fichero_server.api.routes.interpretation.hermeneutics", router="/api/hermeneutics")
-    iiif = _LazyRouteModule("fichero_server.api.routes.ingest.iiif", router="/api/iiif", source_router="/api/iiif")
-    integrations = _LazyRouteModule("fichero_server.api.routes.mcp.integrations", router="/api/integrations")
-    kg_claim_analysis = _LazyRouteModule("fichero_server.api.routes.kg.claim_analysis", router="/api/kg")
-    kg_claim_search = _LazyRouteModule("fichero_server.api.routes.kg.claim_search", router="/api/kg")
-    kg_comments = _LazyRouteModule("fichero_server.api.routes.kg.comments", router="/api/kg")
-    kg_curation_rules = _LazyRouteModule("fichero_server.api.routes.kg.curation_rules", router="/api/kg")
-    kg_entity_curation = _LazyRouteModule("fichero_server.api.routes.kg.entity_curation", kg_entities_router="/api/kg", router="/api/kg")
-    kg_graph = _LazyRouteModule("fichero_server.api.routes.kg.graph", router="/api/kg")
-    kg_inclusion = _LazyRouteModule("fichero_server.api.routes.kg.inclusion", router="/api/kg")
-    kg_nlp_draft_purge = _LazyRouteModule("fichero_server.api.routes.kg.nlp_draft_purge", router="/api/kg")
-    kg_predictions = _LazyRouteModule("fichero_server.api.routes.kg.predictions", router="/api/kg")
-    kg_pykeen = _LazyRouteModule("fichero_server.api.routes.kg.pykeen", router="/api/kg")
-    kg_rebuild = _LazyRouteModule("fichero_server.api.routes.kg.rebuild", router="/api/kg")
-    kg_render = _LazyRouteModule("fichero_server.api.routes.kg.render", router="/api/kg", bio_router="/api/kg")
-    kg_review = _LazyRouteModule("fichero_server.api.routes.kg.review", router="/api/kg")
-    kg_review_precision = _LazyRouteModule("fichero_server.api.routes.kg.review_precision", router="/api/kg")
-    kg_search = _LazyRouteModule("fichero_server.api.routes.kg.search", router="/api/kg")
-    kg_sparql = _LazyRouteModule("fichero_server.api.routes.kg.sparql", router="/api/kg")
-    kg_triangulation = _LazyRouteModule("fichero_server.api.routes.kg.triangulation", router="/api/kg")
-    mcp_servers = _LazyRouteModule("fichero_server.api.routes.mcp.servers", router="/api/mcp-servers")
-    mcp_tools = _LazyRouteModule("fichero_server.api.routes.mcp.tools", router="/api/mcp")
-    model_comparison = _LazyRouteModule("fichero_server.api.routes.ai.model_comparison", router="/api/model-comparison")
-    models = _LazyRouteModule("fichero_server.api.routes.ai.models", router="/api/models")
-    providers = _LazyRouteModule("fichero_server.api.routes.ai.providers", router="/api/providers")
-    research_agents = _LazyRouteModule("fichero_server.api.routes.research.agents", router="/api/research")
-    schedules = _LazyRouteModule("fichero_server.api.routes.workflow.schedules", router="/api/schedules")
-    triggers = _LazyRouteModule("fichero_server.api.routes.workflow.triggers", router="/api/triggers")
-    workers_routes = _LazyRouteModule("fichero_server.api.routes.workers", router="/api/workers")
-    workflow_execution = _LazyRouteModule("fichero_server.api.routes.workflow_execution", router="/api/workflow-execution")
-    workflows = _LazyRouteModule("fichero_server.api.routes.workflow.workflows", router="/api/workflows")
-
-
+    globals().update(hidden_route_modules())
 
 _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (activity.router, "/api", ["activity"]),
