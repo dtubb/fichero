@@ -355,7 +355,7 @@ class ActionRegistry:
                 # here so it commits or rolls back with the change that made it stale.
                 refreshed = page_text_cache.refresh_in_transaction(db, spec, name, params)
                 # Its re-embed is queued in the same transaction: a crash cannot lose it (#5359).
-                page_text_cache.queue_reembed(db, refreshed)
+                page_text_cache.queue_reembed(db, refreshed, run_id=ctx.run_id, library=ctx.library_path)
                 # And the rewrite of its files in any synced folder (#4952).
                 touched = [*refreshed, *spec.document_ids]
                 sync_folder.queue_rewrites(db, touched, watched=_waited_on(ctx, touched))
@@ -381,7 +381,7 @@ class ActionRegistry:
         else:
             result, spec = reg.execute(db, params, ctx)
             refreshed = page_text_cache.refresh_in_transaction(db, spec, name, params)
-            page_text_cache.queue_reembed(db, refreshed)
+            page_text_cache.queue_reembed(db, refreshed, run_id=ctx.run_id, library=ctx.library_path)
             touched = [*refreshed, *spec.document_ids]
             sync_folder.queue_rewrites(db, touched, watched=_waited_on(ctx, touched))
             sync_folder.queue_arrangement(db, name)
