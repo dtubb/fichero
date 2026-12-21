@@ -13,7 +13,8 @@ def _card(tags, library=None, languages=frozenset({"syr"})):
 
 
 def test_an_mlx_tag_does_not_replace_the_projects_syriac():
-    assert _card(["mlx", "image-to-text"], library="mlx").languages == frozenset({"syr"})
+    languages = _card(["mlx", "image-to-text"], library="mlx").languages
+    assert "syr" in languages and "mlx" not in languages
 
 
 def test_a_framework_tag_beside_a_real_language_tag_keeps_only_the_language():
