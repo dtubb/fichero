@@ -439,7 +439,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             return target["step"]
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
                               "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
-                              **({"milestone": milestone} if milestone else {})})  # #7769: burn.continue_lane reads it when the lane lost its own
+                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]]) if (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
     return ""
@@ -944,7 +944,7 @@ def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Pro
     s["fix_rounds"] = s.get("fix_rounds", 0) + 1
     s.setdefault("fix_findings", []).append(findings[-1500:])
     live = handles.get(lane["id"])
-    if live is not None and procs.alive(live) and not s.get("model_up"):  # the findings into the running session (never when the step runs on the model up: a session of its own) (dev-workflows.run.loop-tell)
+    if live is not None and procs.alive(live) and not s.get("model_up") and (not s.get("sized") or models.step_model(s, "sonnet") == s.get("ran_on")):  # the findings into the running session (never when the step runs on the model up, nor a sized step whose model moved up after this red: a session of its own) (dev-workflows.run.loop-tell)
         lane["seq"] += 1
         procs.send(lane, text)
         move(s, "sent", f"fix brief, round {s['rounds']}: {why}")
@@ -1357,16 +1357,16 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                         journal.append("queue", lane=lane["id"], step=s["step"], state="brief-issues", detail="the milestone's issues appended to the brief")
                 except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
                     return block(s, f"the milestone's issues could not be fetched for the brief: {e}"[:300], actions=("retry", "park"))
-            if h is not None and (s.get("model_up") or lane.get("session_model_up")):  # a model-up round is a session of its own: never the lane's live one, and never left running for the next step
+            if h is not None and (s.get("model_up") or s.get("sized") or lane.get("session_model_up")):  # a model-up round is a session of its own: never the lane's live one, and never left running for the next step
                 procs.stop(lane)
                 del handles[lane["id"]]
                 lane["feed"], h = "", None
-                journal.append("queue", lane=lane["id"], step=s["step"], state="session-fresh", detail=(f"this step runs one round on {s['model_up']}: a session of its own" if s.get("model_up")
+                journal.append("queue", lane=lane["id"], step=s["step"], state="session-fresh", detail=(f"this step runs on {s.get('model_up') or s['sized']}: a session of its own" if s.get("model_up") or s.get("sized")
                                else f"the live session was started for another step's round on {lane['session_model_up']}: this step runs on the lane's model"))
             if h is None:
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
-                lane["session_model_up"] = s.get("model_up", "")
+                lane["session_model_up"] = s.get("model_up") or s.get("sized", "")
                 lane["session_pid"] = getattr(handles[lane["id"]], "pid", 0)  # #6589: a restarted loop adopts a session whose window was renamed by this pid
                 s["session"], lane["session_steps"] = "fresh", 0
             else:
@@ -1489,7 +1489,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"))
         if not row.get("moved") and not procs.ahead_of_origin(lane):  # #6507: a retried batch's commits predate this session; the tree past origin counts
             return block(s, "the worker said DONE with no commit on this step")
-        s["context"], s["window"], s["model"], s["left"] = row.get("context") or 0, row.get("window") or 0, row.get("model") or "", row.get("left") or []
+        s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: row[k] for k in ("usd", "seconds", "tokens_first") if row.get(k) is not None})  # #8216: usd, seconds and tokens_first feed `builder model-report`
         if bad := [x["part"] for x in s["left"] if x["part"] not in parts_of(Path(s["brief"]).read_text())]:  # before any check or push
             s["left"] = []
             return block(s, f"the worker left part(s) {bad} that the brief does not have (its parts: {sorted(parts_of(Path(s['brief']).read_text()))}); "
@@ -6051,7 +6051,7 @@ def real_procs(root) -> Procs:
 
     def start(lane, step):
         model, live = model_for(lane)
-        model = models.up_model(model, step.get("model_up", ""))  # local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
+        step["ran_on"] = model = models.up_model(models.step_model(step, model), step.get("model_up", ""))  # #8216: a sized step's model, one up after a red; local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
         kind = worker_kind(live, lane.get("role", ""))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
         a = ns(lane, step)
         a.pinned = work.ensure_pinned(str(root), step["brief"], land_tool.resolve_branch(repo, branch))  # #6466: the worker imports fichero_builder from here

@@ -208,6 +208,8 @@ def main(argv=None) -> int:
     wm = sub.add_parser("worker-measure", help="pages a minute of a worker's tree against the land branch's, on the runner ([check].worker_test_remote, [check].measure_folder) under its heavy lock: --steps regions,segment,read [--pages 30] [--base REF] [--wait-min N]; exit 0 measured, 2 could not run (no figure)")
     wm.add_argument("--steps", default="regions,segment,read"), wm.add_argument("--pages", type=int, default=30), wm.add_argument("--base", default=None, help="the land branch's tree; default origin/<[land].branch>"), wm.add_argument("--root", default="."), wm.add_argument("--state", help="where the journal lives")
     wm.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
+    mr = sub.add_parser("model-report", help="per step kind and model: steps, first-time-green rate, rounds, seconds, USD and tokens before the first commit, from the queue's landed steps")
+    mr.add_argument("--state", help="where the journal lives")
     tr_ = sub.add_parser("try", description=(_TRY_HELP := "run this worktree's committed tests (--tests PATH...) or guards (--guards check_x...) on GitHub's hosted runners, through the loop: "
                          "no credential here, a push scan first, one try per lane. A try NEVER lands anything: it only reports. When GitHub's share is full it runs here instead and says so (FELL BACK); exit 0 green, 1 red, 2 refused or no result"), help=_TRY_HELP)
     tr_.add_argument("--tests", nargs="+", default=[]), tr_.add_argument("--guards", nargs="+", default=[]), tr_.add_argument("--lane", default=""), tr_.add_argument("--root", default=".")
@@ -452,6 +454,12 @@ def main(argv=None) -> int:
         rc, msg = check_tool.worker_measure(a.root, check_tool.load(Path(a.root)), [x for x in a.steps.split(",") if x], a.pages, a.wait_min, a.base)
         print(msg)
         return rc
+    if a.cmd == "model-report":
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        from fichero_builder import queue
+        for r in models.report([x for lane in queue.load() for x in lane["steps"]]):
+            print(f"{r['kind']:13} {r['model']:7} steps={r['steps']} first-green={r['first_green']:.0%} rounds={r['rounds']} seconds={r['seconds']} usd={r['usd']} tokens-first={r['tokens_first']}")
+        return 0
     if a.cmd == "daily-builds":
         journal.STATE = Path(a.state) if a.state else journal.STATE
         cfg = check_tool.load(Path(a.root))
