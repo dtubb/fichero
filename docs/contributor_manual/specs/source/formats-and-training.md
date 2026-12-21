@@ -408,7 +408,13 @@ what the loss report named), one for each format that goes both ways:
   `tests/unit/formats/test_alto.py::TestTheAltoRoundTrip` (5 tests). Outlines held since #6799
   (measured 2026-11-20, before it: a Kraken line whose outline has a median of 71 points came back as
   a 4-point box, with nothing named); see `source.format.alto-out-outlines`. Not yet: (#8185, source model review 2026-12-19) malformed geometry is not refused: a polygon on a page of width zero raises `ZeroDivisionError`, and seven coordinate numbers become three points with the seventh dropped (`formats/alto.py`). Built with `source.format.alto-refuses-malformed-geometry`.
-- `source.format.round-trip-tei` — **[GAP]** (#4945) the TEI round trip holds.
+- `source.format.round-trip-tei` — **[OK]** (#4945) the TEI round trip holds. *Built:* segments with their granularity
+  and nesting, language, script and direction, the text byte for byte, shapes and baselines to the pixel, the reading
+  order and words inside their line come back, each compared with the model page and not with the writer's output
+  (`tests/unit/formats/test_tei.py::TestTheRoundTripHolds`); a TEI file another project wrote is written back, validates
+  and keeps its lines and shapes
+  (`::TestARealFileAnotherProjectWrote::test_written_back_it_validates_and_the_lines_and_shapes_survive`). MEI is
+  `source.format.mei-in` and `source.format.mei-out`, not this line.
 - `source.format.round-trip-hocr` — **[OK]** (→ #4944) the HOCR round trip holds, to a pixel of the
   page's own declared `bbox`, with hOCR's own properties written back rather than declared lost.
   Pinned by `tests/unit/formats/test_hocr_and_yolo.py::TestHocrRoundTrip` (3 tests: the words and

@@ -12,3 +12,5 @@ close #4957 done : redo refreshes expected versions from the undo's own after; t
 close #5153 done : Count This and the reading's record built (commits 61ba0e9e4, fd9793f60); test ChoosingTheFilesReadingOverACorrection
 close #3177 duplicate #6938 : the static-site IIIF export is iiif.publish.static, tracked by #6938
 close #5157 done : the menu bar holds the segment attribute items (kind, text or furniture, direction, language, script) in Edit > Segments (SegmentMenuContent renders SegmentAttributeMenu.Items); end-to-end test ImportedPageDrawsItsBoxesTests.testTheSegmentMenuSetsDirectionOnTwoImportedLinesInOneUndoableCall (commit 71a3fbac12)
+close #8221 done : both copy lines are [OK]; test_a_copy_leaves_the_source_alone_5906.py ran green, and the copy-into-project description says what the action does
+close #8250 done : source.format.round-trip-tei is [OK], pinned by test_tei.py TestTheRoundTripHolds and the real-file class; MEI stays under source.format.mei-in and mei-out

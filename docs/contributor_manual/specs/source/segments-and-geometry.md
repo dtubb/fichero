@@ -892,10 +892,12 @@ Passes, orders, links
   `SpatialConnection`, `PredictionLink` and `KnowledgeClaimLink` all still exist —
   `::TestTheOtherFourRecordsAreNotMoved` asserts it deliberately — so there are FIVE link records
   where this says one, and this record is for now the further kind it says it must not be (#5091).
-- `source.link.end-is-entity` — **[GAP]** (#4931, → #5123) a link end can be a knowledge-graph
+- `source.link.end-is-entity` — **[OK]** (#4931, → #5123) a link end can be a knowledge-graph
   **entity**, so a segment that names a place can name the place entity itself. Asked by
   `maps-and-georeference.md`. `LinkEndKind` today is `segment`, `note`, `document`, `claim` and
-  `canvas_item`, with no `entity`.
+  `canvas_item`, with no `entity`. *Built:* `LinkEndKind.entity` is an end kind since the place links (#5123), so
+  that last sentence no longer holds; a link to no entity, to a merged one, or to an end of no known kind is refused.
+  *Test:* `fichero-server/tests/unit/api/test_a_place_segment_names_its_entity.py`.
 - `source.link.any-depth` — **[GAP]** (#4931) links chain (a comment on a comment), and can cross sources.
   **The tag is right, and checked 2026-09-27 rather than assumed**: rule (i) flagged it because
   `test_typed_links.py` mentioned the id, and reading the test showed the citation was wrong, not the
