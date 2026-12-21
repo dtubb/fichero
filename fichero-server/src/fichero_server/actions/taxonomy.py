@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from fastapi import HTTPException
-from pydantic import BaseModel
+from collections.abc import Iterable
 
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.db import Database
 from fichero_server.models import entity_taxonomy as tx
-from fichero_server.models.category_membership import CategoryMembership
+from fichero_server.models.category_membership import Basis, CategoryMembership, Kind
 from fichero_server.models.knowledge import KnowledgeEntity
 
 
@@ -19,22 +21,31 @@ def _entity(db: Database, entity_id: str) -> KnowledgeEntity:
     return entity
 
 
-class KindsParams(BaseModel):
-    entity_id: str
-    kinds: list[str]
+class KindsBody(BaseModel):
+    kinds: list[Kind] = Field(max_length=16)
 
 
-class MembershipParams(BaseModel):
-    entity_id: str
-    category_key: str
-    basis: str | None = None
-    source_word: str | None = None
+class KindsParams(KindsBody):
+    entity_id: str = Field(max_length=200)
 
 
-class DecisionParams(BaseModel):
-    entity_id: str
-    category_key: str
+class MembershipBody(BaseModel):
+    category_key: str = Field(max_length=500)
+    basis: Basis | None = None
+    source_word: str | None = Field(default=None, max_length=500)
+
+
+class MembershipParams(MembershipBody):
+    entity_id: str = Field(max_length=200)
+
+
+class DecisionBody(BaseModel):
+    category_key: str = Field(max_length=500)
     accept: bool
+
+
+class DecisionParams(DecisionBody):
+    entity_id: str = Field(max_length=200)
 
 
 def _is_model(ctx: ActionContext) -> bool:
@@ -64,9 +75,9 @@ def _invert(before: dict | None, after: dict | None, ctx: ActionContext) -> tupl
 
 
 class RestoreParams(BaseModel):
-    entity_id: str
-    kinds: list[str]
-    memberships: list[dict]
+    entity_id: str = Field(max_length=200)
+    kinds: list[str] = Field(max_length=16)
+    memberships: list[dict] = Field(max_length=1000)
 
 
 @action("taxonomy.restore", RestoreParams, domains=["entity"], undoable=True, invert=_invert)
@@ -122,3 +133,19 @@ def _decide(db: Database, params: DecisionParams, ctx: ActionContext) -> tuple[d
         raise _refuse(exc) from exc
     db.save(entity)
     return _snap(entity), _spec(entity, before, "entity.updated")
+
+
+def decide_category(db: Database, category_key: str, accept: bool, entities: Iterable[KnowledgeEntity], ctx: ActionContext) -> dict:
+    """Accept or reject every proposal in a category and beneath it, each one an audited decision; the tree is read once."""
+    tx.category_or_refuse(db, category_key)
+    keys = tx.under(db, category_key)
+    decided: list[str] = []
+    audit_ids: list[str] = []
+    for entity in entities:
+        proposals = [m.category_key for m in entity.memberships if m.state == "proposed" and m.category_key in keys]
+        for key in proposals:
+            audit_ids.append(registry.invoke(
+                db, "taxonomy.decide_membership", {"entity_id": entity.id, "category_key": key, "accept": accept}, ctx).audit_id)
+        if proposals:
+            decided.append(entity.id)
+    return {"decided": decided, "audit_ids": audit_ids}

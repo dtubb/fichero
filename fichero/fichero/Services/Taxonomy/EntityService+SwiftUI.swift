@@ -71,8 +71,8 @@ extension EntityService {
     @MainActor
     func decideCategory(_ key: String, accept: Bool, undo: (any UndoSetEngine)?, steps: WindowSteps?) async throws {
         let data = try await endpointData(
-            path: "/api/taxonomy/categories/\(key)/decision", method: "POST",
-            queryItems: [URLQueryItem(name: "accept", value: accept ? "true" : "false")])
+            path: "/api/taxonomy/category-decision", method: "POST",
+            jsonBody: ["category_key": key, "accept": accept])
         let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         UndoableChange.register(object?["audit_ids"] as? [String] ?? [],
                                 named: accept ? "Accept Categories" : "Reject Categories",

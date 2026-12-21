@@ -6,87 +6,156 @@ made, renamed, moved and retired through `/classifications` (dimensions `thing_c
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from pydantic import BaseModel
 
 from fichero_server.actions.registry import ActionContext, registry
-from fichero_server.actions.taxonomy import MembershipParams, DecisionParams
+from fichero_server.actions import taxonomy as taxonomy_actions
+from fichero_server.actions.taxonomy import DecisionBody, KindsBody, MembershipBody
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write
 from fichero_server.db import Database
 from fichero_server.knowledge import starter_trees
 from fichero_server.knowledge.trash_visibility import visible_entities
 from fichero_server.models import entity_taxonomy as tx
+from fichero_server.models.category_membership import CategoryMembership
 from fichero_server.models.knowledge import ClassificationDimension, ClassificationValue, KnowledgeEntity
 
 router = APIRouter(prefix="/taxonomy", tags=["taxonomy"])
 
+EntityId = Path(max_length=200)
 
-@router.get("/kinds", summary="The closed list of kinds")
+
+class KindRow(BaseModel):
+    kind: str
+    stored_as: str | None
+
+
+class KindList(BaseModel):
+    kinds: list[KindRow]
+
+
+class CategoryRow(BaseModel):
+    key: str
+    label: str
+    parent_key: str | None
+    retired: bool
+    own: int
+    beneath: int
+    proposed: int
+
+
+class TreeWithCounts(BaseModel):
+    tree: str
+    categories: list[CategoryRow]
+
+
+class EntityTaxonomy(BaseModel):
+    """What an entity carries of the taxonomy after a change, and the audit row that took it."""
+
+    entity_id: str
+    kinds: list[str]
+    memberships: list[CategoryMembership]
+    audit_id: str
+
+
+class StarterTreeRow(BaseModel):
+    id: str
+    tree: str
+    title: dict[str, str]
+    categories: int
+
+
+class StarterTreeList(BaseModel):
+    trees: list[StarterTreeRow]
+
+
+class ImportedTree(BaseModel):
+    created: list[str]
+    audit_ids: list[str]
+
+
+class CategoryDecision(BaseModel):
+    decided: list[str]
+    audit_ids: list[str]
+
+
+class CategoryDecisionBody(DecisionBody):
+    """A decision over a whole category: `accept` applies to every proposal in it and beneath it."""
+
+
+@router.get("/kinds", summary="The closed list of kinds", response_model=KindList)
 async def list_kinds() -> dict:
     return {"kinds": [{"kind": k, "stored_as": tx.KIND_STORED_AS[k]} for k in tx.KINDS]}
 
 
-@router.get("/trees/{tree}", summary="A tree of categories with its counts (accepted, beneath, proposed)")
+@router.get("/trees/{tree}", summary="A tree of categories with its counts (accepted, beneath, proposed)",
+            response_model=TreeWithCounts)
 async def tree_with_counts(tree: ClassificationDimension, db: Database = Depends(get_library_database)) -> dict:
     if tree not in tx.TREES:
         raise HTTPException(422, f"{tree.value} is not a tree of categories")
     counts = tx.counts(visible_entities(db, db.query(KnowledgeEntity)), db, tree)
-    rows = sorted((v for v in db.query(ClassificationValue) if v.dimension == tree), key=lambda v: (v.sort_order, v.label))
+    rows = sorted(db.query(ClassificationValue, dimension=tree), key=lambda v: (v.sort_order, v.label))
     return {"tree": tree.value, "categories": [
         {"key": v.key, "label": v.label, "parent_key": v.parent_key, "retired": bool(v.attributes.get("retired")),
          **counts[v.key]} for v in rows]}
 
 
-@router.put("/entities/{entity_id}/kinds", summary="Set an entity's kinds (a subset of the closed list)")
-async def put_kinds(entity_id: str, kinds: list[str], db: Database = Depends(get_library_database_for_write),
+def _changed(r) -> dict:
+    return {**r.result, "audit_id": r.audit_id}
+
+
+@router.put("/entities/{entity_id}/kinds", summary="Set an entity's kinds (a subset of the closed list)",
+            response_model=EntityTaxonomy)
+async def put_kinds(body: KindsBody, entity_id: str = EntityId, db: Database = Depends(get_library_database_for_write),
                     ctx: ActionContext = Depends(action_context)) -> dict:
-    r = registry.invoke(db, "taxonomy.set_kinds", {"entity_id": entity_id, "kinds": kinds}, ctx)
-    return {**r.result, "audit_id": r.audit_id}
+    return _changed(registry.invoke(db, "taxonomy.set_kinds", {"entity_id": entity_id, **body.model_dump()}, ctx))
 
 
-@router.post("/entities/{entity_id}/memberships", summary="Propose an entity into a category")
-async def post_membership(entity_id: str, body: MembershipParams, db: Database = Depends(get_library_database_for_write),
+@router.post("/entities/{entity_id}/memberships", summary="Propose an entity into a category", response_model=EntityTaxonomy)
+async def post_membership(body: MembershipBody, entity_id: str = EntityId,
+                          db: Database = Depends(get_library_database_for_write),
                           ctx: ActionContext = Depends(action_context)) -> dict:
-    r = registry.invoke(db, "taxonomy.propose_membership", {**body.model_dump(), "entity_id": entity_id}, ctx)
-    return {**r.result, "audit_id": r.audit_id}
+    return _changed(registry.invoke(db, "taxonomy.propose_membership", {**body.model_dump(), "entity_id": entity_id}, ctx))
 
 
-@router.post("/entities/{entity_id}/memberships/decision", summary="Accept or reject a proposed membership")
-async def post_decision(entity_id: str, body: DecisionParams, db: Database = Depends(get_library_database_for_write),
+@router.post("/entities/{entity_id}/memberships/decision", summary="Accept or reject a proposed membership",
+             response_model=EntityTaxonomy)
+async def post_decision(body: DecisionBody, entity_id: str = EntityId,
+                        db: Database = Depends(get_library_database_for_write),
                         ctx: ActionContext = Depends(action_context)) -> dict:
-    r = registry.invoke(db, "taxonomy.decide_membership", {**body.model_dump(), "entity_id": entity_id}, ctx)
-    return {**r.result, "audit_id": r.audit_id}
+    return _changed(registry.invoke(db, "taxonomy.decide_membership", {**body.model_dump(), "entity_id": entity_id}, ctx))
 
 
-@router.get("/starter-trees", summary="The starter trees the app carries (offered, never imposed)")
+@router.get("/starter-trees", summary="The starter trees the app carries (offered, never imposed)",
+            response_model=StarterTreeList)
 async def list_starter_trees() -> dict:
     return {"trees": [{"id": t["id"], "tree": t["tree"], "title": t["title"], "categories": len(t["categories"])}
                       for t in starter_trees.available()]}
 
 
-@router.post("/starter-trees/{tree_id}/import", summary="Copy a starter tree into the project's own tree")
-async def import_starter_tree(tree_id: str, lang: str = "en", db: Database = Depends(get_library_database_for_write),
+@router.post("/starter-trees/{tree_id}/import", summary="Copy a starter tree into the project's own tree",
+             response_model=ImportedTree)
+async def import_starter_tree(tree_id: str = Path(max_length=200), lang: str = Query("en", max_length=16),
+                              db: Database = Depends(get_library_database_for_write),
                               ctx: ActionContext = Depends(action_context)) -> dict:
+    if tree_id not in {t["id"] for t in starter_trees.available()}:
+        raise HTTPException(404, f"no starter tree {tree_id!r}")
     audit_ids: list[str] = []
     try:
         made = starter_trees.import_tree(
             db, tree_id, lang, create=lambda req: audit_ids.append(registry.invoke(db, "classification.create", req, ctx).audit_id))
     except tx.TaxonomyError as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(422, str(exc)) from exc
     return {"created": made, "audit_ids": audit_ids}
 
 
-@router.post("/categories/{category_key}/decision", summary="Accept or reject every proposal in a category and beneath it")
-async def decide_category(category_key: str, accept: bool, db: Database = Depends(get_library_database_for_write),
+@router.post("/category-decision", summary="Accept or reject every proposal in a category and beneath it",
+             response_model=CategoryDecision)
+async def decide_category(body: CategoryDecisionBody, db: Database = Depends(get_library_database_for_write),
                           ctx: ActionContext = Depends(action_context)) -> dict:
-    tx.category_or_refuse(db, category_key)
-    decided, audit_ids = [], []
-    for entity in visible_entities(db, db.query(KnowledgeEntity)):
-        keys = tx.under(db, category_key)
-        if any(m.state == "proposed" and m.category_key in keys for m in entity.memberships):
-            for m in [m for m in entity.memberships if m.state == "proposed" and m.category_key in keys]:
-                audit_ids.append(registry.invoke(
-                    db, "taxonomy.decide_membership",
-                    {"entity_id": entity.id, "category_key": m.category_key, "accept": accept}, ctx).audit_id)
-            decided.append(entity.id)
-    return {"decided": decided, "audit_ids": audit_ids}
+    try:
+        return taxonomy_actions.decide_category(
+            db, body.category_key, body.accept, visible_entities(db, db.query(KnowledgeEntity)), ctx)
+    except tx.TaxonomyError as exc:
+        raise HTTPException(404, str(exc)) from exc

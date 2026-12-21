@@ -2,6 +2,7 @@
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 import fichero_server.actions.taxonomy  # noqa: F401  (registers the actions)
 from fichero_server.actions.registry import ActionContext, registry
@@ -44,10 +45,10 @@ def test_a_run_proposes_but_never_decides_and_invents_nothing(db):
 
 def test_an_unknown_kind_is_refused(db):
     eid = _setup(db)
-    with pytest.raises(HTTPException) as e:
+    with pytest.raises(ValidationError):
         registry.invoke(db, "taxonomy.set_kinds", {"entity_id": eid, "kinds": ["thing"]},
                         ActionContext(actor="ui", library_path=LIB))
-    assert e.value.status_code == 422
+    assert db.get(KnowledgeEntity, eid).kinds == []
 
 
 def test_restore_is_reached_by_undo_alone(db):

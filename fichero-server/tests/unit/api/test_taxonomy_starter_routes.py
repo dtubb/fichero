@@ -35,3 +35,18 @@ def test_import_marks_the_getty_equivalent_where_there_is_one(db):
     statues = by_key["aat_objects.statues"]
     assert statues.attributes["la:equivalent"].endswith("/300047600") and statues.attributes["starter"] == "aat_objects"
     assert "la:equivalent" not in by_key["aat_objects.albs"].attributes
+
+
+def test_a_category_decision_covers_the_proposals_beneath_it_and_nothing_else(db):
+    from fichero_server.actions.taxonomy import decide_category
+
+    for key, parent in (("tools", None), ("spades", "tools"), ("books", None)):
+        db.save(ClassificationValue(dimension="thing_category", key=key, label=key, parent_key=parent))
+    es = [KnowledgeEntity(canonical_name=n) for n in ("a", "b", "c")]
+    for e, key in zip(es, ("tools", "spades", "books")):
+        db.save(e)
+        registry.invoke(db, "taxonomy.set_kinds", {"entity_id": e.id, "kinds": ["object"]}, ui)
+        registry.invoke(db, "taxonomy.propose_membership", {"entity_id": e.id, "category_key": key}, ui)
+    out = decide_category(db, "tools", True, [db.get(KnowledgeEntity, e.id) for e in es], ui)
+    assert out["decided"] == [es[0].id, es[1].id] and len(out["audit_ids"]) == 2
+    assert [db.get(KnowledgeEntity, e.id).memberships[0].state for e in es] == ["accepted", "accepted", "proposed"]

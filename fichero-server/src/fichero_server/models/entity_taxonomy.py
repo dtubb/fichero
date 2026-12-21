@@ -12,16 +12,13 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from typing import Iterable, get_args
 
-from .category_membership import CategoryMembership
+from .category_membership import Basis, CategoryMembership, Kind, Maker
 from .knowledge import ClassificationDimension, ClassificationValue, KnowledgeEntity
 
-#: The closed list of kinds. `person` is the only kind a person-tree may hold.
-KINDS: tuple[str, ...] = (
-    "person", "place", "organisation", "event", "document", "object",
-    "building", "land", "image", "nature", "spiritual being",
-)
+#: The closed list of kinds (`category_membership.Kind`). `person` is the only kind a person-tree may hold.
+KINDS: tuple[str, ...] = get_args(Kind)
 
 #: What each kind is stored as in `EntityType` today (`None`: not stored as a type).
 KIND_STORED_AS: dict[str, str | None] = {
@@ -34,9 +31,8 @@ THING_TREE = ClassificationDimension.thing_category
 PERSON_TREE = ClassificationDimension.person_category
 TREES = (THING_TREE, PERSON_TREE)
 
-STATES = ("proposed", "accepted", "rejected")
-MAKERS = ("person", "model", "rule")
-BASES = ("source", "researcher")
+MAKERS: tuple[str, ...] = get_args(Maker)
+BASES: tuple[str, ...] = get_args(Basis)
 
 
 class TaxonomyError(ValueError):
@@ -63,8 +59,13 @@ def tree_of(entity: KnowledgeEntity) -> ClassificationDimension:
     return PERSON_TREE if "person" in entity.kinds else THING_TREE
 
 
+def _tree_rows(db, dimension: ClassificationDimension | None = None) -> list[ClassificationValue]:
+    """The rows of one tree, or of both, read by dimension."""
+    return [v for d in ((dimension,) if dimension else TREES) for v in db.query(ClassificationValue, dimension=d)]
+
+
 def _category(db, key: str) -> ClassificationValue | None:
-    found = [v for v in db.query(ClassificationValue) if v.dimension in TREES and v.key == key]
+    found = [v for v in db.query(ClassificationValue, key=key) if v.dimension in TREES]
     return found[0] if found else None
 
 
@@ -90,12 +91,14 @@ def check_parent(db, dimension: ClassificationDimension, parent_key: str | None)
         raise TaxonomyError(f"{parent_key!r} is retired")
 
 
-def under(db, key: str) -> set[str]:
-    """`key` and every category beneath it, at any depth."""
-    children: dict[str | None, list[str]] = {}
-    for v in db.query(ClassificationValue):
-        if v.dimension in TREES:
-            children.setdefault(v.parent_key, []).append(v.key)
+def _children(rows: Iterable[ClassificationValue]) -> dict[str | None, list[str]]:
+    out: dict[str | None, list[str]] = {}
+    for v in rows:
+        out.setdefault(v.parent_key, []).append(v.key)
+    return out
+
+
+def _below(children: dict[str | None, list[str]], key: str) -> set[str]:
     out, todo = set(), [key]
     while todo:
         k = todo.pop()
@@ -105,16 +108,21 @@ def under(db, key: str) -> set[str]:
     return out
 
 
+def under(db, key: str) -> set[str]:
+    """`key` and every category beneath it, at any depth."""
+    return _below(_children(_tree_rows(db)), key)
+
+
 def ancestry(db, key: str) -> list[str]:
     """The path from the root to `key`, a cycle refused."""
+    parents = {v.key: v.parent_key for v in _tree_rows(db)}
     path: list[str] = []
     cursor: str | None = key
     while cursor is not None:
         if cursor in path:
             raise TaxonomyError(f"category {cursor!r} is its own ancestor")
         path.insert(0, cursor)
-        parent = _category(db, cursor)
-        cursor = parent.parent_key if parent else None
+        cursor = parents.get(cursor)
     return path
 
 
@@ -171,14 +179,23 @@ def members_of(entities: Iterable[KnowledgeEntity], db, key: str, *, include_pro
 
 
 def counts(entities: Iterable[KnowledgeEntity], db, dimension: ClassificationDimension) -> dict[str, dict[str, int]]:
-    """Per category of a tree: `own` (accepted here), `beneath` (here and below), and `proposed` (not in the others)."""
-    entities = list(entities)
-    cats = [v for v in db.query(ClassificationValue) if v.dimension == dimension]
-    out: dict[str, dict[str, int]] = {}
-    for c in cats:
-        keys = under(db, c.key)
-        own = {e.id for e in entities if any(m.category_key == c.key and m.state == "accepted" for m in e.memberships)}
-        beneath = {e.id for e in entities if any(m.category_key in keys and m.state == "accepted" for m in e.memberships)}
-        proposed = {e.id for e in entities if any(m.category_key in keys and m.state == "proposed" for m in e.memberships)}
-        out[c.key] = {"own": len(own), "beneath": len(beneath), "proposed": len(proposed)}
-    return out
+    """Per category of a tree: `own` (accepted here), `beneath` (here and below), and `proposed` (not in the others).
+    One read of the tree and one pass over the entities: each entity adds itself to the categories above the ones it is in."""
+    rows = _tree_rows(db, dimension)
+    parents = {v.key: v.parent_key for v in rows}
+    own: dict[str, set[str]] = {v.key: set() for v in rows}
+    beneath: dict[str, set[str]] = {v.key: set() for v in rows}
+    proposed: dict[str, set[str]] = {v.key: set() for v in rows}
+    for e in entities:
+        for m in e.memberships:
+            if m.category_key not in parents or m.state == "rejected":
+                continue
+            if m.state == "accepted":
+                own[m.category_key].add(e.id)
+            seen: set[str] = set()
+            cursor: str | None = m.category_key
+            while cursor is not None and cursor in parents and cursor not in seen:  # a cycle ends the walk
+                seen.add(cursor)
+                (beneath if m.state == "accepted" else proposed)[cursor].add(e.id)
+                cursor = parents[cursor]
+    return {k: {"own": len(own[k]), "beneath": len(beneath[k]), "proposed": len(proposed[k])} for k in parents}
