@@ -392,8 +392,11 @@ async def ask_vision(candidate: EvaluationCandidate, images: list[str], prompt: 
     """One request to a vision model: the pictures of the lines it is asked about. The seam tests replace."""
     from fichero_server.llm import LLMConfig, vision
 
+    # Apple Vision reads each line picture like Kraken: its recognised text is the reading, so the refusal for a
+    # prompted question (it ignores the prompt) does not apply (#8342).
+    apple = {"recognition_only_ok": True} if candidate.provider == "apple" else {}
     return await vision(images=images, prompt=prompt,
-                        config=LLMConfig(provider=candidate.provider, model=candidate.model))
+                        config=LLMConfig(provider=candidate.provider, model=candidate.model), **apple)
 
 
 def requests_for(lines: list[dict[str, Any]], granularity: str, lines_per_request: int | None = None
