@@ -108,13 +108,14 @@ against their sources before approval.)
   `rights.set` refuses a restriction that does not name the person setting it, out loud, rather than lock them
   out or silently add them (`fichero-server/tests/unit/security/test_rights_enforcement.py`, 11 tests, 8 failing
   on the code before). **Not built:** the app saying WHY something is refused (a restricted page reads as denied).
-- `source.rights.record` — **[PARTIAL]** (#4953) a rights and consent record can be attached to a project, a source
+- `source.rights.record` — **[OK]** (#4953) a rights and consent record can be attached to a project, a source
   or any segment, with labels from an open list. **Built, engine side:** `RightsRecord` (`models/rights.py`)
   with holders, consent (what, by whom, when), conditions (capped: it enters the audit chain), open labels,
   a restriction with the accounts it names, and model use. `rights.set` / `rights.withdraw` are audited and
   undoable (`fichero-server/tests/unit/api/test_rights_records.py::TestARecordSaysWhatItSays::test_a_record_hangs_on_the_library_a_source_or_a_segment_with_open_labels`,
   `::TestWithdrawingAndUndo::test_a_withdrawn_record_stops_applying_and_undo_brings_it_back`). A restriction
-  that names nobody is refused. **Not built:** any surface; enforcement (`one-check`).
+  that names nobody is refused. Enforcement is `source.rights.one-check`; the Inspector's Rights section shows the records
+  on a segment and a document (`fichero/Tests/Unit/general/Models/InspectorRightsTests.swift`).
 - `source.rights.tighten-only` — **[OK]** (→ #4953) a record passes downward; a lower level may restrict further
   and never loosen. `effective_rights` combines every live record from the library down: restricted if ANY
   record restricts, readers the INTERSECTION of each restricting record's names, model use the STRICTEST
