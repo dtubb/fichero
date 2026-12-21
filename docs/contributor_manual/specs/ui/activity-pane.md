@@ -3015,7 +3015,7 @@ and node, not by job); a retry action for failed pages.
   the box stayed blank (2026-10-07, 100 of 251 after 30 minutes). Tested through the real
   `import.folder` action, thumbnail stage and lanes (`fichero-server/tests/unit/jobs/test_thumbnails_first.py`);
   not yet seen in the app. Still a gap: a reading on a cloud model (the network lane) is not held,
-  and the small display image is made on first view, not at import. Built (#8220): a job a person started
+  and the small display image is made on first view, not at import. **Built (#8220):** a job a person started
   (starter person, owner, correction or ui) or watches is never held by the thumbnails; a run's page row and
   background work still are (`fichero-server/tests/unit/jobs/test_thumbnails_first.py`,
   `test_a_job_a_person_started_is_not_held_behind_500_thumbnails_8220`).
