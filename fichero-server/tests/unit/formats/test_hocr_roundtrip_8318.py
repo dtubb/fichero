@@ -19,7 +19,7 @@ def _words(page: SourcePage) -> dict[str, PageSegment]:
 
 
 def test_non_ascii_text_is_read_as_utf8_without_a_charset():
-    words = _words(read_page("hocr", (PROBE.read_bytes(), "hocr")))
+    words = _words(read_page("hocr", PROBE.read_bytes()))
     assert "שלום" in words and "עולם" in words
     assert "ſo" in words
 
@@ -31,17 +31,17 @@ def test_scripts_survive_with_no_and_with_a_declared_charset(text):
     declared = f'<html><head><meta charset="utf-8"></head><body>{body}</body></html>'.encode()
     latin = f'<html><head><meta charset="iso-8859-1"></head><body>{body}</body></html>'.encode("latin-1", "xmlcharrefreplace")
     for data in (plain, declared, latin):
-        words = _words(read_page(data, "hocr"))
+        words = _words(read_page("hocr", data))
         assert text in words
 
 
 def test_declared_charset_is_honoured():
     data = '<html><head><meta charset="iso-8859-1"></head><body><div class="ocr_page" title="bbox 0 0 9 9"><span class="ocrx_word" title="bbox 1 1 2 2">café</span></div></body></html>'.encode("latin-1")
-    assert "café" in _words(read_page(data, "hocr"))
+    assert "café" in _words(read_page("hocr", data))
 
 
 def test_confidence_direction_and_language_are_read():
-    page = read_page("hocr", (PROBE.read_bytes(), "hocr"))
+    page = read_page("hocr", PROBE.read_bytes())
     assert page.language == "la"
     words = _words(page)
     assert words["Dns"].reading_confidence == pytest.approx(0.88)
@@ -50,9 +50,9 @@ def test_confidence_direction_and_language_are_read():
 
 
 def test_export_writes_lang_dir_and_confidence():
-    out = write_page(read_page("hocr", (PROBE.read_bytes(), "hocr"), "hocr"))
+    out = write_page("hocr", read_page("hocr", PROBE.read_bytes()))
     data = out[0] if isinstance(out, tuple) else out
-    again = read_page(data, "hocr")
+    again = read_page("hocr", data)
     assert again.language == "la"
     assert _words(again)["Dns"].reading_confidence == pytest.approx(0.88)
     assert any(s.direction == "rtl" and s.language == "he" for s in again.segments)
