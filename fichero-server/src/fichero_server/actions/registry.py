@@ -25,7 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Protocol, runtime_checkable
 
 from pydantic import BaseModel
@@ -83,6 +83,9 @@ class ActionContext:
     # decide `KnowledgeClaim.provenance_kind` (`human` vs `agent`); it is
     # never an authorization input.
     via_mcp: bool = False
+    # True ONLY inside an invocation the undo endpoint made (`inverse_of` set by `_invoke`, never a client's word): an action that
+    # may write only what an earlier audit row held (`taxonomy.restore`) refuses every other caller.
+    is_undo: bool = False
     # A read-only action that lists documents keeps only those this returns True for (set for a caller whose reads differ
     # page by page: a person with a deny, or shared a folder). None: everything (#6320).
     may_read: "Callable[[str], bool] | None" = None
@@ -314,6 +317,7 @@ class ActionRegistry:
 
         reg = self.get(name)  # ActionNotFoundError if unknown
         params = reg.params_model.model_validate(raw_params)
+        ctx = replace(ctx, is_undo=inverse_of is not None)
 
         from fichero_server.security import authz
 

@@ -37,6 +37,11 @@ class DecisionParams(BaseModel):
     accept: bool
 
 
+def _is_model(ctx: ActionContext) -> bool:
+    """A run's account and the agent's MCP surface are a model's: it proposes, and a person decides."""
+    return bool(ctx.run_id or ctx.via_mcp)
+
+
 def _refuse(exc: tx.TaxonomyError) -> HTTPException:
     return HTTPException(422, str(exc))
 
@@ -66,9 +71,14 @@ class RestoreParams(BaseModel):
 
 @action("taxonomy.restore", RestoreParams, domains=["entity"], undoable=True, invert=_invert)
 def _restore(db: Database, params: RestoreParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    if not ctx.is_undo:
+        raise HTTPException(403, "taxonomy.restore only puts back what an earlier step held; it is reached by undo alone")
     entity = _entity(db, params.entity_id)
     before = _snap(entity)
-    entity.kinds = list(params.kinds)
+    try:
+        entity.kinds = tx.check_kinds(params.kinds)
+    except tx.TaxonomyError as exc:
+        raise _refuse(exc) from exc
     entity.memberships = [CategoryMembership.model_validate(m) for m in params.memberships]
     db.save(entity)
     return _snap(entity), _spec(entity, before, "entity.updated")
@@ -90,8 +100,7 @@ def _set_kinds(db: Database, params: KindsParams, ctx: ActionContext) -> tuple[d
 def _propose(db: Database, params: MembershipParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     entity = _entity(db, params.entity_id)
     before = _snap(entity)
-    # A run's account is a model's: it proposes, and a person decides.
-    maker = "model" if ctx.run_id else "person"
+    maker = "model" if _is_model(ctx) else "person"
     try:
         tx.propose_membership(db, entity, params.category_key, maker=maker, basis=params.basis,
                               source_word=params.source_word)
@@ -103,7 +112,7 @@ def _propose(db: Database, params: MembershipParams, ctx: ActionContext) -> tupl
 
 @action("taxonomy.decide_membership", DecisionParams, domains=["entity"], undoable=True, invert=_invert)
 def _decide(db: Database, params: DecisionParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    if ctx.run_id:
+    if _is_model(ctx):
         raise HTTPException(403, "a person decides a membership; a model only proposes")
     entity = _entity(db, params.entity_id)
     before = _snap(entity)
