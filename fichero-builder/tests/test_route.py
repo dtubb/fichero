@@ -436,3 +436,29 @@ def test_the_guard_batch_skips_a_refused_runner_and_ships_nothing_when_all_are_r
     rows["m4:~/g"] = {**rows["m4:~/g"], "load": 1.0}
     check_tool._remote_guard_batch([tmp_path / "check_x.py"], tmp_path, THREE)
     assert shipped == ["m4:~/g"], "only the fit runner is sent the guards"
+
+
+def test_the_probe_checks_the_gates_interpreter_and_a_gate_without_one_is_refused_not_red(monkeypatch):
+    """#8288: m4:~/fichero-gate2 was configured but never provisioned: the probe says python_ok False and runner_unfit refuses it."""
+    sent, out = [], {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nwk wk 0 1\nsysfree 90\npressure 1\npython-ok 0\n"}
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: sent.append(script) or subprocess.CompletedProcess([], 0, out["text"], b""))
+    row = _probe("m4:~/fichero-gate2", python="")
+    assert "[ -x ~/fichero-gate2/venv/bin/python ]" in sent[0] and row["python_ok"] is False
+    assert "no interpreter" in check_tool.runner_unfit(row, THREE)
+    out["text"] = out["text"].replace(b"python-ok 0", b"python-ok 1")
+    assert _probe("m4:~/fichero-gate2", python="")["python_ok"] is True
+    assert "python_ok" not in _probe("m4:~/fichero-gate2") and "[ -x" not in sent[-1], "a probe not asked about the interpreter does not check it"
+    assert check_tool.runner_unfit(_row("m4:~/g"), THREE) == ""
+
+
+def test_a_configured_gate_with_no_interpreter_is_not_a_red_the_run_goes_to_the_next_runner(monkeypatch, tmp_path):
+    """#8288: ssh exit 127 naming the gate's interpreter is nothing judged: a journal row, the runner marked, the next one tried."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    check_tool._DEAD.clear(), check_tool._DOWN.clear()
+    monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, rem: "/gate/tree")
+    py = "/gate/venv/bin/python"
+    row = {"name": "pytest", "exit_code": 127, "ok": False, "timed_out": False, "seconds": 0, "stdout_tail": "", "stderr_tail": f"bash: {py}: No such file or directory"}
+    monkeypatch.setattr(check_tool, "run_command", lambda *a, **k: dict(row))
+    got = check_tool._remote_run("pytest", ["python", "-m", "pytest", "a.py"], tmp_path, 60, THREE, None, None, "m4:~/g")
+    assert got is None and check_tool._dead("m4:~/g")
+    assert [r["state"] for r in journal.read() if r["event"] == "check"] == ["gate-no-interpreter"]

@@ -702,6 +702,7 @@ sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
 echo sysfree $(df -g /System/Volumes/Data | awk 'NR>1 {print $4}')
 echo pressure $(sysctl -n kern.memorystatus_vm_pressure_level)
+PYCHECK
 GUILAUNCH
 REAPSHORTCUTS
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
@@ -769,18 +770,20 @@ def load_suspect(row: dict, max_load: float) -> bool:
     return bool(row.get("reachable")) and idle is not None and idle > IDLE_SUSPECT_PCT and row["load"] / max(1, row["cores"]) > max_load
 
 
-def probe_runner(remote: str, last: dict | None = None, max_load: float | None = None) -> dict:
+def probe_runner(remote: str, last: dict | None = None, max_load: float | None = None, python: str | None = None) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
     and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh.
     `gui` (a UI test run needs it; local.flow.swift-tests-need-an-unlocked-gui, 2026-12-04): proved by a launch (GUI_LAUNCH), never
     by comparing the console user with the ssh user. True: the host launched and answered; False: it did not, the reason in `gui_why`;
     None: unknown (no launch reading), which routes like False and, after GUI_UNKNOWN_ALERT_S, is one alert. `gui_at` is the proof's
-    time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch."""
+    time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch.
+    `python` (#8288; None = not checked): the interpreter a check runs there ("" = the gate dir's venv, the default); the row's
+    `python_ok` says whether it is executable, so a configured gate that was never provisioned is refused by `runner_unfit`, not judged red."""
     host, _, base = remote.partition(":")
     now = time.time()
     proof = _fresh_proof(host, last, now)  # per host and account, not per gate dir (2026-12-05: six launches every 5 min on one account)
     cached = proof is not None
-    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS), 30, probe=True)
+    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS).replace("PYCHECK", "" if python is None else f"echo python-ok $([ -x {python or (base or '.') + '/venv/bin/' + 'python'} ] && echo 1 || echo 0)"), 30, probe=True)
     text = r.stdout.decode(errors="replace")
     vals = text.split()
     try:
@@ -801,6 +804,8 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     row["pressure"] = budget.PRESSURE.get(level, "?")
     was = (last or {}).get("swap_mb") if now - ((last or {}).get("at") or 0) < ROUTE_ROW_S else None
     row["swap_grew_mb"] = None if was is None or row["swap_mb"] is None else round(row["swap_mb"] - was, 1)
+    if python is not None and (pyok := next((ln.split()[1] for ln in lines if ln.startswith("python-ok ") and len(ln.split()) == 2), "")) in ("0", "1"):
+        row["python_ok"] = pyok == "1"
     row["shortcut_runners"] = counted
     if killed:
         row["reaped_shortcut_runners"] = killed
@@ -873,6 +878,8 @@ def runner_unfit(r: dict, cfg: Config, now: float | None = None) -> str:
         return late
     if not r.get("reachable"):
         return f"unreachable: {r.get('detail', '')}"
+    if r.get("python_ok") is False:
+        return "no interpreter on the gate (the configured python is not executable): not provisioned, held, never red"
     if r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
         return f"load {r['load']:g} on {r['cores']} cores is over {cfg.runner_max_load:g} a core"
     if r["free_ram_gb"] < cfg.runner_min_free_ram_gb:
@@ -1240,6 +1247,11 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s + LOCK_GRACE_S, None, as_jail=False)
     if r["exit_code"] == 255:  # ssh's own failure, never pytest's
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
+    if r["exit_code"] == 127 and py in (r["stderr_tail"] or ""):  # the gate has no interpreter: nothing ran, so nothing was judged (#8288)
+        journal.append("check", state="gate-no-interpreter", rung=name, runner=remote, detail=f"{py} is missing on {host}: the gate was never provisioned")
+        _DOWN.append(f"{remote}: no interpreter at {py}")
+        _DEAD[remote] = time.time()  # tried elsewhere now; the probe's python_ok keeps it out until the interpreter is there
+        return None
     if r["exit_code"] in (LOCK_BUSY, LOCK_HELD_TOO_LONG):  # nothing was judged: infra, never red
         why = (f"waited {timeout_s:g} s for the heavy lock on {host} and gave up" if r["exit_code"] == LOCK_BUSY
                else f"the run holding the heavy lock passed {timeout_s:g} s and was killed")
