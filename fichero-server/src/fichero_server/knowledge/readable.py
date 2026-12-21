@@ -1296,6 +1296,16 @@ def _is_withdrawn(claim: KnowledgeClaim) -> bool:
     )
 
 
+def _is_name_only(claim: KnowledgeClaim) -> bool:
+    """A statement that holds no verb and no object and says nothing beyond its subject's name
+    (the entity pass writes one per mention): it is a mention, never a sentence (#8183)."""
+    if _claim_verb(claim) or _claim_object(claim):
+        return False
+    subject = _claim_subject(claim)
+    text = " ".join((claim.text or "").split())
+    return not subject or not text or _normalize(text) == _normalize(subject)
+
+
 def render_entry(db, entity_id: str) -> list[dict]:
     """The sentences of `render_entry_with_mentions`; see it."""
     return render_entry_with_mentions(db, entity_id)[0]
@@ -1353,7 +1363,9 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
     candidates = list(by_id.values())
     claims = [c for c in select_entry_claims(candidates, entity_id) if not _is_withdrawn(c)]
     claims = sorted(claims, key=_entry_sort_key)  # stage 2, before stage 3 aggregates
-    mention_claims = [c for c in claims if _entity_role(c, entity_id, entity_names) == "mention"]
+    mention_claims = [
+        c for c in claims if _is_name_only(c) or _entity_role(c, entity_id, entity_names) == "mention"
+    ]
     mentioned = {c.id for c in mention_claims}
     mentions = [
         {"claim_id": c.id, "text": _claim_sentence(c), "document_id": c.source_document_id}
