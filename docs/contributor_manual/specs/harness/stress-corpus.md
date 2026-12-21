@@ -327,9 +327,9 @@ Markdown report is shown on the Builder Console, as the nightly report of the te
 
 - `stress.catalogue.stress-fields` — **[OK]** (#8300) every catalogue entry that fills a cell carries its cells, a pin,
   the chosen page ids with a SHA-256 each, a licence id, the axis values as data, a size cap and a convention record;
-  the YAML and its prose twin agree; an entry lacking one of these fails the catalogue guard. Tests: test_stress_rows_carry_pin_pages_hashes_and_convention, test_yaml_and_prose_twin_agree (scripts/check_stress_catalogue.py).
+  the YAML and its prose twin agree; an entry lacking one of these fails the catalogue guard. Tests: `tests/unit/evaluation/test_check_stress_catalogue.py` (test_stress_rows_carry_pin_pages_hashes_and_convention, test_yaml_and_prose_twin_agree).
 - `stress.catalogue.public-and-licensed` — **[OK]** (#8300) a cell is filled only by a row whose status is VERIFIED
-  and whose licence is on the allowed list; a row naming a private archive or a person's library fails the guard. Test: test_unverified_or_unlicensed_row_fills_no_cell.
+  and whose licence is on the allowed list; a row naming a private archive or a person's library fails the guard. Test: `tests/unit/evaluation/test_check_stress_catalogue.py` (test_unverified_or_unlicensed_row_fills_no_cell).
 - `stress.catalogue.every-cell-has-a-set-or-a-reason` — **[GAP]** (#8300) every cell id in this spec's axis tables is
   either filled by a VERIFIED row of at least three pages or listed as unfilled with the reason; the report counts both.
 - `stress.catalogue.axes-filled` — **[GAP]** (#8300) every cell of the script, combination, hand and document-type
