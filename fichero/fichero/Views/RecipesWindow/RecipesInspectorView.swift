@@ -46,8 +46,7 @@ struct RecipesInspectorView: View {
             switch tab {
             case .step: stepTab
             case .teach:
-                // TODO(#7705, recipes-window.inspector.follows-the-selection): Teach Step waits for the teach route that names a step.
-                ContentUnavailableView("Teach this step with pages you have corrected.", systemImage: "graduationcap")
+                RecipesTeachTab(library: library, stepName: library.workflowStore.workflows.first { $0.id == id }?.displayName ?? "")
             case .runs:
                 Form {
                     Button("Show in Activity") { openWindow(id: ActivityWindowSelectionState.monitorWindowID) }
