@@ -13,6 +13,7 @@ implementation plan (#728).
 from __future__ import annotations
 
 import calendar
+import copy
 import logging
 import re
 import threading
@@ -551,6 +552,9 @@ def _source_authority_weight(db: Database, doc_id: str) -> float:
     """Return the source-authority weight for one source document."""
     from fichero_server.models import AUTHORITY_WEIGHTS, Document
 
+    held = _run_index()
+    if held is not None and doc_id in held.authority:  # one document read a run, not one a claim (#8220)
+        return held.authority[doc_id]
     doc = db.get(Document, doc_id)
     if doc is None:
         _warn_missing_source_document(doc_id, context="source authority")
@@ -558,7 +562,10 @@ def _source_authority_weight(db: Database, doc_id: str) -> float:
     authority = getattr(doc.source_authority, "value", doc.source_authority)
     if not isinstance(authority, str):
         authority = "unknown"
-    return AUTHORITY_WEIGHTS.get(authority, 1.0)
+    weight = AUTHORITY_WEIGHTS.get(authority, 1.0)
+    if held is not None:
+        held.authority[doc_id] = weight
+    return weight
 
 
 def _warn_missing_source_document(doc_id: str, *, context: str) -> None:
@@ -1710,6 +1717,24 @@ def _record_source_page(
     db.save(entity)
 
 
+def _row_of(db: Database, entity_id: str) -> Any:
+    """The entity as the run's index holds it (names, type, merge pointer, pages, curation state), else the row read
+    from the database: either answers the attributes a lookup reads."""
+    held = _run_index()
+    row = held.row(db, entity_id) if held is not None else None
+    return row if row is not None else db.get(KnowledgeEntity, entity_id)
+
+
+def _note_source_page(db: Database, row: Any, source_document_id: Optional[str]) -> None:
+    """`_record_source_page` for an entity known by its row: the entity is read and written only when the page is new
+    to it, which is once a page, not once a mention."""
+    if not source_document_id or source_document_id in (row.source_document_ids or []):
+        return
+    entity = row if isinstance(row, KnowledgeEntity) else db.get(KnowledgeEntity, row.id)
+    _record_source_page(db, entity, source_document_id)
+    index_entity_written(entity)
+
+
 class MergeChainError(RuntimeError):
     """A `merged_into_id` chain that cannot be followed to a live entity (#5079).
 
@@ -1736,7 +1761,7 @@ def follow_merge_chain(db: Database, entity_id: str) -> str:
     seen: list[str] = []
     current = entity_id
     for _ in range(_MAX_MERGE_CHAIN):
-        entity = db.get(KnowledgeEntity, current)
+        entity = _row_of(db, current)  # the run's index answers when it has the row, the database when it does not
         if entity is None:
             raise MergeChainError(
                 f"entity {current!r} does not exist (merge chain from {entity_id!r}: {seen + [current]})"
@@ -1807,6 +1832,7 @@ class _TypeIndex:
 
     def put(self, row: SimpleNamespace) -> None:
         """Add a row, or replace its names with `row`'s (it keeps its place in the order)."""
+        row.raw_aliases = list(row.aliases)  # as stored: what a name is "already one of" (the derived forms are for matching)
         row.aliases = self._derive(row.aliases, row.names, row.canonical_name)
         if row.id not in self.rows:
             self._order[row.id] = self._next
@@ -1843,27 +1869,79 @@ class _TypeIndex:
         return self.rows[owner] if owner is not None else None
 
 
+_ROW_FIELDS = ["id", "canonical_name", "entity_type", "aliases", "names", "merged_into_id", "source_document_ids",
+               "curation_state"]
+
+
 def _names_row(entity: Any) -> SimpleNamespace:
-    return SimpleNamespace(id=entity.id, canonical_name=entity.canonical_name, aliases=list(entity.aliases or []),
-                           names=entity.names, merged_into_id=entity.merged_into_id)
+    return SimpleNamespace(id=entity.id, canonical_name=entity.canonical_name, entity_type=entity.entity_type,
+                           aliases=list(entity.aliases or []), names=entity.names, merged_into_id=entity.merged_into_id,
+                           source_document_ids=list(entity.source_document_ids or []),
+                           curation_state=entity.curation_state)
+
+
+def _is_rejected(row: Any) -> bool:
+    return str(getattr(row.curation_state, "value", row.curation_state)) == EntityCurationState.rejected.value
 
 
 class RunIndex:
-    """What the writers read from the database once a run: each type's entities and the resolution rules."""
+    """What the writers read from the database once a run: every entity's names, type, merge pointer, pages and curation
+    state (merged-away rows too, so a lookup answers as the query would), and the resolution rules."""
 
     def __init__(self) -> None:
+        self._rows: dict[str, SimpleNamespace] | None = None  # every entity, in the order the database gave them
+        self._order: dict[str, int] = {}
+        self._by_name: dict[str, list[str]] = {}  # canonical_name -> ids having it, in that order
+        self._next = 0
         self._types: dict[str, _TypeIndex] = {}
         self._rules: list | None = None
         self._claim_rules: list | None = None
+        self.authority: dict[str, float] = {}  # document id -> source-authority weight
 
     @staticmethod
     def _type_key(entity_type: Any) -> str:
         return str(getattr(entity_type, "value", entity_type))
 
+    def _load(self, db: Database) -> dict[str, SimpleNamespace]:
+        if self._rows is None:
+            self._rows = {}
+            for row in db.query_fields(KnowledgeEntity, _ROW_FIELDS):
+                self._add(row)
+        return self._rows
+
+    def _add(self, row: SimpleNamespace) -> None:
+        if row.id not in self._rows:
+            self._order[row.id] = self._next
+            self._next += 1
+        self._rows[row.id] = row
+        self._by_name.setdefault(row.canonical_name, []).append(row.id)
+        self._by_name[row.canonical_name].sort(key=self._order.__getitem__)
+
+    def _unname(self, row: SimpleNamespace) -> None:
+        ids = self._by_name.get(row.canonical_name, [])
+        if row.id in ids:
+            ids.remove(row.id)
+            if not ids:
+                del self._by_name[row.canonical_name]
+
+    def row(self, db: Database, entity_id: str) -> SimpleNamespace | None:
+        """The entity's row, or None when the run has not seen it (the caller reads the database then)."""
+        return self._load(db).get(entity_id)
+
+    def first_named(self, db: Database, canonical_name: str, entity_type: Any = None) -> SimpleNamespace | None:
+        """What `db.query(KnowledgeEntity, canonical_name=..., [entity_type=...])[0]` answers: the first row, merged-away
+        rows included."""
+        rows = self._load(db)
+        for entity_id in self._by_name.get(canonical_name, ()):
+            if entity_type is None or self._type_key(rows[entity_id].entity_type) == self._type_key(entity_type):
+                return rows[entity_id]
+        return None
+
     def of_type(self, db: Database, entity_type: Any) -> _TypeIndex:
         key = self._type_key(entity_type)
         if key not in self._types:
-            self._types[key] = _type_index_from_db(db, entity_type)
+            self._types[key] = _TypeIndex([copy.copy(row) for row in self._load(db).values()
+                                           if self._type_key(row.entity_type) == key])
         return self._types[key]
 
     def resolution_rules(self, db: Database) -> list:
@@ -1877,7 +1955,12 @@ class RunIndex:
         return self._claim_rules
 
     def entity_written(self, entity: Any) -> None:
-        """An entity the writers inserted or changed: its names, and its type, as they are now."""
+        """An entity the writers inserted or changed: its row, and its names in its type's index, as they are now."""
+        if self._rows is not None:
+            old = self._rows.get(entity.id)
+            if old is not None:
+                self._unname(old)
+            self._add(_names_row(entity))
         for key, index in self._types.items():
             if key != self._type_key(entity.entity_type):
                 index.drop(entity.id)
@@ -1889,6 +1972,9 @@ class RunIndex:
                 index.drop(entity.id)
 
     def entity_removed(self, entity_id: str) -> None:
+        if self._rows is not None and entity_id in self._rows:
+            self._unname(self._rows.pop(entity_id))
+            del self._order[entity_id]
         for index in self._types.values():
             index.drop(entity_id)
 
@@ -1896,8 +1982,7 @@ class RunIndex:
 def _type_index_from_db(db: Database, entity_type: Any) -> _TypeIndex:
     # Only the names of every same-type row: reading each whole (its mentions and all) cost a page most of its
     # time (#6236).
-    return _TypeIndex(db.query_fields(KnowledgeEntity, ["id", "canonical_name", "aliases", "names", "merged_into_id"],
-                                      entity_type=entity_type))
+    return _TypeIndex(db.query_fields(KnowledgeEntity, _ROW_FIELDS, entity_type=entity_type))
 
 
 def _entities_of_type(db: Database, entity_type: Any) -> _TypeIndex:
@@ -1941,11 +2026,14 @@ def upsert_entity(
     live_id = follow_merge_chain(db, entity_id)
     # #5072: rejecting an entity says "this is not a real one". A re-import that matched it attached
     # new claims to it anyway; the mention is dropped, as a suppress rule drops one.
-    live = db.get(KnowledgeEntity, live_id)
-    if live is not None and live.curation_state == EntityCurationState.rejected:
+    live = _row_of(db, live_id)
+    if live is not None and _is_rejected(live):
         return None
-    if live is not None and asserted_by and live.add_attribution(asserted_by):
-        db.save(live)
+    if live is not None and asserted_by:
+        entity = live if isinstance(live, KnowledgeEntity) else db.get(KnowledgeEntity, live_id)
+        if entity.add_attribution(asserted_by):
+            db.save(entity)
+            index_entity_written(entity)
     return live_id
 
 
@@ -2015,14 +2103,15 @@ def _upsert_entity_matched(
         return None
     canonical_name, entity_type = resolved
 
-    existing = db.query(
-        KnowledgeEntity,
-        canonical_name=canonical_name,
-        entity_type=entity_type,
-    )
-    if existing:
-        _record_source_page(db, existing[0], source_document_id)  # #1562
-        return existing[0].id
+    held = _run_index()
+    if held is not None:  # the run's index answers as the query does: first row in database order, merged-away rows included
+        existing = held.first_named(db, canonical_name, entity_type)
+    else:
+        found = db.query(KnowledgeEntity, canonical_name=canonical_name, entity_type=entity_type)
+        existing = found[0] if found else None
+    if existing is not None:
+        _note_source_page(db, existing, source_document_id)  # #1562
+        return existing.id
 
     # Stage 1.5 — Type-conflict detector (#1114 issue 1)
     # ----------------------------------------------------
@@ -2045,9 +2134,12 @@ def _upsert_entity_matched(
     # cross-type merge would silently collapse distinct entities and
     # users would have no audit trail. The warning + a review-queue
     # candidate row (see future work) is the safer path.
-    other_type = db.query(KnowledgeEntity, canonical_name=canonical_name)
-    if other_type:
-        prior = other_type[0]
+    if held is not None:
+        prior = held.first_named(db, canonical_name)
+    else:
+        other_type = db.query(KnowledgeEntity, canonical_name=canonical_name)
+        prior = other_type[0] if other_type else None
+    if prior is not None:
         prior_type_val = (
             prior.entity_type.value
             if hasattr(prior.entity_type, "value")
@@ -2064,11 +2156,12 @@ def _upsert_entity_matched(
                 "upsert_entity: type-conflict promotion %r %s → %s (#1114)",
                 canonical_name, prior_type_val, new_type_val,
             )
-            prior.entity_type = entity_type
-            db.save(prior)
-            index_entity_written(prior)
-            _record_source_page(db, prior, source_document_id)  # #1562
-            return prior.id
+            promoted = prior if isinstance(prior, KnowledgeEntity) else db.get(KnowledgeEntity, prior.id)
+            promoted.entity_type = entity_type
+            db.save(promoted)
+            index_entity_written(promoted)
+            _note_source_page(db, promoted, source_document_id)  # #1562
+            return promoted.id
         # Symmetric: existing row is specific, new request is `concept`.
         # Keep the existing specific type; just return the same id.
         if prior_type_val != "concept" and (new_type_val == "concept" or source_document_id in (prior.source_document_ids or [])):  # a re-run keeps the stored type (#8183)
@@ -2077,7 +2170,7 @@ def _upsert_entity_matched(
                 "existing specific entity %r (%s) (#1114)",
                 canonical_name, prior_type_val,
             )
-            _record_source_page(db, prior, source_document_id)  # #1562
+            _note_source_page(db, prior, source_document_id)  # #1562
             return prior.id
         # Both types are specific (location vs event, etc.) — log and
         # fall through to create a new row. Human review can later
@@ -2103,13 +2196,14 @@ def _upsert_entity_matched(
     if key:
         row = same_type.first_with(key)
         if row is not None:
-            ent = db.get(KnowledgeEntity, row.id)
-            if canonical_name not in [ent.canonical_name, *ent.aliases]:
+            if canonical_name not in [row.canonical_name, *row.raw_aliases]:
+                ent = db.get(KnowledgeEntity, row.id)
                 ent.aliases = sorted({*ent.aliases, canonical_name})
                 db.save(ent)
                 index_entity_written(ent)
-            _record_source_page(db, ent, source_document_id)  # #1562
-            return ent.id
+                row = _row_of(db, ent.id)
+            _note_source_page(db, row, source_document_id)  # #1562
+            return row.id
 
     # _pending_review: (survivor_id, score, survivor_name, method) when a merely similar entity exists;
     # written after stage 4 creates the new entity, so the pair names a real candidate id.
