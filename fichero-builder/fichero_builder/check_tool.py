@@ -3609,7 +3609,7 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     (the merge train's unit tier, once per train). `base`: files -> {file: red on the lane's base}, for the known reds (#6894)."""
     from . import affected
     if not cfg.always_tests:
-        return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].always_tests", "results": []}
+        return {"ok": True, "skipped": True, "stdout_tail": ("no full suite: the unit tier ran nothing, " if everything else "skipped: ") + "no [check].always_tests", "results": []}
     _materialize(root)  # the selection reads the tree's files here
     blobs = _py_blobs(root)
     sel = ({"whole": "the merge train runs the full unit tier", "tests": [], "changed_tests": [], "always": []} if everything
