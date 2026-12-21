@@ -3513,7 +3513,7 @@ def _perf_engine(root, since: str, changed: list[str], cfg: Config) -> dict:
         return {"ok": True, "skipped": True, "stdout_tail": "not run: no [check].build_remote (a measurement never runs on the manager's Mac)", "stderr_tail": "", "results": []}
     py = _gate_python(cfg, GATE)  # the gate venv beside the build tree (resolved on the runner)
     argv = (py, "scripts/perf_engine_run.py", "--baseline", perf_rung.BASELINE, *cfg.perf.get("args", ()))
-    r = _remote_build(root, cfg, argv, "perf", reuse=False)
+    r = _remote_build(root, push_gate.rung_runner(cfg, cfg.perf, "perf"), argv, "perf", reuse=False)
     if r is None:
         return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable: the engine perf rung did not run (never run here)")
     row = r["results"][0]
@@ -4721,10 +4721,10 @@ def security(root, since: str, head: str, changed: list[str], cfg: Config) -> di
     # installed on the runner", and the train went back red. A runner without the pinned tools is a fault of the runner, never a
     # step's red: the next runner that has them scans; with none, a not-run row that is never red and one alert naming the runners
     tried, missing = [], {}
-    for runner in [cfg.build_remote, *[x for x in _runners(cfg) if x != cfg.build_remote]]:
+    for runner in dict.fromkeys([cfg.security.get("remote") or cfg.build_remote, *_runners(cfg)]):  # [check.security].remote first: its own gate dir and lock (#6589)
         if runner.partition(":")[0] in {t_.partition(":")[0] for t_ in missing}:
             continue  # the same Mac in another folder has the same tools
-        r = _security_on(root, since, head, replace(cfg, build_remote=runner), problems, pins, osv_on)
+        r = _security_on(root, since, head, push_gate.rung_runner(cfg, cfg.security, "security", runner), problems, pins, osv_on)
         tried.append(runner)
         if not (infra := r.pop("_runner_refused", None)):
             return r

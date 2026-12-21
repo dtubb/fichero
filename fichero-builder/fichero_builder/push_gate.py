@@ -14,16 +14,26 @@ PUSH_SCAN_LOCK_S = 120.0  # how long the scan waits for the push scans' own lock
 PUSH_DIR = "push-scan"  # under each runner's gate dir: the push scan's own security.git, security-tree and heavy lock
 
 
-def own_runner(cfg, runner: str):
+def own_runner(cfg, runner: str, sub: str = PUSH_DIR):
     """`cfg` for a push scan on `runner`: a gate dir of its own (`<gate>/push-scan`) and a build lock of its own, so gitleaks over a few
     commits never queues behind a Swift build, and never shares the security rung's `scan` ref or tree (two scans of one folder could
     scan the other's head). Its venv is the gate's (a symlink) and its bare repo borrows the gate's objects, so a push sends the batch."""
     from fichero_builder import check_tool as ct
     host, _, base = runner.partition(":")
-    gate, own = ct._remote_arg(base or "."), ct._remote_arg(f"{base or '.'}/{PUSH_DIR}")
+    gate, own = ct._remote_arg(base or "."), ct._remote_arg(f"{base or '.'}/{sub}")
     ct._ssh(host, f"mkdir -p {own} && ln -sfn ../venv {own}/venv && {{ test -d {own}/security.git || {{ git init --bare -q {own}/security.git"
                   f" && test -d {gate}/security.git/objects && (cd {gate}/security.git/objects && pwd -P) > {own}/security.git/objects/info/alternates; }}; }}", 60)
-    return replace(cfg, build_remote=f"{host}:{base or '.'}/{PUSH_DIR}", build_lock=f"{cfg.build_lock}.{PUSH_DIR}" if cfg.build_lock else "")
+    return replace(cfg, build_remote=f"{host}:{base or '.'}/{sub}", build_lock=f"{cfg.build_lock}.{sub}" if cfg.build_lock else "")
+
+
+def rung_runner(cfg, table: dict, name: str, runner: str = ""):
+    """`cfg` for the security rung or the engine perf rung (#6589: both waited on the iMac's Swift build lock for 224-263 s): with
+    `remote` set in the rung's table (`[check.security]`, `[check.perf]`) it runs on that runner entry, or on `runner` when the security
+    loop falls back to another, in a gate dir of its own (a `<name>-rung` folder under the gate: its tree, its security.git, its heavy
+    lock) under a build lock of its own, so it overlaps the Swift build. Without `remote`: `cfg` on `runner` (or as it is), as before."""
+    if not table.get("remote"):
+        return replace(cfg, build_remote=runner) if runner else cfg
+    return replace(own_runner(cfg, runner or table["remote"], f"{name}-rung"), build_tree="")  # no stable Xcode tree: it is the Swift build's, and this rung's lock does not guard it
 
 
 def push_scan(root, since: str, head: str, cfg, row: dict | None) -> dict | None:
