@@ -4,7 +4,7 @@ import SwiftUI
 /// The editor: a step shows the canvas editor that exists, and a built-in step is read-only there.
 struct RecipesEditorView: View {
     let library: LibraryManager.LibraryReference
-    let selection: RecipesWindowModel.Row?
+    let selection: RecipesWindowRow?
     @State private var workflow = Workflow(name: "", description: "")
 
     var body: some View {

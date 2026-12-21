@@ -28,7 +28,7 @@ struct MainSidebarHasNoWorkflowsTests {
     @Test func whatOpenedTheCanvasOpensTheRecipesWindow() {
         let item = WorkflowSidebarItem(id: "w1", name: "Read Each Line")
         #expect(RecipesWindowModel.row(for: .workflow(item)) == .step("w1"))
-        #expect(RecipesWindowModel.row(for: .workflow(nil)) == RecipesWindowModel.Row.none)
+        #expect(RecipesWindowModel.row(for: .workflow(nil)) == RecipesWindowRow.none)
         #expect(RecipesWindowModel.row(for: .library(nil)) == nil)
         // The main window stays in Library.
         #expect(RecipesWindowModel.mainWindowMode(for: .workflow(item), mainWindowWorkflows: false) == .library(nil))

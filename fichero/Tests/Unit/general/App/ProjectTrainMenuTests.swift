@@ -20,7 +20,7 @@ struct ProjectTrainMenuTests {
 
     @Test("Train a Model… opens the Recipes window on the project's recipe, and does nothing without a project")
     func trainAModelOpensTheRecipesWindowOnTheProjectsRecipe() {
-        var asked: [RecipesWindowModel.Row] = []
+        var asked: [RecipesWindowRow] = []
         let project = UUID()
         TrainModelMenuItem.run(projectId: project) { asked.append($0) }
         TrainModelMenuItem.run(projectId: nil) { asked.append($0) }

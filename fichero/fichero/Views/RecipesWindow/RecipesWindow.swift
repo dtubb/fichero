@@ -8,7 +8,7 @@ struct RecipesWindow: View {
     @Environment(LibraryManager.self) private var libraryManager
     @Environment(WorkflowExecutionObserver.self) private var executionObserver
     @State private var query = ""
-    @State private var selection: RecipesWindowModel.Row?
+    @State private var selection: RecipesWindowRow?
     @State private var windowState = WindowState(libraryId: LibraryManager.globalLibraryId)
 
     private var request: RecipesWindowRequest { .shared }

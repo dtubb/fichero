@@ -10,26 +10,12 @@ enum RecipesWindowModel {
     /// The scene's title, which the Window menu lists.
     static let windowTitle = "Recipes"
 
-    /// A row of the window a link can select.
-    enum Row: Hashable, Sendable {
-        /// A step (a saved workflow) by its id.
-        case step(String)
-        /// The front project's recipe (its Set Up store), by the project's id.
-        case recipe(String)
-        /// A tool of the registry by its name.
-        case tool(String)
-        /// A chain by its id.
-        case chain(String)
-        /// The window as it is, no row.
-        case none
-    }
-
     /// The row the Recipes window opens on when the main window is asked for a workflow view, or nil when the view
     /// is not one the Recipes window edits. A pure decision, so a test can state it.
-    static func row(for mode: AppViewMode) -> Row? {
+    static func row(for mode: AppViewMode) -> RecipesWindowRow? {
         switch mode {
-        case .workflow(let item): return item.map { .step($0.id) } ?? Row.none
-        case .chain(let chain): return chain.map { .chain($0.id) } ?? Row.none
+        case .workflow(let item): return item.map { .step($0.id) } ?? RecipesWindowRow.none
+        case .chain(let chain): return chain.map { .chain($0.id) } ?? RecipesWindowRow.none
         default: return nil
         }
     }
@@ -43,5 +29,5 @@ enum RecipesWindowModel {
 
 extension RecipesWindowModel {
     /// The row of a project's recipe, as the sidebar's This Project row names it.
-    static func recipeRow(libraryId: UUID) -> Row { .recipe(libraryId.uuidString) }
+    static func recipeRow(libraryId: UUID) -> RecipesWindowRow { .recipe(libraryId.uuidString) }
 }
