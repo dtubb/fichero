@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import cProfile
 import hashlib
-import io
 import pstats
 import time
 
@@ -71,14 +70,14 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
     elapsed = time.perf_counter() - started
     split = f"mentions {entities_done - started:.1f}s, claims {elapsed - (entities_done - started):.1f}s"
 
-    out = io.StringIO()
-    pstats.Stats(profile, stream=out).sort_stats("tottime").print_stats(10)
-    top = out.getvalue()
+    stats = pstats.Stats(profile)
+    rows = sorted(stats.stats.items(), key=lambda kv: kv[1][2], reverse=True)[:8]
+    top = " | ".join(f"{f[0].rsplit('/', 1)[-1]}:{f[1]}({f[2]}) n={v[1]} t={v[2]:.1f}" for f, v in rows)
     assert all(len(v) == 1 for v in ids.values()), "every spelling of a name is the one entity"
     assert len({next(iter(v)) for v in ids.values()}) == DISTINCT
     assert entity_reads["n"] == 1, "the type is read once for the run, not once a mention"
     assert claim_scans["n"] == 0, "no whole-table claim read"
-    assert elapsed < 2.0, f"{MENTIONS} mentions and {CLAIMS} claims took {elapsed:.1f}s ({split})\n{top}"
+    assert elapsed < 2.0, f"{MENTIONS} mentions and {CLAIMS} claims took {elapsed:.1f}s ({split}); top: {top}"
 
 
 def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors, hashed_text_embedder):
