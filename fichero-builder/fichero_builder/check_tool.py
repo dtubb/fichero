@@ -1507,10 +1507,10 @@ def _load_flake(r: dict) -> bool:
 
 
 def _retry_flake(run_it, r: dict, what: str) -> dict:
-    """Once, alone: the same run again; the retry is a journal row either way, and the second result stands."""
+    """Once: the same run again (beside the other jobs in a fan-out); the retry is a journal row either way, and the second result stands."""
     if not _load_flake(r):
         return r
-    journal.append("check", state="retry", rung=what, detail="a load flake (only ERROR lines of a teardown/import OSError or a CHECKPOINT TransactionException): re-run once alone")
+    journal.append("check", state="retry", rung=what, detail="a load flake (only ERROR lines of a teardown/import OSError or a CHECKPOINT TransactionException): re-run once")
     return {**run_it(), "retried": True}
 
 
@@ -1636,7 +1636,7 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
     n = len(_free_runners(cfg))
     if n >= 2 and len(jobs) >= 2:  # #8279: two or more free runners: the packages and dirs run at once, one per runner
         with ThreadPoolExecutor(max_workers=min(n, len(jobs))) as pool:
-            done = [f.result() for f in [pool.submit(j) for j in jobs]]
+            done = [f.result() for f in [pool.submit(_in_thread, _MINE_ROOTS(), _KEY[0], j, slot=SLOT[0] + i) for i, j in enumerate(jobs)]]
         for r in done:  # the serial ladder's shape: a red stops the ones after it from the row (the work already ran)
             runs.append(r)
             if not r["ok"] and not all_reds:

@@ -79,3 +79,8 @@ def test_an_empty_in_progress_cherry_pick_is_quit_and_head_is_not_moved():
 def test_a_cherry_pick_with_changes_left_is_not_quit():
     sh = Sh(picking=True, dirty=True)
     assert git_locks.clear(sh, WT, "x", now=NOW, procs=lambda: "") == [] and not sh.ran("--quit")
+
+
+def test_a_process_line_with_an_unmatched_quote_does_not_raise():
+    sh = Sh({f"{GITDIR}/index.lock": NOW - 7000})
+    assert git_locks.clear(sh, WT, "x", now=NOW, procs=lambda: "claude -p it's a prompt\ngit -C /other/repo fetch\n")

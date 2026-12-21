@@ -82,3 +82,20 @@ def test_the_guard_driver_runs_its_jobs_in_a_pool_and_returns_each_result():
         r = subprocess.run([sys.executable, "-I", "-c", guard_driver.SOURCE], input=json.dumps(payload), capture_output=True, text=True, timeout=60)
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["g1"]["ok"] and out["g2"]["ok"], "each guard saw the other running: they ran at once"
+
+
+def test_the_fan_out_threads_carry_the_ladders_slot_key_and_shipped_copies(monkeypatch):
+    got = []
+
+    def run(tree, fs, cfg, timeout_s, all_reds=False):
+        got.append((fs[0], check_tool.SLOT[0], check_tool._KEY[0], check_tool._MINE_ROOTS()))
+        return {"argv": fs, "exit_code": 0, "ok": True, "seconds": 0, "stdout_tail": "", "stderr_tail": ""}
+    monkeypatch.setattr(check_tool, "pytest_rung", run)
+    check_tool.SLOT[0], check_tool._KEY[0] = 3, "lane-key"
+    try:
+        check_tool.green_runs(".", FILES, (), _cfg("a:~/g", "b:~/g"), 5)
+        mine = check_tool._MINE_ROOTS()
+    finally:
+        check_tool.SLOT[0], check_tool._KEY[0] = 0, ""
+    assert sorted((f, slot) for f, slot, _k, _r in got) == [(FILES[0], 3), (FILES[1], 4)], "each job starts on its own runner"
+    assert all(k == "lane-key" and r is mine for _f, _s, k, r in got), "the key and the shipped-copies set are the ladder's"

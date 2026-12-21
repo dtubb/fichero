@@ -25,7 +25,7 @@ def held(procs: str, paths: list[str]) -> bool:
     """A live git process that names one of `paths`, or one that names no repository at all (its directory is unknown: assume it
     holds this one)."""
     for line in procs.splitlines():
-        words = shlex.split(line) if line.strip() else []
+        words = line.split()  # ps prints arguments without their quoting: shlex.split would raise on an apostrophe
         if not words or words[0].rsplit("/", 1)[-1] != "git" or _DAEMON in line:
             continue
         if any(p in line for p in paths) or not any(w in ("-C", "--git-dir") or w.startswith("--git-dir=") for w in words):
