@@ -6,7 +6,7 @@
     "fichero-builder/fichero_builder/train.py": 1697,
     "fichero-cli/src/fichero_cli/__main__.py": 4772,
     "fichero-cli/src/fichero_cli/client.py": 2502,
-    "fichero-server/src/fichero_server/api/main.py": 3315,
+    "fichero-server/src/fichero_server/api/main.py": 3314,
     "fichero-server/src/fichero_server/api/routes/auth/accounts.py": 1598,
     "fichero-server/src/fichero_server/api/routes/claim/claims.py": 1671,
     "fichero-server/src/fichero_server/api/routes/claim/curation.py": 1564,
