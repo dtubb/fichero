@@ -13,16 +13,14 @@ gold triple nothing claimed is missed. A hit whose gold has a date and whose pre
 from __future__ import annotations
 
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 from typing import Any
 
+from fichero_server.knowledge import svo_gold
+from fichero_server.knowledge.svo_gold import ratio
 from fichero_server.knowledge.svo_quality import fold
 
 _WORD = re.compile(r"\w+", re.UNICODE)
-
-
-def ratio(num: float, den: float) -> float | None:
-    return None if not den else round(num / den, 4)
 
 
 def _prf(tp: int, fp: int, fn: int) -> dict[str, Any]:
@@ -96,52 +94,29 @@ def _words(text: str) -> list[str]:
     return _WORD.findall(fold(text))
 
 
-def same_entity(a: str, b: str) -> bool:
-    """The same mention: identical words, or one's words a contiguous run inside the other's ("Pedro" in "Pedro Mosquera")."""
-    x, y = _words(a), _words(b)
-    if not x or not y:
-        return False
-    short, long_ = sorted((x, y), key=len)
-    return any(long_[i:i + len(short)] == short for i in range(len(long_) - len(short) + 1))
-
-
-def same_relation(pred: str, accepted: str | list[str]) -> bool:
-    """The predicted verb carries one of the accepted forms as a word of its own ("sold to" holds "sold")."""
-    words = set(_words(pred))
-    return any(set(_words(form)) <= words and _words(form) for form in ([accepted] if isinstance(accepted, str) else accepted))
-
-
 def score_statements(docs: list[dict[str, list[dict[str, Any]]]]) -> dict[str, Any]:
-    """`docs`: `[{"gold": [triple], "pred": [triple]}]`. Precision/recall/F1 and the error counts by kind."""
+    """`docs`: `[{"gold": [triple], "pred": [triple]}]`. Precision/recall/F1 and the error counts by kind. The pairing and the
+    agreement of each part are `svo_gold`'s (the one statement scorer's); a triple is read as its subject, verb, object and time."""
     hits = 0
     errors = Counter()
     with_date = missing_date = gold_total = pred_total = 0
     for doc in docs:
-        golds, preds = list(doc["gold"]), list(doc["pred"])
+        golds = [_as_statement(t) for t in doc["gold"]]
+        preds = [_as_statement(t) for t in doc["pred"]]
         gold_total += len(golds)
         pred_total += len(preds)
-        left: list[dict[str, Any]] = []
-        for p in preds:
-            g = _find(golds, p, ("subject", "relation", "object"))
-            if g is None:
-                left.append(p)
-                continue
-            golds.remove(g)
-            hits += 1
-            if g.get("date"):
-                with_date += 1
-                missing_date += not p.get("date")
-        for p in left:
-            for kind, keys in (("wrong_relation", ("subject", "object")), ("wrong_object", ("subject", "relation")),
-                               ("wrong_subject", ("relation", "object"))):
-                g = _find(golds, p, keys)
-                if g is not None:
-                    golds.remove(g)
-                    errors[kind] += 1
-                    break
+        pairs = svo_gold.pair(preds, golds)
+        for i, j in pairs:
+            wrong = svo_gold.disagreeing(preds[i], golds[j])
+            if not wrong:
+                hits += 1
+                if golds[j].get("time"):
+                    with_date += 1
+                    missing_date += not preds[i].get("time")
             else:
-                errors["spurious"] += 1
-        errors["missed"] += len(golds)
+                errors["wrong_relation" if wrong[0] == "verb" else f"wrong_{wrong[0]}"] += 1
+        errors["spurious"] += len(preds) - len(pairs)
+        errors["missed"] += len(golds) - len(pairs)
     return {
         **_prf(hits, pred_total - hits, gold_total - hits),
         "errors": {k: errors[k] for k in ("wrong_subject", "wrong_relation", "wrong_object", "spurious", "missed")} | {"missing_date": missing_date},
@@ -151,16 +126,8 @@ def score_statements(docs: list[dict[str, list[dict[str, Any]]]]) -> dict[str, A
     }
 
 
-def _find(golds: list[dict[str, Any]], pred: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any] | None:
-    for g in golds:
-        ok = {
-            "subject": lambda: same_entity(pred["subject"], g["subject"]),
-            "object": lambda: same_entity(pred["object"], g["object"]),
-            "relation": lambda: same_relation(pred["relation"], g["relation"]),
-        }
-        if all(ok[k]() for k in keys):
-            return g
-    return None
+def _as_statement(triple: dict[str, Any]) -> dict[str, Any]:
+    return {"subject": triple["subject"], "verb": triple["relation"], "object": triple["object"], "time": triple.get("date") or ""}
 
 
 def name_only_share(sentences: list[str], names: list[str]) -> dict[str, Any]:
@@ -168,11 +135,3 @@ def name_only_share(sentences: list[str], names: list[str]) -> dict[str, Any]:
     known = {tuple(_words(n)) for n in names if _words(n)}
     name_only = sum(1 for s in sentences if tuple(_words(s)) in known)
     return {"sentences": len(sentences), "name_only": name_only, "share": ratio(name_only, len(sentences))}
-
-
-def by_language(rows: list[tuple[str, dict[str, list[dict[str, Any]]]]], scorer) -> dict[str, dict[str, Any]]:
-    """`rows`: `[(language, doc)]`; the scorer's result for each language's documents."""
-    grouped: dict[str, list[dict[str, list[dict[str, Any]]]]] = defaultdict(list)
-    for lang, doc in rows:
-        grouped[lang].append(doc)
-    return {lang: scorer(docs) for lang, docs in sorted(grouped.items())}

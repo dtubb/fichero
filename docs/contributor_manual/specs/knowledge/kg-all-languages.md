@@ -235,9 +235,9 @@ of about one day.
   and punctuation, a supplementary Han character, a decomposed accent, a contraction) gives the same spans in the
   engine and the app, renders with isolates in the web pane, and `del` gives two tokens with one shared span.
   *Test:* test_language_display_and_segmentation.py; LanguageDisplayTests.swift.
-- `kg.lang.matrix-scored` — **[GAP]** (#8183; extended across languages and genres by `graph.measure.cross-language-and-genre` in `kg/generic-graph.md`, #8479) the bench writes one cell per language, step and dataset, with the model,
+- `kg.lang.matrix-scored` — **[PARTIAL]** (#8183; extended across languages and genres by `graph.measure.cross-language-and-genre` in `kg/generic-graph.md`, #8479) the bench writes one cell per language, step and dataset, with the model,
   the dataset version and the date. Acceptance: a run over two languages and two steps leaves four cells, each with
-  those four facts.
+  those four facts. *Built (#8183):* `knowledge/bench` (`python -m fichero_server.knowledge.bench`) scores UD and WikiANN in five languages and appends one history row per date, sha, dataset, language, step and metric. *Not built:* the model and the dataset version are not in the row; the other datasets; the tier computed from the cells.
 - `kg.lang.tier-computed` — **[GAP]** (#8183) a language's tier per step is computed from the matrix and the floors,
   and the check set's score replaces the public one once the check set has enough pages. Acceptance: with floors set,
   a language with every step over gives Supported, one with one score gives Measured, one with none gives Unknown.

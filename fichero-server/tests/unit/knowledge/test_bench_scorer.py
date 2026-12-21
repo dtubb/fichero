@@ -40,13 +40,6 @@ def test_no_gold_ids_means_no_merge_score():
     assert scorer.score_entities([doc])["merge"] is None
 
 
-def test_a_mention_is_its_words_or_a_run_of_them():
-    assert scorer.same_entity("Pedro", "Pedro Mosquera")
-    assert scorer.same_entity("la  MINA", "la mina")
-    assert not scorer.same_entity("Pedro", "Pablo")
-    assert not scorer.same_entity("", "Pedro")
-
-
 def _t(subject, relation, obj, date=""):
     return {"subject": subject, "relation": relation, "object": obj, "date": date}
 
@@ -73,8 +66,3 @@ def test_a_wrong_subject_is_named_when_relation_and_object_agree():
 def test_the_share_of_sentences_that_are_only_a_name():
     assert scorer.name_only_share(["Juan.", "Juan vendió la mina."], ["Juan"]) == {"sentences": 2, "name_only": 1, "share": 0.5}
     assert scorer.name_only_share([], ["Juan"])["share"] is None
-
-
-def test_scores_group_by_language():
-    out = scorer.by_language([("es", ENTITY_DOC), ("en", ENTITY_DOC)], scorer.score_entities)
-    assert list(out) == ["en", "es"]

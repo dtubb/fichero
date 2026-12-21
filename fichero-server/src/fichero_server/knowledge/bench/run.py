@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from fichero_server.knowledge import svo_gold
 from fichero_server.knowledge.bench import datasets, scorer
 
 _MARKERS = str.maketrans("", "", "⁰¹²³⁴⁵⁶⁷⁸⁹")
@@ -23,24 +24,20 @@ def predict_entities(text: str, language: str) -> list[dict[str, Any]]:
 
 
 def predict_triples(text: str, language: str) -> list[dict[str, Any]]:
-    from fichero_server.knowledge import spacy_svo
-
-    kept, _rejected = spacy_svo.filter_proposals(spacy_svo.propose_triples(text, language=language), text)
-    return [{"subject": t.subject, "relation": t.verb, "object": t.object, "date": t.time_start}
-            for t in spacy_svo.link_mentions(kept)]
+    return [{"subject": t["subject"], "relation": t["verb"], "object": t["object"], "date": t["time"]}
+            for t in svo_gold.spacy_statements(text, language, as_engine=True)]
 
 
 def _unavailable(language: str, step: str) -> str | None:
     """Why the free tier cannot read `language` for `step`, or None."""
-    from fichero_server.knowledge import spacy_ner, spacy_svo
-
     if step == "entities":
+        from fichero_server.knowledge import spacy_ner
+
         lang = spacy_ner.normalize_language(language)
         if lang is None or not spacy_ner.is_pipeline_available(lang):
             return f"no spaCy entity model installed for {language!r}"
-    elif language not in spacy_svo.MODELS or spacy_svo._pipeline(language) is None:  # noqa: SLF001 (the installed-model check svo_gold makes)
-        return f"no spaCy parser installed for {language!r}"
-    return None
+        return None
+    return svo_gold.spacy_unavailable(language)
 
 
 def name_only(triples: list[dict[str, Any]]) -> dict[str, Any]:

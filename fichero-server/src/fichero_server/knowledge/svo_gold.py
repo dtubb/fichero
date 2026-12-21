@@ -87,14 +87,21 @@ def _field_agree(field: str, pred: dict[str, Any], gold: dict[str, Any]) -> bool
     if field == "qualifiers":
         g, p = gold.get("qualifiers") or {}, pred.get("qualifiers") or {}
         return bool(g) and bool(p) and all(_agree("object", p.get(k, ""), v) for k, v in g.items())
-    return _agree(field, pred.get(field) or "", gold.get(field) or "")
+    accepted = gold.get(field) or ""
+    forms = accepted if isinstance(accepted, list) else [accepted]  # a loader may give several accepted forms of a verb
+    return any(_agree(field, pred.get(field) or "", form or "") for form in forms)
+
+
+def disagreeing(pred: dict[str, Any], gold: dict[str, Any]) -> list[str]:
+    """The core fields (subject, verb, object) on which a paired prediction and gold statement differ."""
+    return [f for f in CORE if not _field_agree(f, pred, gold)]
 
 
 def _present(field: str, st: dict[str, Any]) -> bool:
     return bool(st.get(field))
 
 
-def _pair(preds: list[dict[str, Any]], golds: list[dict[str, Any]]) -> list[tuple[int, int]]:
+def pair(preds: list[dict[str, Any]], golds: list[dict[str, Any]]) -> list[tuple[int, int]]:
     """Greedy one-to-one pairing: a prediction goes to the gold statement it agrees with on the most of
     subject, verb and object, and at least two of them."""
     scored = sorted(
@@ -124,7 +131,7 @@ def grounding_failures(text: str, preds: list[dict[str, Any]]) -> list[str]:
 def score_page(text: str, golds: list[dict[str, Any]], preds: list[dict[str, Any]]) -> dict[str, Any]:
     """Counts for one page: per field `predicted`, `gold` and `correct`, the statement counts and the
     grounding failures."""
-    pairs = _pair(preds, golds)
+    pairs = pair(preds, golds)
     counts = {f: {"predicted": 0, "gold": 0, "correct": 0} for f in FIELDS}
     for f in FIELDS:
         counts[f]["predicted"] = sum(_present(f, p) for p in preds)
@@ -137,7 +144,7 @@ def score_page(text: str, golds: list[dict[str, Any]], preds: list[dict[str, Any
     }
 
 
-def _ratio(num: int, den: int) -> float | None:
+def ratio(num: float, den: float) -> float | None:
     return round(num / den, 4) if den else None
 
 
@@ -159,37 +166,55 @@ def score_set(pages: dict[str, dict[str, Any]], predicted: dict[str, list[dict[s
             st[k] += r["statements"][k]
         failures += [f"{pid} {x}" for x in r["grounding_failures"]]
     fields = {
-        f: {**c, "precision": _ratio(c["correct"], c["predicted"]), "recall": _ratio(c["correct"], c["gold"])}
+        f: {**c, "precision": ratio(c["correct"], c["predicted"]), "recall": ratio(c["correct"], c["gold"])}
         for f, c in totals.items()
     }
     return {
         "fields": fields,
-        "statements": {**st, "precision": _ratio(st["matched"], st["predicted"]),
-                       "recall": _ratio(st["matched"], st["gold"])},
+        "statements": {**st, "precision": ratio(st["matched"], st["predicted"]),
+                       "recall": ratio(st["matched"], st["gold"])},
         "grounding_failures": {"count": len(failures), "first": failures[:10]},
         "pages": per_page,
     }
 
 
-def spacy_predictions(pages: dict[str, dict[str, Any]]) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
-    """The spaCy tier's proposals for every gold page, and for each page it could not parse the reason in words
-    (no parser for the language, or its model is not installed). No model call is made."""
+def spacy_unavailable(language: str) -> str | None:
+    """Why the spaCy parser cannot read `language` (no parser for it, or its model is not installed), or None."""
     from fichero_server.knowledge import spacy_svo
 
+    if language not in spacy_svo.MODELS:
+        return f"no spaCy parser for language {language!r}"
+    if spacy_svo._pipeline(language) is None:  # noqa: SLF001 (the installed-model check)
+        return f"spaCy model {spacy_svo.MODELS[language]} is not installed"
+    return None
+
+
+def spacy_statements(text: str, language: str, *, as_engine: bool = False) -> list[dict[str, Any]]:
+    """The spaCy tier's proposals for `text`, as gold-shaped statements. `as_engine` runs them through the engine's own
+    quality filter and mention linking, as `importers.nlp_draft` does; without it they are the parser's raw proposals."""
+    from fichero_server.knowledge import spacy_svo
+
+    triples = spacy_svo.propose_triples(text, language=language)
+    if as_engine:
+        triples = spacy_svo.link_mentions(spacy_svo.filter_proposals(triples, text)[0])
+    return [
+        {"subject": t.subject, "verb": t.verb, "object": t.object, "time": t.time_start, "place": t.place,
+         "qualifiers": dict(t.qualifiers), "attributed_to": t.attributed_to or ""}
+        for t in triples
+    ]
+
+
+def spacy_predictions(pages: dict[str, dict[str, Any]]) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
+    """The spaCy tier's proposals for every gold page, and for each page it could not parse the reason in words.
+    No model call is made."""
     predicted: dict[str, list[dict[str, Any]]] = {}
     skipped: dict[str, str] = {}
     for pid, page in pages.items():
-        lang = page["language"]
-        if lang not in spacy_svo.MODELS:
-            skipped[pid] = f"no spaCy parser for language {lang!r}"
-        elif spacy_svo._pipeline(lang) is None:
-            skipped[pid] = f"spaCy model {spacy_svo.MODELS[lang]} is not installed"
+        why = spacy_unavailable(page["language"])
+        if why:
+            skipped[pid] = why
         else:
-            predicted[pid] = [
-                {"subject": t.subject, "verb": t.verb, "object": t.object, "time": t.time_start, "place": t.place,
-                 "qualifiers": dict(t.qualifiers), "attributed_to": t.attributed_to or ""}
-                for t in spacy_svo.propose_triples(page["text"], lang)
-            ]
+            predicted[pid] = spacy_statements(page["text"], page["language"])
     return predicted, skipped
 
 
