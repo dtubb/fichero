@@ -502,7 +502,7 @@ def test_builder_try_returns_early_with_the_try_id_under_the_shell_cap_and_colle
     assert f"STILL RUNNING: try {world['head'][:9]}" in out and "builder try --collect" in out
     stored = {"head": world["head"], "ok": True, "kind": "tests", "results": []}
     monkeypatch.setattr(try_run, "wait_result", lambda state, lane, head, timeout_s, **k: stored)
-    monkeypatch.setattr(try_run, "report", lambda res: "REPORT")
+    monkeypatch.setattr(try_run, "report", lambda res, log="": "REPORT")
     assert m._try(_try_args(world, tests=[], collect=True)) == 0
     assert len(sent) == 1, "--collect sent no second request"
     assert "REPORT" in capsys.readouterr().out
