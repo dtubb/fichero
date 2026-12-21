@@ -7,10 +7,11 @@ math/symbol chars in transcriptions), every offset past the first such
 character is silently wrong — a 2-unit surrogate pair shifts all
 subsequent offsets by +1 per non-BMP character.
 
-The canonical contract: ``char_start`` / ``char_end`` on Annotation and
-KnowledgeClaim are **UTF-16 offsets** (what the frontend sends). The
-backend converts them to Python code-point offsets before slicing
-``page_content``. This module provides the conversion helper.
+The contract: ``char_start`` / ``char_end`` on an Annotation are **UTF-16
+offsets** (what the frontend sends). A KnowledgeClaim's ``source_char_start``
+/ ``source_char_end`` and its ``source_anchor`` count **code points**, half
+open (``etp.statement.anchor-offsets-are-half-open-code-points``, #7939);
+promoting a highlight to a claim converts with this module.
 """
 
 
