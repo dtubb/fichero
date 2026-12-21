@@ -9,7 +9,7 @@ def _card(tags, library=None, languages=frozenset({"syr"})):
     model = {"modelId": "someone/syriac-htr-mlx", "pipeline_tag": "image-to-text", "tags": tags}
     if library:
         model["library_name"] = library
-    return discovery._hf_card(model, "an OCR model", "runs on this Mac", languages)
+    return discovery._hf_card(model, "an OCR model", "runs on this Mac", languages, languages=languages)
 
 
 def test_an_mlx_tag_does_not_replace_the_projects_syriac():
