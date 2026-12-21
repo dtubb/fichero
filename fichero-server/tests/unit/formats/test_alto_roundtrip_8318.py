@@ -51,3 +51,31 @@ def test_import_stores_word_confidence_and_page_language(db, client):
     readings = {r.content: r for r in db.query(ContentRepresentation) if r.content in {"Dns", "Petrus", "vnd"}}
     assert readings["Dns"].machine_confidence == pytest.approx(0.88)
     assert readings["vnd"].machine_confidence == pytest.approx(0.66)
+
+
+def _again():
+    from fichero_server.formats import read_page, write_page
+
+    data, report = write_page("alto", read_page("alto", PROBE))
+    return read_page("alto", data), data, report
+
+
+def test_hyphenation_survives_a_round_trip():
+    page, data, _report = _again()
+    first, second = _word(page, "Cani-"), _word(page, "sius")
+    assert first.foreign["alto:SUBS_TYPE"] == "HypPart1" and first.foreign["alto:SUBS_CONTENT"] == "Canisius"
+    assert first.foreign["alto:HYP"] == "-"
+    assert second.foreign["alto:SUBS_TYPE"] == "HypPart2"
+    assert b'<HYP' in data or b':HYP' in data
+
+
+def test_an_expansion_alternative_survives_a_round_trip():
+    page, _data, _report = _again()
+    assert _word(page, "Dns").foreign["alto:ALTERNATIVE"] == [{"PURPOSE": "expansion", "text": "Dominus"}]
+
+
+def test_declared_styles_and_their_references_survive_a_round_trip():
+    page, data, _report = _again()
+    assert {s["ID"] for s in page.foreign["alto:Styles"]} == {"ts_bold", "ps_c"}
+    assert _word(page, "Dns").foreign["alto:STYLEREFS"] == "ts_bold"
+    assert data.index(b"<Styles") < data.index(b"<Tags")
