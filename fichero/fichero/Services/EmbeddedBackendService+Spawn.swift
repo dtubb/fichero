@@ -121,7 +121,8 @@ extension EmbeddedBackendService {
         } else {
             guard let url = RemoteAccessConfig.publicBaseURL, RemoteAccessConfig.hostingEnabled else { return false }
             publicBaseURL = url
-            guard let cacheKey = Self.tlsCacheKey(executablePath: executablePath, arguments: Self.remoteAccessTLSArguments(publicBaseURL: url)),
+            let arguments = Self.remoteAccessTLSArguments(publicBaseURL: url)
+            guard let cacheKey = Self.tlsCacheKey(executablePath: executablePath, arguments: arguments),
                   let cached = Self.cachedTLSMaterial(forKey: cacheKey) else { return false }
             accessMaterial = cached
             LaunchProfile.milestone("engine TLS material reused (no subprocess)")
