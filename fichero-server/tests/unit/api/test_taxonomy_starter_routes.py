@@ -47,6 +47,7 @@ def test_a_category_decision_covers_the_proposals_beneath_it_and_nothing_else(db
         db.save(e)
         registry.invoke(db, "taxonomy.set_kinds", {"entity_id": e.id, "kinds": ["object"]}, ui)
         registry.invoke(db, "taxonomy.propose_membership", {"entity_id": e.id, "category_key": key}, ui)
-    out = decide_category(db, "tools", True, [db.get(KnowledgeEntity, e.id) for e in es], ui)
+    out = decide_category(db, "tools", True, [db.get(KnowledgeEntity, e.id) for e in es],
+                          lambda eid, key: registry.invoke(db, "taxonomy.decide_membership", {"entity_id": eid, "category_key": key, "accept": True}, ui).audit_id)
     assert out["decided"] == [es[0].id, es[1].id] and len(out["audit_ids"]) == 2
     assert [db.get(KnowledgeEntity, e.id).memberships[0].state for e in es] == ["accepted", "accepted", "proposed"]

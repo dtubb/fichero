@@ -64,3 +64,10 @@ struct TaxonomyBrowserView: View {
         loaded = true
     }
 }
+
+#Preview("Taxonomy browser") {
+    TaxonomyBrowserView()
+        .environment(EntityService(ficheroClient: FicheroClient(
+            baseURL: EngineConfig.host, transportMode: EngineConfig.transportMode
+        )))
+}

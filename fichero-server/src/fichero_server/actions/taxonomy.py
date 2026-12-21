@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.db import Database
 from fichero_server.models import entity_taxonomy as tx
 from fichero_server.models.category_membership import Basis, CategoryMembership, Kind
@@ -135,8 +135,8 @@ def _decide(db: Database, params: DecisionParams, ctx: ActionContext) -> tuple[d
     return _snap(entity), _spec(entity, before, "entity.updated")
 
 
-def decide_category(db: Database, category_key: str, accept: bool, entities: Iterable[KnowledgeEntity], ctx: ActionContext) -> dict:
-    """Accept or reject every proposal in a category and beneath it, each one an audited decision; the tree is read once."""
+def decide_category(db: Database, category_key: str, accept: bool, entities: Iterable[KnowledgeEntity], decide: Callable[[str, str], str]) -> dict:
+    """Accept or reject every proposal in a category and beneath it; `decide(entity_id, key)` makes one audited decision and returns its audit id."""
     tx.category_or_refuse(db, category_key)
     keys = tx.under(db, category_key)
     decided: list[str] = []
@@ -144,8 +144,7 @@ def decide_category(db: Database, category_key: str, accept: bool, entities: Ite
     for entity in entities:
         proposals = [m.category_key for m in entity.memberships if m.state == "proposed" and m.category_key in keys]
         for key in proposals:
-            audit_ids.append(registry.invoke(
-                db, "taxonomy.decide_membership", {"entity_id": entity.id, "category_key": key, "accept": accept}, ctx).audit_id)
+            audit_ids.append(decide(entity.id, key))
         if proposals:
             decided.append(entity.id)
     return {"decided": decided, "audit_ids": audit_ids}

@@ -156,6 +156,8 @@ async def decide_category(body: CategoryDecisionBody, db: Database = Depends(get
                           ctx: ActionContext = Depends(action_context)) -> dict:
     try:
         return taxonomy_actions.decide_category(
-            db, body.category_key, body.accept, visible_entities(db, db.query(KnowledgeEntity)), ctx)
+            db, body.category_key, body.accept, visible_entities(db, db.query(KnowledgeEntity)),
+            lambda entity_id, key: registry.invoke(
+                db, "taxonomy.decide_membership", {"entity_id": entity_id, "category_key": key, "accept": body.accept}, ctx).audit_id)
     except tx.TaxonomyError as exc:
         raise HTTPException(404, str(exc)) from exc
