@@ -71,7 +71,7 @@ _MARKED_ABBREVIATIONS = {
 _CONTRACTIONS = {
     "fco": "francisco", "frco": "francisco", "dgo": "domingo", "xpoval": "cristobal", "xptoval": "cristobal",
     "xpobal": "cristobal", "xpl": "cristobal", "jn": "juan", "bme": "bartolome", "bartme": "bartolome",
-    "manl": "manuel", "migl": "miguel", "jph": "joseph", "fernz": "fernandez", "frz": "fernandez",
+    "manl": "manuel", "jphe": "joseph", "joph": "joseph", "migl": "miguel", "jph": "joseph", "fernz": "fernandez", "frz": "fernandez",
     "glz": "gonzalez", "gonz": "gonzalez", "gzlez": "gonzalez", "rodz": "rodriguez", "rodrz": "rodriguez",
     "mrz": "martinez", "mtz": "martinez", "hdz": "hernandez", "hernz": "hernandez", "lopz": "lopez",
 }
@@ -81,6 +81,7 @@ _SAME_NAME = {"josef": "joseph", "jose": "joseph"}
 _TITLES = frozenset({
     "don", "dn", "d", "dona", "da", "senor", "sr", "sra", "senora", "capitan", "cap", "capn", "fray", "fr",
     "padre", "licenciado", "lic", "ldo", "doctor", "dr", "alferez", "maestre", "mro", "presbitero", "pbro",
+    "yo",  # the writer's "I" opening a signature or a clause, read into the name (#8183)
 })
 
 
@@ -105,6 +106,8 @@ def spelling_key(name: str) -> str:
         marked = bool(re.search(r"[.:ºª]", raw))
         token = "".join(c for c in unicodedata.normalize("NFKD", raw) if not unicodedata.combining(c))
         token = re.sub(r"[^\w]", "", token)
+        if not token.isdigit():
+            token = re.sub(r"\d+", "", token)  # a year or digits glued onto a name are noise (#8183); a number alone is kept
         if not token or token in _TITLES:
             continue
         token = _CONTRACTIONS.get(token) or _SAME_NAME.get(token) or (
