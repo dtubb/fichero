@@ -4235,7 +4235,7 @@ def register_generated_openapi_commands(
                 "subject_of_inquiry_entity_id": {'type': 'string', 'nullable': True, 'title': 'Subject Of Inquiry Entity Id', 'x-cli-required': False},
                 "text": {'type': 'string', 'minLength': 1, 'title': 'Text', 'x-cli-required': True},
                 "translation_chain": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Translation Chain', 'x-cli-required': False},
-                "translations": {'items': {'$ref': '#/components/schemas/StatementTranslation'}, 'type': 'array', 'title': 'Translations', 'x-cli-required': False},
+                "translations": {'items': {'$ref': '#/components/schemas/StatementTranslation'}, 'type': 'array', 'maxItems': 64, 'title': 'Translations', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -4634,7 +4634,7 @@ def register_generated_openapi_commands(
                 "time_precision": {'type': 'string', 'nullable': True, 'title': 'Time Precision', 'x-cli-required': False},
                 "time_start": {'type': 'string', 'nullable': True, 'title': 'Time Start', 'x-cli-required': False},
                 "translation_chain": {'items': {'type': 'string'}, 'type': 'array', 'nullable': True, 'title': 'Translation Chain', 'x-cli-required': False},
-                "translations": {'items': {'$ref': '#/components/schemas/StatementTranslation'}, 'type': 'array', 'nullable': True, 'title': 'Translations', 'x-cli-required': False},
+                "translations": {'items': {'$ref': '#/components/schemas/StatementTranslation'}, 'type': 'array', 'maxItems': 64, 'title': 'Translations', 'x-cli-required': False},
             }, required=True)
             return client.request("PATCH", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)

@@ -6,12 +6,19 @@ pydantic and the clock, so `models.knowledge` can import it without a cycle.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter
 
 from fichero_server.core.timeutil import utc_now
+
+
+#: Bounds on what a client may store on a claim (#7162 review): entries per statement, and string lengths.
+MAX_TRANSLATIONS = 64
+_Text = Annotated[str, Field(max_length=10_000)]
+_Name = Annotated[str, Field(max_length=256)]
 
 
 class TranslationProducer(BaseModel):
@@ -21,12 +28,12 @@ class TranslationProducer(BaseModel):
 
     kind: Literal["tool", "model", "person"]
     #: The Tool's name (`text_translate`), when a Tool made it.
-    tool: str | None = None
-    model: str | None = None
-    prompt_version: str | None = None
+    tool: _Name | None = None
+    model: _Name | None = None
+    prompt_version: _Name | None = None
     #: The recipe Step and run that wrote it.
-    step: str | None = None
-    run: str | None = None
+    step: _Name | None = None
+    run: _Name | None = None
 
 
 class StatementTranslation(BaseModel):
@@ -38,37 +45,46 @@ class StatementTranslation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: `translation:<tag>` (BCP 47) or a level name such as `modernised`.
-    target: str = Field(min_length=1)
+    target: str = Field(
+        max_length=64, pattern=r"^(translation:[A-Za-z0-9]{1,8}(-[A-Za-z0-9]{1,8})*|[a-z][a-z0-9_-]{0,31})$"
+    )
     #: The translated parts and the composed sentence; a part with no translation is null.
-    subject: str | None = None
-    verb: str | None = None
-    object: str | None = None
-    text: str | None = None
+    subject: _Text | None = None
+    verb: _Text | None = None
+    object: _Text | None = None
+    text: _Text | None = None
     producer: TranslationProducer
     made_at: datetime = Field(default_factory=utc_now)
-    of: str | None = None
+    of: _Name | None = None
     state: Literal["machine", "corrected", "stale"] = "machine"
-    corrected_by: str | None = None
+    corrected_by: _Name | None = None
     corrected_at: datetime | None = None
     #: The machine text the correction replaced.
-    was: str | None = None
+    was: _Text | None = None
 
 
 def _one_translation_per_target(entries: list[StatementTranslation]) -> list[StatementTranslation]:
-    targets = [entry.target for entry in entries]
-    repeated = sorted({target for target in targets if targets.count(target) > 1})
+    repeated = sorted(target for target, n in Counter(entry.target for entry in entries).items() if n > 1)
     if repeated:
         raise ValueError(f"more than one translation for target(s) {repeated}")
     return entries
 
 
 #: At most one entry per target.
-StatementTranslations = Annotated[list[StatementTranslation], AfterValidator(_one_translation_per_target)]
+StatementTranslations = Annotated[
+    list[StatementTranslation], Field(max_length=MAX_TRANSLATIONS), AfterValidator(_one_translation_per_target)
+]
+TranslationAdapter = TypeAdapter(StatementTranslations)
 
 
 def merge_translations(
     current: list[StatementTranslation], written: list[StatementTranslation]
 ) -> list[StatementTranslation]:
-    """`current` with each written entry replacing the one for its target; other targets kept."""
+    """`current` with each written entry replacing the one for its target; other targets kept.
+
+    Raises ValueError when the result would pass MAX_TRANSLATIONS: a claim holding more would not load."""
     replaced = {entry.target for entry in written}
-    return [entry for entry in current if entry.target not in replaced] + list(written)
+    merged = [entry for entry in current if entry.target not in replaced] + list(written)
+    if len(merged) > MAX_TRANSLATIONS:
+        raise ValueError(f"a statement holds at most {MAX_TRANSLATIONS} translations; this write makes {len(merged)}")
+    return merged

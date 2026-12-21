@@ -505,12 +505,10 @@ def patch_claim_impl(
     # and must fall back to `data` rather than the request's unset None.
     typed = {k: getattr(request, k) for k in data}
     if "translations" in data:
-        if request.translations is None:
-            raise HTTPException(
-                status_code=422,
-                detail="translations cannot be null: send the entries to write, one per target",
-            )
-        typed["translations"] = merge_translations(claim.translations, request.translations)
+        try:
+            typed["translations"] = merge_translations(claim.translations, request.translations)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     # A subject change with no name sent takes the NEW entity's canonical
     # name. Otherwise the claim points at one person while its sentence still
     # names another -- the wrong-subject defect, written by an edit.

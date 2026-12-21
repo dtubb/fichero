@@ -143,7 +143,7 @@ class ClaimPatchRequest(BaseModel):
     source_language: str | None = None
     translation_chain: list[str] | None = None
     #: Each entry replaces the claim's entry for its target; other targets are kept.
-    translations: StatementTranslations | None = None
+    translations: StatementTranslations = None  # not nullable: an explicit null is a 422
     audience: str | None = None
     source_genre: SourceGenre | None = None
     claim_recorded_at: str | None = None
