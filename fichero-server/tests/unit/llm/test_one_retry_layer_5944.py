@@ -134,8 +134,11 @@ def test_a_bad_request_is_raised_at_once(waits):
 def test_each_try_takes_the_lane_slot_again_so_a_backoff_does_not_hold_it():
     """Source pin: the retried unit is the slot AND the call (`_once` opens `_remote_llm_call_slot`), at every site."""
     source = Path(llm.__file__).read_text(encoding="utf-8")
-    assert source.count("await _resilient(_once, config)") == 5
-    assert source.count("async def _once") == 5
+    vision_call = (Path(llm.__file__).parent / "vision_call.py").read_text(encoding="utf-8")  # `vision`'s call lives there (#8297)
+    assert source.count("await _resilient(_once, config)") + vision_call.count("await llm._resilient(_once, config)") == 5
+    assert vision_call.count("await llm._resilient(_once, config)") == 1
+    assert source.count("async def _once") + vision_call.count("async def _once") == 5
+    assert "async with llm._remote_llm_call_slot(config):" in vision_call
 
 
 def test_our_own_call_budget_running_out_is_not_retried(waits):

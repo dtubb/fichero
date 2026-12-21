@@ -1368,8 +1368,8 @@ async def process_text(
     # Build output constraint
     output_constraint = build_output_constraint(output_format, output_options)
 
-    # Build thinking preamble
-    thinking_preamble = build_thinking_preamble(thinking_mode)
+    from fichero_server.llm.reasoning_policy import written_reasoning_mode  # the preamble, not where the maker refuses it (#8297)
+    thinking_preamble = build_thinking_preamble(written_reasoning_mode(effective_config, thinking_mode))
 
     # System+user split (#815) — rules + role + context go to the
     # system channel; only the source text is the user prompt. Apple

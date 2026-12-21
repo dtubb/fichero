@@ -36,7 +36,7 @@
     "fichero-server/src/fichero_server/execution/runner.py": 2880,
     "fichero-server/src/fichero_server/export_service.py": 2601,
     "fichero-server/src/fichero_server/importers/ingest.py": 2582,
-    "fichero-server/src/fichero_server/llm/__init__.py": 5119,
+    "fichero-server/src/fichero_server/llm/__init__.py": 5051,
     "fichero-server/src/fichero_server/llm/kraken_runtime.py": 2355,
     "fichero-server/src/fichero_server/models/__init__.py": 3182,
     "fichero-server/src/fichero_server/models/knowledge.py": 2382,
@@ -56,7 +56,7 @@
   "init-logic": {
     "fichero-server/src/fichero_server/db/__init__.py": 9321,
     "fichero-server/src/fichero_server/formats/__init__.py": 284,
-    "fichero-server/src/fichero_server/llm/__init__.py": 5119,
+    "fichero-server/src/fichero_server/llm/__init__.py": 5051,
     "fichero-server/src/fichero_server/models/__init__.py": 3182,
     "fichero-server/src/fichero_server/workflows/tools/__init__.py": 242
   }

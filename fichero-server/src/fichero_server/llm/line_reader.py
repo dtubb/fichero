@@ -26,6 +26,7 @@ from PIL import Image
 from fichero_server.llm.working_lines import NO_WRITING_KEY, VISION_NOTHING_TWICE, reads_mostly_nothing
 from fichero_server.llm.line_cut import _MAX_CROP_WIDTH, _says_null, crop_line, parse_answer  # noqa: F401  (one cut, one parser: shipped to the runner)
 from fichero_server.llm.read_guard import READ_FLAG_KEY, ReadFlag, check_read, finish_reason_of, is_truncation
+from fichero_server.llm.vision_call import ModelRefusedError
 from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryLevel, OCRGeometryResult
 from fichero_server.media.upright import frame_of, open_in_frame
 
@@ -45,6 +46,10 @@ CONCURRENT_CALLS = 4
 #: step's own ceiling (8,192) let a student that loops on a line ("1000000000…") generate for
 #: ~100 s per line at 20 tokens/s, past the 60 s request timeout, and every retry ran it again.
 TOKENS_PER_LINE = 192
+#: Why a line asked on its own has no reading when the model's answer was empty.
+NO_ANSWER = "the model gave no answer"
+#: On the result's metadata when lines went unanswered: "<model> read N of M lines: K got no answer" (#8297).
+PARTIAL_READ_KEY = "partial_read"
 
 PROMPT = (
     "Each of the {n} images is one line cut from a photographed handwritten page{language}. "
@@ -149,7 +154,9 @@ def lines_per_call(config) -> int:
 
 
 def line_call_config(config, n: int):
-    """`config` with its output ceiling cut to what n lines can need (`TOKENS_PER_LINE`)."""
+    """`config` with its output ceiling cut to what n lines' ANSWER can need (`TOKENS_PER_LINE`). A model that must reason
+    before it answers gets room for that on top, where every reading call gets it (`reasoning_policy.reading_config`, in
+    `vision_call`): this ceiling alone left gemini-4-hydrogen 224 tokens for a line, all spent reasoning (#8297)."""
     cap = TOKENS_PER_LINE * n + 32
     current = getattr(config, "max_tokens", None)
     if not dataclasses.is_dataclass(config) or (isinstance(current, int) and 0 < current <= cap):
@@ -236,10 +243,15 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
     async def ask(indices: list[int], with_page: bool = True, reask: bool = False) -> list[str | None] | None:
         rides = bool(page_uri) and with_page  # a retry of one line is a single picture: the page is not sent again
         async with gate:
-            raw = await vision(images=([page_uri] if rides else []) + [crops[i] for i in indices],
-                               prompt=prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments),
-                               config=line_call_config(config, len(indices)),
-                               **({"language": language, "recognition_only_ok": True} if apple else {}))
+            try:
+                raw = await vision(images=([page_uri] if rides else []) + [crops[i] for i in indices],
+                                   prompt=prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments),
+                                   config=line_call_config(config, len(indices)),
+                                   **({"language": language, "recognition_only_ok": True} if apple else {}))
+            except ModelRefusedError as refused:  # the provider's refusal is a line's reason, not the page's failure (#8297)
+                if len(indices) == 1:
+                    why_not[indices[0]] = f"the provider refused this line ({refused.words or refused.finish_reason})"
+                return None
         if apple:
             text = " ".join((raw or "").split())
             if not text:
@@ -259,7 +271,7 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         if answer is None and len(indices) == 1:
             said = " ".join(str(raw or "").split())
             why_not[indices[0]] = (f"the model answered with text that is not a reading ({said[:80]!r})" if said
-                                   else "the model gave no answer")
+                                   else NO_ANSWER)
         return answer
 
     reasked: list[int] = []  # the size of each batch that answered out of order and was asked line by line
@@ -365,11 +377,24 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
     if no_writing and not texts:
         no_writing = []  # every line came back empty: a failed read, not 'no writing' (review 64); read again
     read = len(boxes) - len(regions)
-    logger.info("line reader %s: %d lines found, %d read, %d without writing, %d flagged",
-                config.model, len(found), read, len(found) - read, len(flagged))
     unanswered = {box.metadata.get("segment_id") or str(n): why_not[n] for n, box in enumerate(found)
                   if n in why_not and n not in looked}
+    partial = None
+    if unanswered and not apple:  # Apple Vision's empty lines keep their own rule and words, above
+        # A reader that answered for no line, or for fewer than half, failed the page: its unanswered lines say so in the
+        # words every failed read uses (`recipes.done.FAILED_READ_REASONS`), and the result says how far it got (#8297).
+        silent = [k for k, why in unanswered.items() if why == NO_ANSWER]
+        if reads_mostly_nothing(len(silent), len(found)):
+            from fichero_server.recipes.done import MOSTLY_NOTHING_FOR_PAGE, NOTHING_FOR_PAGE
+
+            unanswered.update(dict.fromkeys(silent, NOTHING_FOR_PAGE if len(silent) == len(found) else MOSTLY_NOTHING_FOR_PAGE))
+        partial = f"{config.model} read {read} of {len(found)} lines: {len(unanswered)} got no answer"
+        logger.warning("line reader %s: partial read of %s: %d of %d lines read, %d got no answer (%s)", config.model,
+                       image_path, read, len(found), len(unanswered), next(iter(unanswered.values())))
+    logger.info("line reader %s: %d lines found, %d read, %d without writing, %d unanswered, %d flagged",
+                config.model, len(found), read, len(found) - read - len(unanswered), len(unanswered), len(flagged))
     page_metadata = {**lines.metadata, "lines_unanswered": unanswered, "lines_found_by": "kraken", "lines_found": len(found),
+                     "lines_read": read, **({PARTIAL_READ_KEY: partial} if partial else {}),
                      "lines_without_writing": len(found) - read, "lines_flagged": len(flagged),
                      "batches_reasked_by_order": len(reasked), "lines_reasked_by_order": sum(reasked),
                      "batches_reasked_by_trailing_null": len(trailing),
