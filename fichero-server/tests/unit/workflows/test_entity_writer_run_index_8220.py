@@ -89,3 +89,21 @@ def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch
             writer.follow_merge_chain(db, other) == first
     finally:
         writer.end_run_index(token)
+
+
+def test_two_runs_do_not_share_an_index(db, no_vectors, hashed_text_embedder):
+    token = writer.begin_run_index()
+    try:
+        first_run = writer._run_index()
+        writer.upsert_entity(db, "Ana Ruiz", EntityType.person)
+    finally:
+        writer.end_run_index(token)
+    assert writer._run_index() is None, "the index is dropped when the run ends"
+
+    token = writer.begin_run_index()
+    try:
+        assert writer._run_index() is not first_run
+        # the entity a first run wrote is read from the database by the second, not remembered
+        assert writer.upsert_entity(db, "Ana Ruiz", EntityType.person)
+    finally:
+        writer.end_run_index(token)
