@@ -563,13 +563,13 @@ document says it (provider, model, the reviewer).
   used to mean "someone else said this". *Use:* what the witnesses said the confraternity owned is searched and
   read as what the witnesses said. *RDF:* the row "A voice inside the document". *Built:* (audit 2026-12-20, #8183) the fields; the paragraph reads a reporter step (`fichero-server/tests/unit/knowledge/test_paragraph_attributes_by_default.py::test_a_statement_the_source_reports_is_attributed_whoever_the_agent_is`); `_detect_speaker` fills the speaker from an English pattern (`fichero-server/tests/unit/models/test_save_claim_attribution.py`, `TestDetectSpeaker`). *Not built:* the step it writes has the role asserter, not reporter, and no span; no step per voice for hearsay; detection for any language. *Test:*
   test_reported_speech_fills_attribution.py.
-- `etp.statement.modality-is-its-own-value` — **[GAP]** (#7819; **changed 2026-12-22 (#8479) by `graph.statement.modality-nests`: reported, hearsay and conditional nest, one value is not the only value**) a statement carries one of: **stated** (the
+- `etp.statement.modality-is-its-own-value` — **[PARTIAL]** (#7819; **changed 2026-12-22 (#8479) by `graph.statement.modality-nests`: reported, hearsay and conditional nest, one value is not the only value**) a statement carries one of: **stated** (the
   source says it happened or is so), **reported** (a named or unnamed voice says it), **hearsay** (a voice says
   another said it), **conditional** ("if", "on condition that"), **intended** (a wish, an order, a bequest not
   yet carried out), **obliged** (a debt, a promise, a duty). A chain of holders, a count of events and a
   life's dates read only stated statements unless a person asks for more; a bequest is intended until a source
   states the thing passed. *Use:* a will that leaves a candlestick adds no link to its chain. *RDF:*
-  `fichero:modality`. *Test:* test_modality_values.py.
+  `fichero:modality`. *Built:* the six values and the default `stated` (`models/statement_shape.py`); the model proposes a modality on each item and the writer saves it on the claim (`workflows/tools/extractors.py`). *Not built:* a chain of holders, a count of events and a life's dates reading only stated statements. *Test:* test_modality_values.py.
 - `etp.statement.a-denial-is-kept-and-is-not-a-rejection` — **[GAP]** (#7819) what a source says did not happen
   or was not so ("could not sign", "died without children", "never paid", "left no will") is a statement with
   polarity denied, its negating words inside its span, and it is said, searched and exported like any other.
