@@ -296,6 +296,31 @@ final class LibraryManagerTests: XCTestCase {
         XCTAssertEqual(libraryManager.openLibraries.map(\.url), [savedLibrary])
     }
 
+    /// #8258: the launch restored the saved libraries, so the ready transition restores nothing a second time;
+    /// a host with no launch restore (iOS) still restores on ready.
+    func testReadyTransitionRestoresOnlyWhenTheLaunchDidNot() throws {
+        let defaults = EngineConfig.defaults
+        let originalPaths = defaults.stringArray(forKey: LibraryManager.openLibraryPathsKey)
+        defer {
+            if let originalPaths {
+                defaults.set(originalPaths, forKey: LibraryManager.openLibraryPathsKey)
+            } else {
+                defaults.removeObject(forKey: LibraryManager.openLibraryPathsKey)
+            }
+        }
+        let savedLibrary = tempDirectory.appendingPathComponent("RestoredOnce.fichero", isDirectory: true)
+        try FileManager.default.createDirectory(at: savedLibrary, withIntermediateDirectories: true)
+        defaults.set([savedLibrary.path], forKey: LibraryManager.openLibraryPathsKey)
+
+        libraryManager.savedLibrariesRestoredAtLaunch = true
+        libraryManager.restoreSavedLibrariesUnlessDoneAtLaunch()
+        XCTAssertTrue(libraryManager.openLibraries.isEmpty, "the launch restored already: nothing restores again")
+
+        libraryManager.savedLibrariesRestoredAtLaunch = false
+        libraryManager.restoreSavedLibrariesUnlessDoneAtLaunch()
+        XCTAssertEqual(libraryManager.openLibraries.map(\.url), [savedLibrary])
+    }
+
     func testCreateNewLibraryUsesConfiguredEngineHost() async throws {
         // Given
         let originalHost = EngineConfig.defaults.string(forKey: EngineConfig.userDefaultsKey)
