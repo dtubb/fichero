@@ -41,19 +41,23 @@ def test_a_finished_reading_is_what_health_serves_next(monkeypatch):
     assert sharing_report.health_block() is marker
 
 
-def test_kraken_version_is_read_without_importing_scipy(monkeypatch):
+def test_health_reads_kraken_version_without_importing_scipy(monkeypatch):
+    from fichero_server.api import main
+
     monkeypatch.setattr(kraken_runtime, "is_installed", lambda: True)
-    monkeypatch.setattr(kraken_runtime.importlib.metadata, "version", lambda name: "9.9")
+    monkeypatch.setattr(main, "package_version", lambda name: "9.9")
+    monkeypatch.setattr(main, "_held_dependencies", None)
+    monkeypatch.setattr(main, "_static_dependency_versions", lambda: {})
     for name in [m for m in sys.modules if m == "scipy" or m.startswith("scipy.")]:
         monkeypatch.delitem(sys.modules, name)
-    assert kraken_runtime.installed_version() == "9.9"
+    assert main._dependency_versions()["kraken"] == "9.9"
     assert "scipy" not in sys.modules
 
 
 def test_app_database_rebuilds_indexes_once_not_every_open(tmp_path, monkeypatch):
     calls = []
-    real = app_module.rebuild_secondary_indexes
-    monkeypatch.setattr(app_module, "rebuild_secondary_indexes", lambda conn: calls.append(1) or real(conn))
+    real = app_module.app_backup.rebuild_secondary_indexes
+    monkeypatch.setattr(app_module.app_backup, "rebuild_secondary_indexes", lambda conn: calls.append(1) or real(conn))
     path = tmp_path / "app.duckdb"
     first = app_module.AppDatabase(path)
     first.conn.execute("CHECKPOINT")
@@ -61,4 +65,4 @@ def test_app_database_rebuilds_indexes_once_not_every_open(tmp_path, monkeypatch
     assert len(calls) <= 1
     app_module.AppDatabase(path).conn.close()
     assert len(calls) <= 1  # the second open found the one-time repair recorded and rebuilt nothing
-    assert app_module.AppDatabase(path).get_setting(app_module.AppDatabase.INDEXES_REPAIRED_SETTING) == "1"
+    assert app_module.AppDatabase(path).get_setting(app_module.app_backup.INDEXES_REPAIRED_SETTING) == "1"

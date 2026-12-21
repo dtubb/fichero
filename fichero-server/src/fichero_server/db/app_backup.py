@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fichero_server import __version__
-from fichero_server.core.duckdb_session import checkpoint_tolerating_writers, connect_utc
+from fichero_server.core.duckdb_session import checkpoint_tolerating_writers, connect_utc, rebuild_secondary_indexes, rebuilt_after_replay
 
 logger = logging.getLogger(__name__)
 
@@ -87,3 +87,16 @@ def after_open(conn, path: Path) -> None:
     """After a successful open and migration: checkpoint, then copy the file. A checkpoint that cannot run copies nothing."""
     if checkpoint_tolerating_writers(conn, "app database backup"):
         back_up(path)
+
+
+INDEXES_REPAIRED_SETTING = "indexes_rebuilt_after_wal_replay_5644"
+
+
+def repair_indexes_once(db) -> None:
+    """Rebuild the app database's secondary indexes once, repairing any a WAL replay wrote stale before `connect_utc`
+    rebuilt them at open (#5644). Every later open rebuilds only after a replay, in `connect_utc` (#8258)."""
+    if db.get_setting(INDEXES_REPAIRED_SETTING):
+        return
+    failed = 0 if rebuilt_after_replay(db.path) else rebuild_secondary_indexes(db.conn)[1]
+    if not failed:  # a failed index is tried again next open
+        db.set_setting(INDEXES_REPAIRED_SETTING, "1")

@@ -25,7 +25,7 @@ from fichero_server.core.timeutil import ensure_utc, utc_now
 from pathlib import Path
 
 import duckdb
-from fichero_server.core.duckdb_session import alter_table, checkpoint_tolerating_writers, rebuild_secondary_indexes, rebuilt_after_replay
+from fichero_server.core.duckdb_session import alter_table, checkpoint_tolerating_writers
 from pydantic import BaseModel
 from fichero_server.db import app_backup
 from fichero_server.db.storage import settings
@@ -196,8 +196,6 @@ class AppDatabase:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         self.conn = app_backup.connect(path)  # a short WAL, and a copy before the migration (#8052)
-        # DuckDB writes wrong indexes after replaying a WAL (#5644). `connect_utc` rebuilds them when it
-        # sees a WAL left behind; `_repair_indexes_once` covers any written before that fix (#8258).
         # DuckDB connections are not thread-safe and the Python binding leaves a
         # "pending query result" on the connection if a prior `.execute()`
         # didn't have its `.fetchone()` consumed. Under FastAPI's threadpool,
@@ -212,7 +210,7 @@ class AppDatabase:
 
         logger.info(f"Opened app-wide database: {path}")
         self._initialize_schema()
-        self._repair_indexes_once()
+        app_backup.repair_indexes_once(self)
         app_backup.after_open(self.conn, path)
         #: The error TYPE of a failed device-token migration (None when it ran), shown by /api/health (#5799).
         self.device_token_migration_error: str | None = None
@@ -223,20 +221,6 @@ class AppDatabase:
             # migration runs again on the next open (it is idempotent). Health says it is pending.
             self.device_token_migration_error = type(exc).__name__
             logger.exception("device-token migration to clients failed; continuing without it")
-
-    INDEXES_REPAIRED_SETTING = "indexes_rebuilt_after_wal_replay_5644"
-
-    def _repair_indexes_once(self) -> None:
-        """Rebuild the secondary indexes once for this database, repairing any a replay wrote stale before
-        `connect_utc` did it at open (#5644); every later open rebuilds only after a WAL replay (#8258)."""
-        if self.get_setting(self.INDEXES_REPAIRED_SETTING):
-            return
-        if rebuilt_after_replay(self.path):
-            failed = 0  # rebuilt moments ago in `connect_utc`
-        else:
-            _, failed = rebuild_secondary_indexes(self.conn)
-        if not failed:  # a failed index is tried again next open
-            self.set_setting(self.INDEXES_REPAIRED_SETTING, "1")
 
     def commit(self) -> None:
         """Commit pending app-wide database work through the typed wrapper."""
