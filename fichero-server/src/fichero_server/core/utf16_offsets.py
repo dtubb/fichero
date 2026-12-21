@@ -50,3 +50,17 @@ def utf16_range_to_codepoint_range(text: str, utf16_start: int, utf16_end: int) 
     if cp_start >= cp_end:
         return (0, 0)
     return (cp_start, cp_end)
+
+
+def codepoint_offset_to_utf16(text: str, cp_offset: int) -> int:
+    """Convert a Python code-point offset into ``text`` to a UTF-16 offset (the unit the app and the Reader count).
+
+    Clamped to ``[0, len(text)]``; each supplementary-plane code point before the offset adds one unit.
+    """
+    cp_offset = max(0, min(cp_offset, len(text)))
+    return cp_offset + sum(1 for char in text[:cp_offset] if ord(char) > 0xFFFF)
+
+
+def codepoint_range_to_utf16_range(text: str, cp_start: int, cp_end: int) -> tuple[int, int]:
+    """The UTF-16 ``(start, end)`` of a code-point range of ``text``."""
+    return codepoint_offset_to_utf16(text, cp_start), codepoint_offset_to_utf16(text, cp_end)
