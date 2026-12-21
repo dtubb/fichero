@@ -95,6 +95,7 @@ def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_packa
     assert gated and all(s["if"] == "steps.xcode.outputs.available == 'true'" for s in gated), "no Xcode: the rest is skipped, not red"
     cache = steps["DerivedData and SwiftPM cache"]
     assert cache["uses"].startswith("actions/cache@") and "swiftpm/Package.resolved" in cache["with"]["key"]
+    assert cache["continue-on-error"] is True and cache["timeout-minutes"] <= 10, "a cache fault is a cold build, not a red (#8309)"
     assert {".ci/DerivedData", ".ci/SourcePackages"} <= set(cache["with"]["path"].split())
     build, test = steps["Build (scheme Dev Local, macOS)"]["run"], steps["Swift unit tests"]["run"]
     assert '-scheme "Fichero (Dev Local)"' in build and "-testPlan fichero " in build

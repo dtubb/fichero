@@ -144,6 +144,20 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
 SWIFT_WORKFLOW = "swift.yml"
 
 
+def failed_before_build(jobs: list[dict]) -> str:
+    """#8309: the name of the step that failed before any Build step of a failed job (a cache or setup fault: no compiler ran), else "".
+    A failure at or after the first step whose name starts with "Build" is the code's."""
+    for j in jobs:
+        if j.get("conclusion") != "failure":
+            continue
+        for st in j.get("steps", []):
+            if st["name"].startswith("Build"):
+                break
+            if st.get("conclusion") == "failure":
+                return st["name"]
+    return ""
+
+
 def fetch_swift(root, head: str, branch: str, land: str, mode: str, only, timeout_s: float, h=None, clock=time.monotonic, sleep=time.sleep) -> dict:
     """#8091 hosted.swift-try: swift.yml's `mode` (compile | tests | ios-sim) of `head` on GitHub's free xcode-27 runner. The head is pushed
     to HEAD_PREFIX + `branch` so the run can check it out; the workflow is dispatched from the land branch `land` (its own swift.yml, and
@@ -152,6 +166,7 @@ def fetch_swift(root, head: str, branch: str, land: str, mode: str, only, timeou
     h = h or ci.Hosted(ci.Cfg(wait_min=timeout_s / 60, start_min=timeout_s / 60), str(root))
     only = sorted(only)
     key = guards_key(head, land, [mode, *only])
+    rerun = False  # #8309: a failure before Build is infra; the run is rerun once, a second one is not a red either
     try:
         if err := h.push(head, HEAD_PREFIX + branch):
             raise RuntimeError(f"push to origin {HEAD_PREFIX + branch} failed: {err}")
@@ -160,6 +175,13 @@ def fetch_swift(root, head: str, branch: str, land: str, mode: str, only, timeou
         while True:
             run = next((r for r in h.runs(SWIFT_WORKFLOW) if r["title"] == f"swift {key}"), None)
             if run and run["status"] == "completed":
+                if run["conclusion"] == "failure" and (step := failed_before_build(h.jobs(run["id"]))):
+                    if rerun:
+                        return {"state": "none", "run": run["id"], "why": f"infra: {SWIFT_WORKFLOW} run {run['id']} failed again in '{step}' before Build"}
+                    rerun = True
+                    h.rerun_failed(run["id"])
+                    sleep(POLL_S)
+                    continue
                 if run["conclusion"] in ("success", "failure"):
                     return {"state": "green" if run["conclusion"] == "success" else "red", "run": run["id"]}
                 return {"state": "none", "why": f"{SWIFT_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
