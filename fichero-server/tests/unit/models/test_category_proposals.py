@@ -3,7 +3,10 @@
 import pytest
 
 from fichero_server.models import entity_taxonomy as tx
-from tests.unit.models._taxonomy_fixtures import cat, ent, temp_db  # noqa: F401
+from tests.unit.models import _taxonomy_fixtures
+from tests.unit.models._taxonomy_fixtures import cat, ent
+
+temp_db = _taxonomy_fixtures.temp_db
 
 
 def test_a_proposal_is_in_no_count_until_a_person_accepts(temp_db):

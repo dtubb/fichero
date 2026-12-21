@@ -3,7 +3,10 @@
 from fichero_server.knowledge import starter_trees, taxonomy_gate as gate
 from fichero_server.knowledge.taxonomy_groups import group_line, membership_rows
 from fichero_server.models import entity_taxonomy as tx
-from tests.unit.models._taxonomy_fixtures import cat, ent, temp_db  # noqa: F401
+from tests.unit.models import _taxonomy_fixtures
+from tests.unit.models._taxonomy_fixtures import cat, ent
+
+temp_db = _taxonomy_fixtures.temp_db
 
 
 def test_an_invented_path_is_refused_and_the_sources_word_stands(temp_db):

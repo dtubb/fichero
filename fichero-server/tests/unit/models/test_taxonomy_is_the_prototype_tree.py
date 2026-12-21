@@ -6,7 +6,10 @@ import pytest
 from fichero_server.models import entity_taxonomy as tx
 from fichero_server.models.knowledge import ClassificationValue
 from fichero_server.models.knowledge import ClassificationDimension as D
-from tests.unit.models._taxonomy_fixtures import cat, ent, temp_db  # noqa: F401
+from tests.unit.models import _taxonomy_fixtures
+from tests.unit.models._taxonomy_fixtures import cat, ent
+
+temp_db = _taxonomy_fixtures.temp_db
 
 
 def test_a_new_project_has_no_category(temp_db):
@@ -21,7 +24,9 @@ def test_the_kinds_are_a_closed_list():
 
 
 def test_a_count_on_a_category_includes_every_category_beneath_it(temp_db):
-    cat(temp_db, "vestments"); cat(temp_db, "chasubles", "vestments"); cat(temp_db, "albs", "vestments")
+    cat(temp_db, "vestments")
+    cat(temp_db, "chasubles", "vestments")
+    cat(temp_db, "albs", "vestments")
     a, b, c = ent("one", "object"), ent("two", "object"), ent("three", "object")
     for e, k in ((a, "chasubles"), (b, "albs"), (c, "vestments")):
         tx.propose_membership(temp_db, e, k, maker="person")
@@ -33,6 +38,7 @@ def test_a_count_on_a_category_includes_every_category_beneath_it(temp_db):
 
 
 def test_a_cycle_is_refused(temp_db):
-    cat(temp_db, "a"); cat(temp_db, "b", "a")
+    cat(temp_db, "a")
+    cat(temp_db, "b", "a")
     with pytest.raises(tx.TaxonomyError):
         tx.move(temp_db, "a", "b")
