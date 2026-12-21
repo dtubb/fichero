@@ -61,6 +61,22 @@ Named steps that are already queued, in order; none is restated here.
 5. #6356, #6357.
 6. The GitHub CI lines below that are GAP or PARTIAL.
 
+## What the person sees
+
+The person here is the maintainer; nothing in this spec has a window in the Fichero app itself.
+
+- **Where it opens.** The builder console (`builder console`) shows each train row with its cause, so a train lost to a
+  machine reads as infrastructure, not as a red step (`train.py:176`, `train.py:261`). The pull request's checks on GitHub
+  show the Actions jobs of the workflows below.
+- **Empty.** With no train run and no Actions run yet, the console shows no train rows and the checks list is empty.
+  Neither counts as green.
+- **Loading.** A rung or a hosted job that is still running shows as running in the console and as pending on GitHub,
+  never as passed.
+- **Error.** A machine under its disk floor, a runner that does not fit, or a hosted job that cannot start shows its cause
+  on the train row or the job, and the step is not blamed for it.
+- **Acceptance.** The same step gives the same verdict on every Mac in `[machines]` and on GitHub's runners, and every
+  lost train names the machine and the cause in the console.
+
 ## GitHub CI and security tools (folded from harness/github-ci.md)
 
 Moved unchanged from `harness/github-ci.md`. Its tags: [OK] built and tested · [PARTIAL] built, partly proven or partly
