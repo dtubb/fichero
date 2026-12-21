@@ -338,21 +338,22 @@ def test_a_red_swift_tests_try_lists_only_the_failed_cases_never_the_steps_echoe
     assert not [g for g in got if "\x1b" in g or "grep" in g or "CitationStore" in g]
 
 
-def test_a_try_with_100_failures_and_one_huge_line_is_bounded_and_keeps_every_id_and_the_log_path():
+def test_a_try_with_100_failures_and_one_huge_line_is_bounded_keeps_50_ids_a_count_and_the_log_path():
     """output-budget (#8216): one character budget for what a worker is shown."""
     failed = [{"test": f"fichero-server/test_x.py::test_{i}", "error": "E" * 250, "job": "tests"} for i in range(100)]
     failed[3]["error"] = "X" * 100_000
     text = try_run.report({"state": "red", "failed": failed}, "/state/try-lane.json")
     assert len(text) <= try_run.OUTPUT_CHARS
-    assert all(f"FAILED fichero-server/test_x.py::test_{i}" in text for i in range(100)), "every failing id survives"
-    assert "full text: /state/try-lane.json" not in text or "more lines left out" in text
+    assert all(f"FAILED fichero-server/test_x.py::test_{i}" in text for i in range(try_run.MAX_NAMES)), "the first 50 failing ids survive"
+    assert "... and 50 more failing" in text and "test_50" not in text, "then a count"
+    assert text.endswith("full text: /state/try-lane.json]"), "the log path is on the last line"
     small = try_run.report({"state": "red", "failed": failed[:2]}, "/state/try-lane.json")
     assert len(small) <= try_run.OUTPUT_CHARS and "FAILED fichero-server/test_x.py::test_0 - EEE" in small
 
 
 def test_bound_cuts_long_lines_and_names_the_log_for_the_lines_it_left_out():
     text = try_run.bound("\n".join(["first error", "y" * 50_000, *[f"line {i}" for i in range(2000)]]), "/tmp/full.txt")
-    assert len(text) <= try_run.OUTPUT_CHARS and text.startswith("first error\n" + "y" * try_run.LINE_CHARS)
+    assert len(text) <= try_run.OUTPUT_CHARS and text.startswith("first error\n" + "y" * try_run.LINE_CHARS + " ... [50000 characters]")
     assert text.endswith("full text: /tmp/full.txt]") and try_run.bound("a\nb", "/x") == "a\nb"
 
 
@@ -362,5 +363,5 @@ def test_review_findings_fed_to_a_worker_share_the_budget_and_keep_the_full_text
     findings = "\n".join(["fichero-server/a.py:1 first problem", "z" * 90_000, *[f"finding {i}" for i in range(500)]])
     text = queue.fix_text("1.1", "stage review", findings)
     assert len(text) < try_run.OUTPUT_CHARS + 1500 and "first problem" in text
-    [full] = tmp_path.glob("findings-1.1-*.txt")
+    [full] = tmp_path.glob("findings-1.1.txt")
     assert full.read_text() == findings and str(full) in text

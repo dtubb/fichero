@@ -15,7 +15,7 @@ import stat
 import sys
 from pathlib import Path
 
-from fichero_builder import adapters, check_tool, client, codemap, journal, mcp_servers, profiles
+from fichero_builder import adapters, check_tool, client, journal, mcp_servers, profiles
 from fichero_builder.jail import Jail
 
 _HOOK = client.scripts_dir() / "harness_policy_hook.py"  # the checkout's scripts folder; the functions below take [harness].scripts_dir from their root
@@ -128,7 +128,6 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     for name in missing:
         journal.append("mcp-missing", server=name, role=role, stack=stack, project=project)
     journal.append("mcp-delivered", servers=sorted(servers), role=role)  # whether this session had jcodemunch (#8296)
-    codemap.prune_indexes(root, worktree)
     (scratch / "mcp.json").write_text(json.dumps({"mcpServers": servers}))  # with --strict-mcp-config: this file is all the worker gets
     # a linked worktree's .git is a file: ask git where hooks live (the clone's shared hooks dir)
     hooks = subprocess.run(["git", "-C", str(worktree), "rev-parse", "--path-format=absolute", "--git-path", "hooks"],

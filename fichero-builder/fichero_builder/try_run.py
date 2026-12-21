@@ -10,7 +10,6 @@ Its tries hold at most `[ci].try_share` of GitHub's `[ci].max_concurrent` jobs; 
 The result is `try-<lane>.result.json` beside the request: {ok, state, kind, head, run_url, why, seconds, fell_back}."""
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import re
@@ -331,13 +330,14 @@ def base_red_guards(repo: str, tip: str, pin: str, names: list[str], lane: str, 
 
 
 OUTPUT_CHARS = 6000  # the one character budget for what a worker is shown of a try or of review findings (output-budget, #8216)
-LINE_CHARS = 300  # no line of it is longer than this
+LINE_CHARS = 500  # no line of it is longer than this
+MAX_NAMES = 50  # failing names listed before a count
 
 
 def bound(text: str, log: str = "", limit: int = OUTPUT_CHARS) -> str:
     """`text` within `limit` characters: each line cut to LINE_CHARS, whole lines kept from the top (ids and first errors come first),
     then one line saying how many were left out and where the full text is (`log`)."""
-    lines = [ln if len(ln) <= LINE_CHARS else ln[:LINE_CHARS] + " ..." for ln in text.splitlines()]
+    lines = [ln if len(ln) <= LINE_CHARS else f"{ln[:LINE_CHARS]} ... [{len(ln)} characters]" for ln in text.splitlines()]
     kept, used = [], 0
     for i, ln in enumerate(lines):
         left = f"[{len(lines) - i} more lines left out; full text: {log or 'not kept'}]"
@@ -352,7 +352,7 @@ def bound_kept(text: str, keep_dir: Path, name: str) -> str:
     """`text` as is when it fits the budget; else the bounded text, with the full text written under `keep_dir` and named in it."""
     if len(text) <= OUTPUT_CHARS and all(len(ln) <= LINE_CHARS for ln in text.splitlines()):
         return text
-    full = keep_dir / f"{name}-{hashlib.sha1(text.encode()).hexdigest()[:8]}.txt"
+    full = keep_dir / f"{name}.txt"  # one file per name, overwritten each time
     full.write_text(text)
     return bound(text, str(full))
 
@@ -373,6 +373,7 @@ def report(res: dict, log: str = "") -> str:
         return full
     ids = [ln for ln in lines if ln.startswith(("FAILED ", "--- GUARD "))]
     ids = [ln.split(" - ", 1)[0] for ln in ids]
+    ids = [*ids[:MAX_NAMES], *([f"... and {len(ids) - MAX_NAMES} more failing"] if len(ids) > MAX_NAMES else [])]
     return bound("\n".join([lines[0], *ids, *(ln for ln in lines[1:] if ln not in ids)]), log)
 
 
