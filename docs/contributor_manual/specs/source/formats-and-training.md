@@ -632,9 +632,10 @@ Each format (one import and one export behaviour each)
   `::TestText::test_a_line_the_engine_wrote_comes_back_with_its_reading_maker_and_baseline`,
   `::TestText::test_a_comment_is_kept_as_the_annotation_said_it_and_is_not_a_reading`,
   `::TestItImportsAsAPass::test_the_lines_land_on_the_page_at_its_recorded_size`.
+  *Built:* 2026-12-21, the import's answer counts the annotations left without a segment (`annotations_left_out`;
+  they stay in the kept file). *Test:* `::TestItImportsAsAPass::test_the_answer_counts_the_annotations_left_without_a_segment`.
   **Not built:** writing through the harness (`w3c-out`: the IIIF routes write annotations, no format
-  writer does); for reading, the import's answer does not count the annotations left without a segment (they stay in the
-  kept file); a comment or tag as a person's mark on its segment (`source.mark.any-level`); notes on notes; an
+  writer does); for reading, the app's import report does not show that count; a comment or tag as a person's mark on its segment (`source.mark.any-level`); notes on notes; an
   annotation matched to the segment it was exported from by its id (`iiif.round-trip`); a curved outline. No
   file from another tool is in the tests: the cases are written in the shapes IIIF Cookbook recipes 0261 and
   0306 publish, and the cookbook states no licence to vendor under.
