@@ -61,4 +61,31 @@ struct SidebarFallbackProposalTests {
         )
         #expect(removed == [.document("b")])
     }
+
+    /// #8206: a PDF's page rows are `.document` destinations like list items, so the same clicks give the same
+    /// selection over either (by position).
+    @Test("the same clicks over a PDF's page rows and over item rows select the same positions")
+    func pagesAndItemsSelectAlike() {
+        let items: [SidebarDestination] = [.document("i1"), .document("i2"), .document("i3"), .document("i4")]
+        let pages: [SidebarDestination] = [.document("p1"), .document("p2"), .document("p3"), .document("p4")]
+        struct Click { let index: Int; let shift: Bool; let command: Bool }
+        let clicks = [
+            Click(index: 0, shift: false, command: false), Click(index: 2, shift: true, command: false),
+            Click(index: 3, shift: false, command: true), Click(index: 1, shift: false, command: true),
+            Click(index: 0, shift: true, command: false)
+        ]
+        func run(_ rows: [SidebarDestination]) -> [Set<Int>] {
+            var current: Set<SidebarDestination> = []
+            var anchor: SidebarDestination?
+            return clicks.map { click in
+                current = sidebarFallbackProposal(
+                    clicked: rows[click.index], current: current, anchor: anchor, orderedSiblings: rows,
+                    modifiers: (shift: click.shift, command: click.command)
+                )
+                if !click.shift { anchor = rows[click.index] }
+                return Set(current.compactMap(rows.firstIndex(of:)))
+            }
+        }
+        #expect(run(pages) == run(items))
+    }
 }
