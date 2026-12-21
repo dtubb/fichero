@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, journal, machines as machines_, push_gate, runner_prep, steps
+from fichero_builder import actions, budget, client, daily_lock, journal, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -3809,8 +3809,7 @@ def swift_core_argv(package: str) -> tuple:
 
 
 def swift_core(root, changed: list[str], cfg: Config) -> dict:
-    """The host-less Swift rung (code-org.core.rung): `swift test` on every local Swift package when the diff touches one, on a build runner
-    that answers, with or without a screen session (`routed` with `rows_only`, no GUI proof). A red is the step's; no runner is NOT RUN."""
+    """The host-less Swift rung (code-org.core.rung): `swift test` per local package the diff touches, on a runner that answers, no screen session needed. A red is the step's; no runner is NOT RUN."""
     packages = swift_packages(root)
     if not swift_core_required(changed, packages):
         return {"ok": True, "skipped": True, "stdout_tail": "not required: no change under a Swift package or its pins", "stderr_tail": "", "results": []}
@@ -3829,6 +3828,7 @@ def swift_core(root, changed: list[str], cfg: Config) -> dict:
         if r.get("remote_env_red"):
             return _rung_not_run("swift-core", f"swift test could not run on {r.get('remote')} (not a test failure)", row.get("stderr_tail") or "")
         rows.append(row)
+        swift_core_timing.record(pkg, scfg.build_remote, changed, row, r["ok"])
         if not r["ok"]:
             break
     return {"ok": all(x["ok"] for x in rows), "skipped": False, "results": rows, "stderr_tail": "",

@@ -159,3 +159,16 @@ def test_an_env_red_swift_core_row_carries_what_the_test_run_printed_after_its_b
     monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: row)
     check_tool.swift_core(tree, [f"{API}/Package.swift"], CFG)
     assert any(r.get("state") == "not-run" and "no tests found" in r.get("detail", "") for r in journal.read())
+
+
+def test_each_package_run_journals_its_timing_as_cold_then_no_change_then_one_file_edit_then_warm(tree, monkeypatch):
+    for n in ("imac:~/g", "m4:~/g"):
+        journal.append("runner", **_row(n, gui=False, gui_why="the screen is locked"))
+    green = {**GREEN, "results": [{**GREEN["results"][0], "seconds": 12.34}]}
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: green)
+    a, b = f"{CORE}/Sources/FicheroCore/A.swift", f"{CORE}/Sources/FicheroCore/B.swift"
+    for changed in ([a, b], [a, b], [a], [a, b]):
+        check_tool.swift_core(tree, changed, replace(CFG, build_remotes=("imac:~/g",)))
+    rows = [r for r in journal.read() if r["event"] == "swift-core-time" and r["package"] == CORE]
+    assert [r["timing"] for r in rows] == ["cold", "no-change", "one-file-edit", "warm"]
+    assert all(r["seconds"] == 12.3 and r["ok"] for r in rows) and rows[2]["files"] == [a]
