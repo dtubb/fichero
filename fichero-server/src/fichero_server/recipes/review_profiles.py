@@ -250,6 +250,19 @@ def facts(answers: dict[str, Any] | None) -> str:
     return ("The project states: " + "; ".join(parts) + ".") if parts else ""
 
 
+def with_project_facts(prompt: str, library_path: str) -> str:
+    """`prompt` followed by what the project's setup states (language, script, direction, period, place, hand, material) and
+    the notes of the profile those answers choose; unchanged when the project states nothing (#8276)."""
+    from pathlib import Path
+
+    from fichero_server.db import db_manager
+    from fichero_server.recipes.project import read_project_setup
+
+    answers = read_project_setup(Path(db_manager.get_database(library_path).path).parent)["answers"] if library_path else None
+    stated = facts(answers)
+    return "\n\n".join(p for p in (prompt, stated, choose(answers)[0].context if stated else "") if p)
+
+
 def line_scripts(lines: list[tuple[str, str | None, str | None]]) -> str:
     """For a page whose lines state different scripts or directions, each line's own, from its segment
     (`source.recipe.nothing-assumes-spaces-direction-or-an-alphabet`, #5728): `lines` is (segment id, script,

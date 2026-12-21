@@ -466,6 +466,10 @@ async def transcribe(
 
     # Build prompt
     prompt = inputs.get("prompt") or _build_prompt(language, return_boxes)
+    if inputs.get("prompt"):  # a preset's fixed text carries no language: the project's own facts follow it (#8276)
+        from fichero_server.recipes.review_profiles import with_project_facts
+
+        prompt = with_project_facts(prompt, state.get("library_path", ""))
 
     # Once a page has lines, every reader's output ties to them (`source.read.once-lines-exist-every-reading-ties-to-a-line`,
     # #5721): Apple Vision and a vision model read each line (its own picture) onto the page's working pass, as Kraken
