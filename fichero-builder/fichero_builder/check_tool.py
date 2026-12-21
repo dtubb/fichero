@@ -1507,10 +1507,10 @@ def _load_flake(r: dict) -> bool:
 
 
 def _retry_flake(run_it, r: dict, what: str) -> dict:
-    """Once: the same run again (beside the other jobs in a fan-out); the retry is a journal row either way, and the second result stands."""
+    """Once, alone: the same run again; the retry is a journal row either way, and the second result stands."""
     if not _load_flake(r):
         return r
-    journal.append("check", state="retry", rung=what, detail="a load flake (only ERROR lines of a teardown/import OSError or a CHECKPOINT TransactionException): re-run once")
+    journal.append("check", state="retry", rung=what, detail="a load flake (only ERROR lines of a teardown/import OSError or a CHECKPOINT TransactionException): re-run once alone")
     return {**run_it(), "retried": True}
 
 
@@ -1627,16 +1627,16 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
     files = list(dict.fromkeys([*files, *(d for d in whole if d.endswith(".py"))]))
     whole = tuple(d for d in whole if not d.endswith(".py"))
     expected = len(_by_package(files)) + len(whole)
-    jobs = [lambda fs=fs: _retry_flake(lambda: pytest_rung(tree, fs, cfg, timeout_s, all_reds), pytest_rung(tree, fs, cfg, timeout_s, all_reds), "green-run")
-            for fs in _by_package(files)]
+    jobs = [lambda fs=fs: pytest_rung(tree, fs, cfg, timeout_s, all_reds) for fs in _by_package(files)]
     for d in whole:
         sel = tuple((only or {}).get(d, ()))  # tests-by-reach: only these package-relative files of the dir
         extra = (sel,) if sel else ()  # key off / no selection: the call keeps its four-argument shape
-        jobs.append(lambda d=d, extra=extra: _retry_flake(lambda: whole_tests_rung(tree, d, cfg, timeout_s, *extra), whole_tests_rung(tree, d, cfg, timeout_s, *extra), "green-run"))
+        jobs.append(lambda d=d, extra=extra: whole_tests_rung(tree, d, cfg, timeout_s, *extra))
     n = len(_free_runners(cfg))
     if n >= 2 and len(jobs) >= 2:  # #8279: two or more free runners: the packages and dirs run at once, one per runner
         with ThreadPoolExecutor(max_workers=min(n, len(jobs))) as pool:
-            done = [f.result() for f in [pool.submit(_in_thread, _MINE_ROOTS(), _KEY[0], j, slot=SLOT[0] + i) for i, j in enumerate(jobs)]]
+            firsts = [f.result() for f in [pool.submit(_in_thread, _MINE_ROOTS(), _KEY[0], j, slot=SLOT[0] + i) for i, j in enumerate(jobs)]]
+        done = [_retry_flake(j, r, "green-run") for j, r in zip(jobs, firsts)]  # a load flake is retried alone, once the pool has finished
         for r in done:  # the serial ladder's shape: a red stops the ones after it from the row (the work already ran)
             runs.append(r)
             if not r["ok"] and not all_reds:
@@ -1645,7 +1645,7 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
         for j in jobs:
             if runs and not runs[-1]["ok"] and not all_reds:
                 break
-            runs.append(j())
+            runs.append(_retry_flake(j, j(), "green-run"))
     if not runs:  # 2026-11-30 train-20261130-094603: a bisect half with no test files and no whole dirs crashed on runs[-1]
         return {"argv": [], "exit_code": 0, "ok": True, "seconds": 0.0, "stdout_tail": "nothing to run", "stderr_tail": "", "runs": [], "complete": True}
     row = next((r for r in runs if not r["ok"]), runs[-1])
@@ -1796,7 +1796,7 @@ def _guards_here(found, skip, keys, cache, there, results, root, cfg) -> None:
             journal.append("check", state="retry", rung="guards", detail=f"{s.stem} red on {r['remote']}: re-run here before it counts")
             r = {**_run(s.stem, _isolated(s, root, cfg), root, cfg.guard_timeout_s, cfg), "rerun_here": True}
         if r.get("timed_out"):  # a load flake (manager 2026-11-03: a guard printed all-ok, then hit the timeout at load 35): once more
-            journal.append("check", state="retry", rung="guards", detail=f"{s.stem} timed out after {cfg.guard_timeout_s:g} s: re-run once")
+            journal.append("check", state="retry", rung="guards", detail=f"{s.stem} timed out after {cfg.guard_timeout_s:g} s: re-run once alone")
             r = {**_run(s.stem, _isolated(s, root, cfg), root, cfg.guard_timeout_s, cfg), "retried": True}
         r["argv"] = [str(s)]
         results.append(r)
@@ -2755,7 +2755,7 @@ def _build_locked(root, changed: list[str], cfg: Config, cmd: tuple = (), name: 
         log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10**9:09d}.log"  # only a red build writes it; ponytail: never rotated, prune by age if the dir grows
         r = _run(name, cmd, src, cfg.build_timeout_s, cfg, log=log)
         if not r["ok"] and BUILD_DB_LOCKED.search((r.get("stdout_tail") or "") + (r.get("stderr_tail") or "") + (r.get("errors") or "")):
-            journal.append("check", state="retry", rung="build", detail="XCBuildData build.db was locked by another build in the same derived dir: re-run once")
+            journal.append("check", state="retry", rung="build", detail="XCBuildData build.db was locked by another build in the same derived dir: re-run once alone")
             time.sleep(BUILD_RETRY_WAIT_S)
             r = {**_run(name, cmd, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".retry.log")), "retried": True}
         if not r["ok"] and not r.get("timed_out") and cfg.build_tree and (dd := _derived_dir(cfg, cmd)) and not SOURCE_ERROR.search(r.get("errors") or ""):
@@ -3343,7 +3343,7 @@ def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple,
             if not ids:
                 if not _no_case_exit(here):
                     return here
-                journal.append("check", state="retry", rung="red-on-base", detail=f"pytest exit {here.get('exit_code')} with no failing case: re-run once")
+                journal.append("check", state="retry", rung="red-on-base", detail=f"pytest exit {here.get('exit_code')} with no failing case: re-run once alone")
                 here = green_runs(head_tree, files, whole, cfg, timeout_s)
                 ids = _failing_ids(here)
                 if here.get("ok") and not ids:

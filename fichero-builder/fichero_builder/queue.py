@@ -4569,7 +4569,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
     _mark("alerts")
     _safe(idle_alert, chains)
-    _safe(lane_priority.starved_alert, handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json"))
+    _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json")))
     _safe(external_pane_alert)
     _safe(late_start_alert)
     _safe(park_alert)

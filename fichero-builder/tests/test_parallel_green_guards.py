@@ -99,3 +99,38 @@ def test_the_fan_out_threads_carry_the_ladders_slot_key_and_shipped_copies(monke
         check_tool.SLOT[0], check_tool._KEY[0] = 0, ""
     assert sorted((f, slot) for f, slot, _k, _r in got) == [(FILES[0], 3), (FILES[1], 4)], "each job starts on its own runner"
     assert all(k == "lane-key" and r is mine for _f, _s, k, r in got), "the key and the shipped-copies set are the ladder's"
+
+
+def test_a_load_flake_in_a_fan_out_is_retried_alone_after_the_pool_has_finished(monkeypatch):
+    lock, running, log = threading.Lock(), set(), []
+    flaked = []
+    both_in, retry_began, first_done = threading.Barrier(2), threading.Event(), threading.Event()
+    flake = {"ok": False, "exit_code": 1, "seconds": 0, "stdout_tail": "ERROR x\nOSError: Too many open files", "stderr_tail": ""}
+
+    def run(tree, fs, cfg, timeout_s, all_reds=False):
+        with lock:
+            running.add(fs[0])
+            log.append(("start", fs[0], frozenset(running)))
+        if flaked:
+            retry_began.set()
+        if not flaked:
+            both_in.wait(timeout=5)  # first pass: both packages are in their run at once
+            if fs[0] == FILES[1]:
+                first_done.wait(timeout=5)
+                retry_began.wait(timeout=0.3)  # a retry started inside the pool would begin while this run is still going
+        with lock:
+            first = fs[0] == FILES[0] and not flaked
+            flaked.append(1) if first else None
+            log.append(("end", fs[0], frozenset(running - {fs[0]})))
+            running.discard(fs[0])
+        if first:
+            first_done.set()
+        return flake if first else {"argv": fs, "exit_code": 0, "ok": True, "seconds": 0, "stdout_tail": "", "stderr_tail": ""}
+    monkeypatch.setattr(check_tool, "pytest_rung", run)
+    out = check_tool.green_runs(".", FILES, (), _cfg("a:~/g", "b:~/g"), 5)
+    assert out["ok"] and out["complete"]
+    starts = [e for e in log if e[0] == "start"]
+    assert len(starts) == 3, "two first runs and one retry"
+    retry = starts[2]
+    assert retry[1] == FILES[0] and retry[2] == {FILES[0]}, "the retry runs with no other package running"
+    assert [e[0] for e in log[:4]].count("end") == 2, "every pool job ended before the retry started"

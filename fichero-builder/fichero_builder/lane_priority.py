@@ -11,9 +11,9 @@ def queued_head(lane: dict) -> dict | None:
     return s if s and s["state"] == "queued" else None
 
 
-def has_work(lane: dict, handles: dict, needs_clean_up: bool) -> bool:
+def has_work(lane: dict, handles: dict, needs_clean_up) -> bool:
     """The lanes phase ticks only a lane with a step not landed, parked or closed out, a live session, a stop to carry out, or a tree to remove."""
-    return bool(lane["id"] in handles or lane.get("stop_at") or needs_clean_up or any(s["state"] not in IDLE_STEPS for s in lane["steps"]))
+    return bool(lane["id"] in handles or lane.get("stop_at") or any(s["state"] not in IDLE_STEPS for s in lane["steps"]) or needs_clean_up(lane))
 
 
 def priority_ready(lane: dict, handles: dict, priority: tuple) -> bool:
@@ -34,7 +34,7 @@ def holders(lanes: list, handles: dict, writing: tuple) -> list[str]:
 
 def order(lanes: list, handles: dict, key, ours, needs_clean_up) -> list:
     """The lanes to tick, in order: only `ours` with work, a ready priority lane before every other, then by `key` (green-first)."""
-    return sorted((x for x in lanes if ours(x) and has_work(x, handles, needs_clean_up(x))), key=lambda x: (not priority_ready(x, handles, PRIORITY[0]), key(x)))
+    return sorted((x for x in lanes if ours(x) and has_work(x, handles, needs_clean_up)), key=lambda x: (not priority_ready(x, handles, PRIORITY[0]), key(x)))
 
 
 def starved_text(late: list, held: list) -> str:
