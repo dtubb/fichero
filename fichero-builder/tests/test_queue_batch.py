@@ -39,6 +39,12 @@ def test_a_one_issue_brief_joins_the_next_unstarted_step_as_a_part(state):
     assert text.index("## PART 1 (#7)") < text.index("brief a") < text.index("## PART 2 (#9)") < text.index("brief b")
 
 
+def test_a_queued_brief_with_no_issues_is_never_joined_and_the_add_does_not_crash(state):
+    queue.add("m1", "/w/m1", "s1", str(state / "ba"), [], batch=True)
+    add(state, "s2", "b", 9)
+    assert [s["step"] for s in steps()] == ["s1", "s2"]
+
+
 def test_alone_and_a_full_batch_and_a_started_step_each_make_a_new_step(state):
     queue.CFG["batch_max"] = 2
     add(state, "s1", "a", 7)
