@@ -108,3 +108,62 @@ def statements_set(db: Any) -> tuple[dict[str, list[dict[str, Any]]], dict[str, 
             out[c.curation_state].setdefault(c.source_document_id, []).append(
                 {"verb": c.predicate_verb, "subject_entity": c.subject_entity_id, "object_entity": c.object_entity_id})
     return out[ClaimCurationState.curated], out[ClaimCurationState.rejected]
+
+
+#: The parts of a found statement `etp.extract.statements-are-scored-part-by-part` judges. `entity_link` is the pair
+#: (subject entity, object entity); every other part is the statement's own key.
+PARTS = ("roles", "speaker", "modality", "polarity", "date", "place", "amount", "entity_link")
+FEW_PAGES = 10
+
+
+def _part(st: dict[str, Any], part: str) -> Any:
+    if part == "entity_link":
+        link = (st.get("subject_entity"), st.get("object_entity"))
+        return None if link == (None, None) else link
+    return st.get(part)
+
+
+def _cell(pages: list[str], gold: dict[str, list[dict[str, Any]]], predicted: dict[str, list[dict[str, Any]]],
+          runs: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    found = missed = refused = 0
+    parts: dict[str, dict[str, int]] = {}
+    for page in pages:
+        preds = predicted.get(page, [])
+        for truth in gold.get(page, []):
+            pred = next((p for p in preds if all(_parts(p, truth))), None)
+            if pred is None:
+                missed += 1
+                continue
+            found += 1
+            for part in PARTS:
+                want, got = _part(truth, part), _part(pred, part)
+                if want is None and got is None:
+                    continue
+                tally = parts.setdefault(part, {"right": 0, "wrong": 0})
+                tally["right" if want == got else "wrong"] += 1
+        refused += runs.get(page, {}).get("refused", 0)
+    timed = [runs[p] for p in pages if p in runs]
+    n = len(pages)
+    return {"pages": n, "found": found, "missed": missed, "parts": parts, "refused": refused,
+            "cost_per_page": sum(r["cost"] for r in timed) / len(timed) if timed else None,
+            "seconds_per_page": sum(r["seconds"] for r in timed) / len(timed) if timed else None,
+            "note": None if n >= FEW_PAGES else f"rests on {n} page{'' if n == 1 else 's'}, fewer than ten"}
+
+
+def score_by_part(gold: dict[str, list[dict[str, Any]]], predicted: dict[str, list[dict[str, Any]]], *,
+                  pages: dict[str, dict[str, str]], runs: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
+    """`etp.extract.statements-are-scored-part-by-part` (#7943): score a system's statements against gold pages,
+    each page's gold statements the whole truth. A gold statement is found when a prediction on its page matches its
+    subject, verb and object as `score_statements` does; each part in `PARTS` of a found statement is right when the
+    prediction's value equals the gold one, wrong when it differs or only one side states it, and not judged when
+    neither does. `pages` gives each page's `language` and `genre`; `runs` gives a page's spans refused by the gate
+    (`refused`), its `cost` and its `seconds`. Cells are reported by language, by genre and in total; a cell on fewer
+    than ten pages carries a `note` saying so."""
+    runs = runs or {}
+    by: dict[str, dict[str, list[str]]] = {"language": {}, "genre": {}}
+    for page in sorted(pages):
+        for key in by:
+            by[key].setdefault(pages[page][key], []).append(page)
+    return {"by_language": {k: _cell(v, gold, predicted, runs) for k, v in by["language"].items()},
+            "by_genre": {k: _cell(v, gold, predicted, runs) for k, v in by["genre"].items()},
+            "total": _cell(sorted(pages), gold, predicted, runs)}
