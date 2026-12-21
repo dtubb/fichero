@@ -1636,9 +1636,9 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
     if n >= 2 and len(jobs) >= 2:  # #8279: two or more free runners: the packages and dirs run at once, one per runner
         with ThreadPoolExecutor(max_workers=min(n, len(jobs))) as pool:
             firsts = [f.result() for f in [pool.submit(_in_thread, _MINE_ROOTS(), _KEY[0], j, slot=SLOT[0] + i) for i, j in enumerate(jobs)]]
-        done = [_retry_flake(j, r, "green-run") for j, r in zip(jobs, firsts)]  # a load flake is retried alone, once the pool has finished
-        for r in done:  # the serial ladder's shape: a red stops the ones after it from the row (the work already ran)
-            runs.append(r)
+        for j, r in zip(jobs, firsts):  # the serial ladder's shape: a red stops the ones after it from the row (the work already ran)
+            # a load flake is retried alone, once the pool has finished, and none past the first red
+            runs.append(r := _retry_flake(j, r, "green-run"))
             if not r["ok"] and not all_reds:
                 break
     else:
@@ -1796,7 +1796,7 @@ def _guards_here(found, skip, keys, cache, there, results, root, cfg) -> None:
             journal.append("check", state="retry", rung="guards", detail=f"{s.stem} red on {r['remote']}: re-run here before it counts")
             r = {**_run(s.stem, _isolated(s, root, cfg), root, cfg.guard_timeout_s, cfg), "rerun_here": True}
         if r.get("timed_out"):  # a load flake (manager 2026-11-03: a guard printed all-ok, then hit the timeout at load 35): once more
-            journal.append("check", state="retry", rung="guards", detail=f"{s.stem} timed out after {cfg.guard_timeout_s:g} s: re-run once alone")
+            journal.append("check", state="retry", rung="guards", detail=f"{s.stem} timed out after {cfg.guard_timeout_s:g} s: re-run once")
             r = {**_run(s.stem, _isolated(s, root, cfg), root, cfg.guard_timeout_s, cfg), "retried": True}
         r["argv"] = [str(s)]
         results.append(r)
@@ -2755,7 +2755,7 @@ def _build_locked(root, changed: list[str], cfg: Config, cmd: tuple = (), name: 
         log = journal.STATE / "build-logs" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns() % 10**9:09d}.log"  # only a red build writes it; ponytail: never rotated, prune by age if the dir grows
         r = _run(name, cmd, src, cfg.build_timeout_s, cfg, log=log)
         if not r["ok"] and BUILD_DB_LOCKED.search((r.get("stdout_tail") or "") + (r.get("stderr_tail") or "") + (r.get("errors") or "")):
-            journal.append("check", state="retry", rung="build", detail="XCBuildData build.db was locked by another build in the same derived dir: re-run once alone")
+            journal.append("check", state="retry", rung="build", detail="XCBuildData build.db was locked by another build in the same derived dir: re-run once")
             time.sleep(BUILD_RETRY_WAIT_S)
             r = {**_run(name, cmd, src, cfg.build_timeout_s, cfg, log=log.with_suffix(".retry.log")), "retried": True}
         if not r["ok"] and not r.get("timed_out") and cfg.build_tree and (dd := _derived_dir(cfg, cmd)) and not SOURCE_ERROR.search(r.get("errors") or ""):
@@ -3343,7 +3343,7 @@ def _judge_head_red(here: dict, base, head_tree, files: list[str], whole: tuple,
             if not ids:
                 if not _no_case_exit(here):
                     return here
-                journal.append("check", state="retry", rung="red-on-base", detail=f"pytest exit {here.get('exit_code')} with no failing case: re-run once alone")
+                journal.append("check", state="retry", rung="red-on-base", detail=f"pytest exit {here.get('exit_code')} with no failing case: re-run once")
                 here = green_runs(head_tree, files, whole, cfg, timeout_s)
                 ids = _failing_ids(here)
                 if here.get("ok") and not ids:
