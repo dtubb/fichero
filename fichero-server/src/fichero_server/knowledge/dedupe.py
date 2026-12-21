@@ -42,6 +42,11 @@ BASIS_SIMILARITY = "similarity"
 BASIS_SPELLING = "spelling-variant"
 
 
+_FOLDING_SCRIPTS = ("LATIN", "GREEK", "CYRILLIC")
+#: The letters and marks only Vietnamese writes: a name holding one keeps all its marks.
+_VIETNAMESE = re.compile("[ăơưđĂƠƯĐ\u1ea0-\u1ef9]")
+
+
 @functools.lru_cache(maxsize=65536)  # #6236: upsert_entity keys every stored name per call
 def normalize_name(name: str) -> str:
     """Accent-, case-, punctuation- and whitespace-insensitive name key.
@@ -52,8 +57,19 @@ def normalize_name(name: str) -> str:
     ``Laura C Hall``.
     """
     decomposed = unicodedata.normalize("NFKD", name)
-    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
-    return " ".join(re.sub(r"[^\w\s]", " ", stripped.casefold()).split())
+    # Accents fold only on Latin, Greek and Cyrillic letters, and not in a Vietnamese name, where the marks tell names
+    # apart; the marks of every other script (Indic vowel signs, Arabic vowels) are part of the word (#8184).
+    fold = not _VIETNAMESE.search(unicodedata.normalize("NFC", name))
+    kept: list[str] = []
+    base = ""
+    for c in decomposed:
+        if unicodedata.combining(c):
+            if fold and base.startswith(_FOLDING_SCRIPTS):
+                continue
+        elif unicodedata.category(c)[0] != "M":
+            base = unicodedata.name(c, "")
+        kept.append(c if c.isalnum() or c == "_" or c.isspace() or unicodedata.category(c)[0] == "M" else " ")
+    return " ".join("".join(kept).casefold().split())
 
 
 # --- The same name written differently (kg.entity.variant-spellings-proposed) ------------------------------------
