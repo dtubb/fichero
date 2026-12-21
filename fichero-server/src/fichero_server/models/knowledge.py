@@ -859,6 +859,21 @@ class EntityName(BaseModel):
     created_at: datetime = Field(default_factory=utc_now)
 
 
+class CategoryMembership(BaseModel):
+    """One entity in one category, with its state, maker and basis (`models/entity_taxonomy.py`)."""
+
+    category_key: str
+    state: str = "proposed"  # proposed | accepted | rejected
+    maker: str = "person"  # person | model | rule
+    #: A person's membership says whose grouping it is: the source's word ("source") or the researcher's.
+    basis: str | None = None
+    #: The word the sources use, kept beside the category.
+    source_word: str | None = None
+    method: str | None = None
+    decided_by: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+
+
 class KnowledgeEntity(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="allow")
 
@@ -870,6 +885,11 @@ class KnowledgeEntity(BaseModel):
     description: str | None = None
     language: str | None = None
     metadata: dict = Field(default_factory=dict)
+    #: What sort of thing it is: a subset of the closed list in `entity_taxonomy.KINDS`; empty is "no kind".
+    kinds: list[str] = Field(default_factory=list)
+    #: The sources' word for it, kept when it fits no category.
+    source_word: str | None = None
+    memberships: list[CategoryMembership] = Field(default_factory=list)
     #: Dated, sourced names (maps D6). `aliases` reads them too (below).
     names: list[EntityName] = Field(default_factory=list)
     date_values: list[EvidentialDateRange] = Field(default_factory=list)
@@ -1044,6 +1064,9 @@ class ClassificationDimension(str, Enum):
     entity_type = "entity_type"
     document_prototype = "document_prototype"
     node_class = "node_class"
+    #: The project's own trees of categories (`models/entity_taxonomy.py`): of things, and of people.
+    thing_category = "thing_category"
+    person_category = "person_category"
 
 
 class ClassificationValue(BaseModel):
