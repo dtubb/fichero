@@ -6179,11 +6179,8 @@ async def process_vision(
     # to `files`. Files are scheduled in bounded windows so a huge `files` list
     # never materialises an unbounded number of coroutines at once (peak overlap
     # is still the semaphore cap, not the window size).
-    from fichero_server.workflows.builder import (
-        VISION_FAN_OUT_CONCURRENCY,
-        _get_vision_semaphore,
-        vision_slot,
-    )
+    from fichero_server.workflows.builder import VISION_FAN_OUT_CONCURRENCY, _get_vision_semaphore, _is_remote_model
+    from fichero_server.workflows.builder import vision_slot
 
     # `_vision_sem` is still the raw semaphore, handed to call_with_breaker so
     # a backed-off file frees its slot during the sleep. The *acquisition*
@@ -6227,6 +6224,8 @@ async def process_vision(
     # Kraken reads one page at a time (its own lock already serialises the reading; this stops four pages at once
     # loading and decoding images beside it, #5846).
     _page_gate = one_page_at_a_time(vision_mode)
+    # A hosted model's page takes a remote slot and never waits on Kraken's memory gate (`vision_slot(remote=)`).
+    _remote = vision_mode != "kraken" and _is_remote_model(llm_config)
     if vision_mode == "kraken":
         note_who_started_the_run(task_id, library_path)
 
@@ -6234,7 +6233,7 @@ async def process_vision(
         activity_scope = _vision_activity_db_path.set(activity_db_path)
         try:
             # The page gate first, so a page waiting for Kraken does not hold a vision slot others could use.
-            async with _page_gate(), vision_slot(neural=vision_mode == "apple"):
+            async with _page_gate(), vision_slot(remote=_remote, neural=vision_mode == "apple"):
                 return await _process_file(file_index, file_path)
         except TypeError as exc:
             # The inner handler deliberately re-raises a malformed CALL (#4504).
@@ -6304,23 +6303,24 @@ async def process_vision(
     # ordinary page path is untouched.
     files = _substitute_region_crops(files, documents, library_path)
 
-    _schedule_window = max(VISION_FAN_OUT_CONCURRENCY * 8, 32)
-    for _start in range(0, len(files), _schedule_window):
-        _chunk = files[_start : _start + _schedule_window]
-        _outcomes = await asyncio.gather(
-            *(
-                _run_one(_start + _offset, _file_path)
-                for _offset, _file_path in enumerate(_chunk)
-            )
-        )
-        for _outcome in _outcomes:
-            results.extend(_outcome["results"])
-            texts.extend(_outcome["texts"])
-            values.extend(_outcome["values"])
-            artifact_ids.extend(_outcome["artifact_ids"])
-            output_files.extend(_outcome["output_files"])
-            page_records.extend(_outcome["page_records"])
-            notes.extend(_outcome.get("notes") or [])
+    # A bounded pool, not waves: a worker takes the next page as soon as it finishes one (`vision_slot` bounds calls).
+    _workers = max(VISION_FAN_OUT_CONCURRENCY * 8, 32)
+    _outcomes: list[dict | None] = [None] * len(files)
+    _next = iter(range(len(files)))
+
+    async def _worker() -> None:
+        for _i in _next:
+            _outcomes[_i] = await _run_one(_i, files[_i])
+
+    await asyncio.gather(*(_worker() for _ in range(min(_workers, len(files)))))
+    for _outcome in _outcomes:
+        results.extend(_outcome["results"])
+        texts.extend(_outcome["texts"])
+        values.extend(_outcome["values"])
+        artifact_ids.extend(_outcome["artifact_ids"])
+        output_files.extend(_outcome["output_files"])
+        page_records.extend(_outcome["page_records"])
+        notes.extend(_outcome.get("notes") or [])
 
     # The deferred page-content write for fan-in documents — see the note where
     # `_fan_in_indices_by_doc` is built. One write per document, joining its
