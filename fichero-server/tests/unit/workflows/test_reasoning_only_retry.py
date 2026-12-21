@@ -126,3 +126,32 @@ def test_empty_response_retries_with_a_raised_token_ceiling(tmp_path, monkeypatc
     # And reasoning is explicitly DISABLED on the retry — a default-reasoning
     # model drowns any cap (run 3, 2026-08-24: the 8192 retry burned 8193).
     assert efforts_seen[1] == "disabled"
+
+
+@pytest.mark.parametrize("reason, raised", [("stop", False), ("length", True), (None, True)])
+def test_empty_retry_cap_is_raised_only_when_the_model_ran_out_of_room(tmp_path, monkeypatch, reason, raised):
+    """A blank page (the model stopped on its own, empty) retries at the same cap; a truncated or
+    unexplained empty answer gets the raised ceiling (#8218)."""
+    from fichero_server.llm.read_guard import ModelText
+
+    image = tmp_path / "page.png"
+    Image.new("RGB", (24, 24), "white").save(image)
+    caps_seen: list[int] = []
+
+    async def fake_vision(*, images, prompt, config, language=None, **kwargs):
+        caps_seen.append(config.max_tokens)
+        return ModelText("", reason) if len(caps_seen) == 1 else GOLD
+
+    monkeypatch.setattr(llm_module, "vision", fake_vision)
+    asyncio.run(process_vision(
+        files=[str(image)],
+        documents=[{"id": "doc-1", "name": "page.png"}],
+        prompt="Transcribe the page.",
+        llm_config=LLMConfig(provider="openrouter", model="qwen/qwen3.6-plus", max_tokens=2048),
+        library_path=str(tmp_path),
+        task_id=None,
+        tool_config=VisionToolConfig(artifact_type="transcription"),
+        save_to_db=False,
+    ))
+    assert len(caps_seen) == 2
+    assert (caps_seen[1] > caps_seen[0]) is raised
