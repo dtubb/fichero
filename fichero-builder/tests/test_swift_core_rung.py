@@ -56,7 +56,7 @@ def test_the_rung_runs_both_packages_on_a_runner_that_reports_no_screen_session(
     monkeypatch.setattr(check_tool, "_remote_build", rb)
     out = check_tool.swift_core(tree, [f"{CORE}/Package.swift"], CFG)
     assert out["ok"] and not out.get("not_run")
-    assert [(p, n, r) for _h, p, n, r in runs] == [(CORE, "swift-core", False)], "#8260: the changed package only"
+    assert [(p, n, r) for _h, p, n, r in runs] == [(API, "swift-core", False), (CORE, "swift-core", False)]
     assert {h for h, *_ in runs} <= {"imac:~/g", "m4:~/g"}
 
 
