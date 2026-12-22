@@ -2056,7 +2056,7 @@ def compile_rung(root, changed: list[str], cfg: Config, hosted=None) -> dict:
     every build, so one runs at a time. A compile error is this rung's red and sends the step back to its worker; the row carries the seconds."""
     if "build" not in SKIP_RUNGS[0] or not cfg.build or not cfg.swift_tests or not cfg.swift_test_target or not any(f.startswith(cfg.build_paths) for f in changed) or (len(rs := _build_hosts(cfg)) == 1 and rs[0] != "local"):  # #8279: one remote build runner is the train's host; a compile there queues on its lock
         return {"ok": True, "skipped": True, "results": [], "detail": "no per-step compile (no app file, no train, or one remote build runner)"}
-    t0 = time.time()
+    from fichero_builder import build_reap; build_reap.reap(root); t0 = time.time()  # noqa: E702 - local.runner.reap-orphan-worker-builds: an orphaned worker build goes before this one
     r = (hosted() if hosted else None) or _build_one(root, changed, replace(cfg, parallel_builds=False), _build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
     return {**r, "seconds": round(time.time() - t0, 1)}
 
@@ -4459,7 +4459,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
-    host = ""  # the runner it ran on, once one is chosen; `fault`: the runner's fault, not the selection's (swift_faulted_today)
+    from fichero_builder import build_reap; build_reap.reap(root); host = ""  # noqa: E702 - local.runner.reap-orphan-worker-builds; the runner it ran on, once one is chosen; `fault`: the runner's fault, not the selection's (swift_faulted_today)
     crashed = [False]  # the log said "Test crashed with signal": the row carries `crashed`, so the train can rebuild clean and run once more
 
     def not_run(why: str, detail: str = "", fault: bool = False) -> dict:

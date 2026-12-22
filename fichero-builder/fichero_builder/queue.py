@@ -4596,8 +4596,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(deps_when_due, procs, chains)
     _safe(gh_watch_when_due, procs, chains)
     if getattr(procs, "root", ""):
-        from fichero_builder import pin_prune, scratch, worker_reap
-        _safe(scratch.daily, procs.root), _safe(pin_prune.when_due, procs.root), _safe(worker_reap.when_due, procs.root)  # local.pin.hourly-prune; #8091 test-run cap
+        from fichero_builder import build_reap, pin_prune, scratch, worker_reap
+        _safe(scratch.daily, procs.root), _safe(pin_prune.when_due, procs.root), _safe(worker_reap.when_due, procs.root), _safe(build_reap.reap, procs.root)  # local.pin.hourly-prune; #8091 test-run cap; local.runner.reap-orphan-worker-builds
     if not busy:
         _safe(verify_when_idle, procs, chains)
         if getattr(procs, "root", ""):  # housekeeping at a quiet tick: the ladders' old scratch dirs (run.scratch-sweep)
