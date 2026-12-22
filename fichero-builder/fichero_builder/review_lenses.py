@@ -98,7 +98,7 @@ def area_of(where: str) -> str:
 
 _SWIFT = (".swift", ".xcstrings", ".xcassets")
 _CODE = _SWIFT + (".py",)
-_DOCS = (".md", ".mdx", ".rst", ".txt")
+_DOCS = (".md", ".mdx", ".rst")  # no .txt: requirements-docs.txt is a pip manifest
 
 
 def _paths(name_status: str) -> list[str]:
@@ -106,7 +106,7 @@ def _paths(name_status: str) -> list[str]:
 
 
 def docs_only(name_status: str) -> bool:
-    """#8219: every changed path is prose (.md, .mdx, .rst, .txt); an empty diff is not docs-only."""
+    """#8219: every changed path is prose (.md, .mdx, .rst); an empty diff is not docs-only."""
     paths = _paths(name_status)
     return bool(paths) and all(p.lower().endswith(_DOCS) for p in paths)
 
@@ -115,7 +115,7 @@ def lenses_for(name_status: str) -> str:
     """#8219: the lenses a diff can use. The app-screen and accessibility lenses need a Swift or catalog path, the platform-practice
     lens a Swift or Python one; performance, security, simplicity, duplication and API/placement always stay."""
     paths = [p.lower() for p in _paths(name_status)]
-    swift = any(p.endswith(_SWIFT) for p in paths)
+    swift = any(p.endswith(_SWIFT) or ".xcassets/" in p for p in paths)  # an asset catalog is a folder
     code = any(p.endswith(_CODE) for p in paths)
     keep = [PERFORMANCE, SECURITY] + ([APP_SCREEN] if swift else []) + [SIMPLICITY, DUPLICATION] + ([PRACTICE] if code else []) \
         + ([ACCESSIBILITY] if swift else []) + [API_AND_STRUCTURE]

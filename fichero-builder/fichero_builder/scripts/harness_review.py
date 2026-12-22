@@ -202,7 +202,7 @@ try:
     for i, (gbase, gtip) in enumerate(groups, 1):  # every group runs, so all findings go back at once; READY = every group READY
         cwd = tempfile.mkdtemp(prefix="review-", dir=scratch_dir)  # fresh, empty, mode 700, never under ~: no CLAUDE.md or settings to obey
         try:
-            if prose_only:  # #8219: prose only: the guards judge it, no model pass
+            if prose_only:  # #8219: .md, .mdx and .rst only: the guards judge it, no model pass
                 r = subprocess.CompletedProcess(argv, 0, "READY (docs-only diff: no model review)\nREADY", "")
             else:
                 r = subprocess.run(argv, input=prompt_for(i, gbase, gtip), capture_output=True, text=True, cwd=cwd)

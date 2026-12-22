@@ -4,7 +4,7 @@ from fichero_builder.work import milestone_end
 
 SWIFT = "M\tfichero/Views/A.swift"
 PY = "M\tfichero-server/src/x.py"
-DOC = "M\tspecs/a.md\nA\tdocs/b.txt"
+DOC = "M\tspecs/a.md\nA\tdocs/b.rst"
 
 
 def lane(*names, kind=None):
@@ -43,3 +43,12 @@ def test_docs_only():
     assert review_lenses.docs_only(DOC)
     assert not review_lenses.docs_only(DOC + "\n" + PY)
     assert not review_lenses.docs_only("")
+
+
+def test_a_pip_manifest_or_other_text_file_is_not_prose():
+    assert not review_lenses.docs_only("M\trequirements-docs.txt")
+    assert not review_lenses.docs_only(DOC + "\nM\tNOTES.txt")
+
+
+def test_an_asset_catalog_file_keeps_the_swift_lenses():
+    assert "LENS: Accessibility" in review_lenses.lenses_for("M\tfichero/X.xcassets/y.imageset/Contents.json")
