@@ -76,6 +76,16 @@
     "validated": false
    },
    {
+    "name": "w3c-annotation",
+    "extensions": [
+     ".json",
+     ".jsonld"
+    ],
+    "reads": true,
+    "writes": false,
+    "validated": false
+   },
+   {
     "name": "yolo",
     "extensions": [
      ".txt"
@@ -107,6 +117,11 @@
     "what": "page size",
     "count": 1,
     "why": "no page size was recorded at all, so hOCR's coordinates are against an invented 1000x1000 page"
+   },
+   {
+    "what": "a 'unclear' editorial mark",
+    "count": 6,
+    "why": "hOCR has no place for an editorial mark on a reading"
    },
    {
     "what": "baseline",
