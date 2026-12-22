@@ -17,6 +17,7 @@ HARNESS = {"codex": "Codex", "antigravity": "Antigravity"}  # provider -> the HA
 KIND = {"codex": "codex", "antigravity": "agy"}  # provider -> `builder run --kind`
 PROVIDER = {v: k for k, v in KIND.items()}
 KINDS = tuple(PROVIDER)
+ADMITTED: tuple[str, ...] = ()  # providers whose adapter has run one real step to READY (spec adapter admission); empty until a real-run row says otherwise
 NO_MODEL = ("", "default")  # a role whose model is "default" starts the CLI on its own efficient default
 TOKENS = re.compile(r"tokens? used[:\s]+([\d,]+)|([\d,]+)\s+tokens?\b", re.I)
 HOLD_S = 3600  # overflow holds this long after Claude Code's last usage-limit park, unless [cli_workers].overflow_hold_min says otherwise
@@ -110,7 +111,12 @@ def cli_procs(*, root, provider: str, model: str, trailer: str, log_dir, cfg: di
 
     def alive(handle) -> bool:
         """Running, or exited less than LINGER reads ago: `run` reads the DONE line (and nudges one that is missing) before it calls the worker gone."""
-        return st["proc"] is not None and (st["proc"].poll() is None or st["exit_reads"] <= LINGER)
+        if st["proc"] is not None and (st["proc"].poll() is None or st["exit_reads"] <= LINGER):
+            return True
+        if st["log"]:
+            st["log"].unlink(missing_ok=True)  # gone: `run` ends without a stop call, so the last log goes here
+            st["log"] = None
+        return False
 
     def tell(handle, words):
         if st["proc"] is not None and st["proc"].poll() is not None:

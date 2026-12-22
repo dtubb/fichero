@@ -37,7 +37,15 @@ def test_argv_of_each_cli_names_its_sandbox_and_leaves_the_model_to_config():
         cli_worker.argv("claude-code", "m", "B")
 
 
-def test_a_role_on_codex_or_antigravity_is_a_cli_worker_kind():
+def test_a_cli_harness_that_is_not_admitted_is_never_routed():
+    assert cli_worker.ADMITTED == ()
+    for role in ("codex-builder", "agy-builder"):
+        with pytest.raises(RuntimeError, match="adapter admission"):
+            queue.worker_kind(MODELS, role)
+
+
+def test_a_role_on_codex_or_antigravity_is_a_cli_worker_kind(monkeypatch):
+    monkeypatch.setattr(cli_worker, "ADMITTED", ("codex", "antigravity"))
     assert queue.worker_kind(MODELS, "codex-builder") == ("codex", ())
     assert queue.worker_kind(MODELS, "agy-builder") == ("agy", ())
     assert queue.worker_kind(MODELS, "builder") == ("claude", ())
@@ -153,3 +161,10 @@ def test_the_console_counts_tokens_per_provider():
     assert cli_worker.provider_usage(rows) == [{"provider": "claude-code", "sessions": 1, "tokens": 7, "usd": 1.5},
                                             {"provider": "codex", "sessions": 2, "tokens": 150, "usd": 0.0}]
     assert watcher.refusals(watcher.Spend(day_usd=5), "codex", "efficient-codex", "codex") == []
+
+
+def test_a_run_that_ends_gone_leaves_no_cli_log_behind(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli_worker, "LINGER", 0)  # the CLI is reported gone on the first read after it exits
+    end, _, _, rows = _go(tmp_path, monkeypatch, 'echo "tokens used: 5"\n')
+    assert end == "gone" and [r["tokens"] for r in rows if r["event"] == "cost"][-1] == 5
+    assert list((tmp_path / "logs").iterdir()) == [], "the gone end removes the log with no stop call"
