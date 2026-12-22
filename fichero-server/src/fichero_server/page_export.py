@@ -325,6 +325,8 @@ def page_from_library(
         orders=orders,
         signs=_declared_signs_used(db, segments),
     )
+    if (document.metadata or {}).get("alto_styles"):
+        page.foreign["alto:Styles"] = document.metadata["alto_styles"]
     if pass_row is not None and pass_row.transformation:
         from fichero_server.models.geo import transformation_to_iiif
 

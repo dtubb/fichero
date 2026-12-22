@@ -702,6 +702,11 @@ def write_page_into_library(
         )
         db.save(owner)
 
+    # The page's declared ALTO styles (what a `STYLEREFS` on a segment means) stay on the document, so an export can write them back (#8318).
+    if page.foreign.get("alto:Styles") and owner is not None:
+        owner.metadata = {**(owner.metadata or {}), "alto_styles": page.foreign["alto:Styles"]}
+        db.save(owner)
+
     # The file's own ids are resolved to OURS here and nowhere else: a format's ref
     # is how the file refers to itself, never an id we store.
     rows: list[Segment] = []
