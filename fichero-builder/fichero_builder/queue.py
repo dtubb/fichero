@@ -1935,15 +1935,15 @@ def move_lane(lane_id: str, to: int | None) -> str:
 
 def reorder(lane_id: str, step: str, action: str, to: int | None = None, why: str = "") -> str:
     """`builder queue move|park|unpark` (#6467): among the steps from the cursor on, `move` puts a queued or parked step at
-    index `to` of the lane's steps (clamped: below the cursor = the cursor's place, past the end = last); `park` sends a queued or blocked one to the end as parked;
-    `unpark` makes a parked one queued where it is. A landed step, the cursor's step in flight, or a missing one is refused. '' or why; one `queue` row (moved, parked, unparked)."""
+    index `to` of the lane's steps (clamped: below the cursor = the cursor's place, past the end = last); `park` sends a queued or blocked one to the end as parked; `unpark` makes a parked one queued where it is. A landed step, the cursor's step in flight, or a missing one is refused. '' or why; one `queue` row (moved, parked, unparked)."""
     with journal.Lock("queue"):
         lanes = load()
         lane = next((x for x in lanes if x["id"] == lane_id), None)
         s = next((x for x in (lane or {}).get("steps", []) if x["step"] == step), None)
         if lane is None or s is None:
             return f"no lane {lane_id!r}" if lane is None else f"no step {step!r} in {lane_id}"
-        if action == "send-back" or action == "park" and s["state"] == "train": return queue_withdraw.withdraw(lanes, lane, s, action, why)  # local.queue.waiting-step-can-go-back
+        if action == "send-back" or action == "park" and s["state"] == "train":  # local.queue.waiting-step-can-go-back
+            return queue_withdraw.withdraw(lanes, lane, s, action, why)
         i, cur = lane["steps"].index(s), lane["cursor"]
         if i < cur or s["state"] not in {"move": ("queued", "parked"), "park": ("queued", "blocked"), "unpark": ("parked",),
                                          "drop": ("parked", "queued")}[action]:
