@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import hashlib
 import logging
 import os
 import re
@@ -376,6 +377,13 @@ def spill_directory() -> Path:
     return tmp / "fichero-duckdb-spill"
 
 
+def instance_spill_directory(key: str) -> Path:
+    """One instance's own folder under `spill_directory`: DuckDB names its spill files the same in every instance
+    (`duckdb_temp_storage_DEFAULT-0.tmp`), so two instances in one folder overwrite and delete each other's mid-query
+    (#6272: "Could not read enough bytes"). The process id keeps two engines apart; the key, two instances in one."""
+    return spill_directory() / f"{os.getpid()}-{hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:16]}"
+
+
 #: The open instances by file (connections to one file share an instance, and so its limit): key -> live
 #: connections, weakly held where a connection allows it. `_applied` is the limit last set on each, in bytes.
 _instances: dict[str, list[Any]] = {}
@@ -487,9 +495,10 @@ def apply_memory_limit(conn: duckdb.DuckDBPyConnection, key: str | None = None) 
     an exotic DuckDB build would trade a memory risk for a broken app.
     """
     explicit = os.environ.get(DUCKDB_MEMORY_LIMIT_ENV)
+    key = key or f"memory:{id(conn)}"
     try:
-        spill = spill_directory()
-        spill.mkdir(parents=True, exist_ok=True)
+        spill = instance_spill_directory(key)
+        spill.parent.mkdir(parents=True, exist_ok=True)  # the leaf is DuckDB's to make, and so to remove at close
         try:
             conn.execute("SET temp_directory=?", [str(spill)])
         except duckdb.Error as exc:
@@ -500,7 +509,6 @@ def apply_memory_limit(conn: duckdb.DuckDBPyConnection, key: str | None = None) 
             ref: Any = weakref.ref(conn)
         except TypeError:  # ponytail: a connection that cannot be weakly held is held strongly until closed
             ref = conn
-        key = key or f"memory:{id(conn)}"
         with _instances_lock:
             known = key in _instances
             refs = _instances.setdefault(key, [])
