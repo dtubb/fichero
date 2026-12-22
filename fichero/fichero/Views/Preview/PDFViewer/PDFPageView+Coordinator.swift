@@ -21,6 +21,10 @@ extension PDFPageView {
         /// The zoom the OCR boxes were last drawn at, and whether a redraw for a later zoom is already queued.
         var boxesDrawnAtScale: CGFloat?
         private var boxRedrawQueued = false
+        /// What the boxes and the region marks on the page were last built from: an apply with the same inputs on
+        /// the same page keeps its annotations instead of stripping and recreating them (#8285).
+        var ocrBoxesBuilt = PDFRebuildMemo<PDFOCRBoxesKey>()
+        var regionsBuilt = PDFRebuildMemo<[AnnotationMark]>()
         private var loadedDocumentId: String?
         private var requestedDocumentId: String?
         private var loadTask: Task<Void, Never>?
@@ -126,6 +130,7 @@ extension PDFPageView {
         /// zoom, so no live view math is needed.
         func applyRegions(to view: PDFView) {
             guard let page = view.currentPage else { return }
+            guard regionsBuilt.isStale(owner.regionMarks, on: page) else { return }
             for existing in page.annotations where existing.userName == Self.regionAnnotationName {
                 page.removeAnnotation(existing)
             }
