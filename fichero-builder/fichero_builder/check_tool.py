@@ -776,8 +776,7 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     by comparing the console user with the ssh user. True: the host launched and answered; False: it did not, the reason in `gui_why`;
     None: unknown (no launch reading), which routes like False and, after GUI_UNKNOWN_ALERT_S, is one alert. `gui_at` is the proof's
     time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch.
-    `python` (#8288; None = not checked): the interpreter a check runs there ("" = the gate venv's); `python_ok` says it is executable.
-    `gates`: every listed gate dir of this host (`remote` alone when empty); the one ssh tests each, `python_ok_of` maps each to its answer."""
+    `python` (#8288; None = not checked): the interpreter a check runs there ("" = the gate venv's); `python_ok` says it is executable. `gates`: every listed gate dir of this host (`remote` alone when empty); the one ssh tests each, `python_ok_of` maps each to its answer."""
     host, _, base = remote.partition(":")
     gates = tuple(gates) or (remote,)
     now = time.time()
@@ -804,9 +803,8 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     row["pressure"] = budget.PRESSURE.get(level, "?")
     was = (last or {}).get("swap_mb") if now - ((last or {}).get("at") or 0) < ROUTE_ROW_S else None
     row["swap_grew_mb"] = None if was is None or row["swap_mb"] is None else round(row["swap_mb"] - was, 1)
-    pyok = {gates[int(i)]: v == "1" for _, i, v in (ln.split() for ln in lines if ln.startswith("python-ok ") and len(ln.split()) == 3)
-            if i.isdigit() and int(i) < len(gates) and v in ("0", "1")}
-    if python is not None and remote in pyok:
+    if python is not None and remote in (pyok := {gates[int(i)]: v == "1" for _, i, v in (ln.split() for ln in lines if ln.startswith("python-ok ") and len(ln.split()) == 3)
+                                                  if i.isdigit() and int(i) < len(gates) and v in ("0", "1")}):
         row["python_ok"], row["python_ok_of"] = pyok[remote], pyok
     row["shortcut_runners"] = counted
     if killed:
@@ -931,9 +929,7 @@ def refusal(cfg: Config, name: str, rows: dict, now: float, gui: bool = False, n
     r = rows.get(name)
     if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
         return f"no row in {ROUTE_ROW_S} s" if need_row else ("marked down" if _dead(name) else "")
-    if _dead(name):
-        return "marked down"
-    if w := runner_unfit(r, cfg, now):
+    if w := "marked down" if _dead(name) else runner_unfit(r, cfg, now):
         return w
     if gui and r.get("gui") is not True:
         return f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
