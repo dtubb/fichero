@@ -10,9 +10,12 @@ and the same trainer give the same manifest. The real MLX trainer is a separate 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Callable
+
+from fichero_server.training.line_key import image_digest
 
 StudentTrainer = Callable[[Path, Path, Callable[[str], None]], dict[str, Any]]
 
