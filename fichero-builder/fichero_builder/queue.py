@@ -278,10 +278,7 @@ def _live_train_ids() -> set:
     live = set(RESUME)
     if TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive():
         live.add(FIRST_TID[0])
-    for slot in (SECOND, HOSTED):
-        if slot.get("thread") and slot["thread"].is_alive():
-            live.add(slot.get("tid", ""))
-    return live - ABANDONED
+    return (live | {x.get("tid", "") for x in (SECOND, HOSTED) if x.get("thread") and x["thread"].is_alive()}) - ABANDONED
 
 
 TRAIN_GRACE_S = 300  # #7726: the loop's own deadline is [train].max_run_min plus this, so the train's inner deadline normally ends it first
@@ -4299,7 +4296,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             return "" if u is None or (u.result == "green" and not u.back and not u.again) else f"its base {b} did not land ({u.result})"
         train.CANCEL[tid] = base_failed
         slot = HOSTED if hpick else SECOND
-        slot.update(tid=tid, base=base_tid, thread=threading.Thread(target=run_it, name="merge-train-h" if hpick else "merge-train-2", daemon=True))
+        slot.update(tid=tid, base=base_tid, thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
         slot["thread"].start()
     elif beside:
         SECOND.update(tid=tid, base="", thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
