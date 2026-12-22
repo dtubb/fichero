@@ -34,7 +34,7 @@ struct PDFRebuildMemoTests {
     @Test func regionMarksRebuildOnlyWhenTheyChange() {
         var memo = PDFRebuildMemo<[AnnotationMark]>()
         let page = PDFPage()
-        let marks = [AnnotationMark(id: "a", kind: .region, rect: [0, 0, 0.5, 0.5])]
+        let marks = [AnnotationMark(id: "a", kind: .highlight, rect: [0, 0, 0.5, 0.5])]
         #expect(memo.isStale(marks, on: page))
         #expect(!memo.isStale(marks, on: page))
         #expect(memo.isStale([], on: page))
