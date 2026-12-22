@@ -1099,11 +1099,6 @@ def stated_source(get_document: Any, document: Any, key: str) -> Any:
     )
 
 
-def stated_direction_source(get_document: Any, document: Any) -> Any:
-    """The nearest ancestor of `document` whose direction was stated or examined, or None."""
-    return stated_source(get_document, document, "direction")
-
-
 def resolve_direction(
     *,
     requested: str | None = None,
@@ -1122,7 +1117,7 @@ def resolve_direction(
     `ancestors`: the segment's parents, nearest first, walked after the segment itself.
 
     `source` is the nearest document ABOVE the page that states a direction
-    (`stated_direction_source`): a direction set on a file or folder reaches its pages'
+    (`stated_source`): a direction set on a file or folder reaches its pages'
     lines, after the page's own and before the project's (#5172). It answers at the
     document level -- the same vocabulary, not a new rung name.
 

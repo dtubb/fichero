@@ -54,7 +54,7 @@ from fichero_server.llm.language_policy import (
     STATUS_UNKNOWN,
     first_strong_direction,
     resolve_direction,
-    stated_direction_source,
+    stated_source,
 )
 from fichero_server.models import Artifact, ContentRepresentation, Document
 from fichero_server.models.source_declarations import project_facts
@@ -1864,7 +1864,7 @@ def direction_rungs(db: Database, document: Any) -> dict[str, Any]:
     cascade gets them (the derivation, the Reader's line map, the resolve route, the split cut), so
     no two of them walk a different order (#5172: region, page, source, project)."""
     return {
-        "source": stated_direction_source(lambda i: db.get(Document, i), document),
+        "source": stated_source(lambda i: db.get(Document, i), document, "direction"),
         "project": project_facts(db),
     }
 
