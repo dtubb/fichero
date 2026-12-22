@@ -215,3 +215,42 @@ def unmet_inputs(step_jobs: list[str | None], *, starts_with: frozenset[str] = S
             problems.append(f"step {index} ({job.name}) needs {', '.join(missing)}, which no earlier step gives")
         have |= job.gives
     return problems
+
+
+# --- The two pilot student contracts (`stepcontract.every-step-declares-six`, #8125) -----------------------------
+
+
+@dataclass(frozen=True)
+class StudentContract:
+    """What a pilot step teaches a local student from: the truth it is checked against, the measure that scores it,
+    and the method that trains it. `missing` lists each piece not built yet as (piece, reason); a step with any
+    missing piece is not available."""
+    truth: str
+    metric: str
+    method: str
+    missing: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def available(self) -> bool:
+        return not self.missing
+
+
+#: Entities and modernization come first (owner ruling 2026-12-18); every other job has no student contract yet.
+STUDENT_CONTRACTS: dict[str, StudentContract] = {
+    "find-names-tag-words": StudentContract(
+        truth="the pages a person has checked for names, split by folder (knowledge.names_set)",
+        metric="strict F1 on the kind of each name, held-out pages (knowledge.names_scorer)",
+        method="fine-tune a spaCy tagger on this Mac (training.spacy_names_local)"),
+    "translate-transliterate-normalise": StudentContract(
+        truth="the modernised readings a person has checked, one set per target",
+        metric="character error rate against the checked target text (workflows.transcription_accuracy)",
+        method="distil from a teacher model's modernised readings into a small text student",
+        missing=(("truth set", "no dataset pairs a source with its checked modernised reading for a target yet"),
+                 ("student trainer", "no text-model trainer exists in Fichero yet"),
+                 ("held-out evaluation", "no held-out modernisation pages are scored yet"))),
+}
+
+
+def student_contract(job_id: str) -> StudentContract | None:
+    """The pilot contract of a job, or None: a job without one is unavailable for training a student."""
+    return STUDENT_CONTRACTS.get(job_id)
