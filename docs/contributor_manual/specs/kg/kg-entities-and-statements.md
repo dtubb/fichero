@@ -796,6 +796,79 @@ its line or words. It is built on this spec's two records and adds none. The pat
   audited attribute actions of `structured.review.one-action-per-answer` on the entity; selecting a field lights
   its words in the Source view. *Test (to write):* EntityCardSectionTests.swift.
 
+### M. Entities, claims and dates right end to end, for colonial property and religious records (#8357–#8366; DRAFT, review 2026-12-21)
+
+Source: a read-only review (2026-12-21) of a test project of 18th-century Spanish colonial records (an auction,
+accounts, inventories, a chapel), run through the CLI. Owner rulings: entities, categories and taxonomy must be right
+end to end; every model pass proposes and a person accepts (models, not hard-coded rules; no regular expression decides
+a field). Counts below are that project's, as found.
+
+- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[GAP]** (#8357) the entity step and the claim step
+  run on every folder that has a chosen reading, queued as a reviewed pass; a per-folder coverage table shows pages
+  read, pages extracted and pages failed with the reason. A step that fails never leaves partial results stored under
+  the failed run without saying so: they are marked as from a failed run or taken back. Found: 15 of 263 image pages
+  with entities, 18 claims in the project, the step failed 90 of 90 on one folder (a record-validation error, key,
+  label and created_at None) yet stored 27 entities under it; one folder had no reading and no run. *Test (to write):*
+  test_extraction_coverage_report.py (a folder of three pages, one failing: the table says 2 extracted, 1 failed and
+  why; the failed run's partial rows are marked), through the real route.
+- `kg.review.claim-is-a-typed-fact-with-a-quoted-span` — **[GAP]** (#8358) a claim step has a prompt per document kind
+  and writes "X bought Y for Z on D": subject and object linked to entities, a verbatim evidence span checked against
+  the reading (a span not found in the reading is rejected), a minimum shape (a subject is an entity or a clear noun
+  phrase, never a date, a stamp or a bare year); a non-fact is dropped before it is stored; claims go to a review
+  queue with accept, edit and reject. Found: 7 of 11 claims on one folder the same non-fact; 12 of 18 with a date as
+  subject; 0 of 18 with a subject entity. *Test (to write):* test_claim_typed_fact_shape.py (a stub model returning a
+  year subject, a missing span and a good claim: only the good one is stored).
+- `kg.review.dates-live-in-date-fields-with-role-and-source` — **[GAP]** (#8359) a date lives in `date_values` or the
+  claim's time fields with a role (event date, written date, covers-period, term of a lease, deposition), a precision,
+  the original words as `source_excerpt` (the date words, not the verb phrase) and the span; never inside a name, a
+  description or metadata, never a subject or an entity of its own. A reviewed model pass reads each claim's and
+  entity's page reading and proposes (date, role, precision, quoted words, span, the entity or event it belongs to);
+  the person accepts per row; the original text stays as evidence; two entities differing only by an embedded date are
+  proposed for merge. The date step runs on every folder with a reading. Found: 0 of 66 entities carry a date; 12 of
+  18 claims have a date as subject; 12 of 12 date_values cite a wrong excerpt; the step never ran on three folders.
+  *Test (to write):* test_date_cleanup_pass.py (a claim with a year subject and a page giving a day and month: the
+  proposal moves it to a date field with role, precision day, the quoted date words and a span; nothing is written
+  until accepted).
+- `kg.review.extractor-reads-and-anchors-the-chosen-reading` — **[GAP]** (#8360) the entity extractor reads the chosen
+  reading only and anchors each name (page and offset) in that same text; a modernised form is stored as a second name;
+  a name that cannot be anchored is reported as a defect, not a note. Found: 33 of 91 supports (29 of 66 entities) had
+  no anchor, "the name is not written in the page text", and names came from the noisier reading when a cleaner one
+  existed. *Test (to write):* test_entity_anchor_in_chosen_reading.py (a page with a modernised and a raw reading: the
+  name is anchored in the chosen one; an unanchorable name is a defect row).
+- `kg.review.taxonomy-for-colonial-property-and-religious-records` — **[GAP]** (#8361, builder #7929) a taxonomy tree
+  seeded for the period gives types and subtypes: religious house, hacienda or estate, parish, chapel; priest, brother,
+  administrator, royal official, bidder or buyer, enslaved person; body (junta, council, treasury); object or lot, book
+  or work; money amount with currency; measure; office; devotion or image. A model pass proposes a type from the tree
+  for each entity and a person accepts; `other` and `concept` stay available and are never the default. Found: the
+  engine offered six types, no project defined any, `parent_id` null on 66, statues typed as persons, paintings as
+  places. *Test (to write):* test_seeded_period_taxonomy.py (the tree has the listed nodes; a proposal never defaults to
+  `other`; a person is never under a thing, per `kg.card.person-is-never-under-thing`).
+- `kg.review.variant-names-merge-by-a-reviewed-pass` — **[GAP]** (#8362) one entity per person, hacienda or body, its
+  spellings and abbreviations (D., Dn., Dr., P., Hno., Fran.co, Sn) stored on `names` with language and source, a single
+  canonical form chosen by the person, honorifics outside the name. A model pass over all entities proposes merge
+  groups with a reason and an evidence line from each page; a person accepts. Found: 6 queued merges none decided, at
+  least 8 more groups never queued, `names` empty on 66 of 66. *Test (to write):* test_variant_merge_pass.py (three
+  spellings of one name become one group with evidence; accepting writes the aliases to `names` with their source and
+  keeps the person's canonical form).
+- `kg.review.non-entities-are-reviewed-out` — **[GAP]** (#8363) a model pass reviews each entity with its excerpt and
+  proposes keep, retype, merge into a named entity, or reject; a person accepts; the extractor skips page furniture
+  (stamps, running heads, "Sello Quarto"). Found: about 14 of 66 (21%): "BOGOTA" with 16 supports, "Colegio",
+  "Capilla", "esta Ciudad", "Su Magestad" typed a person. *Test (to write):* test_non_entity_review_pass.py (a stamp
+  entity is proposed reject, "Colegio" merge into the college the page names; nothing changes until accepted).
+- `kg.review.review-trail-and-precision` — **[GAP]** (#8365) every extraction run ends in the review queue (a sample
+  first, then the rest); each entity and claim records who checked it, what (name, type, anchor, merge) and when, at
+  every state change; a per-folder count of reviewed and unreviewed is shown, and `get-review-precision` reports each
+  model's precision from the reviewed sample. Found: 0 of 66 entities and 0 of 18 claims reviewed, precision null for
+  every maker. *Test (to write):* test_review_trail_and_precision.py (accept one of two proposals: the reviewer, what
+  and when are recorded, the folder count reads 1 of 2, the maker's precision is not null).
+- `kg.review.relation-kinds-and-typed-amounts` — **[GAP]** (#8366) a registry of relation kinds (sold to, bought by,
+  owned by, leased to, member of, holds office of, price of, located in, annex of, signed by), each with typed ends, an
+  evidence span and a role-bearing date; an amount is a typed field with value, currency and unit, not prose in an
+  object phrase ("3501 pesos 1 real 25 1/2 maravedis"). A model proposes both from the reading and a person accepts.
+  Found: claims with a free verb and two optional entity slots, no registry, amounts held as prose. *Test (to write):*
+  test_relation_kinds_and_amounts.py (a sale line yields a "sold to" relation with typed ends and an amount of 3501
+  pesos, 1 real, 25 1/2 maravedis, each with its span; an unregistered kind is refused).
+
 ## Build order
 
 ### Stage 0 — Check what is running today
@@ -1065,6 +1138,26 @@ words to count as a thing's mention.
 - Behaviours: `kg.card.enslavement-is-an-event-the-source-asserts`, `kg.card.person-first-wording-in-every-view-and-export`, `kg.card.shown-and-edited-where-the-entity-is`
 - Tests: test_enslavement_is_an_event.py, test_person_first_wording.py, EntityCardSectionTests.swift (to write)
 - Depends on: 10.1
+- Size: M
+
+### Stage 11 — Entities, claims and dates right end to end (section M; DRAFT, #8357–#8366)
+
+#### Step 11.1 — Coverage, anchoring and the typed claim (#8357, #8358, #8360)
+- Behaviours: `kg.review.every-folder-with-a-reading-is-extracted-and-reported`, `kg.review.claim-is-a-typed-fact-with-a-quoted-span`, `kg.review.extractor-reads-and-anchors-the-chosen-reading`
+- Tests: test_extraction_coverage_report.py, test_claim_typed_fact_shape.py, test_entity_anchor_in_chosen_reading.py (to write)
+- Depends on: none
+- Size: L
+
+#### Step 11.2 — The reviewed passes: dates, taxonomy, variant names, non-entities (#8359, #8361, #8362, #8363)
+- Behaviours: `kg.review.dates-live-in-date-fields-with-role-and-source`, `kg.review.taxonomy-for-colonial-property-and-religious-records`, `kg.review.variant-names-merge-by-a-reviewed-pass`, `kg.review.non-entities-are-reviewed-out`
+- Tests: test_date_cleanup_pass.py, test_seeded_period_taxonomy.py, test_variant_merge_pass.py, test_non_entity_review_pass.py (to write)
+- Depends on: 11.1
+- Size: L
+
+#### Step 11.3 — The review trail, relation kinds and typed amounts (#8365, #8366)
+- Behaviours: `kg.review.review-trail-and-precision`, `kg.review.relation-kinds-and-typed-amounts`
+- Tests: test_review_trail_and_precision.py, test_relation_kinds_and_amounts.py (to write)
+- Depends on: 11.1
 - Size: M
 
 ## Test matrix (legs this surface touches)
