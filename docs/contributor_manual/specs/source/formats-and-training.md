@@ -571,7 +571,7 @@ Open questions from the review of 2026-11-20:
 
 Each format (one import and one export behaviour each)
 - `source.format.pagexml-in` · `source.format.pagexml-out` — **[OK]** (→ #4944). `pagexml-in` is pinned by
-  `test_pagexml_real_file.py::TestReadingARealFile` (12 tests) against **OCR-D ground truth**, not a
+  `test_pagexml_real_file.py::TestReadingARealFile` (13 tests) against **OCR-D ground truth**, not a
   file we wrote: a lookalike would test our idea of the format. Reading 2013 and 2019 namespaces,
   writing 2019 (the choice is empirical — see the note at the writer).
 - `source.format.alto-in` — **[PARTIAL]** (→ #4944), pinned by `test_alto.py::TestReadingARealAltoFile` against a

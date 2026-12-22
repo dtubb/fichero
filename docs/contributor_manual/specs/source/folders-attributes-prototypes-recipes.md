@@ -239,10 +239,11 @@ disagree: where a field shows a fact, it reads the fact.
   test_one_chain_for_every_fact_8350.py, test_no_fact_is_resolved_outside_the_one_walk (to write).
 - `source.inherit.language-and-script-walk-folders` — **[OK]** (#8350, #4938, #8352; Fichero Server) a language or a
   script stated on a folder is the answer for every item, region and line under it that states none, as a direction
-  already is. `resolve_language` and `resolve_script` take the nearest folder above the page as their source rung,
-  after the page's own and before the project's. *Test:*
-  `fichero-server/tests/unit/api/test_folder_settings_are_inherited_8352.py`;
-  `fichero-server/tests/unit/llm/test_language_cascade_levels.py` (the rungs).
+  already is. *Built:* direction reads the nearest folder above the page (#5172); `PUT /api/source-settings` writes
+  a language or script on a folder; `resolve_language` and `resolve_script` take the nearest folder above the page as
+  their source rung (#8352). *Test:*
+  `fichero-server/tests/unit/llm/test_language_cascade_levels.py` (the rungs built);
+  `fichero-server/tests/unit/api/test_folder_settings_are_inherited_8352.py`.
 - `source.inherit.material-period-hands-per-level` — **[GAP]** (#8352; Fichero Server) material, period and hands can
   be stated on a folder, a sub-folder and an item, and resolve by the chain; the project's Set Up answers are the
   project rung, not a separate store. Today they are project answers alone (`recipe/setup.yaml`, `recipes/hands.py`).
