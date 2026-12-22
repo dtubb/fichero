@@ -41,6 +41,13 @@ private final class StorageMockURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
+private final class RequestCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    func increment() { lock.lock(); value += 1; lock.unlock() }
+    var count: Int { lock.lock(); defer { lock.unlock() }; return value }
+}
+
 @MainActor
 @Suite("StorageService", .serialized)
 struct StorageServiceTests {
@@ -124,6 +131,27 @@ struct StorageServiceTests {
 
         let data = try await service.getSourceData("doc-456")
         #expect(data == expectedData)
+    }
+
+    @Test("four concurrent source-file reads make one request")
+    func concurrentSourceReadsShareOneRequest() async throws {
+        defer { StorageMockURLProtocol.requestHandler = nil }
+        let counter = RequestCounter()
+        let service = makeService(baseURL: URL(string: "https://test.fichero")!) { request in
+            counter.increment()
+            Thread.sleep(forTimeInterval: 0.2)
+            let response = HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/pdf"]
+            )!
+            return (response, Data("pdf-bytes".utf8))
+        }
+        async let first = service.getSourceData("doc-1")
+        async let second = service.getSourceData("doc-1")
+        async let third = service.getSourceData("doc-1")
+        async let fourth = service.getSourceData("doc-1")
+        let results = try await [first, second, third, fourth]
+        #expect(results.allSatisfy { $0 == Data("pdf-bytes".utf8) })
+        #expect(counter.count == 1)
     }
 
     @Test("URL providers produce the expected storage paths")

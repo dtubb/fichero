@@ -68,6 +68,7 @@ class StorageService {
     private let displayCache = ByteCappedCache<CachedImage>(byteLimit: 64 * 1024 * 1024)
     private var displayPlatformImageCache: [String: PlatformImage] = [:]
     private let sourceDataCache = ByteCappedCache<CachedBytes>(byteLimit: 128 * 1024 * 1024)
+    private let sourceFlights = InFlightCoalescer<Data>()
 
     /// Upper bound on the thumbnail cache so opening a folder with thousands
     /// of images can't grow it without limit (#719). When exceeded, the
@@ -335,6 +336,14 @@ class StorageService {
         if let cached = sourceDataCache[docId] {
             return cached.data
         }
+        // Concurrent callers share one request (#8285).
+        return try await sourceFlights.run(docId) { [self] in
+            if let cached = sourceDataCache[docId] { return cached.data }
+            return try await fetchSourceData(docId)
+        }
+    }
+
+    private func fetchSourceData(_ docId: String) async throws -> Data {
         logger.info("Loading source data for document: \(docId)")
         let response = try await client.api.getSourceFileApiStorageSourceDocIdGet(.init(
             path: .init(docId: docId)
