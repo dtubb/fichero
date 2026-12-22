@@ -58,7 +58,7 @@ def run(root, lane_id: str, machine: str, argv: list[str], sha: str = "") -> tup
             told = "" if t.returncode == 0 else t.stderr.strip()[-200:]
         else:
             from fichero_builder import tell as tell_mod
-            trc, tout = tell_mod.send(lane["pane"], note)
+            trc, tout = tell_mod.send(lane["pane"], note, feed=lane.get("feed"))
             told = "" if trc == 0 else tout
     if told:
         journal.append("queue", lane=lane_id, step="-", state="tell-refused", detail=told)
