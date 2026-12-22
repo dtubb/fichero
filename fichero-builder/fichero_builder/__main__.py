@@ -267,6 +267,9 @@ def main(argv=None) -> int:
     tp.add_argument("--against", nargs=2, metavar=("SINCE", "UNTIL"), help="a second window printed beside the first, with the change")
     tp.add_argument("--json", action="store_true"), tp.add_argument("--issues", action="store_true", help="also count issues opened and closed (gh)")
     tp.add_argument("--state")
+    hl = sub.add_parser("health", help="the hourly builder numbers beside their targets: landings, trains, outcomes, waits, backlog, builds, waste (local.health.hourly-numbers)")
+    hl.add_argument("--hours", type=float, default=1.0), hl.add_argument("--json", action="store_true"), hl.add_argument("--state")
+    hl.add_argument("--strict", action="store_true", help="exit 1 when any number is off target")
     mc = sub.add_parser("machines", help="test machines: `sync <name>` installs the test plugins at the jail venv's exact pins into the machine's gate venv")
     mc.add_argument("action", choices=["sync", "scanners"]), mc.add_argument("machine", nargs="?", default=""), mc.add_argument("--install", action="store_true", help="scanners: install the pinned security scanners where missing first"), mc.add_argument("--root", default=str(Path.cwd())), mc.add_argument("--state")
     ins = sub.add_parser("install", help="copy the newest dev DMG to a [machines] test machine over ssh, install it in ~/Applications there, open it and say whether the app and its engine run")
@@ -656,6 +659,11 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         return throughput.main(a)
+    if a.cmd == "health":
+        from fichero_builder import health
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        return health.main(a)
     if a.cmd == "perf-warnings":
         from fichero_builder import perf_warnings
 
