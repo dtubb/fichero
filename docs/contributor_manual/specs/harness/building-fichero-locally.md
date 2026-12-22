@@ -6755,6 +6755,13 @@ A rules edit, a restart:
   Tests: `test_the_reap_script_ends_only_the_ssh_users_own_testmanagerd_and_xctest_by_exact_name`,
   `test_a_killed_stalled_run_marks_the_runner_stale_and_sends_no_ssh_of_its_own_reap`,
   `fichero-builder/tests/test_remote_build_path.py::test_a_stale_runner_reaps_its_test_host_first_inside_the_locks_and_only_once`.
+- `local.reliable.hung-test-named-and-bounded` [OK] (#8422, #8420; a hung Swift test was killed as an idle tree and read as the runner's fault, so the same test hung the next runner too) — the
+  test plan `fichero` enables per-test timeouts (60 s default, 120 s maximum), so a test that hangs ends itself. When the idle watcher
+  still kills a run, `swift_tests` reads the run's log: the last test started and not finished is named in `failing`, the row is
+  red (never a runner fault, no retry on another runner, the runner is not benched); only a kill with no such test stays a runner
+  fault row. Tests: `fichero-builder/tests/test_stuck_runner.py::test_a_killed_run_names_the_last_started_unfinished_test_and_is_red_not_a_runner_fault`,
+  `fichero-builder/tests/test_stuck_runner.py::test_a_killed_run_with_no_test_started_stays_a_runner_fault`,
+  `fichero-builder/tests/test_stuck_runner.py::test_the_swift_test_plan_enables_test_timeouts`.
 - `local.reliable.every-rules-key-says-restart-or-per-tick` [GAP] (#6589; test review E2 and K3; two tests have opposite
   names for one function) — every table and key of the committed `harness.toml` is in one of two lists in the code: read
   again each tick, or restart the loop. A key in neither fails the test, and the manual's table of what a rules edit
