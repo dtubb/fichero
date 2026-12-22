@@ -200,7 +200,7 @@ def _schema_vocabularies() -> tuple[dict[str, str], dict[str, str]]:
         block = re.search(
             rf'<simpleType name="{type_name}".*?</simpleType>', text, re.S
         )
-        return re.findall(r'value="([^"]+)"', block.group(0)) if block else []
+        return frozenset(re.findall(r'value="([^"]+)"', block.group(0))) if block else frozenset()
 
     languages = {name.lower(): name for name in values("LanguageSimpleType")}
     scripts: dict[str, str] = {}
@@ -210,13 +210,14 @@ def _schema_vocabularies() -> tuple[dict[str, str], dict[str, str]]:
     return languages, scripts
 
 
-def _text_types() -> list[str]:
+@lru_cache(maxsize=None)
+def _text_types() -> frozenset[str]:
     """The schema's own `TextTypeSimpleType` values: a region type outside them is not written as `type`."""
     from fichero_server.formats.harness import SCHEMA_DIR
 
     text = (SCHEMA_DIR / "pagecontent-2019-07-15.xsd").read_text(encoding="utf-8")
     block = re.search(r'<simpleType name="TextTypeSimpleType".*?</simpleType>', text, re.S)
-    return re.findall(r'value="([^"]+)"', block.group(0)) if block else []
+    return frozenset(re.findall(r'value="([^"]+)"', block.group(0))) if block else frozenset()
 
 
 def _language_out(value: str | None, report: LossReport) -> str | None:
