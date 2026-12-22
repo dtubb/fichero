@@ -8,7 +8,7 @@ import simd
 /// derived from anything. Keeping it pure means the arrangement's span can be
 /// tested without a RealityKit scene — which is the layer the defect lived in,
 /// not the rendering.
-enum CanvasArrangementBounds {
+public enum CanvasArrangementBounds {
 
     /// Centre and span of `points`, or nil when there is nothing to frame.
     ///
@@ -20,7 +20,7 @@ enum CanvasArrangementBounds {
     /// Nil rather than a zero default, so the caller decides what an empty
     /// arrangement means. A renderer wants its default camera distance there,
     /// not a frame around the origin.
-    static func of(_ points: [SIMD3<Float>], itemExtent: Float) -> (center: SIMD3<Float>, span: Float)? {
+    public static func of(_ points: [SIMD3<Float>], itemExtent: Float) -> (center: SIMD3<Float>, span: Float)? {
         guard let first = points.first else { return nil }
 
         var lower = first, upper = first

@@ -19,13 +19,13 @@ import Foundation
 ///
 /// Extracted from `ZoomableImagePreviewMac+Regions`'s verbs with their behaviour
 /// unchanged: each already guarded on exactly these conditions.
-enum RegionEditTarget {
+public enum RegionEditTarget {
     /// An edit that names its own boxes (move, add): it needs only a shown result.
     ///
     /// `nil` when nothing is shown — the page has no geometry, or a load failed, and
     /// an edit sent anyway would land on whatever artifact the engine picked, which
     /// is the "silent write to the wrong pass" this behaviour exists to prevent.
-    static func forDirectEdit(shownArtifactId: String?) -> String? {
+    public static func forDirectEdit(shownArtifactId: String?) -> String? {
         guard let shown = shownArtifactId, !shown.isEmpty else { return nil }
         return shown
     }
@@ -40,7 +40,7 @@ enum RegionEditTarget {
     /// (`source.app.index-is-the-engines`).
     ///
     /// `minimumCount` is the verb's own arity: delete needs one box, combine two.
-    static func forSelectionEdit(
+    public static func forSelectionEdit(
         shownArtifactId: String?,
         selectionArtifactId: String?,
         selectionCount: Int,
