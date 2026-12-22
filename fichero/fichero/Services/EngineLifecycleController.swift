@@ -102,6 +102,7 @@ final class EngineLifecycleController {
         await appState.checkBackendHealth()
         appState.reconfigureGeneratedClientsForCurrentHost()
         libraryManager.reconfigureGeneratedClientsForCurrentHost()
+        await handOffToReadyEngine()
     }
 
     /// Auto-restart the supervised embedded backend after a mid-session drop
@@ -347,6 +348,12 @@ final class EngineLifecycleController {
         // keeps the old token (the expired → re-pair path is the safety net).
         await DeviceTokenRenewal.renewIfNeeded(host: EngineConfig.host)
         LaunchProfile.milestone("device token checked")
+        await handOffToReadyEngine()
+    }
+
+    /// The post-health handoff every connect and every restart runs (`engine.one-restart-path`): a respawned engine
+    /// holds no provider keys, no folder grants and no loaded libraries, so each is supplied again.
+    private func handOffToReadyEngine() async {
         // #4534: push the app-owned provider keys to the engine, EVERY connect.
         //
         // This sits here rather than at a user action on purpose. The engine
