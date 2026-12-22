@@ -6843,12 +6843,12 @@ def lane_from_issues(root, lane_id: str, issues: list[int], gh: str = "gh") -> t
     except (RuntimeError, OSError, ValueError) as e:
         return 1, f"gh could not read the issues: {e}"
     base = land_tool.resolve_branch(str(root), branch) or f"origin/{branch}"
+    out = journal.STATE / f"briefs-{lane_id}"
     try:
-        text = brief_tool.cluster_for(root, need_tests="check" in rules)(got, repo=str(root), branch=branch, base=base,
+        text = brief_tool.cluster_for(root, need_tests="check" in rules)(got, repo=str(root), branch=branch, base=base, refs=out,
                                                                          rules=rules.get("brief", {}).get("rules", ""))
     except brief_tool.Refused as e:
         return 1, f"the brief is refused: {e}"
-    out = journal.STATE / f"briefs-{lane_id}"
     out.mkdir(parents=True, exist_ok=True)
     step = "issues-" + "-".join(str(n) for n in issues[:4])
     (out / f"{step}.md").write_text(text)

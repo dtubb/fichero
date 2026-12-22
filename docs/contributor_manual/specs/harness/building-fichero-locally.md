@@ -7257,6 +7257,11 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   median tokens before the first commit. Test: owed, in the builder's brief tests (a rule present in both the prompt
   and `[brief].rules` refuses the rules file; a brief of 9,000 bytes is refused with its size; an issue with 30 long
   comments gives a brief under the limit that names the file holding the rest). Serves: fast.
+  Built (2026-12-22): the rules the prompt carries are out of `[brief].rules` (3,217 bytes, 700 now; the Fichero-only
+  ones are in `agents/projects/fichero/project.md`); the prompt's path section comes last; comments past the newest two go to
+  `.builder-brief-comments/issue-N-comments.md`, written beside the brief file and copied into the worktree by
+  `run.stage_comments`, named relative to the worktree, whatever the issue's size. Not built: the size limits and their
+  refusals, the refusal of a rule in both places, the size trigger for moving comments.
 - `local.pace.brief-names-the-first-read-and-the-one-test` [GAP] (#8216) — a code brief names where the worker starts:
   one entry symbol with its file and span, and the one command that runs the step's focused test. With
   `local.small.brief-carries-the-symbols` this is what replaces the reading before a first commit; the prompt
