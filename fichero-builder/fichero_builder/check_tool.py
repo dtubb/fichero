@@ -614,7 +614,7 @@ def _ring(cfg: Config) -> tuple:
 
 
 def _runners_for_slot(cfg: Config) -> tuple:
-    """The runners in the order THIS thread's ladder tries them: the idle runners (see `machines.spread`) keep the slot's own order (slot i, runner i mod n) and the busier ones follow, idlest first: a busy own runner does not go first.
+    """The runners in the order THIS thread's ladder tries them: the idle runners (see `by_idleness`) keep the slot's own order (slot i, runner i mod n) and the busier ones follow, idlest first: a busy own runner does not go first.
     2026-11-27: every ladder tried [check].remote in the same order, so all four slots queued on the first runner that answered
     (the iMac's first gate dir, behind its heavy lock) while imac:~/fichero-gate2 and m4 had no run all day."""
     r = _ring(cfg)
@@ -623,7 +623,7 @@ def _runners_for_slot(cfg: Config) -> tuple:
     i = SLOT[0] % len(r)
     ring = r[i:] + r[:i]
     if not _dead(ring[0]):
-        return machines_.spread(ring, _runner_rows(), cfg.runner_min_free_ram_gb)  # local.runners.spread-by-load: idle runners in the slot's order, then the busier, idlest first
+        return by_idleness(ring, cfg, spread=True)  # local.runners.spread-by-load: idle runners in the slot's order, then the busier, idlest first
     # its own runner is down: the next FREE gate dir first, one no other held slot owns (2026-11-27 18:17-18:57: the Air was down and
     # its slot queued on imac:~/fichero-gate behind slot 1's run while imac:~/fichero-gate2 was idle)
     owned = _owned(cfg)
@@ -677,22 +677,21 @@ def _runner_rows() -> dict:
     return out
 
 
-def by_idleness(entries: tuple, cfg: Config) -> tuple:
-    """`entries` (runner names; "local" and any entry with no fresh row keep their places) with the others ordered by load per core,
-    the idlest first; a runner that is unreachable or under `runner_min_free_ram_gb` free memory goes after the usable ones. Stable:
-    equal loads keep their configured order. The per-host heavy lock still serialises what lands on one host."""
+def by_idleness(entries: tuple, cfg: Config, spread: bool = False) -> tuple:
+    """`entries` (runner names) ordered by load per core from the fresh runner rows, the idlest first; an unreachable runner or one under
+    `runner_min_free_ram_gb` free memory goes after the usable ones. Stable. By default "local" and an entry with no fresh row keep their
+    places (the build hosts). `spread` (a ladder's runners, local.runners.spread-by-load): the idle runners (machines.IDLE_PER_CORE) first in
+    their given order, then the busier by load, the unusable, an entry with no fresh row last. No rows: unchanged."""
     rows = _runner_rows()
     if not rows:
         return entries
-    rowed = [e for e in entries if e in rows]
 
     def key(e: str):
-        r = rows[e]
-        usable = bool(r.get("reachable")) and r.get("free_ram_gb", 0) >= cfg.runner_min_free_ram_gb
-        return (not usable, r["load"] / max(1, r["cores"]) if usable else 0.0)
-
-    ordered = iter(sorted(rowed, key=key))
-    return tuple(next(ordered) if e in rows else e for e in entries)
+        r = rows.get(e)
+        per = r["load"] / max(1, r["cores"]) if r else 0.0
+        return (3, 0.0) if r is None else (2, 0.0) if not (r.get("reachable") and r.get("free_ram_gb", 0) >= cfg.runner_min_free_ram_gb) else (0, 0.0) if spread and per < machines_.IDLE_PER_CORE else (1, per)
+    ordered = iter(sorted((e for e in entries if spread or e in rows), key=key))
+    return tuple(ordered) if spread else tuple(next(ordered) if e in rows else e for e in entries)
 
 
 PROBE = r"""sysctl -n hw.ncpu; sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}'
