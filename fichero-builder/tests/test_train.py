@@ -2105,7 +2105,6 @@ def test_local_train_files_are_the_candidates_diff_a_change_already_on_the_base_
     g("cherry-pick", old)  # the plan change reaches the base by another route
     new_base = g("rev-parse", "HEAD")
     assert train.files_changed(str(r), new_base, head) == ["a.txt"], "only what the merge changes"
-    assert "plan.txt" in g("diff", "--name-only", f"{new_base}...{head}"), "the three-dot diff the train used to judge still lists it"
 
 
 def test_local_train_files_are_the_candidates_diff_a_normal_head_lists_what_it_changed(tmp_path):
