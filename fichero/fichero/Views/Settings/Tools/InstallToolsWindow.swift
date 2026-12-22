@@ -151,6 +151,23 @@ struct InstallToolsWindow: View {
         """
     }
 
+    /// The folder the save panel opens in: the proposed one, created first when it is missing (a missing folder makes
+    /// the panel open in Documents); the home folder when it cannot be created.
+    static func panelFolder(for proposed: ToolInstallLocation, home: String = realHome) -> String {
+        if proposed.needsCreating {
+            try? FileManager.default.createDirectory(atPath: proposed.directory, withIntermediateDirectories: true)
+        }
+        return FileManager.default.fileExists(atPath: proposed.directory) ? proposed.directory : home
+    }
+
+    /// The sentence shown after an install: whether the folder the file went into is on the command path.
+    static func pathNote(installedAt url: URL, path: String, home: String) -> String {
+        let directory = url.deletingLastPathComponent().path
+        return ToolInstallLocation(
+            directory: directory, needsCreating: false, onPath: ToolInstallLocation.isOnPath(directory, path: path)
+        ).pathSentence(home: home)
+    }
+
     private func install(name: String, module: String, done: @escaping (String?, String?) -> Void) {
         let panel = NSSavePanel()
         panel.title = "Install \(name)"
@@ -159,10 +176,7 @@ struct InstallToolsWindow: View {
         // account can write (`ToolInstallLocation`); a folder that does not exist makes the panel open in Documents,
         // which is on no command path (#8205), so it is created first.
         let proposed = Self.proposedLocation
-        if proposed.needsCreating {
-            try? FileManager.default.createDirectory(atPath: proposed.directory, withIntermediateDirectories: true)
-        }
-        let startsIn = FileManager.default.fileExists(atPath: proposed.directory) ? proposed.directory : Self.realHome
+        let startsIn = Self.panelFolder(for: proposed)
         panel.directoryURL = URL(fileURLWithPath: startsIn, isDirectory: true)
         panel.canCreateDirectories = true
         panel.showsHiddenFiles = true
@@ -177,11 +191,7 @@ struct InstallToolsWindow: View {
                 try FileManager.default.setAttributes(
                     [.posixPermissions: 0o755], ofItemAtPath: url.path
                 )
-                let folder = ToolInstallLocation(
-                    directory: url.deletingLastPathComponent().path, needsCreating: false,
-                    onPath: ToolInstallLocation.isOnPath(url.deletingLastPathComponent().path, path: Self.commandPath)
-                )
-                done("Installed \(url.path)", folder.pathSentence(home: Self.realHome))
+                done("Installed \(url.path)", Self.pathNote(installedAt: url, path: Self.commandPath, home: Self.realHome))
             } catch {
                 // The panel granted the write, so a failure here is a real
                 // filesystem refusal (e.g. /usr/local/bin not writable).
