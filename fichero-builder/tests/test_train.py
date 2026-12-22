@@ -986,7 +986,7 @@ def test_the_guards_rung_judges_a_step_with_the_guard_data_its_approve_keeps_and
         assert rung("guards", cand)[0] and set(seen[-1]) == want, (approved, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, **cfg_kw):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, pinned="pin", **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -1013,7 +1013,7 @@ def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, 
         calls.append(c.build_remote)
         return swift_results.pop(0)
     monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
-    merge, rung, _ = train.real_runners(r, "integration", "pin", "t", **(real_kw or {}))
+    merge, rung, _ = train.real_runners(r, "integration", pinned, "t", **(real_kw or {}))
     return rung, head, calls
 
 
@@ -1764,6 +1764,31 @@ def test_a_python_rung_green_on_the_same_tree_base_steps_and_rules_is_not_run_tw
     answers[0] = {"ok": True, "results": [{}], "stdout_tail": "3 passed"}
     rung, head, _ = _real_rung(monkeypatch, tmp_path, [])
     assert rung("unit", head)[0] and rung("unit", head)[0] and ran == ["unit"] * 5, "off: every rung runs"
+
+
+def test_a_green_rung_is_reused_only_on_the_same_base_rules_and_tool(monkeypatch, tmp_path):
+    """#8217: an interrupted train's restart repeats no eligible rung; a changed base, rules or tool identity runs it fresh."""
+    from fichero_builder import check_tool
+    ran = []
+    monkeypatch.setattr(check_tool, "unit", lambda tree, files, cfg, everything=False: ran.append("unit") or {"ok": True, "results": [{}], "stdout_tail": "3 passed"})
+
+    def go(base="b", pinned="pin", **cfg_kw):
+        rung, head, _ = _real_rung(monkeypatch, tmp_path, [], real_kw={"base": base}, pinned=pinned, reuse_train_greens=True, **cfg_kw)
+        return rung, head
+    rung, head = go()
+    rung("unit", head)
+    assert ran == ["unit"]
+    rung("unit", head)
+    assert ran == ["unit"], "a restart over the same tree, base, steps, rules and tool runs nothing again"
+    rung, head = go(base="other-base")
+    rung("unit", head)
+    assert len(ran) == 2, "another base runs fresh"
+    rung, head = go(guard_timeout_s=62)
+    rung("unit", head)
+    assert len(ran) == 3, "other rules run fresh"
+    rung, head = go(pinned="pin2")
+    rung("unit", head)
+    assert len(ran) == 4, "another tool identity runs fresh"
 
 
 # Phase P1 of the builder throughput plan (#7762): one list of known reds
