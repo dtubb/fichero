@@ -158,14 +158,14 @@ class TestGenerateEntityBio:
 # ---------------------------------------------------------------------------
 
 
-def _app_defaults(provider: str, model: str):
-    """Stand in for the app database's AI defaults (the project's chosen text model)."""
+def _app_defaults(monkeypatch, provider: str, model: str) -> None:
+    """Set the app database's AI defaults (the project's chosen text model) for one test.
 
-    class _AppDB:
-        def get_ai_defaults(self):
-            return {"default_text_provider": provider, "default_text_model": model}
+    Only the defaults read is replaced: get_app_db() itself stays real, since auth reads it too."""
+    from fichero_server.db.app import AppDatabase
 
-    return lambda: _AppDB()
+    defaults = {"default_text_provider": provider, "default_text_model": model}
+    monkeypatch.setattr(AppDatabase, "get_ai_defaults", lambda self: dict(defaults))
 
 
 def _entity_with_mention(db, name: str, excerpt: str, page: str) -> KnowledgeEntity:
@@ -188,10 +188,7 @@ class TestBioModelAndSources:
     def test_uses_the_projects_text_model(self, client, db, monkeypatch):
         entity = _make_entity(db)
         _make_claim(db, entity, _make_doc(db), "Marie Curie discovered polonium.")
-        monkeypatch.setattr(
-            "fichero_server.db.app.get_app_db",
-            _app_defaults("openrouter", "openai/gpt-4o-mini"),
-        )
+        _app_defaults(monkeypatch, "openrouter", "openai/gpt-4o-mini")
 
         with patch(
             "fichero_server.api.routes.kg.render.chat", new_callable=AsyncMock
@@ -208,10 +205,7 @@ class TestBioModelAndSources:
         from fichero_server.llm import LocalModelUnavailableError
 
         entity = _make_entity(db)
-        monkeypatch.setattr(
-            "fichero_server.db.app.get_app_db",
-            _app_defaults("omlx", "Qwen/Qwen3-VL-8B-Instruct"),
-        )
+        _app_defaults(monkeypatch, "omlx", "Qwen/Qwen3-VL-8B-Instruct")
 
         with patch(
             "fichero_server.api.routes.kg.render.chat", new_callable=AsyncMock
@@ -227,10 +221,7 @@ class TestBioModelAndSources:
 
     def test_mentions_without_claims_are_in_the_prompt(self, client, db, monkeypatch):
         entity = _entity_with_mention(db, "Roque Ruiz", "Roque Ruiz, vecino de Popayan", "f. 12r")
-        monkeypatch.setattr(
-            "fichero_server.db.app.get_app_db",
-            _app_defaults("openrouter", "openai/gpt-4o-mini"),
-        )
+        _app_defaults(monkeypatch, "openrouter", "openai/gpt-4o-mini")
 
         captured_prompt: list[str] = []
 
