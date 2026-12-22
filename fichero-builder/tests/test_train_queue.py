@@ -2198,3 +2198,22 @@ def test_a_predecessor_running_in_its_train_holds_a_disjoint_step(world):
     queue.save(lanes)
     lanes = queue.load()
     assert queue_after.live(t.fake.procs, lanes[1], lanes[1]["steps"][0], ["l1/1"]) == ["l1/1"]
+
+
+def test_no_probe_train_boards_while_every_swift_machine_is_benched_until_a_newer_fit_canary(world):
+    """local.reliable.runner-fit-is-one-answer (#8420; 23:30 train 232957 ran every rung for 11 min, then swift_tests refused: every runner benched):
+    a probe train boards only when a Swift runner is eligible now, so a fresh runner fault on every Swift machine holds it, and a fit canary
+    newer than the fault lets it board."""
+    t = _app_world(world, ["1", "2", "3"], {"1", "2", "3"}, train.Cfg(min_steps=1))
+    check_tool.swift_down_set("imac:~/g", "hung", "train-0")
+    _down_since(25)
+    for m in ("imac:~/g", "m4:~/g"):
+        journal.append("check", state="not-run", rung="swift-tests", reason="the test host never connected", runner=m, runner_fault=True)
+    assert set(check_tool.swift_benched()) == {"imac", "m4"}
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [] and not [r for r in journal.read() if r["event"] == "swift-probe"], "every Swift machine is benched: no probe train"
+    time.sleep(1.1)  # the fault row's second
+    check_tool._state_json_write(check_tool.SWIFT_CANARY, {"imac:~/g": {"fit": True, "why": "", "at": time.time(), "cases": 8}})
+    assert set(check_tool.swift_benched()) == {"m4"}
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]], "a fit canary newer than the fault: the probe boards"
