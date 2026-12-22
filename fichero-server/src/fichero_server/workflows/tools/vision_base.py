@@ -3815,6 +3815,32 @@ def page_direction(library_path: str | None, doc_id: str | None) -> dict[str, st
     return {"direction": said} if said and said != "ltr" else {}
 
 
+def page_source_note(library_path: str | None, doc_id: str | None) -> str:
+    """The source note a whole-page prompt ends with (#8408): the page's own recorded language, its resolved script and
+    direction, and the script's reading guide, from the one builder every reading path uses (`llm/reading_prompt`).
+    "" when the page records no language: the step's default is not a fact about the page."""
+    if not library_path or not doc_id:
+        return ""
+    try:
+        from fichero_server.db import db_manager
+        from fichero_server.llm.language_policy import read_document_language
+        from fichero_server.llm.reading_prompt import guide_note, source_hint
+        from fichero_server.models import Document
+
+        document = db_manager.get_database(library_path).get(Document, doc_id)
+        said = read_document_language(document) if document is not None else None
+        if said is None or not said.is_known:
+            return ""
+        source = page_reading_source(library_path, doc_id)
+        hint = source_hint(said.language, source.get("script"), source.get("direction"))
+        if not hint:
+            return ""
+        return "The page is written in " + hint[len(" (in "):-1] + "." + guide_note(said.language, source.get("script"))
+    except Exception as exc:  # noqa: BLE001 -- the page is read without the note, and the log says why
+        logger.warning("page_source_note: no note for %s: %s", doc_id, exc)
+        return ""
+
+
 def page_reading_source(library_path: str | None, doc_id: str | None) -> dict[str, str]:
     """The resolved script and direction of a page, as the keywords `read_lines` and `re_ask` take for the reading prompt
     (`llm/reading_prompt.source_hint`, #8408). The same cascade as `page_direction`; a script nothing states is left out."""
@@ -4352,6 +4378,7 @@ async def process_vision(
                 "output_files": output_files,
                 "page_records": page_records,
                 "notes": notes,
+                "reading_prompt": final_prompt,
             }
 
         # #2543: route every vision/LLM call for this file through the shared
@@ -4447,6 +4474,11 @@ async def process_vision(
                 values.append(None)
                 return _outcome()
             doc_id_for_file = _page_doc_id or resolve_path_to_doc(path_to_doc, file_path)
+            _source_note = page_source_note(library_path, doc_id_for_file)
+            if _source_note:  # the same words every reading path says about the source (#8408)
+                shared = f"{shared}\n\n{_source_note.strip()}"
+                final_prompt = f"{shared}\n\n{page_context}" if page_context else shared
+                cloud_pages.shared_prefix.set(shared)
             # A segment's own picture (#5604) is read as it is: the page's edited image never
             # replaces it, and the page's cached read never answers for it.
             _segment_target = segment_target_of(
@@ -6281,6 +6313,7 @@ async def process_vision(
 
     # A bounded pool, not waves: a worker takes the next page as soon as it finishes one (`vision_slot` bounds calls).
     _workers = max(VISION_FAN_OUT_CONCURRENCY * 8, 32)
+    _reading_prompts: list[str] = []
     _outcomes: list[dict | None] = [None] * len(files)
     _next = iter(range(len(files)))
 
@@ -6297,6 +6330,8 @@ async def process_vision(
         output_files.extend(_outcome["output_files"])
         page_records.extend(_outcome["page_records"])
         notes.extend(_outcome.get("notes") or [])
+        if _outcome.get("reading_prompt") and _outcome["reading_prompt"] not in _reading_prompts:
+            _reading_prompts.append(_outcome["reading_prompt"])  # every reading run records its prompt (#8408)
 
     # The deferred page-content write for fan-in documents — see the note where
     # `_fan_in_indices_by_doc` is built. One write per document, joining its
@@ -6372,5 +6407,6 @@ async def process_vision(
         # What the read checker caught, one sentence each (#5522): the step reports them.
         "notes": notes,
         "prompt_fragments": fragment_records,
+        "reading_prompts": _reading_prompts,
         "error": error_msg,
     }

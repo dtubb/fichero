@@ -136,6 +136,18 @@ def _answer(response: Any, sent: Any, llm: Any) -> tuple[Any, str, bool]:
     return result, finish, at_ceiling or is_truncation(finish)
 
 
+#: The `detail` an image part carries, by provider (#8395). OpenAI's API (and OpenRouter, which passes it on to OpenAI models)
+#: reads an image at "auto" detail unless told: a handwriting line then comes back downscaled to a 512px tile. Every other
+#: provider gets no key, because one that does not know it may refuse the request.
+IMAGE_DETAIL: dict[str, str] = {"openai": "high", "openrouter": "high"}
+
+
+def image_part(url: str, provider: str | None) -> dict[str, Any]:
+    """One image content part for `provider`, with its image detail when the provider takes one."""
+    detail = IMAGE_DETAIL.get((provider or "").strip().lower())
+    return {"type": "image_url", "image_url": {"url": url, **({"detail": detail} if detail else {})}}
+
+
 async def call_vision_model(config: Any, prompt: str, images: list[str], cache_key: Any) -> Any:
     """Ask `config`'s model about `images` and return its answer as `ModelText` (carrying the finish reason, so the read
     checker can tell a page the model stopped short on from one it finished, #5522). A non-empty answer is cached."""
@@ -149,7 +161,7 @@ async def call_vision_model(config: Any, prompt: str, images: list[str], cache_k
 
     content = text_blocks(prompt, config.provider)  # the step's shared instructions first, marked for the providers that cache by marker (#7336)
     for img in images:
-        content.append({"type": "image_url", "image_url": {"url": img}})
+        content.append(image_part(img, config.provider))
     message = HumanMessage(content=content)
 
     response, sent = await _ask_with_least_reasoning(config, message, llm)

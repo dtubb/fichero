@@ -349,7 +349,8 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
     language = inputs.get("language")
     pages = list(prior_text) if isinstance(prior_text, list) else [prior_text]
     result: dict[str, Any] = {"text": "", "value": None, "texts": [], "values": [], "results": [], "artifacts": [],
-                              "output_files": [], "page_records": [], "notes": [], "lines_sent": 0}
+                              "output_files": [], "page_records": [], "notes": [], "lines_sent": 0,
+                              "reading_prompts": []}
     from fichero_server.workflows.builder import _is_remote_model, vision_slot
     from fichero_server.workflows.tools.vision_base import page_reading_source
 
@@ -387,6 +388,7 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
             got, missing = await re_ask(cut_from, asked, "", llm_config, frame=cut_frame,
                                         batch=lines_per_request_for(str(llm_config.model)) or LINES_PER_CALL,
                                         language=language,
+                                        prompts=result["reading_prompts"],
                                         **page_reading_source(library_path, str(doc_id)))
         name = getattr(page, "name", None) or doc_id
         for line_id in list(got):  # the same guard as a whole-page review: commentary is not a line (#4496)

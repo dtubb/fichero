@@ -171,9 +171,11 @@ class OpenAIBatches:
 
     def submit(self, model: str, requests: list[BatchRequest], *, max_tokens: int) -> dict[str, str]:
 
+        from fichero_server.llm.vision_call import image_part
+
         lines = [json.dumps({"custom_id": r.key, "method": "POST", "url": self.endpoint, "body": {
             "model": model, "max_completion_tokens": max_tokens, "messages": [{"role": "user", "content": [
-                {"type": "text", "text": r.prompt}, *({"type": "image_url", "image_url": {"url": i}} for i in r.images)]}]}})
+                {"type": "text", "text": r.prompt}, *(image_part(i, "openai") for i in r.images)]}]}})
             for r in requests]
         uploaded = self.client.files.create(file=("fichero-batch.jsonl", "\n".join(lines).encode()), purpose="batch")
         made = self.client.batches.create(input_file_id=uploaded.id, endpoint=self.endpoint, completion_window="24h")
