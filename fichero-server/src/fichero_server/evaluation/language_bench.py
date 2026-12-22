@@ -22,6 +22,7 @@ The ground-truth folder is only read; its images are copied into --work, never i
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import os
 import re
@@ -261,7 +262,8 @@ class ScratchEngine:
     def __enter__(self) -> "ScratchEngine":
         scripts = Path(__file__).resolve().parents[3] / "scripts"
         sys.path.insert(0, str(scripts))
-        from _engine_harness import start_engine
+        # dev-only helper from the repo's scripts/ (not a package the bundle carries), so it is loaded by name, not imported at module scope
+        start_engine = importlib.import_module("_engine_harness").start_engine
 
         home = self.work / "home"
         (self.work / "tmp").mkdir(parents=True, exist_ok=True)
