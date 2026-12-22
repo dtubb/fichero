@@ -40,6 +40,10 @@ final class EngineLifecycleController {
     /// What `restart(reason:whileStopped:)` stops and starts. The app's engine process; a test swaps in a counting fake.
     var restartProcess: any EngineProcessControl
 
+    /// What runs after the engine answers health: keys, grants, libraries. Nil runs `handOffToReadyEngine()`; a test
+    /// swaps in a recorder, because the real one reads the keychain and the open libraries.
+    @ObservationIgnored var handOff: (() async -> Void)?
+
     /// The connection half — readiness probe, auth, heartbeat, and the observable
     /// `EngineSession` phase the window gate renders.
     let appState = AppState()
@@ -102,7 +106,7 @@ final class EngineLifecycleController {
         await appState.checkBackendHealth()
         appState.reconfigureGeneratedClientsForCurrentHost()
         libraryManager.reconfigureGeneratedClientsForCurrentHost()
-        await handOffToReadyEngine()
+        await runHandOff()
     }
 
     /// Auto-restart the supervised embedded backend after a mid-session drop
@@ -348,7 +352,11 @@ final class EngineLifecycleController {
         // keeps the old token (the expired → re-pair path is the safety net).
         await DeviceTokenRenewal.renewIfNeeded(host: EngineConfig.host)
         LaunchProfile.milestone("device token checked")
-        await handOffToReadyEngine()
+        await runHandOff()
+    }
+
+    private func runHandOff() async {
+        if let handOff { await handOff() } else { await handOffToReadyEngine() }
     }
 
     /// The post-health handoff every connect and every restart runs (`engine.one-restart-path`): a respawned engine
