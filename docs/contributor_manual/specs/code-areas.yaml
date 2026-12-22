@@ -33,7 +33,7 @@ areas:
     specs: []
   - id: engine/execution
     path: fichero-server/src/fichero_server/execution
-    specs: [source/recipes-run.md]
+    specs: [source/recipes-run.md, perf/engine-and-runner-speed.md]
   - id: engine/finddocs
     path: fichero-server/src/fichero_server/finddocs
     specs: []
@@ -72,7 +72,7 @@ areas:
     specs: []
   - id: engine/recipes
     path: fichero-server/src/fichero_server/recipes
-    specs: [source/models-chains-and-projects.md, source/sharing-two-macs.md, compute/training-and-evaluation.md]
+    specs: [source/models-chains-and-projects.md, source/sharing-two-macs.md, compute/training-and-evaluation.md, perf/engine-and-runner-speed.md]
   - id: engine/remote_read
     path: fichero-server/src/fichero_server/remote_read
     specs: [transport/cryptography-policy.md]
@@ -102,7 +102,7 @@ areas:
     specs: [ui/about.md, source/segment-editor-crud.md]
   - id: app/Activity
     path: fichero/fichero/Views/Activity
-    specs: [ui/activity-pane.md, ui/affordances-and-commands.md, architecture/one-path.md]
+    specs: [ui/activity-pane.md, ui/affordances-and-commands.md, architecture/one-path.md, perf/app-speed.md]
   - id: app/Auth
     path: fichero/fichero/Views/Auth
     specs: []
@@ -159,7 +159,7 @@ areas:
     specs: [source/sharing-two-macs.md]
   - id: app/Shell
     path: fichero/fichero/Views/Shell
-    specs: [ui/search.md, ui/panes-workspaces.md, ui/affordances-and-commands.md]
+    specs: [ui/search.md, ui/panes-workspaces.md, ui/affordances-and-commands.md, perf/app-speed.md]
   - id: app/Sidebar
     path: fichero/fichero/Views/Sidebar
     specs: [ui/affordances-and-commands.md, ui/sidebar-crud.md, source/sharing-two-macs.md]
@@ -174,7 +174,7 @@ areas:
     specs: []
   - id: builder
     path: fichero-builder/fichero_builder
-    specs: [harness/building-fichero-locally.md, harness/builder-console.md, harness/dev-orchestration-harness.md]
+    specs: [harness/building-fichero-locally.md, harness/builder-console.md, harness/dev-orchestration-harness.md, perf/builder-speed.md]
   - id: ios
     path: fichero/fichero/FicheroApp_iOS.swift
     specs: [transport/ios-sign-in.md]
