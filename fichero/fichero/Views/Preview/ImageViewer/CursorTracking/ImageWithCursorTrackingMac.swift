@@ -52,6 +52,8 @@ struct ImageWithCursorTracking: NSViewRepresentable {
     /// Off while clicks place the points of a polygon or baseline: the double-click recognizer would delay and
     /// swallow the closing click (#7082).
     var doubleClickZooms: Bool = true
+    /// False while nothing reads `cursorPosition` (the magnifier is off): the view then skips the per-move write (#8285).
+    var reportsCursor: Bool = true
     /// The boxes and selection, drawn INSIDE the image view so AppKit's one transform moves them
     /// with the pixels (#5020, #5142). Empty draws nothing.
     var documentOverlay: DocumentOverlay = .empty
@@ -507,6 +509,7 @@ extension ImageWithCursorTracking {
     private func syncLoupeState(on imageView: TrackingImageView) {
         // Update loupe enabled state
         imageView.loupeEnabled = loupeEnabled
+        imageView.reportsCursor = reportsCursor
 
         // Auto-show loupe at center when enabled and no position exists
         // Use slight delay to let view settle before drawing
