@@ -7,7 +7,7 @@ import datetime as dt
 import json
 import time
 
-from fichero_builder import journal, queue, throughput
+from fichero_builder import queue, throughput
 
 AREAS = ("docs", "app", "other")
 TARGETS = {"landed_h": 3.5, "trains_h": 1.0, "steps_per_train": 3.5, "green_pct": 75, "train90": 25.0, "lock90": 30.0,
