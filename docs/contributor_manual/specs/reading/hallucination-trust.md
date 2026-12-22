@@ -36,8 +36,7 @@ What the owner observes when this is done:
 
 Four rules every line below serves:
 
-1. **A flag is evidence, never a verdict.** The record says what was checked and what was found. Only a person, or a
-   review step the recipe names, clears it.
+1. **A flag is evidence, never a verdict.** The record says what was checked and what was found. Only a person clears a flag; a model review pass never clears one, reviews disputed lines only by default, and records lines worsened versus improved.
 2. **Languages and scripts are data.** No check names a language or script in code. Expected scripts come from the
    cascade; thresholds come from measured figures kept as data per script.
 3. **Quiet where it is seen, loud where it matters.** One small mark on a line; a count on the page; a refusal to
@@ -105,6 +104,8 @@ others run when their input exists.
 | `provider-confidence` | where the provider gave a confidence or token probabilities | the figure against the figures kept for that model and script | the figure is in the range where that model was measured to be wrong |
 | `second-reader` | only when the recipe holds a verify step, and only on lines already `check` or worse | a cheap second reader's reading of the same crop | the second reader disagrees past the band |
 
+`cross-pass` and `second-reader` read `hands.calib.agreement-of-two-readers` with no second scorer, and the trust mark shares one margin lane beside the hand bar.
+
 Notes on the two that are new ideas rather than reuse:
 
 - **`ink-extent`** needs no knowledge of a script. A model that recites a text writes a plausible number of characters
@@ -167,7 +168,7 @@ measured flag rate.
   the old reading as needing to be drawn again.
 - **Search.** A result from a flagged line shows the mark. Search can leave flagged lines out, and does so for the
   answers the research agent gives unless asked.
-- **Training.** A flagged, uncleared reading is never a training target or a reference for evaluation.
+- **Training.** A flagged, uncleared reading is never a training target or a reference for evaluation. Training builders refuse Claude outputs, restrict GPT/Gemini outputs to private non-competing students, and allow released students only from human corrections, openly licensed ground truth, or open-weight teachers.
 - **Ground truth.** A model-written reading never replaces or edits a reading marked ground truth or written by a
   person; it is saved beside it as another pass (#8304).
 
@@ -195,6 +196,7 @@ stress corpus:
   changed only by a commit that carries the measurement.
 - A model's **rate of invented text** per script is the share of its lines that count as not on the page, and is an
   evidence row on its card.
+- Default v1 figures: "not on the page" is ≥50% letters-only CER, script-strong is >50% unexpected letters, edition-echo is ≥6 words, and nightly checks pass at ≥0.80 precision and ≥0.80 recall on the 82–123% CER regression pages.
 - The pages of the owner's evidence are the first regression cells: the checks must flag the wrong-script and
   recited-text lines found that night.
 
