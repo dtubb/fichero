@@ -5671,7 +5671,8 @@ async def process_vision(
                 result["page_read_flags"] = _page_flags
             if per_page_failures:
                 result["page_failures"] = per_page_failures
-                result.setdefault("warning", notes[-1])
+                # the warning is the first failed page, never a later unrelated note
+                result.setdefault("warning", per_page_failures[0]["error"])
 
             # Episode ledger (2026-08-12, episode-capture program): one
             # training-grade record per model exchange — per page on the
