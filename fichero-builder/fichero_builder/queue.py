@@ -1871,14 +1871,15 @@ def _to_end(lane: dict, s: dict) -> None:
     lane["steps"][:] = [x for x in lane["steps"] if x not in moved] + moved
 
 
-def _park(lane: dict, s: dict, why: str) -> None:
+def _park(lane: dict, s: dict, why: str, row: bool = True) -> None:
     """The step to the end of its lane as `parked` (#6466): the lane's cursor then names the batch behind it, so nothing freezes.
     One `queue` row; the caller saves."""
     _to_end(lane, s)
     s["state"], s["why"], s["entered_at"] = "parked", why[-500:], _now()
     for k in ("blocked_at", "settling"):
         s.pop(k, None)
-    journal.append("queue", lane=lane["id"], step=s["step"], state="parked", detail=why[-300:])
+    if row:
+        journal.append("queue", lane=lane["id"], step=s["step"], state="parked", detail=why[-300:])
 
 
 def repeated_brief(lane_id: str, step: str, text: str) -> str:
@@ -1944,6 +1945,24 @@ def reorder(lane_id: str, step: str, action: str, to: int | None = None, why: st
         s = next((x for x in (lane or {}).get("steps", []) if x["step"] == step), None)
         if lane is None or s is None:
             return f"no lane {lane_id!r}" if lane is None else f"no step {step!r} in {lane_id}"
+        if action in ("send-back", "park") and s["state"] == "train":
+            # local.queue.waiting-step-can-go-back: a train step that has not boarded; the change and its one row are one save
+            if s.get("train_id"):
+                return f"{lane_id} {step} has boarded {s['train_id']}: the train's own verdict decides it"
+            if not why.strip():
+                return f"{action} needs --text: why the step goes back"
+            _release_held(s)
+            for k in [k for k in s if k.startswith("train_") and k != "train_back"]:
+                del s[k]
+            if action == "send-back":
+                s["train_back"] = {"ok": False, "kind": "red", "why": why.strip()[:300], "findings": why.strip()}
+            else:
+                _park(lane, s, why.strip(), row=False)
+            save(lanes)
+            journal.append("queue", lane=lane_id, step=step, state="train-withdrawn" if action == "send-back" else "parked", detail=why.strip()[:300])
+            return ""
+        if action == "send-back":
+            return f"{lane_id} {step} is {s['state']}: only a train step that waits can be sent back this way"
         i, cur = lane["steps"].index(s), lane["cursor"]
         if i < cur or s["state"] not in {"move": ("queued", "parked"), "park": ("queued", "blocked"), "unpark": ("parked",),
                                          "drop": ("parked", "queued")}[action]:
@@ -6793,7 +6812,7 @@ def main(a) -> int:
         why = record_move(os.path.abspath(a.worktree or ""), a.text or "", trees)
         print(f"REFUSED: {why}" if why else f"recorded the move of {a.worktree}")
         return 1 if why else 0
-    if a.action in ("move", "park", "unpark", "drop"):  # #6467 (run.loop-plan): the console's Plan clicks, under the queue lock
+    if a.action in ("move", "park", "unpark", "drop", "send-back"):  # #6467 (run.loop-plan): the console's Plan clicks, under the queue lock
         why = move_lane(a.lane, a.to) if a.action == "move" and not a.step else reorder(a.lane, a.step, a.action, a.to, a.text or "")
         print(f"REFUSED: {why}" if why else f"{a.lane} {a.step or '(the lane)'}: {a.action}")
         return 1 if why else 0
