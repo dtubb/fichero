@@ -1033,7 +1033,7 @@ def test_the_guards_rung_judges_a_step_with_the_guard_data_its_approve_keeps_and
         assert rung("guards", cand)[0] and set(seen[-1]) == want, (approved, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, pinned="pin", **cfg_kw):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, pinned="pin", base_files=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -1041,6 +1041,10 @@ def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, 
     r = tmp_path / f"r{len(list(tmp_path.glob('r*')))}"
     r.mkdir()
     sp.run(["git", "init", "-q", "-b", "integration", str(r)], check=True)
+    for name, text in (base_files or {}).items():  # files the base commit already holds
+        (r / name).parent.mkdir(parents=True, exist_ok=True)
+        (r / name).write_text(text)
+        sp.run(["git", "-C", str(r), "add", name], check=True)
     sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base"], check=True)
     head = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
     cfg = check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"), **cfg_kw)
@@ -1329,6 +1333,51 @@ def test_a_swift_selection_over_the_cap_runs_the_smoke_set_not_the_whole_plan(mo
 def test_a_swift_selection_over_the_cap_with_no_smoke_set_runs_the_whole_plan(monkeypatch, tmp_path):
     ok, row, ran = _wide_selection_rung(monkeypatch, tmp_path)
     assert ok is True and ran == [[]] and row["selection"].startswith("whole: more than 150 suites")
+
+
+def _plan(timeout: int, skip=("A",)) -> str:
+    import json
+    return json.dumps({"configurations": [{"name": "c", "options": {"defaultTestExecutionTimeAllowance": timeout}}],
+                       "testTargets": [{"target": {"name": "FicheroTests"}, "skippedTests": list(skip)}]})
+
+
+def _plan_rung(monkeypatch, tmp_path, new_plan: str, **cfg_kw):
+    """The swift-tests rung over a candidate that rewrites the unit test plan (the base holds a timeout of 60); (ok, row, runs)."""
+    from fichero_builder import check_tool
+    path = "fichero/Tests/plans/fichero.xctestplan"
+    real_affected = check_tool.swift_affected
+    rung, _head, _ = _real_rung(monkeypatch, tmp_path, [], build_paths=("fichero/",), swift_test_target="FicheroTests", swift_test_dir="fichero/Tests/Unit",
+                                swift_tests=("xb", "-testPlan", "fichero"), base_files={path: _plan(60)}, **cfg_kw)
+    monkeypatch.setattr(check_tool, "swift_affected", check_tool.swift_affected.__wrapped__ if hasattr(check_tool.swift_affected, "__wrapped__") else check_tool.swift_affected)
+    monkeypatch.setattr(check_tool, "swift_affected", real_affected)
+    ran = []
+
+    def swift_tests(tree, c, sel, left):
+        ran.append(list(sel))
+        return {"ok": True, "results": [{}], "stdout_tail": "swift-tests: 9 tests, 0 failed"}
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    r = tmp_path / "r0"
+    (r / path).write_text(new_plan)
+    import subprocess as sp
+    sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "plan"], check=True)
+    cand = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    ok, out = rung("swift-tests", cand)
+    return ok, train._row(rung, "swift-tests", ok, out, 1.0, "train", cand), ran
+
+
+def test_xctestplan_timeout_edit_falls_back_to_smoke_on_train(monkeypatch, tmp_path):
+    """local.train.xctestplan-options-run-smoke: a unit-plan diff that changes no test target and no skipped test (a timeout) is no
+    build input that makes the train run the whole plan: the smoke set runs."""
+    smoke = ("FicheroTests/ContractCompatibilityTests",)
+    ok, row, ran = _plan_rung(monkeypatch, tmp_path, _plan(120), swift_smoke=smoke)
+    assert ok is True and ran == [list(smoke)], "the smoke set, not the whole plan"
+    assert row["selection"].startswith("no suite affected: the smoke set")
+
+
+def test_xctestplan_skip_edit_still_runs_the_whole_plan_on_train(monkeypatch, tmp_path):
+    smoke = ("FicheroTests/ContractCompatibilityTests",)
+    ok, row, ran = _plan_rung(monkeypatch, tmp_path, _plan(60, skip=("A", "B")), swift_smoke=smoke)
+    assert ok is True and ran == [[]] and "fichero.xctestplan" in row["selection"]
 
 
 def test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads():

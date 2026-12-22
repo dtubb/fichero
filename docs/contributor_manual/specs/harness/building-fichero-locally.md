@@ -1844,6 +1844,15 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   route (hand-landed cherry-picks, a stacked parent that landed) does not list those files (2026-12-22: an old branch still listed
   `fichero.xctestplan`, so two trains chose the whole Swift suite, both hung). A step whose diff against the base is empty lands as
   already-present and does not board. Serves: fast, reliable. Tests: `fichero-builder/tests/test_train.py::test_local_train_files_are_the_candidates_diff_a_normal_head_lists_what_it_changed`.
+- `local.check.swift-probe-uses-smoke` [OK] (#8422, #8420) — while Swift is down, `check_tool.swift_probe` runs only `[check].swift_smoke`
+  (the canary suite when none is set), never the whole plan (the 02:42 recovery probe ran 5210 tests in 1398 s). A probe that executed
+  cases turns the down fact into recovering and credits no green toward `SWIFT_UP_GREENS`. Serves: fast, reliable. Tests:
+  `fichero-builder/tests/test_swift_not_run.py::test_swift_probe_passes_swift_smoke_not_empty_whole_plan`.
+- `local.train.xctestplan-options-run-smoke` [OK] (#8422, #8420) — a diff to the unit test plan that leaves its test targets and skipped
+  or selected tests as they are (a timeout, an option) is no non-Swift build input: the train runs `[check].swift_smoke` for it, and the
+  whole plan stays the nightly's and the tip watch's. A plan diff that changes a target or a skip still runs the whole plan. Serves: fast.
+  Tests: `fichero-builder/tests/test_train.py::test_xctestplan_timeout_edit_falls_back_to_smoke_on_train`,
+  `fichero-builder/tests/test_train.py::test_xctestplan_skip_edit_still_runs_the_whole_plan_on_train`.
 - `local.train.swift-tests-against-base` [OK] (#6589, #7095; built 2026-11-26) — the train's swift-tests rung is judged like
   red-on-base: when a candidate's Swift tests fail naming cases, the train's base runs them once per base sha (kept as
   `swift-base-<sha>.json` in the state dir), and the candidate is red only for the cases that fail on it and pass on the base; a

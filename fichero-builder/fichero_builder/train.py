@@ -1274,7 +1274,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     False with `infra` and `runner` in its facts (`rung(.., retry=True)` is the second try, on a runner the first one did not use).
     `guard_data`: head -> the guard DATA files the manager approved for that step (queue.guard_data_for), kept as the candidate's copy
     at `guards` (#7728)."""
-    from fichero_builder import check_tool, hosted_swift, hosted_whole, jail, land_tool, machines
+    from fichero_builder import check_tool, hosted_swift, hosted_whole, jail, land_tool, machines, xctestplan
     from fichero_builder.train_files import already_present, files_changed
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
@@ -1430,17 +1430,17 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 return guards_against_base(check_tool.guards(tree, replace(cfg, guards_by_diff=True), files),
                                            lambda reds: guards_on(base, reds))
             types = check_tool.contract_types(repo, base, cand, files) if name == "swift-tests" else None
+            files, opts = (lambda o: ([f for f in files if f not in o], o))(xctestplan.options_only(repo, base, cand, files, cfg) if name == "swift-tests" else [])  # local.train.xctestplan-options-run-smoke: a plan with its targets and skips unchanged is no reason for the whole plan
             sel = list(only) or (check_tool.swift_affected(tree, files, cfg, types) if name == "swift-tests" else None)
             if name == "swift-tests":
                 facts.last = {"selection": swift_selection_label(sel, files, cfg, types is not None)}
-            if name == "swift-tests" and sel == [] and any(f.endswith(".swift") for f in check_tool._swift_built(files, cfg)):
+            if name == "swift-tests" and sel == [] and (opts or any(f.endswith(".swift") for f in check_tool._swift_built(files, cfg))):
                 # #6589: five trains were green in 6-42 s over generated contract Swift that no test names, with no Swift test run
                 if not cfg.swift_smoke:
                     return None, "swift-tests: NOT RUN: the diff compiles Swift, no suite is affected and no [check].swift_smoke is set"
                 sel = list(cfg.swift_smoke)
                 facts.last = {"selection": f"no suite affected: the smoke set, {len(sel)} suite(s)"}
             if name == "swift-tests" and sel is None and cfg.swift_smoke and not check_tool.swift_whole_why(files, cfg, types is not None):
-                # more than SWIFT_SELECT_MAX suites: the smoke set; the whole plan is the tip watch's and the daily build's
                 sel = list(cfg.swift_smoke)
                 facts.last = {"selection": f"more than {check_tool.SWIFT_SELECT_MAX} suites: the smoke set, {len(sel)} suite(s); the whole plan is for the tip watch and the daily build"}
             if sel == []:
