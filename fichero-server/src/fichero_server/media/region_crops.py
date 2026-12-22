@@ -40,6 +40,9 @@ logger = logging.getLogger(__name__)
 #: Role for a rendition that is a node's own band of its parent.
 REGION_CROP_ROLE = "region-crop"
 
+#: The resolution a PDF page is drawn at before its band is cut out.
+PDF_CROP_DPI = 200
+
 
 class RegionCropUnavailable(Exception):
     """The band cannot be rendered, and guessing one would be worse.
@@ -117,7 +120,15 @@ def materialize_region_crop(
         raise RegionCropUnavailable(
             f"{document.id} is a band of a parent with no file to cut from"
         )
-    source = package_file(library_path, parent.path) if library_path else Path(parent.path)
+    from fichero_server.db.storage import resolve_pdf_render_source
+
+    root = Path(library_path) if library_path else None
+    # A PDF page is virtual: it has no picture file, so it is drawn from its book first (#8268).
+    pdf_page = resolve_pdf_render_source(parent, db=db, library_root=root)
+    if pdf_page:
+        source = pdf_page[0]
+    else:
+        source = package_file(library_path, parent.path) if library_path else Path(parent.path)
     if not source.is_file():
         raise RegionCropUnavailable(f"parent image missing on disk: {source}")
 
@@ -129,8 +140,16 @@ def materialize_region_crop(
     from fichero_server.media.upright import open_in_frame, region_frame
 
     try:
-        # The parent in the frame the region was measured on (`media/upright.py`): raw unless the region says upright.
-        image = open_in_frame(source, region_frame(region))
+        if pdf_page:
+            from fichero_server.media.pdf_render import PdfPages
+
+            with PdfPages(source) as pdf:
+                if pdf_page[1] >= pdf.count:
+                    raise RegionCropUnavailable(f"{document.id}'s page {pdf_page[1] + 1} is not in {source.name}")
+                image = pdf.render(pdf_page[1], PDF_CROP_DPI / 72)
+        else:
+            # The parent in the frame the region was measured on (`media/upright.py`): raw unless the region says upright.
+            image = open_in_frame(source, region_frame(region))
         width, height = image.size
         x, y, w, h = region.rect
         box = (
@@ -147,7 +166,7 @@ def materialize_region_crop(
 
         import tempfile
 
-        suffix = source.suffix or ".png"
+        suffix = ".png" if pdf_page else source.suffix or ".png"
         with tempfile.TemporaryDirectory() as staging:
             staged = Path(staging) / f"{document.id}_region{suffix}"
             cropped.save(staged)

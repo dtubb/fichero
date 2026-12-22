@@ -230,3 +230,33 @@ class TestTheGeometryFrameContract:
 
         crop = materialize_region_crop(db, entry, test_package)
         assert existing_region_crop(db, entry).id == crop.id
+
+
+class TestAPdfPageParent:
+    """A PDF page child is virtual: its band is cut from the page drawn out of the book (#8268)."""
+
+    def test_a_band_of_page_two_carries_only_its_own_marker(self, db, tmp_path, test_package):
+        from PIL import Image
+
+        from fichero_server.models import DocType, FileType
+        from tests.pdf_writer import PdfPage, write_pdf
+
+        red, green = (1, 0, 0), (0, 1, 0)
+        book = write_pdf(tmp_path / "book.pdf", [
+            PdfPage(size=(200, 200), fill=(1, 1, 1), rects=[(0, 0, 200, 200, red)]),
+            PdfPage(size=(200, 200), fill=(1, 1, 1), rects=[(0, 0, 60, 60, red), (140, 0, 200, 60, green)]),
+        ])
+        pdf = Document(name="book.pdf", path=str(book), file_type=FileType.pdf)
+        db.save(pdf)
+        page = Document(name="p2", path=str(book), doc_type=DocType.page, parent_id=pdf.id, sequence=2)
+        db.save(page)
+        entry = _entry(db, page, [0.5, 0.0, 0.5, 0.5])
+
+        rendition = materialize_region_crop(db, entry, test_package)
+
+        crop = Image.open(test_package / rendition.path).convert("RGB")
+        assert crop.width > 0 and crop.height > 0
+        assert abs(crop.width - crop.height) <= 1  # a quarter of the page
+        pixel = crop.getpixel((crop.width - 4, 4))
+        assert pixel[1] > 200 and pixel[0] < 60 and pixel[2] < 60  # page two's green marker, not page one's red page
+        assert crop.getpixel((4, crop.height - 4)) == (255, 255, 255)
