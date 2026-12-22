@@ -24,7 +24,7 @@ from typing import Callable
 
 from fichero_builder import journal, work
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
-from fichero_builder.train_size import next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
+from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
@@ -495,13 +495,11 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             res.extra_runs += 1
             t0 = clock()
             ok, out = rung(name, cur[0], only=sorted(new))
-            res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]))
+            res.rungs.append(row := credit_dirs(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]), res.rungs))
             if ok is None or (ok is False and row.get("infra")):
                 _held(res, t_start, row, out)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
             if ok:
-                if name == "whole-tests":  # #8422: the red run covered these dirs and only flaky cases failed in it; the rerun of those cases records none
-                    row["dirs"] = sorted({*(row.get("dirs") or ()), *(d for r in res.rungs if r.get("name") == name and not r.get("ok") and r.get("on") == cur[0] for d in r.get("dirs") or ())})
                 if name == "swift-tests":
                     flaky_add(sorted(new), tid)  # the list is the Swift base-red memory
                 else:
