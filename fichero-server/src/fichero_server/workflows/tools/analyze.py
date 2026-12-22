@@ -79,7 +79,7 @@ ANALYZE_CONFIG = {
 }
 
 
-def tool_config_for(reading_kind: str | None, reading_level: str | None = None) -> VisionToolConfig:
+def tool_config_for(reading_kind: str | None, reading_level: str | None = None, target_language: str | None = None) -> VisionToolConfig:
     """The save config for one run: an answer that is a reading is filed as that reading's kind
     (artifact and reading), and no longer copied into `metadata["analysis"]`.
 
@@ -92,7 +92,7 @@ def tool_config_for(reading_kind: str | None, reading_level: str | None = None) 
     kind, level = canonical_reading_kind_and_level(reading_kind, canonical_reading_level(reading_level))
     artifact_type = level if kind == "transcription" and level else reading_kind
     return replace(TOOL_CONFIG, artifact_type=artifact_type, reading_kind=kind, reading_level=level,
-                   metadata_field=None)
+                   metadata_field=None, target_language=target_language)
 
 
 # =============================================================================
@@ -167,7 +167,7 @@ async def analyze(
             llm_config=llm_config,
             library_path=state.get("library_path", ""),
             task_id=state.get("task_id"),
-            tool_config=tool_config_for(inputs.get("reading_kind"), inputs.get("reading_level")),
+            tool_config=tool_config_for(inputs.get("reading_kind"), inputs.get("reading_level"), inputs.get("target_language")),
             # Vision-specific
             vision_mode="llm",  # Analyze always uses LLM
             max_image_dimension=inputs.get("max_image_dimension", 2048),

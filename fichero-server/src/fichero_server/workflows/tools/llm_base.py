@@ -395,13 +395,13 @@ class LLMToolConfig:
 
     # The kind of reading this output IS (`source.extract.text-outputs-are-readings`, #5599): when
     # set, the saved text is also written as a reading of that kind on the node it was made from
-    # (`representation.create`, derived from the artifact, under the run), so whatever looks for a
-    # translation finds one. The artifact stays as the record of the run. None = not a reading.
+    # (`representation.create`, derived from the artifact, under the run), so a translation is found.
     reading_kind: str | None = None
     # The level of that reading when it is a transcription at a level (`source.reading.levels`,
     # `source.reading.normalized-text-is-a-level`): a modernised text is a transcription, modernised;
     # an OCR clean-up is a correction of the transcription as written. None = no level recorded.
     reading_level: str | None = None
+    target_language: str | None = None  # a translation's language: its output's script is checked (`script_guard`)
     # The reading is a CORRECTION of the node's reading of its kind at its level (the Clean text tool):
     # it is derived from the newest live one when the node has one. Never retires it -- a machine's
     # correction is a reading beside the one it corrects (`source.reading.corrections-are-new`).

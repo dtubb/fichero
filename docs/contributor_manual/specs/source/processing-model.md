@@ -1217,6 +1217,18 @@ The app (`fichero/fichero/`):
   holds ten Apple locales, default en-US. Fix: ask the engine which locales the recogniser supports; default to the
   project's.
 
+### Checks (#8187, ruling of 2026-12-19)
+
+- `processing.checks.wrong-script-fails-the-page` — **[OK]** (#8187) a model's read whose letters are at least 80% in one
+  script other than the expected one (and at least 12 letters) fails its page: the page's result carries the error
+  `wrong-script`, its text is kept and nothing downstream is built from it. The expected script is per page and per
+  output: a transcription's is the page's own (page, folder, project), a translation's is the usual script of its target
+  language; with none stated nothing is checked. A mixed page, a quotation, text without letters and a short text are not
+  mismatches; every other check (a loop, too long, truncated) stays a warning on the row. Tests:
+  `fichero-server/tests/unit/llm/test_wrong_script_fails_the_page_8187.py` (Arabic, Hebrew, Latin, mixed, punctuation only,
+  unknown script, an authorised translation), `fichero-server/tests/unit/workflows/test_wrong_script_page_fails_8187.py`
+  (through Transcribe).
+
 ### Steps that chain, and where a derived reading is anchored (#8125, rulings 13 and 15)
 
 - `processing.chain.a-hop-reads-the-hop-before` — **[GAP]** (#8125; Fichero Server) a translation chain (Nahuatl, then
@@ -1452,8 +1464,8 @@ Open after the consolidation of 2026-12-19 (#8125); none is answered here.
    when that correction changes? (Proposed: yes.)
 4. The 16 tool definitions with no code (section K): approve as written? And for the six step kinds that have both a
    shipped graph and a Python routine: keep the routine, register it as a Tool, retire the graph?
-5. Errors: is "a wrong-looking output is a warning on the row and never stops a run" right, and should any check fail
-   the page outright (a wrong script for a reading or a translation is the candidate)?
+5. Errors: ruled 2026-12-19: checks warn on the row and never stop a run, except a confident wrong script, which fails
+   the page (`processing.checks.wrong-script-fails-the-page`).
 6. Where a library's languages live: one ordered list of language tags on the library's settings, resolved after the
    page and the project (ruling 14 says the settings; the shape is proposed).
 7. The spec `test-errors-langs`, named by the work on errors and languages, does not exist in this tree: should it be
