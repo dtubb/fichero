@@ -49,3 +49,10 @@ def test_re_ask_sends_the_script_it_is_given(monkeypatch, tmp_path):
     line = {"id": "a", "text": "t", "polygon": [[0, 0], [40, 0], [40, 20], [0, 20]]}
     asyncio.run(re_ask_lines.re_ask(str(path), [line], "", object(), language="ojv", script="Bali"))
     assert seen and "Balinese script (Bali)" in seen[0]
+
+
+def test_no_module_builds_a_language_hint_of_its_own():
+    root = SRC.parent
+    own = [str(p.relative_to(root)) for p in root.rglob("*.py")
+           if p.name != "reading_prompt.py" and 'f" (in {language})"' in p.read_text()]
+    assert own == []
