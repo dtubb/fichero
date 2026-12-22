@@ -4395,7 +4395,7 @@ def swift_probe_train_due(minutes: float, boardable: int, held: int, now: float 
     can board; that path once answered at once, and probe trains ran back to back."""
     now = time.time() if now is None else now
     d = swift_down() or {}
-    if not d or held <= 0 or swift_held_lately(now, max(SWIFT_PROBE_S, minutes * 60)):  # a hold waits the whole swift_probe_min, not 20 min
+    if not d or held <= 0 or (_PROBE_TICK[0] and _PROBE_TICK[0].is_alive()) or swift_held_lately(now, max(SWIFT_PROBE_S, minutes * 60)):  # a live base probe answers the question; a hold waits the whole swift_probe_min, not 20 min
         return ""
     last = max(_swift_down_since(d, now), _state_json_read(SWIFT_PROBE, {}).get("at", 0.0))
     if now - last < minutes * 60:

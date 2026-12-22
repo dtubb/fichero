@@ -4188,7 +4188,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
     base_tid, hpick, beside = "", None, False
-    if first and FIRST_TID[0] == PROBE_TID[0] and (check_tool.swift_down() or {}).get("down") and not (SECOND.get("thread") and SECOND["thread"].is_alive()):
+    if first and FIRST_TID[0] == PROBE_TID[0] and check_tool.swift_down() and not (SECOND.get("thread") and SECOND["thread"].is_alive()):
         # local.train.swift-down-probe-train (#7815: 9 steps with no Swift path waited behind a probe that cannot land): they board a train of
         # their own beside it, on no base, since the probe is doomed while the fact stands and a second train on its candidate would be cancelled
         first, beside = False, True
