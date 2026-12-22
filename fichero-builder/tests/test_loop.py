@@ -1936,7 +1936,7 @@ def test_a_worker_that_ends_with_blocked_is_set_aside_with_no_alert_and_its_lane
 def _kind_row(state, text):
     lane(state)
     fake = Fake()
-    fake.procs.row = lambda ln: ({"moved": False, "waiting": text} if ln["seq"] in fake.seqs and len(fake.seqs) == 1 else None)
+    fake.procs.row = lambda ln: ({"moved": False, "waiting": text} if ln["seq"] in fake.seqs else None)
     queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
     return fake
 
@@ -1951,10 +1951,10 @@ def test_a_waiting_of_kind_dependency_is_set_aside_like_blocked_with_no_alert(st
 
 def test_a_waiting_of_kind_tool_is_one_quiet_retry_then_an_ask(state):
     """#8259: a transient tool failure is blocked with no alert and due for the blocked watchdog's one fresh-session retry."""
-    _kind_row(state, "tool: the test runner crashed")
-    assert _alerts() == []
-    assert steps()["1.1"]["state"] == "blocked"
+    fake = _kind_row(state, "tool: the test runner crashed")
     assert [r for r in journal.read() if r.get("rule") == "waiting-tool-retries"]
+    assert len(fake.seqs) == 2, "one fresh session"
+    assert len(_alerts()) == 1, "the same line again is asked, once"
 
 
 @pytest.mark.parametrize("text", ["owner: which cap stays?", "brief: the step contradicts its spec", "which cap stays?"])

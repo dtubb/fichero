@@ -1474,7 +1474,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         kind, ask = waiting.split(row.get("waiting") or "")  # #8259: WAITING: <dependency|tool|brief|owner>: <question>
         if kind == "dependency":
             row["waiting"] = "BLOCKED: " + ask
-        if kind == "tool" and not s.get("block_retries"):  # a transient failure: blocked with no alert, the blocked watchdog retries it once in a fresh session
+        if kind == "tool" and not s.get("tool_retried"):  # a transient failure: blocked with no alert, the blocked watchdog retries it once in a fresh session
+            s["tool_retried"] = True  # once: the same line again is asked
             block(s, f"WAITING: {row['waiting']}", quiet=True)
             s["blocked_at"] = _now() - BLOCKED_H[0] * 3600
             journal.append("auto", rule="waiting-tool-retries", lane=lane["id"], step=s["step"], detail=f"a tool or environment failure: one retry in a fresh session, no alert: {ask[:200]}")
