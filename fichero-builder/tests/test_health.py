@@ -5,7 +5,7 @@ import datetime as dt
 import json
 import types
 
-from fichero_builder import health, journal
+from fichero_builder import health, journal, throughput
 
 NOW = dt.datetime(2026, 12, 22, 12, 0, 0).timestamp()
 
@@ -63,3 +63,11 @@ def test_main_reads_only_the_window_from_the_journal_and_prints_text_or_json(tmp
     assert health.main(types.SimpleNamespace(hours=1.0, json=False), now=NOW) == 0
     out = capsys.readouterr().out
     assert "landings/h   3" in out and "OFF TARGET:" in out
+
+
+def test_the_train_numbers_are_throughputs_not_a_second_formula():
+    rs = [{"event": "train", "ts": at(5), "result": "green", "seconds": 60, "steps": ["a/1"], "landed": ["a/1"], "again": ["a/2"], "back": {"a/3": "red"}},
+          {"event": "loop", "ts": at(2), "state": "restarted"}, {"event": "queue", "ts": at(4), "lane": "a", "step": "1", "state": "landed"}]
+    c = health.compute(rs, [], NOW)
+    assert c["steps_per_train"] == 3 == throughput.window(at(10)[:10], "2026-12-23", rs=rs)["window"]["steps_per_train"]
+    assert c["waste"] == 0, "a restart with no check open cuts none"
