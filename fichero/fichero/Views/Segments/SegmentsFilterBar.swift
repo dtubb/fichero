@@ -10,6 +10,9 @@ struct SegmentsFilterBar: View {
     let count: (matched: Int, total: Int)?
     /// What a row shows (Show in Rows, Other Readings), the bar's Metadata (#6741); nil: nothing to choose yet.
     var metadata: AnyView?
+    /// The whole Metadata control, where the host has its own (the Reader's what-to-show button, with its help and
+    /// its disabled state); nil: the default button over `metadata` (#8334: one Metadata per bar, not two).
+    var metadataButton: AnyView?
 
     var body: some View {
         // The bar every pane has (`panes.chrome.one-filter-pattern`, owner 2026-11-27): the count, then Metadata · Filter on
@@ -23,9 +26,9 @@ struct SegmentsFilterBar: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("segments.filter.count")
             }
-            PaneMetadataButton {
+            metadataButton ?? AnyView(PaneMetadataButton {
                 if let metadata { metadata } else { Text("Nothing to choose yet") }
-            }
+            })
             // The app's one filter field (#7102): the facets are its menu, as every pane's filter toggles are.
             PaneFilterField(text: $filter.query, accessibilityID: "segments.filter.field") { facetMenu }
                 .frame(minWidth: 90, maxWidth: 200)
