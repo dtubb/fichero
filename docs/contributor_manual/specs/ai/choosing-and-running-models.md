@@ -528,6 +528,11 @@ does not find.
   *Not built:* the script as a key, the card text, the multilingual readers, and the same search behind
   `models search-hf`. *Test:* `fichero-server/tests/unit/recipes/test_reader_search_wide_5660.py` (by language);
   test_reader_search_by_script_8383.py, test_a_mong_script_search_finds_the_models_that_declare_mong (to write).
+- `ai.choice.find.language-aliases-match-in-the-final-filter` — **[OK]** (#8282; step `ms-aliases-final`; Fichero Server)
+  a card published under another tag for the project's language (`ott` for `ota`, `zh` for `lzh`, `syr` for `syc`, and
+  the reverse) is kept by the final project filters as it is by the search: one alias table (`recipes/names.py`),
+  read by the search and by `for_the_project` and `_fits_project`; no language is named in the filter code. *Test:*
+  `fichero-server/tests/unit/recipes/test_language_aliases_final_filter_8282.py`.
 - `ai.choice.find.every-source` — **[PARTIAL]** (#8383; Fichero Server; DRAFT) one search asks every source and
   answers one list: Hugging Face by language and script tags; Kraken's repository on Zenodo and HTR-United;
   Calamari, PaddleOCR and Tesseract models; MLX builds; and the vision models offered through OpenRouter and Hugging

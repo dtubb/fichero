@@ -68,6 +68,18 @@ ALSO_CALLED: dict[str, tuple[str, ...]] = {
 ALSO_COVERS: dict[str, tuple[str, ...]] = {"syr": ("syc",)}
 
 
+#: Tags models are published under that differ from the project's language tag: Ottoman Turkish is `ota` in the registry and
+#: `ott` on the Hub, Church Slavonic `cu` and `chu`, Syriac and Aramaic each other's, classical Chinese `lzh` and `zh`
+#: (the search audit, 2026-10-20, #5970: nobody tags models `ota`).
+TAG_ALIASES = {"ota": ("ott",), "cu": ("chu",), "chu": ("cu",), "arc": ("syc", "syr"), "syc": ("arc", "syr"), "syr": ("syc", "arc"),
+                "lzh": ("zh",), "grc": ("el",), "fro": ("fr",), "pro": ("oc",), "ang": ("en",)}
+
+def with_aliases(tags) -> frozenset[str]:
+    """Project languages with the tags models of them are published under, for matching a card's languages (#8282)."""
+    tags = frozenset(tags)
+    return tags | {a for t in tags for a in TAG_ALIASES.get(t.split("-")[0].lower(), ())}
+
+
 def languages_covered(tags) -> frozenset[str]:
     """A card's languages with those written as them (`ALSO_COVERS`)."""
     tags = frozenset(tags)
