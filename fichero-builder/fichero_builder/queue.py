@@ -711,7 +711,8 @@ def _working(handles: dict) -> int:
     """#6589 reliab-1 + local.flow.writers-are-not-capped-by-checks: the lanes with a live session whose cursor step is a writer: sent or
     fixing, queued for that session, or blocked/red (the window stays open). A step past DONE (checks, review, the train) holds none,
     nor does a window idle at a prompt (its steps landed, or its cursor step parked)."""
-    lanes = {x["id"]: x for x in load()}; return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
+    lanes = {x["id"]: x for x in load()}
+    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
 
 
 def never_checked(x: dict, st: dict) -> bool:
@@ -1305,12 +1306,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 return False
         s.pop("held", None)
         try:
-            if h is not None and lane_priority.yields(lane, handles) and _working(handles) >= workers_n: return True  # local.flow.priority-admission: the free slot goes to the priority head first
+            if ((h is None or lane_priority.yields(lane, handles)) and _working(handles) >= workers_n) or (h is None and (_now() < s.get("start_after", 0) or _in_flight_full(lane, s, workers_n))):  # #6589: a failed start waits out its backoff; local.flow.priority-admission: a retained session also waits for a slot while a priority head does
+                return True
             if h is None:
-                if _now() < s.get("start_after", 0):  # #6589: a failed start waits out its backoff
-                    return True
-                if _working(handles) >= workers_n or _in_flight_full(lane, s, workers_n):
-                    return True
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
                         and not THIN_EPISODE[0] and _now() - THINNED_AT[0] >= THIN_EVERY_S:  # local.disk.thin-snapshots-before-holding: what a sweep freed may be pinned by a snapshot
                     THINNED_AT[0], THIN_EPISODE[0] = _now(), True
@@ -1500,10 +1498,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s["left"] = []
             return block(s, f"the worker left part(s) {bad} that the brief does not have (its parts: {sorted(parts_of(Path(s['brief']).read_text()))}); "
                             "send it back to name the parts it did not do, or retry")
-        s.pop("train_cleared", None); move(s, "done", "")  # new work: an earlier train's clearance does not cover it
-        if moved := tree_check(lane, s, handles, procs): stray_alert(lane["id"], s["step"], moved)  # an alert to read; the step goes on: the stray write was not in its tree
-        if lane_priority.yields(lane, handles):  # local.flow.priority-yield-at-done: the head and the checks stay; a red becomes a fix brief for a later session
-            _close_idle(lane, s, handles, procs, "a priority head waits for the slot")
+        s.pop("train_cleared", None)  # new work: an earlier train's clearance does not cover it
+        move(s, "done", "")
+        if moved := tree_check(lane, s, handles, procs):  # an alert to read; the step goes on: the stray write was not in its tree
+            stray_alert(lane["id"], s["step"], moved)
+        lane_priority.yields(lane, handles) and _close_idle(lane, s, handles, procs, "a priority head waits for the slot")  # local.flow.priority-yield-at-done: the head and the checks stay; a red becomes a fix brief for a later session
     if s["state"] == "done" and not s.get("train_cleared") and (lane["paused"] or next((x.get("paused") for x in load() if x["id"] == lane["id"]), False)):
         # manager 2026-11-02: a paused lane is never checked; its DONE head waits for `queue resume`. A step a train cleared is not
         # checked again: it lands below whatever the pause (2026-12-03: three paused lanes held `cleared by train-...: lands next`)
