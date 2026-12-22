@@ -348,7 +348,28 @@ def _invoke(ctx: typer.Context, operation: Callable[[FicheroClient], Any]) -> No
                 return
     except FicheroError as exc:
         _report_fichero_error(ctx, exc)
+    if not ctx.obj["json"]:
+        for line in _skipped_step_lines(data):
+            typer.echo(line)
     typer.echo(render(data, as_json=ctx.obj["json"]))
+
+
+def _skipped_step_lines(data: Any) -> list[str]:
+    """Each step a recipe plan skipped, with its reason and fix: the plan's `skipped` list (#8472).
+
+    A plan says every step is skipped and points at this list ("see why"); without these lines a run could not tell why.
+    """
+    skipped = data.get("skipped") if isinstance(data, dict) else None
+    if not isinstance(skipped, list):
+        return []
+    lines: list[str] = []
+    for entry in skipped:
+        if not isinstance(entry, dict) or "why" not in entry:
+            continue
+        lines.append(f"skipped {entry.get('step', '?')}: {entry.get('why') or 'no reason given'}")
+        if entry.get("fix"):
+            lines.append(f"  fix: {entry['fix']}")
+    return lines
 
 
 def _render_stream_line(line: str, *, as_json: bool) -> str:
