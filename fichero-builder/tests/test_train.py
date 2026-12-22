@@ -1957,6 +1957,49 @@ def test_a_green_rung_is_reused_only_on_the_same_base_rules_and_tool(monkeypatch
     assert len(ran) == 5, "and is then reused on that tree"
 
 
+def _owing_whole_tests(monkeypatch, tmp_path, ran, **real_kw):
+    """A `whole-tests` rung over a one-commit repo whose step owes `pkg/tests`; every pytest run is counted in `ran`."""
+    from fichero_builder import check_tool
+    monkeypatch.setattr(check_tool, "green_runs", lambda root, files, dirs, cfg, t, only=None: ran.append(list(dirs)) or {"ok": True, "runs": [{"stdout_tail": "3 passed"}], "stdout_tail": "3 passed"})
+    seen = {}
+    real = train.real_runners
+    monkeypatch.setattr(train, "real_runners", lambda *a, **k: seen.setdefault("r", real(*a, **k)))
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [], real_kw={"owed": {"h": ["pkg/tests"]}, **real_kw}, reuse_train_greens=True)
+    seen["r"][2](["h"])  # rungs_for: the train's steps are in; heads_now is what the key and the owed dirs read
+    return rung, head
+
+
+def test_a_reused_whole_tests_green_carries_the_dirs_it_covered_so_the_step_it_owes_still_lands(monkeypatch, tmp_path):
+    """local.train.green-rungs-are-not-run-twice: train-20261222-114708 reused a whole-tests green with no `dirs`, so the landing guard withheld the step."""
+    import types
+
+    from fichero_builder import queue
+    ran = []
+    rung, head = _owing_whole_tests(monkeypatch, tmp_path, ran)
+    ok, _ = rung("whole-tests", head)
+    assert ok is True and ran == [["pkg/tests"]] and rung.facts.last["dirs"] == ["pkg/tests"]
+    ok, said = rung("whole-tests", head)
+    assert ok is True and "reused" in said and ran == [["pkg/tests"]], "the second train runs no pytest"
+    assert rung.facts.last["dirs"] == ["pkg/tests"], "the reused green says which dirs it covered"
+    res = types.SimpleNamespace(rungs=[{"name": "whole-tests", "ok": True, **rung.facts.last}])
+    assert queue._owed_short({"owed": ["pkg/tests"]}, res) == [], "owed_held is satisfied exactly as the original run satisfied it"
+
+
+def test_a_train_green_entry_without_dirs_runs_the_whole_tests_rung_again(monkeypatch, tmp_path):
+    import json
+    from fichero_builder import journal
+    ran = []
+    rung, head = _owing_whole_tests(monkeypatch, tmp_path, ran)
+    rung("whole-tests", head)
+    path = journal.STATE / train.TRAIN_GREENS
+    greens = json.loads(path.read_text())
+    for g in greens.values():
+        g.pop("dirs", None)  # an entry an older tool wrote
+    path.write_text(json.dumps(greens))
+    ok, said = rung("whole-tests", head)
+    assert ok is True and "reused" not in said and len(ran) == 2, "no coverage evidence: the rung runs fresh, never a reuse that lands nothing"
+
+
 # Phase P1 of the builder throughput plan (#7762): one list of known reds
 
 

@@ -31,8 +31,8 @@ KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "ove
         "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "areas_at_once", "infra_is_not_red", "python_at_once",
         "overlap_min_green", "gather_min", "lone_wait_min", "hosted_track", "hosted_min_steps", "reds_list", "reds_never", "reds_fix_after_min", "reds_max", "reds_expire_h"}
 REUSED_RUNGS = ("guards", "whole-tests", "unit", "security", "perf")  # the rungs with no app build: a green one says the same of the same tree
-TRAIN_GREENS = "train-greens.json"  # {key: {train, rung, ts}}: the green rungs of the last trains, by tree, base, steps and rules
-TRAIN_GREENS_KEPT = 200
+TRAIN_GREENS = "train-greens.json"  # {key: {train, rung, ts, dirs...}}: the green rungs of the last trains, by tree, base, steps and rules
+TRAIN_GREENS_KEPT, GREEN_EVIDENCE = 200, ("dirs", "reach", "known_reds", "base_runs")  # the entries kept; the coverage a green stores with it
 SWIFT_CHAIN = ("build", "swift-compile", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 LONGEST_FIRST = ("whole-tests", "unit", "guards", "security", "perf")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
@@ -1343,8 +1343,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             tree_sha = _git(repo, "rev-parse", f"{cand}^{{tree}}").stdout.strip()
             if tree_sha:
                 key = hashlib.sha256("\n".join((name, base, tree_sha, *sorted(heads_now), repr(cfg), str(scans), area, pinned)).encode()).hexdigest()
-        if key and (hit := check_tool._state_json_read(TRAIN_GREENS, {}).get(key)):
-            facts.last = {"reused": hit["train"]}
+        if key and (hit := check_tool._state_json_read(TRAIN_GREENS, {}).get(key)) and (name != "whole-tests" or hit.get("dirs")):  # no coverage evidence stored: run fresh
+            facts.last = {"reused": hit["train"], **{k: hit[k] for k in GREEN_EVIDENCE if k in hit}}  # local.train.green-rungs-are-not-run-twice: the reused green owes what the run it reuses covered
             journal.append("train", id=tid, state="rung-reused", rung=name, of=hit["train"], detail=f"{name} was green on the same tree, base, steps and rules in {hit['train']} at {hit['ts']}: not run again")
             return True, f"{name}: reused: green on the same tree, base, steps and rules in {hit['train']} at {hit['ts']}"
         JUDGE.known_reds, JUDGE.base_runs = 0, 0
@@ -1353,7 +1353,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             facts.last = {**getattr(facts, "last", {}), "known_reds": JUDGE.known_reds, "base_runs": JUDGE.base_runs}
         if key and ok is True and not getattr(facts, "last", {}).get("infra"):
             with journal.Lock("train-greens", what="writing train-greens.json"):  # rungs run on threads: read-modify-write as one step
-                greens = {**check_tool._state_json_read(TRAIN_GREENS, {}), key: {"train": tid, "rung": name, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}}
+                greens = {**check_tool._state_json_read(TRAIN_GREENS, {}), key: {"train": tid, "rung": name, "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), **{k: v for k, v in getattr(facts, "last", {}).items() if k in GREEN_EVIDENCE}}}
                 check_tool._state_json_write(TRAIN_GREENS, dict(list(greens.items())[-TRAIN_GREENS_KEPT:]))
         return ok, said
 
