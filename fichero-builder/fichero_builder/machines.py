@@ -310,3 +310,6 @@ def pytest_row(run: Callable) -> Callable:
                            exit_code=res.get("exit_code"), not_run=bool(res.get("not_run")))
         return res
     return wrapped
+
+
+IDLE_PER_CORE = 0.25  # local.runners.spread-by-load: a runner under this load per core is idle: the given order stands among the idle

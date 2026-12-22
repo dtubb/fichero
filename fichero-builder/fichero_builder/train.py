@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import journal
+from fichero_builder import journal, work
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
@@ -116,7 +116,7 @@ def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> 
     listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
     if all((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
         return "docs"
-    return "app" if any(f.startswith(tuple(build_paths)) for f in files) and build_paths else "other"
+    return "app" if work.app_changed(files, build_paths) else "other"
 
 
 def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
@@ -1181,8 +1181,8 @@ def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[
     whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners and perf, last."""
     if area == "docs":  # no build, Swift tests, UI, unit tier or perf: the guards its diff touches, the scanners (a token in a .md) and the whole-tests dirs its paths map to
         return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
-    swift = swift_changed(files, build_paths)
-    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n in ("build", "swift-tests") and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
+    swift = work.app_changed(files, build_paths)
+    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and swift_changed(files, build_paths)) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n in ("security", "perf") and scans)]
 
 
@@ -1652,8 +1652,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     rung.touches_swift = touches_swift
 
     def touches_app(head: str) -> bool:
-        """The step changes a [check].build_paths file; a diff that cannot be read counts as an app step."""
-        return swift_changed(files_changed(repo, base, head), tuple(cfg.build_paths))
+        """The step changes a [check].build_paths file other than the two generated contract outputs; a diff that cannot be read counts as an app step."""
+        return work.app_changed(files_changed(repo, base, head), tuple(cfg.build_paths))
     rung.touches_app, rung.present = touches_app, lambda head: already_present(repo, base, head)
 
     def touches(name: str, head: str, names) -> bool:

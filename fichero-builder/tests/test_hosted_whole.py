@@ -137,3 +137,49 @@ def test_the_key_is_off_or_report_and_the_repo_leaves_it_off():
         ci.load({"ci": {"hosted_whole": "rung"}})
     rules = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
     assert ci.load(rules).hosted_whole == "off", "turned on by its own commit, once this code runs in the loop"
+
+
+# ci.python-sharded-on-linux
+def _plan_module():
+    import importlib.util
+    import pathlib
+    p = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "ci_shard_tests.py"
+    spec = importlib.util.spec_from_file_location("ci_shard_tests", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_eight_shards_cover_every_test_file_once_and_a_missing_shard_is_not_run(tmp_path):
+    assert ci.Cfg().python_shards == 8 and ci.load({"ci": {"python_shards": 5}}).python_shards == 5
+    for bad in (0, 13):
+        with pytest.raises(ValueError, match="python_shards"):
+            ci.load({"ci": {"python_shards": bad}})
+    tests = tmp_path / "fichero-builder" / "tests"
+    tests.mkdir(parents=True)
+    names = [f"test_f{i}.py" for i in range(20)]
+    for i, n in enumerate(names):
+        (tests / n).write_text("".join(f"def test_{j}(): pass\n" for j in range(1 + i * 3)))
+    legs = _plan_module().plan(tmp_path, ["fichero-builder/tests"], [], legs=8)["include"]
+    assert [(x["shard"], x["of"]) for x in legs] == [(i, 8) for i in range(1, 9)]
+    files = [f for x in legs for f in x["files"].split()]
+    assert sorted(files) == sorted(f"fichero-builder/tests/{n}" for n in names), "every file in exactly one shard"
+    jobs = [{"name": f"python (head {i}/8)", "conclusion": "success"} for i in range(1, 9)]
+    assert hosted_whole.shard_verdict(8, jobs) == "green"
+    assert hosted_whole.shard_verdict(8, jobs[:7]) == "not-run", "a shard that did not report is not a green"
+    assert hosted_whole.shard_verdict(8, [*jobs[:7], {"name": "python (head 8/8)", "conclusion": "failure"}]) == "red"
+    assert hosted_whole.shard_verdict(8, [*jobs[:7], {"name": "python (head 8/8)", "conclusion": "cancelled"}]) == "not-run"
+
+
+def test_the_leg_count_is_capped_at_the_most_shards_a_plan_deals(tmp_path):
+    tests = tmp_path / "fichero-builder" / "tests"
+    tests.mkdir(parents=True)
+    for i in range(30):
+        (tests / f"test_f{i}.py").write_text("def test_a(): pass\n")
+    legs = _plan_module().plan(tmp_path, ["fichero-builder/tests"], [], legs=40)["include"]
+    assert len(legs) == 12
+
+
+def test_a_run_with_no_head_shard_is_not_green(monkeypatch):
+    assert hosted_whole.shard_verdict(0, []) == "not-run"
+    assert hosted_whole.shard_verdict(0, [{"name": "python (base)", "conclusion": "success"}]) == "not-run"

@@ -834,6 +834,12 @@ GENERATED_CLASH_FREE = frozenset({
     "fichero-server/src/fichero_server/api/contract_identity_generated.py",
     "fichero/fichero.xcodeproj/xcshareddata/FicheroEngineEmbedInputs.xcfilelist",
 })
+CONTRACT_OUTPUTS = ("fichero/fichero-api-client/Sources/FicheroAPIClient/openapi.json", "fichero/fichero-api-client/Sources/FicheroAPIClient/ContractIdentity.generated.swift")
+
+
+def app_changed(files: list[str], build_paths: tuple) -> bool:
+    """local.train.generated-contract-only-is-other: a path under `build_paths` other than the two generated client contract outputs."""
+    return bool(build_paths) and any(f.startswith(tuple(build_paths)) and f not in CONTRACT_OUTPUTS for f in files)
 
 
 def train_enabled(root) -> bool:

@@ -9,6 +9,7 @@ failed push) is `state = "none"` with the reason, and the caller runs the rung o
 (the pinned land-branch commit, a ref no other workflow runs on) with the head, the pinned sha and the guard names, and reads the run whose name carries `guards_key`."""
 import hashlib
 import json
+import re
 import subprocess
 import time
 
@@ -111,7 +112,7 @@ PYTHON_WORKFLOW = "python-check.yml"
 
 
 def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, owed, start_min: float, wait_min: float, h=None,
-                 clock=time.monotonic, sleep=time.sleep, poll_s: float = POLL_S) -> dict:
+                 clock=time.monotonic, sleep=time.sleep, poll_s: float = POLL_S, shards: int = 0) -> dict:
     """local.throughput.python-rungs-on-hosted-linux: the Python test rungs of a check in python-check.yml, dispatched from GUARDS_REF
     (the pinned commit) with the head, its base, the `paths` to run green on the head and the `owed` files that must be red on the base.
     {"state": "green"|"red"|"wait"|"none", "run", "why"}. "none": no run row within `start_min` minutes, or an infrastructure end (cancelled, timed out, a
@@ -121,7 +122,7 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
     paths, owed = sorted(paths), sorted(owed)
     key = guards_key(head, pinned, [base, *paths, "owed", *owed])
     try:
-        _push_and_dispatch(h, head, branch, pinned, PYTHON_WORKFLOW, {"sha": head, "base": base, "paths": " ".join(paths), "owed": " ".join(owed), "key": key})
+        _push_and_dispatch(h, head, branch, pinned, PYTHON_WORKFLOW, {"sha": head, "base": base, "paths": " ".join(paths), "owed": " ".join(owed), **({"shards": str(shards)} if shards else {}), "key": key})
         t0 = clock()
         while True:
             run = next((r for r in h.runs(PYTHON_WORKFLOW) if r["title"] == f"python {key}"), None)
@@ -133,6 +134,12 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
                 return {"state": "wait", "run": run["id"] if run else "", "why": f"{PYTHON_WORKFLOW} run 'python {key}' did not finish within {wait_min:g} min"}
             sleep(poll_s)
         if run["conclusion"] == "success":
+            if shards:  # ci.python-sharded-on-linux: green only when every planned head shard reports success
+                from fichero_builder import hosted_whole
+                jobs = h.jobs(run["id"])
+                of = max((int(m.group(1)) for j in jobs if (m := re.fullmatch(r"python \(head \d+/(\d+)\)", j["name"]))), default=0)
+                if not 1 <= of <= shards or hosted_whole.shard_verdict(of, jobs) != "green":  # no head shard reported, or more than were asked for
+                    return {"state": "none", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']}: a head shard did not report success"}
             return {"state": "green", "run": run["id"]}
         if run["conclusion"] != "failure":
             return {"state": "none", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
