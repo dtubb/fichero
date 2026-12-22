@@ -35,7 +35,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
     monkeypatch.setattr(area_trains, "RESTARTED", {})
     monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
-    for name, empty in (("GATHER_DUE", [0.0, 0.0]), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
+    for name, empty in (("GATHER_DUE", [0.0, 0.0]), ("GATHER_TOLD", [0.0]), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
@@ -1198,14 +1198,15 @@ def _wait(n, head, since):
     return ({"id": f"l{n}"}, {"step": str(n), "head": head, "train_since": since})
 
 
-def test_with_app_steps_arriving_every_turn_an_other_step_still_boards_within_three_trains(world):
+def test_with_app_steps_arriving_every_turn_a_lone_other_step_is_passed_over_three_trains_then_boards(world):
+    """#8279 (change 5): after an app train a lone `other` step no longer boards first; the three-skips rule boards it on the fourth."""
     queue.TRAIN[0] = train.Cfg(**AREAS_ON)
     procs = types.SimpleNamespace(area_of=lambda h: "other" if h == "o" else "app")
     boarded = []
     for i in range(6):
         got = queue._choose_area([_wait(i, f"a{i}", 100 + i) for i in range(3)] + [_wait(9, "o", 100)], "", procs)
         boarded.append(got[0])
-    assert "other" in boarded[:3]
+    assert boarded[:4] == ["app", "app", "app", "other"]
 
 
 def test_a_lone_other_step_after_an_app_train_waits_as_due_says_and_boards_when_it_is_due(world):
