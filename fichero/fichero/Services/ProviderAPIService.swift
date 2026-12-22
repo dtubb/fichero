@@ -270,8 +270,8 @@ class ProviderAPIService {
             throw ProviderAPIServiceError.validationError(try refused.body.json.detail)
         case .serviceUnavailable(let refused):
             throw ProviderAPIServiceError.validationError(try refused.body.json.detail)
-        case .undocumented(let statusCode, _):
-            throw ProviderAPIServiceError.unexpectedResponse(statusCode)
+        case .undocumented(let statusCode, let payload):
+            throw await ProviderAPIServiceError.refused(statusCode, payload)
         }
     }
 
