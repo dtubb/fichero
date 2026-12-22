@@ -251,6 +251,9 @@ class _CacheFault:
         names = ["Select Xcode", "DerivedData and SwiftPM cache", "Build (scheme Dev Local, macOS)"]
         return [{"id": 1, "name": "swift", "conclusion": "failure", "steps": [{"name": n, "conclusion": "failure" if n == bad else "success"} for n in names]}]
 
+    def annotations(self, job_id):
+        return []
+
     def rerun_failed(self, run_id):
         self.reruns.append(run_id)
         self.n += 1

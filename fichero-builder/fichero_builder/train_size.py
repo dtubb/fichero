@@ -30,3 +30,10 @@ def next_size(size: int, result: str, cfg, area: str = "") -> int:
 def size_after(size: int, res, cfg, area: str = "") -> int:
     """The next train's size: unchanged after a base red (no step was to blame) or an infra or interrupted result, else next_size."""
     return size if res.base_red or res.tooling or res.result in ("infra", "interrupted") else next_size(size, verdict(res), cfg, area)
+
+
+def credit_dirs(row: dict, rows: list) -> dict:
+    """#8422: a whole-tests rerun that came back green credits the dirs of the red whole-tests run on the same candidate (only flaky cases failed in it; the rerun of those cases records none)."""
+    if row["name"] == "whole-tests" and row["ok"]:
+        row["dirs"] = sorted({*(row.get("dirs") or ()), *(d for r in rows if r.get("name") == row["name"] and not r.get("ok") and r.get("on") == row["on"] for d in r.get("dirs") or ())})
+    return row

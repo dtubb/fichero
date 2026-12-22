@@ -188,6 +188,9 @@ class RedHosted(Hosted):
         super().dispatch(ref, inputs, workflow)
         self.n += 1
 
+    def annotations(self, job_id):
+        return []
+
     def runs(self, workflow):
         return [{"id": 76 + self.n, "title": f"{'python' if workflow == actions.PYTHON_WORKFLOW else 'guards'} {self.key}", "status": "completed", "conclusion": "failure"}]
 
@@ -397,3 +400,56 @@ def test_worker_swift_test_local_flag_keeps_the_old_path_and_refuses_a_bad_suite
     monkeypatch.setattr(try_run, "request", never)
     assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (0, "local"), local_only=True) == (0, "local")
     assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["not a suite"], "integration", 5, lambda: (0, "local"))[0] == 2
+
+
+def _swift_run(world):
+    return try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "swift-tests", ("FicheroTests/A",)), h=Hosted(),
+                           scan=_clean, sleep=lambda s: None)
+
+
+@pytest.fixture
+def infra(monkeypatch):
+    """local.worker.swift-infra-fallback (#8422): GitHub answers infra; a gate answers green on the iMac; the infra window starts empty."""
+    monkeypatch.setattr(try_run, "INFRA_AT", [])
+    state = {"github": {"state": "none", "run": 5, "infra": True, "why": "infra: swift.yml run 5: the job was not acquired by Runner"}, "sent": [], "gated": []}
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: state["sent"].append(1) or state["github"])
+    monkeypatch.setattr(try_run, "gate_route", lambda *a: state["gated"].append(1) or ({"state": "green"}, "imac"))
+    return state
+
+
+def test_an_infra_result_from_github_reruns_at_once_on_a_builders_runner_and_says_so(world, infra):
+    out = _swift_run(world)
+    assert out["state"] == "green" and out["ok"] is True and out["where"] == "imac" and infra["gated"]
+    assert out["why"] == "GitHub infra, rerun on imac"
+
+
+def test_after_n_infra_results_in_an_hour_the_default_dispatch_skips_github_and_a_github_success_switches_back(world, infra):
+    for _ in range(try_run.INFRA_SWITCH_N):
+        _swift_run(world)
+    assert len(infra["sent"]) == try_run.INFRA_SWITCH_N
+    infra["sent"].clear(), infra["gated"].clear()
+    out = _swift_run(world)
+    assert not infra["sent"] and infra["gated"] and out["where"] == "imac", "switched: GitHub is not asked"
+    assert [r for r in journal.read() if r["event"] == "try-switch"], "a report-only journal row says so"
+    try_run.INFRA_AT.clear()  # the hour has passed; GitHub is tried again and succeeds
+    infra["github"] = {"state": "green", "run": 8}
+    infra["gated"].clear()
+    assert _swift_run(world)["where"] == "github" and try_run.INFRA_AT == [] and not infra["gated"]
+    infra["sent"].clear()
+    _swift_run(world)
+    assert infra["sent"], "back on GitHub"
+
+
+def test_a_worker_swift_test_whose_github_answer_is_infra_runs_on_the_runner_path_and_the_message_says_so(world, monkeypatch):
+    monkeypatch.setattr(try_run, "request", lambda *a, **k: "")
+    _answers(monkeypatch, state="none", ok=None, infra=True, why="not run: infra: swift.yml run 5: the job was not acquired by Runner")  # what run_one writes
+    rc, msg = try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (0, "local green"))
+    assert rc == 0 and msg.startswith("GitHub infra, rerun on the builder's runner") and "local green" in msg
+
+
+def test_an_infra_result_with_no_gate_free_is_written_not_run_with_the_infra_flag_and_a_window_count(world, infra, monkeypatch):
+    """#8422: run_one writes `not run: infra: ...`; the flag, not the why prefix, tells the worker it was GitHub's fault."""
+    monkeypatch.setattr(try_run, "gate_route", lambda *a: (None, ""))
+    monkeypatch.setattr(try_run, "INFRA_AT", [-1e9, -1e9])  # two old entries outside the hour are not counted
+    out = _swift_run(world)
+    assert out["state"] == "none" and out["infra"] is True and out["why"].startswith("not run: infra:")

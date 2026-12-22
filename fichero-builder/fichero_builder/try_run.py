@@ -30,6 +30,8 @@ TEST_PATH = re.compile(r"^fichero-(server|builder)/[\w./-]+$")
 GUARD = re.compile(r"^check_\w+$")
 POLL_S = 15.0
 RUNNING: dict[str, threading.Thread] = {}  # lane -> its try's thread; one try per lane
+INFRA_SWITCH_N, INFRA_WINDOW_S = 3, 3600.0  # #8422: this many infra results within the window send the default Swift dispatch to the builder's runners
+INFRA_AT: list[float] = []  # when each recent GitHub infra result came; a GitHub run that ends green or red empties it (ponytail: the window's end is the probe back to GitHub)
 LEGS: dict[str, int] = {}  # lane -> the jobs its running try may hold on GitHub (the share counts these)
 SWIFT_LANES: set[str] = set()  # lanes whose running try is a Swift one (a macOS job)
 _LOCK = threading.Lock()
@@ -119,6 +121,9 @@ def worker_swift_test(worktree: Path, state: Path, lane: str, suites: list[str],
     res = wait_result(state, lane, head, wait_min * 60)
     if res is None:
         return 2, f"NO RESULT within {wait_min:g} min: the loop has not answered (--local runs it on the iMac)"
+    if res.get("state") == "none" and res.get("infra"):  # #8422: GitHub's fault, not a red: the builder's runner path, said so
+        rc, msg = local()
+        return rc, f"GitHub infra, rerun on the builder's runner ({res['why']})\n{msg}"
     if res.get("fell_back") or res.get("state") == "none":
         return local()
     msg = report(res, str(paths(state, lane)[1]))
@@ -188,7 +193,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
                 SWIFT_LANES.add(lane)
         # hosted.swift-try's order, manager ruling 2026-12-18 on velocity: (b) GitHub's xcode-27 first; (a) a free iMac/Pro gate only while
         # the GitHub share is full or GitHub cannot run it (the iMac's slots are the bottleneck); (c) Xcode Cloud off at 0 hours
-        got, gated = None, not (kind in SWIFT and gate)
+        got, gated, infra_why = None, not (kind in SWIFT and gate), ""
         while why := share_free(h, ccfg, lane):
             if not gated:
                 gated = True
@@ -203,18 +208,29 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
         if got is not None:
             pass  # a gate built it while GitHub's share was full
+        elif kind in SWIFT and (not gated and len([t for t in INFRA_AT if clock() - t < INFRA_WINDOW_S]) >= INFRA_SWITCH_N) and \
+                (g := gate_route(repo, head, pinned, kind, args, cfg))[0] is not None:
+            got, out["where"] = g  # #8422: GitHub's infra keeps failing: the builder's runners until a GitHub run succeeds
+            n = len([t for t in INFRA_AT if clock() - t < INFRA_WINDOW_S])
+            journal.append("try-switch", lane=lane, to=out["where"], infra=n, detail=f"{n} GitHub infra results in the last hour: the Swift try goes to {out['where']} (report-only)")
         elif kind in SWIFT:
             got, out["where"] = actions.fetch_swift(repo, head, f"try-{lane}", land, SWIFT[kind], args, max(ccfg.wait_min, 90) * 60, h=h), "github"
+            if got.get("infra"):
+                INFRA_AT.append(clock())
+            elif got["state"] in ("green", "red"):
+                INFRA_AT.clear()
             if got["state"] not in ("green", "red") and not gated and (g := gate_route(repo, head, pinned, kind, args, cfg))[0] is not None:
+                infra_why = "GitHub infra, rerun on " + g[1] if got.get("infra") else ""
                 got, out["where"] = g  # GitHub could not run it
         elif kind == "tests":
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
             got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h)
         repo_name = ccfg.repo or "dtubb/fichero"
-        out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=got.get("why", ""),
+        out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=infra_why or got.get("why", ""),
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
         if got["state"] not in ("green", "red"):
+            out["infra"] = bool(got.get("infra"))
             out.update(**(dict(state="none", why=f"not run: {got.get('why', '')}") if kind in SWIFT
                           else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {got.get('why', '')}")))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
