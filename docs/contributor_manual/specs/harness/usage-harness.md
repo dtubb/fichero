@@ -129,6 +129,8 @@ and what counts as a finding. The list is data, so a new rule is a new row.
 | `data.truth-untouched` | the truth readings before and after a session | a truth reading was changed by a model's write (#8304) |
 | `trust.flags-scored` | flagged lines and their truth | reported nightly as precision and recall of the flags (`reading/hallucination-trust.md`); not a finding by itself |
 
+Default bands (v1): >20% time/memory regression, >2pp CER regression (≤0.5pp counts as equal), 5 USD nightly cap, and a seeded bad-message fixture testing `ux.misleading-message` in Step 1.4.
+
 Three of these judge experience and need an agent's reading (`ux.misleading-message`, `ux.no-door`, and the triage of
 unknown warnings). Their output is a proposal: a second agent with a different model confirms it against the transcript
 before it is filed, as the model-quality loop does with its two roles.
@@ -156,13 +158,14 @@ reading request, and where the winners go:
 
 | Choice | Values (data, extended by adding rows) |
 |---|---|
-| Reader | local Kraken; local MLX students; Apple Vision; cloud vision models from each provider the owner has a key for; readers run on Hugging Face Jobs |
+| Reader | local Kraken; local MLX students; Apple Vision; cloud vision models from each provider the owner has a key for; readers run on Hugging Face Jobs; shared base plus per-hand adapters (Kraken and MLX fine-tunes tested alone and combined) |
 | Reading guide and prompt | the shipped guide; a guide with the cell's convention; a guide with sample lines |
 | Unit | one line per call; several lines per call; a whole page |
 | Crop | the line's box; the box with a margin; the line with its neighbours |
-| Review passes | none, one, two |
+| Review passes | none, one, two, disputed-only |
 | Thinking | off, minimal |
 
+- Every evidence row records whether the cell's pages overlap the model's training data, and contaminated cells never set a card's measured default.
 - The search runs per script and document type, on the stress cells for that pair, and scores against their truth
   under the cell's convention.
 - A winner is kept only by the loop's gate: better on the hidden pages, and no other script worse.
@@ -171,6 +174,8 @@ reading request, and where the winners go:
 - Cost is part of the result: a choice that reads the same within the band at a lower cost per page wins.
 
 ## Scoring
+
+Every reading pass reports whole-page end-to-end CER beside recognition-only CER on ground-truth line crops so segmentation and recognition errors stay separate.
 
 Every pass a user's work produces is scored by the one scorer for its metric, under the cell's convention, strict and
 letters-only (#8280) side by side. A goal's own score is in its record. Scores go to the history file of the benchmark

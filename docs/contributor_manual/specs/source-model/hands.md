@@ -121,6 +121,8 @@ which outranks the engine's. An engine attribution a person has replaced is with
 - A hand whose readers agree poorly, or whose best reader's error is over the project's bar, is marked
   `disagreement-high` and offered for teaching (`hands.journey.*` in `source/read-any-hand.md`); this spec starts no
   teaching of its own.
+- Held-out evaluation splits by whole page, never by lines from training pages, and shows no figure below five held-out
+  pages per half, phrased per `hands.journey.plain-words-no-benchmark-vocabulary`.
 - Before a sample is read or a hand is taught, the cost is estimated from the hand's size and the readers' measured
   cost per line, and shown.
 
@@ -142,6 +144,9 @@ which outranks the engine's. An engine attribution a person has replaced is with
   choosing Split makes a new hand. Rename is in place ("Scribe A, notary hand"). Every one is one undo.
 - **The check task.** A new hand shows "Check these 30 lines": picture beside reading, one line at a time, Accept or
   fix. The cost of reading the sample is shown before it starts.
+- **Teaching and models.** Each cell attaches the hand's base+adapter models and embeds
+  `hands.journey.one-answer-per-hand` (progress, curve, switch/undo), unifying the ask count with
+  `source/read-any-hand.md`.
 - **On the page.** A thin coloured bar in the margin beside each line shows its hand, with a legend; a line with no
   hand yet has no bar.
 - **In the reader's inspector.** "This line: Hand 3, read by X (measured 6% on this hand)", with the membership
@@ -251,7 +256,7 @@ One command group, each an audited action reachable from MCP by the same name:
 | App | HandsViewTests | the grid, one hand's lines, merge and split by drag, rename, the states |
 | App | HandMarginBarTests | the bar, the legend, the inspector line |
 | CLI | test_hands_cli_commands | each command calls its audited action; MCP names match |
-| Measured | test_hands_found_on_public_writer_sets | on public sets where the writer is known, the purity and coverage of the found hands, reported and compared with the last night |
+| Measured | test_hands_found_on_public_writer_sets | on public sets where the writer is known, the purity and coverage of the found hands, reported and compared with the last night. Compare page-level and line-level clustering and adopt the winner only at ≥85% purity and ≤10% unassigned lines (v1 defaults) |
 
 The measured test uses public writer-labelled sets through the stress corpus and the usage harness (#8302); no private
 page is used.

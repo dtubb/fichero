@@ -808,6 +808,8 @@ app  >  project  >  folder  >  document (a group of pages)  >  page  >  region  
      >  word  >  character
 ```
 
+Language, script, direction, and hand inherit down app > project > folder > document > page > region > line > word > glyph > stroke, allowing multiple expected scripts per node on multilingual items.
+
 ## How the existing specs fit under this one
 
 This spec is the one home for the shared ideas. The others keep their own work and point
