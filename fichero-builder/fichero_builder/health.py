@@ -62,7 +62,7 @@ def compute(rs: list[dict], lanes: list[dict], now: float, hours: float = 1.0, m
         "trains_h": round(nt / h, 2), "steps_per_train": n["steps_per_train"] if nt else None,
         "mix": {k: round(100 * v / nt) for k, v in sorted(res.items())} if nt else {},
         "green_pct": round(100 * res["green"] / nt) if nt else None, "infra_pct": round(100 * res["infra"] / nt) if nt else None,
-        "timeouts": res["timeout"],
+        "timeouts": tp["results"].get("timeout", 0),
         "train50": n["train50"], "train90": n["train90"], "lock90": throughput._q(lock, .9),
         "backlog": {k: len(v) for k, v in waits.items()}, "oldest_wait": {k: round(max(v), 1) if v else 0.0 for k, v in waits.items()},
         "over_max_run": over, "builds_h": round(builds / h, 2), "remote_h": round(remote / h, 2),

@@ -71,3 +71,10 @@ def test_the_train_numbers_are_throughputs_not_a_second_formula():
     c = health.compute(rs, [], NOW)
     assert c["steps_per_train"] == 3 == throughput.window(at(10)[:10], "2026-12-23", rs=rs)["window"]["steps_per_train"]
     assert c["waste"] == 0, "a restart with no check open cuts none"
+
+
+def test_a_timeout_train_is_counted_and_flagged_though_the_mix_files_it_under_infra():
+    rs = [{"event": "train", "ts": at(5), "result": "timeout", "seconds": 60, "steps": ["a/1"], "landed": []}]
+    c = health.compute(rs, [], NOW)
+    assert c["timeouts"] == 1 and c["infra_pct"] == 100
+    assert "1 train timeout(s)" in c["flags"]
