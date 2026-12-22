@@ -117,7 +117,7 @@ the engine done, the app not seen in a build); a started recipe does not redo wh
 
 ### 3. The run: batches, order, progress
 
-**Exists.** A run goes a batch at a time (one folder, or 500 pages of it), every step finishing on a batch
+**Exists.** A run goes a batch at a time (one folder, or 50 pages of it), every step finishing on a batch
 before the next batch starts, folders in the order of the material (`source.recipe.batch-at-archive-scale`);
 within a batch a page goes on to its next step as soon as the step it needs has finished on that page, never
 after the step has finished on every page (section 15, `recipes-run.speed.pages-flow-between-stages`); each heavy
@@ -1022,7 +1022,7 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   pages and line-level jobs are packed several to a request up to a token budget. Baseline: four steps, each reading all
   92 pages. Test: test_one_call_four_outputs_7336.
 - `recipes-run.speed.cloud-batch-api` — **[PARTIAL]** (#7336; built: a step setting `cheaper_later` sends its runs to the provider's batch at any size, Normalise and Translate included, `test_cloud_batch_api_7336.py`; left: Activity's waiting-on-the-provider row and the cap counting the batch price for these runs, not checked) a run may choose the provider's batch API (Anthropic Message
-  Batches, OpenAI Batch, about half the price, results within hours) as "cheaper, later"; Activity shows the step as waiting
+  Batches, OpenAI Batch, about half the price, results within hours) as "cheaper, later" (a step set to "faster, now", `faster_now`, is never batched by the automatic page threshold; #8214); Activity shows the step as waiting
   on the provider, and the cap counts the batch price. Baseline: no batch path. Test:
   test_cloud_batch_api_7336.
 - `recipes-run.speed.reruns-only-what-changed` — **[PARTIAL]** (#7329 until its own issue is filed; built: Tie Text to Lines is in `KNOWS_DONE`, a page whose best reading is already tied to its working lines is done, `test_tie_text_skips_unchanged_pages`; left: the embedder's wait on Kraken) Tie Text to Lines runs only on pages whose lines or text

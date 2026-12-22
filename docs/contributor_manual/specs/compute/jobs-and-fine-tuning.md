@@ -322,7 +322,7 @@ so every model it loads is held on purpose, counted, and let go. One rule set fo
 
 9. **Order of operations at archive scale (#5540).** A run over a few hundred pages runs step by step across
    all its pages (one model load per step). A run over an archive — e.g. 800 folders of 100–500
-   images, 80,000–400,000 pages — runs in **batches**: a batch is a folder (or about 500 pages, whichever
+   images, 80,000–400,000 pages — runs in **batches**: a batch is a folder (or about 50 pages, whichever
    is smaller); within a batch the steps run one after another, each model loaded once for the batch;
    batches run one after another, so finished folders appear early and can be read, checked and
    corrected while the rest runs. Batches go in the order the person is likely to need them: the
@@ -337,7 +337,7 @@ so every model it loads is held on purpose, counted, and let go. One rule set fo
    apply between pages and between batches. A cheap step that every later step needs (finding lines,
    splitting pages) may run a batch ahead, so the next batch never waits for it.
    Behaviours (`source/models-chains-and-projects.md`): `source.recipe.folder-scoped-start` (Start on one
-   folder), `source.recipe.batch-at-archive-scale` (a folder or 500 pages a batch, every step on a batch
+   folder), `source.recipe.batch-at-archive-scale` (a folder or 50 pages a batch, every step on a batch
    before the next), `source.recipe.batch-checkpoint` (each batch a checkpoint; resume redoes nothing) and
    `activity.run.progress-per-folder` ("N of M folders"). Not built from this rule: the person's folder
    first and moving a folder to the front, the plan's per-batch time, disk and batch count, and a cheap

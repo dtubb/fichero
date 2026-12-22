@@ -50,6 +50,7 @@ from fichero_server.execution import jobs
 from fichero_server.llm import cloud_pages, run_overrides, spend
 from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused, clear_cancellation
 from fichero_server.recipes import step_memory
+from fichero_server.recipes.reading_confidence import reading_confidence, reading_confidences
 from fichero_server.recipes.assemble import PURPOSES, TOOL_PURPOSES
 
 KIND = "run-a-recipe"
@@ -65,29 +66,6 @@ NAMES_MIN_CONFIDENCE = 0.7
 _NAMES_JOBS = frozenset({"find-names-tag-words"})
 
 
-def reading_confidence(db: Any, doc_id: str) -> float | None:
-    """How sure the reader was of the page's lines: the mean of each line's newest machine certainty, a line a
-    person read counting as sure. None when no reader gave one (a vision model's reading): not gated."""
-    from fichero_server.models import ContentRepresentation
-
-    newest: dict[str, Any] = {}
-    for r in db.query(ContentRepresentation, document_id=doc_id):
-        if r.segment_id and r.kind == "transcription" and not getattr(r, "retracted_at", None):
-            if r.segment_id not in newest or r.created_at > newest[r.segment_id].created_at:
-                newest[r.segment_id] = r
-    sure = [1.0 if getattr(r.provenance_kind, "value", r.provenance_kind) == "human" else r.machine_confidence
-            for r in newest.values()]
-    sure = [c for c in sure if c is not None]
-    if not sure:
-        # A reader whose result became the page's pass (Kraken finding and reading the lines in one go) keeps its
-        # certainty on the pass's lines, not on readings (#5704: the reading journey's unsure page went ungated).
-        from fichero_server.llm.working_lines import working_lines
-
-        found = working_lines(db, doc_id)
-        sure = [s.confidence for s in (found.lines if found else []) if getattr(s, "confidence", None) is not None]
-    return sum(sure) / len(sure) if sure else None
-
-
 def reading_too_uncertain(db: Any, doc_id: str) -> bool:
     """The page's reading is below the bar a page's text is judged by (#5694 Names, #5675 Find the Documents);
     False when its reader gave no certainty."""
@@ -100,12 +78,14 @@ def too_uncertain_for_names(db: Any, documents: list[str]) -> list[dict[str, str
     from fichero_server.models import Document
 
     out = []
-    for doc_id in documents:
-        sure = reading_confidence(db, doc_id)
-        if sure is not None and sure < NAMES_MIN_CONFIDENCE:
-            out.append({"page_id": doc_id, "page": getattr(db.get(Document, doc_id), "name", None) or doc_id,
-                        "why": f"its reading is too uncertain to find names in (the reader was {sure:.0%} sure, "
-                               f"below {NAMES_MIN_CONFIDENCE:.0%}); read it with a better reader first"})
+    sures = reading_confidences(db, list(documents))
+    unsure = [d for d in documents if sures[d] is not None and sures[d] < NAMES_MIN_CONFIDENCE]
+    names = {d.id: d.name for d in db.query_in(Document, "id", unsure)}
+    for doc_id in unsure:
+        sure = sures[doc_id]
+        out.append({"page_id": doc_id, "page": names.get(doc_id) or doc_id,
+                    "why": f"its reading is too uncertain to find names in (the reader was {sure:.0%} sure, "
+                           f"below {NAMES_MIN_CONFIDENCE:.0%}); read it with a better reader first"})
     return out
 
 
@@ -1153,8 +1133,8 @@ def _await_downloads(db: Any, job_id: str, detail: dict[str, Any], card: dict[st
 #: ponytail: the most pages a batch hands a step at once (`source.recipe.batch-at-archive-scale`, rule 9 of
 #: `compute/jobs-and-fine-tuning.md`): a batch is one folder, or this many of its pages, whichever is smaller. A
 #: photograph cut into pages counts once (its pages go with it), so a batch can hold a few more pages than this.
-#: Rule 9's "about 500"; change it with a measurement, not a guess.
-BATCH_PAGE_LIMIT = 500
+#: Small groups let a later step start while an earlier one reads the rest; publish and catalogue wait for the last (#8214).
+BATCH_PAGE_LIMIT = 50
 
 #: id -> (parent id, doc type, file type) for every live document.
 _Tree = dict[str, tuple[str | None, str, str]]
@@ -1683,6 +1663,9 @@ def _start_beside(db: Any, job_id: str, detail: dict[str, Any], batch: dict[str,
     """Step `index` started on its own thread while the step before it runs; its end is taken when its turn comes."""
     card, step = detail["runs"][index], detail["steps"][index]
     try:
+        from fichero_server.recipes.done import fold_noted
+
+        fold_noted(db, job_id, index, step)
         documents, scratch, kinds = _step_pages(db, card, step, batch, tree, detail)
     except _RUN_CONTROL:
         raise
@@ -1872,6 +1855,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
                      started_by: str, ahead: dict[int, _Beside | None], *, final: bool) -> list[str]:
     """Every step on one batch, in order (`source.recipe.batch-at-archive-scale`); each step's end on it is saved
     as it ends, so a resume runs only the steps still to do on it (`source.recipe.batch-checkpoint`). The problems."""
+    from fichero_server.recipes import done
     from fichero_server.recipes.done import NOTES as done_notes
 
     cards, steps, states = detail["runs"], detail["steps"], detail["batch_states"]
@@ -1910,6 +1894,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
                 _count_on_the_folder(detail, batch, index, already, (already or 0) + len(documents))
         else:
             try:
+                done.fold_noted(db, job_id, index, step)
                 documents, scratch, kinds = _step_pages(db, card, step, batch, tree, detail)
                 already = scratch.get("already_done", 0)
                 if card["card"] not in ("publish", "catalogue"):  # those are over the whole run, not a folder
@@ -1967,7 +1952,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
         if card.get("job") in PAGE_NOTED_JOBS:
             # Each page the step finishes is noted on the run's detail as it finishes (`done.page_finished`), saved at once.
             def _noted(key: str, step: dict[str, Any] = step, index: int = index) -> None:
-                step.setdefault("ran_on", []).append(key)
+                done.note_page_finished(db, job_id, index, key)  # a row, not the run's growing `ran_on` re-saved (#8214)
                 counted = (detail.get("batch_counts") or {}).get("steps") or []
                 if index < len(counted) and counted[index] and counted[index][0] is not None:
                     counted[index][0] += 1  # the folder's count is current page by page
@@ -2010,6 +1995,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
         if state == "done" and card.get("job") in RAN_ON_JOBS:
             scratch["ran_on"] = list(documents)  # a page it looked at and found nothing on is done (#5706)
         _add(step, scratch)
+        done.fold_noted(db, job_id, index, step)
         # An earlier batch's worse end stands (`_settle`).
         step.update(state=before if before != "running" else "waiting", child_id=before_child)
         _settle(step, state, child, why)
