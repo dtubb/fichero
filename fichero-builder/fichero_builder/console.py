@@ -19,8 +19,7 @@ import threading
 import time
 import tomllib
 from pathlib import Path
-
-from fichero_builder import check_tool, client, console_light, fleet, journal, load_profile, machines, queue, review_page
+from fichero_builder import check_tool, cli_worker, client, console_light, fleet, journal, load_profile, machines, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -600,8 +599,7 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     st["console"] = [r for r in rows if r.get("event") == "console" and not (r.get("who") == "auto" and r.get("verb") == "refresh")][-20:]  # #6504: the person's actions, not the timer's
     st["loop_lanes"] = LOOP_LANES
     st["alerts"] = {k: v for k, v in alerts_view(rows, now, st).items() if k in ("count", "owner_count")}  # the toolbar's badge
-    st["lane_usage"] = lane_usage(lanes, rows=rows)
-    st["provider_usage"] = provider_usage(rows)  # #8216: sessions and tokens per provider today
+    st.update(lane_usage=lane_usage(lanes, rows=rows), provider_usage=cli_worker.provider_usage(rows))  # #8216: sessions and tokens per provider today
     usage = {u["lane"]: u for u in st["lane_usage"]}
     # #6503: one spend number. External lanes (Max sessions) write no cost row: their transcripts say. Managed lanes' transcripts are
     # the jail user's, unreadable here: their end-of-session cost rows (the shared journal) say. Both API-equivalent, both today
@@ -722,19 +720,6 @@ def batch_of(windows: list[tuple], ts: str) -> str:
 
 def sent_windows(rows: list[dict], lane_id: str) -> list[tuple]:
     return sorted((r["ts"], r.get("step", "")) for r in rows if r.get("event") == "queue" and r.get("lane") == lane_id and r.get("state") == "sent")
-
-
-def provider_usage(rows: list[dict], day: str = "") -> list[dict]:
-    """Today's worker sessions per provider from the journal's `cost` rows: sessions, tokens, USD (0 for a subscription CLI)."""
-    day = day or time.strftime("%Y-%m-%d")
-    out: dict[str, dict] = {}
-    for r in rows:
-        if r.get("event") == "cost" and str(r.get("ts", "")).startswith(day) and r.get("provider"):
-            u = out.setdefault(r["provider"], {"provider": r["provider"], "sessions": 0, "tokens": 0, "usd": 0.0})
-            u["sessions"] += 1
-            u["tokens"] += int(r.get("tokens") or 0)
-            u["usd"] = round(u["usd"] + float(r.get("usd") or 0), 4)
-    return sorted(out.values(), key=lambda u: u["provider"])
 
 
 def lane_usage(lanes: list[dict], day: str = "", base: Path | None = None, prices: dict | None = None, rows: list[dict] | None = None) -> list[dict]:

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import adapters, cli_worker, console, journal, queue, run, watcher
+from fichero_builder import adapters, cli_worker, journal, queue, run, session, watcher
 
 MODELS = {"providers": ["claude-code", "codex", "antigravity"], "builder": {"provider": "claude-code", "model": "sonnet"},
           "codex-builder": {"provider": "codex", "model": "efficient-codex"}, "agy-builder": {"provider": "antigravity", "model": "default"}}
@@ -126,7 +126,7 @@ def test_a_claude_code_run_parked_on_its_limit_notes_it_for_the_overflow(tmp_pat
     brief = tmp_path / "b.txt"
     brief.write_text("step\n")
     (tmp_path / "wt").mkdir()
-    limited = {**__import__("fichero_builder.session", fromlist=["EMPTY"]).EMPTY, "started": True, "rate_limited": True}
+    limited = {**session.EMPTY, "started": True, "rate_limited": True}
     procs = run.Procs(start=lambda *a, **k: "%1", alive=lambda p: True, stop=lambda p: None, read=lambda: limited, sleep=lambda s: None)
     assert run.run(tmp_path, tmp_path / "wt", brief, name="w", model="sonnet", procs=procs, out=lambda s: None) == "parked"
     assert "claude-code" in json.loads((tmp_path / "state" / cli_worker.QUOTA_FILE).read_text())
@@ -141,6 +141,6 @@ def test_the_console_counts_tokens_per_provider():
             {"event": "cost", "ts": f"{day}T11:00:00", "provider": "codex", "tokens": 50, "usd": 0},
             {"event": "cost", "ts": f"{day}T11:00:00", "provider": "claude-code", "tokens": 7, "usd": 1.5},
             {"event": "cost", "ts": "2000-01-01T11:00:00", "provider": "codex", "tokens": 9, "usd": 0}]
-    assert console.provider_usage(rows) == [{"provider": "claude-code", "sessions": 1, "tokens": 7, "usd": 1.5},
+    assert cli_worker.provider_usage(rows) == [{"provider": "claude-code", "sessions": 1, "tokens": 7, "usd": 1.5},
                                             {"provider": "codex", "sessions": 2, "tokens": 150, "usd": 0.0}]
-    assert watcher.refusals(watcher.Spend(day_usd=5) if hasattr(watcher, "Spend") else None, "codex", "efficient-codex", "codex") == []
+    assert watcher.refusals(watcher.Spend(day_usd=5), "codex", "efficient-codex", "codex") == []

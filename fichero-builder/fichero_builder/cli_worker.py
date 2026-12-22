@@ -43,6 +43,14 @@ def prompt_text(brief: str, trailer: str) -> str:
             "End your turn with the line DONE <short sha of the branch head>, or WAITING: <one line> when you need an answer.")
 
 
+def tail(path, n: int = 65536) -> str:
+    """The last `n` bytes of the CLI's log: each tick reads the end, never the whole file (ponytail: a `tokens used` line older than that is missed)."""
+    with open(path, "rb") as f:
+        f.seek(0, 2)
+        f.seek(max(0, f.tell() - n))
+        return f.read().decode(errors="replace")
+
+
 def parse_log(text: str, exit_code: int | None, earlier: int = 0) -> dict:
     """The session-state dict `run` reads, from the CLI's output. It is idle once the process has exited; a non-zero exit whose output
     names a quota or a limit is `rate_limited`; tokens are the CLI's own count (the last `tokens used N`), plus earlier runs' (no price: 0 USD)."""
@@ -75,7 +83,8 @@ def cli_procs(*, root, provider: str, model: str, trailer: str, log_dir, cfg: di
     def launch(prompt: str) -> str:
         log_dir.mkdir(parents=True, exist_ok=True)
         if st["log"]:
-            st["earlier"] = parse_log(st["log"].read_text(errors="replace"), 0, st["earlier"])["tokens"]
+            st["earlier"] = parse_log(tail(st["log"]), 0, st["earlier"])["tokens"]
+            st["log"].unlink()  # its tokens are carried in `earlier`
         st["n"] += 1
         st["exit_reads"] = 0
         st["log"] = log_dir / f"{provider}-{st['n']}.log"
@@ -95,7 +104,7 @@ def cli_procs(*, root, provider: str, model: str, trailer: str, log_dir, cfg: di
             return None
         code = st["proc"].poll()
         st["exit_reads"] += code is not None
-        return parse_log(st["log"].read_text(errors="replace"), code, st["earlier"])
+        return parse_log(tail(st["log"]), code, st["earlier"])
 
     def alive(handle) -> bool:
         """Running, or exited less than LINGER reads ago: `run` reads the DONE line (and nudges one that is missing) before it calls the worker gone."""
@@ -116,6 +125,19 @@ def cli_procs(*, root, provider: str, model: str, trailer: str, log_dir, cfg: di
 
     return Procs(start=start, alive=alive, stop=stop, read=read,
                  head=lambda: _head(st["wt"]) if st["wt"] else "", tell=tell)
+
+
+def provider_usage(rows: list[dict], day: str = "") -> list[dict]:
+    """Today's worker sessions per provider from the journal's `cost` rows: sessions, tokens, USD (0 for a subscription CLI)."""
+    day = day or time.strftime("%Y-%m-%d")
+    out: dict[str, dict] = {}
+    for r in rows:
+        if r.get("event") == "cost" and str(r.get("ts", "")).startswith(day) and r.get("provider"):
+            u = out.setdefault(r["provider"], {"provider": r["provider"], "sessions": 0, "tokens": 0, "usd": 0.0})
+            u["sessions"] += 1
+            u["tokens"] += int(r.get("tokens") or 0)
+            u["usd"] = round(u["usd"] + float(r.get("usd") or 0), 4)
+    return sorted(out.values(), key=lambda u: u["provider"])
 
 
 def note_quota(state_dir, provider: str, now: float | None = None) -> None:
