@@ -7,6 +7,7 @@ enum ActionVerbRows3 {
         "pattern update": "pattern.update",
         "project add layer": "project.add_layer",
         "project allow cloud": "project.allow_cloud",
+        "project save scoped recipes": "project.save_scoped_recipes",
         "project save setup": "project.save_setup",
         "project start": "project.start",
         "provider create": "provider.create",

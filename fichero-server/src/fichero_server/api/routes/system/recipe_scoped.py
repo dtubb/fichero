@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,10 +13,13 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action as
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write
 from fichero_server.api.routes.document.format_import import ErrorDetail as _ErrorDetail
-from fichero_server.api.routes.system.recipes import _library
 from fichero_server.db import Database
 
 router = APIRouter(prefix="/recipes")
+
+
+def _library(db: Database) -> Path:
+    return Path(db.path).parent
 
 
 class ScopeRule(BaseModel):

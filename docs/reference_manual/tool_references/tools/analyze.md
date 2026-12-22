@@ -61,6 +61,7 @@ Custom vision analysis
 | `reference_values` | object | — | Known values to match. (Not shown in the editor.) |
 | `save_to_db` | boolean | yes | Save to library. |
 | `save_to_file` | boolean | no | Export to file. |
+| `target_language` | string | — | The language tag a translation is into; the artifact records it, so a translation into one language is never done for another. (Not shown in the editor.) |
 | `temperature` | number | 0.7 | Creativity. |
 | `thinking_mode` | string | off | Chain-of-thought reasoning depth. One of: off, short, medium, long. |
 | `together` | array | — | Every reading of one step as {key, prompt}: on a cloud model the page is read once and answers them all, and each run takes its own. (Not shown in the editor.) |

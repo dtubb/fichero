@@ -2363,5 +2363,29 @@
     "surface": "Segment editor and Reader context menus; Inspector",
     "action": "reading.ground_truth",
     "surface_home": "drafted"
+  },
+  "GET /api/recipes/project/scoped": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "a project's recipe per language and script (#8323); the CLI and MCP tools exist, the app's Recipes list and Inspector line are queued",
+    "spec": "docs/contributor_manual/specs/source/recipes-run.md",
+    "surface": "Recipes list; Inspector",
+    "surface_home": "drafted"
+  },
+  "PUT /api/recipes/project/scoped": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "a project's recipe per language and script (#8323); the CLI and MCP tools exist, the app's Recipes list and Inspector line are queued",
+    "spec": "docs/contributor_manual/specs/source/recipes-run.md",
+    "surface": "Recipes list; Inspector",
+    "surface_home": "drafted"
+  },
+  "GET /api/recipes/project/scoped/plan": {
+    "class": "app-todo",
+    "area": "recipes",
+    "why": "a project's recipe per language and script (#8323); the CLI and MCP tools exist, the app's Recipes list and Inspector line are queued",
+    "spec": "docs/contributor_manual/specs/source/recipes-run.md",
+    "surface": "Recipes list; Inspector",
+    "surface_home": "drafted"
   }
 }
