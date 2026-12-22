@@ -107,3 +107,19 @@ def test_lane_why_is_one_formula_for_held_and_done_waiting():
     assert cl.lane_why({}, {"state": "done", "why": " "}) == "done, waiting for the check"
     assert cl.lane_why({}, {"state": "red", "why": "a\nb"}) == "red: a"
     assert cl.lane_why({}, None) == "finished" and cl.lane_why({"paused": True}, cur) == "paused"
+
+
+def test_a_compute_writes_the_state_it_was_started_for_not_one_swapped_in_after(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(console, "ROOT", tmp_path)
+    monkeypatch.setattr(queue, "load", lambda: [])
+    gate = threading.Event()
+    monkeypatch.setattr(console, "api_status", lambda *a, **k: (gate.wait(10), {"full": True})[1])
+    started = {"at": 0.0, "data": None}
+    monkeypatch.setattr(console, "_STATUS", started)
+    console.status_cached()
+    later = {"at": 0.0, "data": None}
+    monkeypatch.setattr(console, "_STATUS", later)  # the next test's fresh state, while this compute still runs
+    gate.set()
+    assert _wait(lambda: started["data"]), "the compute never landed in the state it was started for"
+    assert later["data"] is None
