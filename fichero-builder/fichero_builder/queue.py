@@ -3857,19 +3857,22 @@ def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str
 
 
 GATHER_TOLD: list = [0.0]  # the oldest wait a `train-gathering` row was written for: one row a spell
+GATHER_DUE: list = [0.0, 0.0]  # [that oldest wait, when the train was first seen due]: gather_min counts from the second (#8279)
 
 
 def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     """local.train.gathers-what-is-near (#7762: 163 of 226 trains carried one step while the fixed rungs, 13 min a green train, were
     paid per train). With `[train].gather_min`, a train that is due but has room (fewer steps than `max_steps`) does not start
-    while a step of another lane is in its check or review now and the oldest waiting step has waited under gather_min minutes: the
+    while a step of another lane is in its check or review now and the train has been due under gather_min minutes (counted from when it was first due, not from the oldest step's arrival): the
     steps about to pass ride with it. Never for a second train, a step marked `train_due`, or with nothing in a check. One
     `train-gathering` row a spell."""
     g = train_areas.overlay(TRAIN[0], area).gather_min
     if g <= 0 or base_tid or not waiting or len(waiting) >= TRAIN[0].max_steps or any(s.get("train_due") for _l, s in waiting):
         return False
     oldest = min(s.get("train_since", 0) for _l, s in waiting)
-    if _now() - oldest >= g * 60:
+    if GATHER_DUE[0] != oldest:
+        GATHER_DUE[:] = [oldest, _now()]  # `_is_due` asks only once the train is due: the gather wait starts now, not at the oldest step's arrival
+    if _now() - GATHER_DUE[1] >= g * 60:
         return False
     near = lone.near(waiting, load(), _ours, TRAIN[0].by_area)
     if near and GATHER_TOLD[0] != oldest:
@@ -3881,7 +3884,7 @@ def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
 
 def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = frozenset()) -> tuple[str, list] | None:
     """local.train.one-area-per-train: (area, its waiting steps) of the next train, None when none is due. Docs first, at once (no
-    min_steps, no max_wait); an area passed over by 3 trains boards next; after an app train an "other" step that waits boards; else
+    min_steps, no max_wait) unless `[train.docs]` is set: then it waits as `due` says, a short wait (#8279); an area passed over by 3 trains boards next; after an app train an "other" step that is due boards first (a lone one waits as `due` says, #8279); else
     the area whose oldest step has waited longest. The other areas start as `due` says, each by its own recent results."""
     groups: dict = {}
     held = tip_watch.held_areas()  # an open tip-watch escape: that area boards nothing until the tip is green
@@ -3890,7 +3893,7 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = f
             groups.setdefault(area, []).append(p)
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
-    ready = {a: g for a, g in groups.items() if a == "docs" or AREA_SKIPS.get(a, 0) >= 3 or (a == "other" and LAST_AREA[0] == "app" and not base_tid)
+    ready = {a: g for a, g in groups.items() if (a == "docs" and "docs" not in TRAIN[0].areas) or AREA_SKIPS.get(a, 0) >= 3
              or _is_due(g, _mem(a)[1][-5:], base_tid, 0, a)}
     if not ready:
         return None
