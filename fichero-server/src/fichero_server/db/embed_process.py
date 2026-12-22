@@ -469,6 +469,10 @@ def fork_from_seed(target: tuple[str, str], args: tuple) -> tuple[Connection, _S
     return Connection(ours.detach()), _SeedWorker(pid, seed.pid)
 
 
+#: How a refusal for a model that is not in the cache begins (#8458); the words after it say what is happening now.
+NOT_DOWNLOADED = "The search model is not downloaded yet"
+
+
 class RemoteEmbedder:
     """Stands where fastembed's `TextEmbedding` stood: `embed(texts)` returns one vector per text."""
 
@@ -489,8 +493,7 @@ class RemoteEmbedder:
         if not _cached(self.model_name, self._cache_dir):  # also under the fake-init test switch: a test fakes the cache too
             # A forked child that downloads dies with the threads it was forked beside (LanceDB's event loop: "Bad file
             # descriptor", #6218): the app's download job fetches it in the engine, and the embed waits for it.
-            raise EmbedderUnavailable("The search model is not downloaded yet: it is being fetched, and embedding for "
-                                      "search waits for it.")
+            raise EmbedderUnavailable(f"{NOT_DOWNLOADED}; the caller starts its download.")
         # forked by the seed, never by the running engine (#6237)
         seeded = fork_from_seed((__name__, "_serve"), (self.model_name, self._cache_dir, self._threads,
                                                        _child_env(self.model_name, self._cache_dir)))
