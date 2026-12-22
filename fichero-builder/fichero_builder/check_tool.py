@@ -623,7 +623,7 @@ def _runners_for_slot(cfg: Config) -> tuple:
     i = SLOT[0] % len(r)
     ring = r[i:] + r[:i]
     if not _dead(ring[0]):
-        return (ring[0], *by_idleness(ring[1:], cfg))  # its own runner first; the fallbacks idlest first
+        return machines_.spread(ring, _runner_rows(), cfg.runner_min_free_ram_gb)  # local.runners.spread-by-load: idle runners in the slot's order, then the busier, idlest first
     # its own runner is down: the next FREE gate dir first, one no other held slot owns (2026-11-27 18:17-18:57: the Air was down and
     # its slot queued on imac:~/fichero-gate behind slot 1's run while imac:~/fichero-gate2 was idle)
     owned = _owned(cfg)

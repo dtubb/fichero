@@ -366,13 +366,47 @@ def test_build_hosts_and_fallback_runners_go_idlest_first_and_a_down_or_short_of
     assert check_tool._build_hosts(cfg) == ("imac:~/g", "local", "m1:~/g", "m4:~/g"), "no rows: the configured order"
 
 
-def test_a_ladder_keeps_its_own_runner_first_and_tries_the_idlest_next(monkeypatch):
+def test_a_ladder_keeps_its_own_runner_first_while_it_is_idle_and_tries_the_idlest_next(monkeypatch):
     from fichero_builder import check_tool
-    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(6.0), "m1:~/g": _row_of(7.9), "m4:~/g": _row_of(1.0)})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(1.0), "m1:~/g": _row_of(7.9), "m4:~/g": _row_of(0.5)})
     cfg = check_tool.Config(remotes=("imac:~/g", "m1:~/g", "m4:~/g"))
     monkeypatch.setattr(check_tool.SLOT, "v", [0])
     monkeypatch.setattr(check_tool, "_DEAD", {})
     assert check_tool._runners_for_slot(cfg) == ("imac:~/g", "m4:~/g", "m1:~/g")
+
+
+# local.runners.spread-by-load (#8426)
+def test_the_next_rung_goes_to_the_idle_pro_while_the_imac_is_busy(monkeypatch):
+    cfg = check_tool.Config(remotes=("imac:~/g", "pro:~/g"))
+    monkeypatch.setattr(check_tool.SLOT, "v", [0])
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(6.0), "pro:~/g": _row_of(0.4)})
+    assert check_tool._runners_for_slot(cfg) == ("pro:~/g", "imac:~/g")
+
+
+def test_with_both_runners_idle_the_order_is_the_slots_own(monkeypatch):
+    cfg = check_tool.Config(remotes=("imac:~/g", "pro:~/g"))
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(0.8), "pro:~/g": _row_of(0.1)})
+    for slot, want in ((0, ("imac:~/g", "pro:~/g")), (1, ("pro:~/g", "imac:~/g"))):
+        monkeypatch.setattr(check_tool.SLOT, "v", [slot])
+        assert check_tool._runners_for_slot(cfg) == want
+
+
+def test_a_runner_with_no_fresh_row_is_not_picked_before_one_with_a_row(tmp_path, monkeypatch):
+    """The Pro's last row is older than ROUTE_ROW_S (the freshness limit): it is read as no row, and the imac, busy but known, goes first."""
+    import json
+    cfg = check_tool.Config(remotes=("pro:~/g", "imac:~/g"))
+    monkeypatch.setattr(check_tool.SLOT, "v", [0])
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    now = time.time()
+    f = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t))  # noqa: E731
+    row = lambda r, age, load: {"event": "runner", "runner": r, "ts": f(now - age), "reachable": True, "load": load, "cores": 8, "free_ram_gb": 8.0}  # noqa: E731
+    journal.path().write_text("".join(json.dumps(r) + "\n" for r in (row("pro:~/g", check_tool.ROUTE_ROW_S + 60, 0.0), row("imac:~/g", 10, 6.0))))
+    assert check_tool._runners_for_slot(cfg) == ("imac:~/g", "pro:~/g")
+    journal.path().write_text("".join(json.dumps(r) + "\n" for r in (row("pro:~/g", 10, 0.0), row("imac:~/g", 10, 6.0))))
+    assert check_tool._runners_for_slot(cfg) == ("pro:~/g", "imac:~/g")
 
 
 def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, monkeypatch):

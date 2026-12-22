@@ -310,3 +310,24 @@ def pytest_row(run: Callable) -> Callable:
                            exit_code=res.get("exit_code"), not_run=bool(res.get("not_run")))
         return res
     return wrapped
+
+
+IDLE_PER_CORE = 0.25  # local.runners.spread-by-load: a runner under this load per core is idle: the slot's own order stands among the idle
+
+
+def spread(entries: tuple, rows: dict, min_free_ram_gb: float) -> tuple:
+    """local.runners.spread-by-load (#8426): `entries` in the order a rung tries them: the idle runners first in their given order, then the busy ones
+    by load per core, then a runner that is unreachable or short of memory, then one with no row (`rows` holds only rows under ROUTE_ROW_S old).
+    No rows at all: unchanged."""
+    if not rows:
+        return entries
+
+    def key(e: str):
+        r = rows.get(e)
+        if r is None:
+            return (3, 0.0)
+        if not r.get("reachable") or r.get("free_ram_gb", 0) < min_free_ram_gb:
+            return (2, 0.0)
+        per = r["load"] / max(1, r["cores"])
+        return (0, 0.0) if per < IDLE_PER_CORE else (1, per)
+    return tuple(sorted(entries, key=key))
