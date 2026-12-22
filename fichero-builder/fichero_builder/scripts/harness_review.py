@@ -26,7 +26,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder holding fichero_builder
-from fichero_builder import cli_worker, codex, journal, land_tool, models, review_lenses, scratch  # noqa: E402
+from fichero_builder import cli_worker, codex, journal, land_tool, models, review_lenses, scratch, train  # noqa: E402
 from fichero_builder.client import CHECKOUT as ROOT  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -231,13 +231,15 @@ def run_group(prompt: str, cwd: str) -> subprocess.CompletedProcess:
 
 shadow: list[str] = [x for g in kept for x in g.get("shadow", [])]
 results: list[dict] = []
-prose_only = review_lenses.docs_only(changed)
+# #8219: the same classifier the train uses: only docs/ and top-level .md that no guard reads, and only prose suffixes, skip the model (a prompt, AGENTS.md or a guard input is code)
+_paths = review_lenses.paths_of(changed)
+prose_only = train.area_of(_paths, tuple(rules.get("check", {}).get("build_paths", ())), rules.get("check", {}).get("guard_inputs", {})) == "docs" and all(p.lower().endswith((".md", ".mdx", ".rst")) for p in _paths)
 try:
     blocked = False
     for i, (gbase, gtip) in enumerate(groups, 1):  # every group runs, so all findings go back at once; READY = every group READY
         cwd = tempfile.mkdtemp(prefix="review-", dir=scratch_dir)  # fresh, empty, mode 700, never under ~: no CLAUDE.md or settings to obey
         try:
-            if prose_only:  # #8219: .md, .mdx and .rst only: the guards judge it, no model pass
+            if prose_only:  # #8219: docs area and only .md, .mdx, .rst paths: the guards judge it, no model pass
                 r = subprocess.CompletedProcess([], 0, "READY (docs-only diff: no model review)\nREADY", "")
             else:
                 r = run_group(prompt_for(i, gbase, gtip), cwd)
