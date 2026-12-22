@@ -414,6 +414,8 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   other: a 153-page A4 manuscript used to hold every page's bitmap at once (about 5 GB) before the model saw one. *Test:*
   `fichero-server/tests/unit/workflows/test_vision_data_uri_off_the_loop.py::test_a_requested_page_is_the_only_page_rasterized` (a generated 153-page
   PDF, page 117 asked, one page drawn, the page 117 marker comes back).
+- `runner.memory.region-of-a-pdf-page-is-drawn-from-its-book` — **[OK]** (#8268) a region (band) of a PDF page child, which has no picture file, is cut from the page drawn out of its book, and only the band is drawn (200 dpi), never the whole page. *Test:* `fichero-server/tests/unit/media/test_region_crops.py::TestAPdfPageParent::test_a_band_of_page_two_carries_only_its_own_marker`.
+- `runner.surface.a-declined-pdf-page-keeps-the-others` — **[OK]** (#8268) a whole-PDF vision read keeps the pages that were read when one is declined: the result carries `page_failures` naming the failed page, with a note and a warning, so two successes and one actionable failure come back. *Test:* `fichero-server/tests/unit/workflows/test_review_step_precise_errors_8113.py::test_a_declined_middle_page_keeps_two_successes_and_one_actionable_failure`.
 - `runner.import.a-pdf-is-every-one-of-its-pages` — **[OK]** (#8268) importing a PDF makes one page child for every page pdfium counts, whether or not text
   extraction worked: a scan with no text layer used to stay one document and setup counted "Pages 1" for 153. An extractor that returns fewer pages than
   pdfium is filled with blank children, and the pages created announce a library change so the cached Start plan counts them. *Test:*

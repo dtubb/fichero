@@ -9,6 +9,7 @@ import pytest
 from fichero_server.llm import LLMConfig
 from fichero_server.llm.read_guard import ModelText
 from fichero_server.models import Artifact, DocType, Document, FileType
+from tests.pdf_writer import write_pdf
 from fichero_server.workflows.tools.vision_base import (
     VISION_ERROR_KEY_REFUSED, VisionToolConfig, classify_vision_failure, process_vision,
 )
@@ -87,7 +88,7 @@ def test_classify_vision_failure_reads_the_status_code():
 @pytest.mark.asyncio
 async def test_a_whole_pdf_page_that_renders_empty_is_refused_before_any_call(tmp_path, test_package, db):
     pdf = tmp_path / "book.pdf"
-    pdf.write_bytes(b"%PDF-1.4 stub")
+    write_pdf(pdf, ["one", "two", "three"])
     doc = Document(name="book.pdf", doc_type=DocType.file, file_type=FileType.pdf, path=str(pdf))
     db.save(doc)
     vision = AsyncMock(return_value="never")
@@ -119,3 +120,30 @@ async def test_a_content_filter_answer_is_one_call_and_a_typed_refusal(tmp_path,
     assert not result["text"]
     kept = [a for a in db.query(Artifact, document_id=page.id) if a.artifact_type == "transcription"]
     assert [a.content for a in kept] == ["Yten dixo el testigo"]
+
+
+@pytest.mark.asyncio
+async def test_a_declined_middle_page_keeps_two_successes_and_one_actionable_failure(tmp_path, test_package, db):
+    """#8268: three pages, the middle answer filtered: the result keeps both readings, names page 2 and says what to do."""
+    pdf = tmp_path / "book.pdf"
+    write_pdf(pdf, ["one", "two", "three"])
+    doc = Document(name="book.pdf", doc_type=DocType.file, file_type=FileType.pdf, path=str(pdf))
+    db.save(doc)
+    vision = AsyncMock(side_effect=[ModelText("first page", "stop"), ModelText("", "content_filter"), ModelText("third page", "stop")])
+    with (
+        patch(f"{MODULE}._pdf_page_to_data_uri_async", new=AsyncMock(return_value="data:image/png;base64,AAAA")),
+        patch("fichero_server.llm.vision", new=vision),
+    ):
+        outcome = await process_vision(
+            files=[str(pdf)], documents=[doc.model_dump(mode="json")], prompt="Review.",
+            llm_config=LLMConfig(provider="openrouter", model="vendor/model", api_key="k"), library_path=test_package,
+            task_id=None,
+            tool_config=VisionToolConfig(artifact_type="transcription", update_page_content=True,
+                                         trigger_embedding=False, supports_apple_vision=True),
+            vision_mode="llm")
+    result = outcome["results"][0]
+    assert vision.await_count == 3
+    assert "first page" in result["text"] and "third page" in result["text"]
+    assert [(f["page"], f["error_kind"]) for f in result["page_failures"]] == [(2, "refusal")]
+    assert "another model" in result["page_failures"][0]["error"] and "page 2" in result["page_failures"][0]["error"]
+    assert "error" not in result
