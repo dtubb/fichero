@@ -19,7 +19,7 @@ def _fake():
 
         return run
 
-    return {"slow": {"delay": 0.02}, "fast": {"delay": 0.002}}, prepare
+    return {"slow": {"delay": 0.1}, "fast": {"delay": 0.002}}, prepare
 
 
 def _absent():
@@ -33,7 +33,7 @@ def test_median_of_repeats_ceiling_and_profile():
     assert fake["ceiling"]["variant"] == "fast" and fake["ceiling"]["settings"] == {"delay": 0.002}
     assert fake["ceiling"]["speedup_vs_first"] > 2
     first = fake["variants"]["slow"]
-    assert first["median_wall_s"] >= 0.02 and first["peak_rss_mb"] > 0 and len(first["profile_top20"]) > 0
+    assert first["median_wall_s"] >= 0.1 and first["peak_rss_mb"] > 0 and len(first["profile_top20"]) > 0
     assert all("load_before" in r for r in first["runs"])
 
 
