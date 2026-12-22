@@ -98,6 +98,15 @@ def test_a_message_after_the_cli_exited_starts_it_again_with_the_words(tmp_path)
         time.sleep(0.05)
     text = seen.read_text()
     assert "first" in text and "the fix round" in text and procs.read()["tokens"] == 0
+    assert sorted(f.name for f in (tmp_path / "logs").iterdir()) == ["codex-2.log"], "the earlier run's log is removed when the next starts"
+    procs.stop(h)
+    assert list((tmp_path / "logs").iterdir()) == [] and procs.read() is None, "the last log goes when the run stops"
+
+
+def test_the_log_tail_reads_only_the_end_and_starts_on_a_whole_line(tmp_path):
+    f = tmp_path / "l.log"
+    f.write_text("tokens used: 9,999\n" + "x" * 100 + "\n12,3\n")
+    assert cli_worker.tail(f, 20) == "12,3\n" and cli_worker.tail(f, 10_000).startswith("tokens used")
 
 
 def test_the_token_count_adds_up_across_a_restart():

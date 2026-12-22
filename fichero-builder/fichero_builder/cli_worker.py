@@ -43,12 +43,14 @@ def prompt_text(brief: str, trailer: str) -> str:
             "End your turn with the line DONE <short sha of the branch head>, or WAITING: <one line> when you need an answer.")
 
 
-def tail(path, n: int = 65536) -> str:
+def tail(path: Path, n: int = 65536) -> str:
     """The last `n` bytes of the CLI's log: each tick reads the end, never the whole file (ponytail: a `tokens used` line older than that is missed)."""
     with open(path, "rb") as f:
         f.seek(0, 2)
         f.seek(max(0, f.tell() - n))
-        return f.read().decode(errors="replace")
+        cut = f.tell() > 0
+        text = f.read().decode(errors="replace")
+    return text.split("\n", 1)[-1] if cut and "\n" in text else text  # the window starts mid-line: drop the cut line
 
 
 def parse_log(text: str, exit_code: int | None, earlier: int = 0) -> dict:
@@ -122,6 +124,9 @@ def cli_procs(*, root, provider: str, model: str, trailer: str, log_dir, cfg: di
                 p.wait(10)
             except subprocess.TimeoutExpired:
                 p.kill()
+        if st["log"]:
+            st["log"].unlink(missing_ok=True)  # the run's last log goes with the run; `read` then returns None
+            st["log"] = None
 
     return Procs(start=start, alive=alive, stop=stop, read=read,
                  head=lambda: _head(st["wt"]) if st["wt"] else "", tell=tell)
