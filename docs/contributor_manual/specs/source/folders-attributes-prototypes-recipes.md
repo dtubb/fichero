@@ -66,7 +66,7 @@ the steps here are the ones that close them.
 
 - **One ancestor walk.** `models/node_prototypes.py::nearest_ancestor` walks `parent_id` upward. The attribute value
   walk (`effective_node_attributes`), the kind walk (`resolve_node_prototype`) and the direction cascade
-  (`llm/language_policy.py::stated_direction_source`) call it. Nothing else does.
+  (`llm/language_policy.py::stated_source`) call it. Nothing else does.
 - **Attributes.** `effective_node_attributes` answers every field of a node as `{value, origin, from, source}`, with
   `origin` one of `here`, `inherited`, `default`, `empty`. Only a field its prototype marks `inherits` walks up.
   `workflows/attribute_sources.py` records who set a value as `by: person` or `by: machine` (with the run, the model
@@ -237,13 +237,12 @@ disagree: where a field shows a fact, it reads the fact.
   `fichero-server/tests/unit/models/test_prototype_cascade_kind.py`,
   `fichero-server/tests/unit/api/test_effective_attributes_cascade.py` (the walk, for kinds and values);
   test_one_chain_for_every_fact_8350.py, test_no_fact_is_resolved_outside_the_one_walk (to write).
-- `source.inherit.language-and-script-walk-folders` — **[PARTIAL]** (#8350, #4938; Fichero Server) a language or a
+- `source.inherit.language-and-script-walk-folders` — **[OK]** (#8350, #4938, #8352; Fichero Server) a language or a
   script stated on a folder is the answer for every item, region and line under it that states none, as a direction
-  already is. *Built:* direction reads the nearest folder above the page (#5172); `PUT /api/source-settings` writes
-  a language or script on a folder. *Not built:* reading it: `resolve_language` and `resolve_script` are given the
-  page and the project and no folder, so the value written is read by nothing below. *Test:*
-  `fichero-server/tests/unit/llm/test_language_cascade_levels.py` (the rungs built);
-  test_one_chain_for_every_fact_8350.py, test_a_folders_language_and_script_reach_its_pages_and_lines (to write).
+  already is. `resolve_language` and `resolve_script` take the nearest folder above the page as their source rung,
+  after the page's own and before the project's. *Test:*
+  `fichero-server/tests/unit/api/test_folder_settings_are_inherited_8352.py`;
+  `fichero-server/tests/unit/llm/test_language_cascade_levels.py` (the rungs).
 - `source.inherit.material-period-hands-per-level` — **[GAP]** (#8352; Fichero Server) material, period and hands can
   be stated on a folder, a sub-folder and an item, and resolve by the chain; the project's Set Up answers are the
   project rung, not a separate store. Today they are project answers alone (`recipe/setup.yaml`, `recipes/hands.py`).

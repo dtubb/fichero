@@ -411,7 +411,7 @@ what the loss report named), one for each format that goes both ways:
   `tests/unit/formats/test_alto.py::TestTheAltoRoundTrip` (5 tests). Outlines held since #6799
   (measured 2026-11-20, before it: a Kraken line whose outline has a median of 71 points came back as
   a 4-point box, with nothing named); see `source.format.alto-out-outlines`. Not yet: (#8185, source model review 2026-12-19) malformed geometry is not refused: a polygon on a page of width zero raises `ZeroDivisionError`, and seven coordinate numbers become three points with the seventh dropped (`formats/alto.py`). Built with `source.format.alto-refuses-malformed-geometry`.
-- `source.format.rich-pagexml-alto-round-trip` — **[OK]** (#8318) a rich PAGE or ALTO file keeps its ranked, scored and typed content through a library: PAGE TextEquiv in `index` order with `conf` (rank 0 is the newest `created` on import), PlainText as the regularised reading, region `@type`, table cell roles and region `textLineOrder` (`Segment.line_progression`); page language, script and direction land on a document that has none; ALTO keeps `String@WC`, `SUBS_*`, `HYP`, `ALTERNATIVE` and `STYLEREFS` with the Styles. What the library has no place for (page `textLineOrder`, entity customs, nested or unordered reading-order groups, Comments, ALTO hyphenation, `NamedEntityTag`) is named in the import result's `not_imported`; export does not list them, because the library does not retain them. *Test:* `tests/unit/formats/test_rich_probe_round_trip_8318.py` (13 tests).
+- `source.format.rich-pagexml-alto-round-trip` — **[OK]** (#8318) a rich PAGE or ALTO file keeps its ranked, scored and typed content through a library: PAGE TextEquiv in `index` order with `conf` (rank 0 is the newest `created` on import), PlainText as the regularised reading, region `@type`, table cell roles and region `textLineOrder` (`Segment.line_progression`); page language, script and direction land on a document that has none; ALTO keeps `String@WC`, `SUBS_*`, `HYP`, `ALTERNATIVE` and `STYLEREFS` with the Styles. What the library has no place for (page `textLineOrder`, entity customs, nested or unordered reading-order groups, Comments, ALTO hyphenation, `NamedEntityTag`) is named in the import result's `not_imported`; export does not list them, because the library does not retain them. *Test:* `tests/unit/formats/test_rich_probe_round_trip_8318.py` (12 tests).
 - `source.format.round-trip-tei` — **[OK]** (#4945) the TEI round trip holds. *Built:* segments with their granularity
   and nesting, language, script and direction, the text byte for byte, shapes and baselines to the pixel, the reading
   order and words inside their line come back, each compared with the model page and not with the writer's output
@@ -571,7 +571,7 @@ Open questions from the review of 2026-11-20:
 
 Each format (one import and one export behaviour each)
 - `source.format.pagexml-in` · `source.format.pagexml-out` — **[OK]** (→ #4944). `pagexml-in` is pinned by
-  `test_pagexml_real_file.py::TestReadingARealFile` (13 tests) against **OCR-D ground truth**, not a
+  `test_pagexml_real_file.py::TestReadingARealFile` (12 tests) against **OCR-D ground truth**, not a
   file we wrote: a lookalike would test our idea of the format. Reading 2013 and 2019 namespaces,
   writing 2019 (the choice is empirical — see the note at the writer).
 - `source.format.alto-in` — **[PARTIAL]** (→ #4944), pinned by `test_alto.py::TestReadingARealAltoFile` against a
