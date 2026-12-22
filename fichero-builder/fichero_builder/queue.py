@@ -711,10 +711,7 @@ def _working(handles: dict) -> int:
     """#6589 reliab-1 + local.flow.writers-are-not-capped-by-checks: the lanes with a live session whose cursor step is a writer: sent or
     fixing, queued for that session, or blocked/red (the window stays open). A step past DONE (checks, review, the train) holds none,
     nor does a window idle at a prompt (its steps landed, or its cursor step parked)."""
-    every = load()
-    lanes = {x["id"]: x for x in every}
-    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) \
-        - lane_priority.waiting_continuations(every, handles)  # local.flow.priority-admission
+    lanes = {x["id"]: x for x in load()}; return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
 
 
 def never_checked(x: dict, st: dict) -> bool:
@@ -1308,8 +1305,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 return False
         s.pop("held", None)
         try:
-            if h is not None and lane_priority.yields(lane, handles) and _working(handles) >= workers_n:
-                return True  # local.flow.priority-admission: the free slot goes to the priority head first
+            if h is not None and lane_priority.yields(lane, handles) and _working(handles) >= workers_n: return True  # local.flow.priority-admission: the free slot goes to the priority head first
             if h is None:
                 if _now() < s.get("start_after", 0):  # #6589: a failed start waits out its backoff
                     return True
@@ -1504,10 +1500,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s["left"] = []
             return block(s, f"the worker left part(s) {bad} that the brief does not have (its parts: {sorted(parts_of(Path(s['brief']).read_text()))}); "
                             "send it back to name the parts it did not do, or retry")
-        s.pop("train_cleared", None)  # new work: an earlier train's clearance does not cover it
-        move(s, "done", "")
-        if moved := tree_check(lane, s, handles, procs):  # an alert to read; the step goes on: the stray write was not in its tree
-            stray_alert(lane["id"], s["step"], moved)
+        s.pop("train_cleared", None); move(s, "done", "")  # new work: an earlier train's clearance does not cover it
+        if moved := tree_check(lane, s, handles, procs): stray_alert(lane["id"], s["step"], moved)  # an alert to read; the step goes on: the stray write was not in its tree
         if lane_priority.yields(lane, handles):  # local.flow.priority-yield-at-done: the head and the checks stay; a red becomes a fix brief for a later session
             _close_idle(lane, s, handles, procs, "a priority head waits for the slot")
     if s["state"] == "done" and not s.get("train_cleared") and (lane["paused"] or next((x.get("paused") for x in load() if x["id"] == lane["id"]), False)):

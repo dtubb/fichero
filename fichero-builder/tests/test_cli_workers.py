@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 import stat
 import subprocess
 import time
@@ -10,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import adapters, cli_worker, console, journal, models, queue, run, watcher
+from fichero_builder import adapters, cli_worker, console, journal, queue, run, watcher
 
 MODELS = {"providers": ["claude-code", "codex", "antigravity"], "builder": {"provider": "claude-code", "model": "sonnet"},
           "codex-builder": {"provider": "codex", "model": "efficient-codex"}, "agy-builder": {"provider": "antigravity", "model": "default"}}
