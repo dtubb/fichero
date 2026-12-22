@@ -454,7 +454,6 @@ def main(argv=None) -> int:
         journal.STATE = Path(a.state) if a.state else journal.STATE
         import tomllib
 
-        from fichero_builder import try_run
         root = Path(a.root).resolve()
         old = lambda: check_tool.worker_swift_test(a.root, check_tool.load(root), a.suite, a.wait_min)  # noqa: E731
         rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
