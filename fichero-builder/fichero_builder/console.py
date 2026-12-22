@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, fleet, journal, load_profile, machines, queue, review_page
+from fichero_builder import check_tool, client, console_light, fleet, journal, load_profile, machines, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -1249,39 +1249,7 @@ STATUS_TTL_S = 3.0
 
 
 def status_light(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:
-    """#8331: the answer while the full one (api_status: git, gh, tmux per lane) is still computing. One newest-first pass over the rows
-    that stops when every lane's last landing, the last landing and the heartbeat are found; no subprocess, no worktree read. Per lane:
-    state, step, why, age and last landing. `partial` says the rest is still loading."""
-    now = now or time.time()
-    want = {x["id"] for x in lanes}
-    mine: dict = {}
-    land = tick = None
-    for r in reversed(rows):
-        ev = r.get("event")
-        if ev == "queue" and r.get("state") == "landed":
-            land = land or r
-            if r.get("lane") in want:
-                mine.setdefault(r["lane"], r)
-        elif ev == "loop" and r.get("state") == "tick":
-            tick = tick or r
-        if land and tick and len(mine) == len(want):
-            break
-    out = []
-    for x in lanes:
-        cur = x["steps"][x["cursor"]] if x["cursor"] < len(x["steps"]) else None
-        why = (cur or {}).get("why", "").strip().splitlines()
-        m = mine.get(x["id"])
-        age = int(now - cur["entered_at"]) if cur and cur.get("entered_at") else None
-        out.append({"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "done": cur is None,
-                    "step": cur["step"] if cur else "-", "state": cur["state"] if cur else "done",
-                    "why": "paused" if x.get("paused") else "finished" if cur is None else f"{cur['state']}: {why[0][:160]}" if why else cur["state"],
-                    "age_s": age, "elapsed_s": age,
-                    "last_landed": {"ts": m["ts"], "step": m.get("step", "")} if m else None,
-                    "steps": [], "queued": [], "last_action": None, "worktree": x.get("worktree", ""), "title": "", "usd": 0})
-    return {"partial": True, "lanes": out, "last_land": {"ts": land["ts"], "lane": land.get("lane"), "step": land.get("step", "")} if land else None,
-            "heartbeat": tick["ts"] if tick else None, "console": [], "events": [], "lock_waits": [], "lane_usage": [], "machines": MACHINES,
-            "loop_lanes": LOOP_LANES, "alerts": {"count": 0, "owner_count": 0}, "open_alerts": [], "tip": [], "loop_on": bool(tick) and now - _secs(tick["ts"]) <= LOOP_STALE_S,
-            "spend_today_usd": 0, "last_check": None, "last_review": None, "last_land_git": None, "closed_today_git": [], "lanes_note": f"{len(lanes)} lane(s), loading the rest"}
+    return console_light.light(rows, lanes, now, MACHINES, LOOP_LANES, LOOP_STALE_S, _secs)
 
 
 def _status_recompute() -> dict:
@@ -1300,28 +1268,19 @@ def _status_background() -> None:
 
 
 def status_cached() -> dict:
-    """#6498, #6589 (owner 2026-12-01: the page took 14 s to over 90 s at load 57): one compute serves STATUS_TTL_S. Once an answer exists a
-    request never waits for a recompute: past the TTL it gets the last answer with `status_age_s` and one background thread recomputes
-    (stale-while-revalidate). The first-ever request gets `status_light` (#8331): no request waits for a compute."""
+    """#6498, #6589, #8331: one compute serves STATUS_TTL_S. A request never waits for a compute: past the TTL it gets the last answer
+    with `status_age_s` (stale-while-revalidate), the first-ever one gets `status_light`; one background thread recomputes."""
     d = _STATUS["data"]
-    if d is None:  # #8331: the first-ever request gets the light answer at once; the full one is computed in the background
-        if _STATUS_LOCK.acquire(blocking=False):
-            try:
-                threading.Thread(target=_status_background, daemon=True).start()
-            except BaseException:
-                _STATUS_LOCK.release()
-                raise
-        return status_light(rows_of(ROOT), queue.load())
-    age = time.time() - _STATUS["at"]
-    if age <= STATUS_TTL_S:
+    age = time.time() - _STATUS["at"] if d is not None else 0.0
+    if d is not None and age <= STATUS_TTL_S:
         return d
-    if _STATUS_LOCK.acquire(blocking=False):  # one recompute in flight; a request that finds the lock taken just serves the stale answer
+    if _STATUS_LOCK.acquire(blocking=False):  # one compute in flight; a request that finds the lock taken just serves what it has
         try:
             threading.Thread(target=_status_background, daemon=True).start()
         except BaseException:  # a thread that never started never releases the lock
             _STATUS_LOCK.release()
             raise
-    return {**d, "status_age_s": round(age, 1)}
+    return status_light(rows_of(ROOT), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
 
 
 def _cache() -> Path:
