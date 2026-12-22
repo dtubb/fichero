@@ -25,6 +25,7 @@ from __future__ import annotations
 
 # EntityType import placed here so future authors see the KG mapping next
 # to the section table below.
+from fichero_server.llm.language_policy import UNKNOWN_LANGUAGE_INSTRUCTION
 from fichero_server.knowledge.mentions import entities_mentioned_in, page_mentions, sync_source_documents
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import EntityType
@@ -3541,7 +3542,7 @@ def _make_registered(section: dict[str, Any]):
         # Expose the prompt for transparency. The JSON-schema portion is a
         # parser contract — editing the prompt is allowed but breaking the
         # schema_key or shape will cause silent parse failures.
-        default_prompt=_build_section_prompt(section, "Spanish"),
+        default_prompt=_build_section_prompt(section, UNKNOWN_LANGUAGE_INSTRUCTION),
         sort_order=10 + _SECTIONS.index(section),
     )(_tool)
 

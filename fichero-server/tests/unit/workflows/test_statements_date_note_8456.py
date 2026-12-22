@@ -1,8 +1,8 @@
 """The dates pass's note (volume years, page date) is context, never content (#8456)."""
 
 from fichero_server.histdate import years_from_name
-from fichero_server.workflows.tools.extract_svo_only import ground_date_items
-from fichero_server.workflows.tools.extractors import _SECTION_BY_KEY, _build_section_prompt
+from fichero_server.workflows.tools.extract_svo_only import _SECTION_BY_KEY, ground_date_items
+from fichero_server.workflows.tools.extractors import _build_section_prompt
 
 
 def test_a_download_stamp_is_no_volume_year():

@@ -221,14 +221,14 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
 
 ### C. Statements: one of the names says or is said something, on its line
 
-- `kg.statements.subject-is-a-page-name` — **[PARTIAL]** (#8456; OK again when the dates-pass rows below are grounded) a statement's subject is one of the page's
+- `kg.statements.subject-is-a-page-name` — **[OK]** a statement's subject is one of the page's
   names, the agent of the verb, never a pronoun or a date; a dated statement with no subject
   goes to the one person or organisation named in its words; the page is read as running text
   and each statement rests on its line through the offset map
   (`source.job.find-statements.not-a-date-or-swapped`). *Tests:*
   `fichero-server/tests/unit/workflows/test_statements_dates_not_subjects.py`,
   `fichero-server/tests/unit/knowledge/test_name_quality.py`.
-- `kg.statements.grounded` — **[PARTIAL]** (#8456; the dates pass's rows get the same check) the verb and object are spans on the page, the object
+- `kg.statements.grounded` — **[OK]** the verb and object are spans on the page, the object
   at most 25 words, a place or date is kept only when the page states it
   (`svo_quality.claim_rejection`, `ungrounded_span`, `_date_is_on_the_page`). *Test:*
   `fichero-server/tests/unit/workflows/test_svo_write_quality.py`.
@@ -301,18 +301,18 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   single or multi-select, the table filters by state, and a machine actor is refused by
   `claim.transition`. Built: the routes and batch routes; not built: the table's verbs and
   filter, the refusal.
-- `kg.dates.volume-years-from-real-names` — **[GAP]** (#8456, #5514) a folder or file name's
+- `kg.dates.volume-years-from-real-names` — **[OK]** (#8456, #5514) a folder or file name's
   timestamp, such as a download, export or scan stamp (`drive-download-20261222T132325Z-1-001`),
   is never a volume year; only a declared date or a name whose year stands alone or in a
   range (`Libro 1764-1770`) counts. *Test:*
   `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_download_stamp_is_no_volume_year`.
-- `kg.dates.date-rows-grounded` — **[GAP]** (#8456) a date the dates pass keeps is written on the
+- `kg.dates.date-rows-grounded` — **[OK]** (#8456) a date the dates pass keeps is written on the
   page (its year, or its words as written); a date only in the prompt's note is never written.
   *Test:* `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_date_row_not_on_the_page_is_dropped`.
-- `kg.dates.note-is-context-not-content` — **[GAP]** (#8456) the page/volume note helps place a
+- `kg.dates.note-is-context-not-content` — **[OK]** (#8456) the page/volume note helps place a
   yearless date; on a page with no date the pass returns nothing, and no claim's subject is a
   date. *Test:* `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_page_without_a_date_gets_no_row_from_the_note`.
-- `kg.lang.no-default-output-language` — **[GAP]** (#8456) prose follows the segment's language,
+- `kg.lang.no-default-output-language` — **[OK]** (#8456) prose follows the segment's language,
   else the declared project languages; never a hard-coded default such as Spanish. *Test:*
   `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_no_section_prompt_defaults_to_spanish`.
 

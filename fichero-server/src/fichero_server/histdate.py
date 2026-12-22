@@ -615,9 +615,11 @@ def years_from_name(name: str | None) -> list[int]:
     entirely 1915). The candidates go to the weekday, which picks among them.
     A span over 50 years is not a volume and gives nothing.
     """
+    # A download, export or scan stamp (20261222T132325Z, 20261222132325) is a clock reading, not a volume's year (#8456).
+    named = re.sub(r"(?<!\d)\d{8}[T_-]?\d{4,6}Z?(?!\d)", " ", name or "")
     found = [
         int(m.group(1))
-        for m in re.finditer(r"(?<!\d)(\d{4})(?:\d{4})?(?!\d)", name or "")
+        for m in re.finditer(r"(?<!\d)(\d{4})(?:\d{4})?(?!\d)", named)
         if YEAR_MIN <= int(m.group(1)) <= YEAR_MAX
     ]
     if not found:
