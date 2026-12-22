@@ -15,6 +15,7 @@ def store(monkeypatch, tmp_path):
 
 def _card(cer):
     return Card(id="hf:acme/syriac-line", pin={"hf": "acme/syriac-line", "revision": "main"},
+                jobs=frozenset({"read-a-line"}), scripts=None, material=frozenset(),
                 languages=frozenset({"syr"}), cer_published=cer, note="syriac-line", source="hugging-face")
 
 
