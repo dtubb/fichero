@@ -50,13 +50,15 @@ class PdfPage:
     in points from the page's top-left corner, y at the first line's baseline; a ``\\n`` in the text starts a
     line below; ``turn`` is in degrees counter-clockwise about (x, y), so 90 runs the text up the page. ``fill``
     paints the whole page in one (r, g, b) of 0..1. ``rects`` are filled rectangles as (x0, y0, x1, y1, (r, g, b))
-    from the top-left corner. ``annotations`` are the page's `PdfAnnotation`s in file order."""
+    from the top-left corner. ``crop`` is the CropBox as (x0, y0, x1, y1) from the unrotated page's top-left corner,
+    left out of the file when not given. ``annotations`` are the page's `PdfAnnotation`s in file order."""
 
     texts: list[tuple] = field(default_factory=list)
     size: tuple[float, float] | None = None
     rotation: int = 0
     fill: tuple[float, float, float] | None = None
     rects: list[tuple] = field(default_factory=list)
+    crop: tuple[float, float, float, float] | None = None
     annotations: list[PdfAnnotation] = field(default_factory=list)
 
 
@@ -191,10 +193,14 @@ def pdf_bytes(
             stream = encrypt(stream)
         content = add(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
         annotations = [add(_annotation(note, height, add)) for note in page.annotations]
+        crop_box = b""
+        if page.crop is not None:
+            x0, top, x1, bottom = page.crop
+            crop_box = b" /CropBox [%g %g %g %g]" % (x0, height - bottom, x1, height - top)
         page_numbers.append(add(
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %g %g] /Rotate %d /Contents %d 0 R"
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %g %g]%s /Rotate %d /Contents %d 0 R"
             b" /Resources << /Font << /F1 3 0 R >> >> /Annots [%s] >>"
-            % (width, height, page.rotation, content, b" ".join(b"%d 0 R" % number for number in annotations))
+            % (width, height, crop_box, page.rotation, content, b" ".join(b"%d 0 R" % number for number in annotations))
         ))
     catalog = b"<< /Type /Catalog /Pages 2 0 R"
     if page_labels:
