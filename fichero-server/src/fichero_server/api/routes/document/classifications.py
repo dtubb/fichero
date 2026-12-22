@@ -407,6 +407,10 @@ def _invert_restore(
 def _action_create_value(
     db: Database, params: ClassificationCreateRequest, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
+    from fichero_server.models.entity_taxonomy import TREES
+
+    if params.dimension in TREES and (ctx.run_id or ctx.via_mcp):
+        raise HTTPException(403, "a person makes the categories; a model proposes into them and never creates one")
     value = create_value_impl(db, params)
     after = _snap_value(value)
     spec = ChangeSpec(

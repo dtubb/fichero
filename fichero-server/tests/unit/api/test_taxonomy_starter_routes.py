@@ -51,3 +51,19 @@ def test_a_category_decision_covers_the_proposals_beneath_it_and_nothing_else(db
                           lambda eid, key: registry.invoke(db, "taxonomy.decide_membership", {"entity_id": eid, "category_key": key, "accept": True}, ui).audit_id)
     assert out["decided"] == [es[0].id, es[1].id] and len(out["audit_ids"]) == 2
     assert [db.get(KnowledgeEntity, e.id).memberships[0].state for e in es] == ["accepted", "accepted", "proposed"]
+
+
+def test_a_model_or_agent_never_imports_a_starter_tree(db):
+    import asyncio
+
+    import pytest
+    from fastapi import HTTPException
+
+    from fichero_server.api.routes.entity.taxonomy import import_starter_tree
+
+    for ctx in (ActionContext(actor="model", library_path="/lib/test.fichero", run_id="r1"),
+                ActionContext(actor="agent", library_path="/lib/test.fichero", via_mcp=True)):
+        with pytest.raises(HTTPException) as e:
+            asyncio.run(import_starter_tree("aat_objects", "en", db, ctx))
+        assert e.value.status_code == 403
+    assert [v for v in db.query(ClassificationValue) if v.key.startswith("aat_objects.")] == []

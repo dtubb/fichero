@@ -137,3 +137,18 @@ def test_a_classification_snapshot_is_put_back_by_undo_alone(db):
                 registry.invoke(db, name, params, ctx)
             assert e.value.status_code == 403
     assert db.get(ClassificationValue, "forged") is None
+
+
+def test_a_model_or_agent_never_creates_a_category(db):
+    import fichero_server.api.routes.document.classifications  # noqa: F401  (registers classification.*)
+
+    for ctx in (ActionContext(actor="model", library_path=LIB, run_id="r1"),
+                ActionContext(actor="agent", library_path=LIB, via_mcp=True)):
+        for dim in ("thing_category", "person_category"):
+            with pytest.raises(HTTPException) as e:
+                registry.invoke(db, "classification.create", {"dimension": dim, "key": "statues", "label": "Statues"}, ctx)
+            assert e.value.status_code == 403
+    assert [v for v in db.query(ClassificationValue) if v.key == "statues"] == []
+    ui = ActionContext(actor="ui", library_path=LIB)
+    assert registry.invoke(db, "classification.create",
+                           {"dimension": "thing_category", "key": "statues", "label": "Statues"}, ui).result["key"] == "statues"
