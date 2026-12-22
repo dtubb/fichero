@@ -6566,6 +6566,10 @@ Runner health is one answer:
   `test_a_fit_canary_on_one_runner_does_not_end_a_down_fact_set_for_the_only_kept_runner` and
   `test_the_runner_row_the_canary_and_the_dead_mark_agree_on_one_runner`: two machines with two gate dirs each over one
   fake ssh; today the first clears `swift-down.json` and the third reads three answers.
+  Fixed 2026-12-22 for probe admission only (#8420; 23:30 train 232957 ran every rung for 11 min and `swift_tests` then refused
+  because every runner was benched): a probe train boards only when a Swift runner is eligible now, that is, not every Swift
+  machine is benched (a fit canary newer than the fault lifts the bench). The bullet stays [BROKEN] for the rest. Test:
+  `fichero-builder/tests/test_train_queue.py::test_no_probe_train_boards_while_every_swift_machine_is_benched_until_a_newer_fit_canary`.
 - `local.reliable.retry-only-on-a-fit-runner` [BROKEN] (#6589; test review A1; the retry ran on four gate dirs of a
   machine the router had dropped for an unreadable build tree) — the one retry of a Swift run that gave no verdict goes
   only to a runner the one answer says fits. With none, the rung is held after the one call. Today, with exactly one
