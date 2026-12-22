@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, stuck_why, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -2287,10 +2287,10 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
             since = since or time.time()
             RUNNER_IDLE[tid] = since
             if pids and time.time() - since >= IDLE_KILL_S:
-                if _ssh(host, "kill -9 " + " ".join(map(str, pids)), 30, probe=True).returncode:
+                if not (killed := stuck_why.kill(_ssh, host, pids))[0]:
                     continue  # nothing was killed: no stuck report; the next look tries again
                 mark_test_host_stale(host, "a stalled Swift run was killed")
-                hit["why"] = f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)"
+                hit.update(procs=killed[1], why=f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)")
                 return
     finally:
         RUNNER_IDLE.pop(tid, None)
@@ -2415,9 +2415,9 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         stop.set()
         if watch:
             watch.join(IDLE_POLL_S + 60)
-    if hit:
-        journal.append("check", state="build-remote-stuck", rung=name, runner=host, detail=hit["why"])
-        return {"ok": False, "skipped": False, "stuck": hit["why"], "remote": host, "results": [r]}
+    if hit:  # local.reliable.stuck-run-says-why: the row has the last 40 lines, the processes and the phase; the alert, the phase and last line
+        journal.append("check", state="build-remote-stuck", rung=name, runner=host, detail=f"{hit['why']}; {(ev := stuck_why.evidence(r, hit['procs']))['why']}", **{k: ev[k] for k in ("phase", "last_lines", "procs")})
+        return {"ok": False, "skipped": False, "stuck": f"{hit['why']}; {ev['why']}", "remote": host, "results": [r]}
     if r["exit_code"] == 255:
         _host_mark(host, True)  # no connect failure was seen, but the runner stopped answering: no ladder tries it for HOST_DOWN_S
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=r["stderr_tail"][-200:])

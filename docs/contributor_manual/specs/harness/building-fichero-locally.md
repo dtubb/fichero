@@ -6818,6 +6818,14 @@ A rules edit, a restart:
   fault row. Tests: `fichero-builder/tests/test_stuck_runner.py::test_a_killed_run_names_the_last_started_unfinished_test_and_is_red_not_a_runner_fault`,
   `fichero-builder/tests/test_stuck_runner.py::test_a_killed_run_with_no_test_started_stays_a_runner_fault`,
   `fichero-builder/tests/test_stuck_runner.py::test_the_swift_test_plan_enables_test_timeouts`.
+- `local.reliable.stuck-run-says-why` [OK] (#8422, #8426; Swift runs killed as an idle tree on 12-22 left only the CPU fact) — before the idle
+  watcher kills a stuck run it records each process of the tree with its state and command; the `build-remote-stuck` row then carries the
+  last 40 lines of the run's output (`last_lines`), those processes (`procs`) and the phase read from the output (`phase`: resolve, build,
+  sign or test, with the case name for a test; `unknown` when no line shows one). The row's detail, and so the alert, quotes the phase and the
+  last line. Tests: `fichero-builder/tests/test_stuck_runner.py::test_a_stuck_run_row_carries_the_last_40_lines_the_processes_and_a_resolve_phase`,
+  `fichero-builder/tests/test_stuck_runner.py::test_a_stuck_run_ending_in_a_test_case_start_has_the_test_phase_and_the_case_name`,
+  `fichero-builder/tests/test_stuck_runner.py::test_the_build_and_sign_phases_are_read_from_the_last_matching_line_and_no_log_falls_back_to_the_row_tail`,
+  `fichero-builder/tests/test_stuck_runner.py::test_the_idle_watch_records_each_killed_process_with_its_state_and_command`.
 - `local.reliable.every-rules-key-says-restart-or-per-tick` [GAP] (#6589; test review E2 and K3; two tests have opposite
   names for one function) — every table and key of the committed `harness.toml` is in one of two lists in the code: read
   again each tick, or restart the loop. A key in neither fails the test, and the manual's table of what a rules edit
