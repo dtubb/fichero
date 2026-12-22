@@ -208,7 +208,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
         if got is not None:
             pass  # a gate built it while GitHub's share was full
-        elif kind in SWIFT and (switched := not gated and len([t for t in INFRA_AT if clock() - t < INFRA_WINDOW_S]) >= INFRA_SWITCH_N) and \
+        elif kind in SWIFT and (not gated and len([t for t in INFRA_AT if clock() - t < INFRA_WINDOW_S]) >= INFRA_SWITCH_N) and \
                 (g := gate_route(repo, head, pinned, kind, args, cfg))[0] is not None:
             got, out["where"] = g  # #8422: GitHub's infra keeps failing: the builder's runners until a GitHub run succeeds
             journal.append("try-switch", lane=lane, to=out["where"], infra=len(INFRA_AT), detail=f"{len(INFRA_AT)} GitHub infra results in the last hour: the Swift try goes to {out['where']} (report-only)")
