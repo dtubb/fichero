@@ -10652,6 +10652,36 @@
       },
       {
         "method": "GET",
+        "path": "/recipes/project/scoped",
+        "operation_id": "read_scoped_api_recipes_project_scoped_get",
+        "summary": "Read Scoped",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "ScopedRecipes"
+      },
+      {
+        "method": "PUT",
+        "path": "/recipes/project/scoped",
+        "operation_id": "save_scoped_api_recipes_project_scoped_put",
+        "summary": "Save Scoped",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "ScopedRecipes",
+        "response_model": "ScopedRecipes"
+      },
+      {
+        "method": "GET",
+        "path": "/recipes/project/scoped/plan",
+        "operation_id": "scoped_plan_api_recipes_project_scoped_plan_get",
+        "summary": "Scoped Plan",
+        "path_params": [],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "ScopedPlan"
+      },
+      {
+        "method": "GET",
         "path": "/recipes/project/start",
         "operation_id": "get_start_plan_api_recipes_project_start_get",
         "summary": "Get Start Plan",

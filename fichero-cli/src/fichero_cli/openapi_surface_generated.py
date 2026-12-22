@@ -15287,6 +15287,48 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("read-scoped")
+    def recipes_read_scoped_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Read Scoped (GET /api/recipes/project/scoped)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/recipes/project/scoped"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("save-scoped")
+    def recipes_save_scoped_put(
+        ctx: typer.Context,
+        pins: Optional[str] = typer.Option(None, '--pins', help='page id -> recipe id: a page set by hand to a recipe keeps it. JSON.'),
+        recipes: Optional[str] = typer.Option(None, '--recipes', help='Recipes. JSON.'),
+    ) -> None:
+        """Save Scoped (PUT /api/recipes/project/scoped)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/recipes/project/scoped"
+            params = None
+            payload = _build_json_payload({
+                "pins": pins,
+                "recipes": recipes,
+            }, {
+                "pins": {'additionalProperties': {'type': 'string'}, 'type': 'object', 'title': 'Pins', 'description': 'page id -> recipe id: a page set by hand to a recipe keeps it', 'x-cli-required': False},
+                "recipes": {'items': {'$ref': '#/components/schemas/ScopedRecipe'}, 'type': 'array', 'title': 'Recipes', 'x-cli-required': False},
+            }, required=True)
+            return client.request("PUT", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("scoped-plan")
+    def recipes_scoped_plan_get(
+        ctx: typer.Context,
+    ) -> None:
+        """Scoped Plan (GET /api/recipes/project/scoped/plan)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/recipes/project/scoped/plan"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("get-start-plan")
     def recipes_get_start_plan_get(
         ctx: typer.Context,

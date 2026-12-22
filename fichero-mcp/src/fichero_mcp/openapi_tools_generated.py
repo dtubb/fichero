@@ -7221,6 +7221,27 @@ def fichero_recipes_run_summary(
     return _rt.call("GET", f"/api/recipes/project/runs/{job_id}/summary")
 
 
+def fichero_recipes_read_scoped(
+) -> Any:
+    "Read Scoped\n\nThe project's recipes for one language or script each, and the pages set by hand to one.\n\nRoute: GET /api/recipes/project/scoped (toolset `recipes`; reads)."
+    return _rt.call("GET", "/api/recipes/project/scoped")
+
+
+def fichero_recipes_save_scoped(
+    *,
+    pins: Annotated[Optional[dict[str, Any]], Field(description='page id -> recipe id: a page set by hand to a recipe keeps it.')] = None,
+    recipes: Annotated[Optional[list[Any]], Field(description='Recipes.')] = None,
+) -> Any:
+    "Save Scoped\n\nSave the project's scoped recipes whole, in one audited, undoable step.\n\nRoute: PUT /api/recipes/project/scoped (toolset `recipes`; changes data, as the agent account when one exists)."
+    return _rt.call("PUT", "/api/recipes/project/scoped", json=_rt.body({"pins": pins, "recipes": recipes}))
+
+
+def fichero_recipes_scoped_plan(
+) -> Any:
+    'Scoped Plan\n\nWhat a Start on this project\'s pages does before it starts: how many pages go to each recipe, and the pages no recipe\ncovers, which use the project\'s own recipe ("no recipe for this language").\n\nRoute: GET /api/recipes/project/scoped/plan (toolset `recipes`; reads).'
+    return _rt.call("GET", "/api/recipes/project/scoped/plan")
+
+
 def fichero_recipes_get_start_plan(
     *,
     first_pages: Annotated[Optional[int], Field(description='plan Start on the first N pages of the project in Finder order ("run fewer pages", #6295); never with `folder_id`')] = None,
@@ -10954,6 +10975,9 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_recipes_runs", "recipes", "GET", "/api/recipes/project/runs", fichero_recipes_runs),
     GeneratedTool("fichero_recipes_run_status", "recipes", "GET", "/api/recipes/project/runs/{job_id}", fichero_recipes_run_status),
     GeneratedTool("fichero_recipes_run_summary", "recipes", "GET", "/api/recipes/project/runs/{job_id}/summary", fichero_recipes_run_summary),
+    GeneratedTool("fichero_recipes_read_scoped", "recipes", "GET", "/api/recipes/project/scoped", fichero_recipes_read_scoped),
+    GeneratedTool("fichero_recipes_save_scoped", "recipes", "PUT", "/api/recipes/project/scoped", fichero_recipes_save_scoped),
+    GeneratedTool("fichero_recipes_scoped_plan", "recipes", "GET", "/api/recipes/project/scoped/plan", fichero_recipes_scoped_plan),
     GeneratedTool("fichero_recipes_get_start_plan", "recipes", "GET", "/api/recipes/project/start", fichero_recipes_get_start_plan),
     GeneratedTool("fichero_recipes_start_project", "recipes", "POST", "/api/recipes/project/start", fichero_recipes_start_project),
     GeneratedTool("fichero_recipes_use_installed_instead", "recipes", "POST", "/api/recipes/project/start/use-instead", fichero_recipes_use_installed_instead),
