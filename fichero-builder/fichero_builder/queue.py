@@ -4369,8 +4369,8 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
     """The train's verdict onto its steps, under the queue lock: a cleared step goes back to `done` (its chain then rebases and lands it,
     in train order), a sent-back one gets its failure as `train_back` (the next tick sends it to the lane), an unjudged one waits again.
     A step whose head moved while the train ran (a newer `builder done`) is left alone."""
-    heads = {x["key"]: x["head"] for x in spec}
-    alerts: list[tuple] = []; files = queue_after.read_files(procs, load(), heads) if any(b.get("kind") == "conflict" for b in res.back.values()) else {}  # git diffs before the lock
+    heads, alerts = {x["key"]: x["head"] for x in spec}, []  # alerts: list of tuples
+    files = queue_after.read_files(procs, load(), heads) if any(b.get("kind") == "conflict" for b in res.back.values()) else {}  # git diffs before the lock
     with journal.Lock("queue"):
         lanes = load()
         for lane in lanes:
