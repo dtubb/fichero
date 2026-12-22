@@ -66,9 +66,11 @@ struct SyncedHostAskHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task(id: Key(path: libraryPath, hosts: registry.syncedHosts)) { refresh() }
+            #if os(macOS)
             .task(id: libraryPath.map { Warn(path: $0, words: registry.volumeWarnings[$0]) }) {
                 NewLibraryPanel.warnAtOpenIfNeeded(path: libraryPath, warning: libraryPath.flatMap { registry.volumeWarnings[$0] })
             }
+            #endif
             .sheet(item: Binding(get: { record.map(Ask.init) }, set: { if $0 == nil { later() } })) { ask in
                 SyncedHostAskSheet(record: ask.record, onConnected: { record = nil }, onLater: later)
             }
