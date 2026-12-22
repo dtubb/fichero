@@ -6276,7 +6276,7 @@ def real_procs(root) -> Procs:
             return "no registered pane"
         if not loop_cfg.get("tell"):  # the tracked `builder tell`
             from fichero_builder import tell as tell_mod
-            rc, out = tell_mod.send(lane["pane"], text)
+            rc, out = tell_mod.send(lane["pane"], text, feed=lane.get("feed"))
             return "" if rc == 0 else out
         try:
             r = subprocess.run([os.path.expanduser(loop_cfg["tell"]), lane["pane"], text[:780]], capture_output=True, text=True, timeout=60)
