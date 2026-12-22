@@ -148,6 +148,7 @@ def _wait(pred):
 
 def test_the_api_status_has_the_lanes_steps_spend_alerts_review_and_heartbeat(live):
     url, _ = live
+    console._status_recompute()  # #8331: a first request gets the light answer; these assert the full one
     st = json.loads(urllib.request.urlopen(url + "/api/status", timeout=5).read())
     a, b = st["lanes"]
     assert a["lane"] == "a" and a["step"] == "s1" and [s["step"] for s in a["steps"]] == ["s0", "s1"] and a["usd"] == 1.25 + 9.0
@@ -625,6 +626,7 @@ def test_api_status_is_served_from_a_three_second_cache_and_git_reads_are_once_p
     n = [0]
     real = console.api_status
     monkeypatch.setattr(console, "api_status", lambda *a, **k: n.__setitem__(0, n[0] + 1) or real(*a, **k))
+    console._status_recompute()  # #8331: the first request is the light answer; the full compute is this one
     for _ in range(3):
         urllib.request.urlopen(url + "/api/status", timeout=5).read()
     assert n[0] == 1, "three requests within the cache's life: one compute"
@@ -914,7 +916,12 @@ def test_a_slow_status_recompute_never_blocks_a_request_once_an_answer_exists(mo
     monkeypatch.setattr(console, "api_status", slow)
     monkeypatch.setattr(console, "rows_of", lambda root: [])
     monkeypatch.setattr(console.queue, "load", lambda: [])
-    assert console.status_cached() == {"n": 1}, "the first-ever request computes"
+    assert console.status_cached()["partial"] is True, "#8331: the first-ever request is the light answer; the compute runs in the background"
+    for _ in range(100):
+        if console._STATUS["data"] == {"n": 1}:
+            break
+        time.sleep(0.05)
+    assert console.status_cached() == {"n": 1}
     console._STATUS["at"] -= 60
     t0 = time.time()
     a, b = console.status_cached(), console.status_cached()

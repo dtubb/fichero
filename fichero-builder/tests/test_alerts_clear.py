@@ -71,6 +71,7 @@ def test_dismiss_through_the_console_clears_every_open_alert_of_the_same_kind_an
         req = urllib.request.Request(url + "/api/action", data=json.dumps({"verb": "alert", "args": {"id": ids[1], "action": "dismiss"}}).encode(),
                                      method="POST", headers={"Content-Type": "application/json", "X-Builder-Token": console.TOKEN})
         assert json.loads(urllib.request.urlopen(req, timeout=60).read())["ok"]
+        console._status_recompute()  # #8331: a first request is the light answer, which holds no alerts
         for _ in range(300):  # the verb runs in the console's thread: wait for it, as a person's refresh does
             st = json.loads(urllib.request.urlopen(url + "/api/status", timeout=10).read())
             if len(st["open_alerts"]) <= 1:

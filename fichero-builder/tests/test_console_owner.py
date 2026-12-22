@@ -105,6 +105,7 @@ def test_alerts_are_a_badge_count_and_a_page_grouped_by_kind_with_old_ones_folde
     assert [(g["kind"], g["n"]) for g in v["older"]] == [("runner mN unreachable", 2)], "over a day old: folded, grouped the same way"
     assert [a["id"] for a in v["asked_owner"]] == ["c-s-6"], "what the manager handed to the owner"
     assert _get(url, "/api/alerts")["count"] == 3
+    console._status_recompute()  # #8331: the first request is the light answer
     st = _get(url, "/api/status")
     assert st["alerts"] == {"count": 3, "owner_count": 1}
     page = _page()
@@ -150,6 +151,7 @@ def test_a_lanes_last_action_sits_in_its_row_and_the_action_log_is_one_page(live
     assert _post(url, "/api/action", {"verb": "pause", "args": {"lane": "a"}}, console.TOKEN)[0] == 200
     assert _wait(lambda: any(r.get("state") == "ended" for r in journal.read()))
     monkeypatch.setattr(console, "_STATUS", {"at": 0.0, "data": None})
+    console._status_recompute()  # #8331
     a, b = _get(url, "/api/status")["lanes"]
     assert {k: a["last_action"][k] for k in ("verb", "state", "ok", "rc", "detail")} == {"verb": "pause", "state": "ended", "ok": False, "rc": 1, "detail": "REFUSED: no lane"}
     assert a["last_action"]["ts"] and b["last_action"] is None, "the newest console row whose args name that lane"

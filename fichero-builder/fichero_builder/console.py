@@ -1248,6 +1248,42 @@ _STATUS_LOCK = threading.Lock()
 STATUS_TTL_S = 3.0
 
 
+def status_light(rows: list[dict], lanes: list[dict], now: float | None = None) -> dict:
+    """#8331: the answer while the full one (api_status: git, gh, tmux per lane) is still computing. One newest-first pass over the rows
+    that stops when every lane's last landing, the last landing and the heartbeat are found; no subprocess, no worktree read. Per lane:
+    state, step, why, age and last landing. `partial` says the rest is still loading."""
+    now = now or time.time()
+    want = {x["id"] for x in lanes}
+    mine: dict = {}
+    land = tick = None
+    for r in reversed(rows):
+        ev = r.get("event")
+        if ev == "queue" and r.get("state") == "landed":
+            land = land or r
+            if r.get("lane") in want:
+                mine.setdefault(r["lane"], r)
+        elif ev == "loop" and r.get("state") == "tick":
+            tick = tick or r
+        if land and tick and len(mine) == len(want):
+            break
+    out = []
+    for x in lanes:
+        cur = x["steps"][x["cursor"]] if x["cursor"] < len(x["steps"]) else None
+        why = (cur or {}).get("why", "").strip().splitlines()
+        m = mine.get(x["id"])
+        age = int(now - cur["entered_at"]) if cur and cur.get("entered_at") else None
+        out.append({"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "done": cur is None,
+                    "step": cur["step"] if cur else "-", "state": cur["state"] if cur else "done",
+                    "why": "paused" if x.get("paused") else "finished" if cur is None else f"{cur['state']}: {why[0][:160]}" if why else cur["state"],
+                    "age_s": age, "elapsed_s": age,
+                    "last_landed": {"ts": m["ts"], "step": m.get("step", "")} if m else None,
+                    "steps": [], "queued": [], "last_action": None, "worktree": x.get("worktree", ""), "title": "", "usd": 0})
+    return {"partial": True, "lanes": out, "last_land": {"ts": land["ts"], "lane": land.get("lane"), "step": land.get("step", "")} if land else None,
+            "heartbeat": tick["ts"] if tick else None, "console": [], "events": [], "lock_waits": [], "lane_usage": [], "machines": MACHINES,
+            "loop_lanes": LOOP_LANES, "alerts": {"count": 0, "owner_count": 0}, "open_alerts": [], "tip": [], "loop_on": bool(tick) and now - _secs(tick["ts"]) <= LOOP_STALE_S,
+            "spend_today_usd": 0, "last_check": None, "last_review": None, "last_land_git": None, "closed_today_git": [], "lanes_note": f"{len(lanes)} lane(s), loading the rest"}
+
+
 def _status_recompute() -> dict:
     data = api_status(rows_of(ROOT), queue.load())
     _STATUS.update(data=data, at=time.time())
@@ -1266,11 +1302,16 @@ def _status_background() -> None:
 def status_cached() -> dict:
     """#6498, #6589 (owner 2026-12-01: the page took 14 s to over 90 s at load 57): one compute serves STATUS_TTL_S. Once an answer exists a
     request never waits for a recompute: past the TTL it gets the last answer with `status_age_s` and one background thread recomputes
-    (stale-while-revalidate). Only the first-ever request waits, and requests that overlap it wait for that one compute."""
+    (stale-while-revalidate). The first-ever request gets `status_light` (#8331): no request waits for a compute."""
     d = _STATUS["data"]
-    if d is None:
-        with _STATUS_LOCK:
-            return _STATUS["data"] if _STATUS["data"] is not None else _status_recompute()
+    if d is None:  # #8331: the first-ever request gets the light answer at once; the full one is computed in the background
+        if _STATUS_LOCK.acquire(blocking=False):
+            try:
+                threading.Thread(target=_status_background, daemon=True).start()
+            except BaseException:
+                _STATUS_LOCK.release()
+                raise
+        return status_light(rows_of(ROOT), queue.load())
     age = time.time() - _STATUS["at"]
     if age <= STATUS_TTL_S:
         return d
