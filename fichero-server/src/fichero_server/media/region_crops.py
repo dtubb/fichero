@@ -146,22 +146,23 @@ def materialize_region_crop(
             with PdfPages(source) as pdf:
                 if pdf_page[1] >= pdf.count:
                     raise RegionCropUnavailable(f"{document.id}'s page {pdf_page[1] + 1} is not in {source.name}")
-                image = pdf.render(pdf_page[1], PDF_CROP_DPI / 72)
+                # Only the band is drawn, never the whole page.
+                cropped = pdf.render(pdf_page[1], PDF_CROP_DPI / 72, region=region.rect)
         else:
             # The parent in the frame the region was measured on (`media/upright.py`): raw unless the region says upright.
             image = open_in_frame(source, region_frame(region))
-        width, height = image.size
-        x, y, w, h = region.rect
-        box = (
-            int(round(x * width)), int(round(y * height)),
-            int(round((x + w) * width)), int(round((y + h) * height)),
-        )
-        if box[2] <= box[0] or box[3] <= box[1]:
-            raise RegionCropUnavailable(
-                f"{document.id}'s region is empty at the parent's size "
-                f"({width}x{height}): {region.rect}"
+            width, height = image.size
+            x, y, w, h = region.rect
+            box = (
+                int(round(x * width)), int(round(y * height)),
+                int(round((x + w) * width)), int(round((y + h) * height)),
             )
-        cropped = image.crop(box)
+            if box[2] <= box[0] or box[3] <= box[1]:
+                raise RegionCropUnavailable(
+                    f"{document.id}'s region is empty at the parent's size "
+                    f"({width}x{height}): {region.rect}"
+                )
+            cropped = image.crop(box)
         crop_width, crop_height = cropped.size
 
         import tempfile
