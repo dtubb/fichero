@@ -113,7 +113,7 @@ def test_a_whole_page_prompt_ends_with_the_pages_source_note(monkeypatch):
 
     from fichero_server.db import db_manager
     from fichero_server.llm import language_policy
-    from fichero_server.workflows.tools import vision_base
+    from fichero_server.workflows.tools import page_source as vision_base
 
     monkeypatch.setattr(db_manager, "get_database", lambda _p: SimpleNamespace(get=lambda _m, _i: object()))
     monkeypatch.setattr(language_policy, "read_document_language",

@@ -98,6 +98,7 @@ except ImportError:
 # Import from llm_base - the parent layer
 from fichero_server.llm import cloud_pages  # noqa: E402
 from fichero_server.llm.failure import kind_of  # noqa: E402
+from fichero_server.workflows.tools.page_source import page_direction, page_reading_source, with_source_note  # noqa: E402,F401
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
     # Port and config definitions
     BASE_INPUT_PORTS,
@@ -3790,81 +3791,6 @@ def _current_page_image_of(library_path: str, doc_id: str) -> Any:
         return None
 
 
-def page_direction(library_path: str | None, doc_id: str | None) -> dict[str, str]:
-    """The page's direction as the keyword Kraken's line finding takes (`source.onboard.direction-chosen`, #5728):
-    stated on the page, its source or the project (setup's `directions`), else worked out from its script, by the
-    one cascade every caller reads (`direction_rungs`). Nothing for left to right, an unknown page or none known,
-    so a stand-in segmenter that takes no direction still stands in."""
-    if not library_path or not doc_id:
-        return {}
-    try:
-        from fichero_server.api.routes.document.segment_readings import direction_rungs
-        from fichero_server.db import db_manager
-        from fichero_server.llm.language_policy import STATUS_UNKNOWN, resolve_direction
-        from fichero_server.models import Document
-
-        db = db_manager.get_database(library_path)
-        document = db.get(Document, doc_id)
-        if document is None:
-            return {}
-        resolved = resolve_direction(document=document, **direction_rungs(db, document))
-    except Exception as exc:  # noqa: BLE001 -- the lines are still found, left to right, and the log says why
-        logger.warning("page_direction: no direction for %s: %s", doc_id, exc)
-        return {}
-    said = resolved.language if resolved.status != STATUS_UNKNOWN else None
-    return {"direction": said} if said and said != "ltr" else {}
-
-
-def page_source_note(library_path: str | None, doc_id: str | None) -> str:
-    """The source note a whole-page prompt ends with (#8408): the page's own recorded language, its resolved script and
-    direction, and the script's reading guide, from the one builder every reading path uses (`llm/reading_prompt`).
-    "" when the page records no language: the step's default is not a fact about the page."""
-    if not library_path or not doc_id:
-        return ""
-    try:
-        from fichero_server.db import db_manager
-        from fichero_server.llm.language_policy import read_document_language
-        from fichero_server.llm.reading_prompt import guide_note, source_hint
-        from fichero_server.models import Document
-
-        document = db_manager.get_database(library_path).get(Document, doc_id)
-        said = read_document_language(document) if document is not None else None
-        if said is None or not said.is_known:
-            return ""
-        source = page_reading_source(library_path, doc_id)
-        hint = source_hint(said.language, source.get("script"), source.get("direction"))
-        if not hint:
-            return ""
-        return "The page is written in " + hint[len(" (in "):-1] + "." + guide_note(said.language, source.get("script"))
-    except Exception as exc:  # noqa: BLE001 -- the page is read without the note, and the log says why
-        logger.warning("page_source_note: no note for %s: %s", doc_id, exc)
-        return ""
-
-
-def page_reading_source(library_path: str | None, doc_id: str | None) -> dict[str, str]:
-    """The resolved script and direction of a page, as the keywords `read_lines` and `re_ask` take for the reading prompt
-    (`llm/reading_prompt.source_hint`, #8408). The same cascade as `page_direction`; a script nothing states is left out."""
-    out = dict(page_direction(library_path, doc_id))
-    if not library_path or not doc_id:
-        return out
-    try:
-        from fichero_server.db import db_manager
-        from fichero_server.llm.language_policy import STATUS_UNKNOWN, resolve_script, stated_source
-        from fichero_server.models import Document
-        from fichero_server.models.source_declarations import project_facts
-
-        db = db_manager.get_database(library_path)
-        document = db.get(Document, doc_id)
-        if document is not None:
-            resolved = resolve_script(document=document, project=project_facts(db),
-                                      source=stated_source(lambda i: db.get(Document, i), document, "script"))
-            if resolved.status != STATUS_UNKNOWN and resolved.language:
-                out["script"] = resolved.language
-    except Exception as exc:  # noqa: BLE001 -- the lines are still read, with the language alone, and the log says why
-        logger.warning("page_reading_source: no script for %s: %s", doc_id, exc)
-    return out
-
-
 class _KrakenPageGate:
     """ONE gate for the whole engine process (#5846, review 246): transcribe fans out one file per `process_vision`
     call, so a gate made per call let four pages in. It lets in as many pages as the seam does
@@ -4474,11 +4400,7 @@ async def process_vision(
                 values.append(None)
                 return _outcome()
             doc_id_for_file = _page_doc_id or resolve_path_to_doc(path_to_doc, file_path)
-            _source_note = page_source_note(library_path, doc_id_for_file)
-            if _source_note:  # the same words every reading path says about the source (#8408)
-                shared = f"{shared}\n\n{_source_note.strip()}"
-                final_prompt = f"{shared}\n\n{page_context}" if page_context else shared
-                cloud_pages.shared_prefix.set(shared)
+            shared, final_prompt = with_source_note(shared, page_context, library_path, doc_id_for_file)  # #8408
             # A segment's own picture (#5604) is read as it is: the page's edited image never
             # replaces it, and the page's cached read never answers for it.
             _segment_target = segment_target_of(
@@ -4938,8 +4860,7 @@ async def process_vision(
                             image_path,
                             _wl.as_geometry(found, _w, _h, provider=effective_config.provider,
                                             model=effective_config.model),
-                            effective_config, language=language,
-                            **page_reading_source(library_path, doc_id_for_file),
+                            effective_config, language=language, **page_reading_source(library_path, doc_id_for_file),
                             **({"apple": True} if lines_read_by == "apple" else {}),
                             granularity=read_granularity, page_image=_lines_on, fragments=fragment_text,
                             working_image=_working_rendition_of(library_path, doc_id_for_file),
@@ -5071,8 +4992,7 @@ async def process_vision(
                             from fichero_server.llm.line_reader import read_lines
 
                             result = await read_lines(
-                                image_path, result, effective_config, language=language,
-                                **page_reading_source(library_path, doc_id_for_file),
+                                image_path, result, effective_config, language=language, **page_reading_source(library_path, doc_id_for_file),
                                 **({"apple": True} if lines_read_by == "apple" else {}),
                                 granularity=read_granularity, fragments=fragment_text,
                                 working_image=_working_rendition_of(library_path, doc_id_for_file),
@@ -6330,8 +6250,7 @@ async def process_vision(
         output_files.extend(_outcome["output_files"])
         page_records.extend(_outcome["page_records"])
         notes.extend(_outcome.get("notes") or [])
-        if _outcome.get("reading_prompt") and _outcome["reading_prompt"] not in _reading_prompts:
-            _reading_prompts.append(_outcome["reading_prompt"])  # every reading run records its prompt (#8408)
+        _reading_prompts.extend(p for p in [_outcome.get("reading_prompt")] if p and p not in _reading_prompts)  # #8408
 
     # The deferred page-content write for fan-in documents — see the note where
     # `_fan_in_indices_by_doc` is built. One write per document, joining its

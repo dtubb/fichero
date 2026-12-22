@@ -352,7 +352,7 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
                               "output_files": [], "page_records": [], "notes": [], "lines_sent": 0,
                               "reading_prompts": []}
     from fichero_server.workflows.builder import _is_remote_model, vision_slot
-    from fichero_server.workflows.tools.vision_base import page_reading_source
+    from fichero_server.workflows.tools.page_source import page_reading_source
 
     async def _one_page(index: int, file_path: str) -> dict[str, Any]:
         """One page's review: its rows for `result` and its counts, merged in page order by the caller."""
