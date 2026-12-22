@@ -173,3 +173,13 @@ def test_an_unfit_runner_and_an_unreachable_one_hold_with_both_reasons(state, mo
     assert r["not_run"] and not r["ok"] and r.get("held") and {h for h, _ in tried} == {"m4:~/g"}
     assert "imac:~/g" in r["held"] and "crashed before connecting" in r["held"] and "m4:~/g" in r["held"], r["held"]
 
+
+
+def test_a_probe_that_fails_over_to_the_other_runner_credits_no_green(state, monkeypatch):
+    """local.check.swift-probe-uses-smoke: credit_green=False survives the hand-off to another runner, so the probe never counts toward SWIFT_UP_GREENS."""
+    check_tool._swift_down_write({"down": True, "runner": "imac:~/g", "since": "t", "reason": "x"})
+    tried = []
+    _by_host(monkeypatch, {"imac:~/g": (GREEN, CRASHED), "m4:~/g": GREEN}, tried)
+    r = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g", "m4:~/g")), ("S/t",), bypass_bench=True, credit_green=False)
+    assert r["ok"] and [h for h, c in tried if c == "test-without-building"] == ["imac:~/g", "m4:~/g"], "it did fail over"
+    assert (check_tool.swift_down() or {}).get("greens", 0) == 0, "the probe's green on the second runner is not credited"

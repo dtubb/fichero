@@ -4517,7 +4517,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         if not rest or (stuck and stuck_retried):
             return row
         return swift_tests(root, replace(cfg, build_remote=rest[0], build_remotes=rest, night_build_remotes=()), given,
-                           None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried or stuck)
+                           None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried or stuck, bypass_bench=bypass_bench, credit_green=credit_green)
 
     if b.get("stuck"):
         return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=True), "stuck": b["stuck"]}, True)
@@ -4563,7 +4563,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         if clean:
             return not_run("the build tree still mismatches after a clean rebuild (not a test failure)", out, fault=True)
         journal.append("check", state="swift-symbol-mismatch", rung="swift-tests", runner=host, detail="the tests loaded a bundle built against another app build: rebuilt clean, run once more")
-        return swift_tests(root, cfg, only, None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried, clean=True)
+        return swift_tests(root, cfg, only, None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried, clean=True, bypass_bench=bypass_bench, credit_green=credit_green)
     names = failing_cases(full)
     crashed[0] = bool(TEST_CRASHED.search(full + "\n" + out))
     count, failed = swift_count(full + "\n" + out, names)
@@ -4576,7 +4576,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             journal.append("check", state="swift-selection-empty", rung="swift-tests", runner=host, selectors=list(only),
                            detail=f"{', '.join(missed)[:300]} matched no test (a class renamed or moved, a Swift Testing suite named the XCTest way, or a test the step deleted): the whole suite runs instead")
             left = None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0))
-            return {**swift_tests(root, cfg, (), left, stuck_retried), "selection_missed": missed}
+            return {**swift_tests(root, cfg, (), left, stuck_retried, bypass_bench=bypass_bench, credit_green=credit_green), "selection_missed": missed}
         if m := COULD_NOT_RUN.search(full + "\n" + out):
             return elsewhere(not_run(f"the runner could not run the tests (not a test failure): {count} test(s) executed: {m.group(0)}", out[-300:], fault=True))  # #8422
         return not_run(ZERO_TESTS, out, fault=True)  # the reason the velocity watchdog counts
