@@ -196,3 +196,39 @@ def test_a_killed_stalled_run_marks_the_runner_stale_and_sends_no_ssh_of_its_own
     assert "killed" in hit["why"] and check_tool.STALE_TEST_HOSTS == {"imac"}
     assert check_tool.REAP_TEST_HOST not in sent, "a reap after the lock is free could kill another gate dir's live test host"
     assert any(r.get("state") == "swift-test-host-stale" for r in journal.read())
+
+
+def _stuck_with_log(state, monkeypatch, log_text, runs):
+    log = state / "run.log"
+    log.write_text(log_text)
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None):
+        runs.append((cfg.build_remote, cmd[-1]))
+        return BUILT if cmd[-1] == "build-for-testing" else {"ok": False, "skipped": False, "stuck": "idle", "remote": cfg.build_remote, "results": [{"log": str(log)}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "by_idleness", lambda hosts, cfg: tuple(hosts))
+
+
+def test_a_killed_run_names_the_last_started_unfinished_test_and_is_red_not_a_runner_fault(state, monkeypatch):
+    """local.reliable.hung-test-named-and-bounded (#8422)."""
+    runs = []
+    _stuck_with_log(state, monkeypatch, "◇ Test fine() started.\n✔ Test fine() passed after 0.1 seconds.\n◇ Test hangs() started.\n"
+                    "Test Case '-[A b]' started.\nTest Case '-[A b]' passed (0.1 seconds).\nTest Case '-[Suite stuck]' started.\n", runs)
+    out = check_tool.swift_tests(state, CFG)
+    assert not out["ok"] and not out.get("not_run") and out["failing"] == ["-[Suite stuck]"] and "-[Suite stuck]" in out["stdout_tail"]
+    assert [r[0] for r in runs if r[1] == "test-without-building"] == ["imac:~/g"], "a hung test is the code's: no retry on another runner"
+    assert not [r for r in journal.read() if r.get("event") == "check" and r.get("runner_fault")]
+
+
+def test_a_killed_run_with_no_test_started_stays_a_runner_fault(state, monkeypatch):
+    runs = []
+    _stuck_with_log(state, monkeypatch, "◇ Test fine() started.\n✔ Test fine() passed after 0.1 seconds.\n", runs)
+    out = check_tool.swift_tests(state, CFG)
+    assert out["not_run"] and out["stuck"] == "idle" and len([r for r in runs if r[1] == "test-without-building"]) == 2
+
+
+def test_the_swift_test_plan_enables_test_timeouts():
+    import json
+    from pathlib import Path
+    opts = json.loads((Path(__file__).resolve().parents[2] / "fichero/Tests/plans/fichero.xctestplan").read_text())["defaultOptions"]
+    assert (opts["testTimeoutsEnabled"], opts["defaultTestExecutionTimeAllowance"], opts["maximumTestExecutionTimeAllowance"]) == (True, 60, 120)
