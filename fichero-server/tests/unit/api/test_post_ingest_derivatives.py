@@ -562,12 +562,12 @@ def test_queue_embedding_queues_only_the_embed_stage_with_the_save(db, test_pack
 class TestAPageWithoutTextGetsNoEmbedJob:
     """`importer.scale.no-embed-job-for-a-page-without-text` and `importer.scale.prepare-pages-counts-what-lands` (#6833)."""
 
-    def _queue(self, ingested_image, test_package, monkeypatch):
+    def _queue(self, ingested_image, test_package, monkeypatch, arrived=True):
         from fichero_server.importers import derivatives
 
         monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
         derivatives._progress.pop(str(test_package), None)
-        return queue_derivatives([ingested_image], library_path=test_package)
+        return queue_derivatives([ingested_image], library_path=test_package, arrived=arrived)
 
     def test_an_image_without_text_queues_a_thumbnail_and_no_embed(
         self, ingested_image, test_package, db, monkeypatch
@@ -617,7 +617,8 @@ class TestAPageWithoutTextGetsNoEmbedJob:
         monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
         monkeypatch.setattr(derivatives, "_progress_tick", lambda library: ticks.append(library))
         monkeypatch.setattr(derivatives, "_embed_document_tree", lambda *a, **k: None)
-        self._queue(ingested_image, test_package, monkeypatch)
+        # held: the queue's own runner must not run the stages beside the direct calls below
+        self._queue(ingested_image, test_package, monkeypatch, arrived=False)
         kinds = {r[0] for r in db.execute_fetchall("SELECT kind FROM jobs WHERE subject = ?", (ingested_image.id,))}
         derivatives._thumbnail_stage(ingested_image.id, str(test_package))
         return derivatives, kinds, ticks
