@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import area_trains, check_tool, ci, journal, queue, queue_after, train, train_areas
+from fichero_builder import area_trains, check_tool, ci, journal, queue, queue_after, train, train_areas, work
 from test_queue_verb import Fake
 
 
@@ -879,6 +879,20 @@ def _app_world(world, names, app, cfg):
                                rungs_for=lambda hs: (["build", "swift-tests"] if any(h[1:] in app for h in hs) else []) + ["unit"])
     t.fake.procs.train_run = run_train
     return t
+
+
+def test_generated_contract_steps_board_during_swift_down(world):
+    """local.train.generated-contract-only-is-other (#8420): a diff whose only app paths are the two generated client contract outputs is
+    area other, boards while Swift is down, and keeps a build rung without Swift tests."""
+    bp = ("fichero/",)
+    files = {"1": list(work.CONTRACT_OUTPUTS), "2": ["fichero/fichero/A.swift", work.CONTRACT_OUTPUTS[0]], "3": ["x.py"]}
+    assert train.area_of(files["1"], bp, {}) == "other" and train.area_of(files["2"], bp, {}) == "app"
+    assert train.names_for(files["1"], bp, lambda f: False) == ["build", "guards", "unit"], "the contract verification build stays, no Swift tests"
+    t = _app_world(world, ["1", "2", "3"], set(), train.Cfg(min_steps=2))
+    t.fake.procs.touches_app = lambda lane, step: work.app_changed(files[step["step"]], bp)
+    check_tool.swift_down_set("m4:~/g", "the test runner hung before establishing connection", "train-0")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1", "l3/3"]], "the contract-only step boards beside the Python step; the app step l2/2 waits"
 
 
 def test_while_swift_is_down_a_train_takes_only_the_steps_with_no_app_path_and_the_app_steps_keep_their_place(world):

@@ -6174,7 +6174,7 @@ def real_procs(root) -> Procs:
         """local.train.swift-down-holds-app-steps: the step's diff over the land branch has a [check].build_paths file; unread is True."""
         r = subprocess.run([land_tool.GIT, "-c", "safe.directory=*", "-C", str(repo), "diff", "--no-ext-diff", "--name-only",
                             f"{land_tool.resolve_branch(repo, branch) or f'origin/{branch}'}...{step.get('head') or ''}"], capture_output=True, text=True)
-        return r.returncode != 0 or not step.get("head") or train.swift_changed(r.stdout.split(), tuple(rules.get("check", {}).get("build_paths", ())))
+        return r.returncode != 0 or not step.get("head") or work.app_changed(r.stdout.split(), tuple(rules.get("check", {}).get("build_paths", ())))
 
     def landed(lane, head, push):
         r = subprocess.run(landed_argv(root, lane["id"], head, push, next((x["step"] for x in lane["steps"] if x.get("head") == head and x["state"] not in ("landed", "closed-out")), "")), cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
