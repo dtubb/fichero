@@ -1915,3 +1915,25 @@ def test_adaptive_departure_never_falls_under_a_configured_min_steps_of_three_an
     assert train.due([0, 1, 2], 10, cfg, recent=green)
     assert train.due([0], 7.5 * 60, cfg, recent=green), "the timeout is kept"
     assert not train.due([0, 1], 10, train.Cfg(min_steps=3, max_steps=8), recent=["green"]), "a green share does not take it under 3"
+
+
+def test_a_swift_held_on_an_all_app_train_does_not_wait_for_the_sibling_rungs(tmp_path, monkeypatch):
+    """#8354: every step is an app step, swift-tests was held at once, and the train still joined a 16.7 min whole-tests run."""
+    import threading
+    import time as _t
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    release = threading.Event()
+
+    def rung(name, cand, only=()):
+        if name == "swift-tests":
+            return None, "swift-tests: NOT RUN: every runner is benched"
+        release.wait(30)  # the sibling whole-tests rung: still running when the hold arrives
+        return True, name
+    t0 = _t.time()
+    try:
+        r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("a", {}), rung=rung, tid="t", side_by_side=True,
+                            rungs_for=lambda hs: ["swift-tests", "unit"], touches_app=lambda h: True)
+    finally:
+        release.set()
+    assert r.result == "swift-held" and _t.time() - t0 < 10

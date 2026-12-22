@@ -365,6 +365,8 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
                 on_progress("passed", row)
         return None
 
+    all_app = touches_app is None or all(touches_app(s["head"]) for s in keep)  # a SwiftHeld then sets every step aside
+
     def reds_of(names: list[str], on: str, phase: str) -> list[tuple]:
         """Every chain's first red (name, output, new cases) of `names` on `on`, in RUNG_ORDER. The Swift chain and the other rungs are
         two chains, each stopping at its own first red, so a guards or whole-tests red never hides behind a Swift red (train-20261202:
@@ -388,6 +390,8 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
             for t in ts:  # #7730: a rung thread stuck past the deadline ends the train `timeout`, never a silent wait for the loop's kill
                 while t.is_alive():
                     t.join(1.0)
+                    if late and isinstance(late[0], SwiftHeld) and all_app:  # #8354: every step is aside; sibling rungs prove nothing (16.7 min joined)
+                        raise late[0]
                     if t.is_alive() and deadline is not None and clock() > deadline:
                         raise OutOfTime(res, t_start)
         else:
