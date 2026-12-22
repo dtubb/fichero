@@ -5959,7 +5959,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   test (`::test_`, `FAILED`) and no source error (an Error with a file:line, or a Swift `file:line:col: error:`) reruns
   once on another runner before it counts, with one `runner-retry` row; a red that stood on a second runner is not retried
   again in that ladder. Test:
-  `fichero-builder/tests/test_remote_list.py::test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns_once_on_another_runner`.
+  `fichero-builder/tests/test_remote_list.py::test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns_once_on_another_runner`. Built 2026-12-21 (#8354): a Swift `macro expansion #expect:line:col: error:` also counts as a source error, so such a red is not retried.
 - `local.check.probe-ends-runner-outage` [OK] (#6589; built 2026-12-03; runners-down.json held 8 of 11 runners down while every Mac answered ssh) — a runner whose probe row (`runner`, written by the loop's probe each tick or each `RUNNER_ROW_S`) is reachable is tried again at once: its down mark is cleared and its outage ends, the outage's alert answered `runner-back`, as after a remote run that succeeds; a runner the probe finds unreachable keeps its mark. Test:
   `fichero-builder/tests/test_check_stall.py::test_a_runner_the_probe_finds_reachable_ends_its_outage_and_its_dead_mark`.
 - `local.throughput.this-mac-lands` [GAP] (#6887; 2026-12-03 load 81 to 200 with swap full, 25 sessions for 8 lanes) — the
@@ -6856,7 +6856,7 @@ the table is the rule (`local.reliable.swift-no-verdict-is-one-table`). "Fits" i
 | The selection matches no test | none | as it was | NOT RUN naming the selection; the step is told, the train goes on without it | as it was |
 | A run executed at least one case | not applicable | its bench ends | the verdict of the run | ended, when the runner fits |
 | A canary ran a case | not applicable | as it was | none: a canary is evidence about the runner, not a rung | ended only for a runner that fits, never for a benched machine or a reason the canary cannot see |
-| Swift is down and steps wait | not applicable | as it was | one probe at most per `[train].swift_probe_min`, base probe and probe train counted together, routed like any Swift run | ended by the probe only when it executes a case |
+| Swift is down and steps wait | not applicable | as it was | one probe at most per `[train].swift_probe_min`, base probe and probe train counted together, routed like any Swift run; the base probe also starts on a machine bench with no down fact and runs on the benched machine (#8354) | ended by the probe only when it executes a case |
 
 A step never boards a fourth train after three with no verdict for a runner reason
 (`local.reliable.no-verdict-rides-are-capped`), whichever row let it board.
