@@ -70,8 +70,8 @@ def plan(root: Path, paths: list[str], owed: list[str], per_shard: int = PER_SHA
 
 
 def main(argv: list[str]) -> int:
-    if argv[:1] == ["--plan"]:  # --plan HEAD_ROOT "PATHS" "OWED": python-check.yml's matrix, one JSON line
-        print(json.dumps(plan(Path(argv[1]), argv[2].split(), argv[3].split() if len(argv) > 3 else [])))
+    if argv[:1] == ["--plan"]:  # --plan HEAD_ROOT "PATHS" "OWED" [LEGS]: python-check.yml's matrix, one JSON line
+        print(json.dumps(plan(Path(argv[1]), argv[2].split(), argv[3].split() if len(argv) > 3 else [], legs=int(argv[4]) if len(argv) > 4 else 0)))
         return 0
     by_count = argv[3:] == ["--by-count"]
     if len(argv) != 3 + by_count:

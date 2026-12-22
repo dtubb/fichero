@@ -24,6 +24,9 @@ on:
       owed:
         description: 'Space-separated test files that must be red on the base'
         default: ''
+      shards:
+        description: 'Head legs to deal the paths to ([ci].python_shards); 0 deals by test count'
+        default: '0'
       key:
         description: 'The builder key in the run name'
         required: true
@@ -45,12 +48,14 @@ jobs:
       BASE: ${{ inputs.base }}
       OWED: ${{ inputs.owed }}
       PATHS: ${{ inputs.paths }}
+      SHARDS: ${{ inputs.shards }}
     steps:
       - name: Check the inputs
         run: |
           for v in "$SHA" "$BASE"; do
             [[ "$v" =~ ^[0-9a-f]{40}$ ]] || { echo "not a 40-hex sha: $v"; exit 1; }
           done
+          [[ "$SHARDS" =~ ^[0-9]{1,2}$ ]] || { echo "not a leg count: $SHARDS"; exit 1; }
           for f in $PATHS $OWED; do
             [[ "$f" =~ ^(fichero-server|fichero-builder)/[A-Za-z0-9_./-]+$ && "$f" != *..* ]] || { echo "not a path this workflow runs: $f"; exit 1; }
           done
@@ -68,7 +73,7 @@ jobs:
           persist-credentials: false
       - id: plan
         name: Deal the paths to head legs by test count
-        run: echo "matrix=$(python3 scripts/ci_shard_tests.py --plan head "$PATHS" "$OWED")" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(python3 scripts/ci_shard_tests.py --plan head "$PATHS" "$OWED" "$SHARDS")" >> "$GITHUB_OUTPUT"
 
   python:
     name: python (${{ matrix.mode }}${{ matrix.mode == 'head' && format(' {0}/{1}', matrix.shard, matrix.of) || '' }})

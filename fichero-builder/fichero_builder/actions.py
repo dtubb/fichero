@@ -121,7 +121,7 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
     paths, owed = sorted(paths), sorted(owed)
     key = guards_key(head, pinned, [base, *paths, "owed", *owed])
     try:
-        _push_and_dispatch(h, head, branch, pinned, PYTHON_WORKFLOW, {"sha": head, "base": base, "paths": " ".join(paths), "owed": " ".join(owed), "key": key})
+        _push_and_dispatch(h, head, branch, pinned, PYTHON_WORKFLOW, {"sha": head, "base": base, "paths": " ".join(paths), "owed": " ".join(owed), "shards": str(h.cfg.python_shards), "key": key})
         t0 = clock()
         while True:
             run = next((r for r in h.runs(PYTHON_WORKFLOW) if r["title"] == f"python {key}"), None)

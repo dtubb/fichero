@@ -408,7 +408,8 @@ def test_python_check_plans_with_its_own_script_and_runs_one_job_per_planned_leg
     assert "ref" not in own.get("with", {}) and "/scripts/" in own["with"]["sparse-checkout"], "the workflow's commit"
     assert head["with"]["ref"] == "${{ inputs.sha }}" and head["with"]["path"] == "head"
     assert all(s["with"].get("persist-credentials") is False for s in (own, head))
-    assert "ci_shard_tests.py --plan head \"$PATHS\" \"$OWED\"" in _steps(plan)["Deal the paths to head legs by test count"]["run"]
+    assert "ci_shard_tests.py --plan head \"$PATHS\" \"$OWED\" \"$SHARDS\"" in _steps(plan)["Deal the paths to head legs by test count"]["run"]
+    assert plan["env"]["SHARDS"] == "${{ inputs.shards }}" and doc["on"]["workflow_dispatch"]["inputs"]["shards"]["default"] == "0"
     assert "Check the inputs" in _steps(plan), "the inputs are checked before any path is listed"
     assert py["needs"] == "plan" and py["strategy"]["matrix"] == "${{ fromJSON(needs.plan.outputs.matrix) }}" and py["strategy"]["fail-fast"] is False
     assert py["env"]["LEG"] == "${{ matrix.files }}" and doc["permissions"] == {"contents": "read"}
