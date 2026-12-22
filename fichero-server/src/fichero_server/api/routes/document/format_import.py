@@ -807,7 +807,7 @@ def write_page_into_library(
         stamp = utc_now()
         for position, (kind, text) in enumerate(segment.readings):
             made_at = stamp + timedelta(microseconds=len(segment.readings)) if position == 0 else stamp + timedelta(microseconds=position - 1)
-            confidence = (segment.reading_confidences[position:position + 1] or [None])[0]
+            confidence = (segment.reading_confidences[position:position + 1] or [segment.reading_confidence if position == 0 else None])[0]
             # A file Fichero wrote says a person made the line's first reading: the import restores
             # that person as its maker (`source.format.round-trip-through-a-library`). Every other
             # reading is the file's.
@@ -827,7 +827,6 @@ def write_page_into_library(
                     ),
                     provenance_kind=ProvenanceKind.human if person else imported,
                     created_by=person["name"] if person else ctx.actor or None,
-                    machine_confidence=segment.reading_confidence if position == 0 else None,
                 )
             )
     readings.extend(_expanded_readings(readings, {ids_by_ref[ref]: segment for ref, segment in order}))
