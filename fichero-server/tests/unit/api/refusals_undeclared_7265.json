@@ -334,8 +334,6 @@
  "set_owner_password_api_auth_owner_password_post 403",
  "set_owner_password_api_auth_owner_password_post 404",
  "set_owner_password_api_auth_owner_password_post 409",
- "set_provider_api_key_api_providers__provider_type__api_key_post 400",
- "set_provider_api_key_api_providers__provider_type__api_key_post 404",
  "sharing_state_api_pair_sharing_get 401",
  "sharing_state_api_pair_sharing_get 403",
  "sign_in_api_auth_sign_in_post 429",
