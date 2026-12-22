@@ -1828,7 +1828,7 @@ def _held_for_inputs(cards: list[dict[str, Any]], steps: list[dict[str, Any]], i
     for givers in takes:
         missing: list[dict[str, str]] = []
         for c, s in givers:
-            gone = {page: ", ".join(c["steps"]) for page in s.get("failed_ids") or [] if page not in (s.get("unchecked_ids") or ())}
+            gone = {page: ", ".join(c["steps"]) for page in sorted(set(s.get("failed_ids") or []) - set(s.get("unchecked_ids") or ()))}
             missing.append({**(s.get("waiting_on") or {}), **gone})
         for page, cause in (missing[0] if missing else {}).items():
             if all(page in m for m in missing[1:]):
