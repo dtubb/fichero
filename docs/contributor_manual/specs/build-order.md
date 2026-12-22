@@ -60,7 +60,7 @@ Counts recounted 2026-12-03 (milestone audit; eleven lines changed); the lines w
 
 ## Standing tracks
 
-- track builder-speed · builder speed and the one-path removals (architecture/one-path.md; speed specs perf/builder-speed.md and perf/multi-machine-reliability.md) · milestone: Builder, test-environment-contract · its own lane beside every tier: slow tests nightly, a fast tier per step, hosted checks within the [ci] caps (question 51)
+- track builder-speed · builder speed and the one-path removals (architecture/one-path.md; speed specs harness/builder-throughput.md and perf/multi-machine-reliability.md) · milestone: Builder, test-environment-contract · its own lane beside every tier: slow tests nightly, a fast tier per step, hosted checks within the [ci] caps (question 51)
 - track security-deps · security and dependencies · milestone: Security and dependencies · its own lane beside every tier (roadmap.yaml phase security-deps): a weakness or an outdated package is cheapest the week it is found, so this track always has a lane. Inside it, by risk: remote code execution and secret exposure; authentication and authorisation; transport; update path and signing; dependency vulnerabilities; algorithm agility; scanner baselines; routine updates
 - track reds-on-integration · the reds on integration · milestone: none · a red on integration comes back as a brief to the lane that made it
 - track owner-bugs · the owner's bugs · milestone: none · the owner-bugs lane of the queue

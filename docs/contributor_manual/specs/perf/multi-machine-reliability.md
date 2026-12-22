@@ -10,7 +10,7 @@
 > #8272).** Tags as in the harness spec: [OK] built and tested by name · [PARTIAL] exists, not wired or not complete ·
 > [GAP] not built. Read against the land branch at `b2c60c7e09`.
 
-Siblings: `builder-speed.md`, `app-speed.md`, `engine-and-runner-speed.md`. Kept apart and linked, not folded:
+Siblings: `harness/builder-throughput.md`, `app-speed.md`, `engine-and-runner-speed.md`. Kept apart and linked, not folded:
 `compute/runner-reliability.md` (the runner on each machine; its list is the console's progress list).
 
 ## What is true today
@@ -47,7 +47,7 @@ The latest measurements:
 ## How it is measured
 
 `measure.py` and the rung statistics per machine (`builder rung-stats`), the train causes of `builder throughput`
-(`builder-speed.md`), and the bench of `engine-and-runner-speed.md` run on each machine and on GitHub's runners with the
+(`harness/builder-throughput.md`), and the bench of `engine-and-runner-speed.md` run on each machine and on GitHub's runners with the
 same recorded answers, so two machines are compared on the same pages with no token.
 
 ## Order of work
