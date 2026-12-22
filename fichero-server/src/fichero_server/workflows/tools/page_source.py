@@ -64,21 +64,18 @@ def page_reading_source(library_path: str | None, doc_id: str | None) -> dict[st
     out = dict(page_direction(library_path, doc_id))
     if not library_path or not doc_id:
         return out
-    try:
-        from fichero_server.db import db_manager
-        from fichero_server.llm.language_policy import STATUS_UNKNOWN, resolve_script, stated_source
-        from fichero_server.models import Document
-        from fichero_server.models.source_declarations import project_facts
+    from fichero_server.db import db_manager
+    from fichero_server.llm.language_policy import STATUS_UNKNOWN, resolve_script, stated_source
+    from fichero_server.models import Document
+    from fichero_server.models.source_declarations import project_facts
 
-        db = db_manager.get_database(library_path)
-        document = db.get(Document, doc_id)
-        if document is not None:
-            resolved = resolve_script(document=document, project=project_facts(db),
-                                      source=stated_source(lambda i: db.get(Document, i), document, "script"))
-            if resolved.status != STATUS_UNKNOWN and resolved.language:
-                out["script"] = resolved.language
-    except Exception as exc:  # noqa: BLE001 -- the lines are still read, with the language alone, and the log says why
-        logger.warning("page_reading_source: no script for %s: %s", doc_id, exc)
+    db = db_manager.get_database(library_path)
+    document = db.get(Document, doc_id)
+    if document is not None:
+        resolved = resolve_script(document=document, project=project_facts(db),
+                                  source=stated_source(lambda i: db.get(Document, i), document, "script"))
+        if resolved.status != STATUS_UNKNOWN and resolved.language:
+            out["script"] = resolved.language
     return out
 
 
