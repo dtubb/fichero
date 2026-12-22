@@ -147,8 +147,7 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         "open_alerts": open_alerts(rows),
         "resolved_alerts": _resolved(rows, today),
         "per_landing_today": per_landing(on),
-        # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
-        "trains": trains(rows),
+        "trains": trains(rows),  # local.train.console: a train is one row with its steps; the steps waiting for the next one beside it
         "trains_today": {k: sum(1 for r in on if r.get("event") == "train" and r.get("result") == k) for k in ("infra", "interrupted", "red", "green")},  # infra and interrupted apart from reds
         "waiting_for_train": [f"{x['id']}/{st['step']}" for x in lanes for st in queue.live_steps(x) if st["state"] == "train"],
         "pace": pace(rows, lanes),  # local.flow.writers-follow-the-checks: the pile, what the trains land, the writers and why
@@ -156,7 +155,8 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
         "by_area": by_area(rows, lanes),
         "open_questions": [{"lane": x["id"], "step": st["step"], "question": st["waiting"]}  # #6855: a worker asked and its step waits
                            for x in lanes for st in x["steps"] if st.get("waiting") and st["state"] == "blocked"],
-        "github": ci.by_workflow(rows), "capacity": machines.capacity_line(rows),  # github: #8324 billed minutes and try outcomes per workflow;  # #6887: the latest `capacity` row's slots running / declared per Mac, "" without one
+        "capacity": machines.capacity_line(rows),  # #6887: the latest `capacity` row's slots running / declared per Mac, "" without one
+        "github": ci.by_workflow(rows),  # #8324: billed minutes and try outcomes per workflow file
     }
 
 

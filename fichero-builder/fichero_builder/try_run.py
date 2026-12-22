@@ -22,9 +22,8 @@ from pathlib import Path
 from fichero_builder import ci, client
 
 ALLOWED = ("python-check.yml", "guards.yml", "swift.yml")  # the only workflows a try may start: no secrets, no deploy (test_try_run checks each file)
-KINDS = ("tests", "guards", "compile", "swift-tests", "swift-core")  # compile / swift-tests: swift.yml on the free xcode-27 runner (owner 12-18, hosted.swift-try)
-SWIFT = {"compile": "compile", "swift-tests": "tests", "swift-core": "core"}  # a Swift kind -> swift.yml's mode
-PACKAGE_NAME = re.compile(r"^fichero-[a-z0-9][a-z0-9-]*$")  # swift-core: a local package under fichero/ (#8260)
+KINDS = ("tests", "guards", "compile", "swift-tests")  # compile / swift-tests: swift.yml on the free xcode-27 runner (owner 12-18, hosted.swift-try)
+SWIFT = {"compile": "compile", "swift-tests": "tests"}  # a Swift kind -> swift.yml's mode
 SWIFT_ID = re.compile(r"^FicheroTests(/[A-Za-z_][A-Za-z0-9_]*){0,2}$")
 SWIFT_SHARE = 2  # the most of GitHub's 5 macOS jobs the Swift tries hold at once (integration's swift.yml holds at most 2 more)
 LANE = re.compile(r"^[A-Za-z0-9][\w.-]{0,63}$")
@@ -58,15 +57,12 @@ def refusal(lane: str, kind: str, args: list[str]) -> str:
         return f"a try runs {' or '.join('--' + k for k in KINDS)}, not {kind!r}"
     if kind == "compile" and args:
         return "--compile takes no arguments: it builds the app and its tests (build-for-testing)"
-    pat = {"tests": TEST_PATH, "guards": GUARD, "swift-tests": SWIFT_ID, "swift-core": PACKAGE_NAME}.get(kind, GUARD)
+    pat = {"tests": TEST_PATH, "guards": GUARD, "swift-tests": SWIFT_ID}.get(kind, GUARD)
     bad = [a for a in args if not pat.match(a) or ".." in a]
     if bad:
-        what = {"tests": "test path under fichero-server/ or fichero-builder/", "guards": "guard name (check_*)", "swift-core": "package name (fichero-*)"}.get(kind, "FicheroTests id (FicheroTests/Suite[/test])")
-        return f"not a {what}: {bad[:3]}"
+        return f"not a {dict(tests='test path under fichero-server/ or fichero-builder/', guards='guard name (check_*)').get(kind, 'FicheroTests id (FicheroTests/Suite[/test])')}: {bad[:3]}"
     if kind == "tests" and not args:
         return "--tests needs at least one path"
-    if kind == "swift-core" and not args:
-        return "--swift-core needs at least one package name (fichero-core, fichero-api-client)"
     return ""
 
 
@@ -243,15 +239,15 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
             got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h)
-        if got.get("run"):
-            ci.record(h.jobs(got["run"]), head, ccfg, workflow=ci.WORKFLOW_OF_TRY[kind])
+        jobs = h.jobs(got["run"]) if got.get("run") else []  # fetched once: the cost rows, the runner-fault test
+        ci.record(jobs, head, ccfg, workflow=ci.WORKFLOW_OF_TRY[kind])
         repo_name = ccfg.repo or "dtubb/fichero"
         out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=infra_why or got.get("why", ""),
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
         if got["state"] not in ("green", "red"):
             out["infra"] = bool(got.get("infra"))
             out.update(unrun(ccfg, kind, got.get("why", "")))
-        elif got["state"] == "red" and (fault := ci.runner_fault(h.jobs(got["run"]))):  # #8324: the runner's fault is not a red
+        elif got["state"] == "red" and (fault := ci.runner_fault(jobs)):  # #8324: the runner's fault is not a red
             out.update(ok=None, fault=fault, **unrun(ccfg, kind, f"runner fault, not a red: {fault}"))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
             out["failed"] = got["failed"] if "failed" in got else details(h, got["run"], kind)
@@ -287,7 +283,7 @@ def gate_route(repo: str, head: str, pinned: str, kind: str, ids: list[str], cfg
     from dataclasses import replace
     from fichero_builder import check_tool
     hosts = [x for x in dict.fromkeys([cfg.worker_test_remote, *cfg.build_remotes]) if x and x != "local"]
-    if not hosts or not cfg.swift_tests or kind == "swift-core":  # swift-core's Mac fallback is the rung's own (check_tool.swift_core), not a try's
+    if not hosts or not cfg.swift_tests:
         return None, ""
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
     cmd = (*base, "build-for-testing") if kind == "compile" else (*base, *(f"-only-testing:{x}" for x in ids or ["FicheroTests"]), "test")
