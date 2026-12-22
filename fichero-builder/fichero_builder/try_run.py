@@ -61,7 +61,8 @@ def refusal(lane: str, kind: str, args: list[str]) -> str:
     pat = {"tests": TEST_PATH, "guards": GUARD, "swift-tests": SWIFT_ID, "swift-core": PACKAGE_NAME}.get(kind, GUARD)
     bad = [a for a in args if not pat.match(a) or ".." in a]
     if bad:
-        return f"not a {dict(tests='test path under fichero-server/ or fichero-builder/', guards='guard name (check_*)', **{"swift-core": "package name (fichero-*)"}).get(kind, 'FicheroTests id (FicheroTests/Suite[/test])')}: {bad[:3]}"
+        what = {"tests": "test path under fichero-server/ or fichero-builder/", "guards": "guard name (check_*)", "swift-core": "package name (fichero-*)"}.get(kind, "FicheroTests id (FicheroTests/Suite[/test])")
+        return f"not a {what}: {bad[:3]}"
     if kind == "tests" and not args:
         return "--tests needs at least one path"
     if kind == "swift-core" and not args:
