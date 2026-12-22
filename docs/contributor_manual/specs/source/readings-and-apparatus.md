@@ -688,6 +688,20 @@ Marks and descriptions
 - `source.picture.described` — **[GAP]** (#4937) a non-text segment has descriptions and classifications as
   readings, with authors; one is chosen.
 
+Versions (readings of a line, a region or a page, and layouts; #8438, after #8430, #8435, #8437)
+- `versions.current-rule` — **[GAP]** (#8438) of the versions of one line, region or page, the current one is the
+  first that holds, in this order: promoted; else reviewed or accepted; else agreed; else the newest. Test (to
+  write): engine, in `fichero-server/tests/unit/llm/` — `test_promoted_beats_reviewed_beats_agreed_beats_newest`.
+- `versions.menu-newest-first` — **[GAP]** (#8438) the line, region and page context menus list every version
+  newest first, each with its source, its date, its review state and a wrong-script flag; the current one is
+  marked. Test (to write, app): `ReaderVersionMenuTests` — `newestFirst`, `currentIsMarked`.
+- `versions.promote` — **[GAP]** (#8438) "Use this reading" (a line, region or page) and "Use this layout" make a
+  version current by promoting it; the promotion is recorded and can be undone. The CLI and MCP do the same:
+  list the versions, promote one. Tests (to write): engine, in `fichero-server/tests/unit/api/` — `test_promote_then_undo`; CLI and MCP, in the same directory —
+  `test_list_and_promote_match_the_api`; app `VersionPromoteTests`.
+- `versions.pdf-and-image-same` — **[GAP]** (#8438) a PDF page and an image page carry versions by the same rules
+  and the same menus; there is no separate path for either. Test (to write): engine, in `fichero-server/tests/unit/api/` — `test_pdf_and_image_pages_resolve_current_the_same`.
+
 ## Test matrix
 
 To be filled at approval. Until then, the real files that hands, campaigns and editorial facts are
