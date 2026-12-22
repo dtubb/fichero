@@ -12,6 +12,10 @@ class TrackingImageView: NSImageView {
     /// 2026-09-01 (see PreviewPointerFeed).
     var onPointer: ((PreviewPointerPhase, CGPoint, NSEvent) -> Void)?
 
+    /// Off, `mouseMoved` does not report the cursor: the host's only reader is the magnifier strip, and every
+    /// report rewrites a `@State` that rebuilds the whole preview at the pointer rate (#8285).
+    var reportsCursor = true
+
     private func forwardPointer(_ phase: PreviewPointerPhase, _ event: NSEvent) {
         onPointer?(phase, convert(event.locationInWindow, from: nil), event)
     }
@@ -131,6 +135,7 @@ class TrackingImageView: NSImageView {
         let normalizedX = (location.x - offsetX) / imageW
         let normalizedY = (location.y - offsetY) / imageH
 
+        guard reportsCursor else { return }
         onCursorMoved?(CGPoint(x: normalizedX, y: normalizedY))
     }
 
