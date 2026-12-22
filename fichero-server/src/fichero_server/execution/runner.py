@@ -1506,9 +1506,9 @@ async def _run_workflow_body(
             account = await run_account(db, thread_id)
             if account is not None:
                 paused_failure = with_pages_kept(paused_failure, account.pages_done, account.pages_total)
+        from asyncio import to_thread  # noqa: PLC0415
         from fichero_server.workflows.activity import paused_words, pause_why  # noqa: PLC0415
-
-        why, failure_words = pause_why(db, thread_id, reason, paused_failure)
+        why, failure_words = await to_thread(pause_why, db, thread_id, reason, paused_failure)  # DB read off the loop (#5843)
         await log_execution(paused_words(workflow.name, why, failure_words) + f" (thread_id={thread_id})")
         activity_tracker.workflow_paused(
             workflow_id=workflow_id, thread_id=thread_id, workflow_name=workflow.name,
