@@ -2428,3 +2428,41 @@ def test_a_paused_lanes_waiting_step_never_boards_a_train(world):
         assert t.trains == [["l2/2"]], f"only the active lane boards (recovering={recovering})"
         for k in ("FIRST_TID", "PROBE_TID", "TRAIN_THREAD"):
             queue.__dict__[k][0:] = [None] if k == "TRAIN_THREAD" else [""]
+
+
+def _flaky_whole_tests_run(spec, tid, dirs, fail_first):
+    """The real `train.run_train` over a whole-tests rung that is red once on the full candidate (one timing case) and green for that case alone;
+    the full run records its dirs in the rung's facts, the rerun of the one case records none (as the real rung does)."""
+    import threading
+    state = {"full": 0}
+
+    def rung(name, cand, only=()):
+        rung.facts.last = {} if only else {"dirs": list(dirs)}
+        if name == "whole-tests" and "+" in cand:
+            state["full"] += 1
+            if state["full"] <= fail_first:
+                return False, "RED: 1 case(s)\nfailing: tests/test_x.py::test_quick\n"
+        return True, "ok"
+    rung.facts = threading.local()
+    return train.run_train(spec, merge=lambda hs: ("+".join(hs), {}), rung=rung, rungs_for=lambda hs: ["whole-tests"], tid=tid,
+                           touches_swift=lambda h: False, touches=lambda n, h, new: True)
+
+
+def test_a_whole_tests_run_whose_only_red_was_confirmed_flaky_on_the_same_candidate_credits_its_dirs_and_the_step_lands(world):
+    """local.train.flaky-cases + local.train.whole-tests-against-base (#8422; train-20261222-162313 ran fichero-builder/tests, one case failed and passed on
+    its rerun, the train was green and landed nothing): the confirmed flake credits the dirs the failed run covered."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
+    t.chain = lambda lane, step, stage: {"ok": True, "head": "h" + step["step"], "why": "", "findings": "", **({"owed": ["pkg/tests"]} if step["step"] == "1" else {})}
+    t.fake.procs.chain = t.chain
+    t.fake.procs.train_run = lambda spec, tid: _flaky_whole_tests_run(spec, tid, ["pkg/tests"], 1)
+    queue.TRAIN_SIZE[0] = 0
+    hs: dict = {}
+    for _ in range(8):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    assert states()["l1"] == "landed" and states()["l2"] == "landed"
+    assert not any(r.get("state") == "owed-not-run" for r in journal.read())
+
+
+def test_a_whole_tests_red_that_is_not_confirmed_credits_no_dirs():
+    res = _flaky_whole_tests_run([{"key": "l1/1", "head": "a"}, {"key": "l2/2", "head": "b"}], "t9", ["pkg/tests"], 2)
+    assert not any(r.get("ok") and r.get("dirs") for r in res.rungs if r["name"] == "whole-tests" and r.get("phase") == "flaky"), res.rungs

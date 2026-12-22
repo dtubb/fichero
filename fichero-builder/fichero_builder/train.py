@@ -500,6 +500,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
                 _held(res, t_start, row, out)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
             if ok:
+                if name == "whole-tests":  # #8422: the red run covered these dirs and only flaky cases failed in it; the rerun of those cases records none
+                    row["dirs"] = sorted({*(row.get("dirs") or ()), *(d for r in res.rungs if r.get("name") == name and not r.get("ok") and r.get("on") == cur[0] for d in r.get("dirs") or ())})
                 if name == "swift-tests":
                     flaky_add(sorted(new), tid)  # the list is the Swift base-red memory
                 else:
