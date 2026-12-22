@@ -4370,10 +4370,10 @@ SWIFT_DOWN_ALERT_S = 7200  # a down fact this old with no probe since it began: 
 
 def swift_probe(root, cfg: Config) -> dict:
     """While Swift is down, the Swift tests on base through `swift_tests` (a free build runner, the build lock): a run that executed any
-    case has already called `swift_down_ran` (the fact turns to recovering); a NOT RUN keeps the fact. One `swift-probe` row, the result
+    case has already called `swift_down_ran` (the fact turns to recovering, no green credited); a NOT RUN keeps the fact. One `swift-probe` row, the result
     kept in `swift-probe.json` for the rate and the alert."""
     t0 = time.time()
-    r = swift_tests(root, cfg, bypass_bench=True)  # #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
+    r = swift_tests(root, cfg, cfg.swift_smoke or cfg.swift_canary, bypass_bench=True, credit_green=False)  # local.check.swift-probe-uses-smoke (#8422): never the whole plan. #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
     ran = not r.get("not_run") and not r.get("skipped") and not r.get("held")
     rec = {"at": t0, "ran": ran, "ok": bool(r.get("ok")), "why": "" if ran else (r.get("stdout_tail") or "")[:300]}
     _state_json_write(SWIFT_PROBE, rec)
@@ -4455,7 +4455,7 @@ def swift_canaries(root, cfg: Config, force: bool = False, cold: bool = False) -
         return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h, cold), due)))
 
 
-def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False, bypass_bench: bool = False) -> dict:
+def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False, bypass_bench: bool = False, credit_green: bool = True) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
@@ -4607,7 +4607,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
                        detail=f"{', '.join(missed)[:300]} matched no test (a class renamed or moved, a Swift Testing suite named the XCTest way, or a test the step deleted); the others ran")
     journal.append("check", state="swift-tests", rung="swift-tests", ok=t["ok"], seconds=secs, tests=count, failures=failed, runner=host,
                    suites=len(only) if only else "whole", build_reused=bool(xctestrun))  # the selection's size beside its time: SWIFT_SELECT_MAX is set from these
-    swift_down_ran(bool(t["ok"]), host)  # it executed cases: Swift is up
+    swift_down_ran(bool(t["ok"]) and credit_green, host)  # it executed cases: Swift is up
     head = f"swift-tests: {count} tests, {failed} failed, {secs} s"
     if early:
         head = (f"swift-tests: {count} tests, {failed} failed, {early['never_ran']} never ran, {secs} s (ended early: {early['selected']} suites "
