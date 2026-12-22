@@ -2229,6 +2229,38 @@ def test_a_train_after_between_steps_sharing_a_file_or_unread_still_holds_the_la
     assert t.trains == [["l1/1"]]
 
 
+GEN = ["fichero-server/src/fichero_server/api/contract_identity_generated.py", "fichero/fichero-api-client/Sources/FicheroAPIClient/ContractIdentity.generated.swift"]
+
+
+def test_steps_sharing_only_generated_files_board_one_train_despite_a_train_after_edge(world):
+    """local.train.disjoint-steps-board (#8421): l2 rides after l1, but the only files they share are the contract-identity generated files
+    the train re-bakes: one train takes both."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py", *GEN], "2": ["b.py", *GEN]})
+    t.fake.procs.generated = tuple(GEN)
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1", "l2/2"]]
+
+
+def test_a_shared_real_source_file_still_holds_the_later_step_when_generated_files_are_shared_too(world):
+    """local.train.disjoint-steps-board: a shared file that is not generated keeps the edge."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py", *GEN], "2": ["a.py", *GEN]})
+    t.fake.procs.generated = tuple(GEN)
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]]
+
+
+@pytest.mark.parametrize("names,real", [(GEN, []), ([*GEN, "a.py"], [*GEN, "a.py"]), (["a.py"], ["a.py"])])
+def test_a_premerge_conflict_in_only_generated_files_is_no_conflict(names, real):
+    """local.train.disjoint-steps-board: a DONE whose test-merge conflicts only in generated files is not held out of the other's train."""
+    assert queue_after.real_conflicts(names, tuple(GEN)) == real
+
+
 def test_a_predecessor_running_in_its_train_holds_a_disjoint_step(world):
     """local.train.live-order-only: a step on a train that runs is live order whatever its files."""
     t = _files_world(world, ["1", "2"], {"1": ["a.py"], "2": ["b.py"]})

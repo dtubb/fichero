@@ -763,6 +763,34 @@ def test_two_steps_that_both_regenerate_the_identity_ride_one_train_with_the_ide
     assert hb in train.git_merge(str(r), base, [ha, hb], "refs/train/t-3", (gen,), lambda m: None, "t")[1]
 
 
+def test_a_failed_regeneration_holds_the_later_step_and_the_conflict_names_the_generated_file(tmp_path, monkeypatch):
+    """local.train.disjoint-steps-board (#8421): two steps changing the generated identity board together; when the re-bake fails the later
+    one is held and its conflict text names the generated file."""
+    import subprocess as sp
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / "r"
+    r.mkdir()
+    g = lambda *a: sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    gen = "contract_identity_generated.py"
+    (r / gen).write_text("ID = 'base'\n"), (r / "a.txt").write_text("a\n"), (r / "b.txt").write_text("b\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    heads = []
+    for name, src in (("sa", "a.txt"), ("sb", "b.txt")):
+        g("checkout", "-qb", name, base)
+        (r / src).write_text(f"{name}\n"), (r / gen).write_text(f"ID = '{name}'\n")
+        g("commit", "-qam", name)
+        heads.append(g("rev-parse", "HEAD"))
+    g("checkout", "-q", "integration")
+
+    def rebake(merged):
+        rebake.why = "the re-bake's command 1 failed"
+        return None
+    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-1", (gen,), rebake, "t")
+    assert list(bad) == [heads[1]] and gen in bad[heads[1]]
+
+
 def test_a_single_step_train_red_on_new_cases_that_pass_alone_and_on_a_rerun_lands_with_one_flaky_row(tmp_path, monkeypatch):
     """train-20261127-082731: ios-nav/nav-3 alone was green on the 8 new cases and the train ended 'unresolved', 25 minutes for
     nothing, and the same flake next train. Green again on the full candidate: flaky; the train lands, one `flaky` row."""

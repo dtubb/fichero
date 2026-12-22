@@ -535,6 +535,7 @@ class Procs:
     stage_review: Callable[[dict, list], dict] | None = None
     step_files: Callable[[dict, dict], list] = lambda lane, step: []  # (lane, step) -> the files the step's own commits touch
     swift_canary: Callable[[], None] = lambda: None  # each tick: while Swift is down or a machine is benched, the runner canaries that are due (local.check.swift-canary)
+    generated: tuple = ()  # [check].generated: files the train re-bakes, so sharing only them is no overlap (local.train.disjoint-steps-board)
     touches_app: Callable[[dict, dict], bool] = lambda lane, step: True  # (lane, step) -> its diff has a [check].build_paths file; unread = True
 
 
@@ -6331,8 +6332,8 @@ def real_procs(root) -> Procs:
                 continue
             r = subprocess.run([land_tool.GIT, "-C", str(repo), "merge-tree", "--write-tree", "--name-only", "--no-messages", head, st["head"]],
                                capture_output=True, text=True)
-            if r.returncode == 1:  # 1 = conflicts (the tree's oid, then the conflicted paths); anything else is no verdict
-                out.append((f"{x['id']}/{st['step']}", r.stdout.split()[1:]))
+            if r.returncode == 1 and (names := queue_after.real_conflicts(r.stdout.split()[1:], tuple(rules.get("check", {}).get("generated", ())))):  # 1 = conflicts (the tree's oid, then the conflicted paths); anything else is no verdict
+                out.append((f"{x['id']}/{st['step']}", names))
         return out
 
     def area_of(head):
@@ -6418,8 +6419,7 @@ def real_procs(root) -> Procs:
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
-                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files,
-                 touches_app=touches_app,
+                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files, touches_app=touches_app, generated=tuple(rules.get("check", {}).get("generated", ())),
                  tip_env=lambda: tip_watch.real_env(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)),
                                                     TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), []),
                                                     **tip_whole(root, ncfg, branch)))
