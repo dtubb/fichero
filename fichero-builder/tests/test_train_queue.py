@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import check_tool, ci, journal, queue, train, train_areas
+from fichero_builder import check_tool, ci, journal, queue, queue_after, train, train_areas
 from test_queue_verb import Fake
 
 
@@ -2110,3 +2110,91 @@ def test_area_tables_are_validated():
     for bad in ({"app": {"max_steps": 2}}, {"app": {"gather_min": 99}}, {"docs": 3}, {"lone_wait_min": 3, "other": {"lone_wait_min": 99}}):
         with pytest.raises(ValueError, match=r"\[train"):
             train.load({"train": {"max_wait_min": 15, **bad}})
+
+
+def _files_world(world, names, files, cfg=None):
+    """Single-step lanes l<n> waiting in `train` with heads h<n>; `files` maps a step to the paths its commits touch (a step not in it is unread)."""
+    t = Trained(*world, names, cfg=cfg or train.Cfg(min_steps=1))
+    t.fake.procs.step_files = lambda lane, step: files.get(step["step"], [])
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    return t
+
+
+def test_a_candidate_conflict_holds_only_the_earlier_steps_that_share_a_file(world):
+    """local.train.conflict-holders-only (#8421): l3 conflicted in the train of l1, l2, l3; only l1 touches l3's file, so l2 holds nothing."""
+    t = _files_world(world, ["1", "2", "3"], {"1": ["a.py"], "2": ["b.py"], "3": ["a.py", "c.py"]})
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(train_id="train-x")
+    lanes[2]["steps"][0]["train_after"] = ["l2/2", "l1/1", "l9/9"]  # an old hold: replaced, not added to
+    queue.save(lanes)
+    spec = [{"key": f"l{n}/{n}", "head": f"h{n}"} for n in "123"]
+    res = train.Result(id="train-x", steps=[x["key"] for x in spec], landed=["l1/1", "l2/2"], back={"l3/3": {"kind": "conflict", "why": "x"}}, result="conflict")
+    queue.apply_train(res, spec, t.fake.procs)
+    s = queue.load()[2]["steps"][0]
+    assert s["train_after"] == ["l1/1"] and s["train_wait_land"] == "train-x"
+    row = [r for r in journal.read() if r.get("state") == "train-conflict-held"]
+    assert len(row) == 1 and row[0]["other"] == "l1/1"
+
+
+def test_a_candidate_conflict_with_unreadable_diffs_keeps_every_earlier_step(world):
+    """local.train.conflict-holders-only: a diff that cannot be read keeps the edge."""
+    t = _files_world(world, ["1", "2", "3"], {"1": ["a.py"], "3": ["a.py"]})  # l2 is unread
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(train_id="train-x")
+    queue.save(lanes)
+    spec = [{"key": f"l{n}/{n}", "head": f"h{n}"} for n in "123"]
+    res = train.Result(id="train-x", steps=[x["key"] for x in spec], landed=["l1/1", "l2/2"], back={"l3/3": {"kind": "conflict", "why": "x"}}, result="conflict")
+    queue.apply_train(res, spec, t.fake.procs)
+    assert queue.load()[2]["steps"][0]["train_after"] == ["l1/1", "l2/2"]
+
+
+@pytest.mark.parametrize("l1,files,released", [({}, {"1": ["a.py"], "2": ["b.py"]}, True),  # waits for a train, shares nothing: not a holder
+                                               ({}, {"1": ["a.py"], "2": ["a.py"]}, False),  # a movable predecessor sharing a file holds
+                                               ({"train_cleared": "train-y"}, {"1": ["a.py"], "2": ["b.py"]}, False),  # cleared: live order
+                                               ({}, {"2": ["b.py"]}, False)])  # l1's diff cannot be read: the edge stays
+def test_a_held_step_waits_only_for_a_live_predecessor_or_one_sharing_files(world, l1, files, released):
+    """local.train.live-order-only (#8421)."""
+    t = _files_world(world, ["1", "2"], files, train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(l1)
+    lanes[1]["steps"][0].update(train_wait_land="train-x", train_after=["l1/1"], train_wait_since=world[1]())
+    queue.save(lanes)
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None)
+    b = queue.load()[1]["steps"][0]
+    assert ("train_wait_land" not in b) is released, b
+
+
+def test_a_stale_train_after_between_disjoint_steps_does_not_keep_either_from_boarding(world):
+    """local.train.disjoint-steps-board (#8421): l2 rides after l1 by an old edge, but their heads share no file: one train takes both."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py"], "2": ["b.py"]})
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1", "l2/2"]]
+
+
+@pytest.mark.parametrize("files", [{"1": ["a.py"], "2": ["a.py"]}, {"1": ["a.py"]}])
+def test_a_train_after_between_steps_sharing_a_file_or_unread_still_holds_the_later_one_back(world, files):
+    """local.train.disjoint-steps-board: the edge stays when the files overlap, and when a diff cannot be read."""
+    t = _files_world(world, ["1", "2"], files)
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]]
+
+
+def test_a_predecessor_running_in_its_train_holds_a_disjoint_step(world):
+    """local.train.live-order-only: a step on a train that runs is live order whatever its files."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py"], "2": ["b.py"]})
+    lanes = queue.load()
+    lanes[0]["steps"][0]["train_id"] = "train-y"
+    queue.save(lanes)
+    lanes = queue.load()
+    assert queue_after.live(t.fake.procs, lanes[1], lanes[1]["steps"][0], ["l1/1"]) == ["l1/1"]

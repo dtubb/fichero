@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_withdraw
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -1194,7 +1194,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     fut = (chains or {}).get(lane["id"])
     if fut is not None and not fut.done():
         return True  # its check or review is running in its own thread
-    if s["state"] == "train" and s.get("train_wait_land") and not _pending(s.get("train_after") or ()):
+    if s["state"] == "train" and s.get("train_wait_land") and not queue_after.live(procs, lane, s, _pending(s.get("train_after") or ())):
         # the steps it conflicted with in its train landed (or left the train): its chain rebases it onto origin, then it rides again
         dropped = _stuck(s.get("train_after") or ())  # a step that cannot move holds nothing: one row names it (2026-12-04: a paused lane held three steps)
         _release_held(s)
@@ -3952,7 +3952,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     held = app if down and down.get("down") else set()  # down: no app step boards, and none holds another back by train_after
     if down:  # local.reliable.swift-held-is-its-own-result: a step whose train was swift-held waits while the fact stands, recovering too
         held |= {f"{x['id']}/{s['step']}" for x, s in waiting if s.get("waits_for") == "swift-runner"}
-    after = _after_no_cycle(waiting)
+    after = queue_after.drop_disjoint(_after_no_cycle(waiting), waiting, procs)
     held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not p[1].get('stacked_on') and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
@@ -4290,7 +4290,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             del recent[:-5]
             sizes[0] = train.size_after(size, res, TRAIN[0])
             _train_memory(save_it=True)
-        apply_train(res, spec)
+        apply_train(res, spec, procs)
 
     def run_it(body=run_it):  # the loop's deadline entries for this train go when its thread ends (TRAIN_STARTED holds its spec)
         try:
@@ -4365,7 +4365,7 @@ def owed_held(res: train.Result, spec: list) -> dict:
     return held
 
 
-def apply_train(res: train.Result, spec: list) -> None:
+def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> None:
     """The train's verdict onto its steps, under the queue lock: a cleared step goes back to `done` (its chain then rebases and lands it,
     in train order), a sent-back one gets its failure as `train_back` (the next tick sends it to the lane), an unjudged one waits again.
     A step whose head moved while the train ran (a newer `builder done`) is left alone."""
@@ -4400,7 +4400,7 @@ def apply_train(res: train.Result, spec: list) -> None:
                     # it conflicts only with steps of this train, not with origin: no worker round. It waits for them to land, then its
                     # chain rebases it onto origin (a conflict THERE is the worker's round); cycle-safe as mark_conflicts
                     st.pop("train_id", None)
-                    st["train_after"] = sorted(set(st.get("train_after") or ()) | set(earlier))
+                    st["train_after"] = earlier = queue_after.holders(procs, lanes, key, earlier)
                     st["train_wait_land"], st["train_wait_since"] = res.id, _now()
                     st.pop("train_wait_told", None)
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-conflict-held", other=", ".join(earlier),
