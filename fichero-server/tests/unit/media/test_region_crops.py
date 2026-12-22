@@ -235,8 +235,10 @@ class TestTheGeometryFrameContract:
 class TestAPdfPageParent:
     """A PDF page child is virtual: its band is cut from the page drawn out of the book (#8268)."""
 
-    def test_a_band_of_page_two_carries_only_its_own_marker(self, db, tmp_path, test_package):
+    def test_a_band_of_page_two_carries_only_its_own_marker(self, db, tmp_path, test_package, monkeypatch):
         from PIL import Image
+
+        from fichero_server.media.pdf_render import PdfPages
 
         from fichero_server.models import DocType, FileType
         from tests.pdf_writer import PdfPage, write_pdf
@@ -252,7 +254,17 @@ class TestAPdfPageParent:
         db.save(page)
         entry = _entry(db, page, [0.5, 0.0, 0.5, 0.5])
 
+        drawn = []
+        real_render = PdfPages.render
+
+        def spy(self, index, scale=1.0, region=None):
+            drawn.append((index, region))
+            return real_render(self, index, scale, region)
+
+        monkeypatch.setattr(PdfPages, "render", spy)
         rendition = materialize_region_crop(db, entry, test_package)
+        # only the band is drawn, never the whole page
+        assert drawn == [(1, (0.5, 0.0, 0.5, 0.5))]
 
         crop = Image.open(test_package / rendition.path).convert("RGB")
         assert crop.width > 0 and crop.height > 0
