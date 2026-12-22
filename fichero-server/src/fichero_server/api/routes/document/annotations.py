@@ -630,34 +630,40 @@ def promote_to_claim_impl(
     # back to the annotation's note text.
     doc = db.get(Document, ann.document_id)
     excerpt: str | None = None
+    cp_start: int | None = None
+    cp_end: int | None = None
+    anchor = ann.anchor
     if (
         doc is not None
         and doc.page_content
         and ann.char_start is not None
         and ann.char_end is not None
     ):
-        # Convert UTF-16 offsets (from Swift frontend) to Python code-point
-        # offsets before slicing page_content (#3262).
+        # The highlight is in UTF-16 (from the Swift frontend); the claim
+        # counts code points (`etp.statement.anchor-offsets-are-half-open-code-points`, #7939).
         cp_start, cp_end = utf16_range_to_codepoint_range(
             doc.page_content, ann.char_start, ann.char_end
         )
         excerpt = doc.page_content[cp_start:cp_end]
+        if anchor is not None and anchor.char_start is not None:
+            anchor = anchor.model_copy(update={"char_start": cp_start, "char_end": cp_end})
     if not excerpt:
         excerpt = ann.text
+        cp_start = cp_end = None
 
     claim_text = ann.text or excerpt or f"Annotation {ann.id}"
     claim = KnowledgeClaim(
         text=claim_text,
         source_document_id=ann.document_id,
         source_page_label=ann.page_label,
-        source_char_start=ann.char_start,
-        source_char_end=ann.char_end,
+        source_char_start=cp_start,
+        source_char_end=cp_end,
         # The whole anchor, not `.rect`. The bridge here used to unwrap it to
         # four bare numbers, which threw away the space and the rendition_id
         # the annotation had already recorded — the claim then pointed at a
         # rect against an unnamed frame, which is the exact defect this
         # program exists to remove. Now both sides speak the same type.
-        source_anchor=ann.anchor,
+        source_anchor=anchor,
         source_excerpt=excerpt,
         created_by=actor or ann.created_by,
         provenance_kind=provenance_kind,
