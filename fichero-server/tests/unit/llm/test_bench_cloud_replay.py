@@ -10,6 +10,7 @@ import pytest
 
 from fichero_server import llm
 from fichero_server.llm import LLMConfig, provider_batch as pb, usage
+from fichero_server.observability import episodes
 
 IN_RATE, OUT_RATE = 1e-6, 1e-5
 CONFIG = LLMConfig(provider="openrouter", model="replay-model", max_tokens=64)
@@ -18,6 +19,11 @@ PAGES = [(f"read page {i}", [f"data:image/png;base64,AAAA{i:04d}"], 100 + i, 10 
 
 @pytest.fixture
 def book(tmp_path, monkeypatch):
+    # The egress gate still runs in a replay: the project says yes to cloud models, as a real run's would.
+    folder = tmp_path / "Replay.fichero" / "recipe"
+    folder.mkdir(parents=True)
+    (folder / "setup.yaml").write_text("cloud_allowed: true\ncloud_spend_cap_usd: 5\n", encoding="utf-8")
+    token = episodes.set_library(str(tmp_path / "Replay.fichero"))
     monkeypatch.setattr(usage, "_registry_entry", lambda model, provider="": {
         "input_cost_per_token": IN_RATE, "output_cost_per_token": OUT_RATE, "max_output_tokens": 8192})
     path = tmp_path / "answers.jsonl"
@@ -35,6 +41,7 @@ def book(tmp_path, monkeypatch):
     monkeypatch.setattr(socket, "create_connection", no_socket)
     yield path
     llm._LLM_RESULT_CACHE.clear()
+    episodes._episode_library_path.reset(token)
 
 
 def _read(prompt, images):
