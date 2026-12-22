@@ -1769,14 +1769,6 @@
     "target": "a recipe run whose step has a place (POST /api/recipes/project/steps/place)",
     "issue": "to-file"
   },
-  "GET /api/training/step-answer": {
-    "class": "app-todo",
-    "area": "models",
-    "why": "one training answer per recipe step (readiness, score, method, refusal) that the Models ring shows",
-    "spec": "docs/contributor_manual/specs/compute/correct-measure-distil.md",
-    "surface": "Models ring, one row per recipe step",
-    "surface_home": "drafted"
-  },
   "POST /api/training/reasons": {
     "class": "not-for-app",
     "area": "models",

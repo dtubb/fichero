@@ -38,6 +38,9 @@ final class TrainedModelsStore {
     var startSheetModelId: String?
     var startSheets: [String: TrainingStartSheetFacts] = [:]
     var startSheetNotes: [String: String] = [:]
+    /// One recipe step's training answer by step id (`distill.loop.one-answer-per-step`, #8125): readiness, then the
+    /// engine's own reason where the step cannot be trained.
+    var stepAnswers: [String: String] = [:]
     /// The run started from each model's start sheet (`TrainedModelsStore+Cycle`), and why one could not start, be read
     /// or be stopped, by model id.
     var trainingRuns: [String: TrainingRunFacts] = [:]

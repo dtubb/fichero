@@ -49,6 +49,25 @@ extension TrainedModelsStore {
         }
     }
 
+    /// Read one recipe step's training answer (`GET /api/training/step-answer`): readiness, or the engine's reason.
+    func loadStepAnswer(_ step: String) async {
+        do {
+            switch try await client.api.trainingStepAnswerApiTrainingStepAnswerGet(query: .init(step: step)) {
+            case .ok(let success):
+                let answer = try success.body.json
+                stepAnswers[step] = answer.refusal ?? answer.readiness
+            case .unprocessableContent:
+                stepAnswers[step] = "The engine did not accept this step."
+            case .undocumented(let code, let payload):
+                stepAnswers[step] = await EngineErrorDetail.message(from: payload)
+                    ?? "Could not read this step's training answer (HTTP \(code))."
+            }
+        } catch {
+            if error.isCancellationError { return }
+            stepAnswers[step] = "Could not read this step's training answer: \(error.localizedDescription)"
+        }
+    }
+
     /// Read the start sheet for training again from this model: its kind as the recipe, its base model and its
     /// training set's size, as its node lists them. Nothing is started.
     func loadStartSheet(_ modelId: String) async {
