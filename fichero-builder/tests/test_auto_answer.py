@@ -13,7 +13,7 @@ from fichero_builder import answer_session, journal, queue
 def state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     (tmp_path / "root" / "docs" / "contributor_manual" / "specs").mkdir(parents=True)
-    (tmp_path / "root" / "harness.toml").write_text('[models]\nproviders = ["claude-code"]\nreviewer = { provider = "claude-code", model = "opus" }\n')
+    (tmp_path / "root" / "harness.toml").write_text('[models]\nproviders = ["claude-code"]\nreviewer = { provider = "claude-code", model = "opus" }\nmanager = { provider = "claude-code", model = "haiku" }\n')
     (tmp_path / "b1").write_text("brief: see docs/contributor_manual/specs/x.md")
     (tmp_path / "root" / "docs" / "contributor_manual" / "specs" / "x.md").write_text("the workflow editor is off screen")
     queue.add("ln", str(tmp_path / "wt"), "1.1", str(tmp_path / "b1"), [7])
@@ -46,7 +46,7 @@ def test_a_question_a_ruling_covers_is_sent_back_with_the_answer(state):
         prompts.append((prompt, model))
         return "ACTION: send-back\nTEXT: out of scope, the editor is off screen (ruling 2026-11-28)"
     assert answer_session.sweep(state / "root", ask=ask) == [aid]
-    assert "workflow canvas" in prompts[0][0] and "off screen" in prompts[0][0] and prompts[0][1] == "opus"
+    assert "workflow canvas" in prompts[0][0] and "off screen" in prompts[0][0] and prompts[0][1] == "haiku", "#8219: the answer session runs on the manager role, not the reviewer"
     row = _rows("answer")[0]
     assert (row["id"], row["action"]) == (aid, "send-back") and "ruling 2026-11-28" in row["text"]
     assert (next(r for r in _rows("alert-answer") if r["id"] == aid)["action"]) == "send-back"

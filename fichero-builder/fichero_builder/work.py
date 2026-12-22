@@ -931,6 +931,12 @@ def pick_reviewer(a, repo: str, branch: str, head: str, full: str) -> str:
     return full if any(n.startswith(tuple(getattr(a, "opus_paths", OPUS_PATHS))) for n in names) else fast
 
 
+def milestone_end(lane: dict, step: dict | None) -> bool:
+    """#8219: the full reviewer reads only the last step of a multi-step milestone, never a `burn-N` step or a one-step lane."""
+    steps = lane.get("steps") or ()
+    return bool(step) and lane.get("kind") != "external" and len(steps) > 1 and step is steps[-1] and not str(step.get("step", "")).startswith("burn-")
+
+
 EARLY_AFTER = "since-guards"  # the rung after which the review starts: the last before the build (check_tool.RUNGS)
 BESIDE_AFTER = "diff-bound"  # local.review.beside-the-ladder: with [review].beside_ladder, the review starts after the instant rungs
 

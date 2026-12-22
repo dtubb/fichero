@@ -34,7 +34,8 @@ def repo(tmp_path, monkeypatch):
     subprocess.run(["git", "clone", "-q", str(origin), str(root)], check=True, capture_output=True)
     git(root, "checkout", "-q", "-b", "integration")
     (root / "harness.toml").write_text('[land]\nbranch = "integration"\n[models]\nproviders = ["claude-code"]\n'
-                                       'builder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
+                                       'builder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n'
+                                       'manager = { provider = "claude-code", model = "haiku" }\n')
     (root / "val.py").write_text("X = 1\n")
     git(root, "add", "."), git(root, "commit", "-q", "-m", "base"), git(root, "push", "-q", "origin", "integration")
     git(root, "worktree", "add", "-q", "-b", "lane-a", str(tmp_path / "wt-a"), "origin/integration")

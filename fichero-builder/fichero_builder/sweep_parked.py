@@ -147,7 +147,7 @@ def answer_from_specs(root, a: dict, s: dict, ask) -> tuple[str, str]:
     its spec line) or ('none', what is missing)."""
     try:
         reply = ask(root, answer_session.prompt_of(root, a, s) + "\n\nName the spec file and line your answer rests on. `park` is not an answer here: say none.",
-                    models.for_role(models.load(root), "reviewer").model)
+                    models.for_role(models.load(root), "manager").model)
     except (RuntimeError, subprocess.SubprocessError, models.Question) as e:
         return "none", f"the reviewer session failed: {e}"[:300]
     action, text = answer_session.parse(reply)

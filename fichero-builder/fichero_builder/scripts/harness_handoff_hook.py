@@ -9,7 +9,7 @@ Hook for PostToolUse and Stop. Does nothing unless the session's worker is regis
      "successor": "watcher"}            # `builder run` wrote it: the hook tells and nudges, the watcher ends and starts
 The name comes from $FICHERO_BUILDER (set by harness_start.py).
 PostToolUse at 85%: tells the worker once to finish, commit, write the handoff and end with HANDOFF READY.
-Stop: without that line the worker is told to continue (capped) unless its message has a `WAITING: ` line
+Stop: without that line the worker is told to continue (capped) unless its message has a `WAITING: ` or `BLOCKED: ` line
 or the brief's end line `DONE <sha>` (then `builder run` ends the worker). A turn the hook lets end with no such line
 (its message ends in a question, or the cap is reached) is written to a file in the registry folder (`reg["turn_file"]`, in the registry folder) for `builder run`;
 with it the successor starts, once per session. Never run this from inside your own session (it TERMs the claude above it).
@@ -26,7 +26,8 @@ from pathlib import Path
 DONE = "HANDOFF READY"
 WAIT = "WAITING:"
 ENDED = re.compile(r"^DONE [0-9a-f]{7,40}\b", re.M)  # the brief's own end line, the same shape `builder run` ends on
-NUDGES = 20
+BLOCKED = re.compile(r"^BLOCKED:[ \t]*\S", re.M)  # #8219: the end line harness.toml tells a worker to write when another step must land first
+NUDGES = 3  # #8219: was 20; each nudge is a full-context turn
 AT = 0.85
 sys.dont_write_bytecode = True  # #8032: run from a pinned tree, it leaves no __pycache__ (the argv keeps the script second)
 HERE = Path(__file__).resolve().parent
@@ -117,7 +118,7 @@ def on_stop(event, name, reg, state, run=subprocess.run):
     if DONE not in last:
         # ponytail: a cap per session stops a loop; the manager's check catches a worker past it.
         n = state.get("nudges", {}).get(sid, 0)
-        if WAIT in last or ENDED.search(last):
+        if WAIT in last or ENDED.search(last) or BLOCKED.search(last):
             return None, state
         if last.rstrip().endswith("?") or n >= NUDGES:  # a question is for the manager, not a reason to go on; past the cap the turn really ends
             note_turn(reg, last)
@@ -191,6 +192,10 @@ def test():
     assert out["decision"] == "block" and st["nudges"]["k"] == 1 and not calls
     assert on_stop({"last_assistant_message": f"{WAIT} owner", "session_id": "k"}, "b", reg, st, run)[0] is None
     assert on_stop({"last_assistant_message": "x", "session_id": "k"}, "b", reg, {"nudges": {"k": NUDGES}}, run)[0] is None
+    assert on_stop({"last_assistant_message": "x", "session_id": "k"}, "b", reg, {"nudges": {"k": NUDGES - 1}}, run)[0]["decision"] == "block", "under the cap: nudged"
+    assert on_stop({"last_assistant_message": "stuck\nBLOCKED: lane/1.2: not landed", "session_id": "k"}, "b", reg, {}, run) == (None, {}), "BLOCKED: ends the turn"
+    assert on_stop({"last_assistant_message": "BLOCKED: x", "session_id": "k"}, "b", reg, {}, run)[0] is None
+    assert on_stop({"last_assistant_message": "I will not say BLOCKED: here", "session_id": "k"}, "b", reg, {}, run)[0]["decision"] == "block", "mid-line BLOCKED: is not an end"
     assert not calls
     fd = d / "feed"
     fd.mkdir()

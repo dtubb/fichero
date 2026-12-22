@@ -1767,7 +1767,7 @@ def test_a_python_rung_green_on_the_same_tree_base_steps_and_rules_is_not_run_tw
 
 
 def test_a_green_rung_is_reused_only_on_the_same_base_rules_and_tool(monkeypatch, tmp_path):
-    """#8217: an interrupted train's restart repeats no eligible rung; a changed base, rules or tool identity runs it fresh."""
+    """#8217: an interrupted train's restart repeats no eligible rung; a changed tree, base, rules or tool identity runs it fresh."""
     from fichero_builder import check_tool
     ran = []
     monkeypatch.setattr(check_tool, "unit", lambda tree, files, cfg, everything=False: ran.append("unit") or {"ok": True, "results": [{}], "stdout_tail": "3 passed"})
@@ -1789,6 +1789,16 @@ def test_a_green_rung_is_reused_only_on_the_same_base_rules_and_tool(monkeypatch
     rung, head = go(pinned="pin2")
     rung("unit", head)
     assert len(ran) == 4, "another tool identity runs fresh"
+    import subprocess as sp
+    repo = max(tmp_path.glob("r*"), key=lambda p: int(p.name[1:]))
+    (repo / "f").write_text("changed")
+    sp.run(["git", "-C", str(repo), "add", "f"], check=True)
+    sp.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "tree"], check=True)
+    cand = sp.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    rung("unit", cand)
+    assert len(ran) == 5, "another tree runs fresh"
+    rung("unit", cand)
+    assert len(ran) == 5, "and is then reused on that tree"
 
 
 # Phase P1 of the builder throughput plan (#7762): one list of known reds
