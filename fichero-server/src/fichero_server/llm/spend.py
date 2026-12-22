@@ -17,6 +17,7 @@ import asyncio
 import contextlib
 import contextvars
 import json
+import logging
 import math
 import os
 import threading
@@ -36,6 +37,8 @@ APP_MONTHLY_KEY = "cloud_monthly_cap_usd"
 APP_DAILY_KEY = "cloud_daily_cap_usd"
 #: What one call to a model with no listed price is held at, and booked at when it reports no priced usage.
 UNPRICED_CALL_USD = 0.50
+logger = logging.getLogger(__name__)
+
 LEDGER = "cloud-spend.json"
 #: The cap of the run under way (`StartRequest.run_cap_usd`, `designer.budget.run-cap`), kept beside the ledger while that run lasts.
 RUN_CAP = "run-cap.json"
@@ -338,6 +341,31 @@ def assumed(library: str, now: datetime | None = None) -> tuple[int, float]:
     return int(data.get("assumed_calls", 0)), float(data.get("assumed_usd", 0.0))
 
 
+def ledger_damage(library: str) -> str | None:
+    """Why the ledger of a project that has one cannot be trusted (it is damaged or cannot be read), in words; None when it
+    reads, and None when there is none yet (a new project spends from zero). Never read a damaged ledger as zero spent."""
+    path = _recipe_dir(library) / LEDGER
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        return f"its spending ledger ({LEDGER}) cannot be read ({type(exc).__name__})"
+    return None if isinstance(raw, dict) else f"its spending ledger ({LEDGER}) is damaged"
+
+
+def repair_ledger(library: str, *, month_usd: float, total_usd: float) -> None:
+    """Replace a damaged ledger with what a person says was spent this month and in all: the one way paid calls go on."""
+    path = _recipe_dir(library) / LEDGER
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    now = datetime.now(timezone.utc)
+    tmp.write_text(json.dumps({"month": _month(now), "usd": round(float(month_usd), 6), "day": _day(now), "day_usd": 0.0,
+                               "total_usd": round(float(total_usd), 6), "by_provider": {}, "assumed_calls": 0,
+                               "assumed_usd": 0.0}), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def _raw_ledger(library: str) -> dict:
     """The ledger file as written, `{}` when absent or unreadable."""
     try:
@@ -363,6 +391,9 @@ def provider_spend_usd(library: str, provider: str) -> tuple[float, float]:
 
 def _book(library: str, usd: float, now: datetime | None = None, *, assumed_price: bool = False,
           provider: str | None = None) -> None:
+    if damage := ledger_damage(library):  # a booking must not turn a damaged ledger into a small, readable one
+        logger.error("cloud spend of $%.4f not booked: %s", usd, damage)
+        return
     data = _ledger(library, now)
     by_provider = dict(_raw_ledger(library).get("by_provider") or {})
     if provider:
@@ -476,6 +507,12 @@ async def holding(config, library: str | None, *, input_tokens: int | None = Non
     worst = (worst_case_usd(config, input_tokens) if config is not None else UNPRICED_CALL_USD) * max(1, calls)
     while True:
         with _LOCK:
+            if damage := ledger_damage(library):
+                paused = _ask_run_to_pause()
+                raise CloudSpendRefusedError(
+                    f"This project's cloud calls are paused: {damage}, so what is already spent is not known and the cap "
+                    "cannot be held" + (" and the run is pausing" if paused else "")
+                    + ". Repair the ledger (say what was spent) to go on.")
             reserved = _RESERVED.get(library, 0.0)
             over = _over_cap(library, 0.0, worst)
             if over and run_overrides.over_cap():  # "run past the cap once": this run goes on, and the spend is still booked
