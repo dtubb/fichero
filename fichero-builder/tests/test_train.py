@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from fichero_builder import train
+from fichero_builder import train, train_files
 
 
 class World:
@@ -338,6 +338,38 @@ def test_when_the_rest_is_red_on_the_same_cases_as_the_prefix_no_step_is_sent_ba
     assert r.back == {} and r.landed == [] and r.again == ["l/a", "l/b", "l/c"] and r.result == "unresolved"
     assert "no step is sent back" in r.bisect[-1]
     assert r.extra_runs <= train.budget(3)
+
+
+def test_a_stuck_swift_run_in_the_isolation_search_holds_both_steps_and_names_the_runner_never_a_culprit():
+    """local.train.runner-trouble-is-not-red (#8422; 2026-12-22 ~10:00: a step green alone, then the importer's isolation ended infra-final
+    NOT RUN and the step went back with nothing wrong in it): the search over the steps alone takes a stuck or infra-final run as the
+    runner's, not a red: the train ends `infra` with the runner and its reason, and no step goes back."""
+    seen = []
+    new = "RED: 1 case(s) fail on the candidate and pass on the base\nfailing: SegmentToolTests.drawsABox()\n"
+
+    def rung(name, cand, only=()):
+        seen.append((cand, tuple(only)))
+        if not only:
+            return (cand == "a"), (new if cand != "a" else "green")
+        if cand == "b":  # the second isolation: stuck on both runners
+            rung.last = {"infra": "the Swift run was stuck twice", "infra_final": True, "runner": "m4:~/g"}
+            return False, "the Swift run was stuck twice"
+        return True, "green"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["swift-tests"], tid="t", touches_swift=lambda h: True, infra=True)
+    assert r.result == "infra" and r.back == {} and r.landed == [] and r.runner == "m4:~/g", (r.result, r.back, r.bisect)
+
+
+def test_a_real_red_in_the_isolation_search_still_names_its_culprit():
+    """local.train.runner-trouble-is-not-red: the same search with a real red names the step."""
+    new = "RED: 1 case(s) fail on the candidate and pass on the base\nfailing: SegmentToolTests.drawsABox()\n"
+
+    def rung(name, cand, only=()):
+        bad = "b" in cand.split("+")
+        return (not bad), (new if bad else "green")
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["swift-tests"], tid="t", touches_swift=lambda h: True, infra=True)
+    assert set(r.back) == {"l/b"} and r.result == "red"
 
 
 def test_a_swift_red_on_new_cases_searches_the_swift_steps_newest_first_with_only_those_cases_never_by_prefix():
@@ -763,6 +795,34 @@ def test_two_steps_that_both_regenerate_the_identity_ride_one_train_with_the_ide
     assert hb in train.git_merge(str(r), base, [ha, hb], "refs/train/t-3", (gen,), lambda m: None, "t")[1]
 
 
+def test_a_failed_regeneration_holds_the_later_step_and_the_conflict_names_the_generated_file(tmp_path, monkeypatch):
+    """local.train.disjoint-steps-board (#8421): two steps changing the generated identity board together; when the re-bake fails the later
+    one is held and its conflict text names the generated file."""
+    import subprocess as sp
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / "r"
+    r.mkdir()
+    g = lambda *a: sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    gen = "contract_identity_generated.py"
+    (r / gen).write_text("ID = 'base'\n"), (r / "a.txt").write_text("a\n"), (r / "b.txt").write_text("b\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    heads = []
+    for name, src in (("sa", "a.txt"), ("sb", "b.txt")):
+        g("checkout", "-qb", name, base)
+        (r / src).write_text(f"{name}\n"), (r / gen).write_text(f"ID = '{name}'\n")
+        g("commit", "-qam", name)
+        heads.append(g("rev-parse", "HEAD"))
+    g("checkout", "-q", "integration")
+
+    def rebake(merged):
+        rebake.why = "the re-bake's command 1 failed"
+        return None
+    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-1", (gen,), rebake, "t")
+    assert list(bad) == [heads[1]] and gen in bad[heads[1]]
+
+
 def test_a_single_step_train_red_on_new_cases_that_pass_alone_and_on_a_rerun_lands_with_one_flaky_row(tmp_path, monkeypatch):
     """train-20261127-082731: ios-nav/nav-3 alone was green on the 8 new cases and the train ended 'unresolved', 25 minutes for
     nothing, and the same flake next train. Green again on the full candidate: flaky; the train lands, one `flaky` row."""
@@ -1033,7 +1093,7 @@ def test_the_guards_rung_judges_a_step_with_the_guard_data_its_approve_keeps_and
         assert rung("guards", cand)[0] and set(seen[-1]) == want, (approved, seen[-1])
 
 
-def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, pinned="pin", **cfg_kw):
+def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, pinned="pin", base_files=None, **cfg_kw):
     """`real_runners`' rung over a one-commit repo, with every runner call replaced: `swift_tests` answers from `swift_results` in turn."""
     import subprocess as sp
     from fichero_builder import check_tool, jail, journal, land_tool
@@ -1041,6 +1101,10 @@ def _real_rung(monkeypatch, tmp_path, swift_results, routed=None, real_kw=None, 
     r = tmp_path / f"r{len(list(tmp_path.glob('r*')))}"
     r.mkdir()
     sp.run(["git", "init", "-q", "-b", "integration", str(r)], check=True)
+    for name, text in (base_files or {}).items():  # files the base commit already holds
+        (r / name).parent.mkdir(parents=True, exist_ok=True)
+        (r / name).write_text(text)
+        sp.run(["git", "-C", str(r), "add", name], check=True)
     sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base"], check=True)
     head = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
     cfg = check_tool.Config(build_remote="imac:/g1", remotes=("imac:/g1", "air:/g"), **cfg_kw)
@@ -1329,6 +1393,51 @@ def test_a_swift_selection_over_the_cap_runs_the_smoke_set_not_the_whole_plan(mo
 def test_a_swift_selection_over_the_cap_with_no_smoke_set_runs_the_whole_plan(monkeypatch, tmp_path):
     ok, row, ran = _wide_selection_rung(monkeypatch, tmp_path)
     assert ok is True and ran == [[]] and row["selection"].startswith("whole: more than 150 suites")
+
+
+def _plan(timeout: int, skip=("A",)) -> str:
+    import json
+    return json.dumps({"configurations": [{"name": "c", "options": {"defaultTestExecutionTimeAllowance": timeout}}],
+                       "testTargets": [{"target": {"name": "FicheroTests"}, "skippedTests": list(skip)}]})
+
+
+def _plan_rung(monkeypatch, tmp_path, new_plan: str, **cfg_kw):
+    """The swift-tests rung over a candidate that rewrites the unit test plan (the base holds a timeout of 60); (ok, row, runs)."""
+    from fichero_builder import check_tool
+    path = "fichero/Tests/plans/fichero.xctestplan"
+    real_affected = check_tool.swift_affected
+    rung, _head, _ = _real_rung(monkeypatch, tmp_path, [], build_paths=("fichero/",), swift_test_target="FicheroTests", swift_test_dir="fichero/Tests/Unit",
+                                swift_tests=("xb", "-testPlan", "fichero"), base_files={path: _plan(60)}, **cfg_kw)
+    monkeypatch.setattr(check_tool, "swift_affected", check_tool.swift_affected.__wrapped__ if hasattr(check_tool.swift_affected, "__wrapped__") else check_tool.swift_affected)
+    monkeypatch.setattr(check_tool, "swift_affected", real_affected)
+    ran = []
+
+    def swift_tests(tree, c, sel, left):
+        ran.append(list(sel))
+        return {"ok": True, "results": [{}], "stdout_tail": "swift-tests: 9 tests, 0 failed"}
+    monkeypatch.setattr(check_tool, "swift_tests", swift_tests)
+    r = tmp_path / "r0"
+    (r / path).write_text(new_plan)
+    import subprocess as sp
+    sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-am", "plan"], check=True)
+    cand = sp.run(["git", "-C", str(r), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+    ok, out = rung("swift-tests", cand)
+    return ok, train._row(rung, "swift-tests", ok, out, 1.0, "train", cand), ran
+
+
+def test_xctestplan_timeout_edit_falls_back_to_smoke_on_train(monkeypatch, tmp_path):
+    """local.train.xctestplan-options-run-smoke: a unit-plan diff that changes no test target and no skipped test (a timeout) is no
+    build input that makes the train run the whole plan: the smoke set runs."""
+    smoke = ("FicheroTests/ContractCompatibilityTests",)
+    ok, row, ran = _plan_rung(monkeypatch, tmp_path, _plan(120), swift_smoke=smoke)
+    assert ok is True and ran == [list(smoke)], "the smoke set, not the whole plan"
+    assert row["selection"].startswith("no suite affected: the smoke set")
+
+
+def test_xctestplan_skip_edit_still_runs_the_whole_plan_on_train(monkeypatch, tmp_path):
+    smoke = ("FicheroTests/ContractCompatibilityTests",)
+    ok, row, ran = _plan_rung(monkeypatch, tmp_path, _plan(60, skip=("A", "B")), swift_smoke=smoke)
+    assert ok is True and ran == [[]] and "fichero.xctestplan" in row["selection"]
 
 
 def test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads():
@@ -1848,6 +1957,49 @@ def test_a_green_rung_is_reused_only_on_the_same_base_rules_and_tool(monkeypatch
     assert len(ran) == 5, "and is then reused on that tree"
 
 
+def _owing_whole_tests(monkeypatch, tmp_path, ran, **real_kw):
+    """A `whole-tests` rung over a one-commit repo whose step owes `pkg/tests`; every pytest run is counted in `ran`."""
+    from fichero_builder import check_tool
+    monkeypatch.setattr(check_tool, "green_runs", lambda root, files, dirs, cfg, t, only=None: ran.append(list(dirs)) or {"ok": True, "runs": [{"stdout_tail": "3 passed"}], "stdout_tail": "3 passed"})
+    seen = {}
+    real = train.real_runners
+    monkeypatch.setattr(train, "real_runners", lambda *a, **k: seen.setdefault("r", real(*a, **k)))
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [], real_kw={"owed": {"h": ["pkg/tests"]}, **real_kw}, reuse_train_greens=True)
+    seen["r"][2](["h"])  # rungs_for: the train's steps are in; heads_now is what the key and the owed dirs read
+    return rung, head
+
+
+def test_a_reused_whole_tests_green_carries_the_dirs_it_covered_so_the_step_it_owes_still_lands(monkeypatch, tmp_path):
+    """local.train.green-rungs-are-not-run-twice: train-20261222-114708 reused a whole-tests green with no `dirs`, so the landing guard withheld the step."""
+    import types
+
+    from fichero_builder import queue
+    ran = []
+    rung, head = _owing_whole_tests(monkeypatch, tmp_path, ran)
+    ok, _ = rung("whole-tests", head)
+    assert ok is True and ran == [["pkg/tests"]] and rung.facts.last["dirs"] == ["pkg/tests"]
+    ok, said = rung("whole-tests", head)
+    assert ok is True and "reused" in said and ran == [["pkg/tests"]], "the second train runs no pytest"
+    assert rung.facts.last["dirs"] == ["pkg/tests"], "the reused green says which dirs it covered"
+    res = types.SimpleNamespace(rungs=[{"name": "whole-tests", "ok": True, **rung.facts.last}])
+    assert queue._owed_short({"owed": ["pkg/tests"]}, res) == [], "owed_held is satisfied exactly as the original run satisfied it"
+
+
+def test_a_train_green_entry_without_dirs_runs_the_whole_tests_rung_again(monkeypatch, tmp_path):
+    import json
+    from fichero_builder import journal
+    ran = []
+    rung, head = _owing_whole_tests(monkeypatch, tmp_path, ran)
+    rung("whole-tests", head)
+    path = journal.STATE / train.TRAIN_GREENS
+    greens = json.loads(path.read_text())
+    for g in greens.values():
+        g.pop("dirs", None)  # an entry an older tool wrote
+    path.write_text(json.dumps(greens))
+    ok, said = rung("whole-tests", head)
+    assert ok is True and "reused" not in said and len(ran) == 2, "no coverage evidence: the rung runs fresh, never a reuse that lands nothing"
+
+
 # Phase P1 of the builder throughput plan (#7762): one list of known reds
 
 
@@ -2079,3 +2231,47 @@ def test_an_area_tables_max_steps_caps_the_size_of_that_area_only_and_refuses_a_
     assert train.next_size(3, "red-landed", train.load({"train": {"size_min": 5, "app": {"max_steps": 3}}}), "app") == 3, "the floor never passes the cap"
     with pytest.raises(ValueError, match="max_steps"):
         train.load({"train": {"app": {"max_steps": 0}}})
+
+def _files_repo(tmp_path):
+    import subprocess as sp
+    r = tmp_path / "files-r"
+    r.mkdir()
+    g = lambda *a: sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    (r / "a.txt").write_text("a\n"), (r / "plan.txt").write_text("plan\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "step", base)
+    (r / "plan.txt").write_text("plan changed\n")
+    g("commit", "-qam", "step touches the plan")
+    old = g("rev-parse", "HEAD")
+    (r / "a.txt").write_text("a changed\n")
+    g("commit", "-qam", "step touches a")
+    head = g("rev-parse", "HEAD")
+    return r, g, base, old, head
+
+
+def test_local_train_files_are_the_candidates_diff_a_change_already_on_the_base_is_not_a_file_of_the_train(tmp_path):
+    """#8422: paused-never-boards-8420 landed by hand, its old branch still listed the xctestplan, and the whole Swift suite was chosen."""
+    r, g, base, old, head = _files_repo(tmp_path)
+    g("checkout", "-q", "integration")
+    g("cherry-pick", old)  # the plan change reaches the base by another route
+    new_base = g("rev-parse", "HEAD")
+    assert train_files.files_changed(str(r), new_base, head) == ["a.txt"], "only what the merge changes"
+
+
+def test_local_train_files_are_the_candidates_diff_a_normal_head_lists_what_it_changed(tmp_path):
+    r, g, base, old, head = _files_repo(tmp_path)
+    assert train_files.files_changed(str(r), base, head) == sorted(g("diff", "--name-only", f"{base}...{head}").split()) == ["a.txt", "plan.txt"]
+
+
+def test_local_train_files_are_the_candidates_diff_a_head_with_an_empty_diff_is_already_present_and_never_boards(tmp_path):
+    r, g, base, old, head = _files_repo(tmp_path)
+    g("checkout", "-q", "integration")
+    g("merge", "-q", "--ff-only", head)
+    assert train_files.already_present(str(r), g("rev-parse", "HEAD"), head) and not train_files.already_present(str(r), base, head)
+    boarded = []
+    res = train_files.run_train(train.run_train, [{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], lambda h: h == "a", merge=lambda hs: (boarded.append(hs) or "+".join(hs), {}),
+                          rung=lambda n, c, only=(): (True, "ok"), rungs_for=lambda hs: ["unit"], tid="t")
+    assert boarded == [["b"]] and res.landed == ["l/a", "l/b"] and res.steps == ["l/a", "l/b"] and res.result == "green"
+    only = train_files.run_train(train.run_train, [{"key": "l/a", "head": "a"}], lambda h: True, merge=lambda hs: 1 / 0, rung=lambda n, c, only=(): 1 / 0, rungs_for=lambda hs: ["unit"], tid="t")
+    assert only.landed == ["l/a"] and only.result == "green" and not only.rungs

@@ -244,3 +244,54 @@ def test_a_swift_run_stuck_twice_ends_the_train_infra_and_records_swift_down(sta
     assert ok is False and "stopped" in out, "the infra verdict stays"
     down = check_tool.swift_down()
     assert down and down["down"] is True and "stopped" in down["reason"], "Swift is down: app steps are held until it recovers"
+
+
+# local.reliable.stuck-run-says-why (#8422)
+def _out(*tail: str, noise: int = 60) -> str:
+    return "\n".join([f"noise line {i}" for i in range(noise)] + list(tail)) + "\n"
+
+
+def test_a_stuck_run_row_carries_the_last_40_lines_the_processes_and_a_resolve_phase(state):
+    from fichero_builder import stuck_why
+    log = state / "run.log"
+    log.write_text(_out("Computing version for https://github.com/x/y", "Fetching from https://github.com/x/y"))
+    procs = ["101 S+ /usr/bin/xcodebuild test -derivedDataPath /g/derived", "102 U /usr/bin/git fetch"]
+    ev = stuck_why.evidence({"log": str(log)}, procs)
+    assert ev["phase"] == "resolve" and ev["procs"] == procs
+    assert len(ev["last_lines"]) == 40 and ev["last_lines"][-1] == "Fetching from https://github.com/x/y"
+    assert "phase resolve" in ev["why"] and "Fetching from" in ev["why"]
+
+
+def test_a_stuck_run_ending_in_a_test_case_start_has_the_test_phase_and_the_case_name(state):
+    from fichero_builder import stuck_why
+    log = state / "run.log"
+    log.write_text(_out("Test Case '-[FicheroTests.SegmentToolTests testSplit]' started."))
+    ev = stuck_why.evidence({"log": str(log)}, [])
+    assert ev["phase"] == "test" and ev["case"] == "-[FicheroTests.SegmentToolTests testSplit]" and "testSplit" in ev["why"]
+
+
+def test_the_build_and_sign_phases_are_read_from_the_last_matching_line_and_no_log_falls_back_to_the_row_tail(state):
+    from fichero_builder import stuck_why
+    assert stuck_why.evidence({"stdout_tail": "CompileSwift normal arm64 /x/A.swift\n"}, [])["phase"] == "build"
+    assert stuck_why.evidence({"stdout_tail": "CompileSwift normal arm64 /x/A.swift\nCodeSign /d/App.app\n"}, [])["phase"] == "sign"
+    assert stuck_why.evidence({"stdout_tail": "hello\n"}, [])["phase"] == "unknown"
+
+
+def test_the_idle_watch_records_each_killed_process_with_its_state_and_command(state, monkeypatch):
+    monkeypatch.setattr(check_tool, "IDLE_POLL_S", 0.01)
+    monkeypatch.setattr(check_tool, "IDLE_KILL_S", 0.02)
+
+    def ssh(host, script, timeout_s, stdin=None, probe=False):
+        if script.startswith("kill"):
+            return subprocess.CompletedProcess([], 0, b"", b"")
+        if "stat=" in script:
+            return subprocess.CompletedProcess([], 0, b"  101 S+   /usr/bin/xcodebuild -derivedDataPath /g/derived\n  999 R /other\n", b"")
+        return subprocess.CompletedProcess([], 0, b"  101   0.0 /usr/bin/xcodebuild -derivedDataPath /g/derived\n", b"")
+    monkeypatch.setattr(check_tool, "_ssh", ssh)
+    stop, hit = threading.Event(), {}
+    t = threading.Thread(target=check_tool._watch_idle, args=("imac", "/g/derived", stop, hit))
+    t.start()
+    t.join(0.6)
+    stop.set()
+    t.join(5)
+    assert hit["procs"] == ["101 S+ /usr/bin/xcodebuild -derivedDataPath /g/derived"]

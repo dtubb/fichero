@@ -365,3 +365,35 @@ def test_review_findings_fed_to_a_worker_share_the_budget_and_keep_the_full_text
     assert len(text) < try_run.OUTPUT_CHARS + 1500 and "first problem" in text
     [full] = tmp_path.glob("findings-1.1.txt")
     assert full.read_text() == findings and str(full) in text
+
+
+def _answers(monkeypatch, **res):
+    monkeypatch.setattr(try_run, "wait_result", lambda st, lane, head, t, **kw: {"head": head, **res})
+
+
+def test_worker_swift_test_dispatches_to_github_by_default_and_maps_the_result(world, monkeypatch):
+    """local.worker.swift-on-github (#8426): the step's Swift run goes to swift.yml; green 0, red 1, no answer 2."""
+    sent, ran_local = [], []
+    monkeypatch.setattr(try_run, "request", lambda w, s, lane, kind, args, land="": sent.append((lane, kind, args)) or "")
+    for res, rc in (({"ok": True, "run_url": "https://x/runs/1"}, 0), ({"ok": False, "run_url": "https://x/runs/2"}, 1), ({"ok": None}, 2)):
+        _answers(monkeypatch, **res)
+        got, msg = try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/AppSourceTests"], "integration", 5, lambda: ran_local.append(1) or (0, "local"))
+        assert got == rc, msg
+    assert sent[0] == ("x", "swift-tests", ["FicheroTests/AppSourceTests"]) and not ran_local, "GitHub by default: the runner path is not touched"
+
+
+def test_worker_swift_test_falls_back_to_the_runner_path_when_github_is_unavailable(world, monkeypatch):
+    monkeypatch.setattr(try_run, "request", lambda *a, **k: "")
+    for res in ({"fell_back": "local", "why": "share is full"}, {"state": "none", "why": "Swift tries' share is full", "ok": None}):
+        _answers(monkeypatch, **res)
+        assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (1, "local red")) == (1, "local red")
+    monkeypatch.setattr(try_run, "request", lambda *a, **k: "could not bundle")
+    assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (0, "local green")) == (0, "local green")
+
+
+def test_worker_swift_test_local_flag_keeps_the_old_path_and_refuses_a_bad_suite(world, monkeypatch):
+    def never(*a, **k):
+        raise AssertionError("--local never asks GitHub")
+    monkeypatch.setattr(try_run, "request", never)
+    assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (0, "local"), local_only=True) == (0, "local")
+    assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["not a suite"], "integration", 5, lambda: (0, "local"))[0] == 2

@@ -104,6 +104,27 @@ def run_local(worktree: Path, kind: str, args: list[str], python: str) -> int:
     return max([subprocess.run([python, f"scripts/{g}.py"], cwd=str(worktree)).returncode for g in args] or [0])
 
 
+def worker_swift_test(worktree: Path, state: Path, lane: str, suites: list[str], land: str, wait_min: float, local, local_only: bool = False) -> tuple[int, str]:
+    """local.worker.swift-on-github (#8426): `builder worker-swift-test` sends the step's Swift suites to swift.yml through the loop (the free
+    macOS runner), waits and maps the verdict: (0, green) (1, red with its reds) (2, no verdict). `local()` is the old iMac tester path, run for
+    `local_only` (--local), for a suite outside FicheroTests, and when GitHub is unavailable (the request is refused, or the loop answers
+    fell-back or `none`)."""
+    if not suites or not all(re.match(r"^[\w.+-]+/[\w.+-]+$", x) for x in suites):
+        return 2, "REFUSED: --suite Target/Suite (one or more), e.g. --suite FicheroTests/AppSourceTests"
+    if local_only or not all(SWIFT_ID.match(x) for x in suites):
+        return local()
+    if request(worktree, state, lane, "swift-tests", suites, land):
+        return local()
+    head = subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    res = wait_result(state, lane, head, wait_min * 60)
+    if res is None:
+        return 2, f"NO RESULT within {wait_min:g} min: the loop has not answered (--local runs it on the iMac)"
+    if res.get("fell_back") or res.get("state") == "none":
+        return local()
+    msg = report(res, str(paths(state, lane)[1]))
+    return (0, f"GREEN on GitHub: {', '.join(suites)}\n{msg}") if res.get("ok") is True else (1 if res.get("ok") is False else 2, msg)
+
+
 # ---- the loop's side ------------------------------------------------------------------------------------------------------------
 
 def share_free(h, ccfg, lane: str) -> str:

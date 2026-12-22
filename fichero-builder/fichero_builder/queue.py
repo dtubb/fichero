@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -535,6 +535,7 @@ class Procs:
     stage_review: Callable[[dict, list], dict] | None = None
     step_files: Callable[[dict, dict], list] = lambda lane, step: []  # (lane, step) -> the files the step's own commits touch
     swift_canary: Callable[[], None] = lambda: None  # each tick: while Swift is down or a machine is benched, the runner canaries that are due (local.check.swift-canary)
+    generated: tuple = ()  # [check].generated: files the train re-bakes, so sharing only them is no overlap (local.train.disjoint-steps-board)
     touches_app: Callable[[dict, dict], bool] = lambda lane, step: True  # (lane, step) -> its diff has a [check].build_paths file; unread = True
 
 
@@ -3759,7 +3760,7 @@ def _waiting_for_train() -> list[tuple[dict, dict]]:
     """[(lane, step)] of every step in state `train` of the lanes in [loop].only, wherever the lane's cursor stands, oldest first (the
     train's queue order; local.train.steps-off-cursor-still-board); a stacked step comes right behind the step under it, and not at all
     while that one is not waiting (local.step.stacks-on-a-waiting-step)."""
-    got = sorted([(x, st) for x in filter(_ours, load()) for st in x["steps"] if st["state"] == "train" and "train_back" not in st],
+    got = sorted([(x, st) for x in filter(_ours, load()) for st in x["steps"] if st["state"] == "train" and "train_back" not in st and not (x.get("paused") and not st.get("train_cleared"))],  # local.train.paused-lane-never-boards (#8420)
                  key=lambda p: p[1].get("train_since", 0))
     return _under_first(got)
 
@@ -3949,7 +3950,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     down = check_tool.swift_down() if TRAIN[0].swift_down_holds_app_only else None
     app = {f"{x['id']}/{s['step']}" for x, s in waiting if touches_app(x, s)} if down else set()
     held = app if down and down.get("down") else set()  # down: no app step boards, and none holds another back by train_after
-    if down:  # local.reliable.swift-held-is-its-own-result: a step whose train was swift-held waits while the fact stands, recovering too
+    if down and down.get("down"):  # local.reliable.swift-held-is-its-own-result: a step whose train was swift-held waits while Swift is down; recovering, it boards first
         held |= {f"{x['id']}/{s['step']}" for x, s in waiting if s.get("waits_for") == "swift-runner"}
     after = queue_after.drop_disjoint(_after_no_cycle(waiting), waiting, procs)
     held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not p[1].get('stacked_on') and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
@@ -4000,7 +4001,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     # rides first, then the longest wait; a stacked step still follows its base
     waiting = _under_first(sorted(waiting, key=lambda p: (p[1].get("train_rides", 0), p[1].get("train_since", 0))))
     if app and not held:  # Swift is back, recovering: the first app step boards first, the other app steps wait for the next trains
-        first = next((p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in app), None)
+        first = next((p for p in sorted(waiting, key=lambda p: p[1].get("waits_for") != "swift-runner") if f"{p[0]['id']}/{p[1]['step']}" in app), None)
         waiting = ([first] if first else []) + [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" not in app]
     # local.train.unresolved-rides-alone (2026-12-07: the same three steps were unresolved together in train after train): a step left
     # unjudged by an unresolved train boards alone next, and no train of others takes it (or a step stacked on it) meanwhile
@@ -4595,8 +4596,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(deps_when_due, procs, chains)
     _safe(gh_watch_when_due, procs, chains)
     if getattr(procs, "root", ""):
-        from fichero_builder import pin_prune, scratch, worker_reap
-        _safe(scratch.daily, procs.root), _safe(pin_prune.when_due, procs.root), _safe(worker_reap.when_due, procs.root)  # local.pin.hourly-prune; #8091 test-run cap
+        from fichero_builder import build_reap, pin_prune, scratch, worker_reap
+        _safe(scratch.daily, procs.root), _safe(pin_prune.when_due, procs.root), _safe(worker_reap.when_due, procs.root), _safe(build_reap.reap, procs.root)  # local.pin.hourly-prune; #8091 test-run cap; local.runner.reap-orphan-worker-builds
     if not busy:
         _safe(verify_when_idle, procs, chains)
         if getattr(procs, "root", ""):  # housekeeping at a quiet tick: the ladders' old scratch dirs (run.scratch-sweep)
@@ -6331,8 +6332,8 @@ def real_procs(root) -> Procs:
                 continue
             r = subprocess.run([land_tool.GIT, "-C", str(repo), "merge-tree", "--write-tree", "--name-only", "--no-messages", head, st["head"]],
                                capture_output=True, text=True)
-            if r.returncode == 1:  # 1 = conflicts (the tree's oid, then the conflicted paths); anything else is no verdict
-                out.append((f"{x['id']}/{st['step']}", r.stdout.split()[1:]))
+            if r.returncode == 1 and (names := queue_after.real_conflicts(r.stdout.split()[1:], tuple(rules.get("check", {}).get("generated", ())))):  # 1 = conflicts (the tree's oid, then the conflicted paths); anything else is no verdict
+                out.append((f"{x['id']}/{st['step']}", names))
         return out
 
     def area_of(head):
@@ -6387,8 +6388,8 @@ def real_procs(root) -> Procs:
         progress("pinned", Path(pinned).name)  # local.reliable.train-pin-is-in-use: at once, so no landing during the train prunes it
         # ponytail: a second train (base) writes no record; it shares the first train's pin, made a moment before
         try:  # the checks are read while the train branch still exists (a re-run needs it); it goes however the train ends
-            res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train.run_train(
-                spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
+            res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train_files.run_train(train.run_train,
+                spec, getattr(rung, "present", None), merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
                 side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None),
                 infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once), cicfg, hosted, base_sha, tell,
@@ -6418,8 +6419,7 @@ def real_procs(root) -> Procs:
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
-                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files,
-                 touches_app=touches_app,
+                 inline_paths=tuple(rules.get("jail", {}).get("inline_paths", brief_tool.INLINE_DEFAULT)), stage_review=stage_review, step_files=step_files, touches_app=touches_app, generated=tuple(rules.get("check", {}).get("generated", ())),
                  tip_env=lambda: tip_watch.real_env(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)),
                                                     TIP[0].every_min * 60, load, front_step, lambda m: alert("-", "tip", m, str(journal.path()), []),
                                                     **tip_whole(root, ncfg, branch)))

@@ -1041,3 +1041,49 @@ def test_swift_canary_tick_does_not_launch_base_probe_and_probe_train_in_the_sam
     assert check_tool.swift_probe_train_due(20, 0, 1) == "", "the base probe wrote its record at its start: no probe train in the same tick"
     gate.set()
     check_tool._PROBE_TICK[0].join(5)
+
+
+def _hold(reason):
+    journal.append("check", state="not-run", rung="swift-tests", runner="", reason=reason)
+
+
+def test_a_fit_canary_clears_swift_down_after_a_canary_hold(state):
+    """local.train.swift-down-probe-train (#8422, #8420): 04:21 a canary hold, 04:25 a fit canary (9 cases), and Swift stayed down 26 minutes."""
+    _hold("no Swift runner passed its canary: imac: the test host did not connect")
+    assert check_tool.swift_held_lately().startswith("no Swift runner passed its canary")
+    check_tool.swift_down_set("", "no Swift runner passed its canary", "t-1")
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    assert check_tool.swift_held_lately() == "", "a fit canary after the hold ends the hold: the probe may run now"
+    assert check_tool.swift_down()["down"] is False, "and the down fact ends at once"
+
+
+def test_a_fit_canary_before_a_canary_hold_and_an_unfit_one_after_it_leave_the_hold(state):
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    _hold("no Swift runner passed its canary: imac: x")
+    assert check_tool.swift_held_lately()
+    check_tool._swift_canary_record("imac:~/g", {"fit": False, "why": "unfit", "cases": 0, "at": time.time()})
+    assert check_tool.swift_held_lately()
+
+
+def test_a_fit_canary_does_not_end_a_no_build_runner_fits_hold(state):
+    _hold("no build runner fits the Swift tests (no runner row with a usable GUI session); never this Mac")
+    check_tool.swift_down_set("", "no build runner fits the Swift tests", "t-1")
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    assert check_tool.swift_held_lately().startswith("no build runner fits")
+    assert check_tool.swift_down()["down"] is True
+
+
+def test_swift_probe_passes_swift_smoke_not_empty_whole_plan(state, monkeypatch):
+    """local.check.swift-probe-uses-smoke (#8422): the 02:42 recovery probe ran the whole plan (5210 tests, 1398 s). It runs the smoke
+    suites, falls back to the canary suite, and a run that executed cases turns down into recovering without a green toward SWIFT_UP_GREENS."""
+    check_tool._swift_down_write({"down": True, "since": "2026-12-22T02:00:00", "runner": "m4:~/g", "reason": "x", "train": "t", "greens": 0})
+    runs = []
+    _fake_seq(monkeypatch, ["Executed 3 tests, with 0 failures (0 unexpected)\n"] * 2, runs)
+    cfg = replace(CFG, swift_test_target="FicheroTests", swift_smoke=("FicheroTests/SmokeTests",), swift_canary=("CanaryTests",))
+    rec = check_tool.swift_probe(state, cfg)
+    assert rec["ran"] and runs == [["-only-testing:FicheroTests/SmokeTests"]]
+    assert check_tool.swift_down() == {"down": False, "since": "2026-12-22T02:00:00", "runner": "m4:~/g", "reason": "x", "train": "t", "greens": 0}, \
+        "recovering, no green credited"
+    runs.clear()
+    check_tool.swift_probe(state, replace(cfg, swift_smoke=()))
+    assert runs == [["-only-testing:FicheroTests/CanaryTests"]], "no smoke set: the canary suite"

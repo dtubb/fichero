@@ -1,5 +1,5 @@
 """local.train.conflict-holders-only, local.train.live-order-only, local.train.disjoint-steps-board (#8421): which `train_after` edges are real.
-An edge is real when the two steps' changed files overlap; a diff that cannot be read keeps it."""
+An edge is real when the two steps' changed files overlap outside the `[check].generated` files (the train re-bakes those); a diff that cannot be read keeps it."""
 from __future__ import annotations
 
 
@@ -11,7 +11,13 @@ def _shares(procs, by_key: dict, a: str, b: str, files: dict) -> bool:
     for k in (a, b):
         if k not in files:
             files[k] = set(procs.step_files(*by_key[k])) if by_key[k][1].get("head") else set()
-    return not files[a] or not files[b] or bool(files[a] & files[b])
+    gen = set(getattr(procs, "generated", ()))  # the train re-bakes these: a step that shares only them shares nothing
+    return not files[a] or not files[b] or bool((files[a] & files[b]) - gen)
+
+
+def real_conflicts(names: list, generated: tuple) -> list:
+    """`names` (the paths a test-merge conflicts in), or [] when every one is a `[check].generated` file the train re-bakes."""
+    return [] if set(names) <= set(generated) else list(names)
 
 
 def _load() -> list:
