@@ -22,9 +22,9 @@ from typing import Any, Callable, Optional
 import typer
 
 from fichero_cli import run_failure
-from fichero_cli import FicheroClient, FicheroError
+from fichero_cli import FicheroClient, FicheroError, client as client_module
 from fichero_cli.client import CloudRefusedError
-from fichero_cli import client as client_module
+from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render
 app = typer.Typer(
@@ -73,8 +73,8 @@ app.add_typer(auth_app, name="auth")
 # implementation.
 export_app = typer.Typer(help="Export the library server-side.", no_args_is_help=True)
 app.add_typer(export_app, name="export")
-# Page import is `import-page`, beside `import-manifest` and `import-iiif`: an `import`
-# GROUP would shadow the top-level `fichero import <file>` command (#4943 regression).
+# `import-page`, `import-manifest`, `import-iiif`, `import-project`: an `import` GROUP would shadow `fichero import <file>` (#4943).
+app.command(name="import-project")(import_project_command)
 
 
 def _register_export_commands() -> None:
@@ -1633,36 +1633,6 @@ def import_iiif_command(
     typer.echo(f"entities_reused: {summary.entities_reused}")
     typer.echo(f"annotations_created: {summary.annotations_created}")
     typer.echo(f"annotations_skipped: {summary.annotations_skipped}")
-
-
-@app.command(name="import-project")
-def import_project_command(
-    ctx: typer.Context,
-    source: Path = typer.Argument(
-        ..., help="A cluster project folder, its out/library.duckdb, or an IIIF + W3C folder."
-    ),
-    library: Path = typer.Option(..., "--library", help="The Fichero library to merge into."),
-    project: str = typer.Option(None, "--project", help="Name stamped on each row (default: the project folder's name)."),
-    model: str = typer.Option(
-        None, "--model", help="Model stamped on each row (default: `model` in the project's model.json)."
-    ),
-) -> None:
-    """Merge a cluster run's output (DuckDB or IIIF + W3C) into a library; a second run adds nothing."""
-    from fichero_server.importers.project_merge import import_project_via_http
-
-    try:
-        with FicheroClient(
-            base_url=ctx.obj["base_url"], library_path=str(library), token=ctx.obj["token"]
-        ) as client:
-            summary = import_project_via_http(
-                source=source, library_path=library, client=client, project=project, model=model
-            )
-    except Exception as exc:
-        typer.secho(f"Project import failed: {exc}", fg=typer.colors.RED, err=True)
-        raise typer.Exit(code=1) from exc
-    for key, value in summary.to_dict().items():
-        if isinstance(value, (int, str)):
-            typer.echo(f"{key}: {value}")
 
 
 @app.command(name="import-archivo-judicial-medellin")
