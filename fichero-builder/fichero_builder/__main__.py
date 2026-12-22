@@ -204,6 +204,8 @@ def main(argv=None) -> int:
     db.add_argument("--root", default="."), db.add_argument("--state", help="where the journal lives")
     wst = sub.add_parser("worker-swift-test", help="a worker's named Swift suites on the iMac tester session ([check].worker_test_remote), in their own tree and derived data, under the runner's heavy lock: --suite Target/Suite [--suite ...]; exit 0 green, 1 red, 2 could not run")
     wst.add_argument("--suite", action="append", default=[]), wst.add_argument("--root", default="."), wst.add_argument("--state", help="where the journal lives")
+    wst.add_argument("--local", action="store_true", help="run on the iMac tester session as before (default: GitHub's swift.yml through the loop, the iMac when GitHub is unavailable)")
+    wst.add_argument("--lane", default="")
     wst.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
     wm = sub.add_parser("worker-measure", help="pages a minute of a worker's tree against the land branch's, on the runner ([check].worker_test_remote, [check].measure_folder) under its heavy lock: --steps regions,segment,read [--pages 30] [--base REF] [--wait-min N]; exit 0 measured, 2 could not run (no figure)")
     wm.add_argument("--steps", default="regions,segment,read"), wm.add_argument("--pages", type=int, default=30), wm.add_argument("--base", default=None, help="the land branch's tree; default origin/<[land].branch>"), wm.add_argument("--root", default="."), wm.add_argument("--state", help="where the journal lives")
@@ -449,7 +451,14 @@ def main(argv=None) -> int:
         return _try(a)
     if a.cmd == "worker-swift-test":
         journal.STATE = Path(a.state) if a.state else journal.STATE
-        rc, msg = check_tool.worker_swift_test(a.root, check_tool.load(Path(a.root)), a.suite, a.wait_min)
+        import tomllib
+
+        from fichero_builder import try_run
+        root = Path(a.root).resolve()
+        old = lambda: check_tool.worker_swift_test(a.root, check_tool.load(root), a.suite, a.wait_min)  # noqa: E731
+        rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
+        rc, msg = try_run.worker_swift_test(root, Path(a.state) if a.state else Path(rules.get("jail", {}).get("workroot", "")) / "state",
+                                            a.lane or (root.name[3:] if root.name.startswith("wt-") else ""), a.suite, client.land_branch(root), 60.0, old, a.local)
         print(msg)
         return rc
     if a.cmd == "worker-measure":
