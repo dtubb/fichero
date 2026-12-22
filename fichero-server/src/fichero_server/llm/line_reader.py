@@ -201,7 +201,8 @@ def _request_groups(found: list[OCRGeometryBox], granularity: str | None, per_ca
 async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, language: str | None = None,
                      apple: bool = False, granularity: str | None = None,
                      page_context: bool | None = None, page_image: Any = None,
-                     fragments: str = "", working_image: str | None = None) -> OCRGeometryResult:
+                     fragments: str = "", working_image: str | None = None, script: str | None = None,
+                     direction: str | None = None, hand: str | None = None) -> OCRGeometryResult:
     """Kraken's lines (`segment_to_geometry`) with each one's text read by `config`'s vision model, or, with
     `apple`, by Apple Vision on each line's own picture (one line a call: its answer IS the reading, not a JSON
     array, and it is not checked for loops, as only a generative model loops).
@@ -246,7 +247,8 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         async with gate:
             try:
                 raw = await vision(images=([page_uri] if rides else []) + [crops[i] for i in indices],
-                                   prompt=prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments),
+                                   prompt=prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments,
+                                                      script=script, direction=direction, hand=hand),
                                    config=line_call_config(config, len(indices)),
                                    **({"language": language, "recognition_only_ok": True} if apple else {}))
             except ModelRefusedError as refused:  # the provider's refusal is a line's reason, not the page's failure (#8297)

@@ -3815,6 +3815,30 @@ def page_direction(library_path: str | None, doc_id: str | None) -> dict[str, st
     return {"direction": said} if said and said != "ltr" else {}
 
 
+def page_reading_source(library_path: str | None, doc_id: str | None) -> dict[str, str]:
+    """The resolved script and direction of a page, as the keywords `read_lines` and `re_ask` take for the reading prompt
+    (`llm/reading_prompt.source_hint`, #8408). The same cascade as `page_direction`; a script nothing states is left out."""
+    out = dict(page_direction(library_path, doc_id))
+    if not library_path or not doc_id:
+        return out
+    try:
+        from fichero_server.db import db_manager
+        from fichero_server.llm.language_policy import STATUS_UNKNOWN, resolve_script, stated_source
+        from fichero_server.models import Document
+        from fichero_server.models.source_declarations import project_facts
+
+        db = db_manager.get_database(library_path)
+        document = db.get(Document, doc_id)
+        if document is not None:
+            resolved = resolve_script(document=document, project=project_facts(db),
+                                      source=stated_source(lambda i: db.get(Document, i), document, "script"))
+            if resolved.status != STATUS_UNKNOWN and resolved.language:
+                out["script"] = resolved.language
+    except Exception as exc:  # noqa: BLE001 -- the lines are still read, with the language alone, and the log says why
+        logger.warning("page_reading_source: no script for %s: %s", doc_id, exc)
+    return out
+
+
 class _KrakenPageGate:
     """ONE gate for the whole engine process (#5846, review 246): transcribe fans out one file per `process_vision`
     call, so a gate made per call let four pages in. It lets in as many pages as the seam does
@@ -4883,6 +4907,7 @@ async def process_vision(
                             _wl.as_geometry(found, _w, _h, provider=effective_config.provider,
                                             model=effective_config.model),
                             effective_config, language=language,
+                            **page_reading_source(library_path, doc_id_for_file),
                             **({"apple": True} if lines_read_by == "apple" else {}),
                             granularity=read_granularity, page_image=_lines_on, fragments=fragment_text,
                             working_image=_working_rendition_of(library_path, doc_id_for_file),
@@ -5015,6 +5040,7 @@ async def process_vision(
 
                             result = await read_lines(
                                 image_path, result, effective_config, language=language,
+                                **page_reading_source(library_path, doc_id_for_file),
                                 **({"apple": True} if lines_read_by == "apple" else {}),
                                 granularity=read_granularity, fragments=fragment_text,
                                 working_image=_working_rendition_of(library_path, doc_id_for_file),

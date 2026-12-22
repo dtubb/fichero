@@ -351,6 +351,7 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
     result: dict[str, Any] = {"text": "", "value": None, "texts": [], "values": [], "results": [], "artifacts": [],
                               "output_files": [], "page_records": [], "notes": [], "lines_sent": 0}
     from fichero_server.workflows.builder import _is_remote_model, vision_slot
+    from fichero_server.workflows.tools.vision_base import page_reading_source
 
     async def _one_page(index: int, file_path: str) -> dict[str, Any]:
         """One page's review: its rows for `result` and its counts, merged in page order by the caller."""
@@ -385,7 +386,8 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
         async with vision_slot(remote=_is_remote_model(llm_config)):
             got, missing = await re_ask(cut_from, asked, "", llm_config, frame=cut_frame,
                                         batch=lines_per_request_for(str(llm_config.model)) or LINES_PER_CALL,
-                                        language=language)
+                                        language=language,
+                                        **page_reading_source(library_path, str(doc_id)))
         name = getattr(page, "name", None) or doc_id
         for line_id in list(got):  # the same guard as a whole-page review: commentary is not a line (#4496)
             try:

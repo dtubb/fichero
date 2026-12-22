@@ -30,3 +30,22 @@ def test_line_and_re_ask_prompts_use_the_builder():
 def test_no_reader_builds_its_own_hint():
     for name in ("line_reader.py", "re_ask_lines.py"):
         assert 'f" (in {language})"' not in (SRC / name).read_text(), name
+
+
+def test_re_ask_sends_the_script_it_is_given(monkeypatch, tmp_path):
+    import asyncio
+    from PIL import Image
+    from fichero_server import llm
+
+    seen = []
+
+    async def fake_vision(images, prompt, config=None, **_):
+        seen.append(prompt)
+        return '["x"]'
+
+    monkeypatch.setattr(llm, "vision", fake_vision)
+    path = tmp_path / "p.png"
+    Image.new("RGB", (50, 50), "white").save(path)
+    line = {"id": "a", "text": "t", "polygon": [[0, 0], [40, 0], [40, 20], [0, 20]]}
+    asyncio.run(re_ask_lines.re_ask(str(path), [line], "", object(), language="ojv", script="Bali"))
+    assert seen and "Balinese script (Bali)" in seen[0]
