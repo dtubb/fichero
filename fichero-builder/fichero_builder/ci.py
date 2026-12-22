@@ -190,7 +190,7 @@ def runner_fault(jobs: list[dict]) -> str:
     return ""
 
 
-WORKFLOW_OF_TRY = {"tests": "python-check.yml", "guards": "guards.yml", "compile": "swift.yml", "swift-tests": "swift.yml", "swift-core": "swift.yml"}
+WORKFLOW_OF_TRY = {"tests": "python-check.yml", "guards": "guards.yml", "compile": "swift.yml", "swift-tests": "swift.yml"}
 
 
 def by_workflow(rows: list[dict], now: float | None = None) -> dict:

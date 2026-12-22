@@ -2039,7 +2039,7 @@ def build(root, changed: list[str], cfg: Config) -> dict:
     """The project's build-only compile, only when the diff touches its build paths; one at a time under the lock
     (owner 2026-11-01: a Swift change nobody compiled reached the land gate; builds stay serial on this machine). The skip is decided
     BEFORE the heavy lock (2026-11-06: a docs-only or harness batch waited hours on the owner's Xcode hold just to learn it builds nothing)."""
-    if not cfg.build or not any(f.startswith(cfg.build_paths) for f in changed) or package_only(changed):  # #8260: a package-only diff is swift-core's
+    if not cfg.build or not any(f.startswith(cfg.build_paths) for f in changed):
         return {"ok": True, "skipped": True, "results": []}
     if str(_KEY[0]).startswith("train "):
         cfg = replace(cfg, build_ios=())  # the iOS compile is a daily build, not a train's (23 of a train's 38 min)
@@ -3810,19 +3810,6 @@ def swift_packages(tree) -> list[str]:
     return sorted(p.parent.relative_to(tree).as_posix() for p in Path(tree).glob("fichero/*/Package.swift"))
 
 
-PACKAGE_FILE = re.compile(r"^fichero/(fichero-[^/]+)/")  # a file inside a local Swift package (#8260)
-
-
-def packages_of(changed: list[str]) -> list[str]:
-    """The `fichero/<package>` dirs a diff touches, sorted."""
-    return sorted({f"fichero/{m.group(1)}" for f in changed if (m := PACKAGE_FILE.match(f))})
-
-
-def package_only(changed: list[str]) -> bool:
-    """#8260: every changed file is inside a local package (`fichero/fichero-*/`): the app is not built, `swift test` on those packages is the check."""
-    return bool(changed) and all(PACKAGE_FILE.match(f) for f in changed)
-
-
 def swift_core_required(changed: list[str], packages: list[str]) -> bool:
     """code-org.core.rung: a diff under a package, or the workspace's Package.resolved, earns `swift test`; a diff under Views/ alone does not."""
     return any(f == SWIFT_CORE_RESOLVED or f.startswith(tuple(p + "/" for p in packages)) for f in changed)
@@ -3834,35 +3821,25 @@ def swift_core_argv(package: str) -> tuple:
     return ("swift", "test", "--package-path", package, "--build-path", f"{GATE}/swift-build/{Path(package).name}", "--force-resolved-versions")
 
 
-def swift_core(root, changed: list[str], cfg: Config, hosted=None) -> dict:
-    """The host-less Swift rung (code-org.core.rung): `swift test` for each local package the diff touches (all of them when only Package.resolved moved),
-    on GitHub's xcode-27 runner (`hosted(packages)`, #8260) and else on a runner that answers; no screen session needed. A red is the step's. For a
-    package-only diff this rung is the Swift check (no app build runs), so a run that could not happen is a red, never an ok NOT RUN."""
+def swift_core(root, changed: list[str], cfg: Config) -> dict:
+    """The host-less Swift rung (code-org.core.rung): `swift test` per local package the diff touches, on a runner that answers, no screen session needed. A red is the step's; no runner is NOT RUN."""
     packages = swift_packages(root)
     if not swift_core_required(changed, packages):
         return {"ok": True, "skipped": True, "stdout_tail": "not required: no change under a Swift package or its pins", "stderr_tail": "", "results": []}
-    touched = [p for p in packages if any(f.startswith(p + "/") for f in changed)] or packages
-    closed = package_only(changed)  # nothing else checks this diff's Swift
-
-    def not_run(reason: str, detail: str = "") -> dict:
-        r = _rung_not_run("swift-core", reason, detail)
-        return {**r, "ok": False, "stderr_tail": f"{reason} (a package-only diff has no other Swift check)"} if closed else r
-    if hosted and (h := hosted(touched)) is not None:
-        return h
     if not cfg.build_remote:
-        return not_run("no [check].build_remote") if closed else {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].build_remote", "stderr_tail": "", "results": []}
+        return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].build_remote", "stderr_tail": "", "results": []}
     rows = []
-    for pkg in touched:
+    for pkg in packages:
         argv = swift_core_argv(pkg)
         scfg = routed(cfg, argv, "swift-core", rows_only=True)
         if not scfg.build_remote:
-            return not_run("no build runner answers")
+            return _rung_not_run("swift-core", "no build runner answers")
         r = _remote_build(root, scfg, argv, "swift-core", reuse=False, timeout_s=cfg.swift_core_timeout_s or cfg.build_timeout_s)
         if r is None:
-            return not_run(f"runner {scfg.build_remote.partition(':')[0]} unreachable")
+            return _rung_not_run("swift-core", f"runner {scfg.build_remote.partition(':')[0]} unreachable")
         row = {**r["results"][0], "name": f"swift-core:{pkg}"}
         if r.get("remote_env_red"):
-            return not_run(f"swift test could not run on {r.get('remote')} (not a test failure)", row.get("stderr_tail") or "")
+            return _rung_not_run("swift-core", f"swift test could not run on {r.get('remote')} (not a test failure)", row.get("stderr_tail") or "")
         rows.append(row)
         swift_core_timing.record(pkg, scfg.build_remote, changed, row, r["ok"])
         if not r["ok"]:
@@ -5540,7 +5517,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("contract-current", lambda: contract_current(tree, names, cfg)),
             ("since-guards", lambda: since_guards(tree, since, names, cfg)),
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
-            ("swift-core", lambda: swift_core(tree, [f for _s, _m, f in _changes(root, since, head)], cfg, hosted=lambda pk: hosted_compile.run_core(root, head, cfg, lambda: push_blocker(root, pinned, since, head, scan()), lane, client.land_branch(root), pk))),
+            ("swift-core", lambda: swift_core(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg, hosted=lambda: hosted_compile.run(root, head, cfg, lambda: push_blocker(root, pinned, since, head, scan()), lane, client.land_branch(root)))),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
         ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines or len(_free_runners(cfg)) >= 2 else ())  # declared machines: on different slots at once (#6887)

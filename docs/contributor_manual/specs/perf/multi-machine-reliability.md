@@ -359,6 +359,18 @@ Still the design and not built (the `ci.builder-reads-actions` bullet below is w
   wrapped by `from_actions`; `fichero-builder/tests/test_actions_rungs.py` covers a listed and an unlisted rung). No guard checks
   the table against the code yet.
 
+
+- `ci.gh-capacity-live` [BUILT] (#8324) — a try's GitHub concurrency check counts live state. `ci.busy_jobs(runs, jobs_of)` counts the
+  jobs not `completed` of the runs not `completed`, from the `in_progress` and `queued` run lists read at that moment, never a tally;
+  a refusal names the count (`N of <max_concurrent> jobs running`). A try's share (`[ci].try_share`) is held for tries only (a train's
+  jobs count toward the cap, never toward the share), so a try is not refused for the share while the cap has room. A run that
+  failed is a runner fault, not a red, when a job was cancelled, timed out or never started, or its first failed step comes before the
+  step that runs the tests or guards, or every red guard timed out (`ci.runner_fault`): the try is `fell-back` with `fault` set and
+  `ok` unset, so it is not retried as a red. The builder's status has `github`: per workflow file this month's billed minutes and the
+  tries' `green`, `red`, `runner_fault` and `not_run` counts (`ci.by_workflow`). Acceptance (`fichero-builder/tests/test_gh_capacity_8324.py`,
+  `test_try_run.py`): 1 run in progress and 149 completed count as 1 job in use; a run failing in set-up is a runner fault and a failing test is a red; the status
+  sums minutes and outcomes per workflow.
+
 | Rung | Where it runs |
 | --- | --- |
 | `unit` (engine `tests/unit`) | Actions `Unit tests` step of all thirty-six `engine` jobs when `[check].actions` lists `unit` and `[check].always_tests` is set (it is not in this repository, so the rung is skipped); no usable run: the selected tests run on the Macs |
