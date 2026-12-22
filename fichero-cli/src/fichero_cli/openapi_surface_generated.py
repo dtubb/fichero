@@ -5879,7 +5879,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         doc_id: str = typer.Argument(..., help='Doc Id'),
         format: Optional[str] = typer.Option(None, '--format', help='Force a format instead of recognising one from the bytes.'),
-        ground_truth: Optional[bool] = typer.Option(None, '--ground-truth/--no-ground-truth', help="The file holds CORRECTED transcriptions: mark the pass as ground truth, so the bake-off and the evaluation count its lines (#5513). Off by default, as a file of unknown origin is often a machine's."),
+        ground_truth: Optional[bool] = typer.Option(None, '--ground-truth/--no-ground-truth', help="true: the file holds CORRECTED transcriptions, so the pass is ground truth and the bake-off and the evaluation count its lines (#5513). false: they are machine readings. Omitted, the file's own description (or its set's metadata) decides, and when neither says the response carries the question to ask (#8394)."),
         name: Optional[str] = typer.Option(None, '--name', help='What to call the pass.'),
         field: Optional[list[str]] = typer.Option(None, "--field", help="Repeatable multipart field as key=value."),
         upload: Optional[list[str]] = typer.Option(None, "--upload", help="Repeatable multipart upload as field=/path/to/file."),

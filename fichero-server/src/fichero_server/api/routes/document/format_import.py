@@ -1313,12 +1313,13 @@ async def import_document_page(
         description="Force a format instead of recognising one from the bytes",
     ),
     name: Optional[str] = Query(None, description="What to call the pass"),
-    ground_truth: bool = Query(
-        False,
+    ground_truth: Optional[bool] = Query(
+        None,
         description=(
-            "The file holds CORRECTED transcriptions: mark the pass as ground truth, so the bake-off and "
-            "the evaluation count its lines (#5513). Off by default, as a file of unknown origin is often "
-            "a machine's."
+            "true: the file holds CORRECTED transcriptions, so the pass is ground truth and the bake-off and "
+            "the evaluation count its lines (#5513). false: they are machine readings. Omitted, the file's own "
+            "description (or its set's metadata) decides, and when neither says the response carries the "
+            "question to ask (#8394)."
         ),
     ),
     dataset: Optional[UploadFile] = File(
@@ -1371,8 +1372,7 @@ async def import_document_page(
                 **({"format": format_name} if format_name else {}),
                 "name": name or file.filename or label_path.name,
                 "uploaded": True,
-                # Only a "yes" is an answer here: the flag's False is also "not given" (#8394).
-                **({"ground_truth": True} if ground_truth else {}),
+                **({"ground_truth": ground_truth} if ground_truth is not None else {}),
             },
             ctx,
         ).result
