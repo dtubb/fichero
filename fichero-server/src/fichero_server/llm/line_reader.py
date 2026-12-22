@@ -241,14 +241,18 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         else:
             page_uri = _page_context_uri(page)
     gate = asyncio.Semaphore(CONCURRENT_CALLS)
+    prompts_used: list[str] = []
 
     async def ask(indices: list[int], with_page: bool = True, reask: bool = False) -> list[str | None] | None:
         rides = bool(page_uri) and with_page  # a retry of one line is a single picture: the page is not sent again
+        prompt = prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments,
+                            script=script, direction=direction, hand=hand)
+        if prompt not in prompts_used:
+            prompts_used.append(prompt)  # every reading run records the prompts it sent (#8408)
         async with gate:
             try:
                 raw = await vision(images=([page_uri] if rides else []) + [crops[i] for i in indices],
-                                   prompt=prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments,
-                                                      script=script, direction=direction, hand=hand),
+                                   prompt=prompt,
                                    config=line_call_config(config, len(indices)),
                                    **({"language": language, "recognition_only_ok": True} if apple else {}))
             except ModelRefusedError as refused:  # the provider's refusal is a line's reason, not the page's failure (#8297)
@@ -401,7 +405,7 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
                      "lines_without_writing": len(found) - read, "lines_flagged": len(flagged),
                      "batches_reasked_by_order": len(reasked), "lines_reasked_by_order": sum(reasked),
                      "batches_reasked_by_trailing_null": len(trailing),
-                     NO_WRITING_KEY: no_writing}
+                     NO_WRITING_KEY: no_writing, "reading_prompts": prompts_used}
     if flagged:
         # The page's reading is as trusted as its worst line: it lands marked, not as the page's text.
         page_metadata[READ_FLAG_KEY] = {
