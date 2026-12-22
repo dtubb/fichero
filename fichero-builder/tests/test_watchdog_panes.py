@@ -101,10 +101,8 @@ def test_session_progress_is_what_the_run_wrote_to_its_live_file_not_a_tmux_repa
     """#8259: the silent-session and 'sent N h ago' clocks read the session log's growth (state live/<lane>.json `progress`)."""
     import json
 
-    from fichero_builder import queue
-
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
-    assert queue.session_progress("lane-x") is None
+    assert journal.session_progress("lane-x") is None
     (tmp_path / "s" / "live").mkdir(parents=True)
     (tmp_path / "s" / "live" / "lane-x.json").write_text(json.dumps({"usd": 1.0, "progress": 1234.0}))
-    assert queue.session_progress("lane-x") == 1234.0
+    assert journal.session_progress("lane-x") == 1234.0

@@ -1466,7 +1466,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if live is True and lane.get("sent_misses"):
                 lane["sent_misses"] = 0
                 store(lane)
-            if _now() - max(s.get("entered_at", _now()), session_progress(lane["id"]) or 0) >= SENT_H[0] * 3600 and not s.get("sent_alerted"):  # #8259: a session that wrote to its log lately is not silent
+            if _now() - max(s.get("entered_at", _now()), journal.session_progress(lane["id"]) or 0) >= SENT_H[0] * 3600 and not s.get("sent_alerted"):  # #8259: a session that wrote to its log lately is not silent
                 s["sent_alerted"] = True
                 alert(lane["id"], s["step"], f"sent {SENT_H[0]:g} h ago with no word from the session", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
                 store(lane)
@@ -3211,14 +3211,6 @@ def deps_lock_job(root) -> Callable[[], Callable[[], object] | None] | None:
     return (lambda: deps_weekly.lock_change_job(root)) if deps_weekly.scan_on(root) else None
 
 
-def session_progress(lane_id: str) -> float | None:
-    """#8259: when the lane's session log last grew, as its `builder run` records it in the state's live/<lane>.json; None when no run has."""
-    try:
-        return float(json.loads((journal.STATE / "live" / f"{lane_id}.json").read_text()).get("progress") or 0) or None
-    except (OSError, ValueError, TypeError):
-        return None
-
-
 def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str], str]) -> Callable[[list], list]:
     """The watchdog with the real world: a session's last output is when its session log last grew (`session_progress`, #8259; a tmux
     repaint is not progress; an external lane's registered pane is told through `tell`), a rung's timeout is its [check] figure, the second strike stops the session and answers
@@ -3232,7 +3224,7 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
     started = time.time()  # rung-starts older than this died with an earlier loop
 
     def last_output(lane):
-        return session_progress(lane["id"])
+        return journal.session_progress(lane["id"])
 
     def nudge(lane, text):
         if lane.get("pane"):
