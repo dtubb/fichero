@@ -3,6 +3,7 @@ rsync told to protect its arguments, and one alert when the remote build env-red
 import fcntl
 import shlex
 import threading
+import time
 
 import pytest
 
@@ -366,3 +367,24 @@ def test_with_a_lock_per_build_runner_the_mac_and_ios_builds_each_hold_their_own
     assert f"build.lock.{slug}" in held["build"] and f"build.lock.{slug.replace('bt-', 'bt-ios-')}" in held["build-ios"]
     assert not (tmp_path / "build.lock").exists(), "the one machine-wide lock is not taken"
     assert check_tool._build_busy(cfg) == set(), "both locks are free again"
+
+
+def test_a_build_the_router_sends_to_a_second_gate_dir_of_a_build_runner_host_never_waits_for_a_build_on_the_first(tmp_path, monkeypatch):
+    """#7762: `build_remotes` names one gate dir (the iMac's), the router picks among every `[check].remote` gate dir; a pick on that
+    build runner's host (not a host build_remotes dropped) is kept, so a train's build lands on gate 2 under gate 2's own lock while a
+    lane check's Swift-core holds gate 1's; two builds on gate 1 still serialise."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    now = time.time()
+    for g, load in (("imac:~/gate", 0.1), ("imac:~/gate2", 5.0)):  # gate 1 looks idler, so only its busy lock sends the pick to gate 2
+        journal.append("runner", runner=g, reachable=True, cores=8, load=load, free_ram_gb=10.0, free_gb=50.0, swap_mb=0.0, at=now)
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: {r["runner"]: r for r in journal.read() if r["event"] == "runner"})
+    cfg = check_tool.replace(_two(tmp_path), build_remotes=("imac:~/gate",), remote="imac:~/gate", remotes=("imac:~/gate", "imac:~/gate2"))
+    gate1 = check_tool.replace(cfg, build_remote="imac:~/gate")
+    with check_tool.build_lock(gate1):  # the lane check's Swift-core on gate 1
+        train = check_tool.routed(cfg, cfg.build, "build")
+        assert train.build_remote == "imac:~/gate2"
+        with check_tool.build_lock(train, wait_s=0.2):  # starts at once
+            pass
+        with pytest.raises(TimeoutError):
+            with check_tool.build_lock(gate1, wait_s=0.2):  # a second build on gate 1 waits
+                pass
