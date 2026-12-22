@@ -1,7 +1,6 @@
+@testable import FicheroCore
 import Foundation
 import Testing
-
-@testable import fichero
 
 @Suite("ByteCappedCache (#8261)")
 struct ByteCappedCacheTests {

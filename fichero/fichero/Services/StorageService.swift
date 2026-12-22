@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import Foundation
 import ImageIO
 import Observation
@@ -63,7 +64,7 @@ class StorageService {
 
     func cachedDisplayBytes(for docId: String) -> Data? { displayBytes[docId] }
     /// Byte-capped (#8261): the cost of a decoded image is its encoded size, the nearest figure at hand.
-    private final class CachedImage { let image: Image; init(_ i: Image) { image = i } }
+    private final class CachedImage { let image: Image; init(_ image: Image) { self.image = image } }
     private let displayCache = ByteCappedCache<CachedImage>(byteLimit: 64 * 1024 * 1024)
     private var displayPlatformImageCache: [String: PlatformImage] = [:]
     private let sourceDataCache = ByteCappedCache<CachedBytes>(byteLimit: 128 * 1024 * 1024)
