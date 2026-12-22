@@ -10,6 +10,8 @@ from test_train_queue import _app_world, _down_since, world  # noqa: F401
 
 def test_probe_train_waits_while_base_probe_is_live(world, monkeypatch):  # noqa: F811
     """local.train.swift-down-probe-train: no probe train starts while the loop's base probe runs."""
+    for k in ("FIRST_TID", "PROBE_TID", "TRAIN_THREAD"):  # train_when_due sets them; none may outlive the test
+        monkeypatch.setattr(queue, k, [None] if k == "TRAIN_THREAD" else [""], raising=False)
     t = _app_world(world, ["1", "2"], {"1", "2"}, train.Cfg(min_steps=1))
     check_tool.swift_down_set("imac:~/g", "hung", "train-0")
     _down_since(25)
