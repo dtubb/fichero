@@ -27,19 +27,21 @@ struct PDFRebuildMemoTests {
     @Test func aChangedScaleSelectionOrPageRebuilds() {
         var memo = PDFRebuildMemo<PDFOCRBoxesKey>()
         let page = PDFPage()
-        #expect(memo.isStale(key(scale: 1), on: page))
-        #expect(memo.isStale(key(scale: 2), on: page))
-        #expect(!memo.isStale(key(scale: 2), on: page))
-        #expect(memo.isStale(key(scale: 2), on: PDFPage()))
+        let first = memo.isStale(key(scale: 1), on: page)
+        let zoomed = memo.isStale(key(scale: 2), on: page)
+        let same = memo.isStale(key(scale: 2), on: page)
+        let otherPage = memo.isStale(key(scale: 2), on: PDFPage())
+        #expect(first && zoomed && !same && otherPage)
     }
 
     @Test func regionMarksRebuildOnlyWhenTheyChange() {
         var memo = PDFRebuildMemo<[AnnotationMark]>()
         let page = PDFPage()
         let marks = [AnnotationMark(id: "a", kind: .highlight, rect: [0, 0, 0.5, 0.5])]
-        #expect(memo.isStale(marks, on: page))
-        #expect(!memo.isStale(marks, on: page))
-        #expect(memo.isStale([], on: page))
+        let first = memo.isStale(marks, on: page)
+        let same = memo.isStale(marks, on: page)
+        let cleared = memo.isStale([], on: page)
+        #expect(first && !same && cleared)
     }
 }
 #endif
