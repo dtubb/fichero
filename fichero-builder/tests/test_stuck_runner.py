@@ -232,3 +232,15 @@ def test_the_swift_test_plan_enables_test_timeouts():
     from pathlib import Path
     opts = json.loads((Path(__file__).resolve().parents[2] / "fichero/Tests/plans/fichero.xctestplan").read_text())["defaultOptions"]
     assert (opts["testTimeoutsEnabled"], opts["defaultTestExecutionTimeAllowance"], opts["maximumTestExecutionTimeAllowance"]) == (True, 60, 120)
+
+
+def test_a_swift_run_stuck_twice_ends_the_train_infra_and_records_swift_down(state, monkeypatch, tmp_path):
+    """local.train.swift-down-holds-app-steps (#8422): the infra exit of an exhausted stuck retry still sets the down fact, so the next
+    train takes no step with a Swift path (it would hang the same way) and the others board."""
+    from test_train import _real_rung
+    stuck = {"ok": False, "not_run": True, "stuck": "idle", "stdout_tail": "NOT RUN: the Swift tests stopped: idle", "results": []}
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [dict(stuck), dict(stuck)], real_kw={"infra": True})
+    ok, out = rung("swift-tests", head)
+    assert ok is False and "stopped" in out, "the infra verdict stays"
+    down = check_tool.swift_down()
+    assert down and down["down"] is True and "stopped" in down["reason"], "Swift is down: app steps are held until it recovers"
