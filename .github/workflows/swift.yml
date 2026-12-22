@@ -25,12 +25,12 @@ on:
         description: 'The builder key in the run name; empty = GitHub names the run'
         default: ''
       mode:
-        description: 'compile | tests | ios-sim'
+        description: 'compile | tests | ios-sim | core'
         type: choice
-        options: [compile, tests, ios-sim]
+        options: [compile, tests, ios-sim, core]
         default: tests
       only:
-        description: 'tests mode: space-separated test ids (FicheroTests/Suite[/test]); empty = all of FicheroTests'
+        description: 'tests mode: space-separated test ids (FicheroTests/Suite[/test]); empty = all of FicheroTests. core mode: space-separated package names (fichero-core)'
         default: ''
 
 concurrency:
@@ -41,7 +41,44 @@ permissions:
   contents: read
 
 jobs:
+  core:
+    # #8260: `swift test` of each named local package, no app build; the .build folder is cached per package set
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'core'
+    name: Swift (core)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      ONLY: ${{ inputs.only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.head || '' }}
+      - name: Select Xcode
+        run: |
+          app="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$app" ] || { echo "::error::this runner has no Xcode 27: nothing was tested"; exit 3; }
+          sudo xcode-select -s "$app/Contents/Developer"
+      - name: Package build cache
+        continue-on-error: true  # a cache fault is a cold build, never a red (#8309)
+        timeout-minutes: 10
+        uses: actions/cache@v5
+        with:
+          path: .ci/swift-build
+          key: swift-core-${{ runner.os }}-${{ hashFiles('fichero/fichero-*/Package.swift', 'fichero/fichero-*/Package.resolved') }}-${{ github.run_id }}
+          restore-keys: |
+            swift-core-${{ runner.os }}-${{ hashFiles('fichero/fichero-*/Package.swift', 'fichero/fichero-*/Package.resolved') }}-
+            swift-core-${{ runner.os }}-
+      - name: Build and swift test (packages)
+        run: |
+          set -o pipefail
+          [ -n "$ONLY" ] || { echo "::error::no package named"; exit 2; }
+          for pkg in $ONLY; do
+            # a package name only: never an option or a shell word (the input is a worker's text)
+            [[ "$pkg" =~ ^fichero-[a-z0-9][a-z0-9-]*$ ]] && [ -f "fichero/$pkg/Package.swift" ] || { echo "::error::not a local package: $pkg"; exit 2; }
+            swift test --package-path "fichero/$pkg" --build-path ".ci/swift-build/$pkg" --force-resolved-versions 2>&1 | tail -n 200
+          done
   swift:
+    if: github.event_name != 'workflow_dispatch' || inputs.mode != 'core'
     name: Swift (${{ inputs.mode || 'tests' }})
     runs-on: xcode-27  # the standard image, free on a public repo; NEVER an -xlarge runner (billed)
     timeout-minutes: 90

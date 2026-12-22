@@ -528,6 +528,8 @@ def fix_reuse(repo: str, ladder: str, since: str, head: str, pinned) -> dict:
         and bool(cfg.red_paths),
         "guards": bool(guards) and len(check_tool.untouched_guards(guards, tree, cfg, fix)) == len(guards),
         "build": bool(cfg.build_paths) and not any(f.startswith(tuple(cfg.build_paths)) for f in fix),
+        "compile": bool(cfg.build_paths) and not any(f.startswith(tuple(cfg.build_paths)) for f in fix),
+        "swift-core": not any(check_tool.PACKAGE_FILE.match(f) or f == check_tool.SWIFT_CORE_RESOLVED for f in fix),  # #8260: a fix outside every package and the pins cannot change `swift test`
         "contract-current": bool(cfg.contract_paths) and not any(f.startswith(tuple(cfg.contract_paths)) or f in cfg.contract_guards for f in fix),
         "since-guards": bool(cfg.since_guards) and not any(
             f in cfg.since_guards or f.startswith(tuple(p for v in cfg.since_guards.values() for p in ([v] if isinstance(v, str) else v))) for f in fix),
