@@ -264,7 +264,7 @@ class TestAPdfPageParent:
         monkeypatch.setattr(PdfPages, "render", spy)
         rendition = materialize_region_crop(db, entry, test_package)
         # only the band is drawn, never the whole page
-        assert drawn == [(1, (0.5, 0.0, 0.5, 0.5))]
+        assert [(index, list(region)) for index, region in drawn] == [(1, [0.5, 0.0, 0.5, 0.5])]
 
         crop = Image.open(test_package / rendition.path).convert("RGB")
         assert crop.width > 0 and crop.height > 0
