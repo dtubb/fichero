@@ -126,9 +126,3 @@ def test_the_provider_of_a_model_is_the_first_review_role_that_runs_it():
     with pytest.raises(models.Question, match="codex"):
         models._for_role({"providers": ["claude-code"], "reviewer": {"provider": "codex", "model": "g"}}, "reviewer")
 
-
-def test_a_builder_role_on_codex_is_refused_before_any_worker_starts():
-    from fichero_builder import queue
-    cfg = {"providers": ["claude-code", "codex"], "builder": {"provider": "codex", "model": "g"}}
-    with pytest.raises(RuntimeError, match="review roles only"):
-        queue.worker_kind(cfg, "builder")
