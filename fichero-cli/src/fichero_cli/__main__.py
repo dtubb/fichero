@@ -631,6 +631,9 @@ def _render_comparison(result: Any, *, as_json: bool) -> None:
             typer.echo(f"cheapest_model: {cheapest}")
 
 
+recipes_app = typer.Typer(help="Generated OpenAPI commands for recipes endpoints.", no_args_is_help=True)
+app.add_typer(recipes_app, name="recipes")
+
 register_generated_openapi_commands(
     app,
     _invoke,
@@ -649,8 +652,48 @@ register_generated_openapi_commands(
         "workflow-execution": threads_app,
         "workflows": workflow_app,
         "export": export_app,
+        "recipes": recipes_app,
     },
 )
+
+
+def _refuse_unknown_steps_on_start_project() -> None:
+    """`recipes start-project --steps`: every name must be a step of the project's recipe. An unknown one stops the run
+    before it starts, and the valid names are listed (#8472)."""
+    import functools
+
+    from fichero_cli.openapi_surface_generated import _list_values
+
+    command = next(c for c in recipes_app.registered_commands if c.name == "start-project")
+    generated = command.callback
+
+    @functools.wraps(generated)  # typer reads the option list from the signature this keeps
+    def checked(**kwargs: Any) -> None:
+        ctx = kwargs["ctx"]
+        wanted = _list_values(kwargs.get("steps")) or []
+        if wanted:
+            try:
+                with _client(ctx) as client:
+                    recipe = client.request("GET", "/api/recipes/project")
+            except FicheroError as exc:
+                _report_fichero_error(ctx, exc)
+                raise typer.Exit(code=1) from exc
+            known = [s.get("id") for s in (recipe or {}).get("steps") or [] if isinstance(s, dict)]
+            unknown = [s for s in wanted if s not in known]
+            if unknown:
+                typer.secho(
+                    f"Unknown step{'s' if len(unknown) > 1 else ''}: {', '.join(unknown)}. "
+                    f"The steps of this project's recipe are: {', '.join(known) or '(none)'}.",
+                    fg=typer.colors.RED,
+                    err=True,
+                )
+                raise typer.Exit(code=2)
+        return generated(**kwargs)
+
+    command.callback = checked
+
+
+_refuse_unknown_steps_on_start_project()
 
 
 @auth_app.command("login")
