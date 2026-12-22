@@ -1194,7 +1194,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     fut = (chains or {}).get(lane["id"])
     if fut is not None and not fut.done():
         return True  # its check or review is running in its own thread
-    if s["state"] == "train" and s.get("train_wait_land") and not queue_after.live(procs, lane, s, _pending(s.get("train_after") or ())):
+    if s["state"] == "train" and s.get("train_wait_land") and not queue_after.live(procs, lane, s, _pending(s.get("train_after") or (), lanes), lanes):
         # the steps it conflicted with in its train landed (or left the train): its chain rebases it onto origin, then it rides again
         dropped = _stuck(s.get("train_after") or ())  # a step that cannot move holds nothing: one row names it (2026-12-04: a paused lane held three steps)
         _release_held(s)
@@ -3640,11 +3640,11 @@ def _stuck(keys) -> dict[str, str]:
     return {k: why for x in load() for st in x["steps"] if (k := f"{x['id']}/{st['step']}") in want and (why := _cannot_move(x, st))}
 
 
-def _pending(keys) -> list[str]:
+def _pending(keys, lanes: list | None = None) -> list[str]:
     """The keys among `keys` whose step still waits to land from a train: in a train, or cleared and not landed yet. A step that
     cannot move (`_cannot_move`) is not waiting: nothing is held behind it."""
     want = set(keys)
-    return [f"{x['id']}/{st['step']}" for x in load() for st in x["steps"] if f"{x['id']}/{st['step']}" in want and not _cannot_move(x, st)
+    return [f"{x['id']}/{st['step']}" for x in (load() if lanes is None else lanes) for st in x["steps"] if f"{x['id']}/{st['step']}" in want and not _cannot_move(x, st)
             and (st["state"] == "train" or (st["state"] in ("done", "checking", "reviewing") and st.get("train_cleared")))]
 
 
@@ -4370,7 +4370,7 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
     in train order), a sent-back one gets its failure as `train_back` (the next tick sends it to the lane), an unjudged one waits again.
     A step whose head moved while the train ran (a newer `builder done`) is left alone."""
     heads = {x["key"]: x["head"] for x in spec}
-    alerts: list[tuple] = []
+    alerts: list[tuple] = []; files = queue_after.read_files(procs, load(), heads) if any(b.get("kind") == "conflict" for b in res.back.values()) else {}  # git diffs before the lock
     with journal.Lock("queue"):
         lanes = load()
         for lane in lanes:
@@ -4400,7 +4400,7 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
                     # it conflicts only with steps of this train, not with origin: no worker round. It waits for them to land, then its
                     # chain rebases it onto origin (a conflict THERE is the worker's round); cycle-safe as mark_conflicts
                     st.pop("train_id", None)
-                    st["train_after"] = earlier = queue_after.holders(procs, lanes, key, earlier)
+                    st["train_after"] = earlier = queue_after.holders(procs, lanes, key, earlier, files)
                     st["train_wait_land"], st["train_wait_since"] = res.id, _now()
                     st.pop("train_wait_told", None)
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-conflict-held", other=", ".join(earlier),

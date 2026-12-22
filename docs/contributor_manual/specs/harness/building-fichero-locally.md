@@ -1806,8 +1806,10 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_scratch_sweep.py::test_the_daily_sweep_runs_at_the_start_and_then_daily_whether_the_loop_is_busy_and_keeps_a_day_old_or_held_dir`,
   `fichero-builder/tests/test_work_tree.py::test_a_lane_branch_left_from_an_old_batch_is_deleted_and_the_tree_made_when_it_is_merged_else_the_add_fails_as_before`.
   A step whose only failure in a train is a merge conflict with the train's earlier steps (not with origin) is not sent back:
-  it is held to ride after them (`train_after`, one `train-conflict-held` row), out of every train until they have landed or
-  left the train; then its chain rebases it onto origin and it rides the next train. Only a conflict in that rebase, or one
+  it is held to ride after the earlier steps that share a changed file with it (`train_after`, replacing any older holds; every
+  earlier step when none shares one or a diff cannot be read; one `train-conflict-held` row), out of every train until those
+  that still run or are cleared in their train, or can move and share a file with it, have landed or left the train
+  (`local.train.conflict-holders-only`, `local.train.live-order-only`); then its chain rebases it onto origin and it rides the next train. Only a conflict in that rebase, or one
   with no earlier step to wait for, is the worker's round. Test:
   `fichero-builder/tests/test_train_queue.py::test_a_step_that_conflicts_only_with_another_step_of_its_train_rides_the_next_train_with_no_worker_round`.
   When a restart loses the train such a step waits on (`train_wait_land`), its `train_after` is emptied, so the usual release drops the mark and rebases it onto origin before it joins the next

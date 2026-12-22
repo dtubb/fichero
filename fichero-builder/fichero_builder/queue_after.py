@@ -14,23 +14,36 @@ def _shares(procs, by_key: dict, a: str, b: str, files: dict) -> bool:
     return not files[a] or not files[b] or bool(files[a] & files[b])
 
 
+def _load() -> list:
+    from fichero_builder import queue
+    return queue.load()
+
+
 def _index(lanes) -> dict:
     return {f"{x['id']}/{s['step']}": (x, s) for x, s in lanes}
 
 
-def holders(procs, lanes: list, key: str, earlier: list) -> list:
-    """The earlier steps of a train that a conflict of `key` leans on: those sharing a file with it. Every one when none does."""
+def read_files(procs, lanes: list, keys) -> dict:
+    """The changed files of the steps `keys`, read now (git diffs), for `holders` to use under a lock without reading any."""
     by_key, files = _index((x, s) for x in lanes for s in x["steps"]), {}
+    for k in keys:
+        _shares(procs, by_key, k, k, files)
+    return files
+
+
+def holders(procs, lanes: list, key: str, earlier: list, files: dict | None = None) -> list:
+    """The earlier steps of a train that a conflict of `key` leans on: those sharing a file with it. Every one when none does.
+    `files` (from `read_files`) holds what was read already."""
+    by_key, files = _index((x, s) for x in lanes for s in x["steps"]), {} if files is None else files
     return sorted(k for k in earlier if _shares(procs, by_key, k, key, files)) or sorted(earlier)
 
 
-def live(procs, lane: dict, s: dict, pending: list) -> list:
+def live(procs, lane: dict, s: dict, pending: list, lanes: list | None = None) -> list:
     """The `pending` predecessors a held step still waits for: one running or cleared in its train, or a movable one sharing a file."""
     if not pending:
         return []
-    from fichero_builder import queue
     me = f"{lane['id']}/{s['step']}"
-    by_key, files = _index((x, st) for x in queue.load() for st in x["steps"]), {}
+    by_key, files = _index((x, st) for x in (lanes if lanes is not None else _load()) for st in x["steps"]), {}
     by_key[me] = (lane, s)
     return [k for k in pending if k not in by_key or by_key[k][1].get("train_id") or by_key[k][1].get("train_cleared") or _shares(procs, by_key, k, me, files)]
 
