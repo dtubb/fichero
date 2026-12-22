@@ -165,6 +165,24 @@ def failed_before_build(jobs: list[dict]) -> str:
     return ""
 
 
+INFRA_TEXTS = ("not acquired by runner", "no space left on device", "operation was canceled", "runner has received a shutdown signal")
+
+
+def infra_text(text: str) -> bool:
+    """#8422: GitHub's own words for a run that never compiled: the runner not acquired, its disk full, the job cancelled or the runner shut down."""
+    return any(t in text.lower() for t in INFRA_TEXTS)
+
+
+def _infra_note(h, jobs: list[dict]) -> str:
+    """The first failed job's annotation that is GitHub's infra, else ""."""
+    for j in jobs:
+        if j.get("conclusion") == "failure":
+            for m in h.annotations(j["id"]):
+                if infra_text(m):
+                    return m[:120]
+    return ""
+
+
 def fetch_swift(root, head: str, branch: str, land: str, mode: str, only, timeout_s: float, h=None, clock=time.monotonic, sleep=time.sleep) -> dict:
     """#8091 hosted.swift-try: swift.yml's `mode` (compile | tests | ios-sim) of `head` on GitHub's free xcode-27 runner. The head is pushed
     to HEAD_PREFIX + `branch` so the run can check it out; the workflow is dispatched from the land branch `land` (its own swift.yml, and
@@ -184,11 +202,15 @@ def fetch_swift(root, head: str, branch: str, land: str, mode: str, only, timeou
             if run and run["status"] == "completed":
                 if run["conclusion"] == "failure" and (step := failed_before_build(h.jobs(run["id"]))):
                     if rerun:
-                        return {"state": "none", "run": run["id"], "why": f"infra: {SWIFT_WORKFLOW} run {run['id']} failed again in '{step}' before Build"}
+                        return {"state": "none", "run": run["id"], "infra": True, "why": f"infra: {SWIFT_WORKFLOW} run {run['id']} failed again in '{step}' before Build"}
                     rerun = True
                     h.rerun_failed(run["id"])
                     sleep(POLL_S)
                     continue
+                if run["conclusion"] == "failure" and (note := _infra_note(h, h.jobs(run["id"]))):  # #8422: no compiler ran: the builder's runners take it, no rerun
+                    return {"state": "none", "run": run["id"], "infra": True, "why": f"infra: {SWIFT_WORKFLOW} run {run['id']}: {note}"}
+                if run["conclusion"] == "cancelled":
+                    return {"state": "none", "run": run["id"], "infra": True, "why": f"infra: {SWIFT_WORKFLOW} run {run['id']} was cancelled"}
                 if run["conclusion"] in ("success", "failure"):
                     return {"state": "green" if run["conclusion"] == "success" else "red", "run": run["id"]}
                 return {"state": "none", "why": f"{SWIFT_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}

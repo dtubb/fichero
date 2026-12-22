@@ -225,6 +225,10 @@ class Hosted:
                  "steps": [{"name": s["name"], "conclusion": s.get("conclusion") or ""} for s in j.get("steps", [])]}
                 for j in self._api(f"actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])]
 
+    def annotations(self, job_id) -> list[str]:
+        """The failure-level annotation messages of a job's check run (GitHub's own words when a runner never started or ran out of disk)."""
+        return [n.get("message", "") for n in self._api(f"check-runs/{job_id}/annotations?per_page=100") if n.get("annotation_level") == "failure"]
+
     def failed_log(self, run_id: str, job_id) -> str:
         rc, out = self.run(["gh", "run", "view", str(run_id), "--job", str(job_id), "--log-failed"])
         return out if rc == 0 else ""
