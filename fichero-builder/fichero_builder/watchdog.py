@@ -113,7 +113,7 @@ def _idle_prompt(capture: str) -> bool:
 def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, alert, only=()) -> list[str]:
     """#8014: two rules read from the lanes' panes; `panes` is their memory (kept in the watchdog state file).
     - unsent-draft: the input line held an undimmed draft (`tell.input_unsent`) for over DRAFT_S and the input line holds a collapsed
-      `[Pasted text` marker (`tell.awaiting_enter`) or typed text on an idle pane (`tell.stuck_after_turn`, #8092): Enter is pressed (never during a turn or for a numbered menu) and one `watchdog` row says so (again after another DRAFT_S); a step `sent` that still shows the text after one Enter raises one alert carrying the pane text.
+      `[Pasted text` marker (`tell.awaiting_enter`) or typed text on an idle pane (`tell.stuck_after_turn`, #8092): Enter is pressed (never during a turn or for a numbered menu) and one `watchdog` row says so (once per draft, #8259); a step `sent` that still shows the text after DRAFT_S more raises one alert carrying the pane text and no second Enter.
     - idle-prompt: a step `sent` whose pane shows an idle empty prompt with no output change for IDLE_S after the send is told again
       once (a `watchdog` row); still idle IDLE_S after that, one alert at once (the 3 h 'sent with no word' alert came too late)."""
     from fichero_builder import tell
@@ -135,9 +135,11 @@ def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, al
                 e.pop(k, None)
             e.setdefault("draft_since", now)
             if now - e["draft_since"] > DRAFT_S and (tell.awaiting_enter(cap) or tell.stuck_after_turn(cap)):  # a permission menu's `❯ 1. Yes` is undimmed text too: no Enter
-                if e.get("draft_enters", 0) >= 1 and s.get("state") == "sent" and not e.get("draft_alerted"):  # #8092: one Enter did not start the turn: a person sees the pane
-                    alert(lane["id"], s["step"], f"watchdog unsent-draft: Enter was pressed once and step {s['step']} still shows text in its input line; the pane:\n{tell.ANSI.sub('', cap)[-1500:]}")
-                    e["draft_alerted"] = True
+                if e.get("draft_enters", 0) >= 1:  # #8259: Enter once per draft; a second one does not start the turn either: a person sees the pane
+                    if s.get("state") == "sent" and not e.get("draft_alerted"):
+                        alert(lane["id"], s["step"], f"watchdog unsent-draft: Enter was pressed once and step {s['step']} still shows text in its input line; the pane:\n{tell.ANSI.sub('', cap)[-1500:]}")
+                        e["draft_alerted"] = True
+                    continue
                 enter(lane)
                 e["draft_enters"] = e.get("draft_enters", 0) + 1
                 journal.append("watchdog", lane=lane["id"], step=s["step"], cause="unsent-draft", detail=f"the input line held an unsent draft for {(now - e['draft_since']) / 60:.0f} min; Enter pressed")

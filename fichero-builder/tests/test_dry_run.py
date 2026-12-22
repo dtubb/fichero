@@ -388,13 +388,27 @@ def test_a_message_that_started_no_turn_within_sixty_seconds_is_delivered_again(
     assert [r for r in journal.read() if r["event"] == "watch" and r["what"].startswith("redeliver")]
 
 
-def test_a_delivered_message_is_not_delivered_again(root):
+def test_a_delivered_message_is_not_delivered_again(root, monkeypatch):
     done1 = {**HEALTHY, "idle": True, "moved": True, "turns": 2, "prompts": 1, "last_text": "DONE bbbb222"}
     working = {**HEALTHY, "idle": False, "turns": 3, "prompts": 2, "last_text": "working"}
     states = [HEALTHY, done1, done1, working, working, working, working, working]
+    seen = []
+    real_live = run._live
+
+    def live(name, usd, progress=None):
+        if usd is not None:
+            seen.append(progress)
+        return real_live(name, usd, progress)
+
+    monkeypatch.setattr(run, "_live", live)
     told, again, rows = _feed_run(root, states, ("aaaa111", "bbbb222"),
                                   {3: lambda feed: (feed / "msg-1.txt").write_text("next"), 9: lambda feed: (feed / "stop").write_text("")})
     assert len(told) == 1 and again == []
+    watch = [r for r in journal.read() if r["event"] == "watch"]
+    sent = next(r for r in watch if r["what"].startswith("sent: message"))
+    assert sent["message"] == "w:msg-1" and "submitted" in sent, "#8259: the message has an id and the delivery result is kept"
+    assert [r["message"] for r in watch if r["what"].startswith("ack:")] == ["w:msg-1"], "one ack row, read from the session log's prompt count"
+    assert any(seen), "the session log's growth is recorded for the watchdog"
 
 
 def test_the_real_redeliver_presses_enter_when_the_words_sit_in_the_box_and_types_them_again_when_a_turn_never_started(tmp_path, monkeypatch):
