@@ -414,6 +414,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   other: a 153-page A4 manuscript used to hold every page's bitmap at once (about 5 GB) before the model saw one. *Test:*
   `fichero-server/tests/unit/workflows/test_vision_data_uri_off_the_loop.py::test_a_requested_page_is_the_only_page_rasterized` (a generated 153-page
   PDF, page 117 asked, one page drawn, the page 117 marker comes back).
+- `runner.import.a-pdf-is-every-one-of-its-pages` — **[OK]** (#8268) importing a PDF makes one page child for every page pdfium counts, whether or not text
+  extraction worked: a scan with no text layer used to stay one document and setup counted "Pages 1" for 153. An extractor that returns fewer pages than
+  pdfium is filled with blank children, and the pages created announce a library change so the cached Start plan counts them. *Test:*
+  `fichero-server/tests/unit/importers/test_pdf_import_page_count.py` (image-only PDF with failed extraction, a short split, the generation moving).
 - `runner.memory.hold-not-kill` — **[PARTIAL]** (#6075, #4987; `activity.throttle.hold-when-swapping`,
   `recipes-run.memory.hold-when-paging` own it) new heavy work is held while the Mac pages; a hold that outlasts its
   patience becomes a `memory` pause with the row saying so, never a killed engine. Built: the hold; a page of a run held
