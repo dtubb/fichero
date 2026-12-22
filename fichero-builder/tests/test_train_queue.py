@@ -306,7 +306,7 @@ def test_a_red_train_that_named_its_culprit_and_landed_the_rest_keeps_the_size(w
     assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 4
 
 
-def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gate=None, between=None):
+def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gate=None, between=None, build_free=None):
     """Two lanes waiting for a train; the first train blocks until released; then two more lanes wait (the second train)."""
     import threading
     tmp, _clock = world
@@ -341,6 +341,8 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gat
         return train.Result(id=tid, steps=keys, landed=keys, result="green")
     fake = Fake()
     fake.procs.train_run = train_run
+    if build_free:
+        fake.procs.build_free = build_free
     fake.procs.touches_app = lambda lane, step: False  # no app path: only the gate can stop the second train
     wait(["1", "2"])
     queue.train_when_due(fake.procs, {})
@@ -363,6 +365,21 @@ def test_a_second_train_runs_on_the_firsts_candidate_and_lands_after_it(world, m
     st = {x["id"]: x["steps"][0] for x in queue.load()}
     assert st["l3"]["state"] == "done" and st["l3"]["train_base"] == calls[0][0]
     assert queue.train_waits(next(x for x in queue.load() if x["id"] == "l3"), st["l3"]), "it waits for the first train's steps to land"
+
+
+def test_with_two_build_remotes_and_one_locked_a_second_train_starts_on_the_firsts_candidate(world, monkeypatch, tmp_path):
+    """local.train.second-train-on-the-first (#8425): build_lock_free answers per build remote, so the second train starts on CAND[A]."""
+    import fcntl
+    from fichero_builder import check_tool
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"), build_lock_per_runner=True, build_tree=str(tmp_path / "tree"), build_remotes=("m1:~/g", "m2:~/g"))
+    held = open(check_tool._build_lock_path(check_tool.replace(cfg, build_remote="m1:~/g")), "a")
+    fcntl.flock(held, fcntl.LOCK_EX)
+    try:
+        assert check_tool.build_lock_free(cfg), "m2 is free"
+        calls = _two_trains(world, monkeypatch, build_free=lambda: check_tool.build_lock_free(cfg))
+    finally:
+        held.close()
+    assert [(c[1], c[2]) for c in calls] == [("", ["l1/1", "l2/2"]), ("cand1", ["l3/3", "l4/4"])]
 
 
 def test_when_the_first_train_sends_a_step_back_the_second_is_cancelled_and_its_steps_wait_again(world, monkeypatch):

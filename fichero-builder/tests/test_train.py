@@ -217,6 +217,53 @@ def test_git_merge_merges_in_order_and_names_a_conflicting_head(tmp_path):
     assert git(repo, "worktree", "list").count("\n") == 0, "the throwaway worktree is gone"
 
 
+def test_two_trains_merging_at_once_on_one_repo_hit_no_index_lock(tmp_path, monkeypatch):
+    """local.train.second-train-on-the-first (#8425): worktree add/remove and the merge of two trains take one lock."""
+    import threading
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    repo = tmp_path / "r"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "integration")
+    (repo / "f.txt").write_text("base\n")
+    git(repo, "add", "."), git(repo, "commit", "-qm", "base")
+    base = git(repo, "rev-parse", "HEAD")
+    heads = []
+    for name in ("a", "b"):
+        git(repo, "checkout", "-q", "-b", name, base)
+        (repo / f"{name}.txt").write_text(name)
+        git(repo, "add", "."), git(repo, "commit", "-qm", name)
+        heads.append(git(repo, "rev-parse", "HEAD"))
+    git(repo, "checkout", "-q", "integration")
+    out, errs, live, peak, real = {}, [], [0], [0], train._git
+    mu = threading.Lock()
+
+    def watched(r, *a, **k):  # worktree add/remove and merge: how many are in flight at once
+        mut = a[:2] == ("worktree", "add") or a[:2] == ("worktree", "remove") or a[0] == "merge"
+        if mut:
+            with mu:
+                live[0] += 1
+                peak[0] = max(peak[0], live[0])
+            time.sleep(0.05)
+        try:
+            return real(r, *a, **k)
+        finally:
+            if mut:
+                with mu:
+                    live[0] -= 1
+    monkeypatch.setattr(train, "_git", watched)
+
+    def go(i):
+        try:
+            out[i] = train.git_merge(repo, base, [heads[i]], f"refs/train/t-{i}")
+        except Exception as e:  # noqa: BLE001
+            errs.append(repr(e))
+    ts = [threading.Thread(target=go, args=(i,)) for i in range(2)]
+    [t.start() for t in ts], [t.join(60) for t in ts]
+    assert not errs and len(out) == 2 and all(not c for _, c in out.values())
+    assert peak[0] == 1, "two trains never mutate the engine repo's worktrees at the same time"
+
+
 def test_the_ladder_skips_the_rungs_the_train_runs_once(monkeypatch):
     from fichero_builder import check_tool
     ran = []

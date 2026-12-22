@@ -1229,6 +1229,12 @@ def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = ()
     Returns the candidate sha (kept at `ref`) and {head: conflict text}. A conflict in only `generated` files (the contract identity)
     takes the train side, and `rebake(merge sha) -> {path: text} | None` re-bakes them into the merge commit; one `rebake` row
     (2026-11-26/27: kg-store 3.1, kg-readable 2.3, files-batch were each sent back for the identity files alone)."""
+    from fichero_builder import journal
+    with journal.Lock("train-worktree", what="the engine repo's train worktrees"):  # #8425: two trains' worktree add/remove and merges never overlap (index.lock)
+        return _git_merge_locked(repo, base, heads, ref, generated, rebake, tid)
+
+
+def _git_merge_locked(repo, base, heads, ref, generated, rebake, tid):
     wt = tempfile.mkdtemp(prefix="train-")
     conflicts: dict = {}
     try:
