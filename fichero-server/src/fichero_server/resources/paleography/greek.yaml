@@ -1,0 +1,88 @@
+# Directions for reading Greek: papyri and ostraca, uncial (majuscule) books, and Byzantine to early-modern minuscule.
+id: greek
+title: Greek, from papyri to Byzantine minuscule
+scripts: [Grek]
+languages: [Ancient Greek, Koine Greek, Byzantine (Medieval) Greek, "Coptic-Greek bilingual documents"]
+periods_and_styles:
+  - name: Documentary cursive of the papyri and ostraca
+    period: 3rd century BC to 8th century AD
+    region: Egypt, Near East
+    features: "Fast, ligatured, unaccented; letters joined and reduced (alpha as a wedge, epsilon in two strokes, eta as h); abbreviation by raising or suspending the last letter written; numbers as letters with a stroke above."
+  - name: Bookhands and biblical majuscule (uncial)
+    period: 3rd century BC to 9th century AD
+    region: eastern Mediterranean
+    features: "Separate capitals, scriptio continua with no word division, no accents or breathings (or a few, added later), lunate sigma (C) and epsilon; nomina sacra with an overline."
+  - name: Byzantine minuscule (bouletée, Perlschrift, later Fettaugen)
+    period: 9th to 15th century
+    region: Byzantium, southern Italy
+    features: "Small joined letters, words separated, accents and breathings throughout (polytonic), majuscule forms mixed in from the 10th c., many ligatures and tachygraphic endings."
+  - name: Post-Byzantine and humanist Greek hands
+    period: 15th to 18th century
+    region: Italy, Crete, Ottoman Greece
+    features: "Copyists' hands of the Renaissance with flourishes and dense ligatures modelled on printed Greek."
+direction_and_layout: "Left to right. Papyri: columns of a roll, documents across the fibres or along them; ostraca follow the sherd. Bookhand: scriptio continua; minuscule separates words. Marginal scholia surround the text in commentary manuscripts. Keep line breaks and column breaks."
+look_for:
+  - "Accents (acute, grave, circumflex), breathings (smooth ᾿, rough ῾), iota subscript or adscript, diaeresis on iota and upsilon."
+  - "Nomina sacra with a line above: ΘΣ (θεός), ΚΣ (κύριος), ΙΣ, ΧΣ, ΙΗΣ, ΠΝΑ (πνεῦμα), ΑΝΟΣ (ἄνθρωπος), ΣΤΡΟΣ (σταυρός), ΠΗΡ, ΜΗΡ, ΟΥΝΟΣ, ΔΑΔ, ΙΗΛ, ΙΛΗΜ."
+  - "Numbers written as letters with a stroke above or a keraia (ʹ): αʹ = 1, ιβʹ = 12; thousands with a left stroke ͵α."
+  - "In papyri: suspension (the last written letter raised or with a stroke through), symbols for drachma, artaba, year (L-shaped sign for ἔτους)."
+  - "In minuscule: tachygraphic endings (-ος, -ου, -ων, -ας, καί as a S-shaped sign), letters written above the line."
+  - "Paragraphos (a short horizontal stroke under the line start) and coronis marking sections."
+keep_exactly:
+  - "Accents and breathings exactly as written, including errors, misplacements and their absence; never add polytonic signs to an unaccented papyrus unless {editorial_policy} asks for a normalised text."
+  - "Iota adscript (written on the line) vs subscript (written under) as the scribe did."
+  - "Spelling, including itacism (ι/ει/η/οι/υ confusions) and ο/ω confusion; editors note the standard form, they do not substitute it."
+  - "Lunate sigma and epsilon as written in majuscule, if policy keeps letter forms; otherwise standard σ/ς by position, but never alter other letters."
+  - "Nomina sacra abbreviated with their overline unless policy expands them."
+may_expand:
+  - what: "Nomina sacra"
+    how_marked: "keep with overline (θ̅ς̅), or expand with supplied letters in brackets per policy: θ(εό)ς under Leiden, θ[εό]ς under house brackets"
+  - what: "Suspended and symbol abbreviations in papyri (drachma, artaba, ἔτους)"
+    how_marked: "expansion in round brackets under Leiden (ἔτους as (ἔτους)), or square under house brackets; follow {editorial_policy}"
+  - what: "Minuscule tachygraphic endings and καί-sign"
+    how_marked: "supplied letters bracketed; keep the sign if the ending is ambiguous"
+abbreviations_ligatures_diacritics:
+  - "Polytonic system: smooth and rough breathing, acute, grave, circumflex, iota subscript, diaeresis; combine on one letter in a fixed order."
+  - "Ligatures in minuscule: ει, ετ, στ (ϛ), ου (ȣ), επ, εξ, γρ; read them as the letters they join."
+  - "Overline on nomina sacra and on numerals; distinguish by context."
+  - "Majuscule letters inside minuscule words (H for η, Λ, K) from the 10th century on."
+common_misreadings:
+  - seen: "minuscule ν and υ; μ and ν"
+    often_misread_as: "each other"
+    how_to_tell: "ν is pointed at the base, υ rounded; μ has a descender at left"
+  - seen: "ου ligature (ȣ) and the -ος ending sign"
+    often_misread_as: "υ or ϛ"
+    how_to_tell: "position at word end and the closed loop"
+  - seen: "papyrus cursive alpha, epsilon, eta, kappa"
+    often_misread_as: "each other or connecting strokes"
+    how_to_tell: "find a clear instance of each letter elsewhere in the same hand and compare"
+  - seen: "breathing marks and apostrophe-like accents"
+    often_misread_as: "each other, or ink specks"
+    how_to_tell: "rough breathing opens right (῾ like a c), smooth opens left; check against neighbouring words"
+damage_gaps_uncertainty:
+  - "Under Leiden (the norm for papyri and inscriptions): [αβγ] restored, [ ̣ ̣ ̣] lost letters counted, [ -ca.5- ] estimated, ạ dotted for uncertain letters, ⟦ ⟧ deleted by scribe, \\ / interlinear additions, ⟨ ⟩ editorial correction, { } superfluous. Otherwise the house marks [UNCERTAIN: ...], [ILLEGIBLE: about n letters], [deleted: ...]."
+  - "Holes and abrasion in papyrus: count lost letters by the average letter width of the hand."
+  - "Never restore from a known text as if read; propose it as uncertain."
+review_checklist:
+  - "Accents and breathings kept as written, not added or corrected."
+  - "Itacisms and spelling preserved."
+  - "Nomina sacra and numerals distinguished; overlines kept or expanded per policy."
+  - "Gap lengths estimated in letters; brackets match {editorial_policy}."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: E. G. Turner
+    title: "Greek Manuscripts of the Ancient World"
+    year: 1971
+    publisher_or_series: "Clarendon Press, Oxford; 2nd ed. revised by P. J. Parsons, BICS Supplement 46 (1987)"
+    note: "Plates and descriptions of Greek bookhands and documents on papyrus, with editorial signs."
+  - author: Ruth Barbour
+    title: "Greek Literary Hands A.D. 400–1600"
+    year: 1981
+    publisher_or_series: "Clarendon Press, Oxford (Oxford Palaeographical Handbooks)"
+    note: "Majuscule and minuscule bookhands with plates."
+  - author: Edward Maunde Thompson
+    title: "An Introduction to Greek and Latin Palaeography"
+    year: 1912
+    publisher_or_series: "Clarendon Press, Oxford"
+    note: "Classic overview of Greek letter forms, abbreviations and numerals."
+measured: null

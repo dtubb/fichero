@@ -186,6 +186,43 @@ Because language, script, signs and letterforms sit on segments, two sources can
 by character: a Japanese page beside a Chinese one; the same sign in two hands; every
 instance of one abbreviation in a codex.
 
+### Paleography guides
+
+A model reads an unfamiliar hand well only when it is told what that hand looks like. The directions a read or review
+prompt gives are reviewed data, one guide per writing tradition, in
+`fichero-server/src/fichero_server/resources/paleography/`: a YAML file the prompt reads and a short .md beside it for a
+person. Fifteen ship (#8276): Latin, Old English, Old French and Occitan, Spanish, Greek, Hebrew, Syriac, Arabic script
+(with Persian, Ottoman, Urdu, Jawi, Ajami and Aljamiado as languages on it), Japanese, classical Chinese, Devanagari with
+Newa, Malayalam and Tibetan, Cherokee and Cree syllabics, Nahuatl, ancient or damaged inscriptions and undeciphered signs,
+and a generic guide for a tradition with none. Every guide has the same sixteen keys: id, title, scripts (ISO 15924),
+languages, periods and styles, direction and layout, what to look for, what to keep exactly, what may be expanded and how
+it is marked, the abbreviation, ligature and diacritic system, common misreadings, how to mark damage, gaps and
+uncertainty, a review checklist, the placeholders it uses, two to four published sources, and whether it is measured.
+Marks follow the review profiles (`[UNCERTAIN: ...]`, `[ILLEGIBLE: about n ...]`); Leiden brackets are the default only
+in the inscriptions guide, which also numbers signs against the person's sign list and never names a language the
+person has not given. The generic guide asks the model to describe the script, direction, sign inventory and damage
+before it transcribes anything.
+
+How a guide reaches a prompt reuses what chooses a review profile (`recipes/review_profiles.py`), not a second
+chooser:
+
+1. **Chosen.** The project's setup answers pick the guide by the reader-card rules (`review_profiles._fits`): the
+   script first (each guide lists its ISO 15924 codes), then the language when several guides share a script (Latin
+   letters carry Latin, Old English, Old French and Occitan, Spanish and Nahuatl). No guide fits: the generic one,
+   said in words, never a guide made for another tradition. A page whose lines state different scripts gets each
+   line's guide (`review_profiles.line_scripts`).
+2. **Filled.** The guide's placeholders (`{language}`, `{period}`, `{region}`, `{hand}`, `{editorial_policy}`, and
+   `{sign_list}` and `{object_description}` where a guide uses them) are filled from the resolved context: the cascade's
+   language, script and direction, and setup's period, place, hand and editorial answers. A placeholder with nothing
+   behind it is filled with the words "not stated", never left in braces and never guessed.
+3. **Shown and edited.** The filled guide is shown in the step's settings in the recipe, beside the review lenses,
+   with the sentence saying which guide was chosen and why. A person's edit is kept for that project and sent instead
+   of the shipped text, as an edited lens is (`review_profiles.with_instructions`); a reset returns the shipped guide.
+4. **Measured.** A guide with a public ground-truth set under the gate's kraken-exp/gt/sets folder gets a token-free
+   test: recorded answers replay through `llm/provider_batch.py` `answering(book)`, and
+   `workflows/transcription_accuracy.py` `character_error_rate` scores them against the set, giving a CER baseline that
+   the guide's `measured` key records with the set's name. A guide with no set says `measured: unmeasured`.
+
 ## Behaviors (each cites its issue on milestone `source-model`, 322)
 
 How a recipe's names, prompts and helpers take the language and script from these facts and assume none of their own
@@ -520,6 +557,38 @@ Signs
   `fichero-server/tests/unit/api/test_bundled_fonts.py`.
 - `source.input.palette` — **[GAP]** (#4939) a searchable palette of a script's characters and the project's
   signs inserts into a reading.
+
+Paleography guides
+- `source.paleography.guides-are-data` — **[OK]** (#8276) fifteen guides ship as YAML with a .md beside each, every one
+  with the same sixteen keys in order, its id equal to its file name, two to four sources with author and title, and
+  every placeholder it uses listed. *Test:* `fichero-server/tests/unit/recipes/test_paleography_guides_8276.py`.
+- `source.paleography.chosen-from-script-and-language` — **[GAP]** (#8276; engine) the guide is chosen from setup's
+  script, then language, by the review profiles' card rules; no fit gives the generic guide and says so; a page of
+  mixed scripts gets each line's guide. The guides state languages as names; the step that builds the choice adds
+  language tags beside them, as the review profiles' `suits` carry. *Test (to write):*
+  test_a_guide_is_chosen_from_the_projects_script_8276 (a Syriac project gets syriac, an Old English one old-english,
+  a Linear A one inscriptions-and-undeciphered, a Georgian one generic and is told so).
+- `source.paleography.filled-from-the-resolved-context` — **[GAP]** (#8276; engine) every placeholder is filled from
+  the cascade and setup's answers; one with nothing behind it reads "not stated"; no prompt sent carries a brace.
+  *Test (to write):* test_a_guide_prompt_has_no_unfilled_placeholder_8276.
+- `source.paleography.shown-and-edited-in-the-recipe` — **[GAP]** (#8276; engine and app) the read and review steps
+  show the filled guide and why it was chosen; a person's edit is kept for the project and sent instead of the shipped
+  text; a reset returns it. *Test (to write):* test_an_edited_guide_is_sent_instead_of_the_shipped_one_8276.
+- `source.paleography.measured` — **[PARTIAL]** (#8276) built: each guide says whether it is measured; generic and
+  inscriptions-and-undeciphered have no ground-truth set and say `unmeasured` (the guides test pins it). *Not built:*
+  the other thirteen have sets but no recorded answers, so their `measured` is null and they have no CER baseline yet:
+  latin (medieval-latin-clm-13027, latin-canon-law-burchard-s-decretum-11), old-english
+  (latin-and-old-english-bilingual-rule-o), old-french-occitan (old-french-bnf-fr-412, old-occitan-roman-de-flamenca),
+  spanish (medieval-spanish-bnf-espagnol-33, spanish-early-modern-notarial-register), greek
+  (greek-papyri-zenon-archive-3rd-century, greek-polytonic-vienna-phil-gr-130), hebrew (hebrew-biblia-medieval-bibles),
+  syriac (syriac-vienna-cod-syr-1), arabic-script (arabic-maghrebi-manuscripts, persian-nastaliq-manuscripts,
+  ottoman-turkish, urdu, malay-in-jawi-script, aljamiado-spanish-in-arabic-script,
+  fulfulde-in-arabic-script-west-african), japanese (japanese-tale-of-genji-1942-variorum-v), classical-chinese
+  (chinese-classical-vertical-columns), indic-and-tibetan (hindi-devanagari-print,
+  newa-pracalit-script-sanskrit-and-newa), syllabics (cherokee-and-english-cherokee-phoenix, cree-handwritten-syllabics),
+  nahuatl (nahuatl-florentine-codex-book-12). Recording needs one paid run per set with the guide in the prompt, which
+  needs the chooser above first. *Test (to write):* test_each_measured_guide_replays_its_recorded_answers_8276 (the
+  recorded book and the set's ground truth as fixtures; the CER is no worse than the guide's recorded baseline).
 
 Comparison
 - `source.compare.side-by-side` — **[GAP]** (#4939) two sources can be shown side by side with matching

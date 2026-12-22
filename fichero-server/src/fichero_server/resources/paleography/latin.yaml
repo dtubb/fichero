@@ -1,0 +1,108 @@
+# Directions for reading Latin-script hands, medieval and early modern. A transcription prompt fills the
+# placeholders from the project; the marks are the house conventions unless {editorial_policy} says otherwise.
+id: latin
+title: Latin hands, medieval and early modern
+scripts: [Latn]
+languages: [Latin, "vernaculars written in the same hands (Italian, German, Dutch, Catalan, Portuguese)"]
+periods_and_styles:
+  - name: Caroline minuscule
+    period: late 8th to 12th century
+    region: Frankish empire, then western Europe
+    features: "Round, separate letters with clubbed ascenders; open-bowled a rare after 9th c.; straight long s; few abbreviations (mostly nomina sacra, -bus, -que, the macron); ligatures ct, st, et (&); words often run together."
+  - name: Gothic textualis (textura, prescissa, rotunda)
+    period: 12th to 16th century
+    region: northern Europe (textura), Italy and Iberia (rotunda)
+    features: "Compressed, angular; minims with diamond feet; biting (fusion) of facing bows (de, do, pp); round r after o and other bows; two-compartment a; heavy abbreviation in academic and legal books."
+  - name: Gothic cursiva (anglicana, bastarda, chancery cursive)
+    period: 13th to 16th century
+    region: everywhere in documents and cheap books
+    features: "Looped ascenders on b d h l; single- or double-compartment a; long s and f descend below the line; letters joined without pen lifts; abbreviation dense and idiosyncratic."
+  - name: Humanist (littera antiqua) and humanist cursive (italic)
+    period: 15th to 17th century
+    region: Italy, then all Europe
+    features: "Revived Caroline forms: round, spaced, upright; ae diphthong restored; fewer abbreviations; ampersand for et; italic slants and joins."
+  - name: Notarial and chancery hands
+    period: 12th to 18th century
+    region: notaries and chanceries everywhere
+    features: "Elongated ascenders in the first line, notarial sign (signum) drawn before the subscription, fixed formulas (In nomine Domini amen, anno ab incarnatione, indictione), stacked suspensions."
+direction_and_layout: "Left to right, top to bottom. Expect glosses between lines and in margins, rubrics in red, running heads, catchwords at the foot of quires, and in charters a dating clause and witness list at the end. Keep line breaks; mark a word broken over a line where the scribe broke it."
+look_for:
+  - "A stroke over or through a letter: macron, flourish, crossbar on a descender or ascender; each one means letters omitted."
+  - "Superscript letters (a small a, o, i, us-sign or vowel above a consonant)."
+  - "Signs that are not letters: ⁊ (Tironian et, shaped like 7), 9-shape (con/com at line level, -us raised), the 2-shaped r with a tail (-rum), ; or z-shape after b and q (-bus, -que)."
+  - "The three p forms: p with a bar through the descender (per/par/por), p with a loop round the descender to the left (pro), p with a macron or superscript stroke above (prae/pre)."
+  - "Minim sequences (i, u, n, m, and in some hands c and t): count the strokes before reading."
+  - "Dating and place formulas, which fix many abbreviations by context."
+keep_exactly:
+  - "The scribe's spelling: e for ae, ę (e caudata), ci for ti, h added or dropped, double or single consonants; do not classicise."
+  - "u and v, i and j as written (do not regularise to v or j by sound) unless {editorial_policy} says to."
+  - "Capitalisation and punctuation as the page has it (punctus, punctus elevatus, punctus interrogativus, virgula)."
+  - "Word division as written, unless {editorial_policy} asks for modern division; then never move letters."
+  - "Roman numerals with their dots and j-final (.xiij.)."
+may_expand:
+  - what: "Abbreviations with one certain expansion (dns, dñi, eccl'ie, -bus, -que, per/pro/prae)"
+    how_marked: "supplied letters in square brackets: d[omi]n[u]s, eccl[es]ie, p[er]"
+  - what: "The Tironian et ⁊"
+    how_marked: "keep ⁊ as written unless {editorial_policy} asks for et; never bracket it as letters"
+  - what: "Abbreviations with more than one possible expansion (case endings, -orum/-arum, dates)"
+    how_marked: "keep the abbreviated form with its sign, or expand and mark [UNCERTAIN: ...]"
+abbreviations_ligatures_diacritics:
+  - "Suspension: the end of the word is left off and a mark shows it (s. = sanctus/sed/solidus by context; ep̄s = ep[iscopu]s)."
+  - "Contraction: first and last letters kept, middle omitted, macron above (dñs, gra = gr[ati]a, oīa = o[mn]ia)."
+  - "Macron over a vowel = a nasal m or n omitted (cū = cum, tā = tam)."
+  - "Superscript letters: q with superscript a = qua; q with superscript i = qui; p with superscript i = pri; g with superscript o = ergo."
+  - "9-shaped sign: at line level before a word = con-/com-; raised after a letter = -us (ei9 = eius)."
+  - "-rum: an r (often the 2-shape) with a stroke through its tail (illo + sign = illorum)."
+  - "-bus and -que: b; and q; (the semicolon or z-shaped mark); -ue after q in que may also be q with a looped stroke."
+  - "Nomina sacra: dns, ds, ihs, xps, sps, scs, eccla, misericordia (mia)."
+  - "Ligatures: &, ct, st, ae, long s + t; in Gothic the biting of de, do, pp, bo."
+  - "Look every unfamiliar sign up against Cappelli's Lexicon before expanding; if not there, keep it as seen."
+common_misreadings:
+  - seen: "minims iii / ui / iu / m / ni / in"
+    often_misread_as: "each other (minimum vs. iniinium)"
+    how_to_tell: "count strokes, find the dot or hairline over i (from 13th c.), use the joins at the foot of n and m"
+  - seen: "long s (ſ)"
+    often_misread_as: "f"
+    how_to_tell: "f has a crossbar through the stem on both sides; ſ has a nub on the left only or none"
+  - seen: "c and t"
+    often_misread_as: "each other"
+    how_to_tell: "t's top stroke crosses the stem, c's stem stays below the headline; test both readings against Latin"
+  - seen: "round r (2-shape) after o, and the -rum sign"
+    often_misread_as: "z, a 2, or a stray mark"
+    how_to_tell: "round r rests on the line after a bow; -rum has a stroke through the tail"
+  - seen: "rn"
+    often_misread_as: "m"
+    how_to_tell: "rn has a break and a raised shoulder on r"
+  - seen: "p with bar (per) vs p with loop (pro) vs p with macron (prae)"
+    often_misread_as: "each other"
+    how_to_tell: "where the stroke sits: through the descender, curled round it, or above the bow"
+damage_gaps_uncertainty:
+  - "A letter or word you can see but are not sure of: [UNCERTAIN: best reading]."
+  - "Strokes present but unreadable: [ILLEGIBLE]; for a lost stretch say how much ([ILLEGIBLE: about 2 words])."
+  - "Struck-through or expunged (dots under letters) text: [deleted: ...]; interlinear insertions in their place with a note."
+  - "Never fill a gap from the formula as if read; propose it as [UNCERTAIN: ...] only where traces support it."
+review_checklist:
+  - "Every bracket encloses only letters supplied by expansion."
+  - "Every stroke, macron and superscript letter on the page has been accounted for."
+  - "Minim sequences recounted in every uncertain word."
+  - "Spelling left medieval; no ae restored where the scribe wrote e."
+  - "Dates, numerals and names agree with each other and with the dating clause."
+  - "Line breaks, marginal and interlinear additions kept in place."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Adriano Cappelli
+    title: "Lexicon abbreviaturarum: Dizionario di abbreviature latine ed italiane"
+    year: 1899
+    publisher_or_series: "Hoepli, Milan (Manuali Hoepli); many later editions"
+    note: "The standard list of Latin and Italian abbreviations by sign; look up every unfamiliar sign here."
+  - author: Bernhard Bischoff
+    title: "Latin Palaeography: Antiquity and the Middle Ages"
+    year: 1990
+    publisher_or_series: "Cambridge University Press (trans. Dáibhí Ó Cróinín and David Ganz)"
+    note: "Script history from Roman cursive to humanist, with the abbreviation systems."
+  - author: Albert Derolez
+    title: "The Palaeography of Gothic Manuscript Books: From the Twelfth to the Early Sixteenth Century"
+    year: 2003
+    publisher_or_series: "Cambridge University Press (Cambridge Studies in Palaeography and Codicology 9)"
+    note: "Terminology and criteria for textualis, cursiva, hybrida and their grades."
+measured: null

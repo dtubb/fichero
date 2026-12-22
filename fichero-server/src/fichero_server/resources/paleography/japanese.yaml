@@ -1,0 +1,84 @@
+# Directions for reading premodern Japanese manuscripts and woodblock books: kuzushiji, hentaigana, man'yogana, kanbun.
+id: japanese
+title: Premodern Japanese, kuzushiji and kanbun
+scripts: [Jpan, Hani, Hira, Kana]
+languages: [Classical Japanese (bungo), "Early Middle and Early Modern Japanese", "Kanbun (Literary Chinese read as Japanese)", "Sōrōbun (epistolary style)"]
+periods_and_styles:
+  - name: Man'yōgana
+    period: 7th to 9th century
+    region: Japan
+    features: "Kanji used for their sound to write Japanese syllables (e.g. 波 for ha, 也 for ya), in the Man'yōshū and early records; the same syllable has many kanji."
+  - name: Kanbun with kunten (kaeriten and okurigana)
+    period: 9th to 19th century
+    region: Japan
+    features: "Chinese text annotated to be read in Japanese order: kaeriten (レ, 一二三, 上中下, 甲乙) beside characters show the reading order; small katakana okurigana at the lower right add inflections; furigana give readings."
+  - name: Kuzushiji (cursive) and hentaigana in manuscripts and woodblock books
+    period: Heian to Meiji (to 1900)
+    region: Japan
+    features: "Kanji in running and grass forms; hiragana written with many alternative source kanji (hentaigana: e.g. three or more shapes for ka from 可, 加, 閑); characters linked in continuous vertical strokes (renmen); woodblock books reproduce the cursive."
+  - name: Oieryū and sōrōbun documents
+    period: Edo period (1603–1868)
+    region: Japan
+    features: "Official and commercial documents in a standard cursive; formulas ending in 候 (sōrō) reduced to a dot or short stroke; fixed epistolary characters (被, 可, 令, 為) inverted in reading."
+direction_and_layout: "Vertical columns, top to bottom, columns running right to left; books open from the right. Kaeriten at the lower left of a character, okurigana at the lower right, furigana to the right of the column. Illustrated books mix text into images; transcribe text blocks in reading order and say where each is."
+look_for:
+  - "Hentaigana: the source kanji of each kana sign; identify which variant is used."
+  - "Kuzushiji kanji reduced to a few strokes; radicals reduced to stock shapes (ごんべん 言, さんずい 氵)."
+  - "Repetition marks: ゝ ゞ (kana), 々 (kanji), the long ノ-shaped 〳〵 (repeat two or more characters)."
+  - "Kaeriten and okurigana; furigana; the dot (・) or small circle separators; the 候 reduced to a dot or hook."
+  - "Old kana spelling (rekishiteki kanazukai) and dakuten often unwritten (か for が)."
+  - "Old character forms (kyūjitai) and variant characters (itaiji)."
+keep_exactly:
+  - "Kyūjitai and itaiji as written (國, 學, 體, 圓, 假); never convert to shinjitai unless {editorial_policy} asks."
+  - "Hentaigana: either the Unicode hentaigana character (U+1B000 block) or the standard kana with the source kanji in a note, per {editorial_policy}; never silently drop the distinction if policy keeps it."
+  - "Old kana spelling; dakuten absent as absent."
+  - "Kanbun as written with its kaeriten and okurigana in their positions (or in inline brackets if policy says); do not reorder into Japanese reading order unless asked for a yomikudashi."
+  - "Vertical layout: give columns in order right to left; keep the column breaks."
+may_expand:
+  - what: "Repetition marks (ゝ, 々, 〳〵)"
+    how_marked: "keep the mark as written; resolve only in a reading version"
+  - what: "Missing dakuten"
+    how_marked: "keep as written; add only in a normalised version, never in the diplomatic one"
+abbreviations_ligatures_diacritics:
+  - "Renmen: two or more kana written in one continuous stroke (e.g. して, より written as the ligature ゟ, コト as the ligature ヿ, ます as 〼); split into its characters."
+  - "ゟ (yori) and 𪜈 (toki) ligature characters."
+  - "Furigana and okurigana are small kana beside the main column."
+common_misreadings:
+  - seen: "hentaigana from different source kanji"
+    often_misread_as: "a different syllable"
+    how_to_tell: "identify the source kanji's skeleton (可 for ka has a hooked stroke); compare a hentaigana chart"
+  - seen: "kuzushiji of similar kanji (候 / 侯, 之 / 也, 事 / 申)"
+    often_misread_as: "each other"
+    how_to_tell: "context of the formula and the stroke order of the final stroke"
+  - seen: "し, つ, く, and a long connecting stroke"
+    often_misread_as: "each other, or nothing"
+    how_to_tell: "length and direction: し descends and hooks right; a connecting hairline is thinner"
+  - seen: "〳〵 repeat mark"
+    often_misread_as: "く or a stroke"
+    how_to_tell: "spans the height of two characters"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading]; [ILLEGIBLE: about n characters] counted by column height; [deleted: ...] for blacked-out or overwritten characters."
+  - "Wormholes in paper: count missing characters in the column; never fill from a printed edition as if read."
+review_checklist:
+  - "Columns in order right to left, top to bottom."
+  - "Kyūjitai and variants kept; no shinjitai conversion."
+  - "Hentaigana handled by the policy; old kana spelling and missing dakuten kept."
+  - "Kaeriten and okurigana present and positioned; no reordering."
+  - "Repetition marks and ligatures kept or resolved per policy."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Peter Kornicki
+    title: "The Book in Japan: A Cultural History from the Beginnings to the Nineteenth Century"
+    year: 1998
+    publisher_or_series: "Brill, Leiden (Handbook of Oriental Studies)"
+    note: "Manuscripts and woodblock books, scripts and reading practices including kanbun."
+  - author: Bjarke Frellesvig
+    title: "A History of the Japanese Language"
+    year: 2010
+    publisher_or_series: "Cambridge University Press"
+    note: "Man'yōgana, kana development and old kana spelling."
+  - author: ROIS-DS Center for Open Data in the Humanities (CODH)
+    title: "Kuzushiji Dataset (KMNIST, Kuzushiji-Kanji) and the KuroNet reading service"
+    publisher_or_series: "National Institute of Japanese Literature and CODH (online)"
+    note: "Labelled kuzushiji character images, including hentaigana, from Edo-period books."
+measured: null

@@ -1,0 +1,80 @@
+# Directions for reading the Cherokee syllabary and Canadian Aboriginal (Cree and related) syllabics in manuscripts and print.
+id: syllabics
+title: Cherokee syllabary and Cree syllabics
+scripts: [Cher, Cans]
+languages: [Cherokee, "Cree (Plains, Woods, Swampy, Moose, East Cree)", Ojibwe, Oji-Cree, Naskapi, Inuktitut, Dene (Chipewyan), Blackfoot]
+periods_and_styles:
+  - name: Cherokee syllabary, manuscript (Sequoyah's) forms
+    period: 1821 onward
+    region: Cherokee Nation (Southeast, then Oklahoma, North Carolina)
+    features: "85 (later 86) characters each a syllable (CV) or vowel; handwritten forms differ from the print forms that the Cherokee Phoenix fixed in 1828; medicine books, letters, ledgers written in cursive forms."
+  - name: Cherokee printed syllabary
+    period: 1828 onward
+    region: as above
+    features: "Letters resembling Latin capitals and numerals but with unrelated values (Ꭰ a, Ꭱ e, Ꭲ i, Ꭳ o, Ꭴ u, Ꭵ v); no vowel length or tone written."
+  - name: Cree syllabics (Evans system)
+    period: 1840 onward
+    region: Canada (Prairies, Hudson Bay, Quebec)
+    features: "Each shape a consonant, its rotation the vowel (ᐁ e, ᐃ i, ᐅ o, ᐊ a); finals (small superscript shapes) for syllable-final consonants; dot diacritics for long vowels and for w."
+direction_and_layout: "Left to right, top to bottom. Words separated by spaces in print; in manuscripts spaces irregular. Cherokee medicine and account books may mix syllabary with English; keep each in its script."
+look_for:
+  - "Cree: the rotation (orientation) of each character: it alone gives the vowel; check it carefully (ᐯ pe, ᐱ pi, ᐳ po, ᐸ pa)."
+  - "Cree finals: small raised characters after a syllable (ᐤ w, ᑊ p, ᐟ t, ᐠ k, ᐨ c, ᒼ m, ᐣ n, ᐢ s, ᐦ h, ᕀ y) — systems differ by region and church (Western vs Eastern finals)."
+  - "Cree dots: a dot above a syllable marks a long vowel (ᐋ aa); a dot beside it (before in Western, after in Eastern) marks w (ᐚ waa); in manuscripts dots are often omitted."
+  - "Cherokee: syllables that look like Latin letters (Ꮃ la, Ꮪ du, Ꮶ tso, Ꮞ se); identify each by the syllabary table, not by the Latin look."
+  - "Cherokee manuscript variants and ligatures from the handwritten tradition."
+  - "Numerals: Arabic digits; old Cherokee manuscripts may use Sequoyah's numeral signs."
+keep_exactly:
+  - "Syllabic characters in Unicode Cherokee or Unified Canadian Aboriginal Syllabics; never romanise unless asked (then name the system)."
+  - "Dots and finals only where written; do not add length or w dots that the writer omitted."
+  - "The regional finals as used (Western vs Eastern)."
+  - "Mixed English or French passages in their own script."
+may_expand:
+  - what: "Nothing is abbreviated as a rule"
+    how_marked: "keep every sign; describe unknown or local characters [UNCERTAIN: shape like ᐊ with a bar]"
+abbreviations_ligatures_diacritics:
+  - "Cree length and w dots; the h-final (ᐦ) and the raised x-like final; the 'ring' final in some Eastern systems."
+  - "Cherokee has no diacritics in standard writing; some modern texts add tone numbers or length marks in romanisation only."
+common_misreadings:
+  - seen: "Cree characters in another rotation (ᐱ pi vs ᐯ pe vs ᐸ pa)"
+    often_misread_as: "each other"
+    how_to_tell: "note which way the point or opening faces; check against the syllabics chart"
+  - seen: "Cree finals and dots"
+    often_misread_as: "stains, punctuation or a full syllable"
+    how_to_tell: "finals are half-height and raised; dots sit centred above or beside a full character"
+  - seen: "Cherokee letters resembling Latin (Ꭰ, Ꭱ, Ꮃ, Ꮪ) or digits (Ꮞ, Ꮾ)"
+    often_misread_as: "Latin letters or numerals"
+    how_to_tell: "inside Cherokee text every sign is a syllable; use the syllabary table"
+  - seen: "Cherokee manuscript forms"
+    often_misread_as: "a different printed syllable"
+    how_to_tell: "compare with a chart of Sequoyah's manuscript forms; mark doubtful forms uncertain"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading] in syllabics; [ILLEGIBLE: about n syllables]; [deleted: ...]."
+  - "Where a rotation is unclear, give both readings: [UNCERTAIN: ᐱ or ᐯ]."
+review_checklist:
+  - "Every Cree character's rotation checked."
+  - "Finals and dots only where written."
+  - "No Cherokee syllable read as a Latin letter or digit."
+  - "Script kept; no romanisation unless asked."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Peter T. Daniels and William Bright (eds.)
+    title: "The World's Writing Systems"
+    year: 1996
+    publisher_or_series: "Oxford University Press"
+    note: "Chapters on the Cherokee syllabary (Janine Scancarelli) and Canadian syllabics (John D. Nichols)."
+  - author: Willard Walker and James Sarbaugh
+    title: "The Early History of the Cherokee Syllabary"
+    year: 1993
+    publisher_or_series: "Ethnohistory 40"
+    note: "Manuscript forms before and after the 1828 printed syllabary."
+  - author: Brad Montgomery-Anderson
+    title: "A Reference Grammar of Cherokee"
+    year: 2015
+    publisher_or_series: "University of Nebraska Press"
+    note: "The syllabary table and orthography."
+  - author: The Unicode Consortium
+    title: "The Unicode Standard (Cherokee; Unified Canadian Aboriginal Syllabics)"
+    publisher_or_series: "The Unicode Consortium (online)"
+    note: "Character charts for syllabics, finals and dotted forms."
+measured: null

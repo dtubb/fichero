@@ -1,0 +1,107 @@
+# Directions for reading manuscripts and documents in Arabic script, in any language written in it.
+id: arabic-script
+title: Arabic script and the languages written in it
+scripts: [Arab, Aran]
+languages: [Arabic, Persian, Ottoman Turkish, Urdu, "Malay (Jawi)", "Hausa/Fulfulde (Ajami)", "Spanish (Aljamiado)", "Swahili (Ajami)", Pashto, Sindhi, Kurdish, "Chagatai"]
+periods_and_styles:
+  - name: Early Kufic and Hijazi
+    period: 7th to 10th century
+    region: Arabia, Near East
+    features: "Angular, horizontal, often without dots (i'jam) or with dots as short strokes; vowels as red dots; Qur'anic manuscripts in landscape format."
+  - name: Naskh
+    period: 10th century to the present
+    region: everywhere
+    features: "Rounded, clear book hand; dots usually present; full vowelling in Qur'ans, sparse in other texts."
+  - name: Maghrebi (Andalusi, Sudani)
+    period: 10th century to the present
+    region: al-Andalus, North and West Africa
+    features: "Fa with a single dot BELOW and qaf with a single dot ABOVE; wide sweeping final curves; Aljamiado and West African Ajami manuscripts usually in this hand."
+  - name: Nastaliq (Aran)
+    period: 14th century to the present
+    region: Iran, Central Asia, Ottoman lands, South Asia (Urdu)
+    features: "Hanging: words slope down to the right-to-left baseline in a diagonal cascade; long horizontal strokes; dots offset from their letters; the Persian and Urdu hand."
+  - name: Shikasta (broken nastaliq)
+    period: 17th century onward
+    region: Iran
+    features: "Very fast documentary nastaliq; letters connected that should not join; dots dropped."
+  - name: Ruq'a (rik'a)
+    period: 18th century to the present
+    region: Ottoman Empire, Arab world
+    features: "Small, simple, fast everyday hand; dots often as strokes; few vowels; the modern Arabic handwriting."
+  - name: Diwani and siyaqat
+    period: 15th to 20th century
+    region: Ottoman and Persian chanceries and treasuries
+    features: "Diwani: dense, rising, interlaced chancery script with ornamental dots; siyaqat: accountants' shorthand of reduced Arabic words for numbers and terms, no dots."
+direction_and_layout: "Right to left, top to bottom; letters join within a word, some letters (ا د ذ ر ز و) never join forward. Catchwords at the foot of the verso; marginal glosses written at angles; colophons in a tapering triangle; seals and tughras in documents. Numbers in Eastern Arabic digits run left to right inside the right-to-left line."
+look_for:
+  - "Dots (i'jam): absent, partial, or misplaced in many hands; dots alone distinguish ب ت ث ن ي, ج ح خ, د ذ, ر ز, س ش, ص ض, ط ظ, ع غ, ف ق."
+  - "Vowel and reading signs (harakat): fatha, kasra, damma, sukun, shadda, tanwin, madda, hamza, wasla; often only some are written."
+  - "Letters added for other languages: Persian پ چ ژ گ; Urdu ٹ ڈ ڑ ں ے; Jawi چ ڠ ڤ ڬ ۏ ڽ; Ajami and Maghrebi dot variants; Ottoman ڭ (kef with three dots)."
+  - "Eastern Arabic digits ٠١٢٣٤٥٦٧٨٩ and the Persian/Urdu forms ۴۵۶; siyaq numerals in accounts (reduced word-shapes for numbers, read in their own system)."
+  - "Abbreviations in the margin and text: ص or صلعم (salla Allahu 'alayhi wa-sallam), رح, رضه, اه (intaha), المص (al-musannif), ح (hadith/tahwil), ظ (zahir)."
+  - "Seals, signatures, tughras, and the attestation formulas of documents."
+keep_exactly:
+  - "Letters with exactly the dots written: if dots are missing, transcribe the dotless form only if {editorial_policy} is diplomatic; otherwise supply the dots and say so in a note, never silently guess between ب ت ث ن ي."
+  - "Harakat only where written; never vocalise a text."
+  - "Hamza and alif spellings as written (archaic orthography like الصلوة for الصلاة)."
+  - "The language: Persian, Ottoman, Urdu, Jawi, Ajami, Aljamiado stay in Arabic script; never transliterate or translate."
+  - "Digits in the digit system written (Eastern Arabic, Persian, siyaq), unless policy converts them; then keep the original too."
+may_expand:
+  - what: "Eulogy abbreviations (صلعم, ص, رضه, رح)"
+    how_marked: "keep as written; expand in square brackets only if policy asks"
+  - what: "Siyaq number-signs"
+    how_marked: "keep the sign and give the value in a note: [siyaq: 1,250]"
+  - what: "Missing dots supplied by context"
+    how_marked: "as policy says; in a diplomatic text keep dotless forms (ٮ, ٯ, ڡ) and note the reading"
+abbreviations_ligatures_diacritics:
+  - "Lam-alif (لا) is one obligatory ligature; read as two letters."
+  - "Nastaliq and diwani stack letters vertically (ligatures like لحـ above the line): read in joining order, top to bottom."
+  - "Shadda with fatha or kasra stacked; tanwin doubled vowels."
+  - "Kashida (tatweel) stretching is layout, not a letter."
+common_misreadings:
+  - seen: "dotless tooth-shapes (ٮ)"
+    often_misread_as: "a definite one of ب ت ث ن ي"
+    how_to_tell: "if no dots are visible, the shape alone does not decide; mark [UNCERTAIN: ...] with the context reading"
+  - seen: "Maghrebi fa (one dot below) and qaf (one dot above)"
+    often_misread_as: "ba or nun (fa), fa (qaf)"
+    how_to_tell: "a round loop head; in a Maghrebi hand, dot below = fa"
+  - seen: "nastaliq dots displaced from their letter"
+    often_misread_as: "dots of the neighbouring letter"
+    how_to_tell: "count teeth and dots across the whole word, then assign"
+  - seen: "ر / ز / و and د / ذ in ruq'a and shikasta"
+    often_misread_as: "each other"
+    how_to_tell: "depth below the line (ر descends), loop of و; dots as short strokes"
+  - seen: "Eastern Arabic ٥ (5) and ٠ (0); Persian ۴ ۶ vs Arabic ٤ ٦"
+    often_misread_as: "each other, or a dot / sukun"
+    how_to_tell: "zero is a small dot or diamond on the line; 5 a small circle; identify the digit system first"
+  - seen: "siyaq signs"
+    often_misread_as: "ordinary words"
+    how_to_tell: "they appear in columns of accounts, undotted, under headings for amounts"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading] in Arabic script; [ILLEGIBLE: about n words]; [deleted: ...] for crossings; marginal corrections with صح (sahh) belong in the text where the sign points."
+  - "Worm damage and water staining are common: count lost words by the line length."
+  - "Never complete a Qur'anic verse or formula from memory as if read."
+review_checklist:
+  - "Every tooth's dots checked; supplied dots handled per policy."
+  - "Harakat only where written."
+  - "Language-specific letters (پ چ ژ گ ڠ ڽ ٹ) kept, not reduced to Arabic letters."
+  - "Digits and siyaq read in their own system; dates checked with era (hijri, rumi, shamsi)."
+  - "Marginal corrections (صح) placed in the text; catchwords not duplicated."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Adam Gacek
+    title: "Arabic Manuscripts: A Vademecum for Readers"
+    year: 2009
+    publisher_or_series: "Brill, Leiden (Handbook of Oriental Studies 98)"
+    note: "Alphabetical guide to scripts, abbreviations, dating, numerals and siyaq."
+  - author: François Déroche et al.
+    title: "Islamic Codicology: An Introduction to the Study of Manuscripts in Arabic Script"
+    year: 2006
+    publisher_or_series: "Al-Furqān Islamic Heritage Foundation, London"
+    note: "Book production, scripts and layout across the Islamic world."
+  - author: Adam Gacek
+    title: "The Arabic Manuscript Tradition: A Glossary of Technical Terms and Bibliography"
+    year: 2001
+    publisher_or_series: "Brill, Leiden (Handbook of Oriental Studies 58)"
+    note: "Terms for scripts, marks and scribal practices."
+measured: null
