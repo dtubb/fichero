@@ -2862,6 +2862,7 @@ from fichero_server.api.routes.system import (  # noqa: E402
     prepare_images,
     projects,
     recipe_cloud_cap,
+    recipe_scoped,
     recipes,
     registries,
     settings,
@@ -3025,6 +3026,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (recipes.router, "/api", ["recipes"]),
     (prepare_images.router, "/api", ["recipes"]),
     (recipe_cloud_cap.router, "/api", ["recipes"]),  # #6295: its own module, recipes.py is over a thousand lines
+    (recipe_scoped.router, "/api", ["recipes"]),  # #8323: several recipes in one project, one per language
     # Topics (#5471): each topic's and each recipe job's explanation, written once.
     (topics.router, "/api", ["topics"]),
     (citations.router, "/api", ["citations"]),
