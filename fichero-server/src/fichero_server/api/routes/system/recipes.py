@@ -2369,7 +2369,7 @@ _PLAN_READS: ContextVar[dict | None] = ContextVar("start_plan_reads", default=No
 def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list[str] | tuple[str, ...] = (),
                 first_pages: Optional[int] = None, memo: Optional[dict] = None,
                 steps: Optional[list[str] | tuple[str, ...]] = None,
-                documents: Optional[list[str]] = None) -> dict[str, Any]:
+                documents: Optional[list[str]] = None, model: Optional[str] = None) -> dict[str, Any]:
     """The Start plan, over the whole project, one folder's live pages or the chosen `documents` (#6811) (`source.recipe.folder-scoped-start`).
     LookupError for a folder not in the project. `memo`: another plan's reads of the library in this same request, kept: the
     setup, the jobs, the caps and the spending are read fresh every time."""
@@ -2455,7 +2455,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
     from fichero_server.llm import spend as cloud_spend
 
     cloud_models = [(str(w.get("provider_override") or ""), str(w.get("model_override") or ""))
-                    for w in plan["workflows"] if str(w.get("runs_on")).startswith("cloud") and w.get("model_override")]
+                    for w in plan["workflows"] if str(w.get("runs_on")).startswith("cloud") and w.get("model_override")] + cloud_spend.given_model_pairs(model, plan["workflows"])  # the `--model` Start was given runs every step (#8464)
     plan["cloud_cap"] = cloud_spend.plan_line(str(library), estimate_usd=plan["estimate"].get("total_cost_usd"),
                                               cloud_models=cloud_models, pages=plan["estimate"]["pages"])
     if plan["cloud_cap"]["over"] and not folder_id:
@@ -2688,14 +2688,14 @@ NO_MATERIAL = "This project has no material yet: add your pages in Set Up › Yo
 
 def _accept_asked(db: Database, accepted: list[str], folder_id: Optional[str], clusters: list[str], ctx: ActionContext,
                   memo: Optional[dict] = None, first_pages: Optional[int] = None,
-                  steps: Optional[list[str]] = None, documents: Optional[list[str]] = None) -> None:
+                  steps: Optional[list[str]] = None, documents: Optional[list[str]] = None, model: Optional[str] = None) -> None:
     """Start's yes to the cloud models with no listed price it names: the ones sent (`StartRequest.accept_unpriced`), else
     every one the plan lists, since pressing Start is the yes (#6259), taken before Start's own action so it outlives a refused Start
     (`ai.where.accept-unpriced-cloud-model`). Each by `cloud.accept_unpriced`, the one accept action.
     Only a model the plan names can be accepted here."""
     try:
         plan = _start_plan(db, folder_id, clusters=clusters, memo=memo,
-                           **only_if_set(first_pages=first_pages, steps=steps or None, documents=documents))
+                           **only_if_set(first_pages=first_pages, steps=steps or None, documents=documents, model=model))
     except LookupError as exc:  # a folder not in the project
         raise ValueError(str(exc)) from exc
     asked = set(plan["cloud_cap"]["unpriced_models"]) if plan.get("cloud_cap") else set()
@@ -2778,7 +2778,7 @@ async def start_project(
             # caps again, so the spending check still runs under the gate, just before the run is queued.
             _accept_asked(db, request.accept_unpriced if request else [], folder_id, clusters, ctx, memo=reads,
                           first_pages=first if not request or documents is None else None,
-                          steps=request.steps if request else None, documents=documents)
+                          steps=request.steps if request else None, documents=documents, model=request.model if request else None)
             token = _PLAN_READS.set(reads)
             try:
                 registry.invoke(db, "project.start", {"redo": redo, "folder_id": folder_id,
@@ -2802,7 +2802,7 @@ async def start_project(
     return StartPlan(**await asyncio.to_thread(lambda: _as_started(
         db, _start_plan(db, folder_id, clusters=clusters, memo=reads,
                         **only_if_set(first_pages=first, steps=(request.steps if request else None) or None,
-                                      documents=documents)), reads)),
+                                      documents=documents, model=request.model if request else None)), reads)),
                      from_tries=from_tries[0])
 
 
@@ -3184,7 +3184,7 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
         try:
             plan = _start_plan(db, params.folder_id, clusters=params.clusters, memo=_PLAN_READS.get(),
                                **only_if_set(first_pages=params.first_pages, steps=params.steps or None,
-                                             documents=params.documents))
+                                             documents=params.documents, model=params.model))
         except LookupError as exc:  # a folder not in the project
             raise ValueError(str(exc)) from exc
         if params.segments:
