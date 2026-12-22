@@ -217,7 +217,10 @@ class EntityBioResponse(BaseModel):
 
 
 def _build_bio_prompt(entity: KnowledgeEntity, claims: list[KnowledgeClaim]) -> str:
-    """Build the LLM prompt for biography generation."""
+    """Build the LLM prompt for biography generation.
+
+    The entity's anchored mentions (the passage each one sits in and the page it is on) are the
+    input, so an entity with mentions and no claims still has something to write from (#8375)."""
     lines: list[str] = [
         f"Write a concise biography paragraph (3–5 sentences) for the entity "
         f'"{entity.canonical_name}"',
@@ -227,17 +230,27 @@ def _build_bio_prompt(entity: KnowledgeEntity, claims: list[KnowledgeClaim]) -> 
     if entity.aliases:
         lines.append(f"Also known as: {', '.join(entity.aliases)}")
 
+    mentions = [s for s in entity.source_supports if s.source_excerpt]
+    if mentions:
+        lines.append("\nWhat the sources say of this entity (mentions and the passages around them):")
+        for s in mentions[:40]:
+            page = f" (page {s.source_page_label})" if s.source_page_label else ""
+            lines.append(f'  - "{s.source_excerpt}"{page}')
+
     if claims:
         lines.append("\nKnown facts (SVO claims from source documents):")
         for c in claims[:40]:
             lines.append(f"  - {c.text}")
-    else:
+    elif not mentions:
         lines.append("\nNo specific claims are available in the knowledge graph yet.")
 
     lines.append(
         "\nWrite in third-person prose. Be factual and concise. "
-        "Do not invent facts not supported by the claims above."
+        "Do not invent facts not supported by the sources above. "
+        "Keep uncertainty as the sources state it."
     )
+    if mentions:
+        lines.append("After each sentence, give in brackets the page it rests on, e.g. [f. 12r].")
     return "\n".join(lines)
 
 
@@ -272,7 +285,7 @@ async def generate_entity_bio(
     defaults = get_app_db().get_ai_defaults()
     # LLMConfig only — `chat` resolves to the module-level passthrough above,
     # which tests patch. A local import of it here would shadow that patch.
-    from fichero_server.llm import LLMConfig  # noqa: PLC0415
+    from fichero_server.llm import LLMConfig, LocalModelUnavailableError  # noqa: PLC0415
 
     llm_config = LLMConfig(
         provider=defaults.get("default_text_provider") or "apple",
@@ -281,6 +294,10 @@ async def generate_entity_bio(
 
     try:
         biography = await chat(prompt, llm_config, permissive_guardrails=True)
+    except LocalModelUnavailableError as exc:
+        # A model this Mac cannot serve is a refusal with its fix, not a server error (#8375).
+        logger.info("Biography refused for entity %s: %s", entity_id, exc)
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         logger.error("Biography LLM call failed for entity %s: %s", entity_id, exc)
         raise HTTPException(status_code=500, detail=f"LLM generation failed: {exc}") from exc
