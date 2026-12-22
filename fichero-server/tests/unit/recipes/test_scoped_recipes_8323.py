@@ -96,3 +96,9 @@ def test_the_recipes_and_pins_are_saved_with_the_project_and_read_back(tmp_path)
     assert scoped.read(tmp_path / "other") == {"recipes": [], "pins": {}}
     with pytest.raises(ValueError, match="does not have"):
         scoped.write(tmp_path, [SPANISH], {"p1": "la"})
+
+
+def test_a_recipe_that_carries_code_or_a_key_is_refused_whatever_its_scope(tmp_path):
+    with pytest.raises(ValueError, match="never code or credentials"):
+        scoped.write(tmp_path, [{**SPANISH, "recipe": {"steps": [{"api_key": "x"}]}}])
+    assert not (tmp_path / "recipe" / scoped.FILE).exists()

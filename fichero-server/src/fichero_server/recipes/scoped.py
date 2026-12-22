@@ -79,7 +79,8 @@ def write(library: Path, recipes: list[dict[str, Any]], pins: dict[str, str] | N
     value = {"recipes": check_entries(recipes), "pins": dict(pins or {})}
     _check_pins(value)
     problems: list[str] = []
-    _walk_forbidden(value, "scoped.", "", problems)
+    for e in value["recipes"]:  # the recipes are data; a scope names only the four keys `check_entries` allows
+        _walk_forbidden(e["recipe"], f"scoped.{e['id']}.", "", problems)
     if problems:
         raise ValueError("; ".join(problems))
     _write_yaml(Path(library) / "recipe" / FILE, value)
