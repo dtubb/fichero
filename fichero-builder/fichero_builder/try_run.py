@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-from fichero_builder import client
+from fichero_builder import ci, client
 
 ALLOWED = ("python-check.yml", "guards.yml", "swift.yml")  # the only workflows a try may start: no secrets, no deploy (test_try_run checks each file)
 KINDS = ("tests", "guards", "compile", "swift-tests", "swift-core")  # compile / swift-tests: swift.yml on the free xcode-27 runner (owner 12-18, hosted.swift-try)
@@ -147,10 +147,8 @@ def share_free(h, ccfg, lane: str) -> str:
         return f"the tries' share is full: {others} of {ccfg.try_share:g} jobs held by other tries, this one needs {mine}"
     if lane in SWIFT_LANES and swift + 1 > SWIFT_SHARE:
         return f"the Swift tries' share is full: {swift} of {SWIFT_SHARE} macOS jobs held by other tries"
-    busy = 0
-    for status in ("in_progress", "queued"):
-        for r in h._api(f"actions/runs?status={status}&per_page=100").get("workflow_runs", []):
-            busy += sum(1 for j in h.jobs(r["id"]) if j.get("status") != "completed")
+    runs = {r["id"]: r for status in ("in_progress", "queued") for r in h._api(f"actions/runs?status={status}&per_page=100").get("workflow_runs", [])}
+    busy = ci.busy_jobs(list(runs.values()), h.jobs)  # live from the API each time; the count is in every refusal below (#8324)
     if busy + mine > ccfg.max_concurrent:
         return f"GitHub's concurrency cap is full: {busy} of {ccfg.max_concurrent:g} jobs running, this try needs {mine}"
     return ""
@@ -244,15 +242,22 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
             got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h)
+        if got.get("run"):
+            ci.record(h.jobs(got["run"]), head, ccfg, workflow=ci.WORKFLOW_OF_TRY[kind])
         repo_name = ccfg.repo or "dtubb/fichero"
         out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=infra_why or got.get("why", ""),
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
         if got["state"] not in ("green", "red"):
             out["infra"] = bool(got.get("infra"))
             out.update(unrun(ccfg, kind, got.get("why", "")))
+        elif got["state"] == "red" and (fault := ci.runner_fault(h.jobs(got["run"]))):  # #8324: the runner's fault is not a red
+            out.update(ok=None, fault=fault, **unrun(ccfg, kind, f"runner fault, not a red: {fault}"))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
             out["failed"] = got["failed"] if "failed" in got else details(h, got["run"], kind)
-            if kind == "guards" and (names := [f["guard"] for f in out["failed"]]):
+            if kind == "guards" and out["failed"] and all("timed out after" in f["tail"] for f in out["failed"]):
+                out.update(ok=None, fault="every red guard timed out on the runner", **unrun(ccfg, kind, "runner fault, not a red: every red guard timed out"))
+                out.pop("failed")
+            elif kind == "guards" and (names := [f["guard"] for f in out["failed"]]):
                 at_tip = base_red_guards(repo, tip, pin, names, lane, ccfg, h)
                 for f in out["failed"]:
                     f["red_on_integration"] = f["guard"] in at_tip
