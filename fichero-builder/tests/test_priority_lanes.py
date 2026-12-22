@@ -2,6 +2,8 @@
 head with no writer for over 2 h raises one alert naming the slot holders; the lanes phase ticks only lanes with work."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from fichero_builder import journal, lane_priority, queue
@@ -14,6 +16,7 @@ def state(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "ONLY", [()])
     monkeypatch.setattr(lane_priority, "PRIORITY", [()])
     monkeypatch.setattr(lane_priority, "STARVED_TOLD", set())
+    monkeypatch.setattr(lane_priority, "DEMAND", [False])
     (tmp_path / "b").write_text("brief")
     return tmp_path
 
@@ -71,3 +74,72 @@ def test_a_queued_head_with_no_writer_for_over_two_hours_alerts_once_naming_the_
 def test_a_lane_with_a_session_is_not_starved(state):
     lanes = [_lane("w", ["queued"], steps_at=0.0)]
     assert _starved({"w": object()}, lanes, 10 * 3600) == []
+
+
+def _two_lanes(state, workers=1):
+    queue.add("ord", "/w/ord", "1.1", str(state / "b"), [1])
+    queue.add("pri", "/w/pri", "1.1", str(state / "b"), [2])
+    queue.apply_loop_cfg({"priority": ["pri"]})
+
+
+def test_a_retained_ordinary_session_waits_for_its_continuation_while_a_priority_head_waits(state):
+    """local.flow.priority-admission: the free slot goes to the priority head, not to a retained session's next brief or fix round."""
+    _two_lanes(state)
+    fake = Fake()
+    handles = {"ord": "proc-0"}
+    lane = queue.load()[0]
+    lane["steps"][0].update(state="queued", rounds=1, resume_brief=str(state / "b"))
+    queue.store(lane)
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts] == ["pri"], "the priority head took the one slot"
+    assert fake.sent == [], "the retained session got no brief while it waited"
+    assert {x["id"]: x["steps"][0]["state"] for x in queue.load()}["ord"] == "queued"
+
+
+def test_without_priority_demand_a_retained_session_still_gets_its_continuation(state):
+    queue.add("ord", "/w/ord", "1.1", str(state / "b"), [1])
+    fake = Fake()
+    lane = queue.load()[0]
+    lane["steps"][0].update(state="queued", rounds=1)
+    queue.store(lane)
+    queue.tick(fake.procs, {"ord": "proc-0"}, workers_n=1, push=False, out=lambda s: None)
+    assert len(fake.sent) == 1 and fake.starts == []
+
+
+def test_a_non_priority_worker_closes_at_its_validated_done_while_a_priority_head_waits(state):
+    """local.flow.priority-yield-at-done: its head and pending checks stay; its session closes."""
+    _two_lanes(state)
+    lane = queue.load()[0]
+    lane["steps"][0].update(state="sent")
+    queue.store(lane)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": "a test is red", "findings": "fix it"}]})
+    fake.seqs.add(lane["seq"])
+    handles = {"ord": "proc-0"}
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    ord_ = next(x for x in queue.load() if x["id"] == "ord")["steps"][0]
+    assert "ord" in fake.stops and "ord" not in handles and fake.sent == [], "the session closed at DONE; the red was not told to it"
+    assert ord_["state"] == "queued" and "fix it" in Path(ord_["resume_brief"]).read_text(), "the red became a deferred fix brief"
+
+
+def test_a_priority_worker_keeps_its_session_at_done(state):
+    _two_lanes(state)
+    lanes = queue.load()
+    lanes[1]["steps"][0].update(state="sent")
+    queue.save(lanes)
+    fake = Fake()
+    fake.seqs.add(lanes[1]["seq"])
+    handles = {"pri": "proc-0"}
+    queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+    assert "pri" not in fake.stops and "pri" in handles
+
+
+def test_without_priority_demand_a_worker_keeps_its_session_at_done(state):
+    queue.add("ord", "/w/ord", "1.1", str(state / "b"), [1])
+    lane = queue.load()[0]
+    lane["steps"][0].update(state="sent")
+    queue.store(lane)
+    fake = Fake()
+    fake.seqs.add(lane["seq"])
+    handles = {"ord": "proc-0"}
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert "ord" not in fake.stops and "ord" in handles

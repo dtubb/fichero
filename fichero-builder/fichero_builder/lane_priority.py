@@ -2,6 +2,7 @@
 
 IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
+DEMAND: list = [False]  # set by order() at the start of each lanes phase: a priority head was waiting then, so the whole phase yields to it even after it starts
 STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
 STARVED_S = 2 * 3600  # a queued head with no writer this long raises one alert naming what holds the slots
 
@@ -21,6 +22,21 @@ def priority_ready(lane: dict, handles: dict, priority: tuple) -> bool:
     return lane["id"] in priority and lane["id"] not in handles and queued_head(lane) is not None
 
 
+def demand(lanes: list, handles: dict, priority: tuple) -> bool:
+    """local.flow.priority-admission: an eligible (not paused) priority head waits with no session of its own."""
+    return any(priority_ready(x, handles, priority) and not x.get("paused") for x in lanes)
+
+
+def yields(lane: dict, handles: dict) -> bool:
+    """A non-priority lane with a session, under priority demand: its slot goes to priority (a continuation waits, a validated DONE closes)."""
+    return lane["id"] in handles and lane["id"] not in PRIORITY[0] and lane.get("kind") != "external" and DEMAND[0]
+
+
+def waiting_continuations(lanes: list, handles: dict) -> int:
+    """Retained non-priority sessions whose step waits queued for its next brief or fix round: under demand they hold no slot."""
+    return sum(1 for x in lanes if queued_head(x) and yields(x, handles))
+
+
 def starved(lanes: list, handles: dict, now: float) -> list[tuple]:
     """(lane id, step) of each queued head with no session and no move for more than STARVED_S."""
     return [(x["id"], s["step"]) for x in lanes if x["id"] not in handles and (s := queued_head(x)) and now - s.get("entered_at", now) > STARVED_S]
@@ -34,6 +50,7 @@ def holders(lanes: list, handles: dict, writing: tuple) -> list[str]:
 
 def order(lanes: list, handles: dict, key, ours, needs_clean_up) -> list:
     """The lanes to tick, in order: only `ours` with work, a ready priority lane before every other, then by `key` (green-first)."""
+    DEMAND[0] = demand(lanes, handles, PRIORITY[0])
     return sorted((x for x in lanes if ours(x) and has_work(x, handles, needs_clean_up)), key=lambda x: (not priority_ready(x, handles, PRIORITY[0]), key(x)))
 
 
