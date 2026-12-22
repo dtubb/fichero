@@ -650,9 +650,11 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   holds and what scores it; a step with no row there cannot be distilled and says so.
 - `training.distil.corrections-outrank-teacher` — **[GAP]** (#5337) where a person corrected a line the
   teacher read, the person's reading is the lesson and the teacher's is dropped from the set, counted.
-- `training.distil.checked-against-both` — **[GAP]** (#5337) a student is scored against the person-checked
+- `training.distil.checked-against-both` — **[PARTIAL]** (#5337, #8125) a student is scored against the person-checked
   pages and against the teacher on the same pages, both figures on the card; only the first is called
-  accuracy (`distill.measure.against-people`).
+  accuracy (`distill.measure.against-people`). Built: the text-student package and trainer interface, scored against
+  the checked reading only (`fichero-server/src/fichero_server/training/modernization_student.py`; tested in
+  `fichero-server/tests/unit/training/test_modernization_student.py`); the teacher figure and a real trainer are not built.
 - `training.fit.by-memory-before-start` — **[PARTIAL]** (#5641) where a model can run is decided by its
   resident size against the machine's memory before it starts; built for this Mac
   (`compute.memory.too-big-refused-up-front`); naming where it does fit (another Mac, Hugging Face, a
