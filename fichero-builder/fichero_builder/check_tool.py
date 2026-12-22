@@ -4438,10 +4438,10 @@ def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
     since = _swift_down_since(d, now)
     if d.get("down") and now - since >= SWIFT_DOWN_ALERT_S and last < since:
         _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: steps wait for it")
-    from . import queue; live = any(x and x.is_alive() for x in (_PROBE_TICK[0], _CANARY_TICK[0])) or queue.train_running()  # lazy: queue imports this module
-    if now - last >= SWIFT_PROBE_S and not live and build_lock_free(cfg):  # #8420: a 9 min base probe beside the 15 s canary and a probe train held the build lock 552 s
+    if now - last >= SWIFT_PROBE_S and not any(x and x.is_alive() for x in (_PROBE_TICK[0], _CANARY_TICK[0])) and not importlib.import_module("fichero_builder.queue").train_running() and build_lock_free(cfg):  # lazy import: queue imports this module; #8420: a 9 min base probe beside the 15 s canary and a probe train held the build lock 552 s
         _state_json_write(SWIFT_PROBE, {"at": now, "ran": False, "ok": False, "why": "base probe started"})  # at its start, so swift_probe_train_due boards no probe train in this tick
-        _PROBE_TICK[0] = threading.Thread(target=swift_probe, args=(root, cfg), name="swift-probe-tick", daemon=True); _PROBE_TICK[0].start()
+        _PROBE_TICK[0] = threading.Thread(target=swift_probe, args=(root, cfg), name="swift-probe-tick", daemon=True)
+        _PROBE_TICK[0].start()
 
 
 def swift_canary_tick(root, cfg: Config) -> None:

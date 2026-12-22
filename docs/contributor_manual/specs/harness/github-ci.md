@@ -169,13 +169,13 @@ it. Spec-change: owner 2026-11-20.
   DerivedData cache (the steps and the warm-build manifest of `hosted.swift-job-builds-warm`). No secrets, no deploy, read-only
   contents. The job summary names the cache state (cold or warm) and the build and job minutes. A dispatch is never
   `continue-on-error`: a try's red build is a red run.
+  Acceptance: the shape test. Test:
+  `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_swift_yml_runs_integration_pushes_report_only_on_free_xcode_27_one_group_never_cancelled_and_three_modes`.
   Built 2026-12-21 (#8309): the one exception is the cache step ("DerivedData and SwiftPM cache"), which is `continue-on-error` with a
   10 minute timeout in `swift.yml` and `tests.yml`, so a cache fault is a cold build. `fetch_swift` reruns once a run that failed before
   its first Build step, and a second such failure is state `none` (infra), never red; a failure at or after Build stays red. Tests:
   `fichero-builder/tests/test_hosted_swift.py::test_a_swift_run_that_fails_before_its_build_step_is_rerun_once_and_then_infra_never_a_red`,
   `::test_a_swift_run_whose_rerun_after_a_cache_fault_goes_green_is_green_and_a_build_failure_is_still_red`.
-  Acceptance: the shape test. Test:
-  `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_swift_yml_runs_integration_pushes_report_only_on_free_xcode_27_one_group_never_cancelled_and_three_modes`.
 
 - `hosted.swift-try` [PARTIAL] (#8091, owner design 2026-12-18; routes (a) and (b) built, (c) off at 0 hours) — a worker proves a
   Swift change with `builder try --compile` (build-for-testing) or `--swift-tests [FicheroTests/Suite[/test] ...]`; it never runs
