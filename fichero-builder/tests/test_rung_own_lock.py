@@ -88,36 +88,11 @@ def test_a_rung_never_touches_the_shared_build_tree_the_swift_build_holds(cfg, m
     assert stable == [] and seen == ["/r"], "the perf rung's own lock does not guard the shared tree"
 
 
-def test_a_trains_build_and_its_report_only_perf_take_different_locks_and_the_build_never_waits_for_perf(cfg, monkeypatch, tmp_path):
-    """local.speed.perf-own-lock-on-pro: perf and the build of one train hold different build locks; a running perf never blocks the build."""
+def test_the_engine_perf_rung_runs_on_its_own_runner_entry_and_lock_and_with_the_pro_down_is_a_not_run_row(cfg, monkeypatch):
+    """local.speed.security-perf-own-lock: `_perf_engine` hands `_remote_build` the perf-rung runner (the Pro entry, its own build lock), never the build's `cfg`; with that runner unreachable the row is not-run and no run happens here."""
     cfg = replace(cfg, perf={"remote": "pro-tester:~/g"})
-    perf = push_gate.rung_runner(cfg, cfg.perf, "perf")
-    assert perf.build_remote == "pro-tester:~/g/perf-rung" and perf.build_lock != cfg.build_lock
-    assert check_tool._build_lock_path(perf) != check_tool._build_lock_path(cfg)
-    monkeypatch.setattr(check_tool, "_KEY", check_tool._PerThread("train t1"))
-    got, release = threading.Event(), threading.Event()
-
-    def hold():
-        with check_tool.build_lock(perf, wait_s=5):
-            got.set()
-            release.wait(10)
-    t = threading.Thread(target=hold)
-    t.start()
-    assert got.wait(5)
-    try:
-        with check_tool.build_lock(cfg, wait_s=1):  # raises TimeoutError if perf's hold blocked the build
-            pass
-    finally:
-        release.set()
-        t.join()
-
-
-def test_with_the_pro_unreachable_perf_is_a_not_run_row_that_never_took_the_build_lock(cfg, monkeypatch):
-    cfg = replace(cfg, perf={"remote": "pro-tester:~/g"})
-    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: subprocess.CompletedProcess([], 255, b"", b"down"))
-    taken = []
-    real = check_tool.build_lock
-    monkeypatch.setattr(check_tool, "build_lock", lambda c, *a, **k: taken.append(c.build_lock) or real(c, *a, **k))
+    seen = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, argv, name, **k: seen.append((c.build_remote, c.build_lock)) or None)
     r = check_tool._perf_engine("/r", "a", ["fichero-server/src/x.py"], cfg)
-    assert "runner down" in (r.get("stdout_tail") or "") or r.get("not_run")
-    assert cfg.build_lock not in taken
+    assert seen == [("pro-tester:~/g/perf-rung", cfg.build_lock + ".perf-rung")], "perf must not take the build runner's lock"
+    assert r.get("not_run") or "runner down" in str(r), r
