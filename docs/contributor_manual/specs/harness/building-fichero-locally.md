@@ -1832,6 +1832,11 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   when that line is built. The status here is unchanged until then.
   Built (#8306): A whole-tests search (bisect or step search) also has a time budget: half the time left to the train's deadline when it starts (#8306, `train_budget.FRAC`). Past it, the steps the search proved green land, the step it was closing on is sent back (a second red on the same cases parks it, #8091) and the rest wait; the train never ends `timeout` with proven greens unlanded, and with another chain's red standing nothing lands. Test: `fichero-builder/tests/test_train.py::test_a_whole_tests_search_past_its_budget_lands_the_proven_greens_and_sends_back_the_step_it_was_closing_on`.
   Tests: `fichero-builder/tests/test_train.py` (the budget cases).
+- `local.train.files-are-the-candidates-diff` [OK] (#8422, #8417) — the files a train judges (Swift selection, whole-suite reasons, rung choice) are
+  `git diff --name-only <base> <candidate>`: what the train's merge actually changes. A step whose commits already reached the base by another
+  route (hand-landed cherry-picks, a stacked parent that landed) does not list those files (2026-12-22: an old branch still listed
+  `fichero.xctestplan`, so two app trains chose the whole Swift suite, both hung). A step whose diff against the base is empty lands as
+  already-present and does not board.
 - `local.train.swift-tests-against-base` [OK] (#6589, #7095; built 2026-11-26) — the train's swift-tests rung is judged like
   red-on-base: when a candidate's Swift tests fail naming cases, the train's base runs them once per base sha (kept as
   `swift-base-<sha>.json` in the state dir), and the candidate is red only for the cases that fail on it and pass on the base; a
