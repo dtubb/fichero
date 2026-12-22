@@ -585,13 +585,14 @@ A move is a move: no behaviour changes in the batch that moves a file.
   and one package test prints 25 in 100; a baseline of 30 fails).
 - `code-org.core.cluster-first-leaves` [GAP] — The first cluster proves the path end to end and is chosen to be
   boring: thirteen files that name no other app file, each with a same-name test file that needs no app helper, about
-  166 tests. `Models/Selection/SelectionGrammar.swift`, `Models/PaneList.swift`, `Models/SidebarColumnState.swift`,
+  166 tests. `Selection/SelectionGrammar.swift`, `Models/PaneList.swift`, `Models/SidebarColumnState.swift`,
   `Models/SegmentSelection.swift`, `Models/SegmentSelectionGestures.swift`, `Models/RegionEditTarget.swift`,
   `Models/CanvasArrangementBounds.swift`, `Models/BoxResize.swift`, `Models/CandidateFit.swift`,
   `Models/ReadySections.swift`, `Services/AccessError.swift`, `Services/EngineRestartPolicy.swift`,
   `Services/StaleEngineSweep.swift`. The app builds, the hosted tests are green without them, and `swift test` is
   green with them (#1944; issue to file). Test (to write): the thirteen moved test files under
   fichero/fichero-core/Tests/FicheroCoreTests/ (`SelectionGrammarTests.swift` first).
+  Built: SelectionGrammar and its suite moved to fichero/fichero-core (Sources/FicheroCore/Selection/SelectionGrammar.swift).
 - `code-org.core.cluster-engine-client` [GAP] — The client glue and the small shared rules every other cluster
   names: `Services/APIClient*.swift`, `EngineConfig`, `ChangeStreamTransport`, `LibraryChangeStream`,
   `Models/ObservableDomainStore.swift`, the `*ServiceTypes.swift` wire bundles with no view type in them,

@@ -99,7 +99,7 @@ struct LibraryListModeGuardTests {
         let source = try appSource("Views/Library/LibraryView+ArrowNavigation.swift")
         #expect(source.contains("SelectionGrammar.extend("))
         #expect(!source.contains("selection.insert(targetId)"))
-        let grammar = try appSource("Models/Selection/SelectionGrammar.swift")
+        let grammar = try appSource("../fichero-core/Sources/FicheroCore/Selection/SelectionGrammar.swift")
         #expect(grammar.contains("holds the anchor still"))
     }
 
