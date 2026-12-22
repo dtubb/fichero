@@ -27,6 +27,7 @@ from fichero_server.llm.working_lines import NO_WRITING_KEY, VISION_NOTHING_TWIC
 from fichero_server.llm.line_cut import _MAX_CROP_WIDTH, _says_null, crop_line, parse_answer  # noqa: F401  (one cut, one parser: shipped to the runner)
 from fichero_server.llm.read_guard import READ_FLAG_KEY, ReadFlag, check_read, finish_reason_of, is_truncation
 from fichero_server.llm.vision_call import ModelRefusedError
+from fichero_server.llm.reading_prompt import source_hint
 from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryLevel, OCRGeometryResult
 from fichero_server.media.upright import frame_of, open_in_frame
 
@@ -118,9 +119,9 @@ REASK_NOTE = (" Your previous reply to these images ended in an empty answer, wh
 
 
 def prompt_for(n: int, language: str | None = None, page_context: bool = False, reask: bool = False,
-               fragments: str = "") -> str:
+               fragments: str = "", script: str | None = None, direction: str | None = None, hand: str | None = None) -> str:
     """The instruction for n line pictures, with the language when it is known, and the page's place when it rides."""
-    hint = f" (in {language})" if language and language not in ("und", "unknown") else ""
+    hint = source_hint(language, script, direction, hand)
     return ((PAGE_CONTEXT.format(n=n) if page_context else "") + PROMPT.format(n=n, language=hint)
             + (REASK_NOTE.format(n=n) if reask else "") + (f" {fragments}" if fragments else ""))
 
