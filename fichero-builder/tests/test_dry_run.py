@@ -933,6 +933,31 @@ def test_the_ended_session_s_figures_are_not_recorded_again_for_its_successor(ro
     assert costs == [(1, "handoff", 160), (2, "done", 1)], "one cost row per real session: the old file read again is skipped"
 
 
+def test_a_successor_never_reads_its_predecessor_s_session_file_as_its_own(root):
+    """#8415, the 2026-12-19 sequence: the ended session's file read again with figures that moved a little was taken as the successor's: it handed off again about 30 s later and wrote the same cost row."""
+    ready = {**HEALTHY, "file": "a.jsonl", "idle": True, "turns": 160, "tokens": 9000, "last_text": "HANDOFF READY"}
+    end, rows = _handoff_run(root, [ready, {**ready, "tokens": 9030}, {**ready, "tokens": 9100}, {**HEALTHY, "file": "b.jsonl", "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    assert end == "done"
+    assert [(e["generation"], e["end"], e["turns"]) for e in rows if e["event"] == "cost"] == [(1, "handoff", 160), (2, "done", 1)], "one cost row per session file, none repeated"
+
+
+def test_a_successor_does_not_hand_off_before_it_has_done_a_turn(root):
+    ready = {**HEALTHY, "file": "a.jsonl", "idle": True, "turns": 160, "last_text": "HANDOFF READY"}
+    end, rows = _handoff_run(root, [ready, {**HEALTHY, "file": "b.jsonl", "idle": True, "turns": 0, "last_text": "HANDOFF READY"}, {**HEALTHY, "file": "b.jsonl", "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    assert end == "done" and [e["generation"] for e in rows if e["event"] == "cost"] == [1, 2], "no second handoff off a session that did no turn"
+
+
+def test_a_lane_that_hands_off_three_times_in_ten_minutes_parks_with_one_alert(root):
+    (root / "wt").mkdir(exist_ok=True)
+    states = [{**HEALTHY, "file": f"{n}.jsonl", "idle": True, "moved": True, "turns": 5, "tokens": 1000 + n, "last_text": "HANDOFF READY"} for n in range(6)]
+    fake = Fake(states, heads=("h0", "h1", "h2", "h3", "h4", "h5", "h6"))
+    end = run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None)
+    rows = journal.read()
+    assert end == "parked"
+    assert len([e for e in rows if e["event"] == "cost" and e["end"] == "handoff"]) == 2, "the third handoff in the window is the one refused"
+    assert len([e for e in rows if e["event"] == "watch" and e["what"].startswith("alert: ") and "handoffs in" in e["what"]]) == 1
+
+
 def test_two_handoffs_in_a_row_with_no_new_commit_park_the_lane_in_plain_words(root):
     end, rows = _handoff_run(root, [{**HEALTHY, "idle": True, "turns": 5, "last_text": "HANDOFF READY"},
                                     {**HEALTHY, "idle": True, "turns": 3, "tokens": 500, "last_text": "HANDOFF READY"}, HEALTHY])

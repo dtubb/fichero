@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, console_light, fleet, journal, load_profile, machines, queue, review_page
+from fichero_builder import check_tool, cli_worker, client, console_light, fleet, journal, load_profile, machines, queue, review_page
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -600,7 +600,7 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
     st["console"] = [r for r in rows if r.get("event") == "console" and not (r.get("who") == "auto" and r.get("verb") == "refresh")][-20:]  # #6504: the person's actions, not the timer's
     st["loop_lanes"] = LOOP_LANES
     st["alerts"] = {k: v for k, v in alerts_view(rows, now, st).items() if k in ("count", "owner_count")}  # the toolbar's badge
-    st["lane_usage"] = lane_usage(lanes, rows=rows)
+    st.update(lane_usage=lane_usage(lanes, rows=rows), provider_usage=cli_worker.provider_usage(rows))  # #8216: sessions and tokens per provider today
     usage = {u["lane"]: u for u in st["lane_usage"]}
     # #6503: one spend number. External lanes (Max sessions) write no cost row: their transcripts say. Managed lanes' transcripts are
     # the jail user's, unreadable here: their end-of-session cost rows (the shared journal) say. Both API-equivalent, both today

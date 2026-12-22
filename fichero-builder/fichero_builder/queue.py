@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -712,7 +712,7 @@ def _working(handles: dict) -> int:
     fixing, queued for that session, or blocked/red (the window stays open). A step past DONE (checks, review, the train) holds none,
     nor does a window idle at a prompt (its steps landed, or its cursor step parked)."""
     lanes = {x["id"]: x for x in load()}
-    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING)
+    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
 
 
 def never_checked(x: dict, st: dict) -> bool:
@@ -906,7 +906,7 @@ def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
 def _reopen_brief(lane: dict, s: dict) -> None:
     """A step whose session was closed idle: its next session's first prompt is its brief, then the handoff that session left."""
     f = journal.STATE / f"reopen-{lane['id']}-{s['step']}.txt"
-    f.write_text(Path(brief_of(s)).read_text().rstrip("\n") + "\n\n" + HANDOFF_NOTE + "\n\n" + Path(s.pop("handoff")).read_text())
+    f.write_text(try_run.reopen_text(Path(brief_of(s)).read_text(), Path(s.pop("handoff")).read_text(), HANDOFF_NOTE, journal.STATE, f"handoff-full-{lane['id']}-{s['step']}"))  # one handoff (#8216)
     s["resume_brief"] = str(f)
 
 
@@ -1306,11 +1306,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 return False
         s.pop("held", None)
         try:
+            if ((h is None or lane_priority.yields(lane, handles)) and _working(handles) >= workers_n) or (h is None and (_now() < s.get("start_after", 0) or _in_flight_full(lane, s, workers_n))):  # #6589: a failed start waits out its backoff; local.flow.priority-admission: a retained session also waits for a slot while a priority head does
+                return True
             if h is None:
-                if _now() < s.get("start_after", 0):  # #6589: a failed start waits out its backoff
-                    return True
-                if _working(handles) >= workers_n or _in_flight_full(lane, s, workers_n):
-                    return True
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
                         and not THIN_EPISODE[0] and _now() - THINNED_AT[0] >= THIN_EVERY_S:  # local.disk.thin-snapshots-before-holding: what a sweep freed may be pinned by a snapshot
                     THINNED_AT[0], THIN_EPISODE[0] = _now(), True
@@ -1504,6 +1502,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         move(s, "done", "")
         if moved := tree_check(lane, s, handles, procs):  # an alert to read; the step goes on: the stray write was not in its tree
             stray_alert(lane["id"], s["step"], moved)
+        if lane_priority.yields(lane, handles):  # local.flow.priority-yield-at-done: the head and the checks stay; a red becomes a fix brief for a later session
+            _close_idle(lane, s, handles, procs, "a priority head waits for the slot")
     if s["state"] == "done" and not s.get("train_cleared") and (lane["paused"] or next((x.get("paused") for x in load() if x["id"] == lane["id"]), False)):
         # manager 2026-11-02: a paused lane is never checked; its DONE head waits for `queue resume`. A step a train cleared is not
         # checked again: it lands below whatever the pause (2026-12-03: three paused lanes held `cleared by train-...: lands next`)
@@ -2664,7 +2664,6 @@ def launch_agents(root, out, *, branch: str | None = None, state=None, tick_s: f
                                       "StandardOutPath": str(logs / f"{name}.log"), "StandardErrorPath": str(logs / f"{name}.log"), **when}))
         paths.append(f)
     return paths
-
 
 
 def load_agents(paths, run=subprocess.run) -> list[str]:
@@ -5371,6 +5370,8 @@ def worker_kind(mdl: dict, role: str) -> tuple[str, tuple]:
     provider = models.for_role(mdl, role).provider if role else "claude-code"
     if provider == "claude-code":
         return "claude", ()
+    if provider in cli_worker.KIND:  # #8216: the codex and antigravity CLIs, one headless session per step, once admitted
+        return cli_worker.admitted_kind(provider, role), ()
     if not (agent_dir := str(mdl.get("pi_agent_dir") or "")):
         raise RuntimeError(f"[models].{role} runs on {provider!r} (a Pi session) and harness.toml [models].pi_agent_dir names no agent dir")
     return "pi", ("--provider", provider, "--agent-dir", agent_dir)
@@ -5410,8 +5411,6 @@ def check_head(root, lane_id: str, w=None) -> tuple[int, str]:
     with w.ladder_slot(f"{lane_id} (Run check)", files, check_tool.load(a.pinned).parallel):
         r = w.do_check(a, repo, branch, head, str(journal.STATE / f"ladder-{lane_id}-check.json"))
     return (0, f"{lane_id} at {head[:9]}: GREEN") if r.get("ok") else (1, f"{lane_id} at {head[:9]}: RED at {r.get('failed') or '?'}")
-
-
 
 
 def build_head(root, lane_id: str, w=None) -> tuple[int, str]:
@@ -6025,7 +6024,7 @@ def real_procs(root) -> Procs:
 
     def role_of(lane, step=None) -> str:
         """The [models] role a start runs on: the step's own `model_role` (a burn triage), else the lane's, else '' = [models].builder."""
-        return (step or {}).get("model_role") or lane.get("role", "")
+        return (step or {}).get("model_role") or lane.get("role", "") or (step or {}).get("routed_role", "")
 
     def model_for(lane, step=None) -> tuple[str, dict]:
         """The lane's model from the live harness.toml [models], read at each start (2026-11-28 08:20: builder went to sonnet in the
@@ -6038,6 +6037,7 @@ def real_procs(root) -> Procs:
             return models.for_role(mdl, role).model, mdl
 
     def start(lane, step):
+        cli_worker.route(root, lane, step, role_of(lane, step), [x["id"] for x in load()])  # #8216: the [cli_workers] switch
         model, live = model_for(lane, step)
         step["ran_on"] = model = models.up_model(models.step_model(step, model), step.get("model_up", ""))  # #8216: a sized step's model, one up after a red; local.queue.nothing-stays-parked: fix rounds spent, one round on the next model up
         kind = worker_kind(live, role_of(lane, step))  # a role on a Pi provider (openrouter) runs Pi under the same caps; refused before any tree is made
