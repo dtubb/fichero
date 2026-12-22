@@ -1078,7 +1078,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s.pop("red_head", None)
         if auto_send_back:
             s["auto_sb"] = s.get("auto_sb", 0) + 1  # before the move, which stores it
-        s["blocked_at"] = _now()  # the watchdog's clock (#6466)
+        s["blocked_at"] = _now() - (BLOCKED_H[0] * 3600 if s.get("tool_due") else 0)  # the watchdog's clock (#6466); #8259: a tool failure is due its one retry now
         move(s, "blocked", why)
         if auto_send_back:  # a red the manager would only send back: the lane gets the findings, and an alert names it (#6466: a lane with no pane saw nothing)
             findings_to_lane(s, why, evidence, q, state="auto-send-back",  # ONE row: the count, the reason and the findings file (review 361)
@@ -1175,7 +1175,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + fix_text(s["step"], "last session",
                            (q.read_text() if q.is_file() else s.get("why", "")).strip()))
             s["resume_brief"], s["rounds"], s["restarts"] = str(fix), 0, 0
-            s.pop("blocked_at")
+            s.pop("blocked_at"), s.pop("tool_due", None)
             if h is not None:  # a fresh session, never the one that blocked
                 procs.stop(lane)
                 del handles[lane["id"]]
@@ -1471,17 +1471,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 alert(lane["id"], s["step"], f"sent {SENT_H[0]:g} h ago with no word from the session", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
                 store(lane)
             return True
-        kind, ask = waiting.split(row.get("waiting") or "")  # #8259: WAITING: <dependency|tool|brief|owner>: <question>
-        if kind == "dependency":
-            row["waiting"] = "BLOCKED: " + ask
-        if kind == "tool" and not s.get("tool_retried"):  # a transient failure: blocked with no alert, the blocked watchdog retries it once in a fresh session
-            s["tool_retried"] = True  # once: the same line again is asked
-            block(s, f"WAITING: {row['waiting']}", quiet=True)
-            s["blocked_at"] = _now() - BLOCKED_H[0] * 3600
-            journal.append("auto", rule="waiting-tool-retries", lane=lane["id"], step=s["step"], detail=f"a tool or environment failure: one retry in a fresh session, no alert: {ask[:200]}")
-            store(lane)
-            return True
-        if str(row.get("waiting") or "").startswith("BLOCKED:"):
+        if waiting.is_blocked(row):  # #8259: `BLOCKED:` or `WAITING: dependency:`
             # local.speed.blocked-is-set-aside (#7762): the worker ended with `BLOCKED: <step or issue>: <what is missing>`: work that has not
             # landed, not a question. No ask alert: the step is parked behind its lane's other steps and the hourly parked sweep takes it up
             _park(lane, s, row["waiting"])
@@ -1499,7 +1489,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return True
         if row.get("waiting"):  # #6855: the worker ended its turn with `WAITING: <question>`: one ask alert, and the step waits for an answer
             s["waiting"] = row["waiting"]
-            return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"))
+            return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"), quiet=(q := waiting.tool_retry(row, s, lane["id"]))) or q  # a quiet one is progress: the tick goes on to its retry
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
             return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
         if not row.get("moved") and not procs.ahead_of_origin(lane):  # #6507: a retried batch's commits predate this session; the tree past origin counts
