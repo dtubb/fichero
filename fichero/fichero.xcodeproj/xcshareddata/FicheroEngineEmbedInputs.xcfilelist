@@ -319,6 +319,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/formats/hocr.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/iiif_georef.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/pagexml.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/plain_text.py
+$(SRCROOT)/../fichero-server/src/fichero_server/formats/provenance.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/qgis_points.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/schemas/PROVENANCE.md
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/schemas/alto-4-2.xsd
