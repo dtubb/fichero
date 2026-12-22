@@ -1933,6 +1933,36 @@ def test_a_worker_that_ends_with_blocked_is_set_aside_with_no_alert_and_its_lane
     assert row["step"] == "1.1"
 
 
+def _kind_row(state, text):
+    lane(state)
+    fake = Fake()
+    fake.procs.row = lambda ln: ({"moved": False, "waiting": text} if ln["seq"] in fake.seqs and len(fake.seqs) == 1 else None)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    return fake
+
+
+def test_a_waiting_of_kind_dependency_is_set_aside_like_blocked_with_no_alert(state):
+    """#8259: `WAITING: dependency: <what>` is work that has not landed: parked, no ask alert."""
+    _kind_row(state, "dependency: m0/0.9: the route has not landed")
+    assert _alerts() == []
+    assert steps()["1.1"]["state"] == "parked" and steps()["1.1"]["why"].startswith("BLOCKED: m0/0.9")
+    assert [r for r in journal.read() if r.get("rule") == "blocked-parks"]
+
+
+def test_a_waiting_of_kind_tool_is_one_quiet_retry_then_an_ask(state):
+    """#8259: a transient tool failure is blocked with no alert and due for the blocked watchdog's one fresh-session retry."""
+    _kind_row(state, "tool: the test runner crashed")
+    assert _alerts() == []
+    assert steps()["1.1"]["state"] == "blocked"
+    assert [r for r in journal.read() if r.get("rule") == "waiting-tool-retries"]
+
+
+@pytest.mark.parametrize("text", ["owner: which cap stays?", "brief: the step contradicts its spec", "which cap stays?"])
+def test_a_waiting_of_kind_owner_or_brief_or_none_is_asked(state, text):
+    _kind_row(state, text)
+    assert len(_alerts()) == 1
+
+
 def test_a_send_back_of_a_question_with_no_answer_is_refused_and_with_one_the_answer_reaches_the_session(state):
     _waiting(state)
     (a,) = _alerts()

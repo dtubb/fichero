@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -1470,6 +1470,15 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 s["sent_alerted"] = True
                 alert(lane["id"], s["step"], f"sent {SENT_H[0]:g} h ago with no word from the session", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
                 store(lane)
+            return True
+        kind, ask = waiting.split(row.get("waiting") or "")  # #8259: WAITING: <dependency|tool|brief|owner>: <question>
+        if kind == "dependency":
+            row["waiting"] = "BLOCKED: " + ask
+        if kind == "tool" and not s.get("block_retries"):  # a transient failure: blocked with no alert, the blocked watchdog retries it once in a fresh session
+            block(s, f"WAITING: {row['waiting']}", quiet=True)
+            s["blocked_at"] = _now() - BLOCKED_H[0] * 3600
+            journal.append("auto", rule="waiting-tool-retries", lane=lane["id"], step=s["step"], detail=f"a tool or environment failure: one retry in a fresh session, no alert: {ask[:200]}")
+            store(lane)
             return True
         if str(row.get("waiting") or "").startswith("BLOCKED:"):
             # local.speed.blocked-is-set-aside (#7762): the worker ended with `BLOCKED: <step or issue>: <what is missing>`: work that has not

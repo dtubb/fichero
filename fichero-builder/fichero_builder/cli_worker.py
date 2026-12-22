@@ -41,7 +41,7 @@ def argv(provider: str, model: str, prompt: str, cfg: dict | None = None) -> lis
 def prompt_text(brief: str, trailer: str) -> str:
     """The brief, then the two rules a CLI worker does not get from a system prompt."""
     return (f"{brief.rstrip()}\n\nEvery commit message ends with exactly this last line: {trailer}\n"
-            "End your turn with the line DONE <short sha of the branch head>, or WAITING: <one line> when you need an answer.")
+            "End your turn with the line DONE <short sha of the branch head>, or WAITING: <dependency|tool|brief|owner>: <one line> when you need an answer.")
 
 
 def admitted_kind(provider: str, role: str) -> str:

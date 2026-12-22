@@ -28,7 +28,7 @@ RUNNING = ("sent", "said-done", "done", "checking", "reviewing", "fixing")  # a 
 RUNG_S = 60 * 60             # a rung's timeout when its figure is unknown, and the least any rung is given
 DRAFT_S = 5 * 60             # #8014: an undimmed draft (a collapsed paste) in the input line this long gets an Enter
 IDLE_S = 10 * 60             # #8014: a sent step's pane at an idle empty prompt this long is told again; this long after that, an alert
-NUDGE = ("The loop's watchdog: {why}. If you are stuck, say what blocks you on its own line as WAITING: <question>; "
+NUDGE = ("The loop's watchdog: {why}. If you are stuck, say what blocks you on its own line as WAITING: <dependency|tool|brief|owner>: <question>; "
          "otherwise carry on and end with the DONE line.")
 
 
