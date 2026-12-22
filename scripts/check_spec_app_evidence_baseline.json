@@ -136,7 +136,6 @@
   "docs/contributor_manual/specs/harness/code-organization.md",
   "docs/contributor_manual/specs/harness/deterministic-conductor.md",
   "docs/contributor_manual/specs/harness/dev-orchestration-harness.md",
-  "docs/contributor_manual/specs/harness/github-ci.md",
   "docs/contributor_manual/specs/harness/observable-data-layer.md",
   "docs/contributor_manual/specs/harness/release-and-versioning.md",
   "docs/contributor_manual/specs/harness/release-channels-and-feature-tiers.md",
