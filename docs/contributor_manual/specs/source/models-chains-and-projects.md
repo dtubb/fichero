@@ -2981,7 +2981,7 @@ Projects
 - `source.recipe.batch-at-archive-scale` — **[OK]** (#5540; rule 9 of `compute/jobs-and-fine-tuning.md`; built
   2026-10-10: `runner._batches`, `runner._run_batch`, `runner.BATCH_PAGE_LIMIT`; tested as above) a
   run goes a batch at a time: a batch is one folder (a page's nearest folder; pages in no folder are one
-  folder of their own), or at most 500 pages of it, whichever is smaller (a photograph cut into pages
+  folder of their own), or at most 50 pages of it, whichever is smaller (a photograph cut into pages
   counts once, and its pages go with it). Every step finishes on a batch before the next batch starts, so
   the first volume is read, named and searchable while the rest waits; no step is ever handed more than one
   batch's pages at once. Folders go in the order of the project's material. The whole-project Start, a

@@ -117,7 +117,7 @@ the engine done, the app not seen in a build); a started recipe does not redo wh
 
 ### 3. The run: batches, order, progress
 
-**Exists.** A run goes a batch at a time (one folder, or 500 pages of it), every step finishing on a batch
+**Exists.** A run goes a batch at a time (one folder, or 50 pages of it), every step finishing on a batch
 before the next batch starts, folders in the order of the material (`source.recipe.batch-at-archive-scale`);
 within a batch a page goes on to its next step as soon as the step it needs has finished on that page, never
 after the step has finished on every page (section 15, `recipes-run.speed.pages-flow-between-stages`); each heavy

@@ -56,7 +56,7 @@ cloud model is called one page at a time (`llm/__init__.py:1636-1646`, the netwo
 
 ### Units: a batch × a run of steps at one place
 
-A recipe run is already cut into batches (a folder, or up to about 500 pages; `source.recipe.batch-checkpoint`).
+A recipe run is already cut into batches (a folder, or up to about 50 pages; `source.recipe.batch-checkpoint`).
 Each step has a place (`activity.run.cloud-batch`: local, a cloud model, Hugging Face Jobs, a cluster). Consecutive
 steps of a batch that share a remote place are FUSED into one remote stage: the images go once, the task runs those
 steps one after another on each of its pages, and returns every step's result files together. A step whose place is
