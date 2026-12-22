@@ -17,7 +17,7 @@ import uuid
 from collections import deque
 from datetime import datetime
 from fichero_server.core.timeutil import utc_now
-from typing import Any, AsyncIterator, Optional
+from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 
 from fichero_server.workflows.activity_types import (
     Activity,
@@ -28,6 +28,9 @@ from fichero_server.workflows.activity_types import (
 )
 from fichero_server.workflows import run_account
 from fichero_server.workflows.activity_store import ActivityStore
+
+if TYPE_CHECKING:
+    from fichero_server.db import Database
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +46,32 @@ __all__ = [
     "close_activity_tracker",
     "get_activity_tracker",
 ]
+
+
+def paused_words(workflow_name: str | None, why: str, failure_words: str = "") -> str:
+    """The log line for a paused run (#8377): `why` is "user" (a person pressed Pause), "all" (Pause All holds every run) or
+    "failure" (a named kind paused it; `failure_words` says which). "paused by user" is said only for a person."""
+    name = f"Workflow '{workflow_name}'" if workflow_name else "Workflow"
+    if why == "answer":
+        return f"{name} paused for a person's answer"
+    if why == "all":
+        return f"{name} waiting: all runs paused (Continue All lets them go)"
+    if why == "failure":
+        return f"{name} paused: {failure_words}"
+    return f"{name} paused by user"
+
+
+def pause_why(db: "Database", run_id: str, reason: str, paused_failure: dict | None) -> tuple[str, str]:
+    """(why, failure words) for a run settling as paused: "answer" (a person's answer is awaited), "failure", "all" or "user"."""
+    from fichero_server.execution import jobs, pause_all  # noqa: PLC0415
+
+    if reason != "user_requested":
+        return "answer", ""
+    if paused_failure:
+        return "failure", str(paused_failure.get("words") or "")
+    if jobs.is_paused() or pause_all.held_by_pause_all(db, run_id):
+        return "all", ""
+    return "user", ""
 
 
 class ActivityTracker:
@@ -364,17 +393,15 @@ class ActivityTracker:
         thread_id: str,
         workflow_name: Optional[str] = None,
         duration_ms: Optional[float] = None,
+        why: str = "user",
+        failure_words: str = "",
         **metadata,
     ) -> Activity:
-        """Log workflow paused event."""
+        """Log workflow paused event; `why` as in `paused_words`."""
         return self.log(
             type=ActivityType.WORKFLOW_PAUSED,
             level=ActivityLevel.WARNING,
-            message=(
-                f"Workflow '{workflow_name}' paused by user"
-                if workflow_name
-                else "Workflow paused by user"
-            ),
+            message=paused_words(workflow_name, why, failure_words),
             workflow_id=workflow_id,
             thread_id=thread_id,
             duration_ms=duration_ms,

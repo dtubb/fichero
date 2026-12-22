@@ -5,7 +5,7 @@ import asyncio
 import time
 from types import SimpleNamespace
 
-from fichero_server.execution import jobs
+from fichero_server.execution import jobs, pause_all
 from fichero_server.training import evaluation
 from fichero_server.workflows.tools import vision_base
 
@@ -13,7 +13,11 @@ from fichero_server.workflows.tools import vision_base
 def test_the_jobs_schema_is_created_once_per_connection_not_per_poll():
     statements: list[str] = []
     conn = object()
-    db = SimpleNamespace(conn=conn, path="x.duckdb", execute=lambda sql, *a: statements.append(sql))
+    def execute(sql, *a):
+        statements.append(sql)
+        return SimpleNamespace(fetchall=lambda: [])  # `alter_table` reads the table's defaults back
+
+    db = SimpleNamespace(conn=conn, path="x.duckdb", execute=execute, _checkpoint_after_migrations=lambda: None)
     jobs._ensure(db)
     first = len(statements)
     for _ in range(5):
@@ -83,7 +87,7 @@ def test_the_activity_poll_reads_the_job_table_off_the_loop(monkeypatch):
 
     monkeypatch.setattr(jobs, "snapshot", slow_snapshot)
     monkeypatch.setattr(jobs, "waiting_reason_of", lambda *_a, **_k: None)
-    monkeypatch.setattr(jobs, "held_count", lambda _db: 0)
+    monkeypatch.setattr(pause_all, "held_count", lambda _db: 0)
     monkeypatch.setattr("fichero_server.importers.derivatives.background_jobs_snapshot", lambda _lib: [])
     db = SimpleNamespace(path="/lib/x.duckdb")
     monkeypatch.setattr(activity, "get_activity_tracker", lambda _p: (_ for _ in ()).throw(RuntimeError("skip")))

@@ -658,11 +658,11 @@ async def activity_summary(db: Database, jobs: "list[BackgroundJob]",
                            statuses: "dict[str, dict[str, Any]] | None" = None) -> ActivitySummary:
     """THE summary (`activity.popover.same-summary`): built once per poll from the ordered job list, so the popover and
     the window can only agree."""
-    from fichero_server.execution import jobs as job_queue
+    from fichero_server.execution import jobs as job_queue, pause_all
 
     kinds = sorted({j.task_type for j in jobs if j.task_type not in _RUN_TASK_TYPES and j.state in _LIVE_STATES})
     paces = await asyncio.to_thread(lambda: {k: p for k in kinds if (p := job_queue.seconds_per_item(db, k)) is not None})
-    held = await asyncio.to_thread(job_queue.held_count, db)
+    held = await asyncio.to_thread(pause_all.held_count, db)
     top = [j for j in jobs if not j.parent_id and j.group == "live"]
     going = any(j.state in ("running", "waiting") for j in top)
     return ActivitySummary(live=await live_blocks(db, jobs, statuses), background=background_lines(jobs, paces),
@@ -2518,9 +2518,9 @@ def _resume_runs_later(db: Database, runs: list[str]) -> None:
 @action("activity.pause_all", RunControlsParams, domains=["activity"], undoable=True,
         invert=lambda before, after, ctx: ("activity.continue_all", {}))
 def _action_pause_all(db: Database, params: RunControlsParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    from fichero_server.execution import jobs as job_queue
+    from fichero_server.execution import jobs as job_queue, pause_all
 
-    held = job_queue.pause_all(db)
+    held = pause_all.pause_all(db)
     db.add_after_commit_hook(lambda: job_queue.set_paused(True))  # nothing new starts while it holds
     return {"ids": held, "count": len(held)}, ChangeSpec(
         domains=["activity"], target_ids=held, before={}, after={"ids": held}, emit_type="background.paused")
@@ -2529,9 +2529,9 @@ def _action_pause_all(db: Database, params: RunControlsParams, ctx: ActionContex
 @action("activity.continue_all", RunControlsParams, domains=["activity"], undoable=True,
         invert=lambda before, after, ctx: ("activity.pause_all", {}))
 def _action_continue_all(db: Database, params: RunControlsParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    from fichero_server.execution import jobs as job_queue
+    from fichero_server.execution import jobs as job_queue, pause_all
 
-    let_go, runs = job_queue.continue_all(db)
+    let_go, runs = pause_all.continue_all(db)
     db.add_after_commit_hook(lambda: job_queue.set_paused(False))
     _resume_runs_later(db, runs)
     ids = let_go + runs
@@ -2560,10 +2560,10 @@ def _action_set_run_settings(db: Database, params: RunSettingsParams, ctx: Actio
 
 @action("activity.stop_all", RunControlsParams, domains=["activity"])
 def _action_stop_all(db: Database, params: RunControlsParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    from fichero_server.execution import jobs as job_queue
+    from fichero_server.execution import jobs as job_queue, pause_all
 
-    held = job_queue.held_count(db)
-    asked = job_queue.stop_all(db, ctx.actor, ctx.client)
+    held = pause_all.held_count(db)
+    asked = pause_all.stop_all(db, ctx.actor, ctx.client)
     if held:
         db.add_after_commit_hook(lambda: job_queue.set_paused(False))  # Pause All's hold of the background ends with it
     return {"ids": asked, "count": len(asked)}, ChangeSpec(

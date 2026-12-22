@@ -2591,7 +2591,7 @@ def _poll_until_terminal(
         f"Timed out after {timeout_seconds:.0f}s waiting for workflow thread "
         f"{thread_id} to emit a terminal activity event. Check "
         f"`fichero activity --limit 50` for what the executor is doing. "
-        f"Last status: {_status_word(last_status)}"
+        f"Last status: {_status_word(last_status)}" + run_failure.paused_hint(_status_word(last_status), thread_id)
     )
 
 

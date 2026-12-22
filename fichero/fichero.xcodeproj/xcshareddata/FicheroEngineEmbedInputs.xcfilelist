@@ -292,6 +292,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/execution/chaining.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/ghg.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/jobs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/models_held.py
+$(SRCROOT)/../fichero-server/src/fichero_server/execution/pause_all.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/run_log.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/throttle.py

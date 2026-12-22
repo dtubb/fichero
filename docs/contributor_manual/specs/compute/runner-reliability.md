@@ -665,12 +665,18 @@ run on the M4 with a provider stub that runs out of credit at page 40.
 
 ### J. CLI and MCP (carried from the former failure-alerts spec, 2026-11-18)
 
-- `run.fail.cli-says-the-fix` [OK] (#6354; `fichero-cli/tests/test_cli_run_failure_words_6354.py`; the retry and key commands are the generated ones, `fichero activity-api retry-job` and `fichero providers set-api-key`) — `fichero workflow run --wait`, `fichero workflow status` and
+- `run.fail.cli-says-the-fix` [OK] (#6354, #8377; `fichero-cli/tests/test_cli_run_failure_words_6354.py`; the retry and key commands are the generated ones, `fichero activity-api retry-job` and `fichero providers set-api-key`) — `fichero workflow run --wait`, `fichero workflow status` and
   `fichero activity jobs` print a failed run's `words`, then `Fix: <fix>`, then each action as the command that does it
   (`fichero workflow retry <id>`, `fichero ai providers set-key <provider>` or the regen's name, `fichero activity
   bug-report <id> --out <file>`); exit 1 for a failure, 3 for a cloud refusal as built; an `unexpected` failure says
   "a bug in Fichero" and the bug-report command first; never a traceback. Tests:
   `fichero-cli/tests/test_cli_run_failure_words_6354.py`.
+- `run.fail.paused-says-who` [OK] (#8377; `fichero-server/tests/unit/workflows/test_a_pause_says_who_paused_8377.py`, `fichero-cli/tests/test_cli_run_failure_words_6354.py`) — a paused run's log line and
+  activity row say who or what paused it: "waiting: all runs paused (Continue All lets them go)" while Pause All or the global
+  pause holds, "paused: <the failure's words>" when a failure kind paused it, "paused for a person's answer" at a review or
+  breakpoint, and "paused by user" only when a person paused it. A `--wait` that times out on a paused run adds
+  "Paused: `fichero workflow threads resume <thread>` resumes it, `fichero activity-api continue-all` lets every held run go"
+  (both are the generated commands).
 - `run.fail.mcp-says-the-fix` [OK] (#6354; `fichero-server/tests/unit/mcp/test_mcp_run_failure_6354.py`; the regen's tools are `fichero_activity_retry_job` and `fichero_activity_post_job_bug_report`) — `fichero_workflow_status` and `fichero_activity_jobs` return `failure`
   intact; `fichero_workflow_run` with `wait` returns it on a failed run as `EngineError` with `detail.failure`, the
   message naming the tool for each action (`fichero_workflow_retry`, `fichero_activity_bug_report` from the regen).
