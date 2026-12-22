@@ -7247,19 +7247,21 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   start over a limit is refused with the part and its size, never cut silently. (a) The standing prompt
   (`fichero-builder/agents/common/common.md` with the policy lines filled in): 8,000 bytes before the policy lines;
   it is 7,528 on 2026-12-19. (b) The brief: the 120 lines of `agent-profiles.worker.small`, and also 8,000 bytes. A
-  standing rule is in the prompt or in the brief, never in both. Built: the rules the prompt carries (`common.md`, and
-  `agents/projects/fichero/project.md` for the Fichero-only ones) are out of `[brief].rules`, 3,217 bytes on 2026-12-19
-  and 700 now, and the prompt's path section comes last so the text before it is the same for every worktree. Owed: the
-  refusal when a rule is in both. (c) Pointers,
+  standing rule is in the prompt or in the brief, never in both: on 2026-12-19 `[brief].rules` is 3,217 bytes that
+  `brief_tool.py` writes into every cluster brief, and several of its rules are also in the prompt. (c) Pointers,
   not pasted text: the spec is a path with its behaviour ids and their line numbers; code is the symbols with their
   spans (`local.small.brief-carries-the-symbols`); an earlier check's full output is a file path. The issue text
-  stays in the brief (`local.flow.brief-carries-the-issue`); the body and the newest two trusted comments stay
-  and the older comments go to `.builder-brief-comments/issue-N-comments.md`, written beside the brief file and copied
-  into the worktree when the session starts (`run.stage_comments`); the brief names that path relative to the worktree,
-  with their count and one line each. Built whatever the issue's size; a size trigger is owed. Measure: bytes of prompt and of brief per session start, on the `cost` row; the
+  stays in the brief (`local.flow.brief-carries-the-issue`); when the issue text would take the brief past its
+  bytes, the body and the newest trusted comments stay and the older comments go to a file in the worktree that the
+  brief names, with their count. Measure: bytes of prompt and of brief per session start, on the `cost` row; the
   median tokens before the first commit. Test: owed, in the builder's brief tests (a rule present in both the prompt
   and `[brief].rules` refuses the rules file; a brief of 9,000 bytes is refused with its size; an issue with 30 long
   comments gives a brief under the limit that names the file holding the rest). Serves: fast.
+  Built (2026-12-22): the rules the prompt carries are out of `[brief].rules` (3,217 bytes, 700 now; the Fichero-only
+  ones are in `agents/projects/fichero/project.md`); the prompt's path section comes last; comments past the newest two go to
+  `.builder-brief-comments/issue-N-comments.md`, written beside the brief file and copied into the worktree by
+  `run.stage_comments`, named relative to the worktree, whatever the issue's size. Not built: the size limits and their
+  refusals, the refusal of a rule in both places, the size trigger for moving comments.
 - `local.pace.brief-names-the-first-read-and-the-one-test` [GAP] (#8216) — a code brief names where the worker starts:
   one entry symbol with its file and span, and the one command that runs the step's focused test. With
   `local.small.brief-carries-the-symbols` this is what replaces the reading before a first commit; the prompt
