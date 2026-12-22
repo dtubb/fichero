@@ -791,6 +791,13 @@ denied the page is refused (403). Test:
   on ground truth reports its score before and after, on fragments held out by find context. Test:
   `test_crowd_ground_truth.py::test_only_an_editors_answer_is_ground_truth_and_crowd_answers_are_shown`.
 
+### G. Layout versions
+
+- `canvas-organize.layout.versions-follow-the-reading-spec` — **[GAP]** (#8438) a layout's versions, which one is
+  current, the context menu that lists them newest first, and "Use this layout" are the rules of
+  `versions.current-rule`, `versions.menu-newest-first` and `versions.promote` in
+  `source/readings-and-apparatus.md`; this spec does not restate them. Tests: the tests named there.
+
 ## Data model and which operations are engine calls
 
 Everything is an engine action through the audited layer; the app holds positions in flight and
