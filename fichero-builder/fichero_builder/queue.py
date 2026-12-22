@@ -6390,7 +6390,7 @@ def real_procs(root) -> Procs:
             res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train.run_train(
                 spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
-                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None),
+                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None), present=getattr(rung, "present", None),
                 infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once), cicfg, hosted, base_sha, tell,
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:

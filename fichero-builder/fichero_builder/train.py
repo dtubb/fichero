@@ -236,8 +236,9 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
               deadline: float | None = None, touches_swift: Callable[[str], bool] | None = None,
               on_candidate: Callable[[str], None] | None = None, touches: Callable[[str, str, frozenset], bool] | None = None,
               side_by_side: bool = False, resume: dict | None = None, on_progress: Callable[[str, str], None] | None = None,
-              touches_app: Callable[[str], bool] | None = None, infra: bool = False, python_at_once: bool = False) -> Result:
-    """`python_at_once`: every rung outside SWIFT_CHAIN is its own thread, longest first, beside the Swift chain; a red in one never stops the others,
+              touches_app: Callable[[str], bool] | None = None, infra: bool = False, python_at_once: bool = False, present: Callable[[str], bool] | None = None) -> Result:
+    """`present(head)`: the step's diff against the base is empty (local.train.files-are-the-candidates-diff): it lands as already-present and never boards.
+    `python_at_once`: every rung outside SWIFT_CHAIN is its own thread, longest first, beside the Swift chain; a red in one never stops the others,
     and every red is named in the findings of the step sent back. `infra` ([train].infra_is_not_red): a rung row carrying `infra` (a reason) is run once more (`rung(name, on, retry=True)`, which goes to
     another runner) and, if it again proves nothing, ends the train `infra`. `steps`: [{key, head}] in queue order. `merge(heads) -> (candidate sha, {head: conflict text})`; `rung(name, candidate) ->
     (ok, output)`, ok None = held: no runner (`rung(name, candidate, only=cases)` for a targeted Swift run); `rungs_for(heads) -> [rung names]`, in RUNG_ORDER.
@@ -250,11 +251,19 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     reported again with `resumed`, so the step's owed whole-tests dirs still count. `touches_app(head)`: the step changes a
     [check].build_paths file; on a swift-tests NOT RUN those steps are set aside and the rest lands (dev-workflows.check.swift-tests-command)."""
     t0 = time.time()
+    here = [s["key"] for s in steps if present is not None and present(s["head"])]
+    every, steps = steps, [s for s in steps if s["key"] not in here]
+    if not steps:
+        return Result(id=tid, steps=[s["key"] for s in every], landed=here, result="green")
     try:
         res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
                          touches_app, infra, python_at_once)
         if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs):  # it ran cases
             flaky_passed(t0)
+        if here:
+            res.steps = [s["key"] for s in every]
+            if res.result in ("green", "red"):
+                res.landed = [s["key"] for s in every if s["key"] in here or s["key"] in res.landed]
         return res
     except OutOfTime as e:
         return _stopped(e, steps, clock)
@@ -1191,6 +1200,23 @@ def _git(repo, *args, cwd=None) -> subprocess.CompletedProcess:
     return subprocess.run([land_tool.GIT, "-C", str(cwd or repo), "-c", "user.name=fichero-builder-imac[bot]", "-c", "user.email=365710536+fichero-builder-imac[bot]@users.noreply.github.com", *args], capture_output=True, text=True)
 
 
+def files_changed(repo, base: str, head: str) -> list[str]:
+    """local.train.files-are-the-candidates-diff: `git diff --name-only <base> <merge of base and head>`, what the train's merge changes. A change
+    that reached the base by another route is not in it (the three-dot diff from the merge base still lists it). A head that does not merge
+    cleanly keeps the three-dot diff: git_merge names its conflict."""
+    m = _git(repo, "merge-tree", "--write-tree", base, head)
+    tree = m.stdout.split()[0] if m.returncode == 0 and m.stdout.split() else ""
+    r = _git(repo, "diff", "--name-only", base, tree) if tree else _git(repo, "diff", "--name-only", f"{base}...{head}")
+    return sorted(set(r.stdout.split()))
+
+
+def already_present(repo, base: str, head: str) -> bool:
+    """The head merges cleanly onto `base` and changes nothing: its commits already reached the base by another route."""
+    m = _git(repo, "merge-tree", "--write-tree", base, head)
+    tree = m.stdout.split()[0] if m.returncode == 0 and m.stdout.split() else ""
+    return bool(tree) and _git(repo, "diff", "--quiet", base, tree).returncode == 0
+
+
 def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = (), rebake: Callable | None = None, tid: str = "") -> tuple[str, dict]:
     """Merge `heads` one by one onto `base` in a throwaway worktree of `repo`; a head that conflicts is aborted and named with its files.
     Returns the candidate sha (kept at `ref`) and {head: conflict text}. A conflict in only `generated` files (the contract identity)
@@ -1596,7 +1622,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         from fichero_builder import perf_rung
         if name == "perf":
             r = check_tool.perf(tree, base, files, cfg)
-            touching = [h for h in heads_now if any(f.startswith(perf_rung.ENGINE_PATHS + perf_rung.APP_PATHS) for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split())]
+            touching = [h for h in heads_now if any(f.startswith(perf_rung.ENGINE_PATHS + perf_rung.APP_PATHS) for f in files_changed(repo, base, h))]
             facts.last = {"steps": touching}
             return True, f"perf (report-only) for train {tid}; steps touching what it measured: {', '.join(h[:9] for h in touching) or 'none'}\n{r.get('stdout_tail') or ''}"[-3000:]
         r = check_tool.security(tree, base, cand, files, cfg)
@@ -1647,19 +1673,19 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     def touches_swift(head: str) -> bool:
         return any(f.endswith(".swift") and (not cfg.build_paths or f.startswith(tuple(cfg.build_paths)))
-                   for f in _git(repo, "diff", "--name-only", f"{base}...{head}").stdout.split())
+                   for f in files_changed(repo, base, head))
     rung.touches_swift = touches_swift
 
     def touches_app(head: str) -> bool:
         """The step changes a [check].build_paths file; a diff that cannot be read counts as an app step."""
-        r = _git(repo, "diff", "--name-only", f"{base}...{head}")
-        return r.returncode != 0 or swift_changed(r.stdout.split(), tuple(cfg.build_paths))
+        return swift_changed(files_changed(repo, base, head), tuple(cfg.build_paths))
     rung.touches_app = touches_app
+    rung.present = lambda head: already_present(repo, base, head)
 
     def touches(name: str, head: str, names) -> bool:
         """local.train.red-goes-to-its-step: the step's diff touches a failing test's directory or a [check.whole_tests] prefix that
         runs it (whole-tests), or a failing guard's inputs or script (guards; a guard with no declared inputs reads everything)."""
-        files = _git(repo, "diff", "--name-only", f"{base}...{head}").stdout.split()
+        files = files_changed(repo, base, head)
         if name == "guards":
             return any(not cfg.guard_inputs.get(g) or any(f.startswith(tuple(cfg.guard_inputs[g])) or Path(f).stem == g for f in files) for g in names)
         tests = {n.split("::")[0] for n in names}
@@ -1699,7 +1725,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     def rungs_for(heads):
         heads_now[:] = list(heads)
-        files = sorted({f for h in heads for f in _git(repo, "diff", "--name-only", f"{base}...{h}").stdout.split()})
+        files = sorted({f for h in heads for f in files_changed(repo, base, h)})
         names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area)
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")

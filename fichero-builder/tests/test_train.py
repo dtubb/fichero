@@ -2079,3 +2079,49 @@ def test_an_area_tables_max_steps_caps_the_size_of_that_area_only_and_refuses_a_
     assert train.next_size(3, "red-landed", train.load({"train": {"size_min": 5, "app": {"max_steps": 3}}}), "app") == 3, "the floor never passes the cap"
     with pytest.raises(ValueError, match="max_steps"):
         train.load({"train": {"app": {"max_steps": 0}}})
+
+def _files_repo(tmp_path):
+    import subprocess as sp
+    r = tmp_path / "files-r"
+    r.mkdir()
+    g = lambda *a: sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    (r / "a.txt").write_text("a\n"), (r / "plan.txt").write_text("plan\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "step", base)
+    (r / "plan.txt").write_text("plan changed\n")
+    g("commit", "-qam", "step touches the plan")
+    old = g("rev-parse", "HEAD")
+    (r / "a.txt").write_text("a changed\n")
+    g("commit", "-qam", "step touches a")
+    head = g("rev-parse", "HEAD")
+    return r, g, base, old, head
+
+
+def test_local_train_files_are_the_candidates_diff_a_change_already_on_the_base_is_not_a_file_of_the_train(tmp_path):
+    """#8422: paused-never-boards-8420 landed by hand, its old branch still listed the xctestplan, and the whole Swift suite was chosen."""
+    r, g, base, old, head = _files_repo(tmp_path)
+    g("checkout", "-q", "integration")
+    g("cherry-pick", old)  # the plan change reaches the base by another route
+    new_base = g("rev-parse", "HEAD")
+    assert train.files_changed(str(r), new_base, head) == ["a.txt"], "only what the merge changes"
+    assert "plan.txt" in g("diff", "--name-only", f"{new_base}...{head}"), "the three-dot diff the train used to judge still lists it"
+
+
+def test_local_train_files_are_the_candidates_diff_a_normal_head_lists_what_it_changed(tmp_path):
+    r, g, base, old, head = _files_repo(tmp_path)
+    assert train.files_changed(str(r), base, head) == sorted(g("diff", "--name-only", f"{base}...{head}").split()) == ["a.txt", "plan.txt"]
+
+
+def test_local_train_files_are_the_candidates_diff_a_head_with_an_empty_diff_is_already_present_and_never_boards(tmp_path):
+    r, g, base, old, head = _files_repo(tmp_path)
+    g("checkout", "-q", "integration")
+    g("merge", "-q", "--ff-only", head)
+    assert train.already_present(str(r), g("rev-parse", "HEAD"), head) and not train.already_present(str(r), base, head)
+    boarded = []
+    res = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: (boarded.append(hs) or "+".join(hs), {}),
+                          rung=lambda n, c, only=(): (True, "ok"), rungs_for=lambda hs: ["unit"], tid="t", present=lambda h: h == "a")
+    assert boarded == [["b"]] and res.landed == ["l/a", "l/b"] and res.steps == ["l/a", "l/b"] and res.result == "green"
+    only = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: 1 / 0, rung=lambda n, c, only=(): 1 / 0, rungs_for=lambda hs: ["unit"], tid="t",
+                           present=lambda h: True)
+    assert only.landed == ["l/a"] and only.result == "green" and not only.rungs
