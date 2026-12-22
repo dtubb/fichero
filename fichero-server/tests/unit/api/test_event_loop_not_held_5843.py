@@ -13,7 +13,11 @@ from fichero_server.workflows.tools import vision_base
 def test_the_jobs_schema_is_created_once_per_connection_not_per_poll():
     statements: list[str] = []
     conn = object()
-    db = SimpleNamespace(conn=conn, path="x.duckdb", execute=lambda sql, *a: statements.append(sql))
+    def execute(sql, *a):
+        statements.append(sql)
+        return SimpleNamespace(fetchall=lambda: [])  # `alter_table` reads the table's defaults back
+
+    db = SimpleNamespace(conn=conn, path="x.duckdb", execute=execute, _checkpoint_after_migrations=lambda: None)
     jobs._ensure(db)
     first = len(statements)
     for _ in range(5):
