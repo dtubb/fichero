@@ -450,7 +450,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   (`fichero-server/tests/unit/importers/test_manifest_folder_drop.py`). A folder tree with one manifest per
   subfolder is not scanned; only the dropped folder's own `manifest.jsonl` is read.
 - `importer.merge-portable-library-output` — **[GAP]** (#1651) the output a cluster run brings back merges into
-  the project it came from, with no page twice. Still wanted for work done off the machine. *Built:* `fichero
+  the project it came from, with no page twice. Still wanted for work done off the machine. Same wait. *Built:* `fichero
   import-project <dir-or-duckdb> --library <lib>` tells a DuckDB output from an IIIF folder; a DuckDB's documents,
   entities and claims go through the manifest importer's routes by their ids, a second run adds nothing, each row
   carries `source_project` and `source_model` in its metadata (`fichero-server/tests/unit/importers/test_project_merge_1651.py`).
