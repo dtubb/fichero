@@ -45,6 +45,12 @@ struct OCRGeometryOverlay: View {
         geometry.displayIndexedBoxes.map(\.box)
     }
 
+    /// Off (the default), nothing reads the pointer: a write here rebuilds the overlay per mouse move (#8285).
+    private func trackHover(_ point: CGPoint?) {
+        guard showsOnHover || hoverPoint != nil else { return }
+        hoverPoint = point
+    }
+
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
@@ -150,11 +156,7 @@ struct OCRGeometryOverlay: View {
                 // mouseMoved by geometry, independent of hit-testing, so this
                 // reads the cursor WITHOUT ever entering event routing.
                 #if os(macOS)
-                HoverPositionReader { point in
-                    // Off (the default), nothing reads the pointer: a write here rebuilds the overlay per mouse move (#8285).
-                    guard showsOnHover || hoverPoint != nil else { return }
-                    hoverPoint = point
-                }
+                HoverPositionReader(onMove: trackHover)
                     .frame(width: geo.size.width, height: geo.size.height)
                 #endif
 
