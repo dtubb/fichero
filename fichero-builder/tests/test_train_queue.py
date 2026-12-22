@@ -907,6 +907,18 @@ def test_while_swift_is_down_a_train_takes_only_the_steps_with_no_app_path_and_t
     assert t.trains[-1] == ["l6/6"], "[train].swift_down_holds_app_only = false: the pick is as before"
 
 
+def test_swift_held_step_boards_first_during_recovering(world):
+    """local.reliable.swift-held-is-its-own-result (2026-12-22, #8422): after swift-up a swift-held step boarded nothing for a train and
+    blocked a never-held step by conflict. Recovering (down false, greens 0): the held step is the one app step picked, ahead of older never-held ones."""
+    t = _app_world(world, ["1", "2"], {"1", "2"}, train.Cfg(min_steps=1))
+    lanes = queue.load()
+    lanes[1]["steps"][0].update(waits_for="swift-runner", waits_why="no build runner fits", train_since=500)
+    queue.save(lanes)
+    check_tool._swift_down_write({"down": False, "since": "2026-12-22T06:00:00", "runner": "imac:~/g", "reason": "x", "train": "t", "greens": 0})
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l2/2"]]
+
+
 def test_a_step_waiting_behind_an_app_step_boards_while_swift_is_down(world):
     """2026-12-04: train_after put reconstruct 1.1 behind kg-confidence 3.1, an app step that could not land."""
     t = _app_world(world, ["1", "2"], {"1"}, train.Cfg(min_steps=1))
@@ -1454,7 +1466,7 @@ def test_a_train_with_no_green_verdict_writes_its_reason_in_detail(world, result
 def test_a_step_whose_train_was_swift_held_does_not_board_again_until_a_runner_fits(world):
     """local.reliable.swift-held-is-its-own-result (#7304; 2026-12-05 16:50 to 12-06 12:49 three steps rode about 60 trains, each
     thrown away at a held Swift rung): the train ends `swift-held`; its steps wait (`waits_for: swift-runner`) while the down fact
-    stands, recovering or not, and board again when it is gone. The probe on its timer is the other way back (a test of its own)."""
+    is down, and board again once it is recovering or gone. The probe on its timer is the other way back (a test of its own)."""
     t = Trained(*world, ["1"], cfg=train.Cfg(min_steps=1))
     t.fake.procs.touches_app = lambda lane, step: True
     lanes = queue.load()
@@ -1482,12 +1494,14 @@ def test_a_step_whose_train_was_swift_held_does_not_board_again_until_a_runner_f
     assert st["state"] == "train" and st.get("waits_for") == "swift-runner" and not st.get("train_due"), st
     d = check_tool.swift_down()
     check_tool._swift_down_write({**d, "down": False})  # a canary said fit: recovering, yet no train has run a case
+    turn()
+    assert len(rode) == 2, "recovering (down false): the swift-held step boards (local.reliable.swift-held-is-its-own-result, 2026-12-22)"
+    check_tool._swift_down_write({**check_tool.swift_down(), "down": True})
+    st = queue.load()[0]["steps"][0]
+    assert st["state"] == "train"
     for _ in range(3):
         turn()
-    assert len(rode) == 1, "no train while the down fact stands"
-    (journal.STATE / "swift-down.json").unlink()
-    turn()
-    assert len(rode) == 2, "a runner fits: it boards again"
+    assert len(rode) == 2, "no train while the fact says down"
 
 
 

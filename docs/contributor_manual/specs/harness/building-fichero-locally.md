@@ -6552,8 +6552,9 @@ A cancel says why, and boards again only when it can run:
   `test_a_step_whose_train_was_swift_held_does_not_board_again_until_a_runner_fits`: an all-app-step train with Swift
   held, then three loop turns with no fit runner; today a new train starts on each turn. Built 2026-12-06 (#7304): `_stopped`
   ends such a train `swift-held` with the hold's reason as `why`; `apply_train` sets `waits_for: swift-runner` (and
-  `waits_why`) instead of `train_due`, and `_pick_train` holds those steps while `swift-down.json` stands, recovering
-  too; boarding clears them. Test: the case named above.
+  `waits_why`) instead of `train_due`, and `_pick_train` holds those steps while `swift-down.json` says down; boarding clears them. Changed 2026-12-22
+  (#8422): once recovering (down false) a swift-held step boards first under the recovering throttle (one app step), ahead of app steps that were
+  never held. Tests: the case named above, `fichero-builder/tests/test_train_queue.py::test_swift_held_step_boards_first_during_recovering`.
 - `local.reliable.no-verdict-rides-are-capped` [GAP] (#6589; test review A5; one step, the fix for a base red, rode 28
   trains with no verdict, 11.6 train-hours) — a step whose last three trains ended with no verdict for a runner reason
   raises one alert naming the runner and the reason, and boards no fourth train until a Swift run has executed a case on

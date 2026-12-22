@@ -3949,7 +3949,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     down = check_tool.swift_down() if TRAIN[0].swift_down_holds_app_only else None
     app = {f"{x['id']}/{s['step']}" for x, s in waiting if touches_app(x, s)} if down else set()
     held = app if down and down.get("down") else set()  # down: no app step boards, and none holds another back by train_after
-    if down:  # local.reliable.swift-held-is-its-own-result: a step whose train was swift-held waits while the fact stands, recovering too
+    if down and down.get("down"):  # local.reliable.swift-held-is-its-own-result: a step whose train was swift-held waits while Swift is down; recovering, it boards first
         held |= {f"{x['id']}/{s['step']}" for x, s in waiting if s.get("waits_for") == "swift-runner"}
     after = queue_after.drop_disjoint(_after_no_cycle(waiting), waiting, procs)
     held_waiting = [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in held and not p[1].get('stacked_on') and not after.get(f"{p[0]['id']}/{p[1]['step']}", set()) & keys]
@@ -4000,7 +4000,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     # rides first, then the longest wait; a stacked step still follows its base
     waiting = _under_first(sorted(waiting, key=lambda p: (p[1].get("train_rides", 0), p[1].get("train_since", 0))))
     if app and not held:  # Swift is back, recovering: the first app step boards first, the other app steps wait for the next trains
-        first = next((p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" in app), None)
+        first = next((p for p in sorted(waiting, key=lambda p: p[1].get("waits_for") != "swift-runner") if f"{p[0]['id']}/{p[1]['step']}" in app), None)
         waiting = ([first] if first else []) + [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" not in app]
     # local.train.unresolved-rides-alone (2026-12-07: the same three steps were unresolved together in train after train): a step left
     # unjudged by an unresolved train boards alone next, and no train of others takes it (or a step stacked on it) meanwhile
