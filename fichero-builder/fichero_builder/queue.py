@@ -1466,7 +1466,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if live is True and lane.get("sent_misses"):
                 lane["sent_misses"] = 0
                 store(lane)
-            if _now() - s.get("entered_at", _now()) >= SENT_H[0] * 3600 and not s.get("sent_alerted"):
+            if _now() - max(s.get("entered_at", _now()), journal.session_progress(lane["id"]) or 0) >= SENT_H[0] * 3600 and not s.get("sent_alerted"):  # #8259: a session that wrote to its log lately is not silent
                 s["sent_alerted"] = True
                 alert(lane["id"], s["step"], f"sent {SENT_H[0]:g} h ago with no word from the session", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
                 store(lane)
@@ -3212,8 +3212,8 @@ def deps_lock_job(root) -> Callable[[], Callable[[], object] | None] | None:
 
 
 def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str], str]) -> Callable[[list], list]:
-    """The watchdog with the real world: a pane's last output is tmux's `window_activity` on the workers' server (an external lane's
-    registered pane is told through `tell`), a rung's timeout is its [check] figure, the second strike stops the session and answers
+    """The watchdog with the real world: a session's last output is when its session log last grew (`session_progress`, #8259; a tmux
+    repaint is not progress; an external lane's registered pane is told through `tell`), a rung's timeout is its [check] figure, the second strike stops the session and answers
     the watchdog's own alert with retry (local.watchdog.slow-work)."""
     from fichero_builder import watchdog
 
@@ -3223,13 +3223,6 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
     limits = {"build": cfg.build_timeout_s, "security": float(cfg.security.get("timeout_s", 0) or 0)}
     started = time.time()  # rung-starts older than this died with an earlier loop
 
-    def last_output(lane):
-        j = jail.load(root)
-        if j is None or not j.user:
-            return None
-        acts = [int(x) for x in tmux_as_worker(j, "display-message", "-p", "-t", window_target(lane["id"]), "#{window_activity}").split() if x.isdigit()]
-        return float(max(acts)) if acts else None
-
     def nudge(lane, text):
         if lane.get("pane"):
             return tell(lane, text)
@@ -3238,8 +3231,8 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
         if not wins:
             return "no window"
         from fichero_builder import tell as tell_mod
-        tell_mod.deliver(lambda *a: tmux_as_worker(j, *a), wins[0], text)  # #8014: the same confirm-and-retry path as run._tell
-        return ""
+        ok = tell_mod.deliver(lambda *a: tmux_as_worker(j, *a), wins[0], text)  # #8014: the same confirm-and-retry path as run._tell
+        return "" if ok else "the text still sat in the input line after three Enters"  # #8259: the result is kept, not dropped
 
     def pane_text(lane):
         """The lane's pane as an `-e` capture (None when there is none): what the watchdog's unsent-draft and idle-prompt rules read."""
@@ -3268,7 +3261,7 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
         return "" if rc == 0 else said
 
     def run(lanes):
-        return watchdog.check(lanes, journal.rows(), time.time(), last_output=last_output, rung_timeout=lambda r: limits.get(r, 0.0), only=ONLY[0], loop_start=started,
+        return watchdog.check(lanes, journal.rows(), time.time(), last_output=lambda lane: journal.session_progress(lane["id"]), rung_timeout=lambda r: limits.get(r, 0.0), only=ONLY[0], loop_start=started,
                               nudge=nudge, pane_text=pane_text, enter=enter, redeliver=redeliver, stop_retry=stop_retry, cancel=lambda head: check_tool.cancel_file(head).write_text("watchdog"),
                               alert=lambda lane, step, why: alert(lane, step, why, str(journal.STATE / "journal.jsonl"), ["retry", "park", "dismiss"]))
     return run

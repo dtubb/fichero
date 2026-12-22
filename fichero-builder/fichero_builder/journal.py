@@ -276,3 +276,11 @@ def heavy(what: str, yields: bool = False):
 def auto_answer(alert_id: str, rule: str, action: str, detail: str) -> None:
     """An alert answered by a rule, not a person: one `alert-answer` row naming the rule, so the console lists it as resolved."""
     append("alert-answer", id=alert_id, action=action, ok=True, detail=f"rule {rule}: {detail}", rule=rule)
+
+
+def session_progress(lane_id: str) -> float | None:
+    """#8259: when the lane's session log last grew, as its `builder run` records it in the state's live/<lane>.json; None when no run has."""
+    try:
+        return float(json.loads((STATE / "live" / f"{lane_id}.json").read_text()).get("progress") or 0) or None
+    except (OSError, ValueError, TypeError):
+        return None

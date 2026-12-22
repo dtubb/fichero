@@ -46,7 +46,7 @@ class Procs:
     stop: Callable[[str], None]               # pane id -> gone
     read: Callable[[], dict | None]           # the newest session file parsed, or None before the first turn
     head: Callable[[], str] = lambda: ""      # the worktree's HEAD sha; a DONE line must name it and it must have moved
-    tell: Callable[[str, str], None] = lambda pane, words: None  # a word to the worker (Pi: steer; Claude: the hook tells)
+    tell: Callable[[str, str], bool | None] = lambda pane, words: None  # a word to the worker (Pi: steer; Claude: the hook tells); #8259: True/False = the input line was clear after Enter, None = not known
     redeliver: Callable[[str, str], None] | None = None  # a message that started no turn: Enter if its words sit in the input box, else typed again; None = tell
     index_ready: Callable[[object], bool] = lambda root: True  # the code index answers with its tools listed (local.speed.worker-starts-with-the-code-index-loaded)
     predict: Callable[[str], str] = lambda head: ""  # a DONE's head -> what the ladder's cheap rungs would find red there ("" = green); local.speed.worker-predicts-red-before-done
@@ -89,11 +89,11 @@ def _unsent(pane: str, words: str) -> bool:
     return bool(words) and tell.awaiting_enter(_tmux("capture-pane", "-e", "-p", "-t", pane), words)
 
 
-def _tell(pane: str, words: str) -> None:
+def _tell(pane: str, words: str) -> bool:
     """Into a Claude pane: tell.deliver (the words, Enter as its own call, Enter again up to 3 times while the line holds an unsent message;
     #6589 2026-11-19: a long message is taken as a paste and the first Enter swallowed; #8014: a collapsed paste counts as unsent)."""
     from fichero_builder import tell
-    tell.deliver(_tmux, pane, words)
+    return tell.deliver(_tmux, pane, words)
 
 
 def _redeliver(pane: str, words: str) -> None:
@@ -348,15 +348,16 @@ def rules_of(root, rules, role: str) -> watcher.Spend:
     return spend
 
 
-def _live(name: str, usd: float | None) -> Path:
-    """This run's running cost for the other runs' day cap (#6871), rewritten whole each tick; None removes it."""
+def _live(name: str, usd: float | None, progress: float | None = None) -> Path:
+    """This run's running cost for the other runs' day cap (#6871), rewritten whole each tick; None removes it. `progress` (#8259) is when its
+    session log last grew: the queue's watchdog reads it as the session's last real output."""
     f = journal.STATE / "live" / f"{name}.json"
     if usd is None:
         f.unlink(missing_ok=True)
         return f
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps({"usd": round(usd, 4), "day": time.strftime("%Y-%m-%d")}))
+    tmp.write_text(json.dumps({"usd": round(usd, 4), "day": time.strftime("%Y-%m-%d"), **({"progress": progress} if progress else {})}))
     tmp.replace(f)
     return f
 
@@ -513,7 +514,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 out(f"{name}: rules unreadable, keeping the last caps: {e}")
             rules_bad = True
         try:
-            _live(name, watcher.cost_of(state, spend, model))
+            _live(name, watcher.cost_of(state, spend, model), last_change)
         except OSError as e:  # the other runs miss this run's figure for a tick; the watch goes on
             journal.append("watch", task=name, what=f"alert: live spend not written: {e}"[:300])
         decisions = watcher.assess(state, spend, model, spent_today=_spent_today(name), silent_for_s=now - last_change, provider=provider,
@@ -542,10 +543,13 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             if not outstanding and nxt.exists():
                 seq, base, sent_turn, outstanding = seq + 1, procs.head(), state.get("turns", 0), True
                 words = f"Read {nxt} and do what it says; end your turn with the DONE line it names."
-                sent = {"prompts": state.get("prompts", -1), "text": state.get("last_text", ""), "at": now, "words": words, "again": 0}
-                journal.append("watch", task=name, what=f"sent: message {seq}")
-                procs.tell(pane, words)
+                sent = {"prompts": state.get("prompts", -1), "text": state.get("last_text", ""), "at": now, "words": words, "again": 0, "id": f"{name}:msg-{seq}", "acked": False}
+                ok = procs.tell(pane, words)
+                journal.append("watch", task=name, what=f"sent: message {seq}", message=sent["id"], submitted=ok)
         delivered = state.get("prompts", 0) > sent["prompts"] if "prompts" in state else state.get("turns", 0) > sent_turn
+        if delivered and outstanding and sent["words"] and not sent.get("acked"):
+            sent["acked"] = True  # #8259: the session log's prompt count rose: the worker received this message
+            journal.append("watch", task=name, what=f"ack: message {seq} reached the session after {int(now - sent['at'])} s", message=sent["id"], again=sent["again"])
         if outstanding and sent["words"] and not delivered and now - sent["at"] >= REDELIVER_S * (sent["again"] + 1) and sent["again"] < REDELIVERIES:
             sent["again"] += 1  # the Enter was swallowed or the paste lost: the loop delivers again, for any session
             journal.append("watch", task=name, what=f"redeliver: message {seq} started no turn in {int(now - sent['at'])} s (attempt {sent['again']})")

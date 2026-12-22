@@ -83,10 +83,10 @@ def test_messages_typed_after_a_turn_ended_and_never_submitted_get_an_enter_then
     run(tmp_path, monkeypatch, STACKED, t, log)
     run(tmp_path, monkeypatch, STACKED, t + 6 * 60, log)
     assert log == [("enter",)]
-    run(tmp_path, monkeypatch, STACKED, t + 12 * 60, log)  # the fake pane swallowed the first Enter: Enter once more, then the pane in an alert
-    assert [x[0] for x in log] == ["enter", "alert", "enter"] and "Read /x/msg-5.txt" in log[1][1]
+    run(tmp_path, monkeypatch, STACKED, t + 12 * 60, log)  # #8259: the fake pane swallowed the Enter: no second Enter, the pane goes in an alert
+    assert [x[0] for x in log] == ["enter", "alert"] and "Read /x/msg-5.txt" in log[1][1]
     run(tmp_path, monkeypatch, STACKED, t + 20 * 60, log)
-    assert [x[0] for x in log].count("alert") == 1
+    assert [x[0] for x in log] == ["enter", "alert"]
 
 
 def test_queued_input_while_a_turn_runs_and_a_choice_menu_never_get_an_enter(tmp_path, monkeypatch):
@@ -95,3 +95,14 @@ def test_queued_input_while_a_turn_runs_and_a_choice_menu_never_get_an_enter(tmp
         run(tmp_path, monkeypatch, cap, 1000, log)
         run(tmp_path, monkeypatch, cap, 1000 + 20 * 60, log)
         assert log == [], cap
+
+
+def test_session_progress_is_what_the_run_wrote_to_its_live_file_not_a_tmux_repaint(tmp_path, monkeypatch):
+    """#8259: the silent-session and 'sent N h ago' clocks read the session log's growth (state live/<lane>.json `progress`)."""
+    import json
+
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    assert journal.session_progress("lane-x") is None
+    (tmp_path / "s" / "live").mkdir(parents=True)
+    (tmp_path / "s" / "live" / "lane-x.json").write_text(json.dumps({"usd": 1.0, "progress": 1234.0}))
+    assert journal.session_progress("lane-x") == 1234.0
