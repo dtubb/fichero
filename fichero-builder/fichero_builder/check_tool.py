@@ -1282,9 +1282,9 @@ def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
 @machines_.pytest_row
 def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cwd=None, remote: bool = False, log=None) -> dict:
     """run_command with a fresh scratch env, its HOME and base dirs removed afterwards (no litter per rung). `remote`: an
-    engine pytest run, sent to the first reachable of [check].remote when one is set; a red that appears only because the runner
-    changed (the first choice was down, or the run fell back here) is retried ONCE on a runner it did not run on before it counts
-    (manager 2026-11-03: the iMac was off and the tests went red on the jail user's own home); nothing is told to a lane about it."""
+    engine pytest run, sent to the first reachable of [check].remote when one is set; a red whose tail names no test and no source
+    error (`runner_trouble`) is retried ONCE on another runner before it counts (manager 2026-11-03: the iMac was off and the tests
+    went red on the jail user's own home; #8354: a red naming failing tests stands, even from a fallback runner); no lane is told."""
     if not remote:
         return _local(name, argv, root, timeout_s, cfg, extra, cwd, log)
     if cfg.machines:
@@ -1305,7 +1305,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
                 "stdout_tail": "NOT RUN: no check runner answered: " + "; ".join(_DOWN[-3:]), "stderr_tail": "", "runner": ",".join(tried)}
     res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
-    # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble); a base run's red is the
+    # its red names no test and no source error (#6589: runner trouble; #8354: not merely a fallback runner); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
     if runners and not BASE_RUN[0] and not res.get("ok") and runner_trouble(res) and _KEY[0] not in RED_STOOD:
         for rem in runners:
