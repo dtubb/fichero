@@ -4276,10 +4276,17 @@ def _clean_canary(root, cfg: Config, host: str) -> dict:
     return out
 
 
-def swift_canary(root, cfg: Config, host: str) -> dict:
+def swift_canary(root, cfg: Config, host: str, cold: bool = False) -> dict:
     """local.check.swift-canary: a canary that ends "the test host did not run a case" while a new Fichero-*.ips on the runner shows
     EXC_BAD_ACCESS or SIGBUS (a stale incremental build) clears the runner's derived dir and runs once more on a clean build; that
     second result stands, and one `swift-canary-clean` row says the runner, the report and the result."""
+    if cold and not (_built_read().get(host) or {}).get("xctestrun") and cfg.swift_tests:  # #8420: a failed build dropped the kept products; the recovery canary builds the base first
+        base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
+        lim = int(cfg.swift_canary_limit_s)
+        try:
+            _remote_build(root, replace(cfg, build_remote=host), (*base, "build-for-testing"), "test", reuse=False, timeout_s=max(lim, 1800), lock_wait_s=lim)
+        except TimeoutError:
+            pass  # the canary below reports "no kept products": unknown
     before = _crash_reports(host) if (_built_read().get(host) or {}).get("xctestrun") else None  # None: no products (nothing runs) or no answer
     out = _swift_canary_run(root, cfg, host)
     after = _crash_reports(host) if before is not None and out["fit"] is False and out["why"].startswith("the test host did not run a case") else None
@@ -4449,17 +4456,17 @@ def swift_canary_tick(root, cfg: Config) -> None:
     that is due (every SWIFT_CANARY_DOWN_S) runs in the background; a fit one ends the down fact. One at a time. The probe (swift_probe_tick) runs beside it."""
     t = _CANARY_TICK[0]
     if ((swift_down() or {}).get("down") or swift_benched()) and cfg.swift_tests and cfg.swift_canary and not (t and t.is_alive()):
-        _CANARY_TICK[0] = threading.Thread(target=swift_canaries, args=(root, cfg), name="swift-canary-tick", daemon=True)
+        _CANARY_TICK[0] = threading.Thread(target=swift_canaries, args=(root, cfg, False, True), name="swift-canary-tick", daemon=True)
         _CANARY_TICK[0].start()
     swift_probe_tick(root, cfg)
 
 
-def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
+def swift_canaries(root, cfg: Config, force: bool = False, cold: bool = False) -> dict:
     """The canary on every Swift runner whose last one is due (all, with `force`), the runners in parallel. {runner: record}."""
     hosts = tuple(h for h in _build_hosts(cfg) if not on_this_mac(h))
     due = [h for h in hosts if force or swift_canary_due(h, cfg)]
     with ThreadPoolExecutor(max(1, len(due))) as pool:
-        return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h), due)))
+        return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h, cold), due)))
 
 
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False, bypass_bench: bool = False) -> dict:

@@ -979,3 +979,26 @@ def test_a_bench_without_a_down_fact_still_starts_the_probe(state, monkeypatch):
     monkeypatch.setattr(check_tool, "swift_benched", lambda now=None: {"imac": "imac:~/g: fault"})
     _probe_tick(now=time.time() + check_tool.SWIFT_PROBE_S)
     assert calls == ["/base"]
+
+
+def test_cold_recovery_probe_escapes_false_bench(state, monkeypatch):
+    """local.check.swift-recovery-needs-no-kept-products (#8420): a failed build dropped the kept products, the canary said "unknown" for
+    ever and the bench held the iMac 2 h. A cold canary builds the base for testing first, runs the canary on it, and the executed
+    case lifts the bench."""
+    journal.append("check", state="not-run", rung="swift-tests", reason="the runner could not build", runner="imac:~/g", runner_fault=True)
+    assert "imac" in check_tool.swift_benched() and not check_tool._built_read().get("imac:~/g")
+    assert check_tool.swift_canary(state, CANARY_CFG, "imac:~/g")["fit"] is None, "warm canary: no kept products, unknown"
+    calls = []
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
+        calls.append(cmd[-1])
+        if cmd[-1] == "build-for-testing":
+            check_tool._built_set(cfg.build_remote, {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+            return BUILT
+        return {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": "Executed 3 tests, with 0 failures (0 unexpected)", "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b"no runner in a test"))
+    calls.clear()
+    out = check_tool.swift_canary(state, CANARY_CFG, "imac:~/g", cold=True)
+    assert out["fit"] is True and calls == ["build-for-testing", "test-without-building"]
+    assert check_tool.swift_benched() == {}, "a fit canary newer than the fault lifts the bench"
