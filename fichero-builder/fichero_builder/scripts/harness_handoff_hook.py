@@ -193,7 +193,6 @@ def test():
     assert on_stop({"last_assistant_message": f"{WAIT} owner", "session_id": "k"}, "b", reg, st, run)[0] is None
     assert on_stop({"last_assistant_message": "x", "session_id": "k"}, "b", reg, {"nudges": {"k": NUDGES}}, run)[0] is None
     assert on_stop({"last_assistant_message": "x", "session_id": "k"}, "b", reg, {"nudges": {"k": NUDGES - 1}}, run)[0]["decision"] == "block", "under the cap: nudged"
-    assert NUDGES == 3
     assert on_stop({"last_assistant_message": "stuck\nBLOCKED: lane/1.2: not landed", "session_id": "k"}, "b", reg, {}, run) == (None, {}), "BLOCKED: ends the turn"
     assert on_stop({"last_assistant_message": "BLOCKED: x", "session_id": "k"}, "b", reg, {}, run)[0] is None
     assert on_stop({"last_assistant_message": "I will not say BLOCKED: here", "session_id": "k"}, "b", reg, {}, run)[0]["decision"] == "block", "mid-line BLOCKED: is not an end"

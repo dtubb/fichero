@@ -1,6 +1,6 @@
 """#8219: the full reviewer only ends a multi-step milestone; lenses follow the diff's paths; a docs-only diff has no model review."""
 from fichero_builder import review_lenses
-from fichero_builder.queue import milestone_end
+from fichero_builder.work import milestone_end
 
 SWIFT = "M\tfichero/Views/A.swift"
 PY = "M\tfichero-server/src/x.py"

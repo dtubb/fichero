@@ -196,12 +196,13 @@ if a.dry:
 argv = ["claude", "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob", "--add-dir", tree, "--model", a.model, "--no-session-persistence"]
 shadow: list[str] = [x for g in kept for x in g.get("shadow", [])]
 results: list[dict] = []
+prose_only = review_lenses.docs_only(changed)
 try:
     blocked = False
     for i, (gbase, gtip) in enumerate(groups, 1):  # every group runs, so all findings go back at once; READY = every group READY
         cwd = tempfile.mkdtemp(prefix="review-", dir=scratch_dir)  # fresh, empty, mode 700, never under ~: no CLAUDE.md or settings to obey
         try:
-            if review_lenses.docs_only(changed):  # #8219: prose only: the guards judge it, no model pass
+            if prose_only:  # #8219: prose only: the guards judge it, no model pass
                 r = subprocess.CompletedProcess(argv, 0, "READY (docs-only diff: no model review)\nREADY", "")
             else:
                 r = subprocess.run(argv, input=prompt_for(i, gbase, gtip), capture_output=True, text=True, cwd=cwd)
