@@ -340,6 +340,38 @@ def test_when_the_rest_is_red_on_the_same_cases_as_the_prefix_no_step_is_sent_ba
     assert r.extra_runs <= train.budget(3)
 
 
+def test_a_stuck_swift_run_in_the_isolation_search_holds_both_steps_and_names_the_runner_never_a_culprit():
+    """local.train.runner-trouble-is-not-red (#8422; 2026-12-22 ~10:00: a step green alone, then the importer's isolation ended infra-final
+    NOT RUN and the step went back with nothing wrong in it): the search over the steps alone takes a stuck or infra-final run as the
+    runner's, not a red: the train ends `infra` with the runner and its reason, and no step goes back."""
+    seen = []
+    new = "RED: 1 case(s) fail on the candidate and pass on the base\nfailing: SegmentToolTests.drawsABox()\n"
+
+    def rung(name, cand, only=()):
+        seen.append((cand, tuple(only)))
+        if not only:
+            return (cand == "a"), (new if cand != "a" else "green")
+        if cand == "b":  # the second isolation: stuck on both runners
+            rung.last = {"infra": "the Swift run was stuck twice", "infra_final": True, "runner": "m4:~/g"}
+            return False, "the Swift run was stuck twice"
+        return True, "green"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["swift-tests"], tid="t", touches_swift=lambda h: True, infra=True)
+    assert r.result == "infra" and r.back == {} and r.landed == [] and r.runner == "m4:~/g", (r.result, r.back, r.bisect)
+
+
+def test_a_real_red_in_the_isolation_search_still_names_its_culprit():
+    """local.train.runner-trouble-is-not-red: the same search with a real red names the step."""
+    new = "RED: 1 case(s) fail on the candidate and pass on the base\nfailing: SegmentToolTests.drawsABox()\n"
+
+    def rung(name, cand, only=()):
+        bad = "b" in cand.split("+")
+        return (not bad), (new if bad else "green")
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["swift-tests"], tid="t", touches_swift=lambda h: True, infra=True)
+    assert set(r.back) == {"l/b"} and r.result == "red"
+
+
 def test_a_swift_red_on_new_cases_searches_the_swift_steps_newest_first_with_only_those_cases_never_by_prefix():
     """2026-11-26, owner: an 88-minute merge (train-20261126-120639: 797 s, then 808, 1107 and 1471 s of whole-suite prefix runs).
     Only the Swift steps are tried, newest first, each alone on the base with only the new cases; the first red one goes back."""

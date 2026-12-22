@@ -418,8 +418,8 @@ MAX_SEARCHES = 3  # culprit searches one train makes: the first red, then a rest
 
 
 def _held(res, t_start, row, out):
-    """A rerun of the failing cases that did not give a verdict (`ok is None`): one that ran no test is unresolved by tooling with its own
-    row; any other is held (no runner, base not run, base red, out of time), never a red."""
+    """A rerun that gave no verdict (`ok is None`, or runner trouble: `infra`): no test run is unresolved by tooling; any other is held, never a red."""
+    if row.get("infra"): raise Infra(res, t_start, f"{row['name']}: {row['infra']}", row.get("runner") or "")  # noqa: E701 - runner trouble in a search is never the step's red
     if RERUN_NO_TEST in out:
         row["unresolved_by_tooling"] = True
         raise Tooling(res, t_start, out)
@@ -475,7 +475,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             t0 = clock()
             ok, out = rung(name, c, only=sorted(new))
             res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
-            if ok is None:
+            if ok is None or (ok is False and row.get("infra")):
                 _held(res, t_start, row, out)
             res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
             if not ok:
@@ -496,7 +496,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             t0 = clock()
             ok, out = rung(name, cur[0], only=sorted(new))
             res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]))
-            if ok is None:
+            if ok is None or (ok is False and row.get("infra")):
                 _held(res, t_start, row, out)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
             if ok:

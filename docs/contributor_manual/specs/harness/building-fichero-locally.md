@@ -6158,7 +6158,7 @@ Runs that proved nothing:
   `interrupted`. An `infra` or `interrupted` train sends no step back, leaves the size memory and the last five results
   as they were, and its steps wait for the next train; its journal row names the runner and the reason, two infra
   results in a row for one runner raise one alert and skip the runner until its probe is green, and `builder status`
-  counts them apart from reds (`trains_today`). Not yet covered: a remote process an ssh kill leaves behind, and "ran
+  counts them apart from reds (`trains_today`). In the search for a culprit (a step alone on its new cases, the flaky recheck) a stuck, infra-final or not-run Swift run is the runner's too: it holds the step, ends the train `infra` with the runner and its reason, and sends nothing back (2026-12-22 ~10:00: a step green alone, then the importer's isolation ended infra-final NOT RUN and the step went back with nothing wrong in it; `train._held`); a real red still names its culprit. Tests: `fichero-builder/tests/test_train.py::test_a_stuck_swift_run_in_the_isolation_search_holds_both_steps_and_names_the_runner_never_a_culprit`, `::test_a_real_red_in_the_isolation_search_still_names_its_culprit`. Not yet covered: a remote process an ssh kill leaves behind, and "ran
   no case" on rungs other than whole-tests. About 38 of 120 trains ended this way. This carries
   `local.check.runner-trouble-reruns-elsewhere` from the step's ladder to the train. Tests:
   `fichero-builder/tests/test_train.py::test_an_unreachable_check_remote_on_the_whole_tests_rung_is_infra_with_one_retry_on_the_second_runner`,
