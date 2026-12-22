@@ -1133,8 +1133,8 @@ def _await_downloads(db: Any, job_id: str, detail: dict[str, Any], card: dict[st
 #: ponytail: the most pages a batch hands a step at once (`source.recipe.batch-at-archive-scale`, rule 9 of
 #: `compute/jobs-and-fine-tuning.md`): a batch is one folder, or this many of its pages, whichever is smaller. A
 #: photograph cut into pages counts once (its pages go with it), so a batch can hold a few more pages than this.
-#: Rule 9's "about 500"; change it with a measurement, not a guess.
-BATCH_PAGE_LIMIT = 500
+#: Small groups let a later step start while an earlier one reads the rest; publish and catalogue wait for the last (#8214).
+BATCH_PAGE_LIMIT = 50
 
 #: id -> (parent id, doc type, file type) for every live document.
 _Tree = dict[str, tuple[str | None, str, str]]

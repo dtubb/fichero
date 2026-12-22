@@ -709,6 +709,8 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                  "runs_on": runs_on, "chosen_place": step.get("place")}
         if (how := how_it_works(job)) is not None:
             entry["how"] = how
+        if settings.get("faster_now"):  # "faster, now": a person is waiting, so no automatic batch at the page threshold (#8214)
+            entry["faster_now"] = True
         if settings.get("cheaper_later"):  # "cheaper, later": the provider's batch, about half the price, answered within a day
             entry["cheaper_later"] = True
         if job == "split-pages":
@@ -940,7 +942,7 @@ def goes_as_provider_batch(run: dict[str, Any], pages: int) -> bool:
         return False
     if run.get("cheaper_later"):  # the step's own "cheaper, later" (`recipes-run.speed.cloud-batch-api`): at any size
         return run.get("job") in BATCH_JOBS | {"translate-transliterate-normalise"}
-    return run.get("job") in BATCH_JOBS and goes_as_batch(pages, waiting=False)
+    return run.get("job") in BATCH_JOBS and goes_as_batch(pages, waiting=bool(run.get("faster_now")))
 
 
 def place_runs(runs: list[dict[str, Any]], pages: int, *, cloud_allowed: bool, bound_cluster: str | None = None,
