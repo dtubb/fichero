@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import FicheroCore
 import SwiftUI
 
