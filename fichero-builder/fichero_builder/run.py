@@ -194,7 +194,7 @@ def _on_current_base(worktree, head: str, pinned, cfg, names: list[str], changed
 def real_procs(home, worktree, root=None, pinned=None) -> Procs:
     def read():
         f = newest_session(home, worktree)
-        return session.parse_session(f) if f else None
+        return {**session.parse_session(f), "file": f.name} if f else None  # #8415: the file names the session; a successor never reads its predecessor's
     return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver, index_ready=codemap.answers,
                  **({"predict": lambda head: predict_red(root, worktree, head, pinned)} if root and pinned else {}))
 
@@ -372,6 +372,9 @@ def _spent_today(name: str) -> float:
     return watcher.spent_today(journal.read(), today) + watcher.live_spend(journal.STATE / "live", today, name, time.time())
 
 
+HANDOFF_BURST, HANDOFF_WINDOW_S = 3, 600  # #8415: this many handoffs inside this many seconds park the lane with one alert
+
+
 def slim_handoff(handoff: Path, name: str, gen: int) -> None:
     """The handoff is a fixed short shape; a longer one is cut and its full text kept by reference (#8216)."""
     if handoff.is_file():
@@ -463,11 +466,14 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
         mark.update(usd=cost, at=procs.now(), n=mark["n"] + 1)  # the next step's cost and time count from here
+    retired, handoff_at = set(), []  # #8415: session files of ended sessions (never read again as a successor's, one cost row each); when each handoff happened
     stale, idle_handoffs = None, 0  # stale: the last session's (turns, tokens) until the successor's own file reads differently; idle_handoffs: in a row, no new commit
     while True:
         procs.sleep(tick_s)
         now = procs.now()
         st = procs.read()
+        if st is not None and st.get("file") in retired:
+            st = None
         if st is not None and stale is not None and (st.get("turns"), st.get("tokens")) == stale:
             st = None  # the ended session's file read again: its figures are not the successor's (a cost row once per real session)
         elif st is not None:
@@ -617,7 +623,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 journal.append("watch", task=name, what=f"false done: the branch head is {head[:9] or 'unknown'}, the DONE line says {m.group(1)}")
                 out(f"{name}: false done ({m.group(1)} vs {head[:9]})")
                 told.add("false-done")
-        if state.get("idle") and HANDOFF_READY in state.get("last_text", ""):
+        if state.get("idle") and state.get("turns", 0) >= 1 and HANDOFF_READY in state.get("last_text", ""):  # #8415: never before a turn of its own
             if gen >= max_generations:
                 procs.stop(pane)
                 end = "parked"
@@ -629,9 +635,16 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 end = "parked"  # the cost row after the loop records this session once, ending parked
                 journal.append("watch", task=name, what=f"park: {idle_handoffs} handoffs in a row with no new commit; another generation would only repeat the same context")
                 break
+            handoff_at = [x for x in handoff_at if now - x < HANDOFF_WINDOW_S] + [now]
+            if len(handoff_at) >= HANDOFF_BURST:  # #8415: a loop of quick handoffs spends the budget and advances nothing
+                end = "parked"
+                journal.append("watch", task=name, what=f"alert: {len(handoff_at)} handoffs in {HANDOFF_WINDOW_S // 60} min: the lane stops; read the handoff and the last session before another starts")
+                break
             journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
                            tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(now - started), end="handoff",
                            generation=gen, **label, **reading_of(first_commit))
+            if state.get("file"):
+                retired.add(state["file"])
             stale = (state.get("turns"), state.get("tokens"))
             _live(name, 0.0)  # the cost row now holds it; the successor starts from nothing
             gen += 1
@@ -646,9 +659,10 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             sent = {"prompts": -1, "text": "", "at": procs.now(), "words": "", "again": 0}
             base0, first_commit = procs.head(), None
             continue
-    journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
-                   tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(procs.now() - started), end=end,
-                   generation=gen, **label, **reading_of(first_commit))
+    if state.get("file") not in retired:  # #8415: a session's own tokens are recorded once
+        journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
+                       tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(procs.now() - started), end=end,
+                       generation=gen, **label, **reading_of(first_commit))
     _live(name, None)
     out(f"{name}: {end}")
     return end
