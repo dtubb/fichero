@@ -5,7 +5,7 @@ import Foundation
 /// source/display bytes, `RenditionService` content), so none of them is an unbounded dictionary (#8261).
 ///
 /// Not thread-safe by itself beyond `NSCache`'s own guarantees; every owner is actor-isolated.
-final class ByteCappedCache<Value: AnyObject> {
+final class ByteCappedCache<Value: AnyObject>: @unchecked Sendable {
     private let cache = NSCache<NSString, Value>()
     private var pressureSource: DispatchSourceMemoryPressure?
 
@@ -31,7 +31,7 @@ final class ByteCappedCache<Value: AnyObject> {
 }
 
 /// `Data` as a class, so `NSCache` can hold it.
-final class CachedBytes {
+final class CachedBytes: Sendable {
     let data: Data
     init(_ data: Data) { self.data = data }
 }
