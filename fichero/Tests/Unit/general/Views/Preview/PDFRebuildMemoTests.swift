@@ -18,7 +18,9 @@ struct PDFRebuildMemoTests {
         var memo = PDFRebuildMemo<PDFOCRBoxesKey>()
         let page = PDFPage()
         var rebuilds = 0
-        for _ in 0..<60 where memo.isStale(key(scale: 1.5), on: page) { rebuilds += 1 }
+        for _ in 0..<60 {
+            if memo.isStale(key(scale: 1.5), on: page) { rebuilds += 1 }
+        }
         #expect(rebuilds == 1)
     }
 
