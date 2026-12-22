@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import cli_worker, client, codemap, journal, milestone, models, session, try_run, watcher
+from fichero_builder import brief_tool, cli_worker, client, codemap, journal, milestone, models, session, try_run, watcher
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -304,6 +305,13 @@ def likely_block(text: str, worktree, binary: str = "") -> str:
                       *(f"- {f}: {', '.join(found.get(f) or []) or '(no symbols)'}" for f in files)])
 
 
+def stage_comments(brief, worktree) -> None:
+    """The brief's older-comments folder (brief_tool.REFS_DIR, beside the brief file) copied into the worktree, where the jailed worker can read it."""
+    src = Path(brief).parent / brief_tool.REFS_DIR
+    if src.is_dir():
+        shutil.copytree(src, Path(worktree) / brief_tool.REFS_DIR, dirs_exist_ok=True)
+
+
 def with_done_line(brief, worktree, name: str, binary: str = ""):
     """A brief that does not say how to end (a hand brief; cluster and successor briefs do) or carries no `## Likely code` block is copied into the
     worktree as `.builder-brief-<name>-1.txt` with the DONE instruction and the block appended, and the worker is started on the copy."""
@@ -431,6 +439,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         journal.append("watch", task=name, what="lane-done: the feed was stopped before the session started")
         out(f"{name}: lane-done before the start")
         return "lane-done"
+    stage_comments(brief, worktree)  # before the brief may be replaced by a copy in the worktree
     if not attach and not procs.index_ready(root):  # no answer from the index server in 60 s: the brief says to grep
         out(f"{name}: the code index did not answer, the brief tells it to grep")
         journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")

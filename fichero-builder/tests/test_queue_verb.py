@@ -1009,3 +1009,19 @@ def test_manager_withdraws_waiting_head_atomically(state, capsys, monkeypatch):
         m.setattr(queue, "save", lambda *_a, **_k: (_ for _ in ()).throw(OSError("disk")))
         queue.reorder("m1", "1.1", "send-back", why="again")
     assert queue.load() == before and len(journal.read()) == n_rows
+
+
+def test_a_ticked_cluster_with_a_long_thread_keeps_the_older_comments_in_a_file_beside_the_brief_and_cites_it_relative_to_the_worktree(state, monkeypatch):
+    """#8216: the brief never names a path in the builder's home: the jailed worker reads `.builder-brief-comments/…` in its worktree."""
+    from fichero_builder import brief_tool, land_tool
+    (state / "harness.toml").write_text(state.joinpath("harness.toml").read_text() + f'[jail]\nworkroot = "{state / "wr"}"\n')
+    comments = [{"body": f"note {i}", "createdAt": f"2026-12-0{i}", "authorAssociation": "OWNER", "author": {"login": "m"}} for i in range(1, 6)]
+    monkeypatch.setattr(brief_tool, "fetch_issue", lambda n, gh="gh": {"number": n, "title": "t", "body": "Test: fichero-builder/tests/test_a.py::test_b", "authorAssociation": "OWNER", "comments": comments})
+    monkeypatch.setattr(land_tool, "resolve_branch", lambda repo, b: "abc")
+    rc, out = queue.lane_from_issues(state, "ux", [11])
+    assert rc == 0, out
+    (ln,) = [x for x in queue.load() if x["id"] == "ux"]
+    brief = Path(ln["steps"][0]["brief"])
+    text = brief.read_text()
+    assert f"{brief_tool.REFS_DIR}/issue-11-comments.md in the worktree" in text and str(journal.STATE) not in text
+    assert "note 1" in (brief.parent / brief_tool.REFS_DIR / "issue-11-comments.md").read_text() and "note 5\n" in text

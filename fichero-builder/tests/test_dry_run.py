@@ -972,3 +972,14 @@ def test_a_step_up_keeps_the_role_s_context_window():
     assert models.up_model("claude-fable-5-2[1m]", "claude-opus-5-5") == "claude-opus-5-5[1m]"
     assert models.up_model("sonnet", "opus") == "opus" and models.up_model("sonnet", "") == "sonnet"
     assert models.up_model("opus[1m]", "opus[200k]") == "opus[200k]"  # a window the step names itself is its own
+
+
+def test_the_older_comments_folder_beside_a_brief_is_copied_into_the_worktree_before_the_session_starts(root):
+    from fichero_builder import brief_tool
+    (root / "wt").mkdir()
+    (root / "briefs" / brief_tool.REFS_DIR).mkdir(parents=True)
+    (root / "briefs" / brief_tool.REFS_DIR / "issue-7-comments.md").write_text("old comment")
+    (root / "briefs" / "b.txt").write_text("Fix #7. When done print on its own line: DONE <short sha of the branch head>.\n")
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    assert run.run(root, root / "wt", root / "briefs" / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+    assert (root / "wt" / brief_tool.REFS_DIR / "issue-7-comments.md").read_text() == "old comment"

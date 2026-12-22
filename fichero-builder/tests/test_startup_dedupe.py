@@ -38,8 +38,8 @@ def test_the_prompt_text_before_the_first_worktree_path_is_the_same_for_two_work
 def test_older_comments_go_to_a_file_and_the_brief_names_it(tmp_path):
     full = brief_tool.build(_issue(), repo=str(tmp_path))
     text = brief_tool.build(_issue(), repo=str(tmp_path), refs=tmp_path / "refs")
-    ref = tmp_path / "refs" / "issue-7-comments.md"
-    assert len(text) < len(full) * 0.6 and str(ref) in text
+    ref = tmp_path / "refs" / brief_tool.REFS_DIR / "issue-7-comments.md"
+    assert len(text) < len(full) * 0.6 and f"{brief_tool.REFS_DIR}/issue-7-comments.md" in text and str(tmp_path) not in text
     assert text.count("### mgr") == brief_tool.KEEP_COMMENTS and "first line 4\ndetail" in text, "the newest stay whole"
     body = ref.read_text()
     assert all(f"first line {i}\n" in body for i in (1, 2, 3)) and "first line 5" not in body
@@ -51,3 +51,11 @@ def test_a_short_thread_writes_no_file_and_no_refs_leaves_the_brief_as_before(tm
     assert "Older comments" not in short and not (tmp_path / "refs").exists()
     assert "Older comments" not in brief_tool.build(_issue(), repo=str(tmp_path))
 
+
+
+def test_write_briefs_puts_the_older_comments_beside_the_brief_files(tmp_path):
+    from fichero_builder import milestone
+    written = milestone.write_briefs({"clusters": [{"step": "1.1", "issues": [{"number": 7}]}]}, out=tmp_path / "out", repo_dir=str(tmp_path), base="b", rules="",
+                                     fetch=lambda n: _issue(), cluster=brief_tool.cluster, lane="l")
+    assert f"{brief_tool.REFS_DIR}/issue-7-comments.md in the worktree" in written[0].read_text()
+    assert (tmp_path / "out" / brief_tool.REFS_DIR / "issue-7-comments.md").is_file()

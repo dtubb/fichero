@@ -79,22 +79,27 @@ def localise(repo: str, text: str) -> dict:
 
 
 KEEP_COMMENTS = 2  # with `refs`, the newest this many trusted comments stay in the brief; older ones are one line each and a file
+REFS_DIR = ".builder-brief-comments"  # beside the brief file; `run.run` copies it into the worktree, where the jailed worker reads it (.gitignore: .builder-brief-*)
+
+
+def _comment_head(c: dict) -> str:
+    return f"{(c.get('author') or {}).get('login', '?')} {c.get('createdAt', '')}"
 
 
 def _collapsed(trusted: list[dict], issue: dict, refs: Path) -> list[str]:
-    """The older comments written whole to `refs/issue-N-comments.md`; the brief gets one line each (author, date, first line) and that path."""
+    """The older comments written whole to `refs/REFS_DIR/issue-N-comments.md`; the brief gets one line each (author, date, first line) and the
+    path relative to the worktree."""
     old = trusted[KEEP_COMMENTS:]
-    refs.mkdir(parents=True, exist_ok=True)
-    f = refs / f"issue-{issue['number']}-comments.md"
-    f.write_text("\n".join(f"### {(c.get('author') or {}).get('login', '?')} {c.get('createdAt', '')}\n{c.get('body') or ''}\n" for c in old))
-    first = lambda c: ((c.get("body") or "").strip().split("\n") or [""])[0][:100]  # noqa: E731
-    return [f"### Older comments ({len(old)}), in full at {f}: read it before you decide a point these touch"] + [
-        f"- {(c.get('author') or {}).get('login', '?')} {c.get('createdAt', '')}: {first(c)}" for c in old] + [""]
+    (refs / REFS_DIR).mkdir(parents=True, exist_ok=True)
+    name = f"issue-{issue['number']}-comments.md"
+    (refs / REFS_DIR / name).write_text("\n".join(f"### {_comment_head(c)}\n{c.get('body') or ''}\n" for c in old))
+    return [f"### Older comments ({len(old)}), in full at {REFS_DIR}/{name} in the worktree: read it before you decide a point these touch"] + [
+        f"- {_comment_head(c)}: {((c.get('body') or '').strip().split(chr(10)) or [''])[0][:100]}" for c in old] + [""]
 
 
 def build(issue: dict, *, repo: str, refs: Path | None = None) -> str:
-    """The brief text. An untrusted body or comment never reaches it (named once, so the worker knows). With `refs`, comments past the newest
-    KEEP_COMMENTS go to a file there and the brief names it."""
+    """The brief text. An untrusted body or comment never reaches it (named once, so the worker knows). With `refs` (the brief file's folder), comments past the
+    newest KEEP_COMMENTS go to a file in its REFS_DIR and the brief names it relative to the worktree."""
     body_ok = issue.get("authorAssociation") in TRUSTED
     title = issue["title"] if body_ok else "(title left out: its author is not trusted)"
     out = [f"# Issue #{issue['number']}: {title}", ""]
@@ -104,7 +109,7 @@ def build(issue: dict, *, repo: str, refs: Path | None = None) -> str:
     if trusted:
         out += ["## Comments (newest first; owner and collaborators only)"]
         for c in trusted[:KEEP_COMMENTS if refs else None]:
-            out += [f"### {(c.get('author') or {}).get('login', '?')} {c.get('createdAt', '')}", c.get("body") or "", ""]
+            out += [f"### {_comment_head(c)}", c.get("body") or "", ""]
         if refs and len(trusted) > KEEP_COMMENTS:
             out += _collapsed(trusted, issue, Path(refs))
     if len(trusted) < len(comments):
@@ -136,7 +141,7 @@ def cluster(issues: list[dict], *, repo: str, branch: str, base: str, rules: str
     build(). The worker needs no issue tool: everything it may read is in the brief. `template` (the text of [brief].template,
     `{numbers}`, `{branch}` and `{base}` filled) replaces the code-shaped rest of the preamble (Fixes #N, test first, DONE).
     Raises Refused (small_worker.brief_problems) for a cluster of more than one step, a brief over 120 lines, or, with
-    `need_tests`, one that names no test file. `refs`: where `build` puts a long comment thread's older comments."""
+    `need_tests`, one that names no test file. `refs`: the folder the brief file is written to; `build` puts a long thread's older comments in its REFS_DIR."""
     numbers = ", ".join(f"#{i['number']}" for i in issues)
     head = [f"You are a worker in the dev harness. Branch {branch} in this worktree (base {base}). No push.",
             "Everything you need is below: the issues' text, trusted comments and where the code is. There is no issue "
