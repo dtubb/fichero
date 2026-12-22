@@ -4460,7 +4460,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
     from fichero_builder import build_reap; build_reap.reap(root); host = ""  # noqa: E702 - local.runner.reap-orphan-worker-builds; the runner it ran on, once one is chosen; `fault`: the runner's fault, not the selection's (swift_faulted_today)
-    crashed = [False]  # the log said "Test crashed with signal": the row carries `crashed`, so the train can rebuild clean and run once more
+    bad = {}; crashed = [False]  # noqa: E702 -# the log said "Test crashed with signal": the row carries `crashed`, so the train can rebuild clean and run once more
 
     def not_run(why: str, detail: str = "", fault: bool = False) -> dict:
         journal.append("check", state="not-run", rung="swift-tests", reason=why, detail=detail[-300:], runner=host, **({"runner_fault": True} if fault else {}))
@@ -4508,7 +4508,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
             break
     if b is None:
-        why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red"
+        why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red" + "".join(f"; {h} is canary-unfit: {w}" for h, w in bad.items())
         _rung_alert("swift-tests", why)
         return {**not_run("every build runner is unreachable", ", ".join(hosts)), "runner_down": True, "held": why}
     def elsewhere(row: dict, stuck: bool = False) -> dict:
@@ -4551,7 +4551,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     row = t["results"][0]
     out = (row.get("stdout_tail") or "")
     if not t["ok"] and (why := with_disk_cause(runner_fault(row), cfg.machines, host)):
-        return not_run(why, row.get("stderr_tail") or out, fault=True)
+        return elsewhere(not_run(why, row.get("stderr_tail") or out, fault=True))  # #8422: another runner runs the tests, never the one that faulted
     try:  # the names from the whole log: the tail cut the top of a long `Failing tests:` list (2026-11-26 14:16: 0 names read of 40)
         full = Path(row["log"]).read_text(errors="replace") if row.get("log") and Path(row["log"]).is_file() else out
     except OSError:
@@ -4578,7 +4578,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             left = None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0))
             return {**swift_tests(root, cfg, (), left, stuck_retried), "selection_missed": missed}
         if m := COULD_NOT_RUN.search(full + "\n" + out):
-            return not_run(f"the runner could not run the tests (not a test failure): {count} test(s) executed: {m.group(0)}", out[-300:], fault=True)
+            return elsewhere(not_run(f"the runner could not run the tests (not a test failure): {count} test(s) executed: {m.group(0)}", out[-300:], fault=True))  # #8422
         return not_run(ZERO_TESTS, out, fault=True)  # the reason the velocity watchdog counts
     # local.train.swift-tests-against-base (train-20261203-214318): a run cut early names cases in `Failing tests:` that never ran;
     # only a `✘ Test ... failed` or XCTest `Test Case '...' failed` line is a case that ran and failed
