@@ -63,7 +63,7 @@ def plan(root: Path, paths: list[str], owed: list[str], per_shard: int = PER_SHA
         for f in found:
             text = f.read_text(encoding="utf-8", errors="replace") if f.is_file() else ""
             items.append((f.relative_to(root).as_posix() if f.is_file() else rel, float(max(1, len(_TEST.findall(text))))))
-    total = max(1, min(legs, len(items))) if legs else max(1, min(max_shards, -(-int(sum(n for _, n in items)) // per_shard)))
+    total = max(1, min(legs, max_shards, len(items))) if legs else max(1, min(max_shards, -(-int(sum(n for _, n in items)) // per_shard)))
     heads = [{"mode": "head", "shard": i + 1, "of": total, "files": " ".join(s)} for i, s in enumerate(shards(items, total)) if s]
     base = [{"mode": "base", "shard": 0, "of": 0, "files": " ".join(owed)}] if owed else []
     return {"include": base + (heads or [{"mode": "head", "shard": 1, "of": 1, "files": ""}])}

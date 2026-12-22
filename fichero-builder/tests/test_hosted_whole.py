@@ -169,3 +169,12 @@ def test_eight_shards_cover_every_test_file_once_and_a_missing_shard_is_not_run(
     assert hosted_whole.shard_verdict(8, jobs[:7]) == "not-run", "a shard that did not report is not a green"
     assert hosted_whole.shard_verdict(8, [*jobs[:7], {"name": "python (head 8/8)", "conclusion": "failure"}]) == "red"
     assert hosted_whole.shard_verdict(8, [*jobs[:7], {"name": "python (head 8/8)", "conclusion": "cancelled"}]) == "not-run"
+
+
+def test_the_leg_count_is_capped_at_the_most_shards_a_plan_deals(tmp_path):
+    tests = tmp_path / "fichero-builder" / "tests"
+    tests.mkdir(parents=True)
+    for i in range(30):
+        (tests / f"test_f{i}.py").write_text("def test_a(): pass\n")
+    legs = _plan_module().plan(tmp_path, ["fichero-builder/tests"], [], legs=40)["include"]
+    assert len(legs) == 12

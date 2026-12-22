@@ -79,7 +79,7 @@ def _hosted(repo, pinned, tid: str, base: str, cand: str, paths: list[str], cfg)
         return {"hosted": "not-run", "why": "not pushed: " + (blocked or "no clean gitleaks scan of the candidate: " + (scan.get("stdout_tail") or ""))[:200]}
     ccfg = ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
     pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
-    res = actions.fetch_python(repo, cand, f"train-{tid}", pin, base, paths, [], ccfg.start_min, ccfg.wait_min)
+    res = actions.fetch_python(repo, cand, f"train-{tid}", pin, base, paths, [], ccfg.start_min, ccfg.wait_min, shards=ccfg.python_shards)
     hosted = {"green": "green", "red": "red"}.get(res["state"], "not-run")
     return {"hosted": hosted, "run": res.get("run", ""), **({"why": res["why"]} if hosted == "not-run" and res.get("why") else {})}
 
