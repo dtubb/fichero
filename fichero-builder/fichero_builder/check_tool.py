@@ -1307,7 +1307,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
     # the first choice did not run it, or its red names no test and no source error (#6589: runner trouble); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
-    if runners and not BASE_RUN[0] and not res.get("ok") and (used != runners[0] or runner_trouble(res)) and _KEY[0] not in RED_STOOD:
+    if runners and not BASE_RUN[0] and not res.get("ok") and runner_trouble(res) and _KEY[0] not in RED_STOOD:
         for rem in runners:
             if rem == used:
                 continue
@@ -1958,7 +1958,7 @@ def build_names(root, since: str, head: str) -> list[str]:
 BUILD_DB_LOCKED = re.compile(r"build\.db.*database is locked|database is locked.*two concurrent builds", re.S)
 # 2026-11-05: four red builds in a night were all real source errors (`X.swift:157:13: error: ...`), and each clean retry rebuilt from
 # nothing for 6 to 9 min only to say the same, leaving the next build cold too. A red naming a Swift source error is the code's: no retry.
-SOURCE_ERROR = re.compile(r"\.swift:\d+:\d+: error: ")
+SOURCE_ERROR = re.compile(r"(?:\.swift|macro expansion [^:\n]+):\d+:\d+: error: ")  # #8354: a macro expansion (#expect) error is the code's too
 BUILD_RETRY_WAIT_S = 30  # ponytail: one fixed wait; the other build's end is not watched
 
 
