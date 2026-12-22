@@ -10,7 +10,6 @@ the loop uses."""
 from __future__ import annotations
 
 import hashlib
-import math
 import os
 import re
 import shlex
@@ -24,10 +23,12 @@ from pathlib import Path
 from typing import Callable
 
 from fichero_builder import journal
+from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
+from fichero_builder.train_size import next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
-        "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "infra_is_not_red", "python_at_once",
+        "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "areas_at_once", "infra_is_not_red", "python_at_once",
         "overlap_min_green", "gather_min", "lone_wait_min", "hosted_track", "hosted_min_steps", "reds_list", "reds_never", "reds_fix_after_min", "reds_max", "reds_expire_h"}
 REUSED_RUNGS = ("guards", "whole-tests", "unit", "security", "perf")  # the rungs with no app build: a green one says the same of the same tree
 TRAIN_GREENS = "train-greens.json"  # {key: {train, rung, ts}}: the green rungs of the last trains, by tree, base, steps and rules
@@ -55,6 +56,7 @@ class Cfg:
     size_floor: int = 0  # local.train.size-follows-the-last-result: a train takes at least this many eligible steps whatever the size memory says; 0 = off
     size_min: int = 1  # local.train.size-has-a-floor (#7762): the size memory never falls under min(size_min, max_steps) after a train's result; 1 = no floor
     by_area: bool = False  # local.train.one-area-per-train: a train carries steps of one area (docs, app, other), each with its own size memory
+    areas_at_once: bool = False  # local.train.areas-run-at-once: needs by_area (else ignored): one train per area runs at the same time (never two of one area); live, read every tick
     infra_is_not_red: bool = False  # local.train.runner-trouble-is-not-red: a rung that proved nothing makes the train `infra`, never red
     python_at_once: bool = False  # local.train.python-rungs-at-once: each rung with no app build runs on its own runner slot at the same time
     hosted_track: str = "off"  # local.throughput.hosted-train-track: off | report | on: a second train whose rungs run on GitHub's hosted runners
@@ -80,7 +82,7 @@ def load(rules: dict) -> Cfg:
               scans_at_tip=t.get("security_perf") == "tip",
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
               size_floor=int(t.get("size_floor", 0)), size_min=int(t.get("size_min", 1)), swift_probe_min=float(t.get("swift_probe_min", 20)),
-              by_area=bool(t.get("by_area", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
+              by_area=bool(t.get("by_area", False)), areas_at_once=bool(t.get("areas_at_once", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
               python_at_once=bool(t.get("python_at_once", False)), overlap_min_green=int(t.get("overlap_min_green", 4)),
               gather_min=float(t.get("gather_min", 0)), lone_wait_min=float(t.get("lone_wait_min", 0)), hosted_track=str(t.get("hosted_track", "off")), hosted_min_steps=int(t.get("hosted_min_steps", 3)), reds_list=bool(t.get("reds_list", False)), reds_never=tuple(t.get("reds_never", ())), reds_fix_after_min=float(t.get("reds_fix_after_min", 120)), reds_max=int(t.get("reds_max", 25)), reds_expire_h=float(t.get("reds_expire_h", 72)))
     if t.get("security_perf", False) not in (True, False, "train", "tip"):
@@ -95,19 +97,12 @@ def load(rules: dict) -> Cfg:
         raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
     if not 0 <= cfg.overlap_min_green <= 5:
         raise ValueError("harness.toml [train]: overlap_min_green is 0 to 5 (of the last 5 trains)")
-    if cfg.size_floor < 0:
-        raise ValueError("harness.toml [train]: size_floor is 0 (off) or more")
-    if cfg.size_min < 1:
-        raise ValueError("harness.toml [train]: size_min is 1 (no floor) or more")
+    if cfg.size_floor < 0 or cfg.size_min < 1:
+        raise ValueError("harness.toml [train]: size_floor is 0 (off) or more, size_min is 1 (no floor) or more")
     if cfg.min_steps < 1 or cfg.max_steps < 1 or cfg.max_wait_min <= 0 or cfg.max_run_min <= 0:
         raise ValueError("harness.toml [train]: min_steps and max_steps must be at least 1, max_wait_min and max_run_min above 0")
     from fichero_builder import train_areas
     return train_areas.apply(cfg, t)
-
-
-def size_after(size: int, res: Result, cfg: Cfg) -> int:
-    """The next train's size: unchanged after a base red (no step was to blame) or an infra or interrupted result, else next_size."""
-    return size if res.base_red or res.tooling or res.result in ("infra", "interrupted") else next_size(size, verdict(res), cfg)
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
@@ -122,23 +117,6 @@ def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> 
     if all((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
         return "docs"
     return "app" if any(f.startswith(tuple(build_paths)) for f in files) and build_paths else "other"
-
-
-def verdict(res: Result) -> str:
-    """The result the size and the 4-of-5 gate read: a red whose search sent its culprits back and landed the rest is `red-landed`."""
-    return "red-landed" if res.result == "red" and res.landed else res.result
-
-
-def next_size(size: int, result: str, cfg: Cfg) -> int:
-    """local.train.size-follows-the-last-result (2026-11-26: trains of 4, 6 and 8 all failed; only trains of 1 were green): a train
-    that is green (a dropped conflict included) doubles the size up to max_steps; a `red-landed` (every culprit named and sent back, the
-    rest landed) keeps it; unresolved, timed out or an error halves it. local.train.size-has-a-floor (#7762): with `[train].size_min` the
-    result is never under min(size_min, max_steps), so one red does not leave the next trains riding alone; 1 (the default) is no
-    floor. The search inside a red train and the lone ride of an unresolved step are not the size's and stay as they are."""
-    floor = min(cfg.size_min, cfg.max_steps)
-    if result == "red-landed":
-        return max(floor, size)
-    return max(floor, min(cfg.max_steps, size * 2) if result in ("green", "conflict") else max(1, size // 2))
 
 
 def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
@@ -461,6 +439,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         tails, lo, hi = {len(remaining): tail}, 1, len(remaining)
         while lo < hi:
             mid = (lo + hi) // 2
+            if over(res, name, clock, deadline):
+                return cut(remaining[:lo - 1], remaining[hi - 1])
             c, bad = merge([s["head"] for s in remaining[:mid]])
             if bad:
                 res.bisect.append(f"prefix {mid}: does not merge again; stopped")
@@ -486,6 +466,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         touching = [s for s in remaining if touching_of(s["head"])]
         for s in reversed(touching):
             _stop(res, t_start, deadline, clock)
+            if over(res, name, clock, deadline):
+                return cut([x for x in remaining if x not in touching], s)
             c, bad = merge([s["head"]])
             if bad:
                 continue
@@ -592,9 +574,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         searches += 1
         before = list(remaining)
         kind, backs, same, rerun = blame(name, tail, new)
-        if kind == "none":
-            res.again, res.result = [s["key"] for s in remaining], "unresolved"
-            return res
+        if kind in ("none", "cut"):  # `cut`: the whole-tests search ran past its budget (train_budget)
+            return settle(res, remaining, backs, pending, tid, kind)
         if kind == "flaky":  # clears its own red only; another chain's red still stands
             pending = pending[1:]
             continue
@@ -1185,11 +1166,6 @@ def guards_against_base(cand: dict, run_base: Callable[[list[str]], dict]) -> tu
     return False, f"RED: {len(new)} guard(s) red on the candidate and green on the base\nfailing: {', '.join(new)}\n{tails}"[-3000:]
 
 
-def budget(n: int) -> int:
-    """The most extra runs a train of n steps may spend."""
-    return math.ceil(math.log2(n)) + 1 if n > 1 else 0
-
-
 def whole_dirs(files: list[str], cfg, owed=()) -> tuple:
     """The whole-tests selection of a train: the dirs its diff maps to and every test its steps owe (local.train.whole-tests-against-base)."""
     from fichero_builder import check_tool
@@ -1321,7 +1297,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         check_tool._KEY[0] = f"train {tid} rebake"
         tree = None
         try:
-            tree = check_tool._scratch_tree(repo, merged, pinned, cfg, overlay=False)
+            tree = check_tool._scratch_tree(repo, merged, pinned, cfg, overlay=False, since=base)
             # 2026-11-27 10:46: the tree is the owner's checkout, read-only to the jailed worker; sync_openapi_schema.sh could not write
             # tests/contracts/openapi.json, so the re-bake "did not run" and the conflict stood. This throwaway tree is the worker's to write
             # ponytail: world-writable for the run's minutes; the files it yields are only generated ones, checked again by the train's rungs
@@ -1420,7 +1396,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if name == "guards":  # a known-gap row for an endpoint this candidate adds is the candidate's, not the pinned copy (#7196)
                 stricter += tuple(f for f in check_tool.new_route_gap_files(repo, base, cand, cfg, pinned) if f not in stricter)
             data = approved_data(cand) if name == "guards" else ()  # #7728: as the step's own ladder judged it
-            tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), data_from_head=data, stricter_from_head=stricter)
+            tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=(name not in ("unit", "whole-tests")), data_from_head=data, stricter_from_head=stricter, lazy=name == "unit" or (name == "whole-tests" and not only), since=base)  # the step search reads its tree here, on this Mac: not lazy
             if name == "whole-tests" and only:  # the step search: the whole file of each named case, on one step alone
                 from fichero_builder import ci
                 r = check_tool.rerun_files(tree, check_tool._whole_tests(files, cfg), list(only), cfg, 1800, place_anywhere=reds_on())
@@ -1586,7 +1562,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         def on_base() -> dict:
             btree = None
             try:
-                btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False)
+                btree = check_tool._scratch_tree(repo, base, pinned, cfg, overlay=False, since=base)
                 bonly = {d: tuple(x for x in fs if (Path(btree) / Path(d).parent / x).exists()) for d, fs in (only or {}).items()}  # a test the diff adds is not on the base
                 held = {c.split("::")[0] for c in failing} | {h for c in failing for h, _f in check_tool.case_homes(btree, [d for d in dirs if not d.endswith(".py")], c.split("::")[0])}
                 bdirs = tuple(d for d in dirs if (not only or d.endswith(".py") or bonly.get(d)) and (d in held or not held & set(dirs)))  # #8091: only the reds' packages
@@ -1662,7 +1638,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         """Only `names` of the guards, over a scratch tree of `sha` (the train's base, or the candidate with its approved `data`)."""
         tree = None
         try:
-            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, data_from_head=data)
+            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, data_from_head=data, since=base)
             every = {p.stem for p in Path(tree).glob(cfg.guard_glob)} if cfg.guard_glob else set()
             return check_tool.guards(tree, replace(cfg, guard_skip=frozenset(every - set(names)), min_guards=0))
         finally:
@@ -1714,7 +1690,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         check_tool._KEY[0] = f"train {tid} {label} base"
         tree = None
         try:
-            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, overlay=True)
+            tree = check_tool._scratch_tree(repo, sha, pinned, cfg, overlay=True, since=base)
             return run(tree)
         finally:
             check_tool._jail_exit()

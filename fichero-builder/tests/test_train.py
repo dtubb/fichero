@@ -2041,3 +2041,41 @@ def test_six_steps_fourth_breaks_test_target():
     prefixes = [c for n, c, _o in seen if n == "swift-compile"]
     assert prefixes and not any(n == "swift-tests" and c in ("a+b", "a+b+c", "a+b+c+d") for n, c, _o in seen), "no test run per prefix"
     assert [c for n, c, _o in seen if n == "swift-tests"][-1] == "a+b+c+e+f", "the rest is judged again"
+
+
+def _timed_whole(culprit, deadline, step_s=100.0):
+    """A whole-tests red whose culprit is `culprit`; every rung run takes `step_s` on a fake clock that starts at 0."""
+    now = [0.0]
+
+    def rung(name, cand, only=(), retry=False):
+        now[0] += step_s
+        hit = [h for h in cand.split("+") if h == culprit]
+        return (not hit), (f"{name} failed: {hit[0]}" if hit else "ok")
+    steps = [{"key": f"l/{h}", "head": h} for h in "abcd"]
+    return train.run_train(steps, merge=lambda hs: ("+".join(hs), {}), rung=rung, rungs_for=lambda hs: ["whole-tests"], tid="t1",
+                           clock=lambda: now[0], deadline=deadline)
+
+
+def test_a_whole_tests_search_past_its_budget_lands_the_proven_greens_and_sends_back_the_step_it_was_closing_on():
+    """#8306: two 75-minute trains landed nothing, spent in whole-tests bisect; the search now has a budget inside the train's time."""
+    r = _timed_whole("d", deadline=330)
+    assert r.result == "red" and r.landed == ["l/a", "l/b"] and set(r.back) == {"l/d"} and r.again == ["l/c"], (r.result, r.bisect)
+    assert any("past its budget" in x for x in r.bisect)
+    assert "ran out of time" in r.back["l/d"]["why"]
+
+
+def test_a_whole_tests_search_inside_its_budget_is_the_ordinary_bisect():
+    r = _timed_whole("d", deadline=100000)
+    assert r.result == "red" and r.landed == ["l/a", "l/b", "l/c"] and set(r.back) == {"l/d"} and not r.again
+    assert not any("past its budget" in x for x in r.bisect)
+
+
+def test_an_area_tables_max_steps_caps_the_size_of_that_area_only_and_refuses_a_bad_cap():
+    """local.train.size-follows-the-last-result: `[train.app] max_steps = 3`: the app size doubles up to 3, docs up to max_steps."""
+    cfg = train.load({"train": {"max_steps": 8, "app": {"max_steps": 3}}})
+    assert train.next_size(2, "green", cfg, "app") == 3 and train.next_size(2, "green", cfg, "docs") == 4
+    assert train.next_size(8, "green", cfg, "docs") == 8 and train.next_size(2, "green", cfg) == 4, "no area: max_steps"
+    assert train.size_after(3, train.Result(id="x", result="green"), cfg, "app") == 3
+    assert train.next_size(3, "red-landed", train.load({"train": {"size_min": 5, "app": {"max_steps": 3}}}), "app") == 3, "the floor never passes the cap"
+    with pytest.raises(ValueError, match="max_steps"):
+        train.load({"train": {"app": {"max_steps": 0}}})

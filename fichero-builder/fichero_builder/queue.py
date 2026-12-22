@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -295,7 +295,7 @@ def train_overdue() -> list[str]:
     for tid, th in ((FIRST_TID[0], TRAIN_THREAD[0]), (SECOND.get("tid", ""), SECOND.get("thread"))):
         if not tid or th is None or not th.is_alive() or tid in ABANDONED or tid not in TRAIN_STARTED:
             continue
-        t0, spec = TRAIN_STARTED[tid]
+        t0, spec, _area = TRAIN_STARTED[tid]
         if _now() - t0 < TRAIN[0].max_run_min * 60 + TRAIN_GRACE_S:
             continue
         ABANDONED.add(tid)
@@ -3750,7 +3750,7 @@ FIRST_TID: list = [""]
 PROBE_TID: list = [""]  # local.train.swift-down-probe-train: the id of the probe train (an app step alone) the last pick boarded
 SECOND: dict = {}  # local.train.second-train-on-the-first: {"tid", "thread", "base"} of a train started on the first one's candidate
 TRAIN_DONE: dict = {}  # tid -> its Result, for the second train to read the first's outcome
-TRAIN_STARTED: dict = {}  # tid -> (start time, spec): the loop's own deadline for a train thread (#7726)
+TRAIN_STARTED: dict = {}  # tid -> (start time, spec, area): the loop's own deadline for a train thread (#7726)
 ABANDONED: set = set()  # tids the loop timed out while their thread still ran: no longer live, a late result is ignored (#7726)
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
@@ -3840,10 +3840,10 @@ def _train_memory(save_it: bool = False) -> None:
     MEMORY_READ[0] = True
     with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
         d = json.loads(f.read_text())
-        TRAIN_SIZE[0], RECENT[:] = (lift := lambda n: max(n, min(TRAIN[0].size_min, TRAIN[0].max_steps)) if n else n)(int(d.get("size", 0))), [str(r) for r in d.get("recent", [])][-5:]
+        TRAIN_SIZE[0], RECENT[:] = (lift := lambda n, a="app" if TRAIN[0].by_area else "": max(n, min(TRAIN[0].size_min, train_size.cap(TRAIN[0], a))) if n else n)(int(d.get("size", 0))), [str(r) for r in d.get("recent", [])][-5:]
         for a in ("docs", "other"):
             m = (d.get("areas") or {}).get(a) or {"size": TRAIN_SIZE[0], "recent": RECENT}
-            AREA_MEM[a] = ([int(m.get("size", 0)) if a == "docs" else lift(int(m.get("size", 0)))], [str(r) for r in m.get("recent", [])][-5:])
+            AREA_MEM[a] = ([int(m.get("size", 0)) if a == "docs" else lift(int(m.get("size", 0)), a)], [str(r) for r in m.get("recent", [])][-5:])
         GATE.update({str(a): [str(r) for r in g][-5:] for a, g in (d.get("gate") or {}).items()})
 
 
@@ -3885,14 +3885,14 @@ def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     return bool(near)
 
 
-def _choose_area(waiting: list, base_tid: str, procs: Procs) -> tuple[str, list] | None:
+def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = frozenset()) -> tuple[str, list] | None:
     """local.train.one-area-per-train: (area, its waiting steps) of the next train, None when none is due. Docs first, at once (no
     min_steps, no max_wait); an area passed over by 3 trains boards next; after an app train an "other" step that waits boards; else
     the area whose oldest step has waited longest. The other areas start as `due` says, each by its own recent results."""
     groups: dict = {}
     held = tip_watch.held_areas()  # an open tip-watch escape: that area boards nothing until the tip is green
     for p in waiting:
-        if (area := _area(procs, p[1])) not in held:
+        if (area := _area(procs, p[1])) not in held and area not in busy:  # busy: a train of that area runs now (areas_at_once)
             groups.setdefault(area, []).append(p)
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
@@ -3932,7 +3932,7 @@ def _save_areas(seen: list) -> None:
         save(lanes)
 
 
-def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False, beside: bool = False) -> tuple | None:
+def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False, beside: bool = False, busy: frozenset = frozenset()) -> tuple | None:
     """The steps the next train takes, with their `train_id` set: (tid, spec, size, left, area); None when none is due. `area` is ""
     with `[train].by_area` off. `beside`: a probe train runs, so none boards beside it."""
     touches_app = procs.touches_app if procs else (lambda lane, step: True)
@@ -3972,7 +3972,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     area, seen = "", []
     if TRAIN[0].by_area and not hosted:
         seen, was = list(waiting), [s.get("train_area_head") for _x, s in waiting]
-        got = _choose_area(waiting, base_tid, procs)
+        got = _choose_area(waiting, base_tid, procs, busy)
         if [s.get("train_area_head") for _x, s in seen] != was:  # a head classified now: save it, so no tick runs its diff again and the console shows it
             _save_areas(seen)
         if got is None:
@@ -3981,20 +3981,20 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     elif not _is_due(waiting, RECENT[-5:], base_tid, TRAIN[0].hosted_min_steps if hosted else 0):
         return None
     sizes = _mem(area)[0]
-    size = min(sizes[0] or TRAIN[0].max_steps, TRAIN[0].max_steps)
+    top, size = (t := train_size.cap(TRAIN[0], area)), min(sizes[0] or t, t)  # the area's own cap (`[train.<area>].max_steps`), else max_steps
     if TRAIN[0].size_floor:  # the floor: the memory's size never leaves green, cleared steps waiting (one named in a red rides alone or waits)
         eligible = [p for p in waiting if p[1].get("train_red_head") != p[1].get("head")]
-        floor = min(TRAIN[0].size_floor, TRAIN[0].max_steps, len(eligible))
+        floor = min(TRAIN[0].size_floor, top, len(eligible))
         if size < floor:
             journal.append("size-floor", size=floor, was=size, waiting=len(waiting), eligible=len(eligible),
                            detail=f"the size memory gave {size}; {len(eligible)} of {len(waiting)} waiting step(s) are eligible: the train takes {floor}",
                            **({"area": area} if area else {}))
             size, waiting = floor, eligible
-    elif sizes[0] == 1 and len(waiting) >= 4 and TRAIN[0].max_steps >= 2:  # a size of 1 left 4+ green steps landing one per train
+    elif sizes[0] == 1 and len(waiting) >= 4 and top >= 2:  # a size of 1 left 4+ green steps landing one per train
         sizes[0] = 2
         journal.append("train-size", size=2, was=1, waiting=len(waiting), **({"area": area} if area else {}))
         _train_memory(save_it=True)
-        size = min(sizes[0], TRAIN[0].max_steps)
+        size = min(sizes[0], top)
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
     # rides first, then the longest wait; a stacked step still follows its base
@@ -4186,10 +4186,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     _train_memory()
     _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
-    base_tid, hpick, beside = "", None, False
-    if first and FIRST_TID[0] == PROBE_TID[0] and check_tool.swift_down() and not (SECOND.get("thread") and SECOND["thread"].is_alive()):
-        # local.train.swift-down-probe-train (#7815: 9 steps with no Swift path waited behind a probe that cannot land): they board a train of
-        # their own beside it, on no base, since the probe is doomed while the fact stands and a second train on its candidate would be cancelled
+    base_tid, hpick, beside, early = "", None, False, None
+    if first and not (SECOND.get("thread") and SECOND["thread"].is_alive()) and (FIRST_TID[0] == PROBE_TID[0] and check_tool.swift_down() or area_trains.on(TRAIN[0]) and (early := _pick_train("", procs, beside=True, busy=area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is not None):
+        # local.train.swift-down-probe-train (#7815: steps waited behind a probe that cannot land) or local.train.areas-run-at-once (one train beside the running one): a train on no base, of another area, only when one is waiting
         first, beside = False, True
     if first:
         hpick = _hosted_track(procs)
@@ -4206,7 +4205,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         lanes, requeued = load(), False
         for x in lanes:  # a train a restart cut short: its steps wait again
             for st in x["steps"]:
-                if not first and not beside and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in RESUME and (old := st.pop("train_id", None)):
+                if not first and not beside and st["state"] == "train" and "train_back" not in st and st.get("train_id") not in _live_train_ids() and (old := st.pop("train_id", None)):
                     train_record(old).unlink(missing_ok=True)
                     requeued = True
                     journal.append("queue", lane=x["id"], step=st["step"], state="train-requeued", detail="the train that held it did not finish: it waits for the next one")
@@ -4218,13 +4217,13 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         RESUME.pop(tid)
         spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
-    elif (pick := hpick[1] if hpick else _pick_train(base_tid, procs, beside=beside)) is None:
+    elif (pick := hpick[1] if hpick else early or _pick_train(base_tid, procs, beside=beside, busy=frozenset() if base_tid else area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is None:
         return
     else:
         tid, spec, size, left, area = pick
     kw = {**({"base": cand} if base_tid else {}), **({"hosted": True} if hpick else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
     ar = {"area": area} if area else {}
-    TRAIN_STARTED[tid] = (_now(), spec)
+    TRAIN_STARTED[tid] = (_now(), spec, area)
     journal.append("train-start", id=tid, state="started", steps=[x["key"] for x in spec], area=area, detail=f"{tid} starts with {len(spec)} step(s)")  # #7816: every train, not only the probe; its own event, since rows of event `train` are one per train, at its end
 
     def run_it():
@@ -4287,9 +4286,10 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             sizes, recent = _mem(area)
             recent.append(train.verdict(res))
             del recent[:-5]
-            sizes[0] = train.size_after(size, res, TRAIN[0])
+            sizes[0] = train.size_after(size, res, TRAIN[0], area)
             _train_memory(save_it=True)
         apply_train(res, spec, procs)
+        area_trains.rebase(TRAIN[0], tid, area, res, _live_train_ids(), TRAIN_STARTED, base_tid)
 
     def run_it(body=run_it):  # the loop's deadline entries for this train go when its thread ends (TRAIN_STARTED holds its spec)
         try:
@@ -5069,7 +5069,7 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
 def train_running() -> bool:
     """A merge train's thread (or its second) is alive in this process: a re-exec now would lose it (2026-11-27 11:51 and 12:14:55,
     trains 115103 and 120535 lost to a follow of a landed config-only commit)."""
-    return bool((TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive()) or (SECOND.get("thread") and SECOND["thread"].is_alive()))
+    return bool(_live_train_ids() - set(RESUME))  # #8308: an abandoned thread never holds a re-exec
 
 
 def follow_due() -> bool:
