@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from fichero_builder import train
+from fichero_builder import train, train_files
 
 
 class World:
@@ -2104,23 +2104,22 @@ def test_local_train_files_are_the_candidates_diff_a_change_already_on_the_base_
     g("checkout", "-q", "integration")
     g("cherry-pick", old)  # the plan change reaches the base by another route
     new_base = g("rev-parse", "HEAD")
-    assert train.files_changed(str(r), new_base, head) == ["a.txt"], "only what the merge changes"
+    assert train_files.files_changed(str(r), new_base, head) == ["a.txt"], "only what the merge changes"
 
 
 def test_local_train_files_are_the_candidates_diff_a_normal_head_lists_what_it_changed(tmp_path):
     r, g, base, old, head = _files_repo(tmp_path)
-    assert train.files_changed(str(r), base, head) == sorted(g("diff", "--name-only", f"{base}...{head}").split()) == ["a.txt", "plan.txt"]
+    assert train_files.files_changed(str(r), base, head) == sorted(g("diff", "--name-only", f"{base}...{head}").split()) == ["a.txt", "plan.txt"]
 
 
 def test_local_train_files_are_the_candidates_diff_a_head_with_an_empty_diff_is_already_present_and_never_boards(tmp_path):
     r, g, base, old, head = _files_repo(tmp_path)
     g("checkout", "-q", "integration")
     g("merge", "-q", "--ff-only", head)
-    assert train.already_present(str(r), g("rev-parse", "HEAD"), head) and not train.already_present(str(r), base, head)
+    assert train_files.already_present(str(r), g("rev-parse", "HEAD"), head) and not train_files.already_present(str(r), base, head)
     boarded = []
-    res = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: (boarded.append(hs) or "+".join(hs), {}),
-                          rung=lambda n, c, only=(): (True, "ok"), rungs_for=lambda hs: ["unit"], tid="t", present=lambda h: h == "a")
+    res = train_files.run_train(train.run_train, [{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], lambda h: h == "a", merge=lambda hs: (boarded.append(hs) or "+".join(hs), {}),
+                          rung=lambda n, c, only=(): (True, "ok"), rungs_for=lambda hs: ["unit"], tid="t")
     assert boarded == [["b"]] and res.landed == ["l/a", "l/b"] and res.steps == ["l/a", "l/b"] and res.result == "green"
-    only = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: 1 / 0, rung=lambda n, c, only=(): 1 / 0, rungs_for=lambda hs: ["unit"], tid="t",
-                           present=lambda h: True)
+    only = train_files.run_train(train.run_train, [{"key": "l/a", "head": "a"}], lambda h: True, merge=lambda hs: 1 / 0, rung=lambda n, c, only=(): 1 / 0, rungs_for=lambda hs: ["unit"], tid="t")
     assert only.landed == ["l/a"] and only.result == "green" and not only.rungs

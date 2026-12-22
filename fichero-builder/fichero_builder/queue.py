@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -6387,10 +6387,10 @@ def real_procs(root) -> Procs:
         progress("pinned", Path(pinned).name)  # local.reliable.train-pin-is-in-use: at once, so no landing during the train prunes it
         # ponytail: a second train (base) writes no record; it shares the first train's pin, made a moment before
         try:  # the checks are read while the train branch still exists (a re-run needs it); it goes however the train ends
-            res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train.run_train(
-                spec, merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
+            res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train_files.run_train(train.run_train,
+                spec, getattr(rung, "present", None), merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
-                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None), present=getattr(rung, "present", None),
+                side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None),
                 infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once), cicfg, hosted, base_sha, tell,
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
