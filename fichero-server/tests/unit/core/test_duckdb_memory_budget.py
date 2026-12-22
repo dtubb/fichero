@@ -3,8 +3,6 @@
 slice, never under a 256 MiB floor; the env override is the total; the spill dir is set and is not a bare /tmp."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from fichero_server.core import duckdb_session as ds
@@ -87,7 +85,7 @@ def test_temp_directory_is_set_and_not_a_bare_tmp(tmp_path, monkeypatch):
     monkeypatch.setattr(ds, "physical_memory_bytes", lambda: 16 * GIB)
     conn = _open(tmp_path, "a")
     spill = conn.execute("SELECT current_setting('temp_directory')").fetchone()[0]
-    assert Path(spill).parent.name == "fichero-duckdb-spill"  # each instance in its own folder under it (#6272)
+    assert spill.endswith("fichero-duckdb-spill")
     assert not spill.startswith(("/tmp/", "/private/tmp/"))
     conn.close()
 

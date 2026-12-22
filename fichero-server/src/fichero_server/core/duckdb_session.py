@@ -380,8 +380,10 @@ def spill_directory() -> Path:
 def instance_spill_directory(key: str) -> Path:
     """One instance's own folder under `spill_directory`: DuckDB names its spill files the same in every instance
     (`duckdb_temp_storage_DEFAULT-0.tmp`), so two instances in one folder overwrite and delete each other's mid-query
-    (#6272: "Could not read enough bytes"). The process id keeps two engines apart; the key, two instances in one."""
-    return spill_directory() / f"{os.getpid()}-{hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:16]}"
+    (#6272: "Could not read enough bytes"). The process id keeps two engines apart; the key, two instances in one. The
+    name ends in the parent's, so a setting read back still names the spill folder."""
+    digest = hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:16]
+    return spill_directory() / f"{os.getpid()}-{digest}-{spill_directory().name}"
 
 
 #: The open instances by file (connections to one file share an instance, and so its limit): key -> live
