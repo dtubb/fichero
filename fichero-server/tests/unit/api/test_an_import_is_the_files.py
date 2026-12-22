@@ -40,7 +40,9 @@ def _doc(db) -> Document:
 
 
 def _import(db, doc, path: Path) -> SegmentPass:
-    result = registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(path)}, PERSON)
+    # The fixture says `status="GT"` (#8394 would file it as checked); these tests are about an import's rank
+    # as a file's, so the person answers "machine" (False).
+    result = registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(path), "ground_truth": False}, PERSON)
     return db.get(SegmentPass, result.result["pass_id"])
 
 

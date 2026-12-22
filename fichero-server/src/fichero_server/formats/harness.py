@@ -216,6 +216,10 @@ class SourcePage:
     #: an actor: an imported file says who made it, and believing that would let a
     #: file claim a person's judgement.
     producer: str | None = None
+    #: What the file says about how its text was made (#8394): "machine" (software read it) or "corrected"
+    #: (a person checked it); None when it says nothing. `described` is its own words, kept on the pass.
+    made: str | None = None
+    described: str | None = None
     #: The image the coordinates are on, as the file names it. Needed to attach an
     #: import to the right rendition, and to say so when it cannot be matched.
     image_name: str | None = None

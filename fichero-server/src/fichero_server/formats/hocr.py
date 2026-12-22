@@ -27,6 +27,7 @@ import re
 from typing import Any
 
 from fichero_server.formats import register
+from fichero_server.formats.provenance import describe, judge
 from fichero_server.formats.harness import (
     pixel_grid,
     FormatSpec,
@@ -155,6 +156,9 @@ def read(data: bytes) -> SourcePage:
         None,
     )
     page.producer = system or None
+    if system:  # `ocr-system` names the software that read it (#8394)
+        page.described = describe([f"ocr-system: {system}"])
+        page.made = judge(software=system, words="")
     # The page's language is the `lang` of the `<html>` root or the page div; direction its `dir`.
     page.language = page_el.get("lang") or root.get("lang") or None
     page.direction = _direction(page_el.get("dir") or root.get("dir"))

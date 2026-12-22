@@ -38,6 +38,7 @@ from fichero_server.formats.harness import (
     orientation_to_file,
     xml_id,
 )
+from fichero_server.formats.provenance import describe, judge, looks_like_software
 from fichero_server.formats.validation import parse
 from fichero_server.llm.language_policy import DIRECTION_TTB_LR
 from fichero_server.media.layout_order import line_axis
@@ -401,6 +402,30 @@ def _stated_maker(root: Any) -> str | None:
 _ENTITY_CUSTOM = re.compile(r"\b(?:person|place|organization|organisation|date|work|event)\s*\{[^}]*\boffset\s*:")
 
 
+def _read_description(root: Any, page: SourcePage) -> None:
+    """`<Metadata>`'s own account of how the text was made (#8394): Creator, Comments and each
+    `MetadataItem type="processingStep"`. A Transkribus `status="GT"` says a person checked it."""
+    metadata = next((el for el in root.iter() if _tag(el) == "Metadata"), None)
+    if metadata is None:
+        return
+    creator = next((el for el in metadata if _tag(el) == "Creator"), None)
+    creator_text = ((creator.text or "").strip() if creator is not None else "")
+    comments = next((el for el in metadata if _tag(el) == "Comments"), None)
+    comment_text = " ".join(((comments.text or "") if comments is not None else "").split())
+    steps = [
+        " ".join(f"{k}={v}" for k, v in el.attrib.items() if k in ("type", "name", "value"))
+        for el in metadata.iter()
+        if isinstance(el.tag, str) and _tag(el) == "MetadataItem" and el.get("type") == "processingStep"
+    ]
+    transkribus = "; ".join(p for p in (page.producer or "",) if "status GT" in p)
+    page.described = describe([f"Creator: {creator_text}" if creator_text else "",
+                               f"Comments: {comment_text}" if comment_text else "", *steps])
+    machine = bool(steps) or looks_like_software(comment_text) or looks_like_software(page.producer or "")
+    page.made = judge(software=page.producer if machine or not creator_text else None,
+                      words=f"{comment_text} {' '.join(steps)} {transkribus}",
+                      person=creator_text if not machine else None)
+
+
 def _name_what_is_not_kept(root: Any, page_el: Any, page: SourcePage) -> None:
     """The things this file states that a library has no place for, said once each (#8318)."""
     if page_el.get("textLineOrder"):
@@ -440,6 +465,7 @@ def read(data: bytes) -> SourcePage:
     page.direction = _direction_in(page_el)
 
     page.producer = _stated_maker(root)
+    _read_description(root, page)
     _name_what_is_not_kept(root, page_el, page)
     # What the file says it is (#4952): Fichero's own metadata items, read back so a renamed file
     # is still matched to its source (`source.sync.files-carry-ids`).

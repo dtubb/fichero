@@ -252,6 +252,11 @@ class PassRead(BaseModel):
     #: Marked ground truth by a person (#5513, `SegmentPass.ground_truth`): the app shows it and offers
     #: Mark as Ground Truth / Unmark (`PUT /api/segments/passes/{pass_id}/ground-truth`).
     ground_truth: bool = False
+    #: What the imported file (or its set) said made the text (#8394): "machine" or "corrected" (checked by
+    #: a person); None when nothing said, which is never read as machine -- the import asks.
+    import_made: str | None = None
+    #: The file's own description of how it was made (software, version, step, category, date), kept as written.
+    import_description: str | None = None
     #: Whether this is the page's WORKING pass -- the one its text and edits come from -- and why
     #: (#5156; `PassBasis`: "chosen" when a person chose it, else the rule that picked it). The app
     #: shows it, draws the working pass first (#5443), and offers the choice. Only the working pass has a
@@ -661,6 +666,11 @@ class SegmentPass(BaseModel):
     #: stays `provenance_kind` (an import is `external_import`, #5150); this is who VOUCHES for it, and
     #: every rule that asks "did a person make it?" reads both through `made_by_a_person`.
     ground_truth: bool = False
+    #: What the imported file (or its set) said made the text (#8394): "machine" or "corrected" (checked by
+    #: a person); None when nothing said, which is never read as machine -- the import asks.
+    import_made: str | None = None
+    #: The file's own description of how it was made (software, version, step, category, date), kept as written.
+    import_description: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
     #: Soft delete -- a pass is never removed (`segment.pass_delete`'s
     #: inverse, `segment.pass_restore`, clears this).
@@ -1590,6 +1600,8 @@ def pass_read_from_row(
         has_original=row.import_original is not None,
         transformation=row.transformation,
         ground_truth=row.ground_truth,
+        import_made=row.import_made,
+        import_description=row.import_description,
         # Readings of their own arrive in slice 8; until then a converted
         # pass's text is the block's own (`source_block`).
         text=(source_block.text or None) if source_block is not None else None,
