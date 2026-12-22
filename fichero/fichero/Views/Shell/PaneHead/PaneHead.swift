@@ -587,7 +587,7 @@ extension View {
     /// Report this view's global frame to the test probe, and only when there is one: measuring for nobody is a
     /// geometry action SwiftUI sees cycle between duplicate values at launch (#6478).
     @ViewBuilder
-    fileprivate func reportsFrame(_ part: String, to report: ((String, CGRect) -> Void)?) -> some View {
+    func reportsFrame(_ part: String, to report: ((String, CGRect) -> Void)?) -> some View {
         if let report {
             onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { report(part, $0) }
         } else {
