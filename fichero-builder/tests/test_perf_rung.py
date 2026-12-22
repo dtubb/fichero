@@ -270,7 +270,8 @@ def test_tail_keeps_a_long_final_perf_result_line_whole_so_the_rung_reads_it():
     assert m and json.loads(m.group(1)) == verdict
 
 
-def test_a_train_never_runs_perf_and_a_step_owes_it_nothing(tmp_path, monkeypatch):
+def test_with_the_train_on_perf_runs_once_on_the_candidate_and_sends_no_step_back(tmp_path, monkeypatch):
+    # #8256 changed this on purpose: perf left the train and the ladder for the nightly, so "runs once on the candidate" is now "never runs".
     import pytest
 
     from fichero_builder import check_tool, train

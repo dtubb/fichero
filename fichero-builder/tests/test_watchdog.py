@@ -42,6 +42,7 @@ SENT = [{"event": "queue", "lane": "l1", "step": "s1", "state": "sent", "ts": _t
 
 
 def test_a_step_past_twice_its_lanes_median_is_one_alert_with_a_nudge_then_a_stop_and_one_retry(w):
+    # #8256 changed the limit on purpose: max(2x median, 45 min) instead of 2x median (was 1100/1300/1500/1900/9000 s); the strike period is the same larger figure.
     assert w.run(lanes(), SENT, T0 + 2600) == [], "under the 45 min floor: nothing"
     did = w.run(lanes(), SENT, T0 + 2800)
     assert len(w.alerts) == 1 and "past 45 min (the larger of 2x the lane's median land time, 10 min, and 45 min)" in w.alerts[0][2] and "action: nudged the session" in w.alerts[0][2]
@@ -91,6 +92,7 @@ def test_a_rung_with_a_longer_figure_waits_for_it(w):
 
 
 def test_the_slow_clock_starts_at_the_latest_sent_row(w):
+    # #8256: the times moved past the 45 min floor (were 1100/1300 s, "22 min").
     """A retry or restart sends the step again: it is timed from then, not from its first send days ago."""
     rows = [*SENT, {"event": "queue", "lane": "l1", "step": "s1", "state": "sent", "ts": _ts(T0 + 86400)}]
     w.run(lanes(), rows, T0 + 86400 + 2600)
@@ -100,6 +102,7 @@ def test_the_slow_clock_starts_at_the_latest_sent_row(w):
 
 
 def test_a_slow_step_with_no_session_is_said_and_never_escalates(w):
+    # #8256: the times moved past the 45 min floor (were 1300/9000 s).
     """2026-11-25: a nudge to a lane with no window said "not delivered: no window" and still counted a strike. With no session
     there is nothing to nudge or stop: the alert says so (the sent-with-no-live-session case) and there is no stop and retry."""
     w.run(lanes(), SENT, T0 + 2800, delivered="no window")
