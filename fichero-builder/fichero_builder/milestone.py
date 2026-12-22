@@ -267,7 +267,7 @@ def write_briefs(planned: dict, *, out, repo_dir, base: str, rules: str, fetch, 
         where = where_map(spec_path, c.get("of", c["step"]), str(repo_dir), binary, issues) if spec_path else []
         ctx = context_lines(spec_path, c.get("of", c["step"]), str(repo_dir), planned, [i["number"] for i in c["issues"]], queued) if spec_path else []
         try:
-            text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where, context=ctx)
+            text = cluster(issues, repo=str(repo_dir), branch=f"lane-{lane}" if lane else f"step-{c['step']}", base="the lane's head" if lane else base, rules=rules, where=where, context=ctx, refs=out)
         except brief_tool.Refused as e:
             if not e.over_cap or len(c["issues"]) < 2:
                 raise
