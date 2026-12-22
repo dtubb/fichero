@@ -263,6 +263,7 @@ extension ZoomableImagePreview {
                         doubleClickZooms: !SegmentShapes.clicksPlacePoints(
                             kind: windowState?.shapeKind ?? .box, isEditing: windowState?.isEditingSegments == true
                         ),
+                        reportsCursor: magnifierEnabled,
                         documentOverlay: PreviewPointerProfile.timingOverlay { documentOverlay }
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)

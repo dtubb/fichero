@@ -150,7 +150,11 @@ struct OCRGeometryOverlay: View {
                 // mouseMoved by geometry, independent of hit-testing, so this
                 // reads the cursor WITHOUT ever entering event routing.
                 #if os(macOS)
-                HoverPositionReader { point in hoverPoint = point }
+                HoverPositionReader { point in
+                    // Off (the default), nothing reads the pointer: a write here rebuilds the overlay per mouse move (#8285).
+                    guard showsOnHover || hoverPoint != nil else { return }
+                    hoverPoint = point
+                }
                     .frame(width: geo.size.width, height: geo.size.height)
                 #endif
 
