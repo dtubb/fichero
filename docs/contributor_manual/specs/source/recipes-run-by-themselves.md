@@ -231,6 +231,10 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/recipes/`, 
 - `recipes.auto.refusal.a-paid-step-waits-at-the-cap` — **[GAP]** (#4739; Fichero Server) a run whose paid step
   would pass the project's cap waits and says so; nothing is spent unasked. *Test (to write):*
   test_runs_by_itself_refusals, a run at the cap waits and spends nothing.
+- `recipes.auto.refusal.a-damaged-ledger-pauses-paid-calls` — (#8187; Fichero Server) a spend ledger that exists but cannot
+  be read or parsed pauses every paid call and says why; it never reads as nothing spent, a booking never overwrites it,
+  and only a repair that states what was spent lets calls go on. A project with no ledger yet spends from zero. *Test:*
+  test_cloud_spend_damaged_ledger_8187.
 - `recipes.auto.refusal.nothing-new-writes-no-row` — **[GAP]** (#4739; Fichero Server) with nothing new to do, an
   entry writes no row in Activity; its "last checked" time moves. *Test (to write):* test_runs_by_itself_refusals,
   a due time with nothing new adds no job.
