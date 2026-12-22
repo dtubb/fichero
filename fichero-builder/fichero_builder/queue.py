@@ -5370,10 +5370,8 @@ def worker_kind(mdl: dict, role: str) -> tuple[str, tuple]:
     provider = models.for_role(mdl, role).provider if role else "claude-code"
     if provider == "claude-code":
         return "claude", ()
-    if kind := cli_worker.KIND.get(provider):  # #8216: the codex and antigravity CLIs, one headless session per step
-        if provider not in cli_worker.ADMITTED:
-            raise RuntimeError(f"[models].{role} runs on {provider!r}, whose adapter has not run one real step to READY (adapter admission): the step does not start")
-        return kind, ()
+    if provider in cli_worker.KIND:  # #8216: the codex and antigravity CLIs, one headless session per step, once admitted
+        return cli_worker.admitted_kind(provider, role), ()
     if not (agent_dir := str(mdl.get("pi_agent_dir") or "")):
         raise RuntimeError(f"[models].{role} runs on {provider!r} (a Pi session) and harness.toml [models].pi_agent_dir names no agent dir")
     return "pi", ("--provider", provider, "--agent-dir", agent_dir)

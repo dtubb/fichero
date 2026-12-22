@@ -44,6 +44,13 @@ def prompt_text(brief: str, trailer: str) -> str:
             "End your turn with the line DONE <short sha of the branch head>, or WAITING: <one line> when you need an answer.")
 
 
+def admitted_kind(provider: str, role: str) -> str:
+    """`builder run --kind` for a CLI provider; RuntimeError (the step does not start) until its adapter is in ADMITTED."""
+    if provider not in ADMITTED:
+        raise RuntimeError(f"[models].{role} runs on {provider!r}, whose adapter has not run one real step to READY (adapter admission): the step does not start")
+    return KIND[provider]
+
+
 def tail(path: Path, n: int = 65536) -> str:
     """The last `n` bytes of the CLI's log: each tick reads the end, never the whole file (ponytail: a `tokens used` line older than that is missed)."""
     with open(path, "rb") as f:
