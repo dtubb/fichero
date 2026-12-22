@@ -40,6 +40,11 @@ final class FlaggedLineStore {
         return store
     }
 
+    /// Drops a closed library's store from the registry (#8261).
+    @MainActor static func forget(service: SegmentService) {
+        registry.removeValue(forKey: ObjectIdentifier(service))
+    }
+
     /// Read one page's flags: the reading verdicts, then each run that rejected a line here. Replaces
     /// ONLY this page's entry. Idempotent once read unless `force`.
     func load(documentId: String, force: Bool = false) async {

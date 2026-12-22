@@ -62,9 +62,11 @@ class StorageService {
     }
 
     func cachedDisplayBytes(for docId: String) -> Data? { displayBytes[docId] }
-    private var displayCache: [String: Image] = [:]
+    /// Byte-capped (#8261): the cost of a decoded image is its encoded size, the nearest figure at hand.
+    private final class CachedImage { let image: Image; init(_ i: Image) { image = i } }
+    private let displayCache = ByteCappedCache<CachedImage>(byteLimit: 64 * 1024 * 1024)
     private var displayPlatformImageCache: [String: PlatformImage] = [:]
-    private var sourceDataCache: [String: Data] = [:]
+    private let sourceDataCache = ByteCappedCache<CachedBytes>(byteLimit: 128 * 1024 * 1024)
 
     /// Upper bound on the thumbnail cache so opening a folder with thousands
     /// of images can't grow it without limit (#719). When exceeded, the
@@ -209,18 +211,20 @@ class StorageService {
     /// Get display-quality image for a document. Memoised per-service-instance.
     func getDisplayImage(_ docId: String) async throws -> Image {
         if let cached = displayCache[docId] {
-            return cached
+            return cached.image
         }
         return try await displayFlights.run(Self.flightKey(docId, imageEpoch(for: docId))) { [weak self] in
             guard let self else { throw StorageServiceError.unexpectedResponse }
-            if let cached = self.displayCache[docId] { return cached }
+            if let cached = self.displayCache[docId] { return cached.image }
             logger.info("Loading display image for document: \(docId)")
             let epoch = self.imageEpoch(for: docId)
             await self.imageFetchGate.acquire()
             defer { self.imageFetchGate.release() }
             let data = try await self.displayData(for: docId)
             let image = try await Self.decodeImage(from: data)
-            if self.imageEpoch(for: docId) == epoch { self.displayCache[docId] = image }
+            if self.imageEpoch(for: docId) == epoch {
+                self.displayCache.set(CachedImage(image), for: docId, cost: data.count)
+            }
             return image
         }
     }
@@ -323,7 +327,7 @@ class StorageService {
     /// instance so PDFKit surfaces can share one download.
     func getSourceData(_ docId: String) async throws -> Data {
         if let cached = sourceDataCache[docId] {
-            return cached
+            return cached.data
         }
         logger.info("Loading source data for document: \(docId)")
         let response = try await client.api.getSourceFileApiStorageSourceDocIdGet(.init(
@@ -333,7 +337,7 @@ class StorageService {
         case .ok(let okResponse):
             let body = try okResponse.body.any
             let data = try await Data(collecting: body, upTo: Self.maxSourceBytes)
-            sourceDataCache[docId] = data
+            sourceDataCache.set(CachedBytes(data), for: docId, cost: data.count)
             return data
         case .notFound:
             throw StorageServiceError.notFound(url: sourceURL(for: docId), contentType: "application/json")
@@ -397,11 +401,11 @@ class StorageService {
     func invalidateImageCache(for docId: String) {
         thumbnailCache.removeValue(forKey: docId)
         thumbnailPixels.removeValue(forKey: docId)
-        displayCache.removeValue(forKey: docId)
+        displayCache.remove(docId)
         displayBytes.removeValue(forKey: docId)
         displayBytesOrder.removeAll { $0 == docId }
         displayPlatformImageCache.removeValue(forKey: docId)
-        sourceDataCache.removeValue(forKey: docId)
+        sourceDataCache.remove(docId)
         thumbnailCacheOrder.removeAll { $0 == docId }
         displayPlatformImageCacheOrder.removeAll { $0 == docId }
         imageCacheEpoch[docId] = (imageCacheEpoch[docId] ?? 0) + 1

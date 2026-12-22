@@ -184,7 +184,7 @@ final class RenditionService {
                 "Rendition list failed for \(documentId): \(String(describing: error))"
             )
         }
-        renditionsByDocument[documentId] = []
+        // A failed fetch is not "no renditions": caching [] would pin the failure for the session (#8261).
         return []
     }
 
@@ -198,7 +198,7 @@ final class RenditionService {
     /// One rendition's image bytes — the flip's fetch (up/down axis). Cached
     /// per rendition id: flipping back and forth between two renditions of a
     /// page must not refetch either.
-    private var contentCache: [String: Data] = [:]
+    private let contentCache = ByteCappedCache<CachedBytes>(byteLimit: 128 * 1024 * 1024)
 
     /// This rendition's bytes are in memory: showing it needs no fetch (#5462, `SiblingStep.isWarm`).
     func hasContent(renditionId: String) -> Bool { contentCache[renditionId] != nil }
@@ -215,7 +215,7 @@ final class RenditionService {
     func invalidate(documentId: String) {
         if let cached = renditionsByDocument[documentId] {
             for rendition in cached {
-                contentCache.removeValue(forKey: rendition.id)
+                contentCache.remove(rendition.id)
                 // Drop any in-flight byte fetch so a caller landing after the
                 // edit does not join a pre-edit round-trip and receive stale
                 // pixels (the same reason the byte cache is cleared here).
@@ -227,7 +227,7 @@ final class RenditionService {
     }
 
     func contentData(documentId: String, renditionId: String) async throws -> Data {
-        if let cached = contentCache[renditionId] { return cached }
+        if let cached = contentCache[renditionId] { return cached.data }
         // Coalesce concurrent byte fetches for the same rendition id onto one
         // round-trip (the doubled `…/content` GET in the engine log): a sibling
         // swipe can ask for the same preferred rendition from more than one
@@ -248,7 +248,7 @@ final class RenditionService {
         // from the chain. Named by its id, never guessed at.
         if let role = DocumentRendition.editStateRole(of: renditionId) {
             let data = try await editStateContent(documentId: documentId, role: role)
-            contentCache[renditionId] = data
+            contentCache.set(CachedBytes(data), for: renditionId, cost: data.count)
             return data
         }
         let response = try await client.api
@@ -261,7 +261,7 @@ final class RenditionService {
             // 128MB: archival TIFF-derived renditions run large; the display
             // path's cap is sized for JPEGs and would truncate them.
             let data = try await Data(collecting: body, upTo: 128 * 1024 * 1024)
-            contentCache[renditionId] = data
+            contentCache.set(CachedBytes(data), for: renditionId, cost: data.count)
             return data
         case .notFound:
             throw RenditionServiceError.contentUnavailable(renditionId: renditionId)
