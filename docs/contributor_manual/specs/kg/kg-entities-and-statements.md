@@ -241,6 +241,52 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   are such rows. Not built: where a statement's date and place come from (its sentence, the page, the
   document or folder, inferred), their form (as written, EDTF, calendar) and why no graph view
   draws a date as a node are specified in `kg-confidence-and-provenance.md`, section H.
+- `kg.dates.cleanup-is-a-model-pass` — **[GAP]** (#8359; owner ruling: every model pass proposes and a
+  person accepts; no hard-coded rules decide content) a model pass, run once per claim and once per
+  entity of a folder, reads the page reading that the claim or entity rests on and returns one proposal
+  per date it finds, with these fields: `date` (the value, as the date form in `kg.qualifier.date-form`),
+  `role` (one of `event`, `written`, `covers-period`, `lease-term`, `deposition`), `precision`,
+  `source_excerpt` (the date words only, as written: never the verb phrase, a sentence, or the words
+  around the date), `span` (its offsets in the segment's reading, the segment named by
+  `source.extract.statements-on-segments`), and `belongs_to` (the entity or event the date is a value of).
+  A proposal is stored as a row with state `proposed`; no field of a claim or entity changes until a person
+  accepts that row. A rejected row stays, with the reason. Acceptance: a model fixture returns three rows
+  for "en 22 de octubre de 1770" written beside a sale claim; each row carries its own date words and
+  span, none is written before acceptance, and accepting one writes only its own value. *Tests:* to write:
+  `test_date_cleanup_proposals.py` in fichero-server/tests/unit/kg/ (model fixtures, no pattern rule).
+- `kg.dates.move-keeps-origin` — **[GAP]** (#8359) an accepted proposal moves the date into `date_values`
+  of the claim or entity it belongs to, or into the claim's time fields, reusing the existing fields
+  (`date_original` as written, `date_jdn` and `date_jdn_end`, `date_meta`) and adding the two fields
+  `date_role` and `date_source` (the segment id and the run id that proposed it). The value the field held
+  before, and where it held it (the subject slot, the claim, the entity's description or metadata), is kept
+  as a prior value with its origin; nothing is moved silently and no move is a batch rewrite. Acceptance:
+  accepting a date that sat in a claim's subject slot leaves the claim with the same verb and object, the
+  date in `date_values` with role and source, and the old subject kept as a prior value naming its segment.
+  *Tests:* to write: `test_date_move_keeps_origin.py` in fichero-server/tests/unit/kg/.
+- `kg.dates.never-a-subject-or-an-entity` — **[GAP]** (#8359, extends `kg.statements.dates-are-values`)
+  a date is never a claim's subject or object, never an entity of its own, and never inside an entity's
+  name, description or metadata; a write that would put one there is refused at the writer, with the
+  proposal it came from left in `proposed`. Acceptance: a claim whose subject is a date is refused by the
+  writer with the reason, and the same claim written through the proposal path has its date in
+  `date_values` and a person's subject in the subject slot. *Tests:* to write:
+  `test_date_never_subject_or_entity.py` in fichero-server/tests/unit/kg/.
+- `kg.dates.excerpt-is-the-date-words` — **[GAP]** (#8359) `source_excerpt` on a date value holds the
+  date words as written and nothing else; a value whose excerpt is not a span containing the date's own
+  words (the verb phrase, a sentence) is a proposal in error and is not accepted. Acceptance: for each
+  accepted date the excerpt is a substring of the segment reading that parses to the stored value's words,
+  and an excerpt that does not contain the value's words is refused. *Tests:* to write:
+  `test_date_excerpt_is_the_date_words.py` in fichero-server/tests/unit/kg/.
+- `kg.dates.merge-proposed-for-embedded-date` — **[GAP]** (#8359) where two entities differ only by a date
+  embedded in their name, the pass proposes one merge with both entities' rows as evidence, and the date
+  moves to `date_values` of the surviving entity on acceptance. The project under review has no such case,
+  so this branch is specified and not exercised by that project. Acceptance: two fixture entities
+  "Tena 1770" and "Tena" give one merge proposal; nothing is merged before acceptance. *Tests:* to write:
+  `test_date_embedded_merge_proposal.py` in fichero-server/tests/unit/kg/.
+- `kg.dates.step-runs-on-every-folder` — **[GAP]** (#8359) the "Work Out Dates" step runs on every folder
+  of a project, not on a chosen subset: the review of 2026-12-21 found it had run on three folders and never
+  on the Panama folder, Ibague or Pamplona. Acceptance: the step's run record lists every folder of the
+  fixture project, and a folder with no run is reported as not yet run. *Tests:* to write:
+  `test_date_step_runs_on_every_folder.py` in fichero-server/tests/unit/workflows/.
 - `kg.statements.object-role` — **[GAP]** (#3808, #5541) a statement's object carries a role
   where the extraction knows it (patient, recipient, place, instrument), seeded from the
   language's dependency labels and the prompt's fields, so a renderer and a query can ask who
@@ -990,6 +1036,30 @@ a field). Counts below are that project's, as found.
 - Tests: fichero-server/tests/unit/kg/test_dates_artifact_and_catalogue_dates_derive_from_the_record.py, fichero-server/tests/unit/kg/test_claim_place_points_at_the_place_entity.py, fichero-server/tests/unit/kg/test_derived_stores_rederive_on_change.py
 - Depends on: 4.1
 - Size: M
+
+#### Step 4.5 — Dates moved to their role, by a reviewed model pass (#8359)
+- Behaviours: `kg.dates.cleanup-is-a-model-pass`, `kg.dates.move-keeps-origin`, `kg.dates.never-a-subject-or-an-entity`, `kg.dates.excerpt-is-the-date-words`, `kg.dates.step-runs-on-every-folder`
+- Tests: to write: `test_date_cleanup_proposals.py`, `test_date_move_keeps_origin.py`, `test_date_never_subject_or_entity.py`, `test_date_excerpt_is_the_date_words.py` in fichero-server/tests/unit/kg/; `test_date_step_runs_on_every_folder.py` in fichero-server/tests/unit/workflows/
+- Depends on: 4.1, 4.4
+- Cites, does not restate: `kg-confidence-and-provenance.md` section H (the date's form and where it comes from).
+- Size: M
+- Engine only. The review queue and the Inspector's date rows are a separate step.
+- Defaults chosen for this step (a person may redirect any of them):
+  - proposals are stored as rows `date_proposal` (one per claim or entity and run; state `proposed`, `accepted` or `rejected`), never as edits to the claim;
+  - the new fields are `date_role` and `date_source` on the date value; the others are the existing ones;
+  - the pass's prompt is versioned (`kg.names.prompt-is-versioned`) and tests use model fixtures, never a pattern rule.
+- Open questions (for the owner, not decided here):
+  1. Whether a whole-year sum (the first 1787 claim) is `covers-period` or a plain `event` date.
+  2. Whether a Tena year claim that the page gives as day and month is re-proposed as a day (the pass proposes; it does not correct on its own).
+  3. Whether the five roles are enough, or a sixth role (for example `payment`) is needed.
+  4. Whether an accepted move also rewrites the claim's `time_start` and `time_end`, or only the value (the default here: both, from the accepted value, with the old ones kept as prior values).
+
+#### Step 4.6 — Entities that differ only by an embedded date: one merge proposal (#8359)
+- Behaviours: `kg.dates.merge-proposed-for-embedded-date`
+- Tests: to write: `test_date_embedded_merge_proposal.py` in fichero-server/tests/unit/kg/
+- Depends on: 4.5
+- Size: S
+- Specified, not exercised by the project under review (it has no such case).
 
 ### Stage 5 — Graph views on reviewed names
 
