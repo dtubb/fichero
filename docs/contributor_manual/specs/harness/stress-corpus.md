@@ -325,18 +325,18 @@ Markdown report is shown on the Builder Console, as the nightly report of the te
 
 ## Behaviours
 
-- `stress.catalogue.stress-fields` — **[GAP]** (#8300) every catalogue entry that fills a cell carries its cells, a pin,
+- `stress.catalogue.stress-fields` — **[OK]** (#8300) every catalogue entry that fills a cell carries its cells, a pin,
   the chosen page ids with a SHA-256 each, a licence id, the axis values as data, a size cap and a convention record;
-  the YAML and its prose twin agree; an entry lacking one of these fails the catalogue guard.
-- `stress.catalogue.public-and-licensed` — **[GAP]** (#8300) a cell is filled only by a row whose status is VERIFIED
-  and whose licence is on the allowed list; a row naming a private archive or a person's library fails the guard.
+  the YAML and its prose twin agree; an entry lacking one of these fails the catalogue guard. Tests: `tests/unit/evaluation/test_check_stress_catalogue.py` (test_stress_rows_carry_pin_pages_hashes_and_convention, test_yaml_and_prose_twin_agree).
+- `stress.catalogue.public-and-licensed` — **[OK]** (#8300) a cell is filled only by a row whose status is VERIFIED
+  and whose licence is on the allowed list; a row naming a private archive or a person's library fails the guard. Test: `tests/unit/evaluation/test_check_stress_catalogue.py` (test_unverified_or_unlicensed_row_fills_no_cell).
 - `stress.catalogue.every-cell-has-a-set-or-a-reason` — **[GAP]** (#8300) every cell id in this spec's axis tables is
   either filled by a VERIFIED row of at least three pages or listed as unfilled with the reason; the report counts both.
 - `stress.catalogue.axes-filled` — **[GAP]** (#8300) every cell of the script, combination, hand and document-type
   tables for which a VERIFIED public set was found is filled, and each cell left unfilled names what was searched.
-- `stress.convention.recorded-per-set` — **[GAP]** (#8300) a set's convention record names its level, abbreviations,
+- `stress.convention.recorded-per-set` — **[PARTIAL]** (#8300) a set's convention record names its level, abbreviations,
   Unicode form, private-use handling, line breaks, deletions and additions, illegible mark, case and punctuation,
-  order, truth level and source, and is copied into each fetched page's truth.
+  order, truth level and source, and is copied into each fetched page's truth. Built: the record's fields are required and checked by the guard. Not built: the copy into each fetched page's truth.
 - `stress.convention.chooses-the-policy` — **[PARTIAL]** (#8300) a cell is judged under the one normalisation policy
   its convention names, and a reading whose convention cannot be brought to the truth's is NOT COMPARABLE, never
   scored. Built: the named policies (`POLICIES` in `workflows/transcription_accuracy.py`). Not built: the choice from
