@@ -278,8 +278,9 @@ def _live_train_ids() -> set:
     live = set(RESUME)
     if TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive():
         live.add(FIRST_TID[0])
-    if SECOND.get("thread") and SECOND["thread"].is_alive():
-        live.add(SECOND.get("tid", ""))
+    for slot in (SECOND, HOSTED):
+        if slot.get("thread") and slot["thread"].is_alive():
+            live.add(slot.get("tid", ""))
     return live - ABANDONED
 
 
@@ -292,7 +293,7 @@ def train_overdue() -> list[str]:
     its steps wait again. Its Python stack is journaled; the thread is abandoned, its id is no longer live, a late result from it is
     ignored, and a new train can start."""
     out = []
-    for tid, th in ((FIRST_TID[0], TRAIN_THREAD[0]), (SECOND.get("tid", ""), SECOND.get("thread"))):
+    for tid, th in ((FIRST_TID[0], TRAIN_THREAD[0]), (SECOND.get("tid", ""), SECOND.get("thread")), (HOSTED.get("tid", ""), HOSTED.get("thread"))):
         if not tid or th is None or not th.is_alive() or tid in ABANDONED or tid not in TRAIN_STARTED:
             continue
         t0, spec, *_ = TRAIN_STARTED[tid]
@@ -3743,6 +3744,7 @@ TRAIN_THREAD: list = [None]  # the first train in flight
 FIRST_TID: list = [""]
 PROBE_TID: list = [""]  # local.train.swift-down-probe-train: the id of the probe train (an app step alone) the last pick boarded
 SECOND: dict = {}  # local.train.second-train-on-the-first: {"tid", "thread", "base"} of a train started on the first one's candidate
+HOSTED: dict = {}  # local.throughput.hosted-track-has-its-own-slot: {"tid", "thread", "base"} of the hosted train, beside SECOND so neither shuts out the other
 TRAIN_DONE: dict = {}  # tid -> its Result, for the second train to read the first's outcome
 TRAIN_STARTED: dict = {}  # tid -> (start time, spec, area, size, left; the record keeps area, size and left): the loop's own deadline for a train thread (#7726)
 ABANDONED: set = set()  # tids the loop timed out while their thread still ran: no longer live, a late result is ignored (#7726)
@@ -4149,7 +4151,7 @@ def _hosted_track(procs: Procs):
     file) on the local candidate. (candidate, pick) or None."""
     mode, tid = TRAIN[0].hosted_track, FIRST_TID[0]
     cand = train.CAND.get(tid)
-    if mode == "off" or not cand or (SECOND.get("thread") and SECOND["thread"].is_alive() and SECOND.get("tid") not in ABANDONED):
+    if mode == "off" or not cand or (HOSTED.get("thread") and HOSTED["thread"].is_alive() and HOSTED.get("tid") not in ABANDONED):
         return None
     if mode == "report":
         if tid not in HOSTED_REPORTED and procs.hosted_report is not None:
@@ -4182,7 +4184,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     _size_by_hand()
     first = TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and FIRST_TID[0] not in ABANDONED
     base_tid, hpick, beside, early = "", None, False, None
-    if first and not (SECOND.get("thread") and SECOND["thread"].is_alive()) and (FIRST_TID[0] == PROBE_TID[0] and check_tool.swift_down() or area_trains.on(TRAIN[0]) and (early := _pick_train("", procs, beside=True, busy=area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is not None):
+    if first and not (SECOND.get("thread") and SECOND["thread"].is_alive()) and not (HOSTED.get("thread") and HOSTED["thread"].is_alive()) and (FIRST_TID[0] == PROBE_TID[0] and check_tool.swift_down() or area_trains.on(TRAIN[0]) and (early := _pick_train("", procs, beside=True, busy=area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is not None):
         # local.train.swift-down-probe-train (#7815: steps waited behind a probe that cannot land) or local.train.areas-run-at-once (one train beside the running one): a train on no base, of another area, only when one is waiting
         first, beside = False, True
     if first:
@@ -4296,8 +4298,9 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             u = TRAIN_DONE.get(b)
             return "" if u is None or (u.result == "green" and not u.back and not u.again) else f"its base {b} did not land ({u.result})"
         train.CANCEL[tid] = base_failed
-        SECOND.update(tid=tid, base=base_tid, thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
-        SECOND["thread"].start()
+        slot = HOSTED if hpick else SECOND
+        slot.update(tid=tid, base=base_tid, thread=threading.Thread(target=run_it, name="merge-train-h" if hpick else "merge-train-2", daemon=True))
+        slot["thread"].start()
     elif beside:
         SECOND.update(tid=tid, base="", thread=threading.Thread(target=run_it, name="merge-train-2", daemon=True))
         SECOND["thread"].start()
@@ -5123,7 +5126,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
     if heartbeat and TRAIN[0].infra_is_not_red and threading.current_thread() is threading.main_thread():
         def stop_loop(_sig, _frame):  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
             train.INTERRUPT.set()
-            for t in (TRAIN_THREAD[0], SECOND.get("thread")):
+            for t in (TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread")):
                 if t is not None and t.is_alive():
                     t.join(20)
             raise SystemExit(0)
