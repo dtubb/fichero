@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 
-def light(rows: list[dict], lanes: list[dict], now, MACHINES, LOOP_LANES, LOOP_STALE_S, _secs) -> dict:
+def light(rows: list[dict], lanes: list[dict], now: float | None, MACHINES: list, LOOP_LANES: int, LOOP_STALE_S: float, _secs: Callable[[str], float]) -> dict:
     """#8331: the answer while the full one (api_status: git, gh, tmux per lane) is still computing. One newest-first pass over the rows
     that stops when every lane's last landing, the last landing and the heartbeat are found; no subprocess, no worktree read. Per lane:
     state, step, why, age and last landing. `partial` says the rest is still loading."""
