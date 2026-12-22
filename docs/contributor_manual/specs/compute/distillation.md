@@ -451,7 +451,7 @@ Tests for `distill.reasoning.*` and `distill.set.keeps-reasons`:
 Tests to write, one file a line, in `fichero-server/tests/unit/training/`, each through the API with a recording stand-in
 for the teacher and the trainer.
 
-- `distill.loop.one-answer-per-step` — **[GAP]** (#5941, #5337) the engine answers, for one step of a project's
+- `distill.loop.one-answer-per-step` — **[GAP]** (#5941, #5337, #8125) the engine answers, for one step of a project's
   recipe, the state of its loop in one read: the step's current model and where it runs; its teacher runs (model, pages,
   cost); its ground truth counted in the step's own unit (pages and lines corrected, by trust level, and how many since
   the last training); its training jobs; its trained candidates, each with its held-out score beside the current
@@ -459,7 +459,7 @@ for the teacher and the trainer.
   cycle section (`compute.tune.loop-is-one-visible-cycle`) and the window (`models.loop.steps-are-rows`) read this one
   answer; neither computes a stage itself. A step with no row in the table answers "this step cannot be trained" with
   why. *Test (to write):* test_step_loop_answer.py (a step with a fake teacher run, 12 corrected pages, one landed
-  candidate that lost: every stage reads back, in order, with the verdict).
+  candidate that lost: every stage reads back, in order, with the verdict). **Built** (#8125): `GET /api/training/step-answer` gives the two pilot steps' readiness, score, method and refusal reason. **Not built**: the model, teacher runs, ground truth counts, jobs and candidates.
 - `distill.loop.teacher-any-step` — **[GAP]** (#5337, #5940, #8125) any step with a Teacher column in the table can be run on
   a chosen sample with a teacher, which is any model, any step or a sequence of steps (`processing-model.md`, ruling 12):
   a provider's model, a provider's batch, a big open model on Hugging Face or a cluster, a local model, or another
