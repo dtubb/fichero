@@ -1385,8 +1385,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             facts.last = {**getattr(facts, "last", {}), "known_reds": JUDGE.known_reds, "base_runs": JUDGE.base_runs}
         if key and ok is True and not getattr(facts, "last", {}).get("infra"):
             with journal.Lock("train-greens", what="writing train-greens.json"):  # rungs run on threads: read-modify-write as one step
-                greens = check_tool._state_json_read(TRAIN_GREENS, {})
-                greens[key] = {"train": tid, "rung": name, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
+                greens = {**check_tool._state_json_read(TRAIN_GREENS, {}), key: {"train": tid, "rung": name, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}}
                 check_tool._state_json_write(TRAIN_GREENS, dict(list(greens.items())[-TRAIN_GREENS_KEPT:]))
         return ok, said
 
