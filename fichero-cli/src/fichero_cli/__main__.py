@@ -2312,11 +2312,11 @@ def docs_list(
 
     from fichero_cli.formatters import render_document
 
-    if isinstance(documents, list):
-        for doc in documents:
-            typer.echo(render_document(doc))
-    else:
-        typer.echo(render_document(documents))
+    # The id leads each row so a scripted run can pass it to `docs get` or `--documents` (#8472).
+    rows = documents if isinstance(documents, list) else [documents]
+    for doc in rows:
+        doc_dict = doc.model_dump(mode="json") if hasattr(doc, "model_dump") else doc
+        typer.echo(f"{doc_dict.get('id', '(no id)')}  {render_document(doc_dict)}")
 
 
 @docs_app.command("restore")
