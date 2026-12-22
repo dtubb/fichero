@@ -1268,17 +1268,17 @@ def _status_background() -> None:
 def status_cached() -> dict:
     """#6498, #6589, #8331: one compute serves STATUS_TTL_S. A request never waits for a compute: past the TTL it gets the last answer
     with `status_age_s` (stale-while-revalidate), the first-ever one gets `status_light`; one background thread recomputes."""
-    d = _STATUS["data"]
-    age = time.time() - _STATUS["at"] if d is not None else 0.0
-    if d is not None and age <= STATUS_TTL_S:
+    if (d := _STATUS["data"]) is not None and (age := time.time() - _STATUS["at"]) <= STATUS_TTL_S:
         return d
+    # built before the compute thread starts, which shares the GIL; the owner journal alone, unsorted: the shared one holds no queue or loop row
+    out = status_light(journal.read_cached(), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
     if _STATUS_LOCK.acquire(blocking=False):  # one compute in flight; a request that finds the lock taken just serves what it has
         try:
             threading.Thread(target=_status_background, daemon=True).start()
         except BaseException:  # a thread that never started never releases the lock
             _STATUS_LOCK.release()
             raise
-    return status_light(rows_of(ROOT), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
+    return out
 
 
 def _cache() -> Path:
