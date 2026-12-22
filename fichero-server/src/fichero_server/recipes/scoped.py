@@ -162,6 +162,20 @@ def stamp_runs(runs: list[dict[str, Any]], entry: dict[str, Any] | None, page_id
             for r in runs]
 
 
+def split_runs(own_runs: list[dict[str, Any]], pages: list[PageFacts], entries: list[dict[str, Any]],
+               pins: dict[str, str] | None, plan_of: Any) -> list[dict[str, Any]]:
+    """The runs of a Start over a mixed set: each scoped recipe's own plan (`plan_of(recipe)` -> runs) limited to its pages,
+    and the project's own runs limited to the pages no recipe covers. With no scoped recipe the own runs are returned as they are."""
+    if not entries:
+        return own_runs
+    got = assign(pages, entries, pins)
+    out = stamp_runs(own_runs, None, got.unmatched) if got.unmatched else []
+    for entry in entries:
+        if ids := got.by_recipe.get(entry["id"]):
+            out += stamp_runs(plan_of(entry["recipe"]), entry, ids)
+    return out
+
+
 def page_facts(db: Any, library: Path) -> list[PageFacts]:
     """The facts of every live page of the project, as the language and script cascades resolve them (#8276)."""
     from fichero_server.db.document_tree import live_tree

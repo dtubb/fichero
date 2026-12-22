@@ -2401,6 +2401,15 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
     notes = fit_overrides(setup["recipe"]) if setup["recipe"] else []  # a kept choice never refuses Start (#6259)
     plan = plan_start(setup["recipe"], stays_local=stays_local, only=only, db=db,
                       **{k: (setup["answers"] or {}).get(k) for k in ("job_answers", "job_answers_by_folder")})
+    from fichero_server.recipes import scoped
+
+    scoped_held = scoped.read(library)
+    if scoped_held["recipes"]:  # a mixed project: each recipe plans its own pages (`recipes-run.scoped.*`, #8323)
+        answers = {k: (setup["answers"] or {}).get(k) for k in ("job_answers", "job_answers_by_folder")}
+        plan["runs"] = scoped.split_runs(
+            plan["runs"], scoped.page_facts(db, library), scoped_held["recipes"], scoped_held["pins"],
+            lambda recipe: plan_start(recipe, stays_local=stays_local, only=only, db=db, **answers)["runs"])
+        plan["workflows"] = [r for r in plan["runs"] if r["card"] == "workflow"]
     if first_pages is not None and folder_id:
         raise LookupError("Start takes a folder or the first pages, not both")
     chosen = set(pages_for(db, {}, documents, memo=memo)) if documents is not None else None

@@ -1692,8 +1692,10 @@ def _in_the_cards_folders(db: Any, card: dict[str, Any], documents: list[str], t
 
     others = {f: scope_of(f) for f in card.get("exclude_folders") or []}
     inside = scope_of(card["folder_id"]) if card.get("folder_id") else None
+    only = set(card["page_ids"]) if card.get("page_ids") is not None else None  # a scoped recipe's run: its own pages (#8323)
     return [d for d in documents
-            if (inside is None or d in inside)
+            if (only is None or d in only)
+            and (inside is None or d in inside)
             and not any(d in scope and (inside is None or scope < inside) for scope in others.values())]
 
 
@@ -1715,7 +1717,7 @@ def _step_pages(db: Any, card: dict[str, Any], step: dict[str, Any], batch: dict
     scratch: dict[str, Any] = {}
     # The pages are worked out now, so pages a split made earlier in this batch are among them.
     documents = _card_pages(db, card, batch["units"], tree)
-    if card.get("folder_id") or card.get("exclude_folders"):
+    if card.get("folder_id") or card.get("exclude_folders") or card.get("page_ids") is not None:
         documents = _in_the_cards_folders(db, card, documents, tree)
     if card["card"] == "catalogue":  # last, over every page the run covered; a folder already described is left
         from fichero_server.recipes.done import pages_for

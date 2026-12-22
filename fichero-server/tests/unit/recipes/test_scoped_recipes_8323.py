@@ -102,3 +102,21 @@ def test_a_recipe_that_carries_code_or_a_key_is_refused_whatever_its_scope(tmp_p
     with pytest.raises(ValueError, match="never code or credentials"):
         scoped.write(tmp_path, [{**SPANISH, "recipe": {"steps": [{"api_key": "x"}]}}])
     assert not (tmp_path / "recipe" / scoped.FILE).exists()
+
+
+def test_a_start_splits_its_runs_by_recipe_and_each_run_keeps_its_own_pages():
+    own = [{"steps": ["read"], "card": "workflow", "model": "own-reader"}]
+    pages = [PageFacts("p1", "Spanish", "Latn"), PageFacts("p2", "Latin", "Latn"), PageFacts("p5", "Greek", "Grek")]
+    es = {**SPANISH, "recipe": {"id": "es-recipe"}}
+    runs = scoped.split_runs(own, pages, [es], {}, lambda recipe: [{"steps": ["read"], "card": "workflow", "model": recipe["id"]}])
+    assert [(r["origin"]["recipe_id"], r["page_ids"]) for r in runs] == [(None, ["p2", "p5"]), ("es", ["p1"])]
+    assert runs[1]["origin"]["reader"] == "es-recipe"
+    assert scoped.split_runs(own, pages, [], {}, None) is own
+
+
+def test_a_run_with_page_ids_keeps_only_those_pages():
+    from fichero_server.recipes import runner
+
+    card = {"page_ids": ["p1", "p3"]}
+    assert runner._in_the_cards_folders(None, card, ["p1", "p2", "p3"], {}) == ["p1", "p3"]
+    assert runner._in_the_cards_folders(None, {"page_ids": []}, ["p1"], {}) == []
