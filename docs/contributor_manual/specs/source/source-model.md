@@ -1301,7 +1301,7 @@ that day). How to read it:
 
 #### Step 0.2 — The store survives a spilled query (#6272)
 - Behaviours: `source.store.duckdb-spill-survives-a-query`
-- Tests: test_duckdb_spill_survives_a_query_6272.py (to write)
+- Tests: fichero-server/tests/unit/db/test_duckdb_spill_survives_a_query_6272.py
 - Lines in: `source-model.md`
 - Size: S
 
@@ -1955,8 +1955,13 @@ action record holding a researcher's words is ruled out.
   the manager. An embed that carries on after the close fails cleanly on its next statement. Closing twice is
   harmless. `db_manager.close_database` takes the library out under its lock and closes it outside. *Test:*
   `fichero-server/tests/unit/db/test_close_closes_the_embed_worker_6238.py::test_closing_a_library_closes_the_embed_worker_it_opened`, `::test_a_close_while_the_library_is_mid_statement_waits_for_it`.
-- `source.store.duckdb-spill-survives-a-query` — **[GAP]** (#6272) a query that spills to DuckDB's temp directory keeps its spill
+- `source.store.duckdb-spill-survives-a-query` — **[OK]** (#6272) a query that spills to DuckDB's temp directory keeps its spill
   file until the query ends: GET children of a large folder must not return 500 "Could not read enough bytes". Not reproduced or built.
+  Built: reproduced; every instance spilled into the one `fichero-duckdb-spill` folder, and DuckDB names its spill files the
+  same in each (`duckdb_temp_storage_DEFAULT-0.tmp`), so a second library that spilled and closed overwrote and then
+  deleted the first one's files mid-query. Each instance now spills into a folder of its own under it
+  (`duckdb_session.instance_spill_directory`: the process id, a hash of the file and the folder's name), which DuckDB
+  makes and removes at close. *Test:* `fichero-server/tests/unit/db/test_duckdb_spill_survives_a_query_6272.py::test_a_spilled_query_reads_to_the_end_while_another_library_spills_and_closes`.
 - `source.store.a-closed-database-stays-closed` — **[OK]** (#6238) a `Database` that was closed refuses every later
   statement with DuckDB's closed-connection error and never reopens: DuckDB reads "closed" as "invalidated", and the
   reconnect that answers an invalidated connection refuses one the library closed. A store outlives a close and reopen
