@@ -24,10 +24,10 @@ from typing import Callable
 
 from fichero_builder import journal
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
-from fichero_builder.train_size import AREAS, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
+from fichero_builder.train_size import next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
-KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "max_steps_by_area", "overlap", "whole_tests", "security_perf", "side_by_side",
+KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
         "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "areas_at_once", "infra_is_not_red", "python_at_once",
         "overlap_min_green", "gather_min", "lone_wait_min", "hosted_track", "hosted_min_steps", "reds_list", "reds_never", "reds_fix_after_min", "reds_max", "reds_expire_h"}
 REUSED_RUNGS = ("guards", "whole-tests", "unit", "security", "perf")  # the rungs with no app build: a green one says the same of the same tree
@@ -47,7 +47,6 @@ class Cfg:
     overlap: int = 1  # local.train.second-train-on-the-first: 2 = a second train may run on the first one's candidate; 1 = one at a time
     overlap_min_green: int = 4  # the second train needs this many of the area's last 5 trains green; 0 = whenever a build runner is free (owner 2026-12-06: use every machine)
     max_steps: int = 6  # local.train.size-follows-the-last-result: the most steps one train takes; its size halves after a red, doubles after a green
-    max_steps_by_area: dict = field(default_factory=dict)  # local.train.size-follows-the-last-result: an area's own cap in place of max_steps ({app = 3}); live, read every tick
     whole_tests: bool = False  # local.check.red-on-base-changed-tests-only: the steps owe their whole-tests dirs to the train, which runs them once
     security_perf: bool = False  # local.train.security-and-perf-once: a step runs the added-line lints only; the train the scanners and perf
     scans_at_tip: bool = False  # [train].security_perf = "tip" (local.tip.watch-runs-everything): steps owe the scanners and perf to the tip watch, not the train
@@ -78,7 +77,7 @@ def load(rules: dict) -> Cfg:
     if unknown := sorted(set(t) - KEYS - {"docs", "app", "other"}):
         raise ValueError(f"harness.toml [train]: unknown keys {unknown}")
     cfg = Cfg(enabled=bool(t.get("enabled", True)), min_steps=int(t.get("min_steps", 4)), max_wait_min=float(t.get("max_wait_min", 45)),
-              max_run_min=float(t.get("max_run_min", 30)), max_steps=int(t.get("max_steps", 6)), max_steps_by_area={str(a): n for a, n in dict(t.get("max_steps_by_area", {})).items()}, overlap=int(t.get("overlap", 1)),
+              max_run_min=float(t.get("max_run_min", 30)), max_steps=int(t.get("max_steps", 6)), overlap=int(t.get("overlap", 1)),
               whole_tests=bool(t.get("whole_tests", False)), security_perf=t.get("security_perf", False) in (True, "train"),
               scans_at_tip=t.get("security_perf") == "tip",
               side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
@@ -102,8 +101,6 @@ def load(rules: dict) -> Cfg:
         raise ValueError("harness.toml [train]: size_floor is 0 (off) or more, size_min is 1 (no floor) or more")
     if cfg.min_steps < 1 or cfg.max_steps < 1 or cfg.max_wait_min <= 0 or cfg.max_run_min <= 0:
         raise ValueError("harness.toml [train]: min_steps and max_steps must be at least 1, max_wait_min and max_run_min above 0")
-    if bad := {a: n for a, n in cfg.max_steps_by_area.items() if a not in AREAS or not isinstance(n, int) or isinstance(n, bool) or n < 1}:
-        raise ValueError(f"harness.toml [train]: max_steps_by_area names the areas {list(AREAS)} with a whole number of 1 or more: {bad}")
     from fichero_builder import train_areas
     return train_areas.apply(cfg, t)
 

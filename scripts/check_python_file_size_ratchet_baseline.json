@@ -3,7 +3,7 @@
     "fichero-builder/fichero_builder/check_tool.py": 5583,
     "fichero-builder/fichero_builder/console.py": 1597,
     "fichero-builder/fichero_builder/queue.py":     6856,
-    "fichero-builder/fichero_builder/train.py": 1711,
+    "fichero-builder/fichero_builder/train.py": 1708,
     "fichero-cli/src/fichero_cli/__main__.py": 4772,
     "fichero-cli/src/fichero_cli/client.py": 2502,
     "fichero-server/src/fichero_server/api/main.py": 3315,

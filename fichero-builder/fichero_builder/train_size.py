@@ -1,12 +1,12 @@
 """local.train.size-follows-the-last-result: the size of the next train, and the most steps one train of an area takes."""
 from __future__ import annotations
 
-AREAS = ("docs", "app", "other")
+from fichero_builder import train_areas
 
 
 def cap(cfg, area: str = "") -> int:
-    """The most steps a train of `area` takes: `[train].max_steps_by_area[area]`, else `max_steps` (no area, or one not listed)."""
-    return cfg.max_steps_by_area.get(area, cfg.max_steps)
+    """The most steps a train of `area` takes: `[train.<area>].max_steps`, else `[train].max_steps` (no area, or one without a table)."""
+    return train_areas.overlay(cfg, area).max_steps
 
 
 def verdict(res) -> str:

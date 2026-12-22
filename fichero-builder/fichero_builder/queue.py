@@ -3981,7 +3981,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     elif not _is_due(waiting, RECENT[-5:], base_tid, TRAIN[0].hosted_min_steps if hosted else 0):
         return None
     sizes = _mem(area)[0]
-    top, size = (t := train_size.cap(TRAIN[0], area)), min(sizes[0] or t, t)  # the area's own cap (`[train].max_steps_by_area`), else max_steps
+    top, size = (t := train_size.cap(TRAIN[0], area)), min(sizes[0] or t, t)  # the area's own cap (`[train.<area>].max_steps`), else max_steps
     if TRAIN[0].size_floor:  # the floor: the memory's size never leaves green, cleared steps waiting (one named in a red rides alone or waits)
         eligible = [p for p in waiting if p[1].get("train_red_head") != p[1].get("head")]
         floor = min(TRAIN[0].size_floor, top, len(eligible))

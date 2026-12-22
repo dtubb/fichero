@@ -2337,10 +2337,10 @@ def test_areas_at_once_is_a_live_key_off_by_default_and_idle_without_by_area():
 
 @pytest.mark.parametrize("area, boards", [("app", 3), ("docs", 8)])
 def test_a_size_memory_above_the_areas_cap_boards_the_cap_and_another_area_keeps_its_size(world, area, boards):
-    """local.train.size-follows-the-last-result: with max_steps_by_area app = 3 a memory of 8 on app boards 3; docs boards its 8."""
+    """local.train.size-follows-the-last-result: with [train.app] max_steps = 3 a memory of 8 on app boards 3; docs boards its 8."""
     tmp, clock = world
     _waiting_n(tmp, 8)
-    queue.TRAIN[0] = train.Cfg(min_steps=1, max_steps=8, by_area=True, max_steps_by_area={"app": 3})
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_steps=8, by_area=True, areas={"app": {"max_steps": 3}})
     queue.TRAIN_SIZE[0] = 8
     queue.AREA_MEM["docs"] = ([8], [])
     lanes = queue.load()
