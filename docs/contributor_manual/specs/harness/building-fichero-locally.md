@@ -871,8 +871,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
 - `local.watchdog.slow-work` [OK] (#6589) — every tick the loop looks for work taking too long, in the lanes it is running only:
   in `[loop].only`, not paused, the cursor step sent, done, checking, reviewing or fixing (a parked, held, queued or blocked step
   is never judged). Three causes: a running step past twice its lane's median land time (`nightly.median_land_s`, from its LATEST
-  `sent` row, so a retry or restart starts the clock again), a working session whose log has not grown for 20
-  minutes (#8259: `live/<lane>.json` `progress`, written by `builder run` when the session log last grew; a tmux repaint is not progress; the 3 h `sent` alert counts the same growth), and a rung of the lane's CURRENT check (its key ends in the cursor step's head) that started after this loop did and
+  `sent` row, so a retry or restart starts the clock again), a working session whose tmux window has shown no output for 20
+  minutes, and a rung of the lane's CURRENT check (its key ends in the cursor step's head) that started after this loop did and
   has run past its timeout: the rung's own whole-rung figure (`build_timeout_s`, `[check.security].timeout_s`), one hour when it
   has none (`guard_timeout_s` is per guard, perf's figure is not passed to its run), and never under one hour, since a rung's
   wall time includes its wait for a lock. A rung-start from a check that died with an earlier loop never ends and is never a
@@ -883,7 +883,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `watchdog` row naming the alert; after that the cause is the person's. A cause that ends is forgotten. An error in the
   watchdog is a `watchdog-error` row, never a stopped tick. Fixed 2026-11-25 after its first live tick raised 22 false alerts
   (paused and parked lanes, rung-starts of checks dead for days). Tests: `fichero-builder/tests/test_watchdog.py`, the real
-  cases in `::test_the_dead_rows_of_2026_11_25_and_lanes_the_loop_does_not_run_raise_nothing_and_one_live_slow_step_does`.
+  cases in `::test_the_dead_rows_of_2026_11_25_and_lanes_the_loop_does_not_run_raise_nothing_and_one_live_slow_step_does`. Built (#8259): the silent cause reads when the session log last grew (`live/<lane>.json` `progress`, written by `builder run`; a tmux repaint is not progress), and the 3 h `sent` alert counts the same growth.
 - `local.watchdog.pane-rules` [OK] (#8014) — two more rules read each watched lane's pane every tick. `unsent-draft`: the input
   line (the last `❯` line) has held an unsent message for over 5 minutes and the input line holds a collapsed `[Pasted text` marker:
   Enter is pressed and one `watchdog` row says so. Other undimmed text (a permission menu's `❯ 1. Yes`) gets no Enter, since Enter
