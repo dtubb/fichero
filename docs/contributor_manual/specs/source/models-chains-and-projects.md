@@ -3951,7 +3951,7 @@ Setup
 - `source.onboard.ground-truth-from-files` — **[PARTIAL]** (#4951, #5513) *Built (engine, 2026-10-06):
   a pass can be **marked ground truth** (`SegmentPass.ground_truth`; who made it stays the file,
   `external_import`), at import (`ground_truth` on `format.import`, `POST /api/documents/{id}/import` and
-  the folder import; off by default) or afterwards (`PUT /api/segments/passes/{id}/ground-truth`, the
+  the folder import; `true`/`false` is the person's answer, omitted the file's own description (ALTO `Processing`, PAGE `Metadata`, hOCR `ocr-system`, TEI `appInfo`/`revisionDesc`) or a set.yaml/manifest beside a chosen file decides, and when nothing says the response carries a `question` and the pass is left undeclared, never taken for a machine's; the description is kept on the pass as `import_description` beside `import_made`, #8394) or afterwards (`PUT /api/segments/passes/{id}/ground-truth`, the
   audited, undoable `segment.pass_ground_truth`). One question, `made_by_a_person`, makes a marked pass a
   person's for the bake-off's ground truth, the evaluation's reference (trust `person`) and the working
   pass; its file readings count as a person's (not `labelled_machine`). The readiness sentence names

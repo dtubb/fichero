@@ -304,7 +304,7 @@ def _action_format_import(db: Database, params: FormatImportParams, ctx: ActionC
         # Kept only once the file has been READ: an unreadable file leaves nothing behind (#5149).
         original=keep_original(db, path),
         ground_truth=params.ground_truth,
-        set_says=set_says_made(path),
+        set_says=None if params.uploaded else set_says_made(path),
     )
 
     if spec.name == "tei":
@@ -646,16 +646,48 @@ def file_positions(order: list[tuple[str, Any]], reading_order: list[str]) -> di
 IMPORT_QUESTION = "Are these transcriptions checked (ground truth) or machine readings?"
 
 _SET_FILES = ("set.yaml", "set.yml", "manifest.yaml", "manifest.yml", "manifest.json", "set.json")
-_SET_GROUND_TRUTH = re.compile(r"ground[\s_-]?truth(?!\s*[\"']?\s*:\s*(?:false|no)\b)", re.I)
+_SET_GT_KEY = re.compile(r"ground[\s_-]?truth", re.I)
+_SET_READ_LIMIT = 64 * 1024
+
+
+def _set_names_ground_truth(data: Any) -> bool:
+    """A set's own metadata names ground truth: a top-level key `ground truth` that is true, or a type, kind,
+    category, description or tags value that says so. Parsed, so a comment or a `false` never counts."""
+    if not isinstance(data, dict):
+        return False
+    for key, value in data.items():
+        if _SET_GT_KEY.fullmatch(str(key).strip()):
+            return value is True or str(value).strip().lower() in ("true", "yes")
+    for key in ("type", "kind", "category", "description", "tags", "keywords"):
+        value = data.get(key)
+        text = " ".join(map(str, value)) if isinstance(value, list) else str(value or "")
+        if _SET_GT_KEY.search(text):
+            return True
+    return False
 
 
 def set_says_made(path: Path) -> tuple[str, str] | None:
-    """What the file's SET says (#8394): `("corrected", "set.yaml")` when a set.yaml or manifest beside the file
-    (or one folder up) names it ground truth; None when there is none or it says nothing about it."""
+    """What the file's SET says (#8394): `("corrected", "set.yaml")` when a set.yaml or manifest beside a
+    person-chosen file (or one folder up) names it ground truth; None otherwise. Never called for an upload:
+    its folder is a fresh temp directory and the one above it is shared."""
+    import json
+
+    import yaml
+
     for folder in (path.parent, path.parent.parent):
         for name in _SET_FILES:
             candidate = folder / name
-            if candidate.is_file() and _SET_GROUND_TRUTH.search(candidate.read_text(encoding="utf-8", errors="replace")):
+            if not candidate.is_file():
+                continue
+            with candidate.open("rb") as fh:
+                raw = fh.read(_SET_READ_LIMIT).decode("utf-8", errors="replace")
+            try:
+                data = json.loads(raw) if name.endswith(".json") else yaml.safe_load(raw)
+            except ValueError:
+                continue
+            except yaml.YAMLError:
+                continue
+            if _set_names_ground_truth(data):
                 return "corrected", name
     return None
 

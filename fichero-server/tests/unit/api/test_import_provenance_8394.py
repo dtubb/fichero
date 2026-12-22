@@ -100,3 +100,20 @@ def test_the_pass_menu_row_carries_the_provenance(db, tmp_path):
     _, row = _import(db, tmp_path, MACHINE)
     shown = pass_read_from_row(row)
     assert (shown.import_made, shown.import_description) == ("machine", row.import_description)
+
+
+def test_a_set_file_in_the_shared_folder_above_an_upload_is_not_read(db, tmp_path):
+    (tmp_path / "set.yaml").write_text("ground truth: true\n", encoding="utf-8")
+    inner = tmp_path / "upload"
+    inner.mkdir()
+    path = inner / "upload.xml"
+    path.write_text(ALTO.format(processing=""), encoding="utf-8")
+    doc = _doc(db)
+    result = registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(path), "uploaded": True}, PERSON)
+    assert db.get(SegmentPass, result.result["pass_id"]).import_made is None
+
+
+def test_a_comment_or_a_false_in_the_set_does_not_make_it_ground_truth(db, tmp_path):
+    (tmp_path / "set.yaml").write_text("# not ground truth\nname: x\nground_truth: false\n", encoding="utf-8")
+    _, row = _import(db, tmp_path, "")
+    assert row.import_made is None

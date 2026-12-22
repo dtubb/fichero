@@ -11,8 +11,8 @@ import re
 
 #: Words a file uses when a person checked or wrote the text.
 _PERSON = re.compile(
-    r"ground[\s_-]?truth|\bGT\b|corrected|proofread|manual(?:ly)?|hand[\s-]?(?:checked|corrected|transcri\w*)|"
-    r"transcribed by|verified|validated|checked by|contentModification|postOperation",
+    r"ground[\s_-]?truth|\bGT\b|corrected|proofread|hand[\s-]?(?:checked|corrected|transcri\w*)|"
+    r"transcribed by|checked by|contentModification|postOperation",
     re.I,
 )
 #: Words that name software, for a PAGE `Creator` that could equally be a person's name.
