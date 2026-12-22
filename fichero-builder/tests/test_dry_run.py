@@ -935,8 +935,8 @@ def test_the_ended_session_s_figures_are_not_recorded_again_for_its_successor(ro
 
 def test_a_successor_never_reads_its_predecessor_s_session_file_as_its_own(root):
     """#8415, the 2026-12-19 sequence: the ended session's file read again with figures that moved a little was taken as the successor's: it handed off again about 30 s later and wrote the same cost row."""
-    ready = {**HEALTHY, "file": "a.jsonl", "idle": True, "turns": 160, "tokens": 7105669, "last_text": "HANDOFF READY"}
-    end, rows = _handoff_run(root, [ready, {**ready, "tokens": 7105700}, {**ready, "tokens": 7105800}, {**HEALTHY, "file": "b.jsonl", "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    ready = {**HEALTHY, "file": "a.jsonl", "idle": True, "turns": 160, "tokens": 9000, "last_text": "HANDOFF READY"}
+    end, rows = _handoff_run(root, [ready, {**ready, "tokens": 9030}, {**ready, "tokens": 9100}, {**HEALTHY, "file": "b.jsonl", "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
     assert end == "done"
     assert [(e["generation"], e["end"], e["turns"]) for e in rows if e["event"] == "cost"] == [(1, "handoff", 160), (2, "done", 1)], "one cost row per session file, none repeated"
 
