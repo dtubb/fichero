@@ -586,9 +586,9 @@ A move is a move: no behaviour changes in the batch that moves a file.
 - `code-org.core.cluster-first-leaves` [GAP] — The first cluster proves the path end to end and is chosen to be
   boring: thirteen files that name no other app file, each with a same-name test file that needs no app helper, about
   166 tests. `Selection/SelectionGrammar.swift`, `Models/PaneList.swift`, `Models/SidebarColumnState.swift`,
-  `Models/SegmentSelection.swift`, `Models/SegmentSelectionGestures.swift`, `Models/RegionEditTarget.swift`,
-  `Models/CanvasArrangementBounds.swift`, `Models/BoxResize.swift`, `Models/CandidateFit.swift`,
-  `Models/ReadySections.swift`, `Services/AccessError.swift`, `Services/EngineRestartPolicy.swift`,
+  `Models/SegmentSelection.swift`, `Models/SegmentSelectionGestures.swift`, `FicheroCore/RegionEditTarget.swift`,
+  `FicheroCore/CanvasArrangementBounds.swift`, `Models/BoxResize.swift`, `Models/CandidateFit.swift`,
+  `FicheroCore/ReadySections.swift`, `Services/AccessError.swift`, `Services/EngineRestartPolicy.swift`,
   `Services/StaleEngineSweep.swift`. The app builds, the hosted tests are green without them, and `swift test` is
   green with them (#1944; issue to file). Test (to write): the thirteen moved test files under
   fichero/fichero-core/Tests/FicheroCoreTests/ (`SelectionGrammarTests.swift` first).

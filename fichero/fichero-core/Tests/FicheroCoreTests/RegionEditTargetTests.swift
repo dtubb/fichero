@@ -1,4 +1,4 @@
-@testable import Fichero
+import FicheroCore
 import Testing
 
 /// `source.app.edits-name-the-chosen-pass` (#4954).
