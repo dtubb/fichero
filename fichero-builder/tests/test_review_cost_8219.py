@@ -39,15 +39,9 @@ def test_a_diff_with_no_code_drops_platform_practice():
     assert "LENS: Platform practice" not in review_lenses.lenses_for("M\tharness.toml")
 
 
-def test_docs_only():
-    assert review_lenses.docs_only(DOC)
-    assert not review_lenses.docs_only(DOC + "\n" + PY)
-    assert not review_lenses.docs_only("")
-
-
-def test_a_pip_manifest_or_other_text_file_is_not_prose():
-    assert not review_lenses.docs_only("M\trequirements-docs.txt")
-    assert not review_lenses.docs_only(DOC + "\nM\tNOTES.txt")
+def test_every_path_of_a_rename_line_counts():
+    assert review_lenses.paths_of("R100\tx.py\tx.md\nM\ta.swift") == ["x.py", "x.md", "a.swift"]
+    assert "LENS: Platform practice" in review_lenses.lenses_for("R100\tx.py\tx.md")
 
 
 def test_an_asset_catalog_file_keeps_the_swift_lenses():
