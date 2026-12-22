@@ -34,7 +34,8 @@ final class ByteCacheWiringTests: XCTestCase {
                 status = 500
             } else if path.hasSuffix("/renditions") {
                 type = "application/json"
-                body = Data(#"{"count":1,"items":[{"id":"d-o","document_id":"d","role":"original","path":"o.png","is_primary":true}]}"#.utf8)
+                let item = #"{"id":"d-o","document_id":"d","role":"original","path":"o.png","is_primary":true}"#
+                body = Data(#"{"count":1,"items":[\#(item)]}"#.utf8)
             } else if path.hasSuffix("/content") {
                 type = "image/png"
             }

@@ -61,7 +61,7 @@ struct ToolInstallLocationTests {
         let off = ToolInstallLocation(directory: "/h/me/.local/bin", needsCreating: true, onPath: false)
         #expect(off.pathSentence(home: home).contains("is not on your PATH"))
         #expect(off.pathSentence(home: home).contains("export PATH=\"$HOME/.local/bin:$PATH\""))
-        let on = ToolInstallLocation(directory: "/usr/local/bin", needsCreating: false, onPath: true)
-        #expect(on.pathSentence(home: home).contains("is on your PATH"))
+        let listed = ToolInstallLocation(directory: "/usr/local/bin", needsCreating: false, onPath: true)
+        #expect(listed.pathSentence(home: home).contains("is on your PATH"))
     }
 }
