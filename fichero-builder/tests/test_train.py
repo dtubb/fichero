@@ -1962,3 +1962,25 @@ def test_a_swift_held_on_an_all_app_train_does_not_wait_for_the_sibling_rungs(tm
     finally:
         release.set()
     assert r.result == "swift-held" and _t.time() - t0 < 10
+
+
+def test_six_steps_fourth_breaks_test_target():
+    """local.train.compile-red-bisects-builds-only: a candidate that fails to compile on a compiling base is bisected by builds alone (no
+    test run per prefix, no single-step searches); the first breaking step goes back with the diagnostic, the rest are judged again."""
+    diag = "RED: swift-tests: the test target did not compile\nFicheroTests/ATests.swift:12:5: error: cannot find 'gone' in scope\n"
+    seen = []
+
+    def rung(name, cand, only=()):
+        seen.append((name, cand, tuple(only)))
+        broken = "d" in cand.split("+") and cand != ""
+        if name in ("swift-tests", "swift-compile") and broken:
+            return False, diag
+        return True, "ok"
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abcdef"], merge=lambda heads: ("+".join(heads), {}), rung=rung,
+                        rungs_for=lambda heads: ["build", "swift-tests", "unit"], tid="t", touches_swift=lambda h: True)
+    assert set(r.back) == {"l/d"} and "cannot find 'gone' in scope" in r.back["l/d"]["findings"]
+    assert r.landed == ["l/a", "l/b", "l/c", "l/e", "l/f"] and r.result == "red"
+    assert not any(o for _n, _c, o in seen), "no single-step search with named cases"
+    prefixes = [c for n, c, _o in seen if n == "swift-compile"]
+    assert prefixes and not any(n == "swift-tests" and c in ("a+b", "a+b+c", "a+b+c+d") for n, c, _o in seen), "no test run per prefix"
+    assert [c for n, c, _o in seen if n == "swift-tests"][-1] == "a+b+c+e+f", "the rest is judged again"

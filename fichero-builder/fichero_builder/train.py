@@ -30,7 +30,7 @@ KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "ove
 REUSED_RUNGS = ("guards", "whole-tests", "unit", "security", "perf")  # the rungs with no app build: a green one says the same of the same tree
 TRAIN_GREENS = "train-greens.json"  # {key: {train, rung, ts}}: the green rungs of the last trains, by tree, base, steps and rules
 TRAIN_GREENS_KEPT = 200
-SWIFT_CHAIN = ("build", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
+SWIFT_CHAIN = ("build", "swift-compile", "swift-tests", "ui", "ui-smoke")  # local.train.rungs-side-by-side: the rungs that need the app build; the rest run beside them
 LONGEST_FIRST = ("whole-tests", "unit", "guards", "security", "perf")  # local.train.python-rungs-at-once: with fewer slots than rungs the longest rungs start first
 CAND: dict = {}  # tid -> its first candidate merge, once made: a second train's base (local.train.second-train-on-the-first)
 
@@ -454,8 +454,9 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
     cur = [res.candidate, len(keep)]  # the candidate being judged and how many steps it holds: a rest merge replaces it
     rest_names = names[min(names.index(r[0]) for r in reds if r[0] in names):] if any(r[0] in names for r in reds) else list(names)
 
-    def bisect(name, tail):
-        """The red rung over prefixes of the remaining steps; the step that turns it red is the culprit."""
+    def bisect(name, tail, via=None):
+        """The red rung over prefixes of the remaining steps (`via`: another, cheaper rung that shows the same red); the step that turns it red is the culprit."""
+        probe = via or name
         tails, lo, hi = {len(remaining): tail}, 1, len(remaining)
         while lo < hi:
             mid = (lo + hi) // 2
@@ -464,8 +465,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
                 res.bisect.append(f"prefix {mid}: does not merge again; stopped")
                 return "none", {}, None, True
             res.extra_runs += 1
-            r = reds_of([name], c, "bisect")
-            res.bisect.append(f"prefix {mid}: {'red' if r else 'green'} on {name}")
+            r = reds_of([probe], c, "bisect")
+            res.bisect.append(f"prefix {mid}: {'red' if r else 'green'} on {probe}")
             if r:
                 hi, tails[mid] = mid, r[0][1]
             else:
@@ -576,6 +577,11 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             if backs:
                 res.bisect.append(f"security: sent back {', '.join(backs)}; the rest go on")
                 return "back", backs, None, False
+        from fichero_builder import check_tool
+        if name == "swift-tests" and not new and not cases(tail) and check_tool.SOURCE_ERROR.search(tail):
+            # local.train.compile-red-bisects-builds-only: the candidate does not compile on a base that does: prefixes are built, never tested
+            res.bisect.append("swift-tests did not compile: the prefixes are built, not tested")
+            return bisect(name, tail, via="swift-compile")
         if name in ("swift-tests", "ui-smoke") and touches_swift is not None:  # never a prefix bisect on Swift (the UI smoke set is a UI build and run per prefix) (train-20261126-192626)
             return find(name, tail, new, touches_swift)
         if name in ("whole-tests", "guards") and new and touches is not None:
@@ -1461,6 +1467,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if name == "guards":
                 return guards_against_base(check_tool.guards(tree, replace(cfg, guards_by_diff=True), files),
                                            lambda reds: guards_on(base, reds))
+            if name == "swift-compile":  # build-for-testing alone, no test run (local.train.compile-red-bisects-builds-only)
+                r = check_tool._build_one(tree, files, replace(cfg, parallel_builds=False), check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
+                return bool(r.get("ok")), ((r.get("results") or [{}])[0].get("errors") or r.get("stdout_tail") or "")[-3000:]
             types = check_tool.contract_types(repo, base, cand, files) if name == "swift-tests" else None
             sel = list(only) or (check_tool.swift_affected(tree, files, cfg, types) if name == "swift-tests" else None)
             if name == "swift-tests":
