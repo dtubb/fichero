@@ -1134,6 +1134,49 @@ def _vision_geometry_from_results(
 # =============================================================================
 
 
+def _draw_pdf_page(page, dpi: int):
+    """Draw one CGPDFPage at ``dpi`` on white and return the CGImage.
+
+    The page is drawn as a viewer shows it: its CropBox, turned by its own /Rotate. The bitmap is the displayed
+    size (width and height swapped for a quarter turn), and the drawing transform Quartz returns for the CropBox
+    carries the offset and the rotation; a bare scale clipped or shifted an offset CropBox and left a rotated page
+    unrotated (#8268). Returns None when the bitmap cannot be made."""
+    from Quartz import (  # noqa: PLC0415
+        CGBitmapContextCreate,
+        CGBitmapContextCreateImage,
+        CGColorSpaceCreateWithName,
+        CGContextConcatCTM,
+        CGContextDrawPDFPage,
+        CGContextFillRect,
+        CGContextSetRGBFillColor,
+        CGPDFPageGetBoxRect,
+        CGPDFPageGetDrawingTransform,
+        CGPDFPageGetRotationAngle,
+        CGRectMake,
+        kCGColorSpaceGenericRGB,
+        kCGImageAlphaPremultipliedLast,
+        kCGPDFCropBox,
+    )
+
+    box = CGPDFPageGetBoxRect(page, kCGPDFCropBox)
+    scale = dpi / 72.0
+    turned = CGPDFPageGetRotationAngle(page) % 180 == 90
+    width = max(1, int((box.size.height if turned else box.size.width) * scale))
+    height = max(1, int((box.size.width if turned else box.size.height) * scale))
+    ctx = CGBitmapContextCreate(
+        None, width, height, 8, width * 4, CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB),
+        kCGImageAlphaPremultipliedLast,
+    )
+    if not ctx:
+        return None
+    CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0)
+    rect = CGRectMake(0, 0, width, height)
+    CGContextFillRect(ctx, rect)
+    CGContextConcatCTM(ctx, CGPDFPageGetDrawingTransform(page, kCGPDFCropBox, rect, 0, False))
+    CGContextDrawPDFPage(ctx, page)
+    return CGBitmapContextCreateImage(ctx)
+
+
 def _render_pdf_page_to_cgimage(pdf_path: str, page_index: int = 0, dpi: int = 300):
     """Render a PDF page to a CGImage at the given DPI.
 
@@ -1144,15 +1187,6 @@ def _render_pdf_page_to_cgimage(pdf_path: str, page_index: int = 0, dpi: int = 3
         CGPDFDocumentCreateWithURL,
         CGPDFDocumentGetPage,
         CGPDFDocumentGetNumberOfPages,
-        CGPDFPageGetBoxRect,
-        kCGPDFMediaBox,
-        CGBitmapContextCreate,
-        CGBitmapContextCreateImage,
-        CGContextDrawPDFPage,
-        CGContextScaleCTM,
-        kCGColorSpaceGenericRGB,
-        CGColorSpaceCreateWithName,
-        kCGImageAlphaPremultipliedLast,
     )
     from Foundation import NSURL
 
@@ -1166,36 +1200,7 @@ def _render_pdf_page_to_cgimage(pdf_path: str, page_index: int = 0, dpi: int = 3
     if not page:
         raise ValueError(f"PDF page {page_index + 1} not found in: {pdf_path}")
 
-    # Get page dimensions at 72 DPI (PDF default) and scale to target DPI
-    media_box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox)
-    scale = dpi / 72.0
-    width = int(media_box.size.width * scale)
-    height = int(media_box.size.height * scale)
-
-    color_space = CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB)
-    ctx = CGBitmapContextCreate(
-        None,
-        width,
-        height,
-        8,
-        width * 4,
-        color_space,
-        kCGImageAlphaPremultipliedLast,
-    )
-    if not ctx:
-        raise ValueError(f"Failed to create bitmap context for PDF: {pdf_path}")
-
-    # White background
-    from Quartz import CGContextSetRGBFillColor, CGContextFillRect, CGRectMake
-
-    CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0)
-    CGContextFillRect(ctx, CGRectMake(0, 0, width, height))
-
-    # Scale and draw the PDF page
-    CGContextScaleCTM(ctx, scale, scale)
-    CGContextDrawPDFPage(ctx, page)
-
-    cg_image = CGBitmapContextCreateImage(ctx)
+    cg_image = _draw_pdf_page(page, dpi)
     if not cg_image:
         raise ValueError(f"Failed to render PDF page to image: {pdf_path}")
 
@@ -2223,23 +2228,7 @@ def _batch_render_pdf_pages_to_cgimages(pdf_path: str, dpi: int = 300):
     Compared to calling _render_pdf_page_to_cgimage per page, this avoids
     O(N) CGPDFDocumentCreateWithURL calls for an N-page document.
     """
-    from Quartz import (  # noqa: PLC0415
-        CGPDFDocumentCreateWithURL,
-        CGPDFDocumentGetPage,
-        CGPDFDocumentGetNumberOfPages,
-        CGPDFPageGetBoxRect,
-        kCGPDFMediaBox,
-        CGBitmapContextCreate,
-        CGBitmapContextCreateImage,
-        CGContextDrawPDFPage,
-        CGContextScaleCTM,
-        kCGColorSpaceGenericRGB,
-        CGColorSpaceCreateWithName,
-        kCGImageAlphaPremultipliedLast,
-        CGContextSetRGBFillColor,
-        CGContextFillRect,
-        CGRectMake,
-    )
+    from Quartz import CGPDFDocumentCreateWithURL, CGPDFDocumentGetNumberOfPages, CGPDFDocumentGetPage  # noqa: PLC0415
     from Foundation import NSURL  # noqa: PLC0415
 
     url = NSURL.fileURLWithPath_(pdf_path)
@@ -2249,30 +2238,13 @@ def _batch_render_pdf_pages_to_cgimages(pdf_path: str, dpi: int = 300):
 
     num_pages = CGPDFDocumentGetNumberOfPages(pdf_doc)
     cg_images = []
-    scale = dpi / 72.0
 
     for page_index in range(num_pages):
         page = CGPDFDocumentGetPage(pdf_doc, page_index + 1)
         if not page:
             cg_images.append(None)
             continue
-        media_box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox)
-        width = int(media_box.size.width * scale)
-        height = int(media_box.size.height * scale)
-        color_space = CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB)
-        ctx = CGBitmapContextCreate(
-            None, width, height, 8, width * 4, color_space,
-            kCGImageAlphaPremultipliedLast,
-        )
-        if not ctx:
-            cg_images.append(None)
-            continue
-        CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0)
-        CGContextFillRect(ctx, CGRectMake(0, 0, width, height))
-        CGContextScaleCTM(ctx, scale, scale)
-        CGContextDrawPDFPage(ctx, page)
-        cg_image = CGBitmapContextCreateImage(ctx)
-        cg_images.append(cg_image if cg_image else None)
+        cg_images.append(_draw_pdf_page(page, dpi) or None)
 
     # ponytail: small LRU for same-PDF fan-out; explicit render cache if
     # cross-run PDF reuse ever matters.
@@ -3366,7 +3338,7 @@ def _pdf_page_to_data_uri(file_path: str, page_index: int = 0, max_dimension: in
 
     Rasterises only that page through Quartz, so the LLM vision path receives a
     proper raster image instead of raw PDF bytes.
-    Falls back to a simple PIL open attempt on non-macOS hosts (CI / Linux).
+    Falls back to pdfium drawing the same page at the same dpi and size cap when Quartz is missing or fails.
 
     Args:
         file_path: Path to the PDF file.
@@ -3388,30 +3360,24 @@ def _pdf_page_to_data_uri(file_path: str, page_index: int = 0, max_dimension: in
         return _cgimage_to_data_uri(cg_image, max_dimension=max_dimension)
 
     except Exception as quartz_err:
-        # Non-macOS host (CI / Linux): Quartz not available.
-        # Attempt a PIL fallback — not visually identical but better than
-        # sending raw PDF bytes to the LLM.
+        # Quartz is missing (CI / Linux) or failed on this page.
         logger.warning(
-            "Quartz PDF renderer unavailable (%s); falling back to PIL for page %d of %s",
+            "Quartz PDF renderer unavailable (%s); falling back to pdfium for page %d of %s",
             quartz_err,
             page_index,
             Path(file_path).name,
         )
         try:
-            from PIL import Image
-            img = Image.open(file_path)
-            buf = io.BytesIO()
-            # JPEG here too: this fallback feeds the same provider call as the
-            # Quartz path, so it must not quietly be the one that still sends a
-            # multi-megabyte PNG on a host without Quartz.
-            flatten_for_opaque_format(img).save(buf, format="JPEG", quality=95)
-            data = base64.b64encode(buf.getvalue()).decode("utf-8")
-            return f"data:image/jpeg;base64,{data}"
-        except Exception as pil_err:
+            from fichero_server.media.pdf_render import PdfPages  # noqa: PLC0415
+
+            with PdfPages(file_path) as pdf:
+                img = pdf.render(page_index, scale=300 / 72.0)
+            return _pil_image_to_data_uri(img, max_dimension)
+        except Exception as pdfium_err:
             raise ValueError(
                 f"Cannot render PDF page {page_index} to image: "
-                f"Quartz error: {quartz_err}; PIL error: {pil_err}"
-            ) from pil_err
+                f"Quartz error: {quartz_err}; pdfium error: {pdfium_err}"
+            ) from pdfium_err
 
 
 async def _pdf_page_to_data_uri_async(
@@ -3510,9 +3476,13 @@ def _cgimage_to_data_uri(cg_image, max_dimension: int = 2048) -> str:
     without compositing puts the page on a BLACK ground. The renderer fills
     white before drawing the page, so flattening is faithful to what was drawn.
     """
-    from PIL import Image
+    return _pil_image_to_data_uri(_cgimage_to_pil_image(cg_image), max_dimension)
 
-    img = _cgimage_to_pil_image(cg_image)
+
+def _pil_image_to_data_uri(img, max_dimension: int = 2048) -> str:
+    """Bound ``img`` to ``max_dimension`` on its long side, flatten it and return it as a JPEG data URI.
+    Both PDF renderers (Quartz and the pdfium fallback) size and encode through this one function."""
+    from PIL import Image
 
     if max_dimension > 0 and (img.width > max_dimension or img.height > max_dimension):
         img.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)

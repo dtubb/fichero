@@ -153,7 +153,10 @@ def test_pdf_page_to_data_uri_draws_only_the_requested_page_per_call(tmp_path):
     quartz.CGBitmapContextCreateImage = lambda _ctx: next(page_sequence)
     quartz.kCGColorSpaceGenericRGB = object()
     quartz.kCGImageAlphaPremultipliedLast = object()
-    quartz.kCGPDFMediaBox = object()
+    quartz.kCGPDFCropBox = object()
+    quartz.CGPDFPageGetRotationAngle = lambda _page: 0
+    quartz.CGPDFPageGetDrawingTransform = lambda *args: object()
+    quartz.CGContextConcatCTM = lambda *args, **kwargs: None
     quartz.CGRectMake = lambda *args: args
 
     foundation = ModuleType("Foundation")
