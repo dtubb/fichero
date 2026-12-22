@@ -1016,6 +1016,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/objects.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/ocr_cleanup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/organize_same_documents.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/output_quality.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/page_source.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/prepare_images.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/progress.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/quality.py
