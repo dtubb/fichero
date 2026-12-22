@@ -1,7 +1,7 @@
 """A PDF page the LLM vision path rasterises keeps its content (#8268).
 
 Quartz drew every page with a scale-only transform: a page with an offset CropBox was clipped or shifted and a
-rotated page was drawn unrotated. Quartz is asked for the page here, so these tests need macOS. When Quartz fails,
+rotated page was drawn unrotated. The Quartz tests are `macos_only`: the macOS job runs them, the Linux runners say why they skip. When Quartz fails,
 the fallback draws the requested page through pdfium (it used to open the file with Pillow, which returns no page
 or the wrong one)."""
 
@@ -11,6 +11,7 @@ import base64
 import io
 from unittest.mock import patch
 
+import pytest
 from PIL import Image
 
 from fichero_server.workflows.tools import vision_base
@@ -59,6 +60,7 @@ def _decode(uri: str) -> Image.Image:
     return Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))).convert("RGB")
 
 
+@pytest.mark.macos_only
 def test_quartz_keeps_all_four_corner_markers_of_mixed_rotated_and_cropped_pages(tmp_path):
     path = _pages(tmp_path)
     # Displayed size in points: the rotated page is turned, the cropped one is its CropBox.
@@ -88,6 +90,7 @@ def test_forced_quartz_failure_decodes_page_two_through_pdfium(tmp_path):
         assert _near(pixel, colour), _corners(img)
 
 
+@pytest.mark.macos_only
 def test_the_fallback_and_quartz_send_the_same_pixel_size(tmp_path):
     path = _pages(tmp_path)
     quartz = _decode(vision_base._pdf_page_to_data_uri(str(path), 3, max_dimension=1000))
