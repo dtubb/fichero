@@ -1220,8 +1220,8 @@ def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[
 
 
 def _git(repo, *args, cwd=None) -> subprocess.CompletedProcess:
-    from fichero_builder import land_tool
-    return subprocess.run([land_tool.GIT, "-C", str(cwd or repo), "-c", "user.name=fichero-builder-imac[bot]", "-c", "user.email=365710536+fichero-builder-imac[bot]@users.noreply.github.com", *args], capture_output=True, text=True)
+    from fichero_builder import journal, land_tool
+    with journal.Lock("train-worktree", what="the engine repo's train worktrees") if args[0] in ("worktree", "merge") else __import__("contextlib").nullcontext(): return subprocess.run([land_tool.GIT, "-C", str(cwd or repo), "-c", "user.name=fichero-builder-imac[bot]", "-c", "user.email=365710536+fichero-builder-imac[bot]@users.noreply.github.com", *args], capture_output=True, text=True)  # noqa: E701 (#8425: two trains worktree add/remove and merges never overlap)
 
 
 def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = (), rebake: Callable | None = None, tid: str = "") -> tuple[str, dict]:
@@ -1229,12 +1229,6 @@ def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = ()
     Returns the candidate sha (kept at `ref`) and {head: conflict text}. A conflict in only `generated` files (the contract identity)
     takes the train side, and `rebake(merge sha) -> {path: text} | None` re-bakes them into the merge commit; one `rebake` row
     (2026-11-26/27: kg-store 3.1, kg-readable 2.3, files-batch were each sent back for the identity files alone)."""
-    from fichero_builder import journal
-    with journal.Lock("train-worktree", what="the engine repo's train worktrees"):  # #8425: two trains' worktree add/remove and merges never overlap (index.lock)
-        return _git_merge_locked(repo, base, heads, ref, generated, rebake, tid)
-
-
-def _git_merge_locked(repo, base, heads, ref, generated, rebake, tid):
     wt = tempfile.mkdtemp(prefix="train-")
     conflicts: dict = {}
     try:

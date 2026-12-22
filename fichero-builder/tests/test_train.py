@@ -235,23 +235,23 @@ def test_two_trains_merging_at_once_on_one_repo_hit_no_index_lock(tmp_path, monk
         git(repo, "add", "."), git(repo, "commit", "-qm", name)
         heads.append(git(repo, "rev-parse", "HEAD"))
     git(repo, "checkout", "-q", "integration")
-    out, errs, live, peak, real = {}, [], [0], [0], train._git
+    out, errs, live, peak, real = {}, [], [0], [0], subprocess.run
     mu = threading.Lock()
 
-    def watched(r, *a, **k):  # worktree add/remove and merge: how many are in flight at once
-        mut = a[:2] == ("worktree", "add") or a[:2] == ("worktree", "remove") or a[0] == "merge"
+    def watched(cmd, *a, **k):  # worktree add/remove and merge: how many are in flight at once
+        mut = "merge" in cmd[-6:] or "worktree" in cmd[-6:]
         if mut:
             with mu:
                 live[0] += 1
                 peak[0] = max(peak[0], live[0])
             time.sleep(0.05)
         try:
-            return real(r, *a, **k)
+            return real(cmd, *a, **k)
         finally:
             if mut:
                 with mu:
                     live[0] -= 1
-    monkeypatch.setattr(train, "_git", watched)
+    monkeypatch.setattr(train.subprocess, "run", watched)
 
     def go(i):
         try:
