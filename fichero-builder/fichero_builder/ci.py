@@ -146,15 +146,16 @@ def billed(job: dict, cfg: Cfg) -> float:
     return m * (cfg.macos_multiplier if str(job.get("os", "")).startswith("macos") else 1)
 
 
-def record(jobs: list[dict], sha: str, cfg: Cfg, seen: set | None = None) -> None:
-    """One `ci` row `job` per completed job the builder started (by id, once): its billed minutes, or an Xcode Cloud build's hours."""
+def record(jobs: list[dict], sha: str, cfg: Cfg, seen: set | None = None, workflow: str = "") -> None:
+    """One `ci` row `job` per completed job the builder started (by id, once): its billed minutes, or an Xcode Cloud build's hours;
+    `workflow` (a file name, "" when not known) says whose minutes they are (#8324)."""
     have = seen if seen is not None else {r.get("job") for r in journal.read() if r.get("event") == "ci" and r.get("state") == "job"}
     for j in jobs:
         if j.get("id") in have or j.get("status") != "completed":
             continue
         have.add(j.get("id"))
         xc = j.get("kind") == "xcode"
-        journal.append("ci", state="job", job=j.get("id"), sha=sha, name=j.get("name", ""), kind="xcode" if xc else "actions",
+        journal.append("ci", state="job", job=j.get("id"), sha=sha, name=j.get("name", ""), kind="xcode" if xc else "actions", workflow=workflow,
                        minutes=0 if xc else billed(j, cfg), hours=round(float(j.get("seconds", 0)) / 3600, 3) if xc else 0)
 
 
@@ -163,6 +164,50 @@ def month(rows: list[dict], now: float | None = None) -> dict:
     key = time.strftime("%Y-%m", time.localtime(time.time() if now is None else now))
     got = [r for r in rows if r.get("event") == "ci" and r.get("state") == "job" and str(r.get("ts", ""))[:7] == key]
     return {"actions": sum(float(r.get("minutes", 0)) for r in got), "xcode": sum(float(r.get("hours", 0)) for r in got)}
+
+
+def busy_jobs(runs: list[dict], jobs_of: Callable[[str], list[dict]]) -> int:
+    """#8324: the jobs GitHub is running or holding right now, from the parsed `workflow_runs` of the runs list and `jobs_of(run id)`:
+    the not-completed jobs of the not-completed runs, counted from what the API says this moment, never from a tally. A completed run
+    is not asked about, whatever list it came in."""
+    return sum(1 for r in runs if r.get("status") != "completed" for j in jobs_of(r["id"]) if j.get("status") != "completed")
+
+
+def runner_fault(jobs: list[dict]) -> str:
+    """#8324: why a failed run is the runner's, not the code's: a job cancelled, timed out or never started, or whose first failed step
+    comes before the step that runs the tests or guards (checkout, set-up, install). '' when a job failed in the tests' own step or the
+    steps are not known."""
+    for j in jobs:
+        if j.get("conclusion") in INFRA:
+            return f"{j['conclusion']} ({j.get('name', '')})"
+        if j.get("conclusion") != "failure":
+            continue
+        steps = j.get("steps", [])
+        bad = next((i for i, s in enumerate(steps) if s.get("conclusion") == "failure"), None)
+        work = next((i for i, s in enumerate(steps) if TEST_STEP.search(s["name"])), None)
+        if bad is not None and (work is None or bad < work):
+            return f"step '{steps[bad]['name']}' failed before the tests ran"
+    return ""
+
+
+WORKFLOW_OF_TRY = {"tests": "python-check.yml", "guards": "guards.yml", "compile": "swift.yml", "swift-tests": "swift.yml", "swift-core": "swift.yml"}
+
+
+def by_workflow(rows: list[dict], now: float | None = None) -> dict:
+    """#8324 builder status: per workflow file, this calendar month's billed `minutes` of the jobs the builder recorded and the outcomes of
+    its tries: {workflow: {minutes, green, red, runner_fault, not_run}}. `runner_fault` = a run that failed before the code was judged."""
+    key = time.strftime("%Y-%m", time.localtime(time.time() if now is None else now))
+    out: dict = {}
+    row = lambda w: out.setdefault(w or "(not named)", {"minutes": 0.0, "green": 0, "red": 0, "runner_fault": 0, "not_run": 0})  # noqa: E731
+    for r in rows:
+        if str(r.get("ts", ""))[:7] != key:
+            continue
+        if r.get("event") == "ci" and r.get("state") == "job" and r.get("kind") != "xcode":
+            row(r.get("workflow", ""))["minutes"] += float(r.get("minutes", 0))
+        elif r.get("event") == "try" and r.get("kind") in WORKFLOW_OF_TRY:
+            o = row(WORKFLOW_OF_TRY[r["kind"]])
+            o["green" if r.get("ok") is True else "red" if r.get("ok") is False else "runner_fault" if r.get("fault") else "not_run"] += 1
+    return out
 
 
 def daily(cfg: Cfg, alert: Callable[[str], None], now: float | None = None) -> dict:

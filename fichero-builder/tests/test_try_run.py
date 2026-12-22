@@ -518,3 +518,19 @@ def test_a_collected_try_that_fell_back_runs_the_original_args_and_collect_with_
     assert m._try(_try_args(world, tests=[], collect=True)) == 0
     assert ran == [("guards", ["check_a"])]
     assert m._try(_try_args(world, collect=True)) == 2 and "REFUSED" in capsys.readouterr().out and len(ran) == 1
+
+
+def test_a_guards_run_that_failed_in_set_up_or_whose_every_red_guard_timed_out_is_a_runner_fault_not_a_red(world):
+    """#8324: 28 of 52 hosted Guards runs failed on 2026-12-21; a set-up step or a timeout is the runner's, so the worker is not told it is red."""
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "guards", ("check_a",)), h=RedHosted({77: _log("== check_a", "check_a timed out after 60 s", "GUARD check_a red")}), scan=_clean)
+    assert got["state"] == "none" and got["ok"] is None and "timed out" in got["fault"] and "run `builder-try` again" in got["why"], "the fallback switch is off: not red, not run locally"
+    (world["pinned"] / "harness.toml").write_text("[ci]\nmax_concurrent = 20\ntry_share = 8\ntry_wait_s = 30\ntry_local_fallback = true\n")
+
+    class SetupRed(RedHosted):
+        def jobs(self, run_id):
+            return [{"id": 5, "name": "guards", "conclusion": "failure", "steps": [{"name": "Install the engine", "conclusion": "failure"}, {"name": "Guards", "conclusion": ""}]}]
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "guards", ("check_a",)), h=SetupRed({}), scan=_clean)
+    assert got["state"] == "fell-back" and got["fell_back"] == "local" and got["ok"] is None and "Install the engine" in got["fault"] and "failed" not in got
+    h = RedHosted({77: _log("== check_a", "check_a timed out after 60 s", "GUARD check_a red")})
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "guards", ("check_a",)), h=h, scan=_clean)
+    assert got["state"] == "fell-back" and got["ok"] is None and "timed out" in got["fault"] and "failed" not in got
