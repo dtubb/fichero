@@ -681,15 +681,15 @@ def by_idleness(entries: tuple, cfg: Config, spread: bool = False) -> tuple:
     """`entries` (runner names) ordered by load per core from the fresh runner rows, the idlest first; an unreachable runner or one under
     `runner_min_free_ram_gb` free memory goes after the usable ones. Stable. By default "local" and an entry with no fresh row keep their
     places (the build hosts). `spread` (a ladder's runners, local.runners.spread-by-load): the idle runners (machines.IDLE_PER_CORE) first in
-    their given order, then the busier by load, the unusable, an entry with no fresh row last. No rows: unchanged."""
-    rows = _runner_rows()
-    if not rows:
+    their given order, then the busier by load, the unusable, an entry with no fresh row last. No rows: unchanged. A row with no load (failed probe, sweep) is unusable."""
+    if not (rows := _runner_rows()):
         return entries
-
     def key(e: str):
         r = rows.get(e)
-        per = r["load"] / max(1, r["cores"]) if r else 0.0
-        return (3, 0.0) if r is None else (2, 0.0) if not (r.get("reachable") and r.get("free_ram_gb", 0) >= cfg.runner_min_free_ram_gb) else (0, 0.0) if spread and per < machines_.IDLE_PER_CORE else (1, per)
+        if r is None or not (r.get("reachable") and r.get("free_ram_gb", 0) >= cfg.runner_min_free_ram_gb):
+            return (3 if r is None else 2, 0.0)
+        per = r["load"] / max(1, r["cores"])
+        return (0, 0.0) if spread and per < machines_.IDLE_PER_CORE else (1, per)
     ordered = iter(sorted((e for e in entries if spread or e in rows), key=key))
     return tuple(ordered) if spread else tuple(next(ordered) if e in rows else e for e in entries)
 

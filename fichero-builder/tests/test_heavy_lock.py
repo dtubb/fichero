@@ -640,3 +640,13 @@ def test_a_trains_linger_holds_the_build_lock_for_15_s_by_default(tmp_path):
     old = time.time() - 16
     os.utime(linger, (old, old))
     assert not check_tool._train_waiting(lp), "a linger older than 15 s holds nothing"
+
+
+def test_a_runner_row_without_load_an_unreachable_probe_or_a_sweep_row_sorts_last_and_does_not_raise(monkeypatch):
+    """A failed probe writes {"reachable": False} and a gate sweep writes a runner row with no load or cores: neither may break the pick."""
+    cfg = check_tool.Config(remotes=("imac:~/g", "pro:~/g", "m1:~/g"))
+    monkeypatch.setattr(check_tool.SLOT, "v", [0])
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": {"reachable": False, "detail": "ssh"}, "pro:~/g": {"event": "runner"}, "m1:~/g": _row_of(0.4)})
+    assert check_tool._runners_for_slot(cfg)[0] == "m1:~/g"
+    assert check_tool.by_idleness(cfg.remotes, cfg)[0] == "m1:~/g"
