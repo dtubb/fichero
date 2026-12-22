@@ -4373,6 +4373,8 @@ def swift_probe(root, cfg: Config) -> dict:
     case has already called `swift_down_ran` (the fact turns to recovering); a NOT RUN keeps the fact. One `swift-probe` row, the result
     kept in `swift-probe.json` for the rate and the alert."""
     t0 = time.time()
+    if not ((swift_down() or {}).get("down") or swift_benched()):  # #8420: a fit canary that ended the down fact cancels a probe still waiting to start
+        return {"at": t0, "ran": False, "ok": False, "why": "cancelled: Swift is no longer down"}
     r = swift_tests(root, cfg, bypass_bench=True)  # #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
     ran = not r.get("not_run") and not r.get("skipped") and not r.get("held")
     rec = {"at": t0, "ran": ran, "ok": bool(r.get("ok")), "why": "" if ran else (r.get("stdout_tail") or "")[:300]}
@@ -4438,8 +4440,10 @@ def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
     since = _swift_down_since(d, now)
     if d.get("down") and now - since >= SWIFT_DOWN_ALERT_S and last < since:
         _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: steps wait for it")
-    t = _PROBE_TICK[0]
-    if now - last >= SWIFT_PROBE_S and not (t and t.is_alive()) and build_lock_free(cfg):
+    t, c = _PROBE_TICK[0], _CANARY_TICK[0]
+    from . import queue  # lazy: queue imports this module
+    if now - last >= SWIFT_PROBE_S and not (t and t.is_alive()) and not (c and c.is_alive()) and not queue.train_running() and build_lock_free(cfg):  # #8420: a 9 min base probe beside the 15 s canary and a probe train held the build lock 552 s
+        _state_json_write(SWIFT_PROBE, {"at": now, "ran": False, "ok": False, "why": "base probe started"})  # at its start, so swift_probe_train_due boards no probe train in this tick
         _PROBE_TICK[0] = threading.Thread(target=swift_probe, args=(root, cfg), name="swift-probe-tick", daemon=True)
         _PROBE_TICK[0].start()
 

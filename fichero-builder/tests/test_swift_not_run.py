@@ -1002,3 +1002,42 @@ def test_cold_recovery_probe_escapes_false_bench(state, monkeypatch):
     out = check_tool.swift_canary(state, CANARY_CFG, "imac:~/g", cold=True)
     assert out["fit"] is True and calls == ["build-for-testing", "test-without-building"]
     assert check_tool.swift_benched() == {}, "a fit canary newer than the fault lifts the bench"
+
+
+def test_swift_canary_tick_does_not_launch_base_probe_and_probe_train_in_the_same_tick(state, monkeypatch):
+    """local.train.swift-down-probe-train (#8420; 22:39 a 9 min base probe ran beside the canary and a probe train, holding the build lock 552 s):
+    the base probe does not start while the canary thread is alive or a train is live; once it starts it has written its record, so
+    `swift_probe_train_due` boards no probe train in the same tick."""
+    import threading
+    from fichero_builder import queue
+    check_tool.swift_down_set("imac:~/g", "hung", "train-0")
+    d = check_tool.swift_down()
+    check_tool._swift_down_write({**d, "since": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 25 * 60))})
+    monkeypatch.setattr(check_tool, "build_lock_free", lambda cfg: True)
+    gate, probes = threading.Event(), []
+    monkeypatch.setattr(check_tool, "swift_canaries", lambda root, cfg, force=False, cold=False: gate.wait(10) and {})
+    monkeypatch.setattr(check_tool, "swift_probe", lambda root, cfg: probes.append(1) or gate.wait(10))
+    monkeypatch.setattr(queue, "train_running", lambda: False)
+    check_tool._CANARY_TICK[0] = check_tool._PROBE_TICK[0] = None
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    assert check_tool._CANARY_TICK[0].is_alive() and not probes and check_tool._PROBE_TICK[0] is None, "the canary runs: no base probe beside it"
+    gate.set()
+    check_tool._CANARY_TICK[0].join(5)
+    gate.clear()
+    monkeypatch.setattr(queue, "train_running", lambda: True)
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    check_tool._CANARY_TICK[0].join(0.1)
+    assert check_tool._PROBE_TICK[0] is None, "a train is live: no base probe"
+    gate.set()
+    check_tool._CANARY_TICK[0].join(5)
+    gate.clear()
+    monkeypatch.setattr(queue, "train_running", lambda: False)
+    assert check_tool.swift_probe_train_due(20, 0, 1) == "nothing else can board", "the control: a probe train is due before the base probe starts"
+    monkeypatch.setattr(check_tool, "swift_canaries", lambda root, cfg, force=False, cold=False: {})
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    check_tool._CANARY_TICK[0].join(5)
+    check_tool.swift_probe_tick(state, CANARY_CFG)
+    assert probes and check_tool._PROBE_TICK[0].is_alive()
+    assert check_tool.swift_probe_train_due(20, 0, 1) == "", "the base probe wrote its record at its start: no probe train in the same tick"
+    gate.set()
+    check_tool._PROBE_TICK[0].join(5)
