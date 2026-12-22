@@ -614,7 +614,7 @@ def _ring(cfg: Config) -> tuple:
 
 
 def _runners_for_slot(cfg: Config) -> tuple:
-    """The runners in the order THIS thread's ladder tries them: started at its ladder slot's own runner (slot i, runner i mod n).
+    """The runners in the order THIS thread's ladder tries them: the idle runners (see `machines.spread`) keep the slot's own order (slot i, runner i mod n) and the busier ones follow, idlest first: a busy own runner does not go first.
     2026-11-27: every ladder tried [check].remote in the same order, so all four slots queued on the first runner that answered
     (the iMac's first gate dir, behind its heavy lock) while imac:~/fichero-gate2 and m4 had no run all day."""
     r = _ring(cfg)

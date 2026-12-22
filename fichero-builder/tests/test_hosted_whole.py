@@ -178,3 +178,8 @@ def test_the_leg_count_is_capped_at_the_most_shards_a_plan_deals(tmp_path):
         (tests / f"test_f{i}.py").write_text("def test_a(): pass\n")
     legs = _plan_module().plan(tmp_path, ["fichero-builder/tests"], [], legs=40)["include"]
     assert len(legs) == 12
+
+
+def test_a_run_with_no_head_shard_is_not_green(monkeypatch):
+    assert hosted_whole.shard_verdict(0, []) == "not-run"
+    assert hosted_whole.shard_verdict(0, [{"name": "python (base)", "conclusion": "success"}]) == "not-run"

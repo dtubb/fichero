@@ -138,7 +138,7 @@ def fetch_python(root, head: str, branch: str, pinned: str, base: str, paths, ow
                 from fichero_builder import hosted_whole
                 jobs = h.jobs(run["id"])
                 of = max((int(m.group(1)) for j in jobs if (m := re.fullmatch(r"python \(head \d+/(\d+)\)", j["name"]))), default=0)
-                if hosted_whole.shard_verdict(of, jobs) != "green":
+                if not 1 <= of <= shards or hosted_whole.shard_verdict(of, jobs) != "green":  # no head shard reported, or more than were asked for
                     return {"state": "none", "run": run["id"], "why": f"{PYTHON_WORKFLOW} run {run['id']}: a head shard did not report success"}
             return {"state": "green", "run": run["id"]}
         if run["conclusion"] != "failure":

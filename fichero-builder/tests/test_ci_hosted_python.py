@@ -279,3 +279,8 @@ def test_a_sharded_run_is_green_only_when_every_head_shard_reports_success_and_d
     assert "shards=3" in run
     gone = {k: v for k, v in full.items() if k != "python (head 2/3)"}
     assert fetch(JobsGh(gone, runs=[run_row(key(), conclusion="success")]), shards=3)["state"] == "none"
+
+
+def test_a_success_run_with_no_head_job_at_all_is_none_not_green():
+    gh = JobsGh({"python (base)": "success"}, runs=[run_row(key(), conclusion="success")])
+    assert fetch(gh, shards=3)["state"] == "none"
