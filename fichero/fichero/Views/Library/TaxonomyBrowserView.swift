@@ -7,21 +7,6 @@ extension Notification.Name {
     static let showTaxonomyBrowser = Notification.Name("showTaxonomyBrowser")
 }
 
-/// Opens the taxonomy browser as a sheet when the Categories… menu command posts `.showTaxonomyBrowser`.
-struct TaxonomyBrowserPresenter: ViewModifier {
-    let library: LibraryManager.LibraryReference?
-    @State private var isPresented = false
-
-    func body(content: Content) -> some View {
-        content
-            .onReceive(NotificationCenter.default.publisher(for: .showTaxonomyBrowser)) { _ in isPresented = true }
-            .sheet(isPresented: $isPresented) {
-                TaxonomyBrowserView()
-                    .modifier(SheetLibraryEnvironment(library: library))
-            }
-    }
-}
-
 /// The project's categories as a table with counts (`proto.taxonomy.browser-is-a-table-with-counts`, #7936):
 /// each category at its depth, with what is accepted in it, what is in it and beneath it, and what is only proposed.
 /// The engine computes the counts (`TaxonomyTable`); this shows them.
