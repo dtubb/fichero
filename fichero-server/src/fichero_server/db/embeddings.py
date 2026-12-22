@@ -1379,9 +1379,9 @@ class DatabaseEmbeddingMixin:
                 raise ImportError(
                     "fastembed is missing from this build: it ships with the app, so this is a packaging problem"
                 ) from exc
-        # Process-global: loaded once and shared across every Database instance / worker thread
-        # (see _get_shared_embedder), and released when idle. Each embed leases it, and starts a missing
-        # download, right after this call (`_embed_text_now`, `_embed_texts`).
+        # Process-global, loaded here and released when idle; each embed leases it (`_embed_text_now`).
+        with leased_search_model(self):
+            pass
 
     def _embed_text(self, text: str, *, role: EmbeddingRole = "query") -> list[float]:
         """Generate embedding vector for text.
