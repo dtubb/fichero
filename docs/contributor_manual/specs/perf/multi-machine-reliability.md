@@ -374,8 +374,7 @@ Still the design and not built (the `ci.builder-reads-actions` bullet below is w
   wrapped by `from_actions`; `fichero-builder/tests/test_actions_rungs.py` covers a listed and an unlisted rung). No guard checks
   the table against the code yet.
 
-
-- `ci.gh-capacity-live` [BUILT] (#8324) — a try's GitHub concurrency check counts live state. `ci.busy_jobs(runs, jobs_of)` counts the
+- `ci.gh-capacity-live` [PARTIAL] (#8324) — a try's GitHub concurrency check counts live state. `ci.busy_jobs(runs, jobs_of)` counts the
   jobs not `completed` of the runs not `completed`, from the `in_progress` and `queued` run lists read at that moment, never a tally;
   a refusal names the count (`N of <max_concurrent> jobs running`). A try's share (`[ci].try_share`) is held for tries only (a train's
   jobs count toward the cap, never toward the share), so a try is not refused for the share while the cap has room. A run that
