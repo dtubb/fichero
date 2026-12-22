@@ -13,7 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import journal, landed, review_page
+from fichero_builder import closure, journal, landed, review_page
 
 ROOT = Path(__file__).resolve().parents[2]
 SPECS = "docs/contributor_manual/specs"
@@ -74,7 +74,7 @@ def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
                 if rc:
                     raise RuntimeError(f"gh {args[1]} #{n} failed: {text[-200:]}")
             rc, names = gh("issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name")
-            if not rc and "landed" in names.split():  # #8090: the person sees it; this release carries it, so it closes; the owner reopens what does not work
+            if not rc and "landed" in names.split() and closure.decide(labels=names.split(), visible=True, at_release=True).action == "close":  # #8090: the person sees it; this release carries it, so it closes; the owner reopens what does not work
                 rc, text = gh("issue", "close", str(n), "--comment", f"Closed: dev release {version} carries it ({'; '.join(what)}). Please check it; reopen it if it does not work.")
                 if rc:
                     raise RuntimeError(f"gh issue close #{n} failed: {text[-200:]}")

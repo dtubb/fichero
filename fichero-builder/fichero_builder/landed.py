@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, jail, journal, land_tool, steps
+from fichero_builder import check_tool, closure, jail, journal, land_tool, steps
 
 
 def _git(repo, *args) -> subprocess.CompletedProcess:
@@ -211,7 +211,7 @@ def worktrees_of(sha: str) -> list[str]:
 ISSUE_LINES = re.compile(r"^(Fixes|Closes|Part of|Already built):?\s*#(\d+)(.*)$", re.M | re.I)
 TEST_FILE = re.compile(r"(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*Tests?\.swift)$")
 BEHAVIOUR_ID = re.compile(r"^Behaviour:\s*`?([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)`?\s*$", re.M)  # a trailer line, never an id a message only mentions
-OPEN_TAGS = ("[GAP]", "[PARTIAL]", "[PROPOSED]")
+OPEN_TAGS = ("[GAP]", "[PARTIAL]", "[PROPOSED]", "[BROKEN]")
 SPECS = Path("docs/contributor_manual/specs")
 
 
@@ -371,12 +371,23 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
             continue
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
-        if n in closes and n not in visible:
-            _gh(gh, "issue", "close", str(n), "--comment", body)
+        d = None
+        if n in closes:  # #8414: the one closure decision (needs-your-test holds, residue comments, else close or label landed)
+            have = _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()
+            d = closure.decide(labels=have, visible=n in visible, sha=sha, train=train, said=said,
+                               behaviours=[(b, "[OK]") for c in cs for b in BEHAVIOUR_ID.findall(c["commit"]["message"])],
+                               test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
+        if d and d.action == "hold":
+            done.append(f"#{n} held: " + ("needs-your-test closes only with the owner's tick" if "needs-your-test" in have else "what remains is already commented"))
+        elif d and d.action == "comment":
+            _gh(gh, "issue", "comment", str(n), "--body", f"{body} | {d.comment}")
+            done.append(f"#{n} left open: {d.comment}")
+        elif d and d.action == "close":
+            _gh(gh, "issue", "close", str(n), "--comment", f"{body} | {d.comment}")
             done.append(f"#{n} closed: {note}")
-        elif n in closes:
+        elif d and d.action == "label-landed":
             label(n, "landed")
-            _gh(gh, "issue", "comment", str(n), "--body", body)
+            _gh(gh, "issue", "comment", str(n), "--body", f"{body} | {d.comment}")
             done.append(f"#{n} labelled landed (the person sees it: closes with the release that carries it): {note}")
         elif kinds == {"already built"}:
             tests = ", ".join(c["rest"] for c in cs if c["rest"]) or "(none named)"
@@ -398,7 +409,7 @@ def unfolded_proposals(root, rows: list[dict]) -> list[dict]:
             continue
         seen.add((r.get("file"), r.get("id")))
         f = Path(root) / str(r.get("file", ""))
-        m = re.search(r"(?m)^- `" + re.escape(str(r.get("id", ""))) + r"` (\[[A-Z]+\])", f.read_text()) if f.is_file() else None
+        m = re.search(r"(?m)^- `" + re.escape(str(r.get("id", ""))) + r"` \**(\[[A-Z]+\])", f.read_text()) if f.is_file() else None
         if m and m.group(1) in OPEN_TAGS:
             out.append(r)
     return out
@@ -431,7 +442,7 @@ def mark_specs_ok(root, commits: list[dict], write: bool = True) -> list[dict]:
         for bid, span in bullet_spans(lines):
             k, end = span.start, span.stop
             ln = lines[k]
-            m = re.match(r"^- `([^`]+)` (\[[A-Z]+\])", ln)
+            m = re.match(r"^- `([^`]+)` \**(\[[A-Z]+\])", ln)
             if not m or bid not in wanted or m.group(2) not in OPEN_TAGS:
                 continue
             tests = wanted[m.group(1)]

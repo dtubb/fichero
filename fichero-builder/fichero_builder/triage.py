@@ -179,6 +179,13 @@ class Triage:
             elif i["number"] not in cited and i.get("milestone") in spec_ms and "needs-spec" not in i["labels"]:
                 self.relabel(i, add="needs-spec")
 
+    def rolled_up(self, m: dict, own: dict) -> bool:
+        """closure.milestone_done for one milestone: its spec's unfinished behaviours, and those no issue cites (unfiled)."""
+        from fichero_builder import closure, issue_reconcile
+        p = own.get(m["title"])
+        bullets = [b for b in issue_reconcile.parse_bullets(p.name, p.read_text()) if b.tag in ("GAP", "PARTIAL", "PROPOSED", "BROKEN")] if p else []
+        return closure.milestone_done(m["open_issues"], len(bullets), sum(not b.owned for b in bullets))
+
     def milestones(self) -> None:
         """Rules 3 and 4: an open issue goes to the milestone of the spec that cites it (it stays in its current milestone
         when that milestone's spec is among the citing ones; else the first citing spec by path), else of the spec a spec:* hint label
@@ -253,7 +260,7 @@ class Triage:
         if not self.dry:  # the counts after the moves above, not before
             ms = json.loads(_gh(self.gh, "api", f"{API}?state=open&per_page=100", "--paginate") or "[]")
         for m in ms:
-            if m["open_issues"] == 0 and m["title"] not in spec_named:  # a spec's milestone stays, empty or not
+            if m["open_issues"] == 0 and self.rolled_up(m, own):  # #8414: a milestone rolls up at zero open, unfinished and unfiled
                 self.change("milestone-close", "api", "-X", "PATCH", f"{API}/{m['number']}", "-f", "state=closed", milestone=m["title"])
                 self.counts["milestones closed"] += 1
             elif m["title"] not in spec_named and not is_ops(m["title"]) and not matches(m["title"], parked):

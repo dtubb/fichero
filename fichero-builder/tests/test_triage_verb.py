@@ -325,3 +325,16 @@ def test_a_spec_line_is_written_only_for_a_milestone_whose_spec_names_the_file_o
     assert "> Milestone:" not in (specs / "build-notes-x.md").read_text()
     assert {i["number"]: i for i in world.db()["issues"]}[11]["milestone"] == "Next release", "a notes file's citation places nothing"
     assert "no-line.md" in capsys.readouterr().out
+
+
+def test_a_specs_milestone_closes_when_nothing_is_open_unfinished_or_unfiled(world):
+    """#8414: a milestone rolls up at zero open issues, zero unfinished behaviours and zero unfiled steps, even when a spec names it."""
+    db = world.db()
+    db["issues"] = [i for i in db["issues"] if i["number"] not in (8, 9, 12, 13)]
+    (world.root.parent / "gh.json").write_text(json.dumps(db))
+    cat = world.root / "docs" / "contributor_manual" / "specs" / "x" / "cataloguing.md"
+    assert world("--milestones") == 0
+    assert "cat" not in world.db()["closed"], "one behaviour is still [GAP]"
+    cat.write_text("# Cat\n> Milestone: cat\n- `c.d` [OK] (#8, #9) — y\n")
+    assert world("--milestones") == 0
+    assert "cat" in world.db()["closed"]

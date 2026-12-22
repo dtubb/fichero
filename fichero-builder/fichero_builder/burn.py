@@ -14,7 +14,7 @@ import threading
 import tomllib
 from pathlib import Path
 
-from fichero_builder import journal
+from fichero_builder import closure, journal
 
 PREFIX = "burn-"
 NONE = "(none)"  # the pseudo-milestone of the issues with no milestone (lane burn-unplaced)
@@ -288,6 +288,8 @@ def apply_one(r: dict, *, gh: str, cwd, head: str = "") -> tuple[bool, str]:
     if v in ("done", "obsolete", "duplicate"):
         if held(cur):
             return False, f"labelled {'/'.join(sorted(labels_of(cur) & set(OWNER_LABELS)))}: never closed by the builder"
+        if (d := closure.decide(labels=labels_of(cur))).action != "close":  # #8414: needs-your-test and residue are never closed here
+            return False, d.comment or "labelled needs-your-test: only the owner's tick closes it"
         if v == "duplicate":
             if not isinstance(r.get("of"), int) or r["of"] == n:
                 return False, "a duplicate names the other issue in `of`"
