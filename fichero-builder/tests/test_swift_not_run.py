@@ -1041,3 +1041,33 @@ def test_swift_canary_tick_does_not_launch_base_probe_and_probe_train_in_the_sam
     assert check_tool.swift_probe_train_due(20, 0, 1) == "", "the base probe wrote its record at its start: no probe train in the same tick"
     gate.set()
     check_tool._PROBE_TICK[0].join(5)
+
+
+def _hold(reason):
+    journal.append("check", state="not-run", rung="swift-tests", runner="", reason=reason)
+
+
+def test_a_fit_canary_clears_swift_down_after_a_canary_hold(state):
+    """local.train.swift-down-probe-train (#8422, #8420): 04:21 a canary hold, 04:25 a fit canary (9 cases), and Swift stayed down 26 minutes."""
+    _hold("no Swift runner passed its canary: imac: the test host did not connect")
+    assert check_tool.swift_held_lately().startswith("no Swift runner passed its canary")
+    check_tool.swift_down_set("", "no Swift runner passed its canary", "t-1")
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    assert check_tool.swift_held_lately() == "", "a fit canary after the hold ends the hold: the probe may run now"
+    assert check_tool.swift_down()["down"] is False, "and the down fact ends at once"
+
+
+def test_a_fit_canary_before_a_canary_hold_and_an_unfit_one_after_it_leave_the_hold(state):
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    _hold("no Swift runner passed its canary: imac: x")
+    assert check_tool.swift_held_lately()
+    check_tool._swift_canary_record("imac:~/g", {"fit": False, "why": "unfit", "cases": 0, "at": time.time()})
+    assert check_tool.swift_held_lately()
+
+
+def test_a_fit_canary_does_not_end_a_no_build_runner_fits_hold(state):
+    _hold("no build runner fits the Swift tests (no runner row with a usable GUI session); never this Mac")
+    check_tool.swift_down_set("", "no build runner fits the Swift tests", "t-1")
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    assert check_tool.swift_held_lately().startswith("no build runner fits")
+    assert check_tool.swift_down()["down"] is True

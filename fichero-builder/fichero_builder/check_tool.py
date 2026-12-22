@@ -4410,15 +4410,8 @@ def swift_held_lately(now: float | None = None, within: float = SWIFT_PROBE_S) -
     """local.train.swift-down-probe-train: the reason when the last swift-tests row was held before any build (SWIFT_HELD) less than
     `within` seconds (SWIFT_PROBE_S by default) ago, "" otherwise. 2026-12-06 08:21-12:47: eight probe trains ran their Python rungs for 20-30 min each only to hold
     there; the base probe asks the same question in seconds and ends the down fact when a case runs."""
-    now = time.time() if now is None else now
-    r = next((r for r in reversed(journal.rows()) if r.get("event") == "check" and r.get("rung") == "swift-tests"), {})
-    if r.get("state") != "not-run" or not str(r.get("reason", "")).startswith(SWIFT_HELD):
-        return ""
-    try:
-        at = time.mktime(time.strptime(r.get("ts", "")[:19], "%Y-%m-%dT%H:%M:%S"))
-    except ValueError:
-        return ""
-    return r["reason"] if now - at < within else ""
+    from fichero_builder.swift_hold import held_reason
+    return held_reason(journal.rows(), time.time() if now is None else now, within, SWIFT_HELD)
 
 
 def swift_probe_train_boarded(tid: str, key: str, why: str) -> None:
