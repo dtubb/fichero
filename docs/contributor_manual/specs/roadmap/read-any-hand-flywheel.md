@@ -80,10 +80,10 @@ Rules that hold at every stage:
 
 Behaviours:
 
-- `flywheel.loop.nine-stages-per-hand` [GAP] — a hand shows the stage it is at and each finished stage's record.
-- `flywheel.loop.ground-truth-held-out` [GAP] — no held-out line is in a teacher set, a prompt example or a review.
-- `flywheel.loop.person-line-outranks` [GAP] — a person's check replaces the model's line in the teacher set.
-- `flywheel.loop.reviewer-worse-rate` [GAP] — the share of reviewed lines worse than the agreed reading is recorded per
+- `flywheel.loop.nine-stages-per-hand` [GAP] (#8302) — a hand shows the stage it is at and each finished stage's record.
+- `flywheel.loop.ground-truth-held-out` [GAP] (#8302) — no held-out line is in a teacher set, a prompt example or a review.
+- `flywheel.loop.person-line-outranks` [GAP] (#8302) — a person's check replaces the model's line in the teacher set.
+- `flywheel.loop.reviewer-worse-rate` [GAP] (#8302) — the share of reviewed lines worse than the agreed reading is recorded per
   hand and reviewer, and a reviewer above its ceiling is not offered for that hand.
 
 ## 2. Recipes
@@ -105,14 +105,14 @@ The loop is a recipe, not a new engine. What it needs from the recipe system:
 
 Behaviours:
 
-- `flywheel.recipe.agree-review-preset` [GAP] — the preset exists, runs on a hand and gives stages 1 to 4 of the loop.
-- `flywheel.recipe.review-prompt-from-source-model` [GAP] — the review prompt is built from the source model's facts for
+- `flywheel.recipe.agree-review-preset` [GAP] (#8302) — the preset exists, runs on a hand and gives stages 1 to 4 of the loop.
+- `flywheel.recipe.review-prompt-from-source-model` [GAP] (#8302) — the review prompt is built from the source model's facts for
   the page, and the run records the prompt it used.
-- `flywheel.recipe.language-script-hand-nearest` [GAP] — a step takes language, script and hand from the nearest level
+- `flywheel.recipe.language-script-hand-nearest` [GAP] (#8302) — a step takes language, script and hand from the nearest level
   that states them; no step carries a language of its own that a level above contradicts.
-- `flywheel.recipe.every-stage-its-own-pass` [GAP] — each stage is a pass with its own record, run again without the
+- `flywheel.recipe.every-stage-its-own-pass` [GAP] (#8302) — each stage is a pass with its own record, run again without the
   others.
-- `flywheel.recipe.trust-record-written` [GAP] — stage 3 and stage 4 write the trust record of `reading/hallucination-trust.md`.
+- `flywheel.recipe.trust-record-written` [GAP] (#8302) — stage 3 and stage 4 write the trust record of `reading/hallucination-trust.md`.
 
 ## 3. Running
 
@@ -142,12 +142,12 @@ Rules:
 
 Behaviours:
 
-- `flywheel.run.cost-time-before-and-after` [GAP] — a run shows estimated and measured money and time per stage.
-- `flywheel.run.failure-named-with-count` [GAP] — a failed reader, provider or step is named with the lines it touched;
+- `flywheel.run.cost-time-before-and-after` [GAP] (#8302) — a run shows estimated and measured money and time per stage.
+- `flywheel.run.failure-named-with-count` [GAP] (#8302) — a failed reader, provider or step is named with the lines it touched;
   a reader that did not run has no CER.
-- `flywheel.run.per-hand-sample-with-floor` [GAP] — cost grows with hands: a run on twice the pages of the same hands
+- `flywheel.run.per-hand-sample-with-floor` [GAP] (#8302) — cost grows with hands: a run on twice the pages of the same hands
   costs the same for stages 3 to 7.
-- `flywheel.run.place-per-stage` [GAP] — each stage can be placed on the cloud, this Mac, Hugging Face Jobs or a runner;
+- `flywheel.run.place-per-stage` [GAP] (#8302) — each stage can be placed on the cloud, this Mac, Hugging Face Jobs or a runner;
   the chooser says what a place cannot do.
 
 ## 4. Students: training and distillation
@@ -192,17 +192,17 @@ from a sample below the floor. The default is a card field (#8293) with its evid
 
 Behaviours:
 
-- `flywheel.students.same-teacher-same-heldout` [GAP] — every candidate for a hand is trained on one teacher set and
+- `flywheel.students.same-teacher-same-heldout` [GAP] (#8302) — every candidate for a hand is trained on one teacher set and
   scored on one held-out set; the comparison records both.
-- `flywheel.students.kraken-per-script` [GAP] — candidate (a) is run by the comparison on a script's teacher set.
-- `flywheel.students.vlm-lora-mlx-and-hf` [GAP] — candidate (b) trains on this Mac with MLX and on Hugging Face Jobs
+- `flywheel.students.kraken-per-script` [GAP] (#8302) — candidate (a) is run by the comparison on a script's teacher set.
+- `flywheel.students.vlm-lora-mlx-and-hf` [GAP] (#8302) — candidate (b) trains on this Mac with MLX and on Hugging Face Jobs
   from the same teacher set and gives the same record.
-- `flywheel.students.combinations-scored` [GAP] — each combination of (c) is a recipe the loop can run and score.
-- `flywheel.students.distil-target-is-agreed-reviewed` [GAP] — a student's training lines are the stage 5 reading, with
+- `flywheel.students.combinations-scored` [GAP] (#8302) — each combination of (c) is a recipe the loop can run and score.
+- `flywheel.students.distil-target-is-agreed-reviewed` [GAP] (#8302) — a student's training lines are the stage 5 reading, with
   its source recorded.
-- `flywheel.students.measures-recorded` [GAP] — CER, speed per page on a Mac, memory, cost and per-hand gain are recorded
+- `flywheel.students.measures-recorded` [GAP] (#8302) — CER, speed per page on a Mac, memory, cost and per-hand gain are recorded
   per candidate, with repeats.
-- `flywheel.students.default-by-evidence` [GAP] — the default for a script or hand is set from the comparison and shows
+- `flywheel.students.default-by-evidence` [GAP] (#8302) — the default for a script or hand is set from the comparison and shows
   its evidence; a tie inside the variance picks the cheaper and says so.
 
 ## 5. The harness
@@ -223,13 +223,13 @@ Behaviours:
 
 Behaviours:
 
-- `flywheel.harness.nightly-loop-per-script` [GAP] — the night runs the loop on each script of the stress corpus.
-- `flywheel.harness.scores-in-history` [GAP] — each stage's score is a row in the history, per hand and candidate.
-- `flywheel.harness.regression-filed` [GAP] — a score worse beyond its spread, or a stage that failed, becomes an issue
+- `flywheel.harness.nightly-loop-per-script` [GAP] (#8302) — the night runs the loop on each script of the stress corpus.
+- `flywheel.harness.scores-in-history` [GAP] (#8302) — each stage's score is a row in the history, per hand and candidate.
+- `flywheel.harness.regression-filed` [GAP] (#8302) — a score worse beyond its spread, or a stage that failed, becomes an issue
   with its repro.
-- `flywheel.harness.cards-updated-with-evidence` [GAP] — a better candidate changes the card and the default and keeps
+- `flywheel.harness.cards-updated-with-evidence` [GAP] (#8302) — a better candidate changes the card and the default and keeps
   the evidence; the old default stays in the history.
-- `flywheel.harness.reproducible-pins-seeds-repeats` [GAP] — pinned set, seeds, at least three repeats, spread reported.
+- `flywheel.harness.reproducible-pins-seeds-repeats` [GAP] (#8302) — pinned set, seeds, at least three repeats, spread reported.
 
 ## 6. Evidence so far (2026-12-20; public sets, small samples)
 
@@ -368,11 +368,11 @@ Each engine piece above has its app half; the app halves ship after their engine
 
 Behaviours added by Stage 4:
 
-- `flywheel.view.hand-shows-stage-and-flagged-sample` [GAP] — the hand view shows the stage and the flagged sample with
+- `flywheel.view.hand-shows-stage-and-flagged-sample` [GAP] (#8302) — the hand view shows the stage and the flagged sample with
   accept and correct, and says how many reviewed lines were worse.
-- `flywheel.view.recipe-preset-place-cost` [GAP] — the chooser offers the preset, the place of each stage and the cost
+- `flywheel.view.recipe-preset-place-cost` [GAP] (#8302) — the chooser offers the preset, the place of each stage and the cost
   and time before and after.
-- `flywheel.view.comparison-and-default-on-card` [GAP] — a hand shows the candidates' measures side by side, and the card
+- `flywheel.view.comparison-and-default-on-card` [GAP] (#8302) — a hand shows the candidates' measures side by side, and the card
   shows the default with its evidence.
 
 ## Test matrix
