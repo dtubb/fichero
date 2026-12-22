@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli
+from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, try_run, watcher, work, worker_cli, queue_withdraw
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -1878,8 +1878,7 @@ def _park(lane: dict, s: dict, why: str, row: bool = True) -> None:
     s["state"], s["why"], s["entered_at"] = "parked", why[-500:], _now()
     for k in ("blocked_at", "settling"):
         s.pop(k, None)
-    if row:
-        journal.append("queue", lane=lane["id"], step=s["step"], state="parked", detail=why[-300:])
+    row and journal.append("queue", lane=lane["id"], step=s["step"], state="parked", detail=why[-300:])
 
 
 def repeated_brief(lane_id: str, step: str, text: str) -> str:
@@ -1937,32 +1936,14 @@ def move_lane(lane_id: str, to: int | None) -> str:
 def reorder(lane_id: str, step: str, action: str, to: int | None = None, why: str = "") -> str:
     """`builder queue move|park|unpark` (#6467): among the steps from the cursor on, `move` puts a queued or parked step at
     index `to` of the lane's steps (clamped: below the cursor = the cursor's place, past the end = last); `park` sends a queued or blocked one to the end as parked;
-    `unpark` makes a parked one queued where it is. A landed step, the cursor's step in flight, or a missing one is refused.
-    '' or why; one `queue` row (moved, parked, unparked)."""
+    `unpark` makes a parked one queued where it is. A landed step, the cursor's step in flight, or a missing one is refused. '' or why; one `queue` row (moved, parked, unparked)."""
     with journal.Lock("queue"):
         lanes = load()
         lane = next((x for x in lanes if x["id"] == lane_id), None)
         s = next((x for x in (lane or {}).get("steps", []) if x["step"] == step), None)
         if lane is None or s is None:
             return f"no lane {lane_id!r}" if lane is None else f"no step {step!r} in {lane_id}"
-        if action in ("send-back", "park") and s["state"] == "train":
-            # local.queue.waiting-step-can-go-back: a train step that has not boarded; the change and its one row are one save
-            if s.get("train_id"):
-                return f"{lane_id} {step} has boarded {s['train_id']}: the train's own verdict decides it"
-            if not why.strip():
-                return f"{action} needs --text: why the step goes back"
-            _release_held(s)
-            for k in [k for k in s if k.startswith("train_") and k != "train_back"]:
-                del s[k]
-            if action == "send-back":
-                s["train_back"] = {"ok": False, "kind": "red", "why": why.strip()[:300], "findings": why.strip()}
-            else:
-                _park(lane, s, why.strip(), row=False)
-            save(lanes)
-            journal.append("queue", lane=lane_id, step=step, state="train-withdrawn" if action == "send-back" else "parked", detail=why.strip()[:300])
-            return ""
-        if action == "send-back":
-            return f"{lane_id} {step} is {s['state']}: only a train step that waits can be sent back this way"
+        if action == "send-back" or action == "park" and s["state"] == "train": return queue_withdraw.withdraw(lanes, lane, s, action, why)  # local.queue.waiting-step-can-go-back
         i, cur = lane["steps"].index(s), lane["cursor"]
         if i < cur or s["state"] not in {"move": ("queued", "parked"), "park": ("queued", "blocked"), "unpark": ("parked",),
                                          "drop": ("parked", "queued")}[action]:

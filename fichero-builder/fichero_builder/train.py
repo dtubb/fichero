@@ -455,8 +455,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
     rest_names = names[min(names.index(r[0]) for r in reds if r[0] in names):] if any(r[0] in names for r in reds) else list(names)
 
     def bisect(name, tail, via=None):
-        """The red rung over prefixes of the remaining steps (`via`: another, cheaper rung that shows the same red); the step that turns it red is the culprit."""
-        probe = via or name
+        """The red rung (or `via`, a cheaper one that shows the same red) over prefixes of the remaining steps; the step that turns it red is the culprit."""
         tails, lo, hi = {len(remaining): tail}, 1, len(remaining)
         while lo < hi:
             mid = (lo + hi) // 2
@@ -465,8 +464,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
                 res.bisect.append(f"prefix {mid}: does not merge again; stopped")
                 return "none", {}, None, True
             res.extra_runs += 1
-            r = reds_of([probe], c, "bisect")
-            res.bisect.append(f"prefix {mid}: {'red' if r else 'green'} on {probe}")
+            r = reds_of([via or name], c, "bisect")
+            res.bisect.append(f"prefix {mid}: {'red' if r else 'green'} on {via or name}")
             if r:
                 hi, tails[mid] = mid, r[0][1]
             else:
@@ -577,13 +576,8 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             if backs:
                 res.bisect.append(f"security: sent back {', '.join(backs)}; the rest go on")
                 return "back", backs, None, False
-        from fichero_builder import check_tool
-        if name == "swift-tests" and not new and not cases(tail) and check_tool.SOURCE_ERROR.search(tail):
-            # local.train.compile-red-bisects-builds-only: the candidate does not compile on a base that does: prefixes are built, never tested
-            res.bisect.append("swift-tests did not compile: the prefixes are built, not tested")
-            return bisect(name, tail, via="swift-compile")
-        if name in ("swift-tests", "ui-smoke") and touches_swift is not None:  # never a prefix bisect on Swift (the UI smoke set is a UI build and run per prefix) (train-20261126-192626)
-            return find(name, tail, new, touches_swift)
+        if name in ("swift-tests", "ui-smoke") and touches_swift is not None:  # never a prefix bisect on Swift (the UI smoke set is a UI build and run per prefix) (train-20261126-192626); local.train.compile-red-bisects-builds-only: a red naming no case but a source error did not compile: its prefixes are built
+            return bisect(name, tail, via="swift-compile") if name == "swift-tests" and not (new or cases(tail)) and re.search(r"\.swift:\d+:\d+: error: ", tail) else find(name, tail, new, touches_swift)
         if name in ("whole-tests", "guards") and new and touches is not None:
             return find(name, tail, new, lambda h: touches(name, h, new))
         return bisect(name, tail)
@@ -1467,9 +1461,6 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if name == "guards":
                 return guards_against_base(check_tool.guards(tree, replace(cfg, guards_by_diff=True), files),
                                            lambda reds: guards_on(base, reds))
-            if name == "swift-compile":  # build-for-testing alone, no test run (local.train.compile-red-bisects-builds-only)
-                r = check_tool._build_one(tree, files, replace(cfg, parallel_builds=False), check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
-                return bool(r.get("ok")), ((r.get("results") or [{}])[0].get("errors") or r.get("stdout_tail") or "")[-3000:]
             types = check_tool.contract_types(repo, base, cand, files) if name == "swift-tests" else None
             sel = list(only) or (check_tool.swift_affected(tree, files, cfg, types) if name == "swift-tests" else None)
             if name == "swift-tests":
@@ -1504,7 +1495,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     side.start()
             r = None
             try:
-                r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
+                r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                      else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             finally:
                 if side:  # report mode: the hosted verdict goes in its own row beside the Mac's, and never changes the rung; a raising rung still frees the thread
