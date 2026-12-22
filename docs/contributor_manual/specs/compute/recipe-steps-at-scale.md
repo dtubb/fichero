@@ -41,7 +41,7 @@ cloud model is called one page at a time (`llm/__init__.py:1636-1646`, the netwo
   `training/hf_jobs.py` `HfJobsTarget` (send, submit, statuses, fetch_part, cancel).
 - `remote_read/sizing.size_run`; `api/routes/ai/hpc.py` (clusters, keys, second factor, dry run).
 - A recipe run's checkpoint: `recipes/runner.py` `detail["batches_done"]`, `detail["batch_states"]` (a step ended on
-  a batch is not run again; `BATCH_PAGE_LIMIT = 500`, `runner.py:965`); per-page step state in `recipes/done.py`
+  a batch is not run again; `BATCH_PAGE_LIMIT = 50`, `runner.py:1137`); per-page step state in `recipes/done.py`
   (`pages_with_readings`, `lines_states`).
 - Cloud calls today: one request per page through `llm/__init__.py` (the OpenAI SDK imported lazily, `:1527`;
   `aiohttp` for the rest, `:2130`; one shared `httpx.AsyncClient`, `:4641`), held in `model_call_slot` (`:1461`) under
