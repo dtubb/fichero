@@ -1,0 +1,134 @@
+"""#8125: `codex` as a [models] provider, run by `codex exec` (a fake binary on PATH here)."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from fichero_builder import codex, journal, models
+
+SCRIPT = Path(__file__).resolve().parents[1] / "fichero_builder" / "scripts" / "harness_review.py"
+FAKE_CODEX = """#!/bin/sh
+echo "$@" > {d}/codex-args
+out=""
+while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
+cat > {d}/codex-prompt
+echo "$REPLY" > "$out"
+"""
+FAKE_CLAUDE = "#!/bin/sh\ncat > {d}/claude-prompt\necho '{reply}'\n"
+
+
+def world(tmp_path, toml_extra="", claude_reply="READY", login=True, reply="READY"):
+    """A repo with one commit over landbr, a fake codex and a fake claude on PATH, a pinned harness.toml, and the state dir."""
+    r = tmp_path / "r"
+    r.mkdir()
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout
+    (r / "a.py").write_text("x = 1\n")
+    g("init", "-q", "-b", "main"), g("add", "."), g("commit", "-q", "-m", "base"), g("branch", "landbr")
+    (r / "a.py").write_text("x = 2\n")
+    g("commit", "-qam", "change")
+    b = tmp_path / "bin"
+    b.mkdir()
+    (b / "codex").write_text(FAKE_CODEX.format(d=tmp_path))
+    (b / "claude").write_text(FAKE_CLAUDE.format(d=tmp_path, reply=claude_reply))
+    for f in b.iterdir():
+        f.chmod(0o755)
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "harness.toml").write_text(
+        '[land]\nbranch = "landbr"\n[models]\nproviders = ["claude-code", "codex"]\n'
+        'reviewer = { provider = "codex", model = "gpt-5-codex", context = 200000 }\n'
+        'other = { provider = "claude-code", model = "opus" }\n' + toml_extra)
+    (tmp_path / "own").mkdir(mode=0o700)
+    (tmp_path / "state").mkdir()
+    home = tmp_path / "codex-home"
+    home.mkdir()
+    if login:
+        (home / "auth.json").write_text("{}")
+    env = {**os.environ, "PATH": f"{b}:{os.environ['PATH']}", "FICHERO_BUILDER_STATE": str(tmp_path / "state"), "CODEX_HOME": str(home), "REPLY": reply}
+
+    def review():
+        return subprocess.run([sys.executable, str(SCRIPT), str(r), "HEAD", "--pinned", str(tmp_path / "p"), "--verdicts", str(tmp_path / "own" / "v.json")],
+                              env=env, capture_output=True, text=True)
+    return review
+
+
+def rows(tmp_path):
+    f = tmp_path / "state" / "journal.jsonl"
+    return [json.loads(x) for x in f.read_text().splitlines()] if f.is_file() else []
+
+
+def test_a_codex_reviewer_runs_read_only_in_the_checkout_with_the_review_prompt_and_its_ready_is_a_verdict(tmp_path):
+    r = world(tmp_path)()
+    assert r.returncode == 0, r.stdout + r.stderr
+    args = (tmp_path / "codex-args").read_text()
+    assert args.startswith("exec -s read-only -C ") and " -m gpt-5-codex " in args and args.strip().endswith("-")
+    prompt = (tmp_path / "codex-prompt").read_text()
+    assert "You are a code reviewer" in prompt and "+x = 2" in prompt
+    assert (tmp_path / "own" / "v.json").is_file()
+
+
+def test_a_codex_finding_is_a_not_ready_with_its_text(tmp_path):
+    r = world(tmp_path, reply="a.py:1 x is wrong\nNOT READY: x must be 3")()
+    assert r.returncode == 1 and "a.py:1 x is wrong" in r.stdout and not (tmp_path / "own" / "v.json").exists()
+
+
+def test_a_codex_run_is_one_cost_row_with_calls_and_seconds_and_no_price(tmp_path):
+    world(tmp_path)()
+    (c,) = [x for x in rows(tmp_path) if x.get("event") == "cost"]
+    assert (c["provider"], c["plan"], c["usd"], c["calls"], c["model"]) == ("codex", "chatgpt", 0, 1, "gpt-5-codex") and c["seconds"] >= 0
+
+
+def test_a_role_with_no_codex_login_is_a_question_and_codex_is_never_run(tmp_path):
+    r = world(tmp_path, login=False)()
+    out = r.stdout + r.stderr
+    assert r.returncode != 0 and "QUESTION:" in out and "codex login" in out
+    assert not (tmp_path / "codex-args").exists()
+
+
+def test_a_codex_run_past_its_timeout_is_a_failed_run_with_the_reason(tmp_path, monkeypatch):
+    b = tmp_path / "bin"
+    b.mkdir()
+    (b / "codex").write_text("#!/bin/sh\nsleep 5\n")
+    (b / "codex").chmod(0o755)
+    home = tmp_path / "h"
+    home.mkdir()
+    (home / "auth.json").write_text("{}")
+    monkeypatch.setenv("PATH", f"{b}:{os.environ['PATH']}")
+    monkeypatch.setenv("CODEX_HOME", str(home))
+    monkeypatch.setattr(journal, "STATE", tmp_path / "st")
+    (tmp_path / "st").mkdir()
+    res = codex.review("m", str(tmp_path), "p", "t", timeout=1)
+    assert res.returncode == 124 and "timed out after 1 s" in res.stdout
+
+
+def test_a_second_review_runs_beside_the_first_and_a_disagreement_is_shown_side_by_side(tmp_path):
+    r = world(tmp_path, toml_extra='[review]\nsecond = "other"\n', claude_reply="NOT READY: the claude reviewer found x", reply="READY")()
+    assert r.returncode == 1
+    assert "[first review: codex gpt-5-codex: READY]" in r.stdout and "[second review: claude-code opus: NOT READY] (DISAGREE)" in r.stdout
+    assert "the claude reviewer found x" in r.stdout
+
+
+def test_two_agreeing_reviews_are_ready(tmp_path):
+    r = world(tmp_path, toml_extra='[review]\nsecond = "other"\n')()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (tmp_path / "own" / "v.json").is_file()
+
+
+def test_the_provider_of_a_model_is_the_first_review_role_that_runs_it():
+    cfg = {"reviewer": {"provider": "codex", "model": "g"}, "reviewer_fast": {"provider": "claude-code", "model": "sonnet"}}
+    assert models.provider_of_model(cfg, "g") == "codex" and models.provider_of_model(cfg, "sonnet") == "claude-code" and models.provider_of_model(cfg, "zz") == "claude-code"
+    with pytest.raises(models.Question, match="codex"):
+        models._for_role({"providers": ["claude-code"], "reviewer": {"provider": "codex", "model": "g"}}, "reviewer")
+
+
+def test_a_builder_role_on_codex_is_refused_before_any_worker_starts():
+    from fichero_builder import queue
+    cfg = {"providers": ["claude-code", "codex"], "builder": {"provider": "codex", "model": "g"}}
+    with pytest.raises(RuntimeError, match="review roles only"):
+        queue.worker_kind(cfg, "builder")

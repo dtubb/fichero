@@ -26,7 +26,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder holding fichero_builder
-from fichero_builder import journal, land_tool, models, review_lenses, scratch  # noqa: E402
+from fichero_builder import codex, journal, land_tool, models, review_lenses, scratch  # noqa: E402
 from fichero_builder.client import CHECKOUT as ROOT  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -51,6 +51,12 @@ except RuntimeError as e:
     sys.exit(str(e))
 try:
     a.model = a.model or models.for_role(rules.get("models", {}), "reviewer").model
+    first = (models.provider_of_model(rules.get("models", {}), a.model), a.model)
+    second_role = (rules.get("review") or {}).get("second")  # #8125: an extra independent review by this role; default off
+    second = (lambda m: (m.provider, m.model))(models.for_role(rules.get("models", {}), second_role)) if second_role else None
+    for provider, _ in filter(None, (first, second)):
+        if provider == codex.PROVIDER:
+            codex.require_login()
 except models.Question as e:
     sys.exit(f"QUESTION: {e}")
 a.head = land_tool._git(a.repo, "rev-parse", "--verify", f"{a.head}^{{commit}}").strip()  # one sha for the whole run
@@ -154,7 +160,8 @@ if (w := subprocess.run([land_tool.GIT, "-C", a.repo, "-c", "core.hooksPath=/dev
                         capture_output=True, text=True)).returncode:  # no repo hook runs as the owner here
     shutil.rmtree(tree, ignore_errors=True)
     sys.exit(f"REFUSED: checkout of {a.head} failed: {w.stderr.strip()[-300:]}")
-for planted in [p for p in Path(tree).rglob("*") if p.name.lower() in ("claude.md", "claude.local.md", ".claude")]:
+planted_names = ("claude.md", "claude.local.md", ".claude") + (("agents.md", "agents.override.md", ".codex") if codex.PROVIDER in (first[0], second and second[0]) else ())
+for planted in [p for p in Path(tree).rglob("*") if p.name.lower() in planted_names]:
     # instructions a worker could commit, any case, symlink or dir: gone before any read
     shutil.rmtree(planted, ignore_errors=True) if (planted.is_dir() and not planted.is_symlink()) else planted.unlink(missing_ok=True)
 
@@ -193,7 +200,37 @@ if a.dry:
     drop_tree()
     sys.exit(0)
 # --restricted confines the tools to the cwd and the added dirs: the empty cwd plus the stripped checkout (first real review, 2026-11-01)
-argv = ["claude", "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob", "--add-dir", tree, "--model", a.model, "--no-session-persistence"]
+def argv_for(model: str) -> list[str]:
+    return ["claude", "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob", "--add-dir", tree, "--model", model, "--no-session-persistence"]
+
+
+def run_one(who: tuple[str, str], prompt: str, cwd: str) -> subprocess.CompletedProcess:
+    """One reviewer's pass over one group: Codex read-only in the checkout, or the restricted Claude in the empty cwd."""
+    if who[0] == codex.PROVIDER:
+        return codex.review(who[1], tree, prompt, f"review-{a.head[:9]}")
+    return subprocess.run(argv_for(who[1]), input=prompt, capture_output=True, text=True, cwd=cwd)
+
+
+def verdict_line(out: str) -> str:
+    return out.strip().splitlines()[-1].strip() if out.strip() else ""
+
+
+def run_group(prompt: str, cwd: str) -> subprocess.CompletedProcess:
+    """The first reviewer; with [review].second a second, independent one reads the same prompt. Both texts go out, side by side when
+    they disagree, and the group is READY only when both end in READY."""
+    r = run_one(first, prompt, cwd)
+    if second is None:
+        return r
+    r2 = run_one(second, prompt, cwd)
+    ok = [not x.returncode and re.fullmatch(r"READY(?:: allow-shadow (.+))?", verdict_line(x.stdout)) is not None for x in (r, r2)]
+    note = "agree" if ok[0] == ok[1] else "DISAGREE"
+    text = (f"[first review: {first[0]} {first[1]}: {'READY' if ok[0] else 'NOT READY'}]\n{r.stdout.strip()}\n\n"
+            f"[second review: {second[0]} {second[1]}: {'READY' if ok[1] else 'NOT READY'}] ({note})\n{r2.stdout.strip()}")
+    names = sorted({x.strip() for y in (r, r2) for x in (verdict_line(y.stdout).partition("allow-shadow ")[2]).split(",") if x.strip()})
+    last = ("READY: allow-shadow " + ",".join(names) if names else "READY") if all(ok) else "NOT READY"  # a risky file either named is named
+    return subprocess.CompletedProcess(r.args, 0 if all(ok) else 1, text + "\n" + last, r.stderr + r2.stderr)
+
+
 shadow: list[str] = [x for g in kept for x in g.get("shadow", [])]
 results: list[dict] = []
 prose_only = review_lenses.docs_only(changed)
@@ -203,9 +240,9 @@ try:
         cwd = tempfile.mkdtemp(prefix="review-", dir=scratch_dir)  # fresh, empty, mode 700, never under ~: no CLAUDE.md or settings to obey
         try:
             if prose_only:  # #8219: .md, .mdx and .rst only: the guards judge it, no model pass
-                r = subprocess.CompletedProcess(argv, 0, "READY (docs-only diff: no model review)\nREADY", "")
+                r = subprocess.CompletedProcess([], 0, "READY (docs-only diff: no model review)\nREADY", "")
             else:
-                r = subprocess.run(argv, input=prompt_for(i, gbase, gtip), capture_output=True, text=True, cwd=cwd)
+                r = run_group(prompt_for(i, gbase, gtip), cwd)
         finally:
             shutil.rmtree(cwd, ignore_errors=True)
         out = r.stdout.strip()

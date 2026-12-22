@@ -650,6 +650,7 @@ max_wait_min = 15
 gather_min = 3
 
 [review]
+# second = "<role>"  # #8125: an extra independent review by that role after the first; both results go in the alert. Off by default.
 beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap rungs, not after them (sink 3)
 
 [brief]
@@ -682,8 +683,9 @@ pi_agent_dir = "/Users/Shared/fichero-worker/pi-agent"
 qwen-trial = { provider = "openrouter", model = "qwen/qwen3-coder-next", context = 262144 }  # manager 2026-11-25: one-step trial, lane-qwen
 # One model per role (dev-workflows.models.by-config); a role whose provider is not in `providers` is a question for a
 # person, never a fallback. `claude-code` = an interactive Claude Code session in a pane (the model is its /model name);
-# `anthropic` and `omlx` are Pi providers (their models and prices live in Pi's models.json). Change by editing here.
-providers = ["claude-code", "anthropic", "omlx", "openrouter"]
+# `anthropic` and `omlx` are Pi providers (their models and prices live in Pi's models.json). `codex` runs `codex exec` for review roles
+# (login in CODEX_HOME, plan "chatgpt", no per-token price). Change by editing here.
+providers = ["claude-code", "anthropic", "omlx", "openrouter", "codex"]
 builder = { provider = "claude-code", model = "sonnet", effort = "medium" }  # owner 2026-11-28: new week, Sonnet writes code again; was opus (Fri 11-27 Max credits)
 reviewer = { provider = "claude-code", model = "opus", context = 200000 }  # owner 2026-11-28: new week, Opus reviews; was Fable 1M (11-27)
 # manager 2026-11-02 (6a): sonnet reviews by default; opus (`reviewer`) when a range touches these paths, and once per milestone

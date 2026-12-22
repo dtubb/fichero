@@ -3040,6 +3040,17 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `providers`, is refused at add time with the reason, never replaced by `builder`; the journal's `worker` and `cost` rows
   carry the role. Tests: `fichero-builder/tests/test_lane_role.py`.
 
+- `dev-workflows.models.codex-provider` [PARTIAL] (#8125; owner 2026-12-19) — `codex` is a provider in `[models]`: a review role (`reviewer`,
+  `reviewer_fast`, or a role named by `[review].second`) on `{ provider = "codex", model = "<codex model>" }` is run as
+  `codex exec -s read-only -C <the review checkout> -m <model> -o <file> -` with the review prompt on stdin, bounded by a timeout; its
+  last message is read as the other reviewers' is (the last line READY or not), so a finding is a NOT READY with its text. One `cost`
+  row per run: provider `codex`, plan `chatgpt`, `usd` 0, `calls` and `seconds`. `[review].second = "<role>"` (default off) runs a
+  second independent review by that role over the same prompt; the output shows both side by side, marks a disagreement, and the group
+  is READY only when both are. Codex's login is read from CODEX_HOME (default `~/.codex` of the loop's user): with none the role is a
+  Question for a person, never a fallback, and no credential is copied or created. Built: review roles. *Not built:* a builder role on
+  codex (`codex exec` in a workspace-write sandbox in the lane's worktree); `queue.worker_kind` refuses it with the reason. Tests:
+  `fichero-builder/tests/test_codex_provider.py`.
+
 #### E. UX
 
 - `dev-workflows.ux.activity-table` [PROPOSED] — one native sortable `Table` with disclosure rows over one data shape with a

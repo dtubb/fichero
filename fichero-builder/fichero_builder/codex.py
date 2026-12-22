@@ -1,0 +1,52 @@
+"""The `codex` provider (#8125): a [models] role on `{ provider = "codex", model = "<codex model>" }` is run by `codex exec`, a
+non-interactive Codex CLI run. A review role runs it read-only in the review's checkout and answers in the text the other reviewers
+give (the last line READY or not). Codex's login lives in CODEX_HOME (default `~/.codex` of the user the loop runs as); this module
+never copies or creates it, and a role without a login is a Question for a person, never a fallback. Codex on a ChatGPT plan has
+no per-token price: a run is one cost row with calls and seconds, price 0, plan "chatgpt". Imports nothing from the engine."""
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from fichero_builder import journal, models
+
+PROVIDER = "codex"
+TIMEOUT_S = 1800  # one review group; a run past it is a NOT READY with the reason, never a hang
+
+
+def home() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+def require_login() -> None:
+    """models.Question unless Codex is logged in under CODEX_HOME (its auth.json is there)."""
+    if not (home() / "auth.json").is_file():
+        raise models.Question(f"provider 'codex' has no login under {home()}: a person runs `codex login` there as the loop's user; nothing is copied or created for it")
+
+
+def review_argv(model: str, tree: str, out: str) -> list[str]:
+    """The prompt goes in on stdin (a range's diff is over the argument limit); the last message lands in `out`."""
+    return ["codex", "exec", "-s", "read-only", "-C", tree, "-m", model, "-o", out, "-"]
+
+
+def review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S) -> subprocess.CompletedProcess:
+    """Run one review; the returned `stdout` is Codex's last message, `returncode` non-zero when it failed or timed out. One cost row."""
+    require_login()
+    started = time.time()
+    with tempfile.TemporaryDirectory(prefix="codex-out-", dir=os.environ.get("TMPDIR") or None) as d:
+        out = Path(d) / "last.txt"
+        argv = review_argv(model, tree, str(out))
+        try:
+            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=tree)
+            text = out.read_text() if out.is_file() else ""
+            res = subprocess.CompletedProcess(argv, r.returncode, text or r.stdout, r.stderr)
+            if not text.strip() and not r.returncode:
+                res.returncode = 1
+                res.stdout = "codex wrote no final message"
+        except subprocess.TimeoutExpired:
+            res = subprocess.CompletedProcess(argv, 124, f"codex timed out after {timeout} s", "")
+    journal.append("cost", task=task, model=model, provider=PROVIDER, plan="chatgpt", usd=0, calls=1, seconds=int(time.time() - started))
+    return res
