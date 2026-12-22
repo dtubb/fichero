@@ -3759,7 +3759,7 @@ def _waiting_for_train() -> list[tuple[dict, dict]]:
     """[(lane, step)] of every step in state `train` of the lanes in [loop].only, wherever the lane's cursor stands, oldest first (the
     train's queue order; local.train.steps-off-cursor-still-board); a stacked step comes right behind the step under it, and not at all
     while that one is not waiting (local.step.stacks-on-a-waiting-step)."""
-    got = sorted([(x, st) for x in filter(_ours, load()) for st in x["steps"] if st["state"] == "train" and "train_back" not in st],
+    got = sorted([(x, st) for x in filter(_ours, load()) for st in x["steps"] if st["state"] == "train" and "train_back" not in st and not (x.get("paused") and not st.get("train_cleared"))],  # local.train.paused-lane-never-boards (#8420)
                  key=lambda p: p[1].get("train_since", 0))
     return _under_first(got)
 

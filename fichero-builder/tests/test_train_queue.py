@@ -2349,3 +2349,22 @@ def test_a_size_memory_above_the_areas_cap_boards_the_cap_and_another_area_keeps
             s.update(train_area=area, train_area_head=s.get("head"))
     queue.save(lanes)
     assert queue._pick_train("")[2] == boards
+
+
+def test_a_paused_lanes_waiting_step_never_boards_a_train(world):
+    """local.train.paused-lane-never-boards (#8420; the paused research/3.3 kept boarding and took the one recovering app slot): a train-state
+    step on a paused lane with no train_cleared is not waiting for a train, so only the newer active step boards, also while Swift recovers."""
+    for recovering in (False, True):
+        t = _app_world(world, ["1", "2"], {"1", "2"}, train.Cfg(min_steps=1))
+        if recovering:
+            check_tool.swift_down_set("imac:~/g", "hung", "train-0")
+            check_tool.swift_down_ran(True, "imac:~/g")
+            assert check_tool.swift_down()["down"] is False
+        lanes = queue.load()
+        lanes[0]["paused"] = True
+        queue.save(lanes)
+        assert [st["step"] for _x, st in queue._waiting_for_train()] == ["2"]
+        queue.train_when_due(t.fake.procs, None)
+        assert t.trains == [["l2/2"]], f"only the active lane boards (recovering={recovering})"
+        for k in ("FIRST_TID", "PROBE_TID", "TRAIN_THREAD"):
+            queue.__dict__[k][0:] = [None] if k == "TRAIN_THREAD" else [""]
