@@ -10,7 +10,6 @@ and the same trainer give the same manifest. The real MLX trainer is a separate 
 """
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any, Callable
@@ -54,7 +53,7 @@ def train_student(pairs: list[dict], target: str, directory: Path, trainer: Stud
         raise ValueError(f"the trainer named a model file it did not write: {made['model']}")
     score = score_candidates(pairs, {name: dict(made["answers"])}, split="held_out")
     manifest = {"version": 1, "target": target, "name": name, **package, "model": made["model"],
-                "model_sha256": hashlib.sha256(model.read_bytes()).hexdigest(),
+                "model_sha256": image_digest(model),
                 "policy": score["policy"], "scored_pairs": score["pairs"], "left_out": score["left_out"],
                 "cer_against_checked": score["candidates"][name]["cer"], "log": log}
     (directory / "candidate.json").write_text(json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=1) + "\n",
