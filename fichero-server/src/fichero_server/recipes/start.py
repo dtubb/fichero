@@ -709,10 +709,8 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                  "runs_on": runs_on, "chosen_place": step.get("place")}
         if (how := how_it_works(job)) is not None:
             entry["how"] = how
-        if settings.get("faster_now"):  # "faster, now": a person is waiting, so no automatic batch at the page threshold (#8214)
-            entry["faster_now"] = True
-        if settings.get("cheaper_later"):  # "cheaper, later": the provider's batch, about half the price, answered within a day
-            entry["cheaper_later"] = True
+        for flag in ("faster_now", "cheaper_later"):  # a person waiting (#8214); the provider's batch, half the price, within a day
+            entry.update({flag: True} if settings.get(flag) else {})
         if job == "split-pages":
             if pin.get("builtin") != "page-splitter":
                 skip(sid, f"{label}: {name} cuts pages with the built-in page splitter only, not {pin}",
