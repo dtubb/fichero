@@ -54,7 +54,7 @@ from fichero_server.llm.script_guard import WRONG_SCRIPT, check_script, expected
 from fichero_server.llm.read_guard import (
     READ_FLAG_KEY,
     check_read,
-    diagnostics_of, diagnostics_words, finish_reason_of,
+    diagnostics_of, diagnostics_words, failed_pages, finish_reason_of,
     page_line_count,
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
@@ -4627,6 +4627,7 @@ async def process_vision(
             # The model's own finish reason for this read (#5522): "length" means it stopped short.
             _finish_reason, _diagnostics = None, None  # finish reason (#5522) and sanitized provider facts (#8268) of the last answer
             per_page_finish: list[str | None] | None = None
+            per_page_failures: list[dict] = []  # a whole-PDF read's declined or failed pages, kept beside its other pages (#8268)
 
             # PDF text-layer short-circuit (#957, #1033, #1064). A born-digital
             # PDF (InDesign export, LaTeX, Word→PDF) already carries a
@@ -5137,6 +5138,7 @@ async def process_vision(
                     _llm_page_geometries: list[OCRGeometryResult | None] = []
                     _llm_page_thinking: list[str | None] = []
                     _llm_page_finish: list[str | None] = []
+                    _llm_page_errors: dict[int, BaseException] = {}
                     for _page_idx in range(_llm_num_pages):
                         _page_finish_now: str | None = None
                         try:
@@ -5163,10 +5165,7 @@ async def process_vision(
                                 _llm_page_texts.append(str(_ans or ""))
                                 _llm_page_thinking.append(_thk or None)
                                 _llm_page_finish.append(_page_finish_now)
-                                # Keep geometries index-aligned with texts:
-                                # this branch never captured any (latent
-                                # misalignment before thinking capture forced
-                                # per-branch appends).
+                                # Geometries stay index-aligned with texts: this branch captures none.
                                 _llm_page_geometries.append(
                                     _llm_geometry_unavailable(
                                         effective_config,
@@ -5225,6 +5224,7 @@ async def process_vision(
                                 "LLM Vision: page %d of %s failed: %s",
                                 _page_idx, Path(file_path).name, _pe,
                             )
+                            _llm_page_errors[_page_idx] = _pe
                             _llm_page_texts.append("")
                             _llm_page_thinking.append(None)
                             _llm_page_finish.append(_page_finish_now)
@@ -5251,6 +5251,11 @@ async def process_vision(
                     per_page_thinking = _llm_page_thinking
                     # Index-aligned with the pages, like the thinking: a page that failed has no reason.
                     per_page_finish = _llm_page_finish
+                    for _fi, _fe in failed_pages(_llm_page_texts, _llm_page_finish, _llm_page_errors).items():
+                        _fk = classify_vision_failure(_fe) if _fe else VISION_ERROR_REFUSAL
+                        per_page_failures.append({"page": _fi + 1, "error_kind": _fk, "error": f"page {_fi + 1} of {Path(file_path).name} [{_fk}]: {describe_vision_failure(_fk)}; the other pages are kept"})
+                        notes.append(per_page_failures[-1]["error"])
+                        _log_vision_warning(notes[-1], file_path)
                     _parts: list[str] = []
                     for _i, _t in enumerate(per_page_texts):
                         if _t:
@@ -5357,18 +5362,9 @@ async def process_vision(
             if reference_values:
                 parsed = apply_reference_matching(parsed, reference_values)
 
-            # Empty-response retry. Vision LLMs occasionally return ""
-            # under provider load (rate-limit hiccup), safety-filter
-            # refusal, or timeout; one quick retry recovers most of
-            # them. If still empty after retry, fail this file rather
-            # than save a useless empty Transcription artifact and
-            # cascade into downstream tools (#837 follow-up).
-            # `[sin texto]` is the prompt's explicit no-text token and
-            # is a real result — don't retry that one.
-            # Skip for _llm_multipage: per-page failures were logged individually;
-            # re-sending only page 0 would not help a multi-page failure.
-            # Carries WHY the call failed, if it failed, across the retry
-            # ladder and onto the step's error payload as `error_kind`.
+            # Empty-response retry: one quick retry recovers most empties from provider load; still empty, fail the file rather
+            # than save an empty Transcription (#837). `[sin texto]` is the prompt's no-text token, a real result.
+            # Not for _llm_multipage (its pages failed individually). Carries WHY it failed onto the error payload as `error_kind`.
             _empty_failure_kind: str | None = VISION_ERROR_REFUSAL if re.search("content_filter|refus", finish_reason_of(text) or "", re.I) else None
             _empty_failure_detail: str | None = None
             # An empty transcript is a FAILURE only for the LLM path. Apple OCR
@@ -5673,6 +5669,9 @@ async def process_vision(
                     result.update(error=_read_flag["reason"], error_kind=WRONG_SCRIPT)
             if _page_flags is not None:
                 result["page_read_flags"] = _page_flags
+            if per_page_failures:
+                result["page_failures"] = per_page_failures
+                result.setdefault("warning", notes[-1])
 
             # Episode ledger (2026-08-12, episode-capture program): one
             # training-grade record per model exchange — per page on the

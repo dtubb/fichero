@@ -121,6 +121,14 @@ def is_truncation(finish_reason: str | None) -> bool:
     return "length" in reason or "max_tokens" in reason
 
 
+def failed_pages(texts: list[str], finishes: list[str | None], errors: dict[int, BaseException]) -> dict[int, BaseException | None]:
+    """The pages of a whole-PDF read that gave nothing for a reason: index to its exception, or to None when the provider
+    declined it (an empty answer finishing in ``content_filter`` or a refusal). A page that is blank for no reason is not here."""
+    declined = {i for i, (text, finish) in enumerate(zip(texts, finishes))
+                if not (text or "").strip() and re.search("content_filter|refus", finish or "", re.I)}
+    return {i: errors.get(i) for i in sorted(declined | set(errors))}
+
+
 def _word_loop(text: str) -> dict[str, Any] | None:
     words = text.lower().split()
     if len(words) < LOOP_NGRAM + LOOP_MIN_WORDS:
@@ -218,6 +226,7 @@ __all__ = [
     "TOO_LONG",
     "TRUNCATED",
     "check_read",
+    "failed_pages",
     "finish_reason_of",
     "is_truncation",
     "page_line_count",
