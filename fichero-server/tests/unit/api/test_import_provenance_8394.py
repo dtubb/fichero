@@ -117,3 +117,32 @@ def test_a_comment_or_a_false_in_the_set_does_not_make_it_ground_truth(db, tmp_p
     (tmp_path / "set.yaml").write_text("# not ground truth\nname: x\nground_truth: false\n", encoding="utf-8")
     _, row = _import(db, tmp_path, "")
     assert row.import_made is None
+
+
+TEI = """<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader><fileDesc><titleStmt><title>t</title></titleStmt>
+<publicationStmt><p>x</p></publicationStmt><sourceDesc><p>y</p></sourceDesc></fileDesc>{header}</teiHeader>
+<text><body><pb n="1"/><lb/>Gallia est omnis<pb n="2"/><lb/>divisa in partes</body></text></TEI>
+"""
+CHANGE = '<revisionDesc><change when="2024-01-01">transcription corrected by hand</change></revisionDesc>'
+
+
+def _tei_passes(db, tmp_path, header: str) -> list[SegmentPass]:
+    from fichero_server.api.routes.document.format_import import import_file_as_pages
+
+    path = tmp_path / "e.tei.xml"
+    path.write_text(TEI.format(header=header), encoding="utf-8")
+    doc = Document(name="e", doc_type=DocType.file, file_type=FileType.image, path=str(path), status=Status.completed)
+    db.save(doc)
+    assert import_file_as_pages(db, doc, path, PERSON)
+    return [p for p in db.all(SegmentPass) if p.import_format == "tei"]
+
+
+def test_a_multi_page_tei_whose_header_says_corrected_is_ground_truth_on_every_page(db, tmp_path):
+    rows = _tei_passes(db, tmp_path, CHANGE)
+    assert len(rows) == 2 and all(r.import_made == "corrected" and r.ground_truth for r in rows)
+
+
+def test_a_multi_page_tei_that_says_nothing_is_left_undeclared_not_machine(db, tmp_path):
+    rows = _tei_passes(db, tmp_path, "")
+    assert len(rows) == 2 and all(r.import_made is None and not r.ground_truth for r in rows)

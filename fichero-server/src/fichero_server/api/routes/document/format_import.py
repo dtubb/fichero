@@ -719,7 +719,7 @@ def write_page_into_library(
     pass_name: str,
     ctx: ActionContext,
     original: str | None = None,
-    ground_truth: bool | None = False,
+    ground_truth: bool | None = None,
     set_says: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """One `SourcePage` as a pass, its segments, their readings and its order.
