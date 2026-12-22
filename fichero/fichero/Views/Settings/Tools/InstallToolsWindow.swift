@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import FicheroCore
 import SwiftUI
 
 /// Fichero ▸ Install Command-Line & MCP Tools… (Daniel, 2026-08-27 — the
@@ -10,14 +11,35 @@ import SwiftUI
 struct InstallToolsWindow: View {
     @State private var cliStatus: String?
     @State private var mcpStatus: String?
-    @State private var mcpInstalledPath = Self.realHomeBin + "/fichero-mcp"
+    @State private var mcpInstalledPath = Self.proposedLocation.directory + "/fichero-mcp"
+    @State private var cliPathNote: String?
+    @State private var mcpPathNote: String?
 
     /// ~/.local/bin — the per-user tool convention (pipx, uv) — under the
     /// user's REAL home: NSHomeDirectory() is the sandbox container.
-    static var realHomeBin: String {
-        let home = getpwuid(getuid()).flatMap { String(cString: $0.pointee.pw_dir) }
-            ?? NSHomeDirectory()
-        return home + "/.local/bin"
+    static var realHome: String {
+        getpwuid(getuid()).flatMap { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+    }
+
+    /// The folder the save panel opens in (#8205): on the command path and writable, else ~/.local/bin, created.
+    static var proposedLocation: ToolInstallLocation {
+        let fileManager = FileManager.default
+        func isDirectory(_ path: String) -> Bool {
+            var isDir: ObjCBool = false
+            return fileManager.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+        }
+        return ToolInstallLocation.choose(
+            home: realHome, path: commandPath,
+            isWritableDirectory: { fileManager.isWritableFile(atPath: $0) },
+            directoryExists: isDirectory
+        )
+    }
+
+    /// The app's own PATH is the minimal one a Finder launch gets, so the system's list is read as well.
+    private static var commandPath: String {
+        let system = (try? String(contentsOfFile: "/etc/paths", encoding: .utf8))?
+            .split(separator: "\n").joined(separator: ":") ?? ""
+        return [ProcessInfo.processInfo.environment["PATH"] ?? "", system].joined(separator: ":")
     }
     @State private var copied: String?
 
@@ -31,23 +53,24 @@ struct InstallToolsWindow: View {
 
             Section("Command-Line Tool") {
                 LabeledContent("fichero") {
-                    Button("Install…") { install(name: "fichero", module: "fichero_cli") { cliStatus = $0 } }
+                    Button("Install…") { install(name: "fichero", module: "fichero_cli") { status, note in
+                        cliStatus = status
+                        cliPathNote = note
+                    } }
                 }
-                Text(
-                    "Try `fichero health` or `fichero workflow list` in "
-                    + "Terminal. If the command isn't found, add "
-                    + "`export PATH=\"$HOME/.local/bin:$PATH\"` to ~/.zshrc."
-                )
+                Text("Try `fichero health` or `fichero workflow list` in Terminal.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let cliPathNote { Text(cliPathNote).font(.caption).textSelection(.enabled) }
                 if let cliStatus { statusText(cliStatus) }
             }
 
             Section("MCP Server") {
                 LabeledContent("fichero-mcp") {
                     Button("Install…") {
-                        install(name: "fichero-mcp", module: "fichero_mcp.server") { status in
+                        install(name: "fichero-mcp", module: "fichero_mcp.server") { status, note in
                             mcpStatus = status
+                            mcpPathNote = note
                             if let path = status?.split(separator: " ").last.map(String.init),
                                status?.hasPrefix("Installed") == true {
                                 mcpInstalledPath = path
@@ -56,6 +79,7 @@ struct InstallToolsWindow: View {
                     }
                 }
                 if let mcpStatus { statusText(mcpStatus) }
+                if let mcpPathNote { Text(mcpPathNote).font(.caption).textSelection(.enabled) }
             }
 
             Section("Register the MCP server with…") {
@@ -127,21 +151,25 @@ struct InstallToolsWindow: View {
         """
     }
 
-    private func install(name: String, module: String, done: @escaping (String?) -> Void) {
+    private func install(name: String, module: String, done: @escaping (String?, String?) -> Void) {
         let panel = NSSavePanel()
         panel.title = "Install \(name)"
         panel.nameFieldStringValue = name
-        // ~/bin, not /usr/local/bin: the save panel grants the sandbox
-        // exception but not POSIX permission, and /usr/local/bin is
-        // root-owned — the write fails after the user already clicked
-        // Install (Daniel hit this, 2026-08-27).
-        panel.directoryURL = URL(fileURLWithPath: Self.realHomeBin, isDirectory: true)
+        // The save panel grants the sandbox exception but not POSIX permission, so the proposed folder is one this
+        // account can write (`ToolInstallLocation`); a folder that does not exist makes the panel open in Documents,
+        // which is on no command path (#8205), so it is created first.
+        let proposed = Self.proposedLocation
+        if proposed.needsCreating {
+            try? FileManager.default.createDirectory(atPath: proposed.directory, withIntermediateDirectories: true)
+        }
+        let startsIn = FileManager.default.fileExists(atPath: proposed.directory) ? proposed.directory : Self.realHome
+        panel.directoryURL = URL(fileURLWithPath: startsIn, isDirectory: true)
         panel.canCreateDirectories = true
         panel.showsHiddenFiles = true
         panel.prompt = "Install"
         panel.begin { response in
             guard response == .OK, let url = panel.url else {
-                done(nil)
+                done(nil, nil)
                 return
             }
             do {
@@ -149,11 +177,15 @@ struct InstallToolsWindow: View {
                 try FileManager.default.setAttributes(
                     [.posixPermissions: 0o755], ofItemAtPath: url.path
                 )
-                done("Installed \(url.path)")
+                let folder = ToolInstallLocation(
+                    directory: url.deletingLastPathComponent().path, needsCreating: false,
+                    onPath: ToolInstallLocation.isOnPath(url.deletingLastPathComponent().path, path: Self.commandPath)
+                )
+                done("Installed \(url.path)", folder.pathSentence(home: Self.realHome))
             } catch {
                 // The panel granted the write, so a failure here is a real
                 // filesystem refusal (e.g. /usr/local/bin not writable).
-                done("Failed: \(error.localizedDescription) — try ~/bin or another folder on your PATH.")
+                done("Failed: \(error.localizedDescription) — choose another folder on your PATH.", nil)
             }
         }
     }
