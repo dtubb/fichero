@@ -213,6 +213,40 @@ _RELEASER: threading.Thread | None = None
 _SEARCH_MODEL_START = threading.Lock()
 
 
+@contextlib.contextmanager
+def _leased_search_model(db: Any):
+    """`leased_embedder` for the search model of `db`. When the model is not downloaded, its download starts here,
+    once, and the refusal says what that download is doing now (#8458)."""
+    from fichero_server.db import embed_process
+
+    try:
+        with leased_embedder(*db._embedder) as embedder:
+            yield embedder
+    except embed_process.EmbedderUnavailable as exc:
+        if not str(exc).startswith(embed_process.NOT_DOWNLOADED):
+            raise
+        raise _search_model_refusal(db) from exc
+
+
+def _search_model_refusal(db: Any):
+    """The refusal for a missing search model, after its download is queued (a live one is reused). "Being fetched" is
+    said only while that job runs (#8458)."""
+    from fichero_server.db import embed_process
+    from fichero_server.execution import jobs
+    from fichero_server.importers.derivatives import _fetch_the_search_model
+
+    with _SEARCH_MODEL_START:
+        blocker = _fetch_the_search_model(db)
+    state = (jobs.read_job(db, blocker) or {}).get("state")
+    if state == "running":
+        what = "it is being fetched"
+    elif state is not None:
+        what = "its download is queued in Activity"
+    else:
+        what = "no download could be queued"
+    return embed_process.EmbedderUnavailable(f"{embed_process.NOT_DOWNLOADED}: {what}, and embedding for search waits for it.")
+
+
 class leased_embedder:  # noqa: N801 -- used as `with leased_embedder(...)`, like a function
     """The model for one embed, loaded if it is not (#5283). While leased it is never released, and
     ending the lease restarts the idle clock. Never keep the object past the `with`: a reference
@@ -1382,7 +1416,7 @@ class DatabaseEmbeddingMixin:
                 ) from exc
         # Process-global: loaded once and shared across every Database instance / worker thread
         # (see _get_shared_embedder), and released when idle.
-        with self._leased_search_model():
+        with _leased_search_model(self):
             pass
 
     def _embed_text(self, text: str, *, role: EmbeddingRole = "query") -> list[float]:
@@ -1412,43 +1446,11 @@ class DatabaseEmbeddingMixin:
         forbid_in_get("an embedding")
         return self._embed_text_now(text, role)
 
-    @contextlib.contextmanager
-    def _leased_search_model(self):
-        """`leased_embedder` for the search model. When the model is not downloaded, its download starts here, once,
-        and the refusal says what that download is doing now (#8458)."""
-        from fichero_server.db import embed_process
-
-        try:
-            with leased_embedder(*self._embedder) as embedder:
-                yield embedder
-        except embed_process.EmbedderUnavailable as exc:
-            if not str(exc).startswith(embed_process.NOT_DOWNLOADED):
-                raise
-            raise self._search_model_refusal() from exc
-
-    def _search_model_refusal(self):
-        """The refusal for a missing search model, after its download is queued (a live one is reused). "Being
-        fetched" is said only while that job runs (#8458)."""
-        from fichero_server.db import embed_process
-        from fichero_server.execution import jobs
-        from fichero_server.importers.derivatives import _fetch_the_search_model
-
-        with _SEARCH_MODEL_START:
-            blocker = _fetch_the_search_model(self)
-        state = (jobs.read_job(self, blocker) or {}).get("state")
-        if state == "running":
-            what = "it is being fetched"
-        elif state is not None:
-            what = "its download is queued in Activity"
-        else:
-            what = "no download could be queued"
-        return embed_process.EmbedderUnavailable(f"{embed_process.NOT_DOWNLOADED}: {what}, and embedding for search waits for it.")
-
     def _embed_text_now(self, text: str, role: EmbeddingRole) -> list[float]:
         self._ensure_embedder()
         model_name = getattr(self, "_embedding_model_name", None) or self._get_embedding_model_name()
         formatted = format_for_model(model_name, text, role)
-        with self._leased_search_model() as embedder:
+        with _leased_search_model(self) as embedder:
             embeddings = list(embedder.embed([formatted]))
         return _l2_normalize(_vector_to_list(embeddings[0]))
 
@@ -1482,7 +1484,7 @@ class DatabaseEmbeddingMixin:
         # order; only the peak is capped.)
         embeddings: list = []
         started = time.monotonic()
-        with self._leased_search_model() as embedder:
+        with _leased_search_model(self) as embedder:
             for start in range(0, len(formatted), _EMBED_SLICE):
                 embeddings.extend(embedder.embed(formatted[start : start + _EMBED_SLICE]))
         if role == "passage":
