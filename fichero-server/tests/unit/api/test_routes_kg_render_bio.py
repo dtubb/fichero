@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from unittest.mock import AsyncMock, patch
 
-from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity, EntityType
+from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity, EntityType, SourceSupport
 from fichero_server.models import ActionAudit, Document, DocType
 
 
@@ -150,3 +150,97 @@ class TestGenerateEntityBio:
         assert captured_prompt
         assert "Ada Lovelace" in captured_prompt[0]
         assert "wrote the first algorithm" in captured_prompt[0]
+
+
+# ---------------------------------------------------------------------------
+# #8375 — the biography uses the project's text model, names a missing model
+# as a fix, and is built from the entity's mentions as well as its claims.
+# ---------------------------------------------------------------------------
+
+
+def _app_defaults(provider: str, model: str):
+    """Stand in for the app database's AI defaults (the project's chosen text model)."""
+
+    class _AppDB:
+        def get_ai_defaults(self):
+            return {"default_text_provider": provider, "default_text_model": model}
+
+    return lambda: _AppDB()
+
+
+def _entity_with_mention(db, name: str, excerpt: str, page: str) -> KnowledgeEntity:
+    doc = _make_doc(db, "Padron 1791")
+    entity = _make_entity(db, name)
+    entity.source_supports = [
+        SourceSupport(
+            source_document_id=doc.id,
+            source_page_label=page,
+            source_excerpt=excerpt,
+            source_char_start=0,
+            source_char_end=len(excerpt),
+        )
+    ]
+    db.save(entity)
+    return entity
+
+
+class TestBioModelAndSources:
+    def test_uses_the_projects_text_model(self, client, db, monkeypatch):
+        entity = _make_entity(db)
+        _make_claim(db, entity, _make_doc(db), "Marie Curie discovered polonium.")
+        monkeypatch.setattr(
+            "fichero_server.db.app.get_app_db",
+            _app_defaults("openrouter", "openai/gpt-4o-mini"),
+        )
+
+        with patch(
+            "fichero_server.api.routes.kg.render.chat", new_callable=AsyncMock
+        ) as mock_chat:
+            mock_chat.return_value = _MOCK_BIO
+            r = client.post(f"/api/kg/entities/{entity.id}/bio", json={})
+
+        assert r.status_code == 200
+        config = mock_chat.call_args.args[1]
+        assert config.provider == "openrouter"
+        assert config.model == "openai/gpt-4o-mini"
+
+    def test_missing_local_model_is_409_with_the_fix(self, client, db, monkeypatch):
+        from fichero_server.llm import LocalModelUnavailableError
+
+        entity = _make_entity(db)
+        monkeypatch.setattr(
+            "fichero_server.db.app.get_app_db",
+            _app_defaults("omlx", "Qwen/Qwen3-VL-8B-Instruct"),
+        )
+
+        with patch(
+            "fichero_server.api.routes.kg.render.chat", new_callable=AsyncMock
+        ) as mock_chat:
+            mock_chat.side_effect = LocalModelUnavailableError(
+                "Qwen3-VL 8B (OCR) is not installed on this Mac. "
+                "Install it in Settings › AI › Local models."
+            )
+            r = client.post(f"/api/kg/entities/{entity.id}/bio", json={})
+
+        assert r.status_code == 409
+        assert "Install it in Settings › AI › Local models" in r.json()["detail"]
+
+    def test_mentions_without_claims_are_in_the_prompt(self, client, db, monkeypatch):
+        entity = _entity_with_mention(db, "Roque Ruiz", "Roque Ruiz, vecino de Popayan", "f. 12r")
+        monkeypatch.setattr(
+            "fichero_server.db.app.get_app_db",
+            _app_defaults("openrouter", "openai/gpt-4o-mini"),
+        )
+
+        captured_prompt: list[str] = []
+
+        async def capture(prompt, config, **kwargs):
+            captured_prompt.append(prompt)
+            return "Roque Ruiz, a neighbour of Popayan."
+
+        with patch("fichero_server.api.routes.kg.render.chat", side_effect=capture):
+            r = client.post(f"/api/kg/entities/{entity.id}/bio", json={})
+
+        assert r.status_code == 200
+        assert "vecino de Popayan" in captured_prompt[0]
+        assert "f. 12r" in captured_prompt[0]
