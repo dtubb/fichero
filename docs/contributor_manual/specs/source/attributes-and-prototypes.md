@@ -549,7 +549,7 @@ For the card (section 7) and the trees of categories (section 8). The steps that
 - `proto.taxonomy.browser-is-a-table-with-counts` — **[PARTIAL]** (#5032, #1678 → #NEW-12) a Library view shows the tree
   of kinds with, per kind, the things in it and beneath it, the rows naming them and the sum of their amounts per
   unit system, each number opening to its rows; create, rename, move, merge and retire are done there.
-  *Built:* the indented table with own, beneath and proposed counts (`Views/Library/TaxonomyBrowserView.swift`,
+  *Built:* the indented table with own, beneath and proposed counts (`Views/Library/Taxonomy/TaxonomyBrowserView.swift`,
   opened from "Categories…"). *Not built:* the rows naming the things, the sums per unit system, each number opening
   to its rows, and create, rename, move, merge and retire done in the browser.
   *Test:* TaxonomyBrowserTests.swift.
