@@ -4373,8 +4373,6 @@ def swift_probe(root, cfg: Config) -> dict:
     case has already called `swift_down_ran` (the fact turns to recovering); a NOT RUN keeps the fact. One `swift-probe` row, the result
     kept in `swift-probe.json` for the rate and the alert."""
     t0 = time.time()
-    if not ((swift_down() or {}).get("down") or swift_benched()):  # #8420: a fit canary that ended the down fact cancels a probe still waiting to start
-        return {"at": t0, "ran": False, "ok": False, "why": "cancelled: Swift is no longer down"}
     r = swift_tests(root, cfg, bypass_bench=True)  # #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
     ran = not r.get("not_run") and not r.get("skipped") and not r.get("held")
     rec = {"at": t0, "ran": ran, "ok": bool(r.get("ok")), "why": "" if ran else (r.get("stdout_tail") or "")[:300]}
