@@ -585,7 +585,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   and one package test prints 25 in 100; a baseline of 30 fails).
 - `code-org.core.cluster-first-leaves` [GAP] — The first cluster proves the path end to end and is chosen to be
   boring: thirteen files that name no other app file, each with a same-name test file that needs no app helper, about
-  166 tests. `Models/Selection/SelectionGrammar.swift`, `Models/PaneList.swift`, `Models/SidebarColumnState.swift`,
+  166 tests. `Selection/SelectionGrammar.swift` (moved, in FicheroCore), `Models/PaneList.swift`, `Models/SidebarColumnState.swift`,
   `Models/SegmentSelection.swift`, `Models/SegmentSelectionGestures.swift`, `Models/RegionEditTarget.swift`,
   `Models/CanvasArrangementBounds.swift`, `Models/BoxResize.swift`, `Models/CandidateFit.swift`,
   `Models/ReadySections.swift`, `Services/AccessError.swift`, `Services/EngineRestartPolicy.swift`,
