@@ -103,12 +103,18 @@ final class KnownLibraryRegistryStore {
     /// The host each open project's synced copy names, by project path, as the engine validated it (#5898).
     private(set) var syncedHosts: [String: SyncedHostRecord] = [:]
 
+    /// The engine's words for a project on a network volume or in a synced folder, by project path (#8082).
+    private(set) var volumeWarnings: [String: String] = [:]
+
     private func refreshOpenPaths() async {
         do {
             let response = try await apiClient.api.listOpenLibrariesApiRegistryOpenGet(.init())
             if case .ok(let okResponse) = response {
                 let handles = try okResponse.body.json.libraries
                 openPaths = handles.map(\.path)
+                volumeWarnings = Dictionary(uniqueKeysWithValues: handles.compactMap { handle in
+                    handle.volumeWarning.map { (handle.path, $0) }
+                })
                 syncedHosts = Dictionary(uniqueKeysWithValues: handles.compactMap { handle in
                     handle.syncedHost.map {
                         (handle.path, SyncedHostRecord(hostURL: $0.hostURL, hostName: $0.hostName, person: $0.person))

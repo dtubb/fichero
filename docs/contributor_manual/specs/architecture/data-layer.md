@@ -443,6 +443,9 @@ imported and its tests were not run.
 - `data.security.no-secret-in-a-database` [BROKEN] — no token, key or password is stored readable. Provider keys:
   held (`api/routes/ai/provider_keys.py:143-160`). MCP servers' `env` and `headers`: stored as given
   (`db/app.py:268-283`). Step 3.6, #8070 and #8071.
+  Built: engine half (#8070), the table keeps a reference per name and the values are held in memory, supplied by
+  `PUT /api/mcp-servers/{server_id}/secrets`; `POST /api/mcp-servers/secrets/take-migrated` lists the values of older
+  rows, which move out only when the app supplies them. App half (Keychain): #8071.
 - `data.security.owner-only-files` [GAP] — `app.duckdb`, its WAL and its backups are `0600`, the state folder
   `0700`. Today DuckDB's default, `0644`. Step 3.5, #8072.
 - `data.security.no-network-from-sql` [GAP] — DuckDB never installs or loads an extension by itself
@@ -890,6 +893,8 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
   that dies every 74 s and leave alone one that dies once an hour.
 - Is a package in a cloud-synced folder (iCloud Drive, Dropbox) supported for more than one Mac? Lance commits by
   rename and compaction deletes files; two Macs on one package would write the same table, with no lock between
-  them.
+  them. Until it is ruled, the engine only names the volume (`volume_kind`, `volume_warning` on
+  `GET /api/registry/open`: network volume or synced folder) and the app warns once per library at open; nothing
+  refuses (#8082).
 - Are roles keyed by the library's path or by its UUID? The database review suspects the path and did not verify
   it; a moved or renamed package would then lose its roles.

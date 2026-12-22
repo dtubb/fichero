@@ -12090,6 +12090,17 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("take-migrated-secrets")
+    def mcp_servers_take_migrated_secrets_post(
+        ctx: typer.Context,
+    ) -> None:
+        """Take Migrated Mcp Secrets (POST /api/mcp-servers/secrets/take-migrated)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/mcp-servers/secrets/take-migrated"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("get-all-tools")
     def mcp_servers_get_all_tools_get(
         ctx: typer.Context,
@@ -12211,6 +12222,27 @@ def register_generated_openapi_commands(
                 "force_reload": force_reload,
             }
             return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("supply-secrets")
+    def mcp_servers_supply_secrets_put(
+        ctx: typer.Context,
+        server_id: str = typer.Argument(..., help='Server Id'),
+        env: Optional[str] = typer.Option(None, '--env', help='Env. Default: {}. JSON.'),
+        headers: Optional[str] = typer.Option(None, '--headers', help='Headers. Default: {}. JSON.'),
+    ) -> None:
+        """Supply Mcp Server Secrets (PUT /api/mcp-servers/{server_id}/secrets)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/mcp-servers/{server_id}/secrets"
+            params = None
+            payload = _build_json_payload({
+                "env": env,
+                "headers": headers,
+            }, {
+                "env": {'additionalProperties': {'type': 'string'}, 'type': 'object', 'title': 'Env', 'default': {}, 'x-cli-required': False},
+                "headers": {'additionalProperties': {'type': 'string'}, 'type': 'object', 'title': 'Headers', 'default': {}, 'x-cli-required': False},
+            }, required=True)
+            return client.request("PUT", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     target_app = existing_apps.get('migrations')

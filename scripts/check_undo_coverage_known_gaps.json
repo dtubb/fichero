@@ -1,5 +1,7 @@
 {
   "POST /api/documents/transfer": "undoable in the engine (document.transfer, audited with an inverse: document.untransfer, which trashes the copies), undone from the audit row the result names; the app's drag between projects that would register it is not built yet (#5657, build order 5)",
+  "POST /api/mcp-servers/secrets/take-migrated": "a one-time hand-over of values to the app's Keychain, not an edit of user state; nothing to undo (#8070)",
+  "PUT /api/mcp-servers/{server_id}/secrets": "supplies values held in memory for this process, like a provider key; not an edit of stored state, nothing to undo (#8070)",
   "POST /api/pair/certificate/next": "a security action, not undoable by design: the old key or certificate keeps working until the engine confirms the new one (#7214)",
   "POST /api/pair/certificate/switch": "a security action, not undoable by design: the old key or certificate keeps working until the engine confirms the new one (#7214)",
   "POST /api/sync-folders/duplicates/remove": "undoable in the engine (sync.remove_duplicates, audited with an inverse: document.restore), undone from the audit; the app has no view of the repair yet to register it (#5495)",

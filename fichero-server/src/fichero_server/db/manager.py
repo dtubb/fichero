@@ -272,6 +272,12 @@ class DatabaseManager:
                 logger.info(
                     f"Creating shared database connection for package: {package_str}"
                 )
+                from fichero_server.db.volume_kind import volume_kind
+
+                kind, volume_warning = volume_kind(package_path)
+                logger.info("Library volume kind for %s: %s", package_str, kind)
+                if volume_warning:
+                    logger.warning("%s (%s)", volume_warning, package_str)
                 import time as _time
 
                 open_started = _time.monotonic()

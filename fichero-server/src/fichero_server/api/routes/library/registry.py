@@ -47,6 +47,7 @@ from fichero_server.db.manager import db_manager
 from fichero_server.models.knowledge import Annotation, KnowledgeEntity, Note
 from fichero_server.db.library_paths import nfc_path
 from fichero_server.security.synced_host import host_to_ask
+from fichero_server.db.volume_kind import volume_kind
 from fichero_server.security.path_security import (
     OwnerFolderGrantRefused,
     forget_owner_opened_package,
@@ -1073,10 +1074,14 @@ def list_open_libraries() -> OpenLibraryHandlesResponse:
     Unlike ``GET /registry``, this is not persisted state: it is a lock-safe
     snapshot of the handles currently held by ``DatabaseManager``.
     """
-    libraries = [
-        OpenLibraryHandle(id=path, path=path, synced_host=host_to_ask(Path(path)))
-        for path in db_manager.open_library_paths()
-    ]
+    libraries = []
+    for path in db_manager.open_library_paths():
+        kind, warning = volume_kind(path)
+        libraries.append(
+            OpenLibraryHandle(
+                id=path, path=path, synced_host=host_to_ask(Path(path)), volume_kind=kind, volume_warning=warning
+            )
+        )
     return OpenLibraryHandlesResponse(libraries=libraries, count=len(libraries))
 
 

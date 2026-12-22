@@ -60360,6 +60360,109 @@
         }
       }
     },
+    "/api/mcp-servers/secrets/take-migrated": {
+      "post": {
+        "tags": [
+          "mcp-servers"
+        ],
+        "summary": "Take Migrated Mcp Secrets",
+        "description": "The values of rows saved before #8070, for the app to keep in the Keychain. Read-only: a row keeps its values\nuntil the app supplies them (`PUT .../secrets`), which is what moves them out (#8070).",
+        "operationId": "take_migrated_mcp_secrets_api_mcp_servers_secrets_take_migrated_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MCPMigratedSecretsResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mcp-servers/{server_id}/secrets": {
+      "put": {
+        "tags": [
+          "mcp-servers"
+        ],
+        "summary": "Supply Mcp Server Secrets",
+        "description": "The app supplies a server's env and header values at connect (#8070); held in memory, like provider keys.",
+        "operationId": "supply_mcp_server_secrets_api_mcp_servers__server_id__secrets_put",
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Server Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MCPSecretsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MCPServerResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/mcp-servers/{server_id}": {
       "get": {
         "tags": [
@@ -93796,6 +93899,52 @@
         "title": "MCPCheckVerdictRequest",
         "description": "An agent's verdict on one proposal (`source.check.*`). No trust and no checker: the server's."
       },
+      "MCPMigratedSecretsResponse": {
+        "properties": {
+          "servers": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Servers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "servers"
+        ],
+        "title": "MCPMigratedSecretsResponse",
+        "description": "Values still held by rows saved before #8070: server id -> {\"env\", \"headers\"}."
+      },
+      "MCPSecretsRequest": {
+        "properties": {
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Env",
+            "default": {}
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Headers",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "MCPSecretsRequest",
+        "description": "The values the app supplies at connect for one server (#8070): held in memory, never stored."
+      },
       "MCPServerDeletedResponse": {
         "properties": {
           "message": {
@@ -98135,6 +98284,16 @@
       },
       "OpenLibraryHandle": {
         "properties": {
+          "volume_kind": {
+            "type": "string",
+            "title": "Volume Kind",
+            "default": "unknown"
+          },
+          "volume_warning": {
+            "type": "string",
+            "nullable": true,
+            "title": "Volume Warning"
+          },
           "id": {
             "type": "string",
             "title": "Id"

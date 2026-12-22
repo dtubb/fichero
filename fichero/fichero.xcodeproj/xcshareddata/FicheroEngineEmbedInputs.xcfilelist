@@ -279,6 +279,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/storage.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/storage_snapshots.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/vector_swap.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/volume_dropped.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/volume_kind.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/worker_addresses.py
 $(SRCROOT)/../fichero-server/src/fichero_server/editorial/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/editorial/leiden.py
@@ -813,6 +814,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/security/bind_host.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/discovery.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/keychain.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/launch_secret.py
+$(SRCROOT)/../fichero-server/src/fichero_server/security/mcp_secrets.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/multiuser.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/path_security.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/provider_keys.py

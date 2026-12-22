@@ -61,6 +61,21 @@ enum NewLibraryPanel {
     }
 }
 
+extension NewLibraryPanel {
+    /// Shows the open-time alert for the current project if it has not been shown for this library (#8082).
+    @MainActor
+    static func warnAtOpenIfNeeded(path: String?, warning: String?) {
+        guard let path, let words = OpenLocationWarning.pending(path: path, warning: warning) else { return }
+        OpenLocationWarning.markWarned(path)
+        let alert = NSAlert()
+        alert.messageText = "This Library Is Not on a Safe Location"
+        alert.informativeText = words
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+}
+
 extension UTType {
     /// The app's exported library package type. Resolved from the identifier
     /// declared in Info.plist (`UTExportedTypeDeclarations`) rather than

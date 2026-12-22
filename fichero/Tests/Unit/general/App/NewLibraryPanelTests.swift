@@ -29,6 +29,19 @@ final class NewLibraryPanelTests: XCTestCase {
         XCTAssertNil(NewLibraryPanel.syncServiceCovering(URL(fileURLWithPath: home + "/Library/Mobile Documents-old/x")))
     }
 
+    // MARK: - The warning at open (#8082)
+
+    /// The engine's warning is shown once per library: not for a fine volume, not again after it was shown.
+    func testOpenWarningIsShownOncePerLibrary() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "OpenLocationWarningTests-\(UUID().uuidString)"))
+        let words = "This library is on a network volume (smbfs)."
+        XCTAssertNil(OpenLocationWarning.pending(path: "/a.fichero", warning: nil, defaults: defaults))
+        XCTAssertEqual(OpenLocationWarning.pending(path: "/a.fichero", warning: words, defaults: defaults), words)
+        OpenLocationWarning.markWarned("/a.fichero", defaults: defaults)
+        XCTAssertNil(OpenLocationWarning.pending(path: "/a.fichero", warning: words, defaults: defaults))
+        XCTAssertEqual(OpenLocationWarning.pending(path: "/b.fichero", warning: words, defaults: defaults), words)
+    }
+
     // MARK: - Naming (the part that can be wrong on disk)
 
     /// The package always carries the `.fichero` extension.
