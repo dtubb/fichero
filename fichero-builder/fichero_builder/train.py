@@ -23,6 +23,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
+from fichero_builder import journal
+
 RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security", "perf")
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
         "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "infra_is_not_red", "python_at_once",
@@ -519,7 +521,6 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
                 if name == "swift-tests":
                     flaky_add(sorted(new), tid)  # the list is the Swift base-red memory
                 else:
-                    from fichero_builder import journal
                     journal.append("flaky", train=tid, rung=name, cases=sorted(new), detail=f"{len(new)} case(s) of {name} red on {tid}'s candidate, "
                                    f"green alone and on a rerun: {', '.join(sorted(new))}"[:600])
                 return "flaky", {}, None, True
@@ -748,7 +749,6 @@ def _base_red_cases(base: str) -> set:
     `base` is this base: an entry last confirmed red on an older base may since have been fixed, and nothing but a base run clears it."""
     import json
 
-    from fichero_builder import journal
     try:
         d = json.loads((journal.STATE / BASE_REDS).read_text())
     except (OSError, ValueError):
@@ -758,7 +758,6 @@ def _base_red_cases(base: str) -> set:
 
 def base_reds_seen(known: list[str], only, out: str, base: str, now: float | None = None) -> None:
     """Under the "base-reds" lock, the one _keep_base_reds takes: a nightly write between the read and the write below is not lost."""
-    from fichero_builder import journal
     with journal.Lock("base-reds"):
         _base_reds_seen(known, only, out, base, now)
 
@@ -770,7 +769,6 @@ def _base_reds_seen(known: list[str], only, out: str, base: str, now: float | No
     alert, with a ready fix brief (base-reds-brief.md), for the cases red on the base for more than BASE_RED_ALERT_S not alerted yet."""
     import json
 
-    from fichero_builder import journal
     now = time.time() if now is None else now
     f = journal.STATE / BASE_REDS
     try:
@@ -830,7 +828,6 @@ def _entries(d: dict) -> dict:
 
 def _merge_old(d: dict, now: float) -> dict:
     """Copy the entries of the three old lists that the one list lacks; a count of each, by file."""
-    from fichero_builder import journal
     import json
     cleared = d.get("_cleared") or {}
     counts = {}
@@ -857,7 +854,6 @@ def reds_update(change=None, now: float | None = None) -> dict:
     """The one list, read (and with `change(d)`, changed) under the "base-reds" lock; the first load with the key on copies the old
     lists in once, with one `reds` row `migrated`. Returns the whole dict (entries and the `_` keys)."""
     import json
-    from fichero_builder import journal
     now = time.time() if now is None else now
     f = journal.STATE / BASE_REDS
     with journal.Lock("base-reds"):
@@ -898,7 +894,6 @@ def _never(case: str) -> bool:
 def reds_add(cases, kind: str, state: str, base: str, out: str = "", now: float | None = None) -> list[str]:
     """New entries (or a refreshed `seen_base`); a flaky entry is refused for a `reds_never` case and while the list is over reds_max.
     The cases added."""
-    from fichero_builder import journal
     now = time.time() if now is None else now
     added: list[str] = []
     cap = int(getattr(REDS[0], "reds_max", 25) or 25)
@@ -927,7 +922,6 @@ def reds_add(cases, kind: str, state: str, base: str, out: str = "", now: float 
 
 def reds_clear(cases, why: str, now: float | None = None) -> list[str]:
     """Entries leave the list (a pass on the land branch, a landing train, a flaky entry's 3 passes); the cases cleared."""
-    from fichero_builder import journal
     now = time.time() if now is None else now
     gone: list[str] = []
 
@@ -956,7 +950,6 @@ FLAKY_CLEAR = 3
 
 
 def _flaky_file():
-    from fichero_builder import journal
     return journal.STATE / FLAKY
 
 
@@ -976,7 +969,6 @@ def _flaky_save(d: dict) -> None:
 
 def flaky_add(cases: list[str], tid: str) -> None:
     """local.train.flaky-cases: red on the candidate, green alone and green again on it: one `flaky` row, the cases listed."""
-    from fichero_builder import journal
     if reds_on():  # local.reds.one-list: a flaky entry (never for a reds_never case, never past reds_max: then the case is the train's red)
         kept = set(reds_add(cases, "swift", "flaky", "")) | (set(cases) & set(reds_entries()))
         cases = [c for c in cases if c in kept]
@@ -1114,7 +1106,6 @@ def against_base(failing: list[str], out: str, base: str, run_base: Callable[[],
     every train red for hours."""
     import json
 
-    from fichero_builder import journal
     import hashlib
     sel = hashlib.sha256("\n".join(sorted(only)).encode()).hexdigest()[:12] if only else "all"  # the base runs the same selection
     f = journal.STATE / f"{'swift' if label == 'swift-tests' else label}-base-{base}-{sel}.json"
@@ -1220,8 +1211,8 @@ def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[
 
 
 def _git(repo, *args, cwd=None) -> subprocess.CompletedProcess:
-    from fichero_builder import journal, land_tool
-    with journal.Lock("train-worktree", what="the engine repo's train worktrees") if args[0] in ("worktree", "merge") else __import__("contextlib").nullcontext(): return subprocess.run([land_tool.GIT, "-C", str(cwd or repo), "-c", "user.name=fichero-builder-imac[bot]", "-c", "user.email=365710536+fichero-builder-imac[bot]@users.noreply.github.com", *args], capture_output=True, text=True)  # noqa: E701 (#8425: two trains worktree add/remove and merges never overlap)
+    from fichero_builder import land_tool
+    return subprocess.run([land_tool.GIT, "-C", str(cwd or repo), "-c", "user.name=fichero-builder-imac[bot]", "-c", "user.email=365710536+fichero-builder-imac[bot]@users.noreply.github.com", *args], capture_output=True, text=True)
 
 
 def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = (), rebake: Callable | None = None, tid: str = "") -> tuple[str, dict]:
@@ -1229,36 +1220,36 @@ def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = ()
     Returns the candidate sha (kept at `ref`) and {head: conflict text}. A conflict in only `generated` files (the contract identity)
     takes the train side, and `rebake(merge sha) -> {path: text} | None` re-bakes them into the merge commit; one `rebake` row
     (2026-11-26/27: kg-store 3.1, kg-readable 2.3, files-batch were each sent back for the identity files alone)."""
-    wt = tempfile.mkdtemp(prefix="train-")
-    conflicts: dict = {}
-    try:
-        r = _git(repo, "worktree", "add", "--detach", wt, base)
-        if r.returncode:
-            raise RuntimeError(f"no worktree for the train candidate: {r.stderr.strip()[-300:]}")
-        for h in heads:
-            m = _git(repo, "merge", "--no-ff", "--no-edit", "-m", f"train: merge {h[:9]}", h, cwd=wt)
-            if m.returncode:
-                files = _git(repo, "diff", "--name-only", "--diff-filter=U", cwd=wt).stdout.split()
-                if files and rebake is not None and set(files) <= set(generated) and _rebaked(repo, wt, h, files, rebake, tid):
-                    continue
-                conflicts[h] = (f"merging {h[:9]} onto the train's earlier steps conflicts in: {', '.join(files) or '(unknown)'}\n"
-                                "Those steps have not landed: never merge, pull or cherry-pick another lane's branch to resolve this. Keep "
-                                "only this step's own commits on origin's land branch; once they land, rebase onto it and resolve there.\n"
-                                f"{(m.stdout + m.stderr).strip()[-600:]}")
-                _git(repo, "merge", "--abort", cwd=wt)
-        cand = _git(repo, "rev-parse", "HEAD", cwd=wt).stdout.strip()
-        _git(repo, "update-ref", ref, cand)
-        return cand, conflicts
-    finally:
-        _git(repo, "worktree", "remove", "--force", wt)
-        shutil.rmtree(wt, ignore_errors=True)
-        _git(repo, "worktree", "prune")
+    with journal.Lock("train-worktree", what="the engine repo's train worktrees"):  # #8425: two trains' worktree add/remove and merges never overlap (index.lock)
+        wt = tempfile.mkdtemp(prefix="train-")
+        conflicts: dict = {}
+        try:
+            r = _git(repo, "worktree", "add", "--detach", wt, base)
+            if r.returncode:
+                raise RuntimeError(f"no worktree for the train candidate: {r.stderr.strip()[-300:]}")
+            for h in heads:
+                m = _git(repo, "merge", "--no-ff", "--no-edit", "-m", f"train: merge {h[:9]}", h, cwd=wt)
+                if m.returncode:
+                    files = _git(repo, "diff", "--name-only", "--diff-filter=U", cwd=wt).stdout.split()
+                    if files and rebake is not None and set(files) <= set(generated) and _rebaked(repo, wt, h, files, rebake, tid):
+                        continue
+                    conflicts[h] = (f"merging {h[:9]} onto the train's earlier steps conflicts in: {', '.join(files) or '(unknown)'}\n"
+                                    "Those steps have not landed: never merge, pull or cherry-pick another lane's branch to resolve this. Keep "
+                                    "only this step's own commits on origin's land branch; once they land, rebase onto it and resolve there.\n"
+                                    f"{(m.stdout + m.stderr).strip()[-600:]}")
+                    _git(repo, "merge", "--abort", cwd=wt)
+            cand = _git(repo, "rev-parse", "HEAD", cwd=wt).stdout.strip()
+            _git(repo, "update-ref", ref, cand)
+            return cand, conflicts
+        finally:
+            _git(repo, "worktree", "remove", "--force", wt)
+            shutil.rmtree(wt, ignore_errors=True)
+            _git(repo, "worktree", "prune")
 
 
 def _rebaked(repo, wt: str, h: str, files: list[str], rebake: Callable, tid: str) -> bool:
     """The train side of each conflicted generated file, the merge committed, then re-baked from the merged sources and amended in.
     False (the merge undone, the conflict stands) when the re-bake could not run."""
-    from fichero_builder import journal
     _git(repo, "checkout", "--ours", "--", *files, cwd=wt)
     _git(repo, "add", "--", *files, cwd=wt)
     if _git(repo, "commit", "-q", "--no-edit", "-m", f"train: merge {h[:9]}", cwd=wt).returncode:
@@ -1307,7 +1298,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     False with `infra` and `runner` in its facts (`rung(.., retry=True)` is the second try, on a runner the first one did not use).
     `guard_data`: head -> the guard DATA files the manager approved for that step (queue.guard_data_for), kept as the candidate's copy
     at `guards` (#7728)."""
-    from fichero_builder import check_tool, hosted_swift, hosted_whole, jail, journal, land_tool, machines
+    from fichero_builder import check_tool, hosted_swift, hosted_whole, jail, land_tool, machines
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
     hosted = hosted_swift_setup(pinned, repo)
@@ -1702,7 +1693,6 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     rung.touches = touches
 
     def base_swift(suites: list[str]) -> dict:
-        from fichero_builder import journal
         check_tool.TRAIN_LIMIT.at = deadline  # #7730: judged after the rung's own limit is cleared; the base's lock wait ends at the deadline too
         try:
             return base_swift_run(suites, journal)
