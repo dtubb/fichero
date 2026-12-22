@@ -1652,7 +1652,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     rung.touches_swift = touches_swift
 
     def touches_app(head: str) -> bool:
-        """The step changes a [check].build_paths file; a diff that cannot be read counts as an app step."""
+        """The step changes a [check].build_paths file other than the two generated contract outputs; a diff that cannot be read counts as an app step."""
         return work.app_changed(files_changed(repo, base, head), tuple(cfg.build_paths))
     rung.touches_app, rung.present = touches_app, lambda head: already_present(repo, base, head)
 
