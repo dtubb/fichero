@@ -331,6 +331,30 @@ than forced in:
   `cascading-attribute-resolution` idea noted as FUTURE work, not yet a spec). Needs a home
   decided before it can be tagged from any spec's real subject.
 
+### H. Biography (#8375)
+
+- `kg.entity.bio.model-is-the-projects` — **[PARTIAL]** (#8375) the biography is written with the
+  text model the project chose (the app's default text provider and model), never a vision or OCR
+  model. Engine: `POST /api/kg/entities/{id}/bio` builds its `LLMConfig` from those defaults. Pinned:
+  `TestBioModelAndSources.test_uses_the_projects_text_model` (`fichero-server/tests/unit/api/test_routes_kg_render_bio.py`).
+  Inspector half: not started.
+- `kg.entity.bio.missing-model-is-actionable` — **[PARTIAL]** (#8375) a model that is not installed,
+  or cannot run on this Mac, is a 409 whose detail names the model and the fix (Settings › AI › Local
+  models), never a 500. Pinned: `TestBioModelAndSources.test_missing_local_model_is_409_with_the_fix`.
+  Inspector half: the message is not yet drawn in the pane.
+- `kg.entity.bio.mentions-are-input` — **[PARTIAL]** (#8375) the biography prompt is built from the
+  entity's anchored mentions (their excerpt and page label) as well as its accepted claims, so an
+  entity with mentions and no claims still gets a biography. Pinned:
+  `TestBioModelAndSources.test_mentions_without_claims_are_in_the_prompt`.
+- `kg.entity.bio.cites-page-and-line` — **[WAITING]** every sentence of the biography cites its page
+  and line. The record holds a page label on each mention and no line number, so the line is not yet
+  citable. Needed: whether a line is the line on the page the mention's character span falls in (computed
+  from the document's text), or the line is left out and only the page is cited.
+- `kg.entity.bio.proposal-until-accepted` — **[GAP]** the biography is a model proposal until a person
+  accepts it, and is drawn again when the entity's mentions or claims change.
+- `kg.entity.bio.readable-paragraph-at-one-fact` — **[GAP]** the deterministic readable paragraph is shown
+  as soon as the entity has one accepted fact.
+
 ## First wave to pin (proposed — awaiting the creative director)
 
 1. `kg.entity.select.inspector-shows-entity` (F2) — the live complaint: click an
