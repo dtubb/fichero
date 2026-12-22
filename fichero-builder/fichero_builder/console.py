@@ -671,9 +671,7 @@ def api_status(rows: list[dict], lanes: list[dict], now: float | None = None, co
         # builder-console.actions.beside-what-they-act-on: the lane's newest action and how it ended, shown beside its buttons
         row["last_action"] = {**{k: did.get(k) for k in ("verb", "state", "ok", "rc", "ts")}, "detail": (str(did.get("detail") or "").strip().splitlines() or [""])[-1][:200]} if did else None
         row.update(  # #6467: why the lane waits, in a line, and the batches queued behind its cursor
-            why=("paused" if x.get("paused") else "held" if x.get("hold") else "finished" if cur is None
-                 else "done, waiting for the check" if cur["state"] == "done" and not cur.get("why", "").strip()  # #6504: mid-lane, never the finished-lane label
-                 else f"{cur['state']}: {cur['why'].strip().splitlines()[0][:160]}" if cur.get("why", "").strip() else cur["state"]),
+            why=console_light.lane_why(x, cur),
             queued=[{"step": q["step"], "state": q["state"], "issues": q.get("issues", [])} for q in x["steps"][x["cursor"] + 1:]],
             worktree=x["worktree"], title=_title(cur["brief"]) if cur else "", brief_text=_head(cur["brief"]) if cur else "",
             commit_ts=time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(ct)) if ct else "",

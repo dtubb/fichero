@@ -98,3 +98,12 @@ def test_the_light_answer_carries_every_field_the_page_reads_unguarded_and_the_p
     assert st["lanes"][1]["elapsed_s"] == st["lanes"][1]["age_s"]
     page = console.PAGE.read_text()
     assert "st.partial" in page and "l.last_landed" in page
+
+
+def test_lane_why_is_one_formula_for_held_and_done_waiting():
+    from fichero_builder import console_light as cl
+    cur = {"state": "sent", "why": ""}
+    assert cl.lane_why({"hold": True}, cur) == "held"
+    assert cl.lane_why({}, {"state": "done", "why": " "}) == "done, waiting for the check"
+    assert cl.lane_why({}, {"state": "red", "why": "a\nb"}) == "red: a"
+    assert cl.lane_why({}, None) == "finished" and cl.lane_why({"paused": True}, cur) == "paused"

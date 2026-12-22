@@ -5,6 +5,14 @@ import time
 from collections.abc import Callable
 
 
+def lane_why(x: dict, cur: dict | None) -> str:
+    """The one line saying why a lane waits (#6467); console.api_status and the light answer both use it."""
+    why = ((cur or {}).get("why") or "").strip()
+    return ("paused" if x.get("paused") else "held" if x.get("hold") else "finished" if cur is None
+            else "done, waiting for the check" if cur["state"] == "done" and not why  # #6504: mid-lane, never the finished-lane label
+            else f"{cur['state']}: {why.splitlines()[0][:160]}" if why else cur["state"])
+
+
 def light(rows: list[dict], lanes: list[dict], now: float | None, MACHINES: list, LOOP_LANES: int, LOOP_STALE_S: float, _secs: Callable[[str], float]) -> dict:
     """#8331: the answer while the full one (api_status: git, gh, tmux per lane) is still computing. One newest-first pass over the rows
     that stops when every lane's last landing, the last landing and the heartbeat are found; no subprocess, no worktree read. Per lane:
@@ -26,12 +34,11 @@ def light(rows: list[dict], lanes: list[dict], now: float | None, MACHINES: list
     out = []
     for x in lanes:
         cur = x["steps"][x["cursor"]] if x["cursor"] < len(x["steps"]) else None
-        why = (cur or {}).get("why", "").strip().splitlines()
         m = mine.get(x["id"])
         age = int(now - cur["entered_at"]) if cur and cur.get("entered_at") else None
         out.append({"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "done": cur is None,
                     "step": cur["step"] if cur else "-", "state": cur["state"] if cur else "done",
-                    "why": "paused" if x.get("paused") else "finished" if cur is None else f"{cur['state']}: {why[0][:160]}" if why else cur["state"],
+                    "why": lane_why(x, cur),
                     "age_s": age, "elapsed_s": age,
                     "last_landed": {"ts": m["ts"], "step": m.get("step", "")} if m else None,
                     "steps": [], "queued": [], "last_action": None, "worktree": x.get("worktree", ""), "title": "", "usd": 0})
