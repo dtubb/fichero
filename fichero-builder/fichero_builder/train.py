@@ -107,7 +107,7 @@ def load(rules: dict) -> Cfg:
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
     """local.train.one-area-per-train: "docs" when every path is under docs/ or is a top-level `*.md`, and none is a file a guard reads (a
-    [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`; else "other". An `.md`
+    [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`, unless every path is inside a local package (#8260); else "other". An `.md`
     anywhere else (server prompts, `fichero/AGENTS.md`) is code the program loads, never docs. A diff that could not be read (None) or
     is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs: the docs train runs the
     guards its diff touches."""
@@ -1172,8 +1172,14 @@ def whole_dirs(files: list[str], cfg, owed=()) -> tuple:
     return tuple(sorted({*check_tool._whole_tests(files, cfg), *owed}))
 
 
+def package_only(files: list[str] | None) -> bool:
+    """#8260: every path is inside a local Swift package (`fichero/fichero-*/`): not an app build, `swift-core` is its Swift check."""
+    from fichero_builder import check_tool
+    return check_tool.package_only(files or [])
+
+
 def swift_changed(files: list[str], build_paths: tuple) -> bool:
-    return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
+    return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files) and not package_only(files)
 
 
 def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False, area: str = "", core: tuple = (), core_run: bool = False) -> list[str]:
