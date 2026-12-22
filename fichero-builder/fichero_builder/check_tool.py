@@ -4373,7 +4373,7 @@ def swift_probe(root, cfg: Config) -> dict:
     case has already called `swift_down_ran` (the fact turns to recovering); a NOT RUN keeps the fact. One `swift-probe` row, the result
     kept in `swift-probe.json` for the rate and the alert."""
     t0 = time.time()
-    r = swift_tests(root, cfg)
+    r = swift_tests(root, cfg, bypass_bench=True)  # #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
     ran = not r.get("not_run") and not r.get("skipped") and not r.get("held")
     rec = {"at": t0, "ran": ran, "ok": bool(r.get("ok")), "why": "" if ran else (r.get("stdout_tail") or "")[:300]}
     _state_json_write(SWIFT_PROBE, rec)
@@ -4432,11 +4432,11 @@ def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
     when the down fact is older than SWIFT_DOWN_ALERT_S and no probe has run since it began."""
     now = time.time() if now is None else now
     d = swift_down() or {}
-    if not d.get("down") or not cfg.swift_tests:
+    if not (d.get("down") or swift_benched()) or not cfg.swift_tests:  # #8354: a bench alone also probes
         return
     last = _state_json_read(SWIFT_PROBE, {}).get("at", 0.0)
     since = _swift_down_since(d, now)
-    if now - since >= SWIFT_DOWN_ALERT_S and last < since:
+    if d.get("down") and now - since >= SWIFT_DOWN_ALERT_S and last < since:
         _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: steps wait for it")
     t = _PROBE_TICK[0]
     if now - last >= SWIFT_PROBE_S and not (t and t.is_alive()) and build_lock_free(cfg):
@@ -4462,7 +4462,7 @@ def swift_canaries(root, cfg: Config, force: bool = False) -> dict:
         return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h), due)))
 
 
-def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False) -> dict:
+def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False, bypass_bench: bool = False) -> dict:
     """The Swift unit tests (not a per-step rung; the merge train runs it once per train): `[check].swift_tests` with build-for-testing,
     then test-without-building, on `[check].build_remote` in the runner's one kept DerivedData. A test target that does not compile
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
@@ -4484,7 +4484,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         if not hosts:
             why = "no Swift runner passed its canary: " + "; ".join(f"{h}: {w}" for h, w in bad.items())
             return {**not_run(why), "held": why}
-    if hosts and (benched := swift_benched()) and any(h.partition(":")[0] in benched for h in hosts):  # local.check.swift-runner-benched
+    if hosts and not bypass_bench and (benched := swift_benched()) and any(h.partition(":")[0] in benched for h in hosts):  # local.check.swift-runner-benched
         left = tuple(h for h in hosts if h.partition(":")[0] not in benched)
         if not left:  # held at once: no build-for-testing on a machine that just failed one
             why = "every Swift runner is benched after a runner fault: " + "; ".join(benched.values())

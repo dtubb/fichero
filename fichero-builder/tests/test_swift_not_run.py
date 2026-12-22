@@ -498,7 +498,7 @@ def _probe_world(monkeypatch, result):
     """swift_tests is replaced: it records its calls and, like the real one on a run that executed cases, calls swift_down_ran."""
     calls = []
 
-    def fake(root, cfg, only=(), timeout_s=None):
+    def fake(root, cfg, only=(), timeout_s=None, **kw):
         calls.append(root)
         if not result.get("not_run"):
             check_tool.swift_down_ran(bool(result["ok"]), "m4:~/g")
@@ -957,3 +957,25 @@ def test_a_runner_fault_bench_starts_a_recovery_canary_at_cooldown_without_a_dow
     check_tool.swift_canary_tick(state, CANARY_CFG)
     assert check_tool._CANARY_TICK[0] is None
     assert not ran, "no bench, no down fact: no tick canary"
+
+
+def test_the_probe_runs_where_a_runner_fault_benched_the_machine_and_a_run_there_lifts_the_bench(state, monkeypatch):
+    """#8354: a bench with no kept products had no canary to lift it (fit None forever) and the probe refused to run while benched: a
+    healthy iMac stayed out 7200 s. The probe is the one Swift run that goes to a benched machine."""
+    runs = []
+    _fake(monkeypatch, _denied(11) + "Executed 11 tests, with 11 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    assert check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))["not_run"]
+    assert set(check_tool.swift_benched()) == {"imac"}
+    runs.clear()
+    assert check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",))).get("held") and runs == []
+    _fake(monkeypatch, "Executed 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
+    rec = check_tool.swift_probe(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert rec["ran"] and runs and runs[0][0] == "imac:~/g"
+    assert check_tool.swift_benched() == {}, "the run there is newer than the fault row"
+
+
+def test_a_bench_without_a_down_fact_still_starts_the_probe(state, monkeypatch):
+    calls = _probe_world(monkeypatch, {"ok": True})
+    monkeypatch.setattr(check_tool, "swift_benched", lambda now=None: {"imac": "imac:~/g: fault"})
+    _probe_tick(now=time.time() + check_tool.SWIFT_PROBE_S)
+    assert calls == ["/base"]
