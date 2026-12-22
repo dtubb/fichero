@@ -162,6 +162,20 @@ def stamp_runs(runs: list[dict[str, Any]], entry: dict[str, Any] | None, page_id
             for r in runs]
 
 
+def from_winner(base: dict[str, Any], table: dict[str, Any], card: Any, *, entry_id: str, scope: dict[str, str],
+                name: str | None = None, now: str, granularity: str | None = None) -> dict[str, Any]:
+    """A scoped recipe made from a comparison's winner: the project's recipe with the card's reader as the compared step's
+    reader (`bakeoff.use_this`, which refuses a candidate not measured), kept for the pages `scope` names. Not saved."""
+    from fichero_server.recipes.bakeoff import use_this
+
+    entry = {"id": entry_id, "scope": {k: v for k, v in scope.items() if v},
+             "recipe": use_this(base, table, card, scope="project", folder_id=None, now=now, granularity=granularity)}
+    if name:
+        entry["name"] = name
+    check_entries([entry])
+    return entry
+
+
 def split_runs(own_runs: list[dict[str, Any]], pages: list[PageFacts], entries: list[dict[str, Any]],
                pins: dict[str, str] | None, plan_of: Any) -> list[dict[str, Any]]:
     """The runs of a Start over a mixed set: each scoped recipe's own plan (`plan_of(recipe)` -> runs) limited to its pages,

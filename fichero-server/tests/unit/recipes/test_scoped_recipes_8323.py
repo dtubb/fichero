@@ -120,3 +120,26 @@ def test_a_run_with_page_ids_keeps_only_those_pages():
     card = {"page_ids": ["p1", "p3"]}
     assert runner._in_the_cards_folders(None, card, ["p1", "p2", "p3"], {}) == ["p1", "p3"]
     assert runner._in_the_cards_folders(None, {"page_ids": []}, ["p1"], {}) == []
+
+
+def test_a_recipe_is_made_from_a_comparisons_winner_for_a_language():
+    from fichero_server.recipes.assemble import Card
+    from fichero_server.recipes.bakeoff import BakeoffRefused
+
+    card = Card(id="vl", pin={"hf": "some/vl"}, jobs=frozenset({"read-a-line"}), scripts=None, languages=None,
+                material=frozenset({"handwriting"}), runs_on="this-mac", note="Some VL")
+    row = {"card": "vl", "granularity": None, "measured": True, "cer": 0.05, "policy": "median", "pages_read": 3,
+           "pages_total": 3, "rank": 1, "why": None}
+    table = {"id": "bk1", "step": "read-a-line", "lines": 88, "rows": [row]}
+    base = {"steps": [{"id": "read", "job": "read-a-line"}]}
+    entry = scoped.from_winner(base, table, card, entry_id="la", scope={"language": "Latin", "script": "Latn"},
+                               name="Latin", now="2026-12-22")
+    assert entry["scope"] == {"language": "Latin", "script": "Latn"} and entry["name"] == "Latin"
+    assert entry["recipe"]["steps"][0]["model"] == {"hf": "some/vl"}
+    assert entry["recipe"]["overrides"][0]["from_bakeoff"] == "bk1"
+    assert base == {"steps": [{"id": "read", "job": "read-a-line"}]}  # the project's own recipe is left as it was
+    with pytest.raises(ValueError, match="names a language"):
+        scoped.from_winner(base, table, card, entry_id="x", scope={}, now="2026-12-22")
+    with pytest.raises(BakeoffRefused):
+        scoped.from_winner(base, {**table, "rows": [{**row, "measured": False, "why": "not read"}]}, card,
+                           entry_id="x", scope={"language": "Latin"}, now="2026-12-22")
