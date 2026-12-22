@@ -492,7 +492,7 @@ Callers are outside the type's own file, excluding tests. The source is `grep -w
 | `ReadingOrderService` / `ReadingOrderTransport` / `ReadingOrderSummary` | Services/ReadingOrderService.swift | LibraryManager (`readingOrderService`), ReadingOrderList (env), ReadingOrderStore, DocumentKGWebPaneCoordinatorMacOS |
 | `ReadingOrderList` (view) | Views/Components/ReadingOrderList.swift | SourceSectionView (Order tab), SegmentInspectorView (Order section) |
 | `ReaderLineMove` | Views/Reader/Knowledge/ReaderLineMove.swift | DocumentKGWebPaneCoordinatorMacOS (`handleLineMove`/`moveLine`) |
-| `RegionEditTarget` | Models/RegionEditTarget.swift | ZoomableImagePreviewMac+Regions (`commitRegionMove`, `deleteSelectedRegions`, `combineSelectedRegions`) |
+| `RegionEditTarget` | FicheroCore/RegionEditTarget.swift | ZoomableImagePreviewMac+Regions (`commitRegionMove`, `deleteSelectedRegions`, `combineSelectedRegions`) |
 | `SegmentEditingMode` (+ `SegmentEditAction`, `SegmentDeleteKeyAction`, same file) | Views/Preview/ImageViewer/Regions/SegmentEditingMode.swift | WindowState, RegionInteractionLayer, ZoomableImagePreviewMac, ZoomableImagePreviewMac+Regions |
 | `SegmentEditCommand` (`plan`, `mergePlan`, `Update`, `Merge`, refusals) | Models/SegmentEditCommand.swift | **uncalled** — the only other mention is a doc comment in ReadingOrderMove.swift:14 |
 | `SegmentSelection` | Models/SegmentSelection.swift | **uncalled, CONFIRMED** — referenced only by SegmentEditCommand (itself uncalled). `SegmentSelection.shared` is declared (:30) and never read or written anywhere else in the app, so nothing writes a selection into it |
