@@ -22,9 +22,9 @@ from typing import Any, Callable, Optional
 import typer
 
 from fichero_cli import run_failure
-from fichero_cli import FicheroClient, FicheroError
+from fichero_cli import FicheroClient, FicheroError, client as client_module
 from fichero_cli.client import CloudRefusedError
-from fichero_cli import client as client_module
+from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render
 app = typer.Typer(
@@ -73,8 +73,8 @@ app.add_typer(auth_app, name="auth")
 # implementation.
 export_app = typer.Typer(help="Export the library server-side.", no_args_is_help=True)
 app.add_typer(export_app, name="export")
-# Page import is `import-page`, beside `import-manifest` and `import-iiif`: an `import`
-# GROUP would shadow the top-level `fichero import <file>` command (#4943 regression).
+# `import-page`, `import-manifest`, `import-iiif`, `import-project`: an `import` GROUP would shadow `fichero import <file>` (#4943).
+app.command(name="import-project")(import_project_command)
 
 
 def _register_export_commands() -> None:
