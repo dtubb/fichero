@@ -442,6 +442,14 @@ def test_after_n_infra_results_in_an_hour_the_default_dispatch_skips_github_and_
 
 def test_a_worker_swift_test_whose_github_answer_is_infra_runs_on_the_runner_path_and_the_message_says_so(world, monkeypatch):
     monkeypatch.setattr(try_run, "request", lambda *a, **k: "")
-    _answers(monkeypatch, state="none", ok=None, why="infra: swift.yml run 5: the job was not acquired by Runner")
+    _answers(monkeypatch, state="none", ok=None, infra=True, why="not run: infra: swift.yml run 5: the job was not acquired by Runner")  # what run_one writes
     rc, msg = try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (0, "local green"))
     assert rc == 0 and msg.startswith("GitHub infra, rerun on the builder's runner") and "local green" in msg
+
+
+def test_an_infra_result_with_no_gate_free_is_written_not_run_with_the_infra_flag_and_a_window_count(world, infra, monkeypatch):
+    """#8422: run_one writes `not run: infra: ...`; the flag, not the why prefix, tells the worker it was GitHub's fault."""
+    monkeypatch.setattr(try_run, "gate_route", lambda *a: (None, ""))
+    monkeypatch.setattr(try_run, "INFRA_AT", [-1e9, -1e9])  # two old entries outside the hour are not counted
+    out = _swift_run(world)
+    assert out["state"] == "none" and out["infra"] is True and out["why"].startswith("not run: infra:")

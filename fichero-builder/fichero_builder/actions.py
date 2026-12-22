@@ -175,11 +175,14 @@ def infra_text(text: str) -> bool:
 
 def _infra_note(h, jobs: list[dict]) -> str:
     """The first failed job's annotation that is GitHub's infra, else ""."""
-    for j in jobs:
-        if j.get("conclusion") == "failure":
-            for m in h.annotations(j["id"]):
-                if infra_text(m):
-                    return m[:120]
+    try:
+        for j in jobs:
+            if j.get("conclusion") == "failure":
+                for m in h.annotations(j["id"]):
+                    if infra_text(m):
+                        return m[:120]
+    except ci.Down:  # the annotations could not be read: the red stays a red
+        pass
     return ""
 
 
@@ -200,14 +203,15 @@ def fetch_swift(root, head: str, branch: str, land: str, mode: str, only, timeou
         while True:
             run = next((r for r in h.runs(SWIFT_WORKFLOW) if r["title"] == f"swift {key}"), None)
             if run and run["status"] == "completed":
-                if run["conclusion"] == "failure" and (step := failed_before_build(h.jobs(run["id"]))):
+                jobs = h.jobs(run["id"]) if run["conclusion"] == "failure" else []
+                if jobs and (step := failed_before_build(jobs)):
                     if rerun:
                         return {"state": "none", "run": run["id"], "infra": True, "why": f"infra: {SWIFT_WORKFLOW} run {run['id']} failed again in '{step}' before Build"}
                     rerun = True
                     h.rerun_failed(run["id"])
                     sleep(POLL_S)
                     continue
-                if run["conclusion"] == "failure" and (note := _infra_note(h, h.jobs(run["id"]))):  # #8422: no compiler ran: the builder's runners take it, no rerun
+                if run["conclusion"] == "failure" and (note := _infra_note(h, jobs)):  # #8422: no compiler ran: the builder's runners take it, no rerun
                     return {"state": "none", "run": run["id"], "infra": True, "why": f"infra: {SWIFT_WORKFLOW} run {run['id']}: {note}"}
                 if run["conclusion"] == "cancelled":
                     return {"state": "none", "run": run["id"], "infra": True, "why": f"infra: {SWIFT_WORKFLOW} run {run['id']} was cancelled"}
