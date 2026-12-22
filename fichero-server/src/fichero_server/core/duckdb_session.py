@@ -382,7 +382,7 @@ def instance_spill_directory(key: str) -> Path:
     (`duckdb_temp_storage_DEFAULT-0.tmp`), so two instances in one folder overwrite and delete each other's mid-query
     (#6272: "Could not read enough bytes"). The process id keeps two engines apart; the key, two instances in one. The
     name ends in the parent's, so a setting read back still names the spill folder."""
-    digest = hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:16]
+    digest = hashlib.sha256(key.encode()).hexdigest()[:16]
     return spill_directory() / f"{os.getpid()}-{digest}-{spill_directory().name}"
 
 
