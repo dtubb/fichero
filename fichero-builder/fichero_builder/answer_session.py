@@ -133,7 +133,7 @@ def sweep(root, ask=None) -> list[str]:
                 journal.append("answer", id=a["id"], action="none", text="the step is no longer blocked", ok=False)
                 continue
             try:
-                reply = ask(root, prompt_of(root, a, s), models.for_role(models.load(root), "reviewer").model)
+                reply = ask(root, prompt_of(root, a, s), models.for_role(models.load(root), "manager").model)
             except (RuntimeError, subprocess.SubprocessError, models.Question) as e:
                 journal.append("answer", id=a["id"], action="none", text=f"the answer session failed: {e}"[:300], ok=False)
                 continue

@@ -1,0 +1,45 @@
+"""#8219: the full reviewer only ends a multi-step milestone; lenses follow the diff's paths; a docs-only diff has no model review."""
+from fichero_builder import review_lenses
+from fichero_builder.queue import milestone_end
+
+SWIFT = "M\tfichero/Views/A.swift"
+PY = "M\tfichero-server/src/x.py"
+DOC = "M\tspecs/a.md\nA\tdocs/b.txt"
+
+
+def lane(*names, kind=None):
+    return {"kind": kind, "steps": [{"step": n} for n in names]}
+
+
+def test_only_the_last_step_of_a_multi_step_milestone_gets_the_full_reviewer():
+    ln = lane("1.1", "1.2")
+    assert milestone_end(ln, ln["steps"][1])
+    assert not milestone_end(ln, ln["steps"][0])
+
+
+def test_a_one_step_lane_a_burn_step_and_an_external_lane_do_not():
+    one = lane("1.1")
+    assert not milestone_end(one, one["steps"][0])
+    burn = lane("burn-1", "burn-2")
+    assert not milestone_end(burn, burn["steps"][1])
+    ext = lane("1.1", "1.2", kind="external")
+    assert not milestone_end(ext, ext["steps"][1])
+    assert not milestone_end(one, None)
+
+
+def test_a_python_diff_drops_the_swift_only_lenses_and_a_swift_diff_keeps_them():
+    py = review_lenses.lenses_for(PY)
+    assert "LENS: Accessibility" not in py and "LENS: App screen" not in py
+    for kept in ("LENS: Performance", "LENS: Security", "LENS: Simplicity", "LENS: Duplication", "LENS: Platform practice", "LENS: API, models"):
+        assert kept in py
+    assert review_lenses.lenses_for(SWIFT) == review_lenses.LENSES
+
+
+def test_a_diff_with_no_code_drops_platform_practice():
+    assert "LENS: Platform practice" not in review_lenses.lenses_for("M\tharness.toml")
+
+
+def test_docs_only():
+    assert review_lenses.docs_only(DOC)
+    assert not review_lenses.docs_only(DOC + "\n" + PY)
+    assert not review_lenses.docs_only("")
