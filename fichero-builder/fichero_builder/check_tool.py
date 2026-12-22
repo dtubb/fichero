@@ -4004,10 +4004,7 @@ SWIFT_BENCH_S = 7200  # local.check.swift-runner-benched: a machine's Swift runn
 
 
 def swift_benched(now: float | None = None) -> dict:
-    """local.check.swift-runner-benched: {machine: why} for each machine (the host before ':') whose last swift-tests row with a runner
-    is NOT RUN for a runner fault, younger than SWIFT_BENCH_S. 2026-12-06: the iMac's TCC deny failed gate, gate2, gate3, gate5 and gate6
-    in turn, 10-37 min each, each right after a canary there said fit; the fault is the machine's, so all its slots wait, then one real run
-    or a fit canary there newer than the fault row (2026-12-09: the canary passed twice and the bench held the train back)."""
+    """local.check.swift-runner-benched: {machine: why} for each machine (host before `:`) whose last swift-tests row with a runner is a runner-fault NOT RUN younger than SWIFT_BENCH_S; a later run or fit canary there lifts it."""
     now = time.time() if now is None else now
     last = {}
     for r in journal.rows():
@@ -4280,13 +4277,9 @@ def swift_canary(root, cfg: Config, host: str, cold: bool = False) -> dict:
     """local.check.swift-canary: a canary that ends "the test host did not run a case" while a new Fichero-*.ips on the runner shows
     EXC_BAD_ACCESS or SIGBUS (a stale incremental build) clears the runner's derived dir and runs once more on a clean build; that
     second result stands, and one `swift-canary-clean` row says the runner, the report and the result."""
-    if cold and not (_built_read().get(host) or {}).get("xctestrun") and cfg.swift_tests:  # #8420: a failed build dropped the kept products; the recovery canary builds the base first
-        base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
-        lim = int(cfg.swift_canary_limit_s)
-        try:
-            _remote_build(root, replace(cfg, build_remote=host), (*base, "build-for-testing"), "test", reuse=False, timeout_s=max(lim, 1800), lock_wait_s=lim)
-        except TimeoutError:
-            pass  # the canary below reports "no kept products": unknown
+    if cold and cfg.swift_tests and not (_built_read().get(host) or {}).get("xctestrun"):  # #8420: a failed build dropped the kept products; the recovery canary builds the base first
+        with contextlib.suppress(TimeoutError):  # the canary below then reports "no kept products": unknown
+            _remote_build(root, replace(cfg, build_remote=host), (*(cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")), "build-for-testing"), "test", reuse=False, timeout_s=max(int(cfg.swift_canary_limit_s), 1800), lock_wait_s=int(cfg.swift_canary_limit_s))
     before = _crash_reports(host) if (_built_read().get(host) or {}).get("xctestrun") else None  # None: no products (nothing runs) or no answer
     out = _swift_canary_run(root, cfg, host)
     after = _crash_reports(host) if before is not None and out["fit"] is False and out["why"].startswith("the test host did not run a case") else None
