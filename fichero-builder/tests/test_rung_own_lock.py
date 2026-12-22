@@ -86,3 +86,13 @@ def test_a_rung_never_touches_the_shared_build_tree_the_swift_build_holds(cfg, m
     perf = push_gate.rung_runner(cfg, cfg.perf, "perf")
     check_tool._remote_build_locked("/r", perf, "m4", "~/g/perf-rung", ("true",), "perf", False)
     assert stable == [] and seen == ["/r"], "the perf rung's own lock does not guard the shared tree"
+
+
+def test_the_engine_perf_rung_runs_on_its_own_runner_entry_and_lock_and_with_the_pro_down_is_a_not_run_row(cfg, monkeypatch):
+    """local.speed.security-perf-own-lock: `_perf_engine` hands `_remote_build` the perf-rung runner (the Pro entry, its own build lock), never the build's `cfg`; with that runner unreachable the row is not-run and no run happens here."""
+    cfg = replace(cfg, perf={"remote": "pro-tester:~/g"})
+    seen = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, argv, name, **k: seen.append((c.build_remote, c.build_lock)) or None)
+    r = check_tool._perf_engine("/r", "a", ["fichero-server/src/x.py"], cfg)
+    assert seen == [("pro-tester:~/g/perf-rung", cfg.build_lock + ".perf-rung")], "perf must not take the build runner's lock"
+    assert r.get("not_run") or "runner down" in str(r), r
