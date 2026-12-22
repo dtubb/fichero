@@ -154,6 +154,8 @@ class PageSegment:
     language: str | None = None
     script: str | None = None
     direction: str | None = None
+    #: A region's lines-or-columns succession (`Segment.line_progression`: ltr, rtl, ttb, btt); None = unstated.
+    line_progression: str | None = None
     #: Degrees clockwise the text is turned from upright (`Segment.orientation`); None = the
     #: file said nothing. Both formats that carry it write the angle that corrects it
     #: (`orientation_to_file`).
@@ -175,6 +177,8 @@ class PageSegment:
     confidence: float | None = None
     #: A machine's confidence in the reading written first, 0 to 1; None when none was given.
     reading_confidence: float | None = None
+    #: The confidence of EACH reading, parallel to `readings` (None = none stated); `reading_confidence` is the first.
+    reading_confidences: list[float | None] = field(default_factory=list)
     #: Who made the reading written first, as `{"type": "Person" | "Software", "name": ...}`; None when
     #: there is no reading or it names no maker.
     reading_maker: dict[str, str] | None = None
@@ -260,6 +264,9 @@ class SourcePage:
     #: pass -- not on segments, because a format adds no field to segments and
     #: unrecognised content is usually about the file rather than one line.
     foreign: dict[str, Any] = field(default_factory=dict)
+    #: What the file states that the library cannot hold, each as one plain sentence; the import names them
+    #: in `not_imported` (#8318), so a loss is read in the result and not discovered later.
+    not_kept: list[str] = field(default_factory=list)
 
 
 def pixel_grid(page: "SourcePage", report: "LossReport", fmt: str) -> tuple[int, int]:

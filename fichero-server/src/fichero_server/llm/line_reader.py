@@ -27,6 +27,7 @@ from fichero_server.llm.working_lines import NO_WRITING_KEY, VISION_NOTHING_TWIC
 from fichero_server.llm.line_cut import _MAX_CROP_WIDTH, _says_null, crop_line, parse_answer  # noqa: F401  (one cut, one parser: shipped to the runner)
 from fichero_server.llm.read_guard import READ_FLAG_KEY, ReadFlag, check_read, finish_reason_of, is_truncation
 from fichero_server.llm.vision_call import ModelRefusedError
+from fichero_server.llm.reading_prompt import guide_note, source_hint
 from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryLevel, OCRGeometryResult
 from fichero_server.media.upright import frame_of, open_in_frame
 
@@ -118,11 +119,11 @@ REASK_NOTE = (" Your previous reply to these images ended in an empty answer, wh
 
 
 def prompt_for(n: int, language: str | None = None, page_context: bool = False, reask: bool = False,
-               fragments: str = "") -> str:
+               fragments: str = "", script: str | None = None, direction: str | None = None, hand: str | None = None) -> str:
     """The instruction for n line pictures, with the language when it is known, and the page's place when it rides."""
-    hint = f" (in {language})" if language and language not in ("und", "unknown") else ""
+    hint = source_hint(language, script, direction, hand)
     return ((PAGE_CONTEXT.format(n=n) if page_context else "") + PROMPT.format(n=n, language=hint)
-            + (REASK_NOTE.format(n=n) if reask else "") + (f" {fragments}" if fragments else ""))
+            + guide_note(language, script) + (REASK_NOTE.format(n=n) if reask else "") + (f" {fragments}" if fragments else ""))
 
 
 def _page_context_uri(page: Image.Image) -> str:
@@ -200,7 +201,8 @@ def _request_groups(found: list[OCRGeometryBox], granularity: str | None, per_ca
 async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, language: str | None = None,
                      apple: bool = False, granularity: str | None = None,
                      page_context: bool | None = None, page_image: Any = None,
-                     fragments: str = "", working_image: str | None = None) -> OCRGeometryResult:
+                     fragments: str = "", working_image: str | None = None, script: str | None = None,
+                     direction: str | None = None, hand: str | None = None) -> OCRGeometryResult:
     """Kraken's lines (`segment_to_geometry`) with each one's text read by `config`'s vision model, or, with
     `apple`, by Apple Vision on each line's own picture (one line a call: its answer IS the reading, not a JSON
     array, and it is not checked for loops, as only a generative model loops).
@@ -239,13 +241,18 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         else:
             page_uri = _page_context_uri(page)
     gate = asyncio.Semaphore(CONCURRENT_CALLS)
+    prompts_used: list[str] = []
 
     async def ask(indices: list[int], with_page: bool = True, reask: bool = False) -> list[str | None] | None:
         rides = bool(page_uri) and with_page  # a retry of one line is a single picture: the page is not sent again
+        prompt = prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments,
+                            script=script, direction=direction, hand=hand)
+        if prompt not in prompts_used:
+            prompts_used.append(prompt)  # every reading run records the prompts it sent (#8408)
         async with gate:
             try:
                 raw = await vision(images=([page_uri] if rides else []) + [crops[i] for i in indices],
-                                   prompt=prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments),
+                                   prompt=prompt,
                                    config=line_call_config(config, len(indices)),
                                    **({"language": language, "recognition_only_ok": True} if apple else {}))
             except ModelRefusedError as refused:  # the provider's refusal is a line's reason, not the page's failure (#8297)
@@ -398,7 +405,7 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
                      "lines_without_writing": len(found) - read, "lines_flagged": len(flagged),
                      "batches_reasked_by_order": len(reasked), "lines_reasked_by_order": sum(reasked),
                      "batches_reasked_by_trailing_null": len(trailing),
-                     NO_WRITING_KEY: no_writing}
+                     NO_WRITING_KEY: no_writing, "reading_prompts": prompts_used}
     if flagged:
         # The page's reading is as trusted as its worst line: it lands marked, not as the page's text.
         page_metadata[READ_FLAG_KEY] = {

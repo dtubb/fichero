@@ -200,7 +200,7 @@ def _schema_vocabularies() -> tuple[dict[str, str], dict[str, str]]:
         block = re.search(
             rf'<simpleType name="{type_name}".*?</simpleType>', text, re.S
         )
-        return re.findall(r'value="([^"]+)"', block.group(0)) if block else []
+        return frozenset(re.findall(r'value="([^"]+)"', block.group(0))) if block else frozenset()
 
     languages = {name.lower(): name for name in values("LanguageSimpleType")}
     scripts: dict[str, str] = {}
@@ -208,6 +208,16 @@ def _schema_vocabularies() -> tuple[dict[str, str], dict[str, str]]:
         code = value.split(" - ", 1)[0].strip()
         scripts[code] = value
     return languages, scripts
+
+
+@lru_cache(maxsize=None)
+def _text_types() -> frozenset[str]:
+    """The schema's own `TextTypeSimpleType` values: a region type outside them is not written as `type`."""
+    from fichero_server.formats.harness import SCHEMA_DIR
+
+    text = (SCHEMA_DIR / "pagecontent-2019-07-15.xsd").read_text(encoding="utf-8")
+    block = re.search(r'<simpleType name="TextTypeSimpleType".*?</simpleType>', text, re.S)
+    return frozenset(re.findall(r'value="([^"]+)"', block.group(0))) if block else frozenset()
 
 
 def _language_out(value: str | None, report: LossReport) -> str | None:
@@ -387,6 +397,24 @@ def _stated_maker(root: Any) -> str | None:
     return "; ".join(p for p in parts if p) or None
 
 
+#: `person {offset:10; length:6;}`: PAGE's `custom` marks a named entity by its span, kind and all.
+_ENTITY_CUSTOM = re.compile(r"\b(?:person|place|organization|organisation|date|work|event)\s*\{[^}]*\boffset\s*:")
+
+
+def _name_what_is_not_kept(root: Any, page_el: Any, page: SourcePage) -> None:
+    """The things this file states that a library has no place for, said once each (#8318)."""
+    if page_el.get("textLineOrder"):
+        page.not_kept.append(f"the page's textLineOrder ({page_el.get('textLineOrder')}): a document has no line progression")
+    entities = sum(1 for el in page_el.iter() if _ENTITY_CUSTOM.search(el.get("custom") or ""))
+    if entities:
+        page.not_kept.append(f"{entities} named-entity marks in custom (person, place...): no entity or mention is made from them")
+    groups = [el for el in root.iter() if _tag(el) in ("UnorderedGroup", "UnorderedGroupIndexed", "OrderedGroupIndexed")]
+    if groups:
+        page.not_kept.append(f"{len(groups)} nested or unordered reading-order groups: only the top-level ordered group is kept")
+    if any(_tag(el) == "Comments" and (el.text or "").strip() for el in root.iter()):
+        page.not_kept.append("the file's Metadata Comments")
+
+
 def read(data: bytes) -> SourcePage:
     """One PAGE XML file as the model would have stored it.
 
@@ -412,6 +440,7 @@ def read(data: bytes) -> SourcePage:
     page.direction = _direction_in(page_el)
 
     page.producer = _stated_maker(root)
+    _name_what_is_not_kept(root, page_el, page)
     # What the file says it is (#4952): Fichero's own metadata items, read back so a renamed file
     # is still matched to its source (`source.sync.files-carry-ids`).
     page.identity = {
@@ -434,6 +463,8 @@ def read(data: bytes) -> SourcePage:
         if parent is not None and not _is_implicit(parent):
             segment.parent_ref = parent.get("id")
 
+        equivs: list[tuple[int, int, str, float | None]] = []
+        plain: list[str] = []
         for child in element:
             child_tag = _tag(child)
             if (
@@ -460,13 +491,36 @@ def read(data: bytes) -> SourcePage:
                         min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)
                     ]
                     segment.foreign["pagexml:coords"] = child.get("points")
+            elif child_tag == "Roles":
+                # PAGE 2019 puts a cell's place in a table in `Roles/TableCellRole` (#8318).
+                role = next((c for c in child if _tag(c) == "TableCellRole"), None)
+                if role is not None:
+                    for attribute, stated in (("row", "rowIndex"), ("col", "columnIndex"),
+                                              ("rowSpan", "rowSpan"), ("colSpan", "colSpan")):
+                        if role.get(stated) is not None:
+                            segment.foreign[f"pagexml:{attribute}"] = role.get(stated)
             elif child_tag == "Baseline" and child.get("points"):
                 segment.baseline = _points(child.get("points"), width, height) or None
             elif child_tag == "TextEquiv":
                 text_el = next((c for c in child if _tag(c) == "Unicode"), None)
                 text = (text_el.text if text_el is not None else child.text) or ""
+                plain_el = next((c for c in child if _tag(c) == "PlainText"), None)
+                if plain_el is not None and (plain_el.text or "").strip():
+                    plain.append(plain_el.text)
                 if text.strip():
-                    segment.readings.append(("transcription", text))
+                    equivs.append((_int_or(child.get("index"), len(equivs)), len(equivs), text, _conf(child.get("conf"))))
+
+        # `index` is the file's own rank of its TextEquivs (0 first): read in that order, ties and
+        # missing indexes in file order (#8318), so the first reading is the file's first.
+        for _index, _position, text, conf in sorted(equivs):
+            segment.readings.append(("transcription", text))
+            segment.reading_confidences.append(conf)
+        if segment.readings and plain and plain[0] != segment.readings[0][1]:
+            # `PlainText` is the same words in plain form: a regularised reading beside the written one (#8318).
+            segment.readings.append(("normalized_text", plain[0]))
+            segment.reading_confidences.append(None)
+        if segment.reading_confidences:
+            segment.reading_confidence = segment.reading_confidences[0]
 
         if segment.polygon and segment.rect is None:
             xs = [point[0] for point in segment.polygon]
@@ -481,6 +535,8 @@ def read(data: bytes) -> SourcePage:
         segment.script = _script_in(
             element.get("primaryScript") or element.get("script")
         )
+        if _tag(element) == "TextRegion" and _direction_in(element) != DIRECTION_TTB_LR:
+            segment.line_progression = DIRECTIONS_IN.get(element.get("textLineOrder") or "")
         direction = element.get("readingDirection")
         if direction:
             segment.direction = _direction_in(element)
@@ -519,6 +575,8 @@ def read(data: bytes) -> SourcePage:
         # (`source.segment.table-cells`, #4928): dropping it would lose the ONE thing
         # that makes a table a table, and inventing a field for it here would decide a
         # behaviour that is not this format's to decide.
+        if element.get("type") and _tag(element) == "TextRegion":
+            segment.foreign["pagexml:type"] = element.get("type")
         for attribute in ("row", "col", "rowSpan", "colSpan"):
             if element.get(attribute) is not None:
                 segment.foreign[f"pagexml:{attribute}"] = element.get(attribute)
@@ -547,6 +605,13 @@ def read(data: bytes) -> SourcePage:
 _CUSTOM_ORDER_INDEX = re.compile(r"readingOrder\s*\{[^}]*?index\s*:\s*(\d+)")
 #: `foreign` key on a region whose place the two sources of order disagree about (#5145).
 ORDER_NOTE = "pagexml:reading-order"
+
+
+def _conf(value: str | None) -> float | None:
+    try:
+        return min(1.0, max(0.0, float(value))) if value is not None else None
+    except ValueError:
+        return None
 
 
 def _int_or(value: str | None, default: int) -> int:
@@ -740,6 +805,20 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                 coords.set("conf", f"{segment.confidence:.2f}")
         else:
             report.note_confidence_not_written(segment, "PAGE XML (a segment with no Coords)", reading=False)
+        if element_name == "TextRegion":
+            stated = segment.foreign.get("pagexml:type") or segment.kind_raw
+            if stated in _text_types():
+                element.set("type", stated)
+            row, column = segment.foreign.get("pagexml:row"), segment.foreign.get("pagexml:col")
+            if row is not None and column is not None:
+                roles = etree.SubElement(element, f"{{{PAGE_NS_2019}}}Roles")
+                role = etree.SubElement(roles, f"{{{PAGE_NS_2019}}}TableCellRole",
+                                        rowIndex=str(row), columnIndex=str(column))
+                for attribute, stated_as in (("rowSpan", "rowSpan"), ("colSpan", "colSpan")):
+                    if segment.foreign.get(f"pagexml:{attribute}") is not None:
+                        role.set(stated_as, str(segment.foreign[f"pagexml:{attribute}"]))
+            elif row is not None or column is not None:
+                report.note("a table cell's place", 1, "PAGE XML's TableCellRole needs both a row and a column")
         if segment.baseline and element_name == "TextLine":
             etree.SubElement(
                 element,
@@ -811,17 +890,28 @@ def write(page: SourcePage, report: LossReport) -> bytes:
             # Composed with the derived-coords marker, never over it: overwriting it made
             # a worked-out region shape read back as one the source drew.
             element.set("custom", " ".join(filter(None, [custom, element.get("custom")])))
+        if element_name == "TextRegion" and segment.line_progression in DIRECTIONS_OUT:
+            element.set("textLineOrder", DIRECTIONS_OUT[segment.line_progression])
         if segment.foreign.get("readingDirection") and not segment.direction:
             element.set("readingDirection", str(segment.foreign["readingDirection"]))
 
-        for reading_index, (_kind, text) in enumerate(segment.readings):
+        # A regularised reading is PAGE's `PlainText`, inside the first TextEquiv, not a rival reading.
+        written = [(i, r) for i, r in enumerate(segment.readings) if r[0] != "normalized_text"]
+        plain = next((r[1] for r in segment.readings if r[0] == "normalized_text"), None)
+        for reading_index, (source_index, (_kind, text)) in enumerate(written):
             equiv = etree.SubElement(
                 element, f"{{{PAGE_NS_2019}}}TextEquiv", index=str(reading_index)
             )
-            if reading_index == 0 and segment.reading_confidence is not None:
-                equiv.set("conf", f"{segment.reading_confidence:.2f}")
+            stated = (segment.reading_confidences[source_index:source_index + 1] or [None])[0]
+            if stated is None and reading_index == 0:
+                stated = segment.reading_confidence
+            if stated is not None:
+                equiv.set("conf", f"{stated:.2f}")
+            if reading_index == 0 and plain is not None:
+                # The schema's sequence is PlainText, then Unicode.
+                etree.SubElement(equiv, f"{{{PAGE_NS_2019}}}PlainText").text = plain
             etree.SubElement(equiv, f"{{{PAGE_NS_2019}}}Unicode").text = text
-        if len(segment.readings) > 1:
+        if len(written) > 1:
             report.note(
                 "which reading counts",
                 1,

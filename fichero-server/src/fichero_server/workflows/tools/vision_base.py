@@ -98,6 +98,7 @@ except ImportError:
 # Import from llm_base - the parent layer
 from fichero_server.llm import cloud_pages  # noqa: E402
 from fichero_server.llm.failure import kind_of  # noqa: E402
+from fichero_server.workflows.tools.page_source import page_direction, page_reading_source, with_source_note  # noqa: E402,F401
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
     # Port and config definitions
     BASE_INPUT_PORTS,
@@ -3790,31 +3791,6 @@ def _current_page_image_of(library_path: str, doc_id: str) -> Any:
         return None
 
 
-def page_direction(library_path: str | None, doc_id: str | None) -> dict[str, str]:
-    """The page's direction as the keyword Kraken's line finding takes (`source.onboard.direction-chosen`, #5728):
-    stated on the page, its source or the project (setup's `directions`), else worked out from its script, by the
-    one cascade every caller reads (`direction_rungs`). Nothing for left to right, an unknown page or none known,
-    so a stand-in segmenter that takes no direction still stands in."""
-    if not library_path or not doc_id:
-        return {}
-    try:
-        from fichero_server.api.routes.document.segment_readings import direction_rungs
-        from fichero_server.db import db_manager
-        from fichero_server.llm.language_policy import STATUS_UNKNOWN, resolve_direction
-        from fichero_server.models import Document
-
-        db = db_manager.get_database(library_path)
-        document = db.get(Document, doc_id)
-        if document is None:
-            return {}
-        resolved = resolve_direction(document=document, **direction_rungs(db, document))
-    except Exception as exc:  # noqa: BLE001 -- the lines are still found, left to right, and the log says why
-        logger.warning("page_direction: no direction for %s: %s", doc_id, exc)
-        return {}
-    said = resolved.language if resolved.status != STATUS_UNKNOWN else None
-    return {"direction": said} if said and said != "ltr" else {}
-
-
 class _KrakenPageGate:
     """ONE gate for the whole engine process (#5846, review 246): transcribe fans out one file per `process_vision`
     call, so a gate made per call let four pages in. It lets in as many pages as the seam does
@@ -4328,6 +4304,7 @@ async def process_vision(
                 "output_files": output_files,
                 "page_records": page_records,
                 "notes": notes,
+                "reading_prompt": final_prompt,
             }
 
         # #2543: route every vision/LLM call for this file through the shared
@@ -4423,6 +4400,7 @@ async def process_vision(
                 values.append(None)
                 return _outcome()
             doc_id_for_file = _page_doc_id or resolve_path_to_doc(path_to_doc, file_path)
+            shared, final_prompt = with_source_note(shared, page_context, library_path, doc_id_for_file)  # #8408
             # A segment's own picture (#5604) is read as it is: the page's edited image never
             # replaces it, and the page's cached read never answers for it.
             _segment_target = segment_target_of(
@@ -4882,7 +4860,7 @@ async def process_vision(
                             image_path,
                             _wl.as_geometry(found, _w, _h, provider=effective_config.provider,
                                             model=effective_config.model),
-                            effective_config, language=language,
+                            effective_config, language=language, **page_reading_source(library_path, doc_id_for_file),
                             **({"apple": True} if lines_read_by == "apple" else {}),
                             granularity=read_granularity, page_image=_lines_on, fragments=fragment_text,
                             working_image=_working_rendition_of(library_path, doc_id_for_file),
@@ -5014,7 +4992,7 @@ async def process_vision(
                             from fichero_server.llm.line_reader import read_lines
 
                             result = await read_lines(
-                                image_path, result, effective_config, language=language,
+                                image_path, result, effective_config, language=language, **page_reading_source(library_path, doc_id_for_file),
                                 **({"apple": True} if lines_read_by == "apple" else {}),
                                 granularity=read_granularity, fragments=fragment_text,
                                 working_image=_working_rendition_of(library_path, doc_id_for_file),
@@ -6255,6 +6233,7 @@ async def process_vision(
 
     # A bounded pool, not waves: a worker takes the next page as soon as it finishes one (`vision_slot` bounds calls).
     _workers = max(VISION_FAN_OUT_CONCURRENCY * 8, 32)
+    _reading_prompts: list[str] = []
     _outcomes: list[dict | None] = [None] * len(files)
     _next = iter(range(len(files)))
 
@@ -6271,6 +6250,7 @@ async def process_vision(
         output_files.extend(_outcome["output_files"])
         page_records.extend(_outcome["page_records"])
         notes.extend(_outcome.get("notes") or [])
+        _reading_prompts.extend(p for p in [_outcome.get("reading_prompt")] if p and p not in _reading_prompts)  # #8408
 
     # The deferred page-content write for fan-in documents — see the note where
     # `_fan_in_indices_by_doc` is built. One write per document, joining its
@@ -6346,5 +6326,6 @@ async def process_vision(
         # What the read checker caught, one sentence each (#5522): the step reports them.
         "notes": notes,
         "prompt_fragments": fragment_records,
+        "reading_prompts": _reading_prompts,
         "error": error_msg,
     }

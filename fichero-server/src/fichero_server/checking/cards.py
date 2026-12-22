@@ -67,8 +67,11 @@ class Proposal:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
-def prompt_for(proposal: Proposal, *, template: str | None = None, language: str | None = None) -> str:
-    hint = f" (in {language})" if language and language not in ("und", "unknown") else ""
+def prompt_for(proposal: Proposal, *, template: str | None = None, language: str | None = None, script: str | None = None,
+               direction: str | None = None, hand: str | None = None) -> str:
+    from fichero_server.llm.reading_prompt import source_hint
+
+    hint = source_hint(language, script, direction, hand)
     return (template or PROMPTS[proposal.layer]).format(language=hint, **proposal.fields)
 
 

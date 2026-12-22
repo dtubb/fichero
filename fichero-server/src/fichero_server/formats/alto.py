@@ -252,6 +252,8 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
                     )
                     if owner is not None and not owner.readings:
                         owner.readings.append(("transcription", element.get("CONTENT")))
+                        owner.reading_confidences.append(_float(element.get("WC")))
+                        owner.reading_confidence = owner.reading_confidences[0]
             continue
         segment = PageSegment(kind=kind, ref=element.get("ID"))
         if _tag(element) == "ComposedBlock":
@@ -370,6 +372,12 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
         # blocks. Naming it `as-written` is honest -- it is what the file says, and
         # the file has no way to say anything else.
         page.orders.append(PageOrder(name="as-written", refs=block_refs))
+    parts = sum(1 for el in page_el.iter() if _tag(el) == "String" and el.get("SUBS_TYPE"))
+    if parts:
+        page.not_kept.append(f"{parts} hyphenated word parts (SUBS_TYPE): written back, but no word is joined from them")
+    entities = sum(1 for tag in tags.values() if tag["element"] == "NamedEntityTag")
+    if entities:
+        page.not_kept.append(f"{entities} named-entity tags (NamedEntityTag): no entity or mention is made from them")
     return page
 
 

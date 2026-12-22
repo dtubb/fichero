@@ -41,6 +41,7 @@ import re
 
 import hashlib
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Optional
 
@@ -55,6 +56,7 @@ from fichero_server.api.routes.document.segments import (
     SegmentSpec,
     _build_segment_row,
 )
+from fichero_server.core.timeutil import utc_now
 from fichero_server.db import Database
 from fichero_server.formats import UnknownFormat, format_for, format_named, read_page
 from fichero_server.models.source_declarations import canonical_language
@@ -597,11 +599,14 @@ def raw_kind(segment: Any) -> str | None:
     the dataset's class name. None when the file names nothing.
     """
     for tag in segment.foreign.get("alto:tags", []):
-        if tag.get("LABEL"):
+        # A named entity's tag names a person or place, not what the block is (#8318).
+        if tag.get("LABEL") and tag.get("element") != "NamedEntityTag":
             return str(tag["LABEL"])
     match = _PAGE_STRUCTURE_TYPE.search(str(segment.foreign.get("custom") or ""))
     if match:
         return match.group(1).strip()
+    if segment.foreign.get("pagexml:type"):
+        return str(segment.foreign["pagexml:type"])
     name = segment.foreign.get("yolo:class_name")
     return str(name) if name else None
 
@@ -697,6 +702,11 @@ def write_page_into_library(
         )
         db.save(owner)
 
+    # The page's declared ALTO styles (what a `STYLEREFS` on a segment means) stay on the document, so an export can write them back (#8318).
+    if page.foreign.get("alto:Styles") and owner is not None:
+        owner.metadata = {**(owner.metadata or {}), "alto_styles": page.foreign["alto:Styles"]}
+        db.save(owner)
+
     # The file's own ids are resolved to OURS here and nowhere else: a format's ref
     # is how the file refers to itself, never an id we store.
     rows: list[Segment] = []
@@ -767,6 +777,8 @@ def write_page_into_library(
         row.direction = segment.direction
         if row.kind in ("line", "region"):
             row.orientation = segment.orientation
+        if row.kind == "region":
+            row.line_progression = segment.line_progression
         meta = _from_the_file(format_name)
         if segment.language:
             row.language_meta = dict(meta)
@@ -795,7 +807,12 @@ def write_page_into_library(
 
     readings: list[ContentRepresentation] = []
     for ref, segment in order:
+        # The file's rank 0 reading is the NEWEST, so it is the one a machine-made line counts and the
+        # export writes first; the others follow in the file's rank order (#8318).
+        stamp = utc_now()
         for position, (kind, text) in enumerate(segment.readings):
+            made_at = stamp + timedelta(microseconds=len(segment.readings)) if position == 0 else stamp + timedelta(microseconds=position - 1)
+            confidence = (segment.reading_confidences[position:position + 1] or [segment.reading_confidence if position == 0 else None])[0]
             # A file Fichero wrote says a person made the line's first reading: the import restores
             # that person as its maker (`source.format.round-trip-through-a-library`). Every other
             # reading is the file's.
@@ -806,6 +823,8 @@ def write_page_into_library(
                     segment_id=ids_by_ref[ref],
                     kind=kind,
                     content=text,
+                    created_at=made_at,
+                    machine_confidence=confidence,
                     language=segment.language,
                     script=segment.script,
                     source_anchor=SourceAnchor(
@@ -813,7 +832,6 @@ def write_page_into_library(
                     ),
                     provenance_kind=ProvenanceKind.human if person else imported,
                     created_by=person["name"] if person else ctx.actor or None,
-                    machine_confidence=segment.reading_confidence if position == 0 else None,
                 )
             )
     readings.extend(_expanded_readings(readings, {ids_by_ref[ref]: segment for ref, segment in order}))
@@ -851,6 +869,8 @@ def write_page_into_library(
     for reading in readings:
         first_reading.setdefault(reading.segment_id, reading)
     facts, not_imported = _editorial_facts(order, ids_by_ref, first_reading, source_name, imported)
+    not_imported.extend(page.not_kept)
+    _page_facts_onto_document(db, document_id, page, format_name)
     if facts:
         db.save_many(facts)
 
@@ -1096,6 +1116,26 @@ def _edition_title(page: SourcePage) -> str | None:
     header = str((page.foreign.get("tei") or {}).get("teiHeader") or "")
     match = re.search(r"<title[^>]*>([^<]+)</title>", header)
     return match.group(1).strip() if match else None
+
+
+def _page_facts_onto_document(db: Database, document_id: str, page: SourcePage, format_name: str) -> None:
+    """The page's own language, script and direction become the document's WHEN the document states none
+    (#8318): the file said so, and a document that said otherwise is not overwritten."""
+    from fichero_server.llm.language_policy import LEVEL_DOCUMENT
+
+    document = db.get(Document, document_id)
+    if document is None:
+        return
+    meta = {**_from_the_file(format_name), "level": LEVEL_DOCUMENT}
+    changed = False
+    for field_name, value in (("language", canonical_language(page.language)), ("script", page.script),
+                              ("direction", page.direction)):
+        if value and not getattr(document, field_name):
+            setattr(document, field_name, value)
+            setattr(document, f"{field_name}_meta", dict(meta))
+            changed = True
+    if changed:
+        db.save(document)
 
 
 def _from_the_file(format_name: str) -> dict[str, Any]:

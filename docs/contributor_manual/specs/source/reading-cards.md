@@ -176,6 +176,15 @@ cap of US$20 a run.
 
 ### B. Finding the card
 
+- `reading-card.prompt.one-builder-for-every-reading-path` — **[OK]** (#8408, #8352, #8395) the line, re-ask, checking,
+  training and whole-page reading prompts take their source hint from `llm/reading_prompt.py::source_hint`: the
+  language, script, direction and hand the source resolves to, plus the reading guide of the script's review profile
+  (`reading_guide`). An image goes to openai and openrouter with `detail: "high"` (`llm/vision_call.IMAGE_DETAIL`).
+  Every reading run records the prompts it sent as `reading_prompts`. Not yet: `remote_read/job.py` and the
+  `training/*` callers pass the language without a resolved script, and no caller passes a hand or period. *Test:*
+  `fichero-server/tests/unit/llm/test_reading_prompt_8408.py` (a Balinese page names Balinese script (Bali) and Old
+  Javanese; a test fails if a module builds its own hint).
+
 - `reading-card.resolve.most-specific-first` — **[GAP]** (#8293) for a language and script pair the card is found in
   the order of section 2: languoid and script, languoid, the languoid's parents up to the language level, script,
   generic; a card stating another hand, period or material is not a candidate. Acceptance: a dialect with no card

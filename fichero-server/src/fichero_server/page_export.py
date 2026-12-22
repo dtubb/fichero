@@ -240,12 +240,15 @@ def page_from_library(
                 script=row.script,
                 direction=row.direction,
                 orientation=row.orientation,
-                readings=[(i.kind, i.content) for i in items],
+                line_progression=row.line_progression,
+                readings=[("normalized_text" if i.kind == "transcription" and counting_level(i.level) == "regularised" else i.kind, i.content)
+                          for i in items],
                 ref=row.id,
                 parent_ref=row.parent_segment_id if row.parent_segment_id in ids else None,
                 kind_raw=row.kind_raw,
                 confidence=row.confidence,
                 reading_confidence=items[0].machine_confidence if items else None,
+                reading_confidences=[i.machine_confidence for i in items],
                 reading_maker=_reading_maker(items[0]) if items else None,
                 # What the IMPORT kept because the model has no field for it
                 # (`source.format.keeps-unrecognised`). Read back out here, or a file
@@ -322,6 +325,8 @@ def page_from_library(
         orders=orders,
         signs=_declared_signs_used(db, segments),
     )
+    if (document.metadata or {}).get("alto_styles"):
+        page.foreign["alto:Styles"] = document.metadata["alto_styles"]
     if pass_row is not None and pass_row.transformation:
         from fichero_server.models.geo import transformation_to_iiif
 
