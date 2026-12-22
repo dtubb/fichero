@@ -352,9 +352,7 @@ def test_a_reload_after_a_save_does_not_join_the_plan_from_before_it(db, tmp_pat
         return await asyncio.gather(first, reloaded())
 
     before, after = asyncio.run(in_flight_then_saved())
-    import json
-
-    assert (json.loads(before.body)["cap_seen"], json.loads(after.body)["cap_seen"]) == (1, 99)
+    assert (before["cap_seen"], after["cap_seen"]) == (1, 99)
 
 
 def test_a_partial_attribution_step_answers_as_the_model_did(db, monkeypatch):
