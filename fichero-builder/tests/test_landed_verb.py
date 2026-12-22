@@ -276,7 +276,7 @@ def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     calls = world.gh_log.read_text().splitlines()
     first = world.sha[:7]
     assert calls.index("label create landed") < calls.index("issue edit 9 --add-label needs-your-test"), "the labels are created before any issue edit adds them (#7410)"
-    assert calls[0] == f"issue close 7 --comment landed on integration at {second[:7]}: {first} feat: g (no test file)", "#8090: an internal issue closes on landing"
+    assert calls[0].startswith(f"issue close 7 --comment landed on integration at {second[:7]}: {first} feat: g (no test file) | Closed: commit {second[:9]}"), "#8090: an internal issue closes on landing, with the evidence (#8414)"
     assert not [c for c in calls if c.startswith("issue edit 7")]
     assert not [c for c in calls if c.startswith("issue close 6116")], "no queue lane: a Part-of issue is never closed on a guess"
     both = [c for c in calls if c.startswith("issue comment 6116 --body ")]
@@ -889,3 +889,24 @@ def test_an_older_pinned_copy_that_cannot_be_removed_is_a_warning_not_a_refusal(
     landed.pin(tmp_path, "a" * 40, tmp_path / "pins")
     assert "older pinned copy pinned-old not removed" in capsys.readouterr().err
     assert not any(a[:2] == ("branch", "-D") for a in calls)
+
+
+def test_a_needs_your_test_issue_is_held_by_the_landing(world):
+    """#8414: needs-your-test has absolute precedence: a Fixes line neither closes nor comments an issue carrying it."""
+    gh = world.tmp / "gh"
+    gh.write_text(f"#!/bin/sh\n[ \"$1 $2\" = \"issue view\" ] && {{ case \"$*\" in *labels*) echo needs-your-test;; esac; exit 0; }}\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(world.gh_log))}\n")
+    world.ready(), world.green()
+    assert world.go("--push") == 0
+    calls = world.gh_log.read_text().splitlines() if world.gh_log.exists() else []
+    assert not [c for c in calls if c.startswith(("issue close 7", "issue comment 7"))]
+    assert any("#7 held: needs-your-test" in r.get("detail", "") for r in rows())
+
+
+def test_the_trailer_matcher_flips_bold_tags_and_broken_lines(tmp_path):
+    spec = tmp_path / "docs" / "contributor_manual" / "specs" / "x.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("- `a.one` **[GAP]** (#1) — x\n- `a.two` [BROKEN] (#2) — y\n")
+    msg = "feat\n\nBehaviour: a.one\nBehaviour: a.two\n"
+    got = landed.mark_specs_ok(tmp_path, [{"message": msg, "tests": ["test_a.py"]}])
+    assert sorted(c["id"] for c in got) == ["a.one", "a.two"]
+    assert "`a.one` **[OK]**" in spec.read_text() and "`a.two` [OK]" in spec.read_text()

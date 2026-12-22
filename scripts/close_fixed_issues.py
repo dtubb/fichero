@@ -27,6 +27,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fichero-builder"))
+from fichero_builder import closure  # noqa: E402  (#8414: the one closure decision)
+
 # A closing keyword at the start of a line, of a sentence ("Fixes #12. Closes #34, resolves #56.") or of a bracket
 # ("what (Fixes #N)", the form the runner's brief tells the coder to use), never inside prose ("revert the fix #5222").
 FIXES = re.compile(r"(?:^|[(\[]|[.;,]\s+)\s*(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?)\s*:?\s+#(\d+)", re.IGNORECASE | re.MULTILINE)
@@ -134,8 +137,8 @@ def main() -> int:
         labels = {label["name"] for label in issue["labels"]}
         if issue["state"] != "OPEN":
             continue
-        if "residue" in labels or "needs-your-test" in labels:
-            print(f"#{number}: open, labelled {'residue' if 'residue' in labels else 'needs-your-test'} -- left open")
+        if closure.decide(labels=labels, sha=sha).action != "close":
+            print(f"#{number}: open, labelled {'needs-your-test' if 'needs-your-test' in labels else 'residue'} -- left open")
             continue
         if owes_more(last_comment(number)):
             print(f"#{number}: its last comment says what is left -- left open")

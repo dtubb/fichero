@@ -39,6 +39,8 @@ import sys
 import tomllib
 from dataclasses import dataclass, field
 
+from fichero_builder import closure
+
 REPO = "dtubb/fichero"  # [land].repo of harness.toml (configure)
 SPEC_ROOT = "docs/contributor_manual/specs"
 DEFAULT_REF = "origin/integration"  # origin/<[land].branch> (configure)
@@ -342,6 +344,10 @@ def apply_rows(rows: list[Row], landed: str = "", milestones: bool = True, keep_
             capture_output=True, text=True, check=True).stdout.splitlines())
     for r in rows:
         if r.cls in ("CLOSE-A", "CLOSE-B"):
+            seen = _run_gh("issue", "view", str(r.number), "-R", REPO, "--json", "labels", "--jq", ".labels[].name")
+            if seen.returncode or closure.decide(labels=seen.stdout.split(), visible="landed" in seen.stdout.split()).action != "close":
+                counts["held"] = counts.get("held", 0) + 1  # #8414: needs-your-test, residue, or visible work the release closes
+                continue
             c = _run_gh("issue", "comment", str(r.number), "-R", REPO, "-F", "-", input=close_comment(r, landed, ref or landed))
             k = _run_gh("issue", "close", str(r.number), "-R", REPO)
             counts["closed" if c.returncode == 0 and k.returncode == 0 else "errors"] += 1
