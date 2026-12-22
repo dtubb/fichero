@@ -43,6 +43,7 @@ def test_the_count_is_current_mid_run_and_a_resume_counts_no_page_twice(client, 
         "the batch that ended, and each step begun on the batch going (Names on its 2nd page), count while the run goes")
 
     jobs.resume(db)
+    jobs.continue_after_quit(db, [job_id])  # a resume pauses the run (#6584): Continue on the launch alert
     run = _finished(client, job_id)
 
     assert _by_folder(run) == {archive["B"]: {"lines,read": (0, 2), "names": (2, 2)}}, "the resumed batch counted twice"

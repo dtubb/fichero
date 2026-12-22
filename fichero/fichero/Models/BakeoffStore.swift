@@ -239,6 +239,7 @@ extension BakeoffStore {
         case .kraken: "A Kraken reader"
         case .vision: row.local ? "A vision model" : "A cloud vision model"
         case .tesseract: "Tesseract"
+        case .trocr: "A TrOCR reader"
         case nil: "A reader"
         }
     }

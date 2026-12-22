@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fichero_server.db.document_paths import package_file
 from fichero_server.media.region_crops import REGION_CROP_ROLE
 from fichero_server.models import Document, Rendition
 from fichero_server.models.anchors import NodeRegion
@@ -95,7 +96,7 @@ class TestSubstitution:
 
         rendition = db.query(Rendition, document_id=entry.id)[0]
         assert rendition.role == REGION_CROP_ROLE
-        assert out[0] == rendition.path
+        assert out[0] == str(package_file(test_package, rendition.path))  # stored package-relative (#7093)
 
     def test_only_the_region_node_is_swapped(self, db, tmp_path, test_package):
         page = _page(db, tmp_path)

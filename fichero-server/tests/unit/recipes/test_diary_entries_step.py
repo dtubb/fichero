@@ -18,6 +18,7 @@ from tests.unit.recipes.test_recipe_execution_to_spec import (  # noqa: F401  (f
     _finished,
     _recipe,
     _start,
+    _start_refused_for_nothing_to_run,
     engine,
     pages,
 )
@@ -102,9 +103,7 @@ def test_start_splits_each_read_page_into_dated_entries(client, db, pages, tmp_p
     assert sorted(db.unit_of_work_ids()) == sorted(p.id for p in pages) and db.unit_of_work_count() == 2
 
     engine.read, asked = [], len(splitter)
-    again = _finished(client, _start(client))
-    assert again["state"] == "done", again
-    assert (again["steps"][-1]["state"], again["steps"][-1]["why"]) == ("done", "already done on every page"), again
+    _start_refused_for_nothing_to_run(client)  # every page is split: Start queues nothing (#6811)
     assert len(splitter) == asked, "the model was asked again for a page already split"
     assert engine.read == []  # nothing new to read: the entries are not pages
     assert all(len(_entries(db, p.id)) == 2 for p in pages)

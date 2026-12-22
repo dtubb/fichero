@@ -178,6 +178,14 @@ def _start(client):
     return r.json()["started"]["job_id"]
 
 
+def _start_refused_for_nothing_to_run(client):
+    """A Start whose plan has nothing left to run is refused in the plan's own words and queues no run
+    (`recipes-run.journey.start-with-nothing-to-run-is-refused`, #6811)."""
+    r = client.post("/api/recipes/project/start")
+    assert r.status_code == 422 and "nothing to run" in r.json()["detail"], r.text
+    return r.json()["detail"]
+
+
 def test_source_recipe_start_runs_the_steps(client, db, pages, tmp_path, engine):
     """source.recipe.start-runs-the-steps: "pressing Start runs the recipe over the project's material: its
     steps in order, each as the job its card names (a shipped workflow run for finding lines, reading a line

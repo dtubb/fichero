@@ -22,6 +22,7 @@ import pytest
 from tests.unit.workflows.test_default_workflow_e2e_harness import _load_workflow_by_name
 
 from fichero_server.db import db_manager
+from fichero_server.db.document_paths import package_file
 from fichero_server.models import Document, FileType, ImageEditChain, Rendition
 from fichero_server.workflows.builder import build_graph
 from fichero_server.workflows.registry import get_tool_def
@@ -75,7 +76,8 @@ def _run(preset_name: str, library_path: Path, doc_id: str) -> dict:
         {"selected_doc_ids": [doc_id]}, library_path=str(library_path)
     )
     state["workflow_id"] = workflow.id
-    state["task_id"] = f"test-image-preset-{workflow.id}"
+    # unique per test: a fixed id reuses the shared scratch folder another user's earlier run owns
+    state["task_id"] = f"test-image-preset-{workflow.id}-{library_path.parent.name}"
     return asyncio.run(build_graph(workflow, skip_cache=True).ainvoke(state))
 
 
@@ -135,9 +137,10 @@ def test_preset_result_is_reachable_from_the_library(preset_name, tmp_path):
         f"{preset_name} left nothing in the library — no rendition, no child node"
     )
     for rendition in renditions:
-        assert Path(rendition.path).exists(), rendition.path
+        stored = package_file(library_path, rendition.path)  # stored package-relative (#7093)
+        assert stored.exists(), rendition.path
         # Under library storage, never the swept temp dir.
-        assert str(library_path) in str(Path(rendition.path).resolve()), rendition.path
+        assert str(library_path) in str(stored.resolve()), rendition.path
 
 
 @pytest.mark.parametrize("preset_name", sorted(IMAGE_PRESETS))

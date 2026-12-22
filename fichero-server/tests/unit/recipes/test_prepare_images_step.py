@@ -19,6 +19,7 @@ from tests.unit.recipes.test_recipe_execution_to_spec import (  # noqa: F401  (f
     _finished,
     _recipe,
     _start,
+    _start_refused_for_nothing_to_run,
     engine,
     pages,
 )
@@ -143,11 +144,9 @@ def test_start_prepares_the_faded_page_and_lines_read_the_prepared_copy(client, 
     assert [r for r in db.query(Rendition, document_id=clear.id) if r.role == "prepared"] == []
     assert sorted(engine.read) == sorted([stored.name, "clear.png"])  # lines and reading read the prepared copy
 
-    again = _finished(client, _start(client))
-    assert again["state"] == "done", again
     # Neither page is looked at again: the faded one is prepared, and the clear one was looked at and found clear
-    # (#5706: the plan said "already done on 4 of 92" after a run that found 88 clear).
-    assert again["steps"][0].get("prepared") is None and again["steps"][0]["state"] == "done", again["steps"][0]
+    # (#5706: the plan said "already done on 4 of 92" after a run that found 88 clear), so Start has nothing to run (#6811).
+    _start_refused_for_nothing_to_run(client)
     assert len([r for r in db.query(Rendition, document_id=faded.id) if r.role == "prepared"]) == 1
 
 
