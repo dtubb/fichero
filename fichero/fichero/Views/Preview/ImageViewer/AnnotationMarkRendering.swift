@@ -13,7 +13,7 @@ import SwiftUI
 /// What the mark layer needs from a `DocumentAnnotation` — kind, region,
 /// color, rating, text. One value type so the image layer and the PDF
 /// renderer read the same shape.
-struct AnnotationMark: Identifiable {
+struct AnnotationMark: Identifiable, Equatable {
     let id: String
     let kind: AnnotationKind
     /// Normalized `[x, y, w, h]`; nil = whole-page mark (bookmark).
