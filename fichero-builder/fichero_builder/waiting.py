@@ -26,9 +26,9 @@ def is_blocked(row: dict) -> bool:
 
 
 def tool_retry(row: dict, s: dict, lane_id: str) -> bool:
-    """True the first time a step ends with kind tool: it is blocked with no alert and due one fresh-session retry (the blocked watchdog)."""
+    """True the first time a step ends with kind tool, if its block retry is not already spent: it is blocked with no alert and due one fresh-session retry (the blocked watchdog)."""
     kind, ask = split(row.get("waiting") or "")
-    if kind != "tool" or s.get("tool_retried"):
+    if kind != "tool" or s.get("tool_retried") or s.get("block_retries"):  # a spent block retry leaves nothing to retry with: asked
         return False
     s["tool_retried"] = s["tool_due"] = True
     s.pop("waiting", None)  # the retry's same line must be asked, not parked as a repeat

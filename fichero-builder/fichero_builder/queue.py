@@ -1078,7 +1078,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s.pop("red_head", None)
         if auto_send_back:
             s["auto_sb"] = s.get("auto_sb", 0) + 1  # before the move, which stores it
-        s["blocked_at"] = _now() - (BLOCKED_H[0] * 3600 if s.get("tool_due") else 0)  # the watchdog's clock (#6466); #8259: a tool failure is due its one retry now
+        s["blocked_at"] = _now() - (BLOCKED_H[0] * 3600 if s.pop("tool_due", None) else 0)  # the watchdog's clock (#6466); #8259: a tool failure is due its one retry now
         move(s, "blocked", why)
         if auto_send_back:  # a red the manager would only send back: the lane gets the findings, and an alert names it (#6466: a lane with no pane saw nothing)
             findings_to_lane(s, why, evidence, q, state="auto-send-back",  # ONE row: the count, the reason and the findings file (review 361)
@@ -1175,7 +1175,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + fix_text(s["step"], "last session",
                            (q.read_text() if q.is_file() else s.get("why", "")).strip()))
             s["resume_brief"], s["rounds"], s["restarts"] = str(fix), 0, 0
-            s.pop("blocked_at"), s.pop("tool_due", None)
+            s.pop("blocked_at")
             if h is not None:  # a fresh session, never the one that blocked
                 procs.stop(lane)
                 del handles[lane["id"]]

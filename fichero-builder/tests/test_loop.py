@@ -1957,6 +1957,15 @@ def test_a_waiting_of_kind_tool_is_one_quiet_retry_then_an_ask(state):
     assert len(_alerts()) == 1, "the same line again is asked, once"
 
 
+def test_a_waiting_of_kind_tool_after_the_block_retry_is_spent_is_asked_and_leaves_no_due_flag():
+    """#8259: the one retry is the blocked watchdog's block retry; when it is spent a tool line is asked at once and sets no `tool_due`."""
+    s = {"step": "1.1"}
+    from fichero_builder import waiting
+    assert waiting.tool_retry({"waiting": "tool: x"}, {**s, "block_retries": 1}, "m1") is False
+    live = dict(s)
+    assert waiting.tool_retry({"waiting": "tool: x"}, live, "m1") is True and live["tool_due"]
+
+
 @pytest.mark.parametrize("text", ["owner: which cap stays?", "brief: the step contradicts its spec", "which cap stays?"])
 def test_a_waiting_of_kind_owner_or_brief_or_none_is_asked(state, text):
     _kind_row(state, text)
