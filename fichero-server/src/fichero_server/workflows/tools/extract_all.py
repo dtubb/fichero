@@ -319,7 +319,10 @@ class _Extraction(BaseModel):
 
 class _EntityOnly(BaseModel):
     """Compact entity representation for Stage 1 (NER-only pass)."""
+    # The name exactly as the text it was given writes it: it is anchored in that text (#8360).
     name: str
+    # The modern spelling of the same name, when the text's spelling is an older one: a second name, never the anchor.
+    modernised: str = ""
     aliases: list[str] = Field(default_factory=list)
     # Optional with a sensible default so the Apple grammar stays permissive
     # per element. Making entity_type required (#1272) forced fm-bridge to
@@ -451,6 +454,8 @@ def _build_entity_only_instructions(output_language: str) -> str:
         f"- events: named or described occurrences\n"
         f"\nNever return a month, a day or a date as a person, place or organization name, nor a title or office on its own "
         f"(agent, judge, secretary), nor a title joined to a person's name as an organization. "
+        f"Return each name exactly as the text writes it (its name field), copied from the text. When the text "
+        f"spells it in an older form, give the modern spelling as its modernised field. "
         f"Return the entity names and any alternative spellings found."
     )
 
