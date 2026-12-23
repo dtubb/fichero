@@ -216,6 +216,14 @@ class NodeCache:
             ON node_cache(workflow_id, node_id)
         """)
 
+    def page_fingerprint(self, doc_id: str | None) -> str:
+        """`page_settings_fingerprint` of this cache's database."""
+        return page_settings_fingerprint(self._db, doc_id)
+
+    def reuse_note(self, entry: CacheEntry) -> str:
+        """What a run served `entry` tells the person (#8403)."""
+        return reuse_note(entry.created_at)
+
     def get(self, cache_key: str) -> CacheEntry | None:
         """
         Retrieve cached result.

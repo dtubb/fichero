@@ -1997,12 +1997,8 @@ def segment_to_geometry(
     *,
     rendition_id: str | None = None,
     direction: str | None = None,
-    regions: list[dict] | None = None,
 ) -> OCRGeometryResult:
     """Segment one image into the shared OCR geometry vocabulary, its lines found in the page's `direction`.
-
-    `regions` (`{"id", "rect"}` fractions, a person's): the finder is given each region's cut picture, never the
-    page, and a region with no line is listed in the result's `regions_without_lines` (#8403).
 
     ``rendition_id`` names WHICH PICTURE these boxes were measured on. Kraken
     works in absolute pixels of the exact file it was handed, so a result whose
@@ -2015,18 +2011,10 @@ def segment_to_geometry(
     of them is about the page.
     """
     # Only a direction known is passed: a stand-in segmenter that takes the path alone still stands in.
-    finder_args = {"direction": direction} if direction else {}
-    if regions:
-        from fichero_server.llm.region_lines import segment_in_regions
-
-        payload = segment_in_regions(image_path, regions, lambda cut: segment_lines(cut, **finder_args))
-    else:
-        payload = segment_lines(image_path, **finder_args)
+    payload = segment_lines(image_path, **({"direction": direction} if direction else {}))
     result = geometry_from_segmentation(
         payload, source_name=str(image_path), rendition_id=rendition_id, direction=direction
     )
-    if regions and payload.get("empty_regions"):
-        result = result.model_copy(update={"metadata": {**result.metadata, "regions_without_lines": payload["empty_regions"]}})
     if not any(box.level is OCRGeometryLevel.LINE for box in result.boxes):
         return geometry_unavailable(
             status=OCRGeometryStatus.PRODUCED_NOTHING,

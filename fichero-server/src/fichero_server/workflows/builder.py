@@ -38,8 +38,6 @@ from fichero_server.workflows.cache import (
     CACHEABLE_TOOLS,
     IMAGE_READING_TOOLS,
     TEXT_READING_TOOLS,
-    page_settings_fingerprint,
-    reuse_note,
     text_fingerprint,
 )
 from fichero_server.workflows.tools.output_quality import (
@@ -2040,7 +2038,7 @@ def _make_parallel_node_function(
                             if node_def.tool in TEXT_READING_TOOLS and doc_id_for_cache
                             else ""
                         ),
-                        page_fingerprint=page_settings_fingerprint(cache._db, doc_id_for_cache),
+                        page_fingerprint=cache.page_fingerprint(doc_id_for_cache),
                     )
 
                     # Check cache. Treat empty/unusable cached entries as
@@ -2068,13 +2066,9 @@ def _make_parallel_node_function(
                         )
                         cached_result = None
                     if cached_result is not None:
-                        print(
-                            f"[PARALLEL] [{index + 1}/{total}] CACHE HIT: {file_path}"
-                        )
+                        print(f"[PARALLEL] [{index + 1}/{total}] CACHE HIT: {file_path}")
                         logger.info(f"Cache hit for {file_path}")
-                        reused = reuse_note(cached_entry.created_at)
-
-                        # Emit file_complete event for cached result
+                        reused = cache.reuse_note(cached_entry)
                         if event_callback:
                             try:
                                 await event_callback(

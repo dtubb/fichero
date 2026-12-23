@@ -67,3 +67,19 @@ def segment_in_regions(
         if len(lines) == before:
             empty.append(region["id"])
     return {"width": width, "height": height, "regions": out_regions, "lines": lines, "empty_regions": empty}
+
+
+def segment_to_geometry(image_path: str | Path, *, regions: list[dict[str, Any]] | None = None, **kwargs: Any) -> Any:
+    """`kraken_runtime.segment_to_geometry`, working inside `regions` when there are any: the result's
+    `regions_without_lines` lists those the finder found no line in. Without regions it is that function."""
+    from fichero_server.llm import kraken_runtime
+
+    if not regions:
+        return kraken_runtime.segment_to_geometry(image_path, **kwargs)
+    direction = kwargs.get("direction")
+    args = {"direction": direction} if direction else {}
+    payload = segment_in_regions(image_path, regions, lambda cut: kraken_runtime.segment_lines(cut, **args))
+    result = kraken_runtime.geometry_from_segmentation(
+        payload, source_name=str(image_path), rendition_id=kwargs.get("rendition_id"), direction=direction)
+    empty = payload["empty_regions"]
+    return result.model_copy(update={"metadata": {**result.metadata, "regions_without_lines": empty}}) if empty else result

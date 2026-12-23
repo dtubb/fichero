@@ -3,6 +3,7 @@ a whole-page prompt ends with (#8408). Split from `vision_base` (its size ratche
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,20 @@ def page_direction(library_path: str | None, doc_id: str | None) -> dict[str, st
         return {}
     said = resolved.language if resolved.status != STATUS_UNKNOWN else None
     return {"direction": said} if said and said != "ltr" else {}
+
+
+def page_finder_kw(library_path: str | None, doc_id: str | None) -> dict[str, Any]:
+    """What the line finder is given for a page: its direction and the regions a person drew, which it works inside
+    (#8403). Only what the page has."""
+    kw: dict[str, Any] = dict(page_direction(library_path, doc_id))
+    if library_path and doc_id:
+        from fichero_server.db import db_manager
+        from fichero_server.llm.region_lines import person_regions
+
+        found = person_regions(db_manager.get_database(library_path), doc_id)
+        if found:
+            kw["regions"] = found
+    return kw
 
 
 def page_source_note(library_path: str | None, doc_id: str | None) -> str:

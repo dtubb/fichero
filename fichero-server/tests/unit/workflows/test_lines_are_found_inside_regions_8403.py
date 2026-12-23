@@ -9,7 +9,7 @@ from PIL import Image
 import fichero_server.api.main  # noqa: F401  (registers every action)
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.db.manager import db_manager
-from fichero_server.llm import kraken_runtime
+from fichero_server.llm import kraken_runtime, region_lines
 from fichero_server.llm.region_lines import person_regions
 from fichero_server.models import DocType, Document
 from fichero_server.models.anchors import SourceAnchor
@@ -56,7 +56,7 @@ def test_the_finder_is_called_once_per_region_and_lines_lie_inside(db, tmp_path,
         return {"width": size[0], "height": size[1], "lines": [line] if len(seen) == 1 else [], "regions": []}
 
     monkeypatch.setattr(kraken_runtime, "segment_lines", finder)
-    result = kraken_runtime.segment_to_geometry(page, regions=person_regions(db, "doc-1"))
+    result = region_lines.segment_to_geometry(page, regions=person_regions(db, "doc-1"))
     assert seen == [(100, 50), (100, 50)]  # each region's cut, never the 200x100 page
     lines = [b for b in result.boxes if b.level.value == "line"]
     assert len(lines) == 1
