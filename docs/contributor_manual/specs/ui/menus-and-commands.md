@@ -134,10 +134,10 @@ Fichero Help (opens the user manual; replaces the system item) · Keyboard Short
 
 ### File menu: one focused-value read per update
 
-- **menus.file-new-items-no-reentry** [BUILT] Building File ▸ New never re-enters the scene update (a launch crash by stack
+- `menus.file-new-items-no-reentry` **[PARTIAL]** (#8469, #8428) — Building File ▸ New never re-enters the scene update (a launch crash by stack
   exhaustion in `NewItemCommands.newMenuItems`, #8469, #8428). The window publishes its seven File actions as one
   `FileMenuActions` focused value and `FileMenuCommands` reads that one value, so the three File command groups make 3 reads
-  per update, not 21. Built: `FileMenuFocusedActionsTests` (the bundle carries each action; nil means absent). A launch UI test (open the app N times, with a project) and a
+  per update, not 21. Built (the focused-value bundle, not the launch test): `FileMenuFocusedActionsTests` (the bundle carries each action; nil means absent). A launch UI test (open the app N times, with a project) and a
   test-log check for "multiple times per frame" are not built yet.
 
 ---
