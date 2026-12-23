@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from fichero_server.models import Document
+from fichero_server.security.security_scoped_access import _engine_is_sandboxed, granted_paths
 
 NO_RECORDED_FILE = "no_recorded_file"
 VOLUME_NOT_MOUNTED = "volume_not_mounted"
@@ -39,12 +40,28 @@ def owner_of_source(doc: Document, db: Any = None) -> Document:
     return doc
 
 
-def _volume_of(path: Path) -> str | None:
-    """The drive name when `path` is under /Volumes/<name> and /Volumes/<name> is not there; else None."""
-    parts = path.parts
-    if len(parts) >= 3 and parts[:2] == ("/", "Volumes") and not os.path.exists(Path("/Volumes") / parts[2]):
-        return parts[2]
-    return None
+#: Where macOS mounts drives.
+VOLUMES_ROOT = Path("/Volumes")
+
+
+def _drive_of(path: Path) -> str | None:
+    """The drive name when `path` is under VOLUMES_ROOT/<name>; else None."""
+    try:
+        rest = path.relative_to(VOLUMES_ROOT).parts
+    except ValueError:
+        return None
+    return rest[0] if len(rest) >= 2 else None
+
+
+def _under_a_grant(path: Path) -> bool:
+    """Does a security-scoped grant this engine holds cover `path`, whole component by whole component?"""
+    return any(path.is_relative_to(Path(grant).expanduser()) for grant in granted_paths())
+
+
+def _grant_is_missing(path: Path) -> bool:
+    """A sandboxed engine stats a file outside its grants as not there: a missing file on a connected drive that no
+    grant covers is a missing grant. An unsandboxed engine needs no grant."""
+    return _engine_is_sandboxed() and not _under_a_grant(path)
 
 
 def classify_image_unavailable(doc: Document, package_path: Path | None = None, db: Any = None) -> tuple[str, str]:
@@ -59,9 +76,11 @@ def classify_image_unavailable(doc: Document, package_path: Path | None = None, 
             recorded = package_path / recorded
         os.stat(recorded)
     except FileNotFoundError:
-        drive = _volume_of(recorded)
-        if drive is not None:
+        drive = _drive_of(recorded)
+        if drive is not None and not os.path.exists(VOLUMES_ROOT / drive):
             return VOLUME_NOT_MOUNTED, f"the drive '{drive}' is not connected"
+        if drive is not None and _grant_is_missing(recorded):
+            return ACCESS_NOT_GRANTED, "this engine may not read it: grant access to its folder"
         return MOVED_OR_DELETED, "not found at its recorded place (moved or deleted)"
     except PermissionError:
         return ACCESS_NOT_GRANTED, "this engine may not read it: grant access to its folder"
