@@ -94,9 +94,39 @@ def _pending(a: dict, text: str) -> None:
         fh.write(f"- {a['id']} ({a['lane']} {a['step']}): {a['what']} [no ruling covers it: {text[:200]}]\n")
 
 
-def _ask(root, prompt: str, model: str) -> str:
+def _ask(root, prompt: str, model) -> str:
+    """One tool-free prompt on a role's Model, by its provider (local.models.headless-dispatch-by-provider): claude-code runs
+    `claude -p`; any other provider is asked over OpenAI-compatible HTTP at the endpoint and key its entry in
+    `[models].pi_agent_dir`/models.json gives. A bare model name is `claude -p` (callers that hold no Model)."""
     from fichero_builder import bulk_triage
-    return bulk_triage.ask_model(root, prompt, model)
+    if isinstance(model, str) or model.provider == "claude-code":
+        return bulk_triage.ask_model(root, prompt, model if isinstance(model, str) else model.model)
+    agent_dir = models.load(root).get("pi_agent_dir")
+    if not agent_dir:
+        raise RuntimeError(f"[models] uses {model.provider!r} and harness.toml [models].pi_agent_dir names no agent dir")
+    return _ask_http(Path(agent_dir) / "models.json", model, prompt)
+
+
+def _ask_http(models_json: Path, model, prompt: str) -> str:
+    import json
+    import urllib.request
+    try:
+        prov = json.loads(models_json.read_text())["providers"][model.provider]
+        url, key = prov["baseUrl"].rstrip("/") + "/chat/completions", prov.get("apiKey", "")
+    except (OSError, ValueError, KeyError) as e:
+        raise RuntimeError(f"{models_json} has no usable entry for provider {model.provider!r}: {e!r}") from e
+    req = urllib.request.Request(url, json.dumps({"model": model.model, "messages": [{"role": "user", "content": prompt}], "stream": False}).encode(),
+                                 {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return json.load(r)["choices"][0]["message"]["content"] or ""
+    except (OSError, ValueError, KeyError, IndexError) as e:  # URLError is an OSError
+        raise RuntimeError(f"{model.provider} {model.model} failed: {e!r}"[:300]) from e
+
+
+def ask_role(ask, root, prompt: str, m) -> str:
+    """The role's reply: the default `_ask` gets the whole Model, a caller's own `ask` the model name."""
+    return ask(root, prompt, m if ask is _ask else m.model)
 
 
 def _open(a: dict) -> bool:
@@ -133,7 +163,8 @@ def sweep(root, ask=None) -> list[str]:
                 journal.append("answer", id=a["id"], action="none", text="the step is no longer blocked", ok=False)
                 continue
             try:
-                reply = ask(root, prompt_of(root, a, s), models.for_role(models.load(root), "manager").model)
+                m = models.for_role(models.load(root), "manager")
+                reply = ask_role(ask, root, prompt_of(root, a, s), m)
             except (RuntimeError, subprocess.SubprocessError, models.Question) as e:
                 journal.append("answer", id=a["id"], action="none", text=f"the answer session failed: {e}"[:300], ok=False)
                 continue
@@ -155,6 +186,6 @@ def sweep(root, ask=None) -> list[str]:
             elif not _open(a):
                 continue
             code, _ = queue.answer(a["id"], action, text=text)
-            journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0)
+            journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, provider=m.provider, model=m.model)
             out.append(a["id"])
     return out
