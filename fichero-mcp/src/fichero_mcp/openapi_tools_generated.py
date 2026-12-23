@@ -9553,6 +9553,30 @@ def fichero_training_start_sheet(
     return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "recipe": recipe})
 
 
+def fichero_training_step_switch_back(
+    *,
+    step_id: Annotated[str, Field(description='Step Id')],
+) -> Any:
+    "Switch Back: restore the model the step's last switch replaced\n\n409 when the step has no switch to undo. The trained model is kept; the switch back is a line in the history.\n\nRoute: POST /api/training/steps/{step_id}/switch-back (toolset `training`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", f"/api/training/steps/{step_id}/switch-back")
+
+
+def fichero_training_step_switches(
+    *,
+    step_id: Annotated[str, Field(description='Step Id')],
+) -> Any:
+    "A step's switch history, newest first\n\nRoute: GET /api/training/steps/{step_id}/switches (toolset `training`; reads)."
+    return _rt.call("GET", f"/api/training/steps/{step_id}/switches")
+
+
+def fichero_training_step_trend(
+    *,
+    step_id: Annotated[str, Field(description='Step Id')],
+) -> Any:
+    "A step's trend: its kept evaluations on the same held-out set\n\n404 when the recipe has no such step.\n\nRoute: GET /api/training/steps/{step_id}/trend (toolset `training`; reads)."
+    return _rt.call("GET", f"/api/training/steps/{step_id}/trend")
+
+
 def fichero_training_tree(
     *,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
@@ -11176,6 +11200,9 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_training_start_regions_here", "training", "POST", "/api/training/regions/here", fichero_training_start_regions_here),
     GeneratedTool("fichero_training_preview_set", "training", "GET", "/api/training/set", fichero_training_preview_set),
     GeneratedTool("fichero_training_start_sheet", "training", "GET", "/api/training/start-sheet", fichero_training_start_sheet),
+    GeneratedTool("fichero_training_step_switch_back", "training", "POST", "/api/training/steps/{step_id}/switch-back", fichero_training_step_switch_back),
+    GeneratedTool("fichero_training_step_switches", "training", "GET", "/api/training/steps/{step_id}/switches", fichero_training_step_switches),
+    GeneratedTool("fichero_training_step_trend", "training", "GET", "/api/training/steps/{step_id}/trend", fichero_training_step_trend),
     GeneratedTool("fichero_training_tree", "training", "GET", "/api/training/tree", fichero_training_tree),
     GeneratedTool("fichero_training_start_vision_lora", "training", "POST", "/api/training/vision-lora", fichero_training_start_vision_lora),
     GeneratedTool("fichero_triggers_list", "triggers", "GET", "/api/triggers", fichero_triggers_list),
