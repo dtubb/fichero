@@ -897,7 +897,9 @@ $(SRCROOT)/../fichero-server/src/fichero_server/training/resumable.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/spacy_names_local.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/start_sheet.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/student_examples.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/switches.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/tree.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/trend.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/tune_places.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/vision_bases.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/yolo_local.py
