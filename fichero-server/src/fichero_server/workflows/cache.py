@@ -101,6 +101,26 @@ def text_fingerprint(db: Any, doc_ids: list[str] | tuple[str, ...]) -> str:
     return digest.hexdigest()[:16]
 
 
+def page_settings_fingerprint(db: Any, doc_id: str | None) -> str:
+    """A hash of what the person set on a page that changes how it is read (#8403).
+
+    The page's language, script and direction, and each live region on it (id and version, which an
+    edit to its shape or settings moves). Empty when there is no document, so a key without one is
+    unchanged.
+    """
+    if not doc_id:
+        return ""
+    digest = hashlib.sha256()
+    for row in db.execute_fetchall("SELECT language, script, direction FROM documents WHERE id = ?", [doc_id]):
+        digest.update("\x00".join(str(v or "") for v in row).encode())
+    for seg_id, version in db.execute_fetchall(
+        "SELECT id, version FROM segments WHERE document_id = ? AND kind = 'region' AND deleted_at IS NULL ORDER BY id",
+        [doc_id],
+    ):
+        digest.update(f"\x01{seg_id}\x00{version}".encode())
+    return digest.hexdigest()[:16]
+
+
 class NodeCache:
     """
     DuckDB-backed cache for node execution results.
@@ -385,6 +405,7 @@ def compute_cache_key(
     file_path: str,
     document_id: str | None = None,
     text_fingerprint: str = "",
+    page_fingerprint: str = "",
 ) -> str:
     """
     Compute cache key for a node execution.
@@ -434,6 +455,8 @@ def compute_cache_key(
         ]
         # Appended only when present, so keys for image readers are unchanged (#5361).
         + ([text_fingerprint] if text_fingerprint else [])
+        # The page's language, script, direction and regions change the answer too (#8403).
+        + ([page_fingerprint] if page_fingerprint else [])
     )
 
     # Hash to fixed-length key

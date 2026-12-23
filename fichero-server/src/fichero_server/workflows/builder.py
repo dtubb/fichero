@@ -38,6 +38,7 @@ from fichero_server.workflows.cache import (
     CACHEABLE_TOOLS,
     IMAGE_READING_TOOLS,
     TEXT_READING_TOOLS,
+    page_settings_fingerprint,
     text_fingerprint,
 )
 from fichero_server.workflows.tools.output_quality import (
@@ -2038,6 +2039,7 @@ def _make_parallel_node_function(
                             if node_def.tool in TEXT_READING_TOOLS and doc_id_for_cache
                             else ""
                         ),
+                        page_fingerprint=page_settings_fingerprint(cache._db, doc_id_for_cache),
                     )
 
                     # Check cache. Treat empty/unusable cached entries as
