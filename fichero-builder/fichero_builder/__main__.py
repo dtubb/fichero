@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 import time
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import json
 
-from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, waiting, work
+from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, test_slots, try_run, waiting, work
 from fichero_builder import run as run_mod
 
 # `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
@@ -1000,7 +1001,8 @@ def _try(a) -> int:
     kind, args = (res.get("kind") or kind), (res.get("args") or args)
     if res.get("fell_back") == "local":
         print(f"FELL BACK: not run on GitHub ({res.get('why')}); running locally in {root}", flush=True)
-        return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1
+        with test_slots.hold(root, "try tests") if kind == "tests" else contextlib.nullcontext():  # #8262
+            return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1
     print(try_run.report(res, str(try_run.paths(state, lane)[1])))  # the reds themselves: a worker has no gh to open the run
     return 0 if res.get("ok") is True else 1 if res.get("ok") is False else 2
 

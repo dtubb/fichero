@@ -213,6 +213,12 @@ and a new file for the rollback. Serves: reliable.
 - `local.tests.core-first` [GAP] (#8426, #8425) — the train's Swift selection runs `swift test` on a local Swift package (the
   `swift-core` rung: no app host, so it may run on a hosted macOS runner) for any change under it, and the app-hosted rungs
   (`swift-tests`, `ui`, `ui-smoke`) only when a changed file lies outside the packages. Test: `test_swift_batches.py::test_a_core_only_change_runs_swift_test_and_no_app_host_batch`.
+- `local.builder.test-semaphore` [BUILT] (#8262) — at most `[jail].test_slots` (default 2; not in harness.toml, the code's default stands) test
+  runs go at once on the Mac. A slot is a flock file in the workroot's test-slots dir (a crash frees it). A jailed worker's `pytest`
+  is a wrapper first on the jail PATH (`Jail.argv`); the try's local fallback (`builder try`, kind tests) and `builder test` (the
+  check's tests rung) hold a slot while they run. A run that finds every slot taken waits and says so on stderr, naming the holders
+  (the holder-side wait is also a journal `lock` row); no workroot = no semaphore. `python -m pytest` bypasses the wrapper.
+  Built: `fichero_builder/test_slots.py`. Tests: `fichero-builder/tests/test_test_slots.py`.
 - `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as
   `local.train.size-follows-the-last-result` has it). With it set, the size the memory keeps after a train's result is never
   under min(`size_min`, `max_steps`): a red, unresolved, timed-out or error train halves the size only down to the floor, and
