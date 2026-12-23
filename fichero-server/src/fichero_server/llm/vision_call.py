@@ -157,9 +157,11 @@ def image_part(url: str, provider: str | None, model: str | None = None) -> dict
 #: The tallest band, in pixels, one image of a page is read at: a page taller than this is cut into bands and each is read
 #: by its own call, instead of one shrunken page (#8395).
 TILE_EDGE = 2048
-#: Pixels one input token carries at best (Gemini high: ~1,120 tokens for a page). An answer of at most `TINY_ANSWER` tokens
-#: whose input held under half of the page's pixels says the model saw a thumbnail.
-PIXELS_PER_TOKEN = 750
+#: What a Gemini image costs at `media_resolution: high`: ~1,120 input tokens, before the prompt's own. A Gemini call that
+#: asked for high and took in fewer than this (prompt included) was not given the resolution; with a short answer on a page
+#: of more than `MIN_PAGE_PIXELS`, the model saw a thumbnail. Only Gemini is judged: other providers count tokens otherwise.
+GEMINI_HIGH_IMAGE_TOKENS = 1120
+MIN_PAGE_PIXELS = 1_000_000
 TINY_ANSWER = 8
 
 
@@ -253,8 +255,8 @@ async def _read(config: Any, prompt: str, images: list[str], cache_key: Any) -> 
         usage = llm.usage_from_message(response)
         tokens_in = usage["input_tokens"] if usage else None
         size = _image_size(images)
-        if size and tokens_in and len(result.split()) <= TINY_ANSWER and tokens_in * PIXELS_PER_TOKEN < size[0] * size[1] / 2 \
-                and size[0] * size[1] > 1_000_000:
+        if size and tokens_in and _is_gemini(config.provider, config.model) and len(result.split()) <= TINY_ANSWER \
+                and tokens_in < GEMINI_HIGH_IMAGE_TOKENS and size[0] * size[1] > MIN_PAGE_PIXELS:
             raise PageUnreadError(config.provider, config.model, size, tokens_in)
         result = ModelText(result, finish or None, provider_diagnostics(getattr(response, "response_metadata", None)),
                            tokens_in, size)

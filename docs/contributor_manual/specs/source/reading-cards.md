@@ -190,7 +190,7 @@ cap of US$20 a run.
   `gemini` model) is sent `media_resolution: "high"` on each image part (`llm/vision_call.image_part`); a single image
   taller than `TILE_EDGE` (2048 px) is read in bands, one call each, and the answers joined top to bottom; the answer
   carries the provider's tokens in and the image size sent (`ModelText.input_tokens`, `.image_size`); an answer of at
-  most 8 words to a page over 1M px whose input held under half the page's pixels (750 px per token) raises
+  most 8 words to a page over 1M px to a Gemini call that took in under 1,120 tokens (the cost of one image at high) raises
   `PageUnreadError` ("saw a thumbnail, the text was too small to read") and saves no reading. Not yet: a per-card
   budget (Anthropic long-edge limits, Gemini `ultra`), and bands by line or region rather than by height. *Test:*
   `fichero-server/tests/unit/llm/test_media_resolution_8395.py`.

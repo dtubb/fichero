@@ -85,11 +85,23 @@ def test_the_tokens_in_ride_with_the_answer(monkeypatch):
 def test_a_tiny_answer_from_a_thumbnail_is_unread_with_its_reason(monkeypatch):
     config = LLMConfig(provider="openrouter", model="google/gemini-3-flash-preview", api_key="k")
     with pytest.raises(vision_call.PageUnreadError) as caught:
-        _call(monkeypatch, config, [_uri(2000, 1500)], [_answer("a", tokens_in=1253, out=1)])
-    assert "1253" in str(caught.value) and "2000x1500" in str(caught.value) and "too small" in str(caught.value)
+        _call(monkeypatch, config, [_uri(2000, 1500)], [_answer("a", tokens_in=560, out=1)])
+    assert "560" in str(caught.value) and "2000x1500" in str(caught.value) and "too small" in str(caught.value)
 
 
 def test_a_tiny_answer_from_a_small_page_is_left_alone(monkeypatch):
     config = LLMConfig(provider="openrouter", model="google/gemini-3-flash-preview", api_key="k")
     _, text = _call(monkeypatch, config, [_uri(300, 200)], [_answer("a", tokens_in=300, out=1)])
     assert str(text) == "a"
+
+
+def test_a_short_answer_at_the_full_high_cost_is_a_real_blank_page_not_a_thumbnail(monkeypatch):
+    config = LLMConfig(provider="openrouter", model="google/gemini-3-flash-preview", api_key="k")
+    _, text = _call(monkeypatch, config, [_uri(2000, 1500)], [_answer("x", tokens_in=1300, out=1)])
+    assert str(text) == "x"
+
+
+def test_a_provider_that_is_not_gemini_is_not_judged_by_its_token_count(monkeypatch):
+    config = LLMConfig(provider="openrouter", model="anthropic/claude-x", api_key="k")
+    _, text = _call(monkeypatch, config, [_uri(2000, 1500)], [_answer("x", tokens_in=300, out=1)])
+    assert str(text) == "x"
