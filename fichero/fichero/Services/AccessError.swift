@@ -8,7 +8,7 @@ import OpenAPIRuntime
 /// do next**. A bare `Error`/`Int` status can't carry that, so each request
 /// failure is classified into one of these cases; the `recovery` hint then tells
 /// the UI which action to offer (sign in / request access / reset pin / restart).
-enum AccessError: LocalizedError, Equatable {
+public enum AccessError: LocalizedError, Equatable {
     /// 401 — the engine did not accept our credentials. Next: sign in.
     case unauthenticated
     /// 401/403 whose structured body carries `code == "stale_bootstrap_token"`:
@@ -38,13 +38,13 @@ enum AccessError: LocalizedError, Equatable {
 
     /// The engine's code for a library package outside every location it may open (#5198) -- the one
     /// denial a folder grant fixes. Distinct from `library_access_denied` (another person's library).
-    static let outsideAllowedLocations = "library_outside_allowed_locations"
+    public static let outsideAllowedLocations = "library_outside_allowed_locations"
     /// A dev engine's code for a project in the owner's real library folders its allowed roots do not list (#6588,
     /// #7104): a folder grant cannot lift it; allowing the folder and restarting the dev engine does.
-    static let outsideDevRoots = "library_outside_dev_roots"
+    public static let outsideDevRoots = "library_outside_dev_roots"
 
     /// The single next-step the UI should offer for this failure.
-    enum Recovery: Equatable {
+    public enum Recovery: Equatable {
         case signIn
         /// Choose the library (or a folder holding it) so the app can grant the engine access (#5198).
         case grantAccess
@@ -55,7 +55,7 @@ enum AccessError: LocalizedError, Equatable {
         case retry
     }
 
-    var recovery: Recovery {
+    public var recovery: Recovery {
         switch self {
         case .unauthenticated: return .signIn
         case .staleBootstrapToken: return .restartEngine
@@ -68,7 +68,7 @@ enum AccessError: LocalizedError, Equatable {
         }
     }
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .unauthenticated:
             return "You're not signed in to this Fichero Server."
@@ -92,7 +92,7 @@ enum AccessError: LocalizedError, Equatable {
     /// Map an HTTP status (+ optional raw body) to a case, or `nil` if the status
     /// isn't an access failure (2xx, 404, 5xx handled by callers). Only 401/403
     /// are access-denial statuses.
-    static func classify(statusCode: Int, body: Data?) -> AccessError? {
+    public static func classify(statusCode: Int, body: Data?) -> AccessError? {
         let denial = body.flatMap(DenialBody.decode)
         // Discriminators are status-agnostic (key on the body, not the status):
         // the engine returns these as 401 today (auth.py), but matching the marker
@@ -125,7 +125,7 @@ enum AccessError: LocalizedError, Equatable {
     /// walking the underlying-error chain for the SSL OSStatus range (the -9807
     /// pin rejection is nested under `NSUnderlyingErrorKey`, not on the top-level
     /// `URLError`), then the `URLError.Code` decides unreachable vs. other TLS.
-    static func classify(_ error: Error) -> AccessError {
+    public static func classify(_ error: Error) -> AccessError {
         // An error that is ALREADY classified must survive the trip. Without
         // this, a service that resolved a 403 into `.forbidden` had it re-read
         // as `.transport` here — which is the retriable bucket, so a permission
@@ -189,14 +189,14 @@ extension AccessError {
     /// Returns `nil` when the status is not an access denial, so the caller
     /// still raises its own typed error carrying the real status code — never a
     /// generic one.
-    static func denial(statusCode: Int, payload: UndocumentedPayload) async -> AccessError? {
+    public static func denial(statusCode: Int, payload: UndocumentedPayload) async -> AccessError? {
         classify(statusCode: statusCode, body: await collectDenialBody(payload))
     }
 
     /// Collect an undocumented response body so the structured-denial decoder
     /// can read it. Bounded, so a hostile or huge error body can't be read
     /// without limit.
-    static func collectDenialBody(_ payload: UndocumentedPayload, upTo maxBytes: Int = 64 * 1024) async -> Data? {
+    public static func collectDenialBody(_ payload: UndocumentedPayload, upTo maxBytes: Int = 64 * 1024) async -> Data? {
         guard let body = payload.body else { return nil }
         return try? await Data(collecting: body, upTo: maxBytes)
     }
@@ -222,7 +222,7 @@ extension AccessError {
     /// ponytail: drains at most `maxLines`. A denial body is a single short JSON
     /// object; the cap is there so a mis-wired call on a 200 (an endless SSE
     /// stream) can't hang the loop forever.
-    static func denialMessage(
+    public static func denialMessage(
         fromBodyLines lines: AsyncThrowingStream<String, any Error>,
         maxLines: Int = 8
     ) async -> String? {
@@ -231,10 +231,10 @@ extension AccessError {
 
     /// The engine's `code` for a library path outside every allowed root: not a role refusal, the folder's grant has
     /// not reached the engine (yet) (#7092).
-    static let outsideAllowedLocationsCode = "library_outside_allowed_locations"
+    public static let outsideAllowedLocationsCode = "library_outside_allowed_locations"
 
     /// A denial's sentence and its machine code, from the body of a 403 that came back as lines.
-    static func denial(
+    public static func denial(
         fromBodyLines lines: AsyncThrowingStream<String, any Error>,
         maxLines: Int = 8
     ) async -> (message: String?, outsideAllowedLocations: Bool) {
@@ -269,13 +269,19 @@ extension AccessError {
 /// `{"detail": "msg", "code": "x"}`, `{"detail": {"reason", "message"}}`, and a
 /// bare top-level `{"reason", "message"}`. Returns `nil` when nothing usable is
 /// present (the caller then falls back to a generic message).
-struct DenialBody: Equatable {
-    /// Top-level machine code, the primary discriminator (e.g. stale token).
-    let code: String?
-    let reason: String?
-    let message: String?
+public struct DenialBody: Equatable {
+    public init(code: String?, reason: String?, message: String?) {
+        self.code = code
+        self.reason = reason
+        self.message = message
+    }
 
-    static func decode(_ data: Data) -> DenialBody? {
+    /// Top-level machine code, the primary discriminator (e.g. stale token).
+    public let code: String?
+    public let reason: String?
+    public let message: String?
+
+    public static func decode(_ data: Data) -> DenialBody? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }

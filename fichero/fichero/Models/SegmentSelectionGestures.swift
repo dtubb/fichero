@@ -2,31 +2,31 @@ import Foundation
 
 /// The selection gestures on the page in Select (`segment-editor.select-marquee-lasso`, `segment-editor.select-shift-toggles`),
 /// as pure rules so they are tested as decisions. Points are the page's fractions.
-enum SegmentSelectionGestures {
+public enum SegmentSelectionGestures {
     /// What a click on a shape does to the selection, Finder's way (`segment-editor.click-modifiers`): ⌘ toggles the shape in
     /// or out; ⇧ extends (adds the shape, and on a list the rows between); a plain click selects only it. ⌘ wins when both
     /// are held, as in Finder. Option is not here: Option-drag draws and Option-click adds a vertex.
-    enum Click: Equatable {
+    public enum Click: Equatable {
         case replace, toggle, extend
     }
 
-    static func click(shift: Bool, command: Bool) -> Click {
+    public static func click(shift: Bool, command: Bool) -> Click {
         command ? .toggle : (shift ? .extend : .replace)
     }
 
     /// A click on empty canvas: clears unless ⌘ or ⇧ is held (a slip beside a shape must not drop a selection being built).
-    static func emptyClickClears(shift: Bool, command: Bool) -> Bool { !shift && !command }
+    public static func emptyClickClears(shift: Bool, command: Bool) -> Bool { !shift && !command }
 
     /// One box on the page: its index in the full list, its `[x, y, w, h]`, its level (`OCRGeometryBox.level`).
-    struct Box {
-        let index: Int
-        let bbox: [Double]
-        let level: String
+    public struct Box {
+        public let index: Int
+        public let bbox: [Double]
+        public let level: String
         /// The segment this box draws and the one it sits in (`OCRGeometryBox.segmentId`, `.parentSegmentId`).
-        var segmentId: String?
-        var parentId: String?
+        public var segmentId: String?
+        public var parentId: String?
 
-        init(index: Int, bbox: [Double], level: String, segmentId: String? = nil, parentId: String? = nil) {
+        public init(index: Int, bbox: [Double], level: String, segmentId: String? = nil, parentId: String? = nil) {
             self.index = index
             self.bbox = bbox
             self.level = level
@@ -37,7 +37,7 @@ enum SegmentSelectionGestures {
 
     /// The band's hits: the boxes it touches at `level`, plus every region it wholly encloses
     /// (`segment-editor.select-band-encloses-region`). A band inside a region touches only that region's lines.
-    static func bandHits(band: [Double], boxes: [Box], level: String?) -> [Int] {
+    public static func bandHits(band: [Double], boxes: [Box], level: String?) -> [Int] {
         guard band.count >= 4 else { return [] }
         var hits = touching(band: band, boxes: boxes, level: level)
         for box in boxes where box.level == "region" && box.bbox.count >= 4 && !hits.contains(box.index) {
@@ -51,7 +51,7 @@ enum SegmentSelectionGestures {
 
     /// `index` with what comes with it: a region brings its lines (by parent segment when the lines carry one, else the
     /// lines whose box lies inside the region's); any other box is alone. The one rule for click, ⇧-click, ⌘-click and band.
-    static func group(of index: Int, boxes: [Box]) -> [Int] {
+    public static func group(of index: Int, boxes: [Box]) -> [Int] {
         guard let box = boxes.first(where: { $0.index == index }), box.level == "region" else { return [index] }
         let lines = boxes.filter { line in
             guard line.level == "line" else { return false }
@@ -65,7 +65,7 @@ enum SegmentSelectionGestures {
     }
 
     /// `hits` with each region's lines added, order kept, no repeats.
-    static func withLines(_ hits: [Int], boxes: [Box]) -> [Int] {
+    public static func withLines(_ hits: [Int], boxes: [Box]) -> [Int] {
         var out: [Int] = []
         for hit in hits { for member in group(of: hit, boxes: boxes) where !out.contains(member) { out.append(member) } }
         return out
@@ -73,14 +73,14 @@ enum SegmentSelectionGestures {
 
     /// The level a band or lasso selects: regions when ⌘ is held as it starts, else lines when the page shows any, else
     /// whatever is shown (nil).
-    static func level(of boxes: [Box], commandHeld: Bool) -> String? {
+    public static func level(of boxes: [Box], commandHeld: Bool) -> String? {
         if commandHeld { return "region" }
         return boxes.contains { $0.level == "line" } ? "line" : nil
     }
 
     /// The boxes at `level` (nil: any) whose area is MOSTLY (over half) inside the drawn `loop`, a closed polygon; a band
     /// is the loop of its four corners.
-    static func inside(_ loop: [[Double]], boxes: [Box], level: String?) -> [Int] {
+    public static func inside(_ loop: [[Double]], boxes: [Box], level: String?) -> [Int] {
         guard loop.count >= 3 else { return [] }
         return boxes.filter { box in
             (level == nil || box.level == level) && shareInside(box.bbox, loop) > 0.5
@@ -88,7 +88,7 @@ enum SegmentSelectionGestures {
     }
 
     /// The boxes at `level` (nil: any) a rubber band `[x, y, w, h]` touches or encloses: any overlap selects.
-    static func touching(band: [Double], boxes: [Box], level: String?) -> [Int] {
+    public static func touching(band: [Double], boxes: [Box], level: String?) -> [Int] {
         guard band.count >= 4 else { return [] }
         return boxes.filter { box in
             guard level == nil || box.level == level, box.bbox.count >= 4 else { return false }
@@ -98,7 +98,7 @@ enum SegmentSelectionGestures {
     }
 
     /// A band `[x, y, w, h]` as the loop of its corners.
-    static func loop(ofBand band: [Double]) -> [[Double]] {
+    public static func loop(ofBand band: [Double]) -> [[Double]] {
         guard band.count >= 4 else { return [] }
         let (left, top, right, bottom) = (band[0], band[1], band[0] + band[2], band[1] + band[3])
         return [[left, top], [right, top], [right, bottom], [left, bottom]]
@@ -106,7 +106,7 @@ enum SegmentSelectionGestures {
 
     /// How much of `bbox` is inside `loop`, sampled on a 6×6 grid of cell centres.
     /// ponytail: a sampled share, exact enough for "over half"; an exact clip if a borderline case ever matters.
-    static func shareInside(_ bbox: [Double], _ loop: [[Double]]) -> Double {
+    public static func shareInside(_ bbox: [Double], _ loop: [[Double]]) -> Double {
         guard bbox.count >= 4 else { return 0 }
         let steps = 6
         var hits = 0
@@ -121,7 +121,7 @@ enum SegmentSelectionGestures {
     }
 
     /// Even-odd point in polygon.
-    static func contains(_ loop: [[Double]], _ across: Double, _ down: Double) -> Bool {
+    public static func contains(_ loop: [[Double]], _ across: Double, _ down: Double) -> Bool {
         var inside = false
         var previous = loop[loop.count - 1]
         for point in loop {
@@ -137,7 +137,7 @@ enum SegmentSelectionGestures {
     /// The Brush (`segment-editor.select-brush`): the boxes at `level` (nil: any) the painted stroke touches, a stroke
     /// being its points (page fractions) each with the brush's radius, given per axis in page fractions since a screen
     /// circle is an ellipse on a page that is not square.
-    static func touched(by stroke: [[Double]], radius: [Double], boxes: [Box], level: String?) -> [Int] {
+    public static func touched(by stroke: [[Double]], radius: [Double], boxes: [Box], level: String?) -> [Int] {
         guard !stroke.isEmpty, radius.count >= 2, radius[0] > 0, radius[1] > 0 else { return [] }
         return boxes.filter { box in
             guard level == nil || box.level == level, box.bbox.count >= 4 else { return false }
@@ -153,7 +153,7 @@ enum SegmentSelectionGestures {
 
     /// Next Doubtful (`segment-editor.low-confidence-lens`): the doubtful line after `current` in the lens's order, from
     /// the top again after the last; the first when the selection is not one of them; nil when nothing is doubtful.
-    static func nextDoubtful(after current: String?, in doubtful: [String]) -> String? {
+    public static func nextDoubtful(after current: String?, in doubtful: [String]) -> String? {
         guard !doubtful.isEmpty else { return nil }
         guard let current, let index = doubtful.firstIndex(of: current) else { return doubtful[0] }
         return doubtful[(index + 1) % doubtful.count]
@@ -161,7 +161,7 @@ enum SegmentSelectionGestures {
 
     /// ⌘⇧A: every box whose segment is of a kind the selection holds (`kinds[i]` is box i's segment kind, nil for a
     /// box that is not a segment). Nothing selected selects nothing.
-    static func sameKind(as selected: [Int], kinds: [String?]) -> [Int] {
+    public static func sameKind(as selected: [Int], kinds: [String?]) -> [Int] {
         let wanted = Set(selected.compactMap { kinds.indices.contains($0) ? kinds[$0] : nil })
         guard !wanted.isEmpty else { return [] }
         return kinds.indices.filter { kinds[$0].map(wanted.contains) == true }

@@ -109,7 +109,8 @@ nonisolated enum Thing {
     static let limit = 3
     @MainActor static var count = 0
 
-    static func make(_ box: Box) -> Int {
+    static func make(_ box: Box,
+                     twice: Bool) -> Int {
         var local = 0
         local += 1
         return local
@@ -129,7 +130,7 @@ def test_promote_adds_public_and_the_memberwise_init_and_the_result_passes_the_m
     assert "        public init(index: Int, names: [String] = []) {\n            self.index = index\n            self.names = names\n        }\n" in out
     assert "public var open: Bool" in out and "public static let limit = 3" in out
     assert "@MainActor public static var count = 0" in out
-    assert "public static func make(_ box: Box) -> Int {\n        var local = 0" in out  # a body's locals stay as they are
+    assert "public static func make(_ box: Box,\n                            twice: Bool) -> Int {\n        var local = 0" in out  # a body's locals stay as they are
     assert _run(repo, SRC, check=True).returncode == 0, _run(repo, SRC, check=True).stdout
 
 
