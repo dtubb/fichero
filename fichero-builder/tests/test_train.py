@@ -2284,3 +2284,13 @@ def test_a_green_whole_tests_rerun_credits_the_dirs_of_the_red_run_on_the_same_c
     row = train.credit_dirs({"name": "whole-tests", "ok": True, "on": "c1"}, [other, red])
     assert row["dirs"] == ["fichero-builder/tests"]
     assert "dirs" not in train.credit_dirs({"name": "whole-tests", "ok": False, "on": "c1"}, [red])
+
+
+def test_overlap_is_one_or_two():
+    """local.train.second-train-on-the-first: [train].overlap is 1 or 2 (the queue has one second-train slot); the code default stays 1."""
+    assert train.load({}).overlap == 1
+    for n in (1, 2):
+        assert train.load({"train": {"overlap": n}}).overlap == n
+    for n in (0, 3):
+        with pytest.raises(ValueError, match="overlap"):
+            train.load({"train": {"overlap": n}})

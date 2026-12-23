@@ -17,7 +17,7 @@ from typing import Callable
 from fichero_builder import journal
 
 KEYS = {"train", "nightly", "testflight", "required", "wait_min", "start_min", "xcode_workflow", "xcode_cloud_on", "actions_minutes_month",
-        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python", "max_concurrent", "try_share", "try_wait_s", "try_local_fallback", "hosted_whole", "daily_hosted", "python_shards"}
+        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python", "max_concurrent", "try_share", "try_wait_s", "try_local_fallback", "hosted_whole", "daily_hosted", "python_shards", "train_macos_jobs"}
 HOSTED_DAILY = {"ios-sim": "ios-sim", "tests": "compile"}  # a daily build -> swift.yml's mode
 TEST_STEP = re.compile(r"test|pytest|shard|xcodebuild|guard", re.I)  # a job step that runs tests: a failure before one is set-up
 INFRA = ("cancelled", "timed_out", "startup_failure", "stale")  # check conclusions that are the runner's, never the code's
@@ -50,6 +50,7 @@ class Cfg:
     try_share: int = 0  # the most of those jobs the workers' tries hold at once; 0 = tries off
     try_wait_s: float = 600.0  # a try that cannot start on GitHub within this (x6 queued) answers "not run"; with try_local_fallback it falls back to the worker's own tree, saying so
     try_local_fallback: bool = False  # the manager's switch (#8262): a Python try may run in the worker's tree when GitHub cannot
+    train_macos_jobs: int = 3  # local.runner.github-is-a-build-slot: a swift.yml run is a free build runner while fewer than this many of its jobs run
     daily_hosted: tuple = ()  # daily builds (names of [check].daily_builds: ios-sim, tests) built by swift.yml on xcode-27, not on the Macs (#8091)
 
 
@@ -69,7 +70,9 @@ def load(rules: dict) -> Cfg:
               hosted_python=str(c.get("hosted_python", d.hosted_python)), hosted_whole=str(c.get("hosted_whole", d.hosted_whole)),
               python_shards=int(c.get("python_shards", d.python_shards)),
               max_concurrent=int(c.get("max_concurrent", d.max_concurrent)), try_share=int(c.get("try_share", d.try_share)), try_wait_s=float(c.get("try_wait_s", d.try_wait_s)), try_local_fallback=bool(c.get("try_local_fallback", d.try_local_fallback)),
-              daily_hosted=tuple(c.get("daily_hosted", ())))
+              daily_hosted=tuple(c.get("daily_hosted", ())), train_macos_jobs=int(c.get("train_macos_jobs", d.train_macos_jobs)))
+    if cfg.train_macos_jobs < 0:
+        raise ValueError("harness.toml [ci].train_macos_jobs is 0 or more")
     if bad := sorted(set(cfg.daily_hosted) - set(HOSTED_DAILY)):
         raise ValueError(f"harness.toml [ci].daily_hosted names daily builds swift.yml cannot build: {bad} (it builds {sorted(HOSTED_DAILY)})")
     if not 0 <= cfg.try_share <= cfg.max_concurrent:
@@ -261,6 +264,12 @@ class Hosted:
     def delete(self, branch: str) -> str:
         rc, out = self.run(["git", "push", "-q", self.cfg.remote, "--delete", branch])
         return "" if rc == 0 else out.strip()[-300:]
+
+
+def macos_slot_free(h, cfg: Cfg) -> bool:
+    """local.runner.github-is-a-build-slot: fewer than `[ci].train_macos_jobs` jobs of swift.yml's runs are not completed (GitHub is a build runner)."""
+    running = sum(1 for r in h.runs("swift.yml") if r["status"] != "completed" for j in h.jobs(r["id"]) if j.get("status") != "completed")
+    return running < cfg.train_macos_jobs
 
 
 def _secs(a, b) -> float:
