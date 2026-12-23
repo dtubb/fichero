@@ -136,6 +136,7 @@ Dropped on 2026-12-11 with the window: `training-window.window.opens-on-the-row`
   (`models.cards.every-measured-run-updates-the-card`, `models.cards.script-and-language-cards`), and the Teach tab
   shows those figures from the cards, never a second copy. Test (to write):
   `test_model_card_measured_here.py::test_an_evaluation_from_the_teach_tab_updates_the_card`.
+  Built (#8342): the evaluation's result carries scope, per-page seconds and cost, and a leakage warning; see `models.cards.every-measured-run-updates-the-card`.
 
 ## Build order
 

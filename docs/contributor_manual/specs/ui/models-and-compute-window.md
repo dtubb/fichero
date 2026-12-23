@@ -876,6 +876,12 @@ none of them. The project's side of the first line is `training-window.trained-m
   test_model_card_measured_here.py (fichero-server/tests/unit/training/),
   test_a_measured_run_adds_or_updates_the_row_for_its_language_script_and_material; ModelCardMeasuredHereTests,
   theCardShowsOneRowPerLanguageScriptAndMaterial.
+  Built so far (#8342, engine): an evaluation's per-reader result carries the project's `scope` (scripts, languages,
+  hands), `seconds` and `cost_usd` per page with the cost in total and a page (null when any page could not be priced,
+  0 for a reader on this Mac), and `leakage` warnings when the pages' name or dataset note names a dataset in the
+  reader's training data (`training/evaluation.py` `TRAINING_DATA`, `leakage_warnings`; CATMuS and CREMMA for the
+  Kraken CATMuS models). Not built: writing these into the card's table and the app's display. *Test:*
+  `fichero-server/tests/unit/evaluation/test_evaluation_writes_the_card_8342.py`.
 - `models.cards.script-and-language-cards` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
   2026-12-21; DRAFT) beside the model cards there is a card for each script and a card for each language. Each
   says: the best readers measured here, the open models for it, the tokenizer coverage, the corpus sets, the checked

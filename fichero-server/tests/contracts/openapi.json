@@ -125518,6 +125518,11 @@
             "type": "boolean",
             "title": "Ground Truth",
             "default": false
+          },
+          "ground_truth_offered": {
+            "type": "boolean",
+            "title": "Ground Truth Offered",
+            "default": false
           }
         },
         "type": "object",
