@@ -309,8 +309,8 @@ starting a new one.
   section and popover, leaving `StatusIslandToolbarItem` for the message/selection line only
   (`StatusIslandToolbarItem.swift:1-13`, its own doc comment records the 2026-08-23 split).
   Placement (#7090): the engine item stays in the centre; the Activity item is its own toolbar
-  item at the far right, after Workspaces and beside the Inspector toggle (the place macOS apps use
-  for status and activity). One click opens its popover; a second click or Esc closes it, and never two copies are up. It has no saved layout entry, so a saved toolbar layout takes its
+  item beside the engine status button, in the same group with no spacer between, and Search stands alone
+  (#8343, owner 2026-12-21; it was at the far right beside the Inspector toggle). One click opens its popover; a second click or Esc closes it, and never two copies are up. It has no saved layout entry, so a saved toolbar layout takes its
   declared place. Pinned: `ToolbarGroupingTests`, `StatusIslandToolbarTests.engineAndActivityAreSeparateItems`.
   Still missing: a distinct "remote connections" indicator and a "who else is connected"
   indicator — multi-user/agent-session presence has no toolbar surface yet.
@@ -414,6 +414,9 @@ starting a new one.
   - **🗑** moves the selection to the Trash (the old **−**; the trash icon, as it says what happens).
   - **Metadata** chooses what each row or card shows about an item (its attributes, `LibraryRowAttributesMenu`);
     present in every bar, its menu empty where a view has nothing to show yet.
+    The Reader's quiet bar follows it with ONE Metadata (the page's what-to-show button) and the Filter last: with
+    segments, the segments bar carries both and `quietBody` adds no second Metadata; without, the trailing slot holds
+    Metadata then Filter (#8334; pinned: `ReaderQuietBarMetadataTests`).
   - **Sort** chooses the order (`librarySortMenu`); distinct from Metadata. On the Canvas and the 3D Space, where
     position is the person's, Sort ARRANGES the cards in that order, once, as an action that can be undone (owner
     2026-11-13), and the board then keeps whatever is moved by hand. Left out where order means nothing: the Map
