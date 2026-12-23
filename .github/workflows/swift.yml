@@ -71,6 +71,9 @@ jobs:
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
           echo "available=true" >> "$GITHUB_OUTPUT"
+      - name: Free space before the cache (#8489)
+        if: steps.xcode.outputs.available == 'true'
+        run: df -h / | tee -a "$GITHUB_STEP_SUMMARY"  # a cache save that runs out of disk is the set-up failure of #8489
       - name: DerivedData and SwiftPM cache
         id: cache
         if: steps.xcode.outputs.available == 'true'
@@ -81,7 +84,7 @@ jobs:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: |
             swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-
@@ -151,4 +154,4 @@ jobs:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
