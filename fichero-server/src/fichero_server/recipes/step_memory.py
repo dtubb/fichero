@@ -13,6 +13,9 @@ from fichero_server.execution import throttle
 
 logger = logging.getLogger(__name__)
 
+#: Set to 1 by the benchmark: each step then also records its process tree's memory, its SQL statements and the seconds
+#: between its pages' ends.
+BENCH_ENV = "FICHERO_BENCH_SQL"
 #: `kern.memorystatus_vm_pressure_level` as words.
 PRESSURE_WORDS = {1: "normal", 2: "high", 4: "critical"}
 _GIB = 1024**3
@@ -48,7 +51,7 @@ class StepMemory:
         self._pressure = pressure or throttle.memory_pressure_level
         self._peak = peak or throttle.PeakMemory()
         self._loads = loads or perf.model_load_totals
-        self._tree = tree or tree_rss_bytes
+        self._tree = tree or (tree_rss_bytes if os.environ.get(BENCH_ENV) == "1" else (lambda: None))
         self._tree_peak: int | None = None
         self._levels: list[int] = []
         self._counts = (0, 0)
@@ -125,10 +128,6 @@ def record(step: dict[str, Any], step_name: str, memory: dict[str, Any]) -> None
     """Add a batch's reading to the step in the run's record and write its line to the engine log."""
     step["memory"] = merged(step.get("memory"), memory)
     logger.info(words(step_name, memory))
-
-
-#: Set to 1 by the benchmark: each step then also records its SQL statements and the seconds between its pages' ends.
-BENCH_ENV = "FICHERO_BENCH_SQL"
 
 
 class PageClock:

@@ -59,4 +59,4 @@ def test_a_five_page_stub_run_records_sql_per_page_p50_p95_model_loads_and_tree_
 
 def test_a_run_without_the_bench_switch_records_no_bench(monkeypatch):
     step = _batch(monkeypatch, _db(), ["p0", "p1"], bench=False)
-    assert "bench" not in step and step["memory"]["tree_rss_bytes"] > 0
+    assert "bench" not in step and "tree_rss_bytes" not in step["memory"]
