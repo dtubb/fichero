@@ -7064,6 +7064,32 @@ agent's lines above); the work-in-progress cap raised to 35 to 40 once checks ar
 (`local.pace.cheap-models-for-mechanical-steps`); smaller steps and tighter briefs, measured by review rounds per
 landing (`local.pace.small-steps-tight-briefs`). The other lines are specced and wait for a build step to be ruled.
 
+**Owner rulings of 2026-12-21 (#8417; focus on the builder and landing speed first, widen as it proves fast and
+reliable).** Weekly Claude limits drive them. Each line below is built by an issue or builder step and ticked when it lands:
+
+- `local.pace.sonnet-writes-others-review` [GAP] (#8417; owner-approved 2026-12-21) — all code and spec writing runs on
+  Sonnet: no Fable and no Opus writers. Opus reviews; Codex and Antigravity both write and review, to spread the
+  limits (#8216, `codex-agy-workers` and `codex-agy-review`: rotation with a fallback). The `[models]` roles opus-long,
+  spec-writer, spec-fable, reviewer-fable and velocity-fable are set to sonnet; the reviewer stays opus. A running
+  Opus or Fable session commits and hands off, and its successor continues the same step on Sonnet, so no work is
+  lost. The handoff loop and the repeated cost rows are #8415, and jCodeMunch for workers is #8416 (both builder-tokens).
+  Measure: the Opus and Fable share of spend (about 0 for writing).
+- `local.pace.focus-by-writer-slots-not-pausing` [GAP] (#8417; owner-approved 2026-12-21) — focus is set by the number
+  of writer slots (`[loop] lanes`, 10 at first) and by `[loop].priority` order (builder-gains, builder-tokens,
+  builder-areas, builder-trains, builder-ci2, builder-hosted2, perf-measure, base-reds-now, owner-bugs, read-any-hand),
+  never by pausing a lane: a paused lane never checks its finished step, which was the 2026-12-14 stall.
+  `[loop].only` gains perf-measure, builder-areas and builder-close, which were never started. Also set:
+  `parallel_builds = false`, `[ci] try_share = 14`, `daily_hosted = ["ios-sim","tests"]`, `hosted_whole = "report"`
+  (checks go to GitHub's free hosted runners, no paid `-xlarge`). Later, once their steps land: `hosted_track = "on"`,
+  `hosted_whole = "rung"`, `areas_at_once = true`, `[review].rotation` (#8354, #6589/#8279, #8216). Test: owed, in the
+  loop's tests (a lane outside the priority list still checks its DONE; no lane is paused to make room).
+- `local.pace.widen-writers-when-landings-hold` [GAP] (#8417; owner-approved 2026-12-21) — the writer count widens
+  from 10 to 13 and then 17 when at least 4 landings an hour hold for 3 hours with no stall, and goes back a step
+  when they do not. Measures, reported in the manager's hourly check: landings an hour (target 5 to 6), cost per
+  landing (from the cost rows, repeats removed), the Opus and Fable share of spend, and hosted against iMac check
+  minutes. Test: owed, with the measures. The perf work (#8413) and the one closure decision (#8414, builder-close)
+  are separate steps in their own lanes.
+
 Swift checks in minutes:
 
 - `local.pace.core-package-first` [GAP] (#7513; after #8118 lands) — FicheroCore is the first Swift priority once
