@@ -88,6 +88,8 @@ def pins_in_use(lanes: list[dict] | None = None) -> set[str]:
 
     out: set[str] = set()
     for lane in queue.load() if lanes is None else lanes:
+        if lane.get("session_pin"):  # #8488: a live session's hooks point at it, whatever its steps carry
+            out.add(Path(lane["session_pin"]).name)
         for s in lane.get("steps", []):
             if s.get("state") in ("landed", "parked"):
                 continue

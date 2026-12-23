@@ -970,3 +970,23 @@ def test_a_sweep_alert_id_is_new_even_when_old_alerts_are_past_the_row_cap(world
     landed.sweep(sh, "root", "origin/integration", 36, str(removed), set(), now=time.time() + 37 * 3600)
     ids = [r["id"] for r in journal.read() if r["event"] == "alert"]
     assert ids == ["land-sweep-7", "land-sweep-8"], ids
+
+
+def test_a_pin_prune_keeps_the_pin_a_lanes_session_runs_from_when_its_steps_carry_no_pinned(world):
+    """#8488: a lane's `session_pin` (a live session's hooks point there) is never removed, even with no step `pinned`."""
+    shas = []
+    for i in range(6):
+        (world.seed / f"s{i}").write_text(str(i))
+        _g(world.seed, "add", f"s{i}"), _g(world.seed, "commit", "-qm", f"s{i}")
+        env = {**os.environ, "GIT_COMMITTER_DATE": f"2026-11-0{i + 1}T00:00:00"}
+        subprocess.run(["git", "-C", str(world.seed), "commit", "--amend", "-q", "--no-edit"], env=env, check=True)
+        shas.append(_g(world.seed, "rev-parse", "HEAD"))
+    _g(world.engine, "fetch", "-q", str(world.seed), "+refs/heads/lane:refs/heads/work-s")
+    world.pinned_dir.mkdir(exist_ok=True)
+    for s in shas[:-1]:
+        landed.pin(world.engine, s, world.pinned_dir, keep_others=True)
+    lanes = [{"id": "l", "cursor": 0, "session_pin": str(world.pinned_dir / f"pinned-{shas[0][:7]}"),
+              "steps": [{"step": "s1", "state": "sent", "brief": ""}]},
+             {"id": "m", "cursor": 1, "session_pin": str(world.pinned_dir / f"pinned-{shas[1][:7]}"),
+              "steps": [{"step": "a", "state": "landed", "brief": ""}, {"step": "b", "state": "queued", "brief": ""}]}]
+    assert landed.pins_in_use(lanes) == {f"pinned-{shas[0][:7]}", f"pinned-{shas[1][:7]}"}

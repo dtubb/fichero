@@ -6127,6 +6127,8 @@ def real_procs(root) -> Procs:
         pin = Path(lane.get("session_pin") or "").name.removeprefix("pinned-")
         if not pin:
             return ""
+        if not Path(lane["session_pin"]).is_dir():  # #8488: its hooks point at a copy that is gone (Bash is blocked): a fresh session on the current pin
+            return f"the session's pinned copy {lane['session_pin']} is gone"
         tip = land_tool.resolve_branch(repo, branch)
         r = work._git(repo, "diff", "--quiet", pin, tip, "--", "fichero-builder/")
         return f"the builder code moved: the session runs pinned-{pin}, the land branch is at {tip[:9]}" if r.returncode == 1 else ""
