@@ -107,4 +107,20 @@ final class LaunchWindowLoadTests: XCTestCase {
         XCTAssertNil(manager.libraryLoadRetryAttempts[library.id])
         XCTAssertFalse(manager.openLibraries.contains { $0.id == library.id })
     }
+
+    /// #8261: a closed project's stores are dropped from the static registries, not kept for the session.
+    func testRemovingAProjectDropsItsStoresFromTheRegistries() {
+        let manager = LibraryManager.shared
+        let library = manager.createNewLibrary()
+        let segments = SegmentStore.shared(for: library.segmentService)
+        let flagged = FlaggedLineStore.shared(for: library.segmentService)
+        let entities = ArtifactEntityStore.shared(for: library.artifactService)
+        XCTAssertTrue(segments === SegmentStore.shared(for: library.segmentService))
+
+        manager.removeOpenLibraries([library.id])
+
+        XCTAssertFalse(segments === SegmentStore.shared(for: library.segmentService))
+        XCTAssertFalse(flagged === FlaggedLineStore.shared(for: library.segmentService))
+        XCTAssertFalse(entities === ArtifactEntityStore.shared(for: library.artifactService))
+    }
 }

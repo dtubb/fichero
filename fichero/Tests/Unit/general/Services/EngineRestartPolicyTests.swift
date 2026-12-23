@@ -113,8 +113,9 @@ struct EngineRestartPolicyTests {
         let controller = EngineLifecycleController()
         let process = CountingProcess(statusAfterFirstStart: .running)
         controller.restartProcess = process
+        controller.handOff = { process.events.append("handOff") }
         try await controller.restart(reason: "test") { process.events.append("whileStopped") }
-        #expect(process.events == ["stop:test", "whileStopped", "start"])
+        #expect(process.events == ["stop:test", "whileStopped", "start", "handOff"])
     }
 
     @MainActor
@@ -122,7 +123,25 @@ struct EngineRestartPolicyTests {
         let controller = EngineLifecycleController()
         let process = CountingProcess(statusAfterFirstStart: .stopped)
         controller.restartProcess = process
+        controller.handOff = { process.events.append("handOff") }
         try await controller.restart(reason: "test")
-        #expect(process.events == ["stop:test", "start", "start"])
+        #expect(process.events == ["stop:test", "start", "start", "handOff"])
+    }
+
+    // #8261: a respawned engine holds no keys, grants or loaded libraries, so a restart ends with the same handoff
+    // the first connect runs, once, after the engine is started.
+    @MainActor
+    @Test func aRestartRunsThePostHealthHandoffOnceAfterTheStart() async throws {
+        let controller = EngineLifecycleController()
+        let process = CountingProcess(statusAfterFirstStart: .running)
+        controller.restartProcess = process
+        var handOffs = 0
+        controller.handOff = {
+            handOffs += 1
+            process.events.append("handOff")
+        }
+        try await controller.restart(reason: "test")
+        #expect(handOffs == 1)
+        #expect(process.events.last == "handOff")
     }
 }
