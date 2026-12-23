@@ -26,7 +26,7 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # the folder holding fichero_builder
-from fichero_builder import codex, journal, land_tool, models, review_lenses, scratch  # noqa: E402
+from fichero_builder import cli_worker, codex, journal, land_tool, models, review_lenses, scratch  # noqa: E402
 from fichero_builder.client import CHECKOUT as ROOT  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -204,7 +204,7 @@ if a.dry:
 def run_one(who: tuple[str, str], prompt: str, cwd: str) -> subprocess.CompletedProcess:
     """One reviewer's pass over one group: Codex read-only in the checkout, or the restricted Claude in the empty cwd."""
     if who[0] == codex.PROVIDER:
-        return codex.review(who[1], tree, prompt, f"review-{a.head[:9]}")
+        return codex.review(who[1], tree, prompt, f"review-{a.head[:9]}", cfg=cli_worker.config(a.pinned))
     return subprocess.run(
         ["claude", "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob", "--add-dir", tree, "--model", who[1], "--no-session-persistence"], input=prompt, capture_output=True, text=True, cwd=cwd)
 

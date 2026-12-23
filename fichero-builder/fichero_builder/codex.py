@@ -11,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from fichero_builder import journal, models
+from fichero_builder import cli_worker, journal, models
 
 PROVIDER = "codex"
 TIMEOUT_S = 1800  # one review group; a run past it is a NOT READY with the reason, never a hang
@@ -27,20 +27,25 @@ def require_login() -> None:
         raise models.Question(f"provider 'codex' has no login under {home()}: a person runs `codex login` there as the loop's user; nothing is copied or created for it")
 
 
-def review_argv(model: str, tree: str, out: str) -> list[str]:
-    """The prompt goes in on stdin (a range's diff is over the argument limit); the last message lands in `out`."""
-    return ["codex", "exec", "-s", "read-only", "-C", tree, "-m", model, "-o", out, "-"]
+def review_argv(model: str, tree: str, out: str, cfg: dict | None = None) -> list[str]:
+    """The prompt goes in on stdin (a range's diff is over the argument limit); the last message lands in `out`. Built by cli_worker.argv."""
+    return cli_worker.argv(PROVIDER, model, "-", cfg, sandbox="read-only", before=("-C", tree, "-o", out))
 
 
-def review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S) -> subprocess.CompletedProcess:
+def env() -> dict[str, str]:
+    """Codex can use a shell: it gets PATH, HOME, CODEX_HOME and TMPDIR, never the loop's whole environment."""
+    return {k: os.environ[k] for k in ("PATH", "HOME", "CODEX_HOME", "TMPDIR") if k in os.environ}
+
+
+def review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S, cfg: dict | None = None) -> subprocess.CompletedProcess:
     """Run one review; the returned `stdout` is Codex's last message, `returncode` non-zero when it failed or timed out. One cost row."""
     require_login()
     started = time.time()
     with tempfile.TemporaryDirectory(prefix="codex-out-", dir=os.environ.get("TMPDIR") or None) as d:
         out = Path(d) / "last.txt"
-        argv = review_argv(model, tree, str(out))
+        argv = review_argv(model, tree, str(out), cfg)
         try:
-            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=tree)
+            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=tree, env=env())
             text = out.read_text() if out.is_file() else ""
             res = subprocess.CompletedProcess(argv, r.returncode, text or r.stdout, r.stderr)
             if not text.strip() and not r.returncode:

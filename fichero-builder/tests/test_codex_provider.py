@@ -17,7 +17,7 @@ echo "$@" > {d}/codex-args
 out=""
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
 cat > {d}/codex-prompt
-echo "$REPLY" > "$out"
+echo "{reply}" > "$out"
 """
 FAKE_CLAUDE = "#!/bin/sh\ncat > {d}/claude-prompt\necho '{reply}'\n"
 
@@ -35,7 +35,7 @@ def world(tmp_path, toml_extra="", claude_reply="READY", login=True, reply="READ
     g("commit", "-qam", "change")
     b = tmp_path / "bin"
     b.mkdir()
-    (b / "codex").write_text(FAKE_CODEX.format(d=tmp_path))
+    (b / "codex").write_text(FAKE_CODEX.format(d=tmp_path, reply=reply))
     (b / "claude").write_text(FAKE_CLAUDE.format(d=tmp_path, reply=claude_reply))
     for f in b.iterdir():
         f.chmod(0o755)
@@ -67,7 +67,7 @@ def test_a_codex_reviewer_runs_read_only_in_the_checkout_with_the_review_prompt_
     r = world(tmp_path)()
     assert r.returncode == 0, r.stdout + r.stderr
     args = (tmp_path / "codex-args").read_text()
-    assert args.startswith("exec -s read-only -C ") and " -m gpt-5-codex " in args and args.strip().endswith("-")
+    assert args.startswith("exec --sandbox read-only -m gpt-5-codex -C ") and " -o " in args and args.strip().endswith("-")
     prompt = (tmp_path / "codex-prompt").read_text()
     assert "You are a code reviewer" in prompt and "+x = 2" in prompt
     assert (tmp_path / "own" / "v.json").is_file()
@@ -126,3 +126,21 @@ def test_the_provider_of_a_model_is_the_first_review_role_that_runs_it():
     with pytest.raises(models.Question, match="codex"):
         models._for_role({"providers": ["claude-code"], "reviewer": {"provider": "codex", "model": "g"}}, "reviewer")
 
+
+
+def test_codex_gets_only_path_home_codex_home_and_tmpdir(tmp_path, monkeypatch):
+    b = tmp_path / "bin"
+    b.mkdir()
+    (b / "codex").write_text(f"#!/bin/sh\nenv > {tmp_path}/seen\ncat > {tmp_path}/stdin\n")
+    (b / "codex").chmod(0o755)
+    home = tmp_path / "h"
+    home.mkdir()
+    (home / "auth.json").write_text("{}")
+    monkeypatch.setenv("PATH", f"{b}:{os.environ['PATH']}")
+    monkeypatch.setenv("CODEX_HOME", str(home))
+    monkeypatch.setenv("SECRET_TOKEN", "x")
+    monkeypatch.setattr(journal, "STATE", tmp_path / "st")
+    (tmp_path / "st").mkdir()
+    codex.review("m", str(tmp_path), "p", "t")
+    keys = {k.split("=", 1)[0] for k in (tmp_path / "seen").read_text().splitlines() if "=" in k}
+    assert "SECRET_TOKEN" not in keys and keys <= {"PATH", "HOME", "CODEX_HOME", "TMPDIR", "PWD", "SHLVL", "_", "OLDPWD"}
