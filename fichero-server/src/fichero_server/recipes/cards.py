@@ -101,9 +101,152 @@ def seed_cards() -> tuple[Card, ...]:
     return tuple(c for c in all_seed_cards() if c.runs_here)
 
 
-@lru_cache(maxsize=1)
+#: What a person may correct on a card (`models.card.editable`): field -> how its value is read.
+EDITABLE_FIELDS = {"short_name": "text", "note": "text", "licence": "text", "languages": "set", "scripts": "set",
+                   "handwriting_scripts": "set", "material": "set", "cer_published": "number", "memory_gb": "number"}
+EDITS_FILE = "card_edits.json"
+
+
+def _edits_path() -> Path:
+    from fichero_server.recipes.discovery import _store_root
+
+    return _store_root() / EDITS_FILE
+
+
+def card_edits() -> dict[str, dict]:
+    """The person's corrections, {card id: {field: value}}; none where nothing was edited."""
+    import json
+
+    try:
+        data = json.loads(_edits_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_edits(edits: dict[str, dict]) -> None:
+    import json
+
+    path = _edits_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{EDITS_FILE}.tmp")
+    tmp.write_text(json.dumps(edits, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(path)
+
+
+MAX_TEXT, MAX_WORDS = 2000, 50
+
+
+def _check_size(name: str, value) -> None:
+    """A correction is a few words, never a document."""
+    if isinstance(value, str) and len(value) > MAX_TEXT or isinstance(value, list) and (
+            len(value) > MAX_WORDS or any(isinstance(v, str) and len(v) > MAX_TEXT for v in value)):
+        raise ValueError(f"{name!r} is too long: at most {MAX_TEXT} characters, and {MAX_WORDS} words in a list")
+
+
+def checked_edit(card_id: str, fields: dict) -> dict:
+    """The corrections `fields` as they are kept. KeyError for a card the seed does not hold, ValueError (in words) for a
+    field that is not editable or a value of the wrong kind."""
+    if all(c.id != card_id for c in published_seed_cards()):
+        raise KeyError(card_id)
+    clean: dict = {}
+    for name, value in fields.items():
+        _check_size(name, value)
+        kind = EDITABLE_FIELDS.get(name)
+        if kind is None:
+            raise ValueError(f"{name!r} is not a field of a card that can be edited; choose from {', '.join(EDITABLE_FIELDS)}")
+        if kind == "text" and isinstance(value, str):
+            clean[name] = value
+        elif kind == "set" and (value is None or isinstance(value, list) and all(isinstance(v, str) for v in value)):
+            clean[name] = value  # null: any
+        elif kind == "number" and (value is None or isinstance(value, (int, float)) and not isinstance(value, bool)):
+            clean[name] = value
+        else:
+            raise ValueError(f"{name!r} takes {'a list of words' if kind == 'set' else 'a number' if kind == 'number' else 'text'}")
+    return clean
+
+
+def set_card_edit(card_id: str, fields: dict) -> dict:
+    """Keep the person's corrections to a published card, beside it, over the ones already kept."""
+    clean = checked_edit(card_id, fields)
+    edits = card_edits()
+    edits[card_id] = {**edits.get(card_id, {}), **clean}
+    _write_edits(edits)
+    return edits[card_id]
+
+
+def replace_card_edit(card_id: str, edit: dict) -> None:
+    """Keep exactly `edit` as the person's corrections to the card; an empty one lets them all go."""
+    if edit:
+        edits = card_edits()
+        edits[card_id] = checked_edit(card_id, edit)
+        _write_edits(edits)
+    else:
+        revert_card_edit(card_id)
+
+
+def revert_card_edit(card_id: str) -> None:
+    """Let the person's corrections to a card go: the published card is the one read again."""
+    edits = card_edits()
+    if edits.pop(card_id, None) is not None:
+        _write_edits(edits)
+
+
+def _edited(card: Card, edit: dict) -> Card:
+    from dataclasses import replace
+
+    def as_set(value):
+        return None if value is None else frozenset(value)
+
+    changes: dict = {}
+    for name, value in edit.items():
+        if name == "scripts":
+            changes["scripts"] = as_set(value)
+        elif name in ("languages", "handwriting_scripts"):
+            changes[name] = as_set(value)
+        elif name == "material":
+            changes[name] = frozenset(value or ())
+        elif name == "cer_published":
+            changes[name] = value
+        elif name == "memory_gb":
+            changes[name] = float(value or 0)
+        elif name == "licence":
+            changes["licence"], changes["open_licence"] = value, is_open_licence(value)
+        else:
+            changes[name] = value
+    return replace(card, **changes)
+
+
+def published_card(card_id: str) -> Card | None:
+    """The card as published, with none of the person's corrections."""
+    return next((c for c in published_seed_cards() if c.id == card_id), None)
+
+
+def _edits_stamp() -> tuple:
+    """Which edits file the cached list was built from: its path, inode, size and time (a write replaces the file)."""
+    path = _edits_path()
+    try:
+        st = path.stat()
+    except OSError:
+        return (str(path), None)
+    return (str(path), st.st_ino, st.st_size, st.st_mtime_ns)
+
+
+@lru_cache(maxsize=4)
+def _applied(stamp: tuple) -> tuple[Card, ...]:
+    edits = card_edits()
+    return tuple(_edited(c, edits[c.id]) if c.id in edits else c for c in published_seed_cards())
+
+
 def all_seed_cards() -> tuple[Card, ...]:
-    """Every seed card, those whose runtime is not in this build yet included (`runs_here` False): the
+    """Every seed card with the person's corrections applied (`models.card.editable`): the runner and the recipe
+    designer read this one list, so an edit reaches both. Rebuilt only when the edits file changed."""
+    return _applied(_edits_stamp())
+
+
+@lru_cache(maxsize=1)
+def published_seed_cards() -> tuple[Card, ...]:
+    """Every seed card as published, those whose runtime is not in this build yet included (`runs_here` False): the
     bake-off names Tesseract for print even before it is bundled, and says why it is not scored."""
     import yaml
 

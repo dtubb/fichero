@@ -4,8 +4,14 @@ from __future__ import annotations
 
 import ast
 import asyncio
-from pathlib import Path
 import importlib.util
+from pathlib import Path
+
+import pytest
+from pydantic import BaseModel
+
+from fichero_server import llm
+from fichero_server.llm import LLMConfig, LocalOnlyViolationError
 
 # scripts/ is not a package: load the repo's scan helper by path (see test_scan_files_skips_nested_worktrees).
 _spec = importlib.util.spec_from_file_location(
@@ -13,12 +19,6 @@ _spec = importlib.util.spec_from_file_location(
 assert _spec and _spec.loader
 scan_files = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(scan_files)
-
-import pytest
-from pydantic import BaseModel
-
-from fichero_server import llm
-from fichero_server.llm import LLMConfig, LocalOnlyViolationError
 
 SRC = Path(llm.__file__).parents[1]
 CLOUD = ["openai", "anthropic", "google", "mistral"]
@@ -157,7 +157,7 @@ ALLOWED = {
     "api/routes/ai/models.py::get_hf_model": _OWN_FETCH,
     "api/routes/system/recipes.py::_fetch_hub_model": _OWN_FETCH,  # its route refuses offline (403) before calling it
     "api/routes/ai/provider_keys.py::test_provider_connection": _SENDS_A_KEY,
-    "api/routes/ai/provider_models.py::_live_openrouter_models": _SENDS_A_KEY,
+    "api/routes/ai/provider_models.py::live_openrouter_models": _SENDS_A_KEY,
     "api/routes/ai/provider_models.py::_live_huggingface_models": _SENDS_A_KEY,
     "api/routes/ai/provider_models.py::_live_openai_compatible_models": _SENDS_A_KEY,
     "api/routes/ai/provider_models.py::_live_anthropic_models": _SENDS_A_KEY,
