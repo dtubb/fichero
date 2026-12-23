@@ -9,6 +9,12 @@ public struct ToolInstallLocation: Equatable, Sendable {
     public let needsCreating: Bool
     public let onPath: Bool
 
+    public init(directory: String, needsCreating: Bool, onPath: Bool) {
+        self.directory = directory
+        self.needsCreating = needsCreating
+        self.onPath = onPath
+    }
+
     /// The system folders tried first, in order, when they exist and this account may write them.
     public static let systemFolders = ["/usr/local/bin", "/opt/homebrew/bin"]
 
