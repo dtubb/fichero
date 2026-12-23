@@ -1952,7 +1952,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
         if card.get("job") in PAGE_NOTED_JOBS:
             # Each page the step finishes is noted on the run's detail as it finishes (`done.page_finished`), saved at once.
             def _noted(key: str, step: dict[str, Any] = step, index: int = index) -> None:
-                done.note_page_finished(db, job_id, index, key)  # a row, not the run's growing `ran_on` re-saved (#8214)
+                memory.bench.page_finished(), done.note_page_finished(db, job_id, index, key)  # `memory`: this step's, set below; a row, not the run's growing `ran_on` re-saved (#8214)
                 counted = (detail.get("batch_counts") or {}).get("steps") or []
                 if index < len(counted) and counted[index] and counted[index][0] is not None:
                     counted[index][0] += 1  # the folder's count is current page by page
@@ -1966,7 +1966,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
                 card = _text_is_the_hosted_readers(card)
         if card["card"] == "export":
             card = {**card, "final": final}  # the workbook and the transcripts are written once, on the last batch
-        memory = step_memory.StepMemory().start()
+        memory = step_memory.StepMemory().start(db)
         try:
             if early is not None:  # it has been running beside the step before: its end is what this step ended with
                 child, state, why = early.future.result()

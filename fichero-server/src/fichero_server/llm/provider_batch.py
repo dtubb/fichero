@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator
@@ -334,12 +335,36 @@ def answering(book: dict[str, BatchLine]) -> Iterator[None]:
         _SEAM.reset(token)
 
 
+#: A recorded `AnswerBook` file: every vision call is answered from it, offline, and a call whose key it lacks raises
+#: `ReplayMiss` (a prompt, image or setting that drifted) instead of reaching a provider. Set by the benchmark.
+REPLAY_BOOK_ENV = "FICHERO_BENCH_REPLAY_BOOK"
+
+
+class ReplayMiss(RuntimeError):
+    """A vision call under the strict replay book has no recorded answer."""
+
+
+_replay_books: dict[str, tuple[int, dict[str, BatchLine]]] = {}
+
+
+def _strict_line(path: str, key: str) -> BatchLine:
+    mtime = os.stat(path).st_mtime_ns  # a missing book raises: a replay run never goes quietly live
+    cached = _replay_books.get(path)
+    if cached is None or cached[0] != mtime:
+        cached = _replay_books[path] = (mtime, AnswerBook(path).answers())
+    line = cached[1].get(key)
+    if line is None:
+        raise ReplayMiss(f"no recorded answer for vision call {key[:16]} in {path} ({len(cached[1])} recorded)")
+    return line
+
+
 def through_the_seam(key: str, prompt: str, images: list[str]) -> str | BatchLine | None:
     """`llm.vision`'s hook, at its cache lookup: a capture's stand-in text, the batch's line for this call, or None to go
     on as a plain call."""
     seam = _SEAM.get()
     if seam is None:
-        return None
+        path = os.environ.get(REPLAY_BOOK_ENV)
+        return _strict_line(path, key) if path else None
     if seam[0] == "capture":
         seam[1].append(BatchRequest(key=key, prompt=prompt, images=tuple(images), prefix=shared_prefix.get() or ""))
         return seam[2](prompt, list(images))
