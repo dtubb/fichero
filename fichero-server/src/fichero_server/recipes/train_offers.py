@@ -202,6 +202,8 @@ def uncounted_sentence(left_out: list[dict[str, str]]) -> str | None:
     """"N pages could not be counted: <reason>" for the pages the ground-truth count skipped; None when none."""
     if not left_out:
         return None
+    from fichero_server.recipes.bakeoff import _plural
+
     reasons = ", ".join(dict.fromkeys(str(p["why"]) for p in left_out))
     return f"{_plural(len(left_out), 'page')} could not be counted: {reasons}"
 
