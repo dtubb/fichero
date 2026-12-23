@@ -11691,6 +11691,62 @@
         }
       }
     },
+    "/api/training/tree": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "The project's training tree: each row's state and the editors' truth",
+        "operationId": "training_tree_api_training_tree_get",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingTree"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/training/start-sheet": {
       "get": {
         "tags": [
@@ -121790,6 +121846,52 @@
         ],
         "title": "TrainingStatus",
         "description": "Training job status."
+      },
+      "TrainingTree": {
+        "properties": {
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "next_offset": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Next Offset",
+            "description": "Where the next page starts; null on the last."
+          },
+          "truth": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Truth",
+            "description": "The editors' ground truth counted (`editors_only`), and beside it the answers other people gave, who and how many: kept, in no training set and no held-out set."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "total",
+          "offset",
+          "limit",
+          "truth"
+        ],
+        "title": "TrainingTree",
+        "description": "`training-window.tree.one-read`: the project's recipe steps in run order, then each workflow that stands alone, every\nrow with its state, its contract and, when it cannot be trained, its reason; one bounded page."
       },
       "TransferCount": {
         "properties": {
