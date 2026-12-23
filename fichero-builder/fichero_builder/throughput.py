@@ -97,6 +97,8 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
                     check_open[key] = ts
                 elif r.get("state") == "end" and key in check_open and (sh := _share(check_open.pop(key), ts, since, until)):
                     check_dur[sh[0]].append(sh[1])
+            elif e == "loop" and r.get("state") == "restarted" and ts < since:
+                check_open.clear()  # the cut checks never write an end row: they did not run into the window
             continue
         if e == "queue":
             s = r.get("state")

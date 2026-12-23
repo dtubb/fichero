@@ -95,3 +95,20 @@ def test_a_window_counts_the_in_window_share_of_work_that_straddles_its_edge(tmp
     assert (w["check50"], w["check90"]) == (10.0, 10.0) and w["check50"] != 20.0
     assert w["train50"] == 10.0 and w["trains"] == 0.0, "the train ended after the window: its minutes count, not the train"
     assert (w["session_h"], w["usd"], w["usd_per_landing"], w["usd_per_hour"]) == (1.0, 2.0, 2.0, 0.08)
+
+
+def test_a_loop_restart_before_the_window_drops_the_checks_it_cut(tmp_path, monkeypatch):
+    """local.report.window-carries-open-work: a check cut by a restart on the margin day never ran into the window, so it adds nothing to check50/check90."""
+    st = tmp_path / "s"
+    st.mkdir()
+    monkeypatch.setattr(journal, "STATE", st)
+    chk = lambda ts, state, key: {"event": "activity", "kind": "check", "key": key, "state": state, "ts": ts}  # noqa: E731
+    rows = [
+        chk("2026-12-11T22:00:00", "start", "cut"),  # never ends: the restart below cut it
+        {"event": "loop", "state": "restarted", "ts": "2026-12-11T22:30:00"},
+        chk("2026-12-11T23:50:00", "start", "a"), chk("2026-12-12T00:10:00", "end", "a"),  # 10 minutes inside the window
+        {"event": "queue", "lane": "l", "step": "s", "state": "landed", "ts": "2026-12-12T12:00:00"},
+    ]
+    (st / "journal.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    w = throughput.window("2026-12-12", "2026-12-13")["window"]
+    assert (w["check50"], w["check90"]) == (10.0, 10.0), "the cut check must not count as running the whole window"
