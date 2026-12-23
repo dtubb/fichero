@@ -33,5 +33,21 @@ final class FicheroAppDelegateTests: XCTestCase {
 
         XCTAssertEqual(delegate.controller.backendService.startAttemptsPassedGuard, 0)
     }
+
+    /// #8510: the test host crashed with SIGSEGV before XCTest connected, on the iMac gate, since 2026-12-20. Every crash report
+    /// (15, Fichero-*.ips on the gate's runner) ran out of the main thread's 8 MB stack in the same place: AppKit's launch
+    /// open-untitled → SwiftUI `showInitialWindows` → `makeKeyAndOrderFront` of the main window → six nested
+    /// `scenesDidChange`/`graphDidChange` levels evaluating the Debug build's scene and ContentView bodies. The unit-test host
+    /// needs no window, so it opens none at launch; a person's launch still opens the main window.
+    func testTheTestHostOpensNoWindowAtLaunch() {
+        let shown = NSApplication.shared.windows.filter { $0.isVisible && ($0.identifier?.rawValue.hasPrefix("main") ?? false) }
+        XCTAssertEqual(shown.map { $0.identifier?.rawValue ?? "" }, [], "the test host launched with its main window open (#8510)")
+        XCTAssertFalse(FicheroAppDelegate().applicationShouldOpenUntitledFile(NSApplication.shared))
+    }
+
+    func testAPersonsLaunchStillOpensTheMainWindow() {
+        XCTAssertTrue(FicheroAppDelegate.opensWindowAtLaunch(underTests: false))
+        XCTAssertFalse(FicheroAppDelegate.opensWindowAtLaunch(underTests: true))
+    }
 }
 #endif

@@ -158,6 +158,16 @@ final class FicheroAppDelegate: NSObject, NSApplicationDelegate, ObservableObjec
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         true
     }
+
+    /// #8510: the unit-test host opens no window at launch. Every test-host SIGSEGV on the iMac gate ran out of the main
+    /// thread's 8 MB stack on this path: AppKit's launch open-untitled, SwiftUI's `showInitialWindows`, `makeKeyAndOrderFront`
+    /// of the main window, then six nested `scenesDidChange`/`graphDidChange` levels over the Debug build's scene and
+    /// ContentView bodies. A unit test builds the views it checks itself. A person's launch opens the window.
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        Self.opensWindowAtLaunch(underTests: isRunningXCTests())
+    }
+
+    nonisolated static func opensWindowAtLaunch(underTests: Bool) -> Bool { !underTests }
 }
 
 @main

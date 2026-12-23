@@ -318,7 +318,14 @@ jobs:
       - name: Free disk for the build (#8489)
         if: steps.xcode.outputs.available == 'true'
         timeout-minutes: 10
-        run: scripts/ci_free_disk.sh
+        run: |
+          # the head under test may predate the script (a worker's try): take it from this workflow's own commit (#8489)
+          s=scripts/ci_free_disk.sh
+          if [ ! -x "$s" ]; then
+            s="$RUNNER_TEMP/ci_free_disk.sh"
+            git fetch -q --depth 1 origin "$GITHUB_SHA" && git show FETCH_HEAD:scripts/ci_free_disk.sh > "$s" && chmod +x "$s" || s=""
+          fi
+          if [ -n "$s" ]; then "$s"; else echo "::warning title=Disk not freed::no scripts/ci_free_disk.sh at the head or at $GITHUB_SHA"; fi
       # hosted.swift-job-builds-warm: the cache is saved under a new key on EVERY run (the unnamed save step below, `always()`),
       # because a save that waits for green never happens while the base has known Swift reds. The restore takes the newest
       # entry of the same Xcode and package set.
