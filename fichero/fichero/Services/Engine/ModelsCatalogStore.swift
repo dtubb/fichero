@@ -160,7 +160,7 @@ final class ModelsCatalogStore {
     /// PUT that undoes an edit is accepted (a field whose words are not a number is left out).
     nonisolated static func fields(_ words: [String: String]) -> [String: Any] {
         words.reduce(into: [:]) { result, pair in
-            if let value = value(pair.key, typed: pair.value) { result[pair.key] = value }
+            if let typed = Self.value(pair.key, typed: pair.value) { result[pair.key] = typed }
         }
     }
 
