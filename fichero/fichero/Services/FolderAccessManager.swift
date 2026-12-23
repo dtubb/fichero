@@ -42,6 +42,8 @@ class FolderAccessManager {
     /// Observed, so the UI can say the folder is unreadable at the moment we learn it,
     /// instead of letting it resurface later as an inscrutable DuckDB permission error.
     private(set) var engineAccessFailure: String?
+    /// Stored folders whose bookmark no longer resolves (#6307): kept and named until reconnected or removed.
+    var lostFolders: [String] = []
 
     private init() {
         restoreBookmarks()
@@ -529,6 +531,19 @@ class FolderAccessManager {
     }
 }
 
+// MARK: - Lost folder grants
+
+@MainActor extension FolderAccessManager {
+    /// The person removes a lost folder grant (#6307): its stored bookmark goes, and it is no longer named.
+    func forgetLostFolder(_ path: String) {
+        var stored = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] ?? [:]
+        stored[path] = nil
+        UserDefaults.standard.set(stored, forKey: bookmarksKey)
+        lostFolders.removeAll { $0 == path }
+        logger.info("Lost folder grant removed by the person: \(path, privacy: .public)")
+    }
+}
+
 // MARK: - Restoring and clearing bookmarks
 
 @MainActor extension FolderAccessManager {
@@ -561,6 +576,7 @@ class FolderAccessManager {
             }
         )
         accessedFolders.append(contentsOf: result.folders)
+        lostFolders = result.lost
         grantRoots.append(contentsOf: result.folders.map { Self.resolvedPath($0.path) })
         if result.bookmarks != stored {
             UserDefaults.standard.set(result.bookmarks, forKey: bookmarksKey)
@@ -619,6 +635,10 @@ class FolderAccessManager {
     }
 
     func regrantStoredFolders(holding folders: [String]) async -> Int { 0 }
+
+    var lostFolders: [String] { [] }
+
+    func forgetLostFolder(_ path: String) {}
 
     func clearAllAccess() {
         accessedFolders.removeAll()

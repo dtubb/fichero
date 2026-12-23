@@ -35,13 +35,15 @@ final class FolderAccessGrantKeptTests: XCTestCase {
         XCTAssertEqual(Set(result.bookmarks.keys), ["/Users/Shared/x/Moved"])
     }
 
-    func testUnresolvableBookmarkIsDroppedAndNamed() {
+    /// #6307, ruled 2026-12-23: a lost folder grant is kept and named, not removed.
+    func testUnresolvableBookmarkIsKeptAndNamed() {
         let result = FolderAccessManager.restoredBookmarks(
             ["/a": Data("1".utf8)],
             resolve: { _ in throw Refused() },
             refresh: { _ in Data() }
         )
-        XCTAssertTrue(result.bookmarks.isEmpty)
+        XCTAssertEqual(result.bookmarks, ["/a": Data("1".utf8)], "the stored bookmark stays until reconnected or removed")
+        XCTAssertEqual(result.lost, ["/a"], "it is named as lost")
         XCTAssertTrue(result.folders.isEmpty)
         XCTAssertEqual(result.dropped.count, 1)
         XCTAssertTrue(result.dropped[0].hasPrefix("/a:"), result.dropped[0])
@@ -60,7 +62,7 @@ final class FolderAccessGrantKeptTests: XCTestCase {
         XCTAssertEqual(result.dropped.count, 1)
     }
 
-    func testABookmarkResolvingIntoTheTrashIsDroppedAndNamed() {
+    func testABookmarkResolvingIntoTheTrashIsKeptAndNamed() {
         let result = FolderAccessManager.restoredBookmarks(
             ["/c": Data("1".utf8)],
             resolve: { _ in
@@ -69,7 +71,9 @@ final class FolderAccessGrantKeptTests: XCTestCase {
             },
             refresh: { _ in Data("fresh".utf8) }
         )
-        XCTAssertTrue(result.bookmarks.isEmpty)
+        XCTAssertEqual(result.bookmarks, ["/c": Data("1".utf8)], "never followed into the Trash, and not removed")
+        XCTAssertEqual(result.lost, ["/c"])
+        XCTAssertTrue(result.folders.isEmpty)
         XCTAssertEqual(result.dropped.count, 1)
     }
 
