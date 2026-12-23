@@ -505,6 +505,10 @@ Spec-change: owner 2026-11-20.
   DONE from a tree with nothing past the land branch is blocked as a DONE with no commit
   (`fichero-builder/fichero_builder/queue.py`; test
   `fichero-builder/tests/test_loop.py::test_a_done_with_no_new_commit_this_session_still_counts_when_the_tree_is_ahead_of_origin`).
+  Built (#8259): before that block, `done_range.range_state` classes the DONE as `uncommitted` (a dirty tree), `integrated` (commits over origin, all
+  already there by patch) or `empty`; the first such DONE of a step goes back to the same session (an auto send-back, one `done-range` queue row naming
+  the class), the second is the plain block. Tests `fichero-builder/tests/test_loop.py::test_range_state_names_a_dirty_tree_an_integrated_branch_and_an_empty_one_against_real_git`,
+  `::test_a_done_over_an_empty_origin_range_goes_back_to_the_same_session_once_then_is_the_plain_block`.
   A worker lane's step whose chain finds no commit over the land branch is blocked, never landed; only an external lane's
   batch with no commit over origin reads `landed` (`dev-workflows.run.loop-already-landed`). Test
   `fichero-builder/tests/test_loop.py::test_a_worker_step_with_no_commits_over_origin_is_blocked_never_landed`.

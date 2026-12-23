@@ -3437,3 +3437,44 @@ def test_a_step_blocked_by_a_cap_park_goes_to_a_fresh_session_once_its_reset_has
     queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
     assert steps()["1.1"].get("block_retries", 0) == 0 and steps()["1.1"]["state"] != "blocked"
     assert [r["state"] for r in journal.read() if r.get("state") in ("park-cleared", "blocked-retry")] == ["park-cleared"]
+
+
+def test_range_state_names_a_dirty_tree_an_integrated_branch_and_an_empty_one_against_real_git(tmp_path):
+    """#8259 (done-range-check): the origin-range predicate on a real repo."""
+    import subprocess
+    from fichero_builder import done_range
+    def git(cwd, *a):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(cwd), *a], check=True, capture_output=True)
+    origin, wt = tmp_path / "origin", tmp_path / "wt"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    (origin / "a").write_text("1\n")
+    git(origin, "add", "a")
+    git(origin, "commit", "-qm", "a")
+    subprocess.run(["git", "clone", "-q", str(origin), str(wt)], check=True, capture_output=True)
+    assert done_range.range_state(str(wt), "main") == "empty"
+    (wt / "b").write_text("x\n")
+    assert done_range.range_state(str(wt), "main") == "uncommitted"
+    git(wt, "add", "b")
+    git(wt, "commit", "-qm", "b")
+    assert done_range.range_state(str(wt), "main") == "integrated", "commits over origin: not this class's to name, the caller asks missing() first"
+    assert done_range.range_state(str(tmp_path / "nowhere"), "main") == "", "git cannot say"
+
+
+def test_a_done_over_an_empty_origin_range_goes_back_to_the_same_session_once_then_is_the_plain_block(state):
+    """#8259: the first classified DONE is told back (an auto send-back row and a `done-range` row naming the class); the second is the old block."""
+    lane(state)
+    fake = Fake(moved=False)
+    fake.procs.range_state = lambda lane_: ("uncommitted", "integration")
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+    rows = journal.read()
+    assert [r["detail"] for r in rows if r.get("state") == "done-range"] == ["uncommitted"]
+    assert [r for r in rows if r.get("state") == "auto-send-back"] and steps()["1.1"]["state"] == "blocked"
+    assert steps()["1.1"]["done_told"] == "uncommitted"
+    ls = queue.load()
+    ls[0]["steps"][0]["state"] = "sent"
+    queue.save(ls)
+    queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+    assert len([r for r in journal.read() if r.get("state") == "done-range"]) == 1, "told once"
+    assert "said DONE with no commit" in (journal.STATE / "question-m1-1.1.txt").read_text()
