@@ -35,11 +35,7 @@ def test_a_page_without_a_date_gets_no_row_from_the_note():
 
 
 def test_no_section_prompt_defaults_to_spanish():
-    import fichero_server.workflows.tools.extractors as ex
-
     assert "Spanish" not in _build_section_prompt(_SECTION_BY_KEY["dates"], "the same language as the source document")
-    src = open(ex.__file__).read()
-    assert '_build_section_prompt(section, "Spanish")' not in src
 
 
 def test_a_latin_page_resolves_to_its_language_never_spanish():

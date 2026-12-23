@@ -32,13 +32,13 @@ from fichero_server.api.routes.kg.entity_curation import search_entities_semanti
 from fichero_server.search.query_parser import parse_query
 from fichero_server.db import (
     Database,
-    SearchExecutionError,
-    SearchResult,
+    SearchExecutionError, SearchResult,
     _build_transcript_excerpts,
     _fold_for_search,
     _search_result_preview,
     _search_match_terms,
 )
+from fichero_server.api.routes.search.keyword_hits import keyword_claim_hits, keyword_entity_hits
 from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 from fichero_server.models import DocType, Document, EmbeddingStatsResponse, SavedSearch
 from fichero_server.core.off_loop import off_loop
@@ -879,7 +879,7 @@ def _run_entity_semantic_queries(
             logger.warning("entity semantic search failed for query %r: %s", query, exc)
             continue
         items.extend(item for item in response.items if isinstance(item, dict))
-    return _dedupe_semantic_hits(items, limit=limit)
+    return _dedupe_semantic_hits([*keyword_entity_hits(db=db, queries=queries, limit=limit), *items], limit=limit)
 
 
 def _run_claim_semantic_queries(
@@ -899,43 +899,7 @@ def _run_claim_semantic_queries(
             logger.warning("claim semantic search failed for query %r: %s", query, exc)
             continue
         items.extend(item for item in response.items if isinstance(item, dict))
-    return _dedupe_semantic_hits(items, limit=limit)
-
-
-def _keyword_entity_hits(*, db: Database, queries: list[str], limit: int) -> list[dict[str, Any]]:
-    """Entities whose name or alias contains a query, read from the record: no search model, found the moment they are saved
-    (#8475, `search.names-and-statements-are-searchable`). Merged-away entities are not hits. A scan of the entities, not an
-    index: ponytail, an FTS index on the names when a project's list is too long to scan per search."""
-    from fichero_server.db import _fold_for_search
-
-    needles = [_fold_for_search(q.strip()) for q in queries if q and q.strip()]
-    if not needles:
-        return []
-    items: list[dict[str, Any]] = []
-    for entity in db.all(KnowledgeEntity):
-        if entity.merged_into_id:
-            continue
-        names = [entity.canonical_name, *entity.aliases]
-        folded = [_fold_for_search(name) for name in names if name]
-        if any(needle in name for needle in needles for name in folded):
-            items.append({**entity.model_dump(), "similarity_score": 1.0})
-    return _dedupe_semantic_hits(items, limit=limit)
-
-
-def _keyword_claim_hits(*, db: Database, queries: list[str], limit: int) -> list[dict[str, Any]]:
-    """Statements whose text contains a query, read from the record: no search model, found the moment they are saved
-    (#8475, `search.names-and-statements-are-searchable`). A scan of the claims, as `_keyword_entity_hits` is of the entities."""
-    from fichero_server.db import _fold_for_search
-
-    needles = [_fold_for_search(q.strip()) for q in queries if q and q.strip()]
-    if not needles:
-        return []
-    items: list[dict[str, Any]] = []
-    for claim in db.all(KnowledgeClaim):
-        folded = _fold_for_search(claim.text or "")
-        if any(needle in folded for needle in needles):
-            items.append({**claim.model_dump(), "similarity_score": 1.0})
-    return _dedupe_semantic_hits(items, limit=limit)
+    return _dedupe_semantic_hits([*keyword_claim_hits(db=db, queries=queries, limit=limit), *items], limit=limit)
 
 
 # Request/Response models
@@ -1328,20 +1292,19 @@ async def enhanced_search(
     # graph-found docs get the same visibility treatment as every other hit.
     # Entity hits are computed here (moved up from the response-assembly
     # tail) so one computation feeds both the graph leg and the response.
-    entity_hits: list[dict[str, Any]] = []
-    if search_entities:
-        entity_queries = _search_scope_queries(
-            plan=plan,
-            scope_name="entities",
-            fallback_query=fallback_semantic_query,
-        )
-        entity_hits = _dedupe_semantic_hits(
-            [
-                *_keyword_entity_hits(db=db, queries=entity_queries, limit=request.limit),
-                *_run_entity_semantic_queries(db=db, queries=entity_queries, limit=request.limit),
-            ],
+    entity_hits = (
+        _run_entity_semantic_queries(
+            db=db,
+            queries=_search_scope_queries(
+                plan=plan,
+                scope_name="entities",
+                fallback_query=fallback_semantic_query,
+            ),
             limit=request.limit,
         )
+        if search_entities
+        else []
+    )
     # Manager ruling 2026-11-28: a scope token restricts results to its kind, so `entities:X` returns entity hits only; the graph
     # leg's documents are content and belong to content and unscoped searches.
     if search_content and entity_hits and "entities" not in plan.scopes:
@@ -1457,20 +1420,19 @@ async def enhanced_search(
             logger.warning("did-you-mean failed: %s", exc)
 
     # entity_hits were computed above (graph leg) — one computation feeds both.
-    claim_hits: list[dict[str, Any]] = []
-    if search_claims:
-        claim_queries = _search_scope_queries(
-            plan=plan,
-            scope_name="claims",
-            fallback_query=fallback_semantic_query,
-        )
-        claim_hits = _dedupe_semantic_hits(
-            [
-                *_keyword_claim_hits(db=db, queries=claim_queries, limit=request.limit),
-                *_run_claim_semantic_queries(db=db, queries=claim_queries, limit=request.limit),
-            ],
+    claim_hits = (
+        _run_claim_semantic_queries(
+            db=db,
+            queries=_search_scope_queries(
+                plan=plan,
+                scope_name="claims",
+                fallback_query=fallback_semantic_query,
+            ),
             limit=request.limit,
         )
+        if search_claims
+        else []
+    )
     entity_hits = _filter_entity_hits_for_actor(
         entity_hits,
         actor=getattr(getattr(http_request, "state", None), "user", None),

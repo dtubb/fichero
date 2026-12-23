@@ -155,6 +155,9 @@ def ground_date_items(date_items: list[dict], page_text: str | None) -> list[dic
     page = fold(page_text)
     kept = []
     for item in date_items:
+        if not isinstance(item, dict):
+            kept.append(item)
+            continue
         written = fold(item.get("date") or "").strip()
         on_page = _date_is_on_the_page(item.get("date_normalized") or item.get("date") or "", page_text)
         if on_page and re.search(r"\d{4}", item.get("date_normalized") or ""):

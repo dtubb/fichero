@@ -2366,22 +2366,15 @@ def save_claim(
     sv = predicate_verb or (meta.get("verb") if isinstance(meta.get("verb"), str) else None)
     so = object_phrase or (meta.get("object") if isinstance(meta.get("object"), str) else None)
 
-    # Predicate canonicalisation (#1123 Phase C): every claim that
-    # carries a free-text predicate_verb also gets the canonical slug
-    # looked up at write time. Unknown verbs → None (honest absence
-    # over guessed mapping). Callers don't need to import canonical_verb
-    # at every save site; centralising here means new vocabulary
-    # additions in kg/_common.py reach every existing writer for free.
+    # Predicate canonicalisation (#1123 Phase C): a free-text predicate_verb gets its canonical slug at
+    # write time. Unknown verbs → None (honest absence over guessed mapping); new vocabulary in
+    # kg/_common.py reaches every writer for free.
     from fichero_server.knowledge._common import canonical_verb as _canonical_verb
     pred_canonical = _canonical_verb(sv)
 
     incoming_svo_subject = svo_subject if svo_subject is not None else sc
-    # A date is a value, never a subject (`kg.dates.never-a-subject-or-an-entity`).
-    from fichero_server.knowledge.svo_quality import date_subject_refusal
-    for named_subject in (sc, incoming_svo_subject):
-        refusal = date_subject_refusal(named_subject)
-        if refusal:
-            raise ValueError(refusal)
+    from fichero_server.knowledge.svo_quality import raise_if_date_subject
+    raise_if_date_subject(sc, incoming_svo_subject)  # `kg.dates.never-a-subject-or-an-entity`
     incoming_svo_verb = svo_verb if svo_verb is not None else pred_canonical
     incoming_svo_object = svo_object if svo_object is not None else so
 

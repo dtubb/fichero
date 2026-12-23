@@ -2615,12 +2615,10 @@ def _write_kg_rows(
     container_doc = db.get(DocumentModel, container_id)
     doc_date: str | None = (container_doc.metadata or {}).get("date") if container_doc else None
     page_jdn = _page_date_jdn(container_doc)
-    if entity_type is None and page_text:
-        # A date row whose date is not written on the page was reasoned, not read (`kg.dates.date-rows-grounded`).
+    if entity_type is None:  # a date row not written on the page was reasoned, not read (`kg.dates.date-rows-grounded`)
         from fichero_server.workflows.tools.extract_svo_only import ground_date_items
 
-        written = ground_date_items([i for i in items if isinstance(i, dict)], page_text)
-        items = [i for i in items if not isinstance(i, dict) or any(i is w for w in written)]
+        items = ground_date_items(items, page_text)
     author_label: str | None = None
     if container_doc and container_doc.source_metadata:
         authors = container_doc.source_metadata.get("authors") or []
@@ -3179,23 +3177,14 @@ def _write_kg_rows(
                 meta["toulmin"]["warrant"] = warrant_val
 
         if entity_type is None:
-            # Date-style section: claim only. Normalized date in metadata.
-            # Claim text composes as "{date}: {verb} {object}." so it
-            # reads naturally; the date is stored as a value, never as the subject.
+            # Date-style section: claim only, text "{date}: {verb} {object}.", normalized date in metadata.
             date_text = item.get("date") or item.get("fecha") or canonical
-            normalized = (
-                item.get("date_normalized")
-                or item.get("fecha_normalizada")
-                or ""
-            )
+            normalized = item.get("date_normalized") or item.get("fecha_normalizada") or ""
             normalized = _checked_claim_date(normalized, "date_normalized", meta) or ""
-            t_start, t_end, t_precision = _temporal_scope(
-                normalized, t_start, t_end, t_precision
-            )
+            t_start, t_end, t_precision = _temporal_scope(normalized, t_start, t_end, t_precision)
             _flag_far_from_page(meta, t_start, page_jdn)
             stem = normalized or date_text
-            # Avoid double-period when predicate already ends in
-            # terminal punctuation (#1113 polish).
+            # No double period when the predicate already ends in terminal punctuation (#1113).
             if predicate:
                 _pred = predicate.rstrip()
                 _suffix = "" if _pred.endswith((".", "!", "?")) else "."
@@ -3204,14 +3193,11 @@ def _write_kg_rows(
                 claim_text = stem
             meta["date_text"] = date_text
             meta["date_normalized"] = normalized
-            # A date is when, not who (`kg.dates.never-a-subject-or-an-entity`): it is stored as the claim's
-            # date value and time scope, and the claim has no subject. The names whose mention lies in the
-            # claim's span are added when the claim is written.
+            # A date is when, not who (`kg.dates.never-a-subject-or-an-entity`): stored as a date value, no subject.
             date_values = ([{
-                "start": t_start, "end": t_end or t_start, "precision": t_precision, "label": date_text,
-                "basis": "asserted", "source_document_id": container_id, "source_page_label": page_label,
-                "source_excerpt": excerpt, "source_char_start": char_start, "source_char_end": char_end,
-            }] if t_start or t_end else None)
+                "start": t_start, "end": t_end or t_start, "precision": t_precision, "label": date_text, "basis": "asserted",
+                "source_document_id": container_id, "source_page_label": page_label, "source_excerpt": excerpt,
+                "source_char_start": char_start, "source_char_end": char_end}] if t_start or t_end else None)
             queue_claim(False,
                 text=claim_text,
                 source_document_id=container_id,
@@ -3454,10 +3440,8 @@ def _write_kg_rows(
                                              kwargs.get("source_char_end")) if i not in kwargs["entity_ids"])]
         text = (kwargs.get("svo_object") or "").strip().lower()
         try:
-            claim_id = save_claim(
-                db, **kwargs, object_entity_id=object_ids.get(text) if text else None, resolve_object=False
-            )
-        except ValueError as refused:  # a date or number as the subject: the row is dropped, the page goes on
+            claim_id = save_claim(db, **kwargs, object_entity_id=object_ids.get(text) if text else None, resolve_object=False)
+        except ValueError as refused:  # a date or number as the subject: the row is dropped
             logger.warning("_write_kg_rows: refused a claim on %s: %s", container_id, refused)
             continue
         if for_entity:

@@ -475,6 +475,14 @@ def date_subject_refusal(subject: str | None) -> str | None:
     return None
 
 
+def raise_if_date_subject(*subjects: str | None) -> None:
+    """``ValueError`` when any of ``subjects`` is a date or a bare number (the claim writer's refusal)."""
+    for subject in subjects:
+        refusal = date_subject_refusal(subject)
+        if refusal:
+            raise ValueError(refusal)
+
+
 def claim_rejection(
     subject: str | None,
     verb: str | None,

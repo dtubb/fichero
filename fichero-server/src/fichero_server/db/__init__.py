@@ -82,6 +82,7 @@ from fichero_server.db.embeddings import (
 )
 from fichero_server.db.manager import DatabaseManager, db_manager  # noqa: F401
 from fichero_server.db.busy_evidence import watch_statement
+from fichero_server.db.page_text_change import passages_dropped_on_text_change
 from fichero_server.db import volume_dropped
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
@@ -2529,15 +2530,12 @@ class Database(DatabaseEmbeddingMixin):
         # ON CONFLICT statement inserts inside an open transaction, until commit: 1.35 MB per
         # Document, so an atomic action saving ~1,000 new rows (duplicating a 1,000-page folder)
         # hit the memory cap. Updating an existing row through ON CONFLICT costs nothing extra.
-        # Upstream: duckdb/duckdb#26830. Gate then lock, as save_many takes them, so the lookup
-        # and the write are one step.
+        # Upstream: duckdb/duckdb#26830. Gate then lock, as save_many takes them: lookup and write are one step.
         is_claim = type(obj).__name__ == "KnowledgeClaim"
-        text_changed: list[str] = []
         with self.transaction() if is_claim else nullcontext():
             self._ensure_transaction_started()
-            with self._transaction_gate, self._lock:
+            with self._transaction_gate, self._lock, passages_dropped_on_text_change(self, [obj]):
                 exists = self._execute(f"SELECT 1 FROM {sql_table} WHERE id = $id", {"id": data["id"]}, fetch="one")
-                text_changed = self._page_text_changed_ids([obj])
                 sql = (
                     self._upsert_sql(sql_table, cols, placeholders)
                     if exists
@@ -2546,7 +2544,6 @@ class Database(DatabaseEmbeddingMixin):
                 self._execute(sql, data)
                 if is_claim:
                     self._write_kg_mentions([obj])
-        self._drop_passages_of_changed_pages(text_changed)
 
         if type(obj).__name__ == "SavedSearch":
             self._save_saved_search_document(obj)
@@ -2625,7 +2622,6 @@ class Database(DatabaseEmbeddingMixin):
         self._ensure_table(first_type)
 
         rows = [self._dump_row(obj) for obj in objs]
-        text_changed: list[str] = []
         cols = list(rows[0].keys())
         # Positional params in stable column order for every row. Missing keys
         # would silently shift columns, so demand a uniform shape up front.
@@ -2665,9 +2661,7 @@ class Database(DatabaseEmbeddingMixin):
                 with self.transaction():
                     self._ensure_transaction_started()
                     with self._transaction_gate:
-                        with self._lock:
-                            if not new:
-                                text_changed = self._page_text_changed_ids(objs)
+                        with self._lock, passages_dropped_on_text_change(self, [] if new else objs):
                             # DuckDB's Python executemany still dispatches one
                             # UPSERT per row. Native multi-row VALUES is ~20x
                             # faster here. ponytail: 500 bounds SQL/parameter
@@ -2686,7 +2680,6 @@ class Database(DatabaseEmbeddingMixin):
                                     self.conn.execute(sql, [value for row in batch for value in row])
                             if first_type.__name__ == "KnowledgeClaim":
                                 self._write_kg_mentions(objs)
-                self._drop_passages_of_changed_pages(text_changed)
                 return len(param_rows)
             except duckdb.Error as exc:
                 if self._is_invalidated_error(exc):
@@ -6823,35 +6816,6 @@ class Database(DatabaseEmbeddingMixin):
             table = self.lance.open_table(EMBEDDINGS_TABLE)
             table.delete(f"{field} = '{safe_value}'")
         self._invalidate_embedded_doc_ids_cache()
-
-    def _page_text_changed_ids(self, objs: Sequence[BaseModel]) -> list[str]:
-        """The ids of the documents among ``objs`` whose page text is about to change: a stored row already holds other text.
-
-        Read under the write's lock, before the write, so the comparison and the write are one step (#8475).
-        """
-        from fichero_server.models import Document
-
-        pages = {obj.id: obj.page_content or "" for obj in objs if isinstance(obj, Document)}
-        if not pages:
-            return []
-        params = {f"d{i}": doc_id for i, doc_id in enumerate(pages)}
-        placeholders = ", ".join(f"$d{i}" for i in range(len(pages)))
-        rows = self._execute(
-            f"SELECT id, page_content FROM {self._sql_table_name(Document)} WHERE id IN ({placeholders})",
-            params,
-            fetch="all",
-        ) or []
-        stored = {row[0]: row[1] or "" for row in rows}
-        return [doc_id for doc_id, text in pages.items() if doc_id in stored and stored[doc_id] != text]
-
-    def _drop_passages_of_changed_pages(self, document_ids: list[str]) -> None:
-        """Take out the passages of pages whose text changed (#8475, `search.reads-the-current-reading`).
-
-        The passages are the old reading's words; once the page holds other text they must not match. The page is then
-        uncovered, so a keyword search reads its current text until the page is embedded again.
-        """
-        if document_ids:
-            self._delete_embedding_rows_for_documents(document_ids)
 
     def _delete_embedding_rows_for_documents(self, document_ids: list[str]) -> None:
         """Delete the embedding rows of several documents with one ``where`` (one Lance delete, not one per document)."""
