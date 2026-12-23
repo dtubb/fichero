@@ -107,12 +107,12 @@ def test_hosted_track_must_be_off_report_or_on_and_hosted_min_steps_one_or_more(
 
 # --- the queue: when the hosted track boards -----------------------------------------------------------------------------------
 
-def _hosted_world(world, monkeypatch, app=(), waiting=("3", "4", "5"), min_steps=3, mode="on"):
+def _hosted_world(world, monkeypatch, app=(), waiting=("3", "4", "5"), min_steps=3, mode="on", second_running=False):
     import threading
     tmp, _clock = world
     for k, v in (("FIRST_TID", [""]), ("TRAIN_THREAD", [None])):
         monkeypatch.setattr(queue, k, v)
-    for k in ("SECOND", "TRAIN_DONE"):
+    for k in ("SECOND", "HOSTED", "TRAIN_DONE"):
         monkeypatch.setattr(queue, k, {})
     monkeypatch.setattr(queue, "HOSTED_REPORTED", set())
     monkeypatch.setattr(queue, "RECENT", ["green"] * 4)
@@ -144,11 +144,18 @@ def _hosted_world(world, monkeypatch, app=(), waiting=("3", "4", "5"), min_steps
     wait(["1", "2"])
     queue.train_when_due(fake.procs, {})
     wait(list(waiting))
+    stop = threading.Event()
+    if second_running:  # a second train (not the hosted one) is alive
+        queue.SECOND.update(tid="train-second", base="", thread=threading.Thread(target=stop.wait, args=(10,), daemon=True))
+        queue.SECOND["thread"].start()
     queue.train_when_due(fake.procs, {})
+    stop.set()
     release.set()
     queue.TRAIN_THREAD[0].join(10)
     if queue.SECOND.get("thread"):
         queue.SECOND["thread"].join(10)
+    if queue.HOSTED.get("thread"):
+        queue.HOSTED["thread"].join(10)
     return calls
 
 
@@ -158,6 +165,30 @@ def test_with_the_track_on_three_waiting_steps_board_a_hosted_train_on_the_local
     assert calls[1][0].endswith("-h")
     st = {x["id"]: x["steps"][0] for x in queue.load()}
     assert st["l3"]["train_base"] == calls[0][0]
+
+
+def test_a_hosted_train_boards_while_a_second_train_runs(world, monkeypatch):
+    """local.throughput.hosted-track-has-its-own-slot: the hosted train has its own slot, so a running second train does not shut it out."""
+    calls = _hosted_world(world, monkeypatch, second_running=True)
+    assert [c[3] for c in calls if c[2]] == [["l3/3", "l4/4", "l5/5"]]
+
+
+def test_a_second_train_boards_while_a_hosted_train_runs(world, monkeypatch):
+    """local.throughput.hosted-track-has-its-own-slot: a live hosted train sits in HOSTED, not SECOND, so the second train still boards on the first one's candidate."""
+    import threading
+    stop = threading.Event()
+    monkeypatch.setattr(queue, "HOSTED", {})
+    hosted = threading.Thread(target=stop.wait, args=(10,), daemon=True)
+
+    def hosted_running():
+        queue.HOSTED.update(tid="train-hosted-h", base="cand1", thread=hosted)
+        hosted.start()
+    try:
+        calls = _two_trains(world, monkeypatch, between=hosted_running)
+    finally:
+        stop.set()
+        hosted.join(10)
+    assert [(c[1], c[2]) for c in calls] == [("", ["l1/1", "l2/2"]), ("cand1", ["l3/3", "l4/4"])]
 
 
 def test_fewer_than_hosted_min_steps_waiting_boards_no_hosted_train(world, monkeypatch):

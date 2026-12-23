@@ -454,7 +454,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   (dispatch arguments, no run started, queued run, infrastructure end, a hosted red is the Mac's to judge, no changed test, report agreement).
 
 - `local.throughput.hosted-train-track` [PARTIAL] (#7762) — `[train].hosted_track` = `off` (default) | `report` | `on`, and
-  `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no second train does, `on` boards that many waiting steps
+  `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no hosted train does (a running second train does not shut it out), `on` boards that many waiting steps
   that touch no app file (`touches_app`) as a train of their own, id suffix `-h`, merged onto the local train's candidate so the two never
   conflict on merge order (`_pick_train(..., hosted=True)`; the local train's `train_base` rule makes it land only after the train ahead
   lands, and rebuilds it onto the new base when that one goes red). `hosted_track.run` pushes the candidate to
@@ -470,6 +470,9 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   neither does a step stacked on one that was left out. Test: `fichero-builder/tests/test_train_queue.py::test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step`.
   Open: tests.yml's Swift job is report-only and the hosted track runs no Swift build or shards, so steps that touch the app stay on the
   local train; no test drives `real_procs`'s `hosted_report` and `train_run(hosted=True)` wiring.
+- `local.throughput.hosted-track-has-its-own-slot` [OK] (#8426, #8425) — the hosted train runs in its own slot (`queue.HOSTED`), beside the
+  second train's (`queue.SECOND`): a running second train does not shut the hosted track out, and a running hosted train does not stop the second train on the first one's candidate (`local.train.second-train-on-the-first`). The
+  hosted track boards while no hosted train runs. Test: fichero-builder/tests/test_hosted_track.py::test_a_hosted_train_boards_while_a_second_train_runs and, the other way, fichero-builder/tests/test_hosted_track.py::test_a_second_train_boards_while_a_hosted_train_runs.
 
 - `local.throughput.preboard-affected` [OK] (#6589; review 2026-12-19: the builder lands about 2 steps an hour against 5-6, and a
   whole-test red found only on the combined train costs the whole train) — `[check].preboard_affected` (default false). On, the unit
