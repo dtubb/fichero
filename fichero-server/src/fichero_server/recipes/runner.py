@@ -122,12 +122,12 @@ def enqueue(db: Any, plan: dict[str, Any], *, documents: list[str] | None, start
     # A run on segments: each step's run is scoped to them (`segment-actions.run-step-on-selection`).
     runs = [{**card, "segment_ids": list(segments), **({"input_reading": input_reading} if input_reading else {})}
             for card in plan["runs"]] if segments else plan["runs"]
-    if model:  # the run sheet's model (#7112): provider/model for every workflow step, the project's pin left as it is
+    if model:  # the run sheet's model (#7112): provider/model for the steps that take one, the project's pin left as it is
         from fichero_server.llm.mlx_model_store import run_model_choice
-
+        from fichero_server.recipes.step_model import model_for_model_steps
         provider, _, name = model.partition("/")
         provider, name = run_model_choice(provider, name)
-        runs = [{**card, "provider_override": provider, "model_override": name} for card in runs]
+        runs = model_for_model_steps(runs, provider, name)
     detail = {"runs": runs, "skipped": plan["skipped"], "documents": documents, "redo": list(redo or []),
               "folder_id": folder_id, "awaited": awaited,
               **({"skipped_segments": list(skipped_segments)} if skipped_segments else {}),

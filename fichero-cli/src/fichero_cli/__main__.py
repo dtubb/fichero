@@ -27,6 +27,7 @@ from fichero_cli.client import CloudRefusedError
 from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render
+from fichero_cli.recipe_start import refuse_unknown_steps
 app = typer.Typer(
     help="Fichero CLI — a thin HTTP client for the Fichero backend.",
     no_args_is_help=True,
@@ -630,6 +631,8 @@ register_generated_openapi_commands(
         "export": export_app,
     },
 )
+
+refuse_unknown_steps(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # late-bound: tests patch _client
 
 
 @auth_app.command("login")
@@ -2310,13 +2313,10 @@ def docs_list(
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
 
-    from fichero_cli.formatters import render_document
+    from fichero_cli.formatters import document_row
 
-    if isinstance(documents, list):
-        for doc in documents:
-            typer.echo(render_document(doc))
-    else:
-        typer.echo(render_document(documents))
+    for doc in documents if isinstance(documents, list) else [documents]:
+        typer.echo(document_row(doc))
 
 
 @docs_app.command("restore")
