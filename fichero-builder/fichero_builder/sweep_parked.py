@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-from fichero_builder import answer_session, client, jail, journal, landed, models, queue
+from fichero_builder import answer_session, client, jail, journal, landed, models, queue, waiting
 
 OURS = ("parked", "blocked")  # the only states the sweeper acts on
 CLOSED = ("landed", "closed-out")
@@ -38,15 +38,19 @@ RULES = (
 
 
 def classify(step: dict, facts: dict) -> str:
-    """What the sweeper does with one step: leave | landed | retry-spec | rule | escalate | spec. Pure: `facts` holds
-    held (a person's park or hold), landed, spec ('' | waiting | landed), rule (its name), spent (fix rounds spent and a model
-    above), tried (what the sweeper already did for this step: each of rule and escalate happens once)."""
+    """What the sweeper does with one step: leave | landed | retry-spec | revive | tool | rule | escalate | spec. Pure: `facts` holds
+    held (a person's park or hold), landed (by its head or its issues), spec ('' | waiting | landed), ruled (a ruling newer than the
+    set-aside), tool (a tool block the land branch moved past), rule (its name), spent (fix rounds spent and a model above), tried (what
+    the sweeper already did for this step: each of rule and escalate happens once)."""
     if step.get("state") not in OURS or facts.get("held"):
         return "leave"
     if facts.get("landed"):
         return "landed"
     if facts.get("spec"):
         return "leave" if facts["spec"] == "waiting" else "retry-spec"
+    for fact, action in (("ruled", "revive"), ("tool", "tool")):  # #8491: each is once by its own clock (the ruling's, the tip's)
+        if facts.get(fact):
+            return action
     tried = facts.get("tried") or ()
     for fact, action in (("rule", "rule"), ("spent", "escalate")):
         if facts.get(fact) and action not in tried:
@@ -75,6 +79,28 @@ def is_landed(tree: str, branch: str, head: str, empty_ok: bool = False) -> bool
         return True
     merged = _git(tree, "merge-tree", "--write-tree", f"origin/{branch}", head)
     return merged.returncode == 0 and merged.stdout.strip() == _git(tree, "rev-parse", f"origin/{branch}^{{tree}}").stdout.strip() != ""
+
+
+def issue_landed(tree: str, branch: str, issues: list, since: float | None) -> str:
+    """#8491: when every issue the step owes has a `Fixes`/`Closes` commit on origin/<branch> made after `since` (when it was queued),
+    the newest such commit's sha; else ''."""
+    shas = [_git(tree, "log", "-1", "--format=%H %ct", f"--since=@{int(since or 0)}", "-E", "-i",
+                 f"--grep=^(Fixes|Closes):? #{int(n)}([^0-9]|$)", f"origin/{branch}").stdout.split() for n in issues]
+    return max(shas, key=lambda x: int(x[1]))[0] if shas and all(shas) else ""
+
+
+def ruled_since(lane_id: str, s: dict) -> bool:
+    """#8491: a ruling for the step's lane or the builder was saved after the step was set aside (blocked, or parked)."""
+    since = s.get("blocked_at") if s["state"] == "blocked" else s.get("entered_at")
+    return waiting.rulings_mtime(lane_id) > (since or 0)
+
+
+def tool_due(s: dict, tree: str, branch: str) -> bool:
+    """#8491: the step's `WAITING:` kind is tool and origin/<branch> moved since its last tool retry (one retry per tip)."""
+    if waiting.split(s.get("waiting") or str(s.get("why", "")).removeprefix("WAITING:").strip())[0] != "tool":
+        return False
+    tip = _git(tree, "rev-parse", f"origin/{branch}").stdout.strip()
+    return bool(tip) and tip != s.get("tool_base")
 
 
 def remove_tree(root, tree: str, branch: str) -> str:
@@ -183,7 +209,7 @@ def spec_state(lanes: list[dict], ref: str) -> str:
 
 def sweep(root, ask=None) -> list[str]:
     """One pass over the queue; returns one line per act (`lane step: action`)."""
-    ask, branch, rows, out, costly = ask or answer_session._ask, client.land_branch(root), journal.read(), [], 0
+    ask, branch, rows, out, costly, left = ask or answer_session._ask, client.land_branch(root), journal.read(), [], 0, 0
     alerts, tried, finished = {}, {}, set()
     for r in rows:
         if r.get("event") == "alert":
@@ -192,6 +218,9 @@ def sweep(root, ask=None) -> list[str]:
             tried.setdefault((r.get("lane"), r.get("step")), []).append(r.get("action"))
     lanes = queue.load()
     cfg = models.load(root)
+    last = {(r.get("lane"), r.get("step")): r.get("state") for r in rows if r.get("event") == "queue"}
+    held = {(x["id"], s["step"]) for x in lanes for s in x["steps"]}
+    lost = sum(st in OURS and k not in held for k, st in last.items())  # set aside, then gone from the queue without landing
 
     def row(lane_id, step, action, ok, detail):
         journal.append("sweep-parked", lane=lane_id, step=step, action=action, ok=ok, detail=detail[:500])
@@ -210,9 +239,12 @@ def sweep(root, ask=None) -> list[str]:
                 up = ""
             facts = {"held": bool(lane.get("hold")) or s.get("why", "").startswith("parked from the console"),
                      "landed": is_landed(tree, branch, head, empty_ok=lane.get("kind") == "external"), "spec": spec_state(lanes, s.get("waits_spec", "")),
+                     "by_issue": issue_landed(tree, branch, s.get("issues", []), s.get("entered_at")), "ruled": ruled_since(lane["id"], s),
+                     "tool": tool_due(s, tree, branch),
                      "rule": next((name for name, pat, _ in RULES if pat.search(text)), ""),
                      "spent": bool(up) and s.get("fix_rounds", 0) >= queue.MAX_ROUNDS[0], "tried": tried.get(key, [])}
-            action = classify(s, facts)
+            action = classify(s, {**facts, "landed": facts["landed"] or bool(facts["by_issue"])})
+            left += action == "leave"
             if action not in ("leave", "landed"):
                 if costly >= MAX_COSTLY:
                     continue
@@ -220,7 +252,10 @@ def sweep(root, ask=None) -> list[str]:
             if action == "leave":
                 continue
             if action == "landed":
-                why = f"already on origin/{branch} (by patch, or its merge changes nothing) at {head[:9]}"
+                if not facts["landed"]:  # landed by its issues: the citing commit is the landing, never the step's own unlanded head
+                    head = facts["by_issue"]
+                why = (f"already on origin/{branch} (by patch, or its merge changes nothing) at {head[:9]}" if facts["landed"] else
+                       f"its issues {' '.join(f'#{n}' for n in s['issues'])} have a Fixes/Closes commit on origin/{branch} since it was queued, at {head[:9]}")
                 at_cursor = lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]] is s
                 if at_cursor:
                     ok = queue.landed(lane["id"], s["step"], head, only=OURS) == ""
@@ -237,6 +272,16 @@ def sweep(root, ask=None) -> list[str]:
                 if ok:
                     _set(lane["id"], s["step"], queue.STATES, waits_spec=None)
                 row(*key, action, ok, f"the spec step {s['waits_spec']} is done: retried with its answer")
+            elif action == "revive":
+                ok = _retry(lane["id"], s, a, "a ruling came after this step was set aside; carry on from it. The rulings:\n"
+                            + waiting.rulings_for(lane["id"])[-4000:])
+                row(*key, action, ok, "a ruling newer than its set-aside: revived with the rulings, resuming its session")
+            elif action == "tool":
+                tip = _git(tree, "rev-parse", f"origin/{branch}").stdout.strip()
+                _set(lane["id"], s["step"], OURS, tool_base=tip)
+                ok = _retry(lane["id"], s, a, f"a tool or environment failure, retried on the current base: rebase onto origin/{branch} "
+                            f"({tip[:9]}) first, then run the failed tool again. It said: {s.get('waiting') or s.get('why', '')}"[:1500])
+                row(*key, action, ok, f"a tool block: retried on origin/{branch} at {tip[:9]}")
             elif action == "rule":
                 name, _, attach = next(r for r in RULES if r[0] == facts["rule"])
                 note = (f"rule {name}. The findings so far:\n{findings_of(lane['id'], s)[-4000:]}" if attach == "findings" else
@@ -267,6 +312,10 @@ def sweep(root, ask=None) -> list[str]:
                     listed = not queue.ONLY[0] or SPEC_LANE in queue.ONLY[0]
                     row(*key, "spec-step", bool(ref), f"no spec answers it ({said[:150]}): waits for the spec step {ref}"
                         + ("" if listed else f"; {SPEC_LANE} is not in [loop].only, so it does not start until it is listed"))
+    done = [x.rpartition(": ")[2] for x in out]
+    journal.append("sweep-parked-counts", revived=done.count("revive"), landed=done.count("landed"),
+                   retried=sum(done.count(k) for k in ("tool", "rule", "retry-spec")), escalated=done.count("escalate"),
+                   spec=sum(done.count(k) for k in ("spec", "spec-step")), left=left, lost=lost)
     for lane in queue.load():  # the trees: a finished lane's goes once its work is on the land branch; unlanded work with no step is queued
         tree = lane.get("worktree", "")
         if lane.get("hold") or not tree or not Path(tree).is_dir() or any(s["state"] not in CLOSED for s in lane["steps"]):

@@ -3,6 +3,7 @@ step for an orphan worktree, never touches a step in flight, and never removes a
 from __future__ import annotations
 
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -317,3 +318,52 @@ def test_a_model_up_session_left_by_a_parked_step_is_stopped_before_the_next_ste
     queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
     assert fake.stops == ["a"] and [x[1] for x in fake.starts] == ["1.2"], "the next step starts a session of its own on the lane's model"
     assert fake.sent == [] and queue.load()[0]["session_model_up"] == ""
+
+
+def test_classify_sorts_landed_ruled_and_tool_blocks_before_the_rules_and_the_specs():
+    s = {"state": "blocked"}
+    assert sweep_parked.classify(s, {"landed": True, "ruled": True, "tool": True}) == "landed"
+    assert sweep_parked.classify(s, {"ruled": True, "tool": True, "rule": "missing-file"}) == "revive"
+    assert sweep_parked.classify(s, {"tool": True, "rule": "missing-file"}) == "tool"
+    assert sweep_parked.classify(s, {"ruled": True, "held": True}) == "leave", "a person's park is still theirs"
+
+
+def test_a_parked_step_whose_issue_was_fixed_on_origin_after_it_was_queued_goes_as_landed(repo):
+    step(repo, state="parked", issues=[77], why="WAITING: owner: which file?", entered_at=time.time() + 3600)
+    commit(repo / "root", "f.txt", "f\n", "fix(x): the thing (#77)\n\nFixes #77")
+    git(repo / "root", "push", "-q", "origin", "integration"), git(repo / "wt-a", "fetch", "-q", "origin")
+    assert sweep_parked.issue_landed(str(repo / "wt-a"), "integration", [77], the()["entered_at"]) == "", "a fix older than the step is not its work"
+    step(repo, entered_at=time.time() - 3600)
+    assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: landed"]
+    assert the()["state"] == "landed"
+    assert any("#77" in r["detail"] for r in journal.read() if r["event"] == "sweep-parked" and r["action"] == "landed")
+
+
+def test_a_ruling_saved_after_a_step_was_set_aside_revives_it_with_the_rulings_as_its_handoff(repo):
+    step(repo, state="blocked", blocked_at=time.time() - 600, waiting="owner: may the baseline go up?", why="WAITING: owner: may the baseline go up?")
+    (journal.STATE / "manager").mkdir()
+    (journal.STATE / "manager" / "rulings-lane-a.md").write_text("- 2026-12-23 a 0.9: may the baseline go up? -> never; split the file\n")
+    assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: revive"]
+    assert the()["state"] == "queued"
+    assert "never; split the file" in Path(the()["resume_brief"]).read_text(), "the ruling is the revived session's handoff"
+    step(repo, state="blocked", blocked_at=time.time() + 5)
+    assert sweep_parked.classify(the(), {"ruled": sweep_parked.ruled_since("a", the())}) != "revive", "a ruling revives a step once"
+
+
+def test_a_tool_block_is_retried_on_the_land_branch_tip_once_per_tip_even_with_its_own_retry_spent(repo):
+    step(repo, state="blocked", blocked_at=time.time(), block_retries=1, waiting="tool: builder-try gave no verdict after 45 min",
+         why="WAITING: tool: builder-try gave no verdict after 45 min")
+    tip = git(repo / "wt-a", "rev-parse", "origin/integration")
+    assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: tool"]
+    assert the()["state"] == "queued" and the()["tool_base"] == tip
+    assert "rebase" in Path(the()["resume_brief"]).read_text()
+    step(repo, state="blocked")
+    assert sweep_parked.tool_due(the(), str(repo / "wt-a"), "integration") is False, "the same tip is not retried twice"
+
+
+def test_each_sweep_writes_one_counts_row_with_the_lost_steps(repo):
+    journal.append("queue", lane="gone", step="9.9", state="parked", detail="x")
+    step(repo, state="parked", why="parked from the console")
+    sweep_parked.sweep(repo / "root", ask=no_ask)
+    rows = [r for r in journal.read() if r["event"] == "sweep-parked-counts"]
+    assert len(rows) == 1 and rows[0]["lost"] == 1 and rows[0]["left"] == 1 and rows[0]["revived"] == 0

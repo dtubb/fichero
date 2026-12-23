@@ -82,6 +82,11 @@ def rulings_for(lane_id: str) -> str:
     return "".join(f.read_text() for f in (_ruling_file(lane_id, True), _ruling_file(lane_id, False)) if f.is_file())
 
 
+def rulings_mtime(lane_id: str) -> float:
+    """When the builder's or the lane's rulings last changed (0.0 with none): the parked sweep revives a step set aside before it."""
+    return max((f.stat().st_mtime for f in (_ruling_file(lane_id, True), _ruling_file(lane_id, False)) if f.is_file()), default=0.0)
+
+
 def with_rulings(text: str, rulings: str) -> str:
     """The brief with one rulings block at its end, the old block replaced; unchanged with no rulings."""
     if not rulings.strip():
