@@ -992,13 +992,14 @@ def annotate(db: Any, plan: dict[str, Any], unfinished: dict[str, dict[str, str]
     return plan
 
 
-def explicit_done_skips(plan: dict[str, Any], steps: Any, redo: set[str] | None = None) -> list[str]:
+def explicit_done_skips(plan: dict[str, Any], steps: Any, redo: set[str] | None = None) -> dict[str, Any]:
     """Start given explicit steps (#8462, `recipes.start-explicit-steps-run-or-say-skipped`): a run card whose every step
     the person named, and that is done on every one of its pages, is skipped and said as "skipped: already done on N pages
     (use --redo)" in the plan's `skipped`; the others run, and a step named to redo runs again. Returns the sentences;
-    the cards left out are taken off `runs` and `workflows`."""
+    the cards left out are taken off `runs` and `workflows`, and when none is left the sentences are the plan's
+    refusals (Start is refused with them). Returns the plan."""
     if not steps:
-        return []
+        return plan
     named = set(steps)
     said: list[str] = []
     kept: list[dict[str, Any]] = []
@@ -1014,5 +1015,7 @@ def explicit_done_skips(plan: dict[str, Any], steps: Any, redo: set[str] | None 
     if said:
         plan["runs"] = kept
         plan["workflows"] = [r for r in kept if r.get("card") == "workflow"]
-    return said
+        if not kept:
+            plan["refusals"] = [*plan.get("refusals", []), *said]
+    return plan
 

@@ -2369,8 +2369,7 @@ _PLAN_READS: ContextVar[dict | None] = ContextVar("start_plan_reads", default=No
 def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list[str] | tuple[str, ...] = (),
                 first_pages: Optional[int] = None, memo: Optional[dict] = None,
                 steps: Optional[list[str] | tuple[str, ...]] = None,
-                documents: Optional[list[str]] = None, model: Optional[str] = None,
-                redo: Optional[list[str]] = None) -> dict[str, Any]:
+                documents: Optional[list[str]] = None, model: Optional[str] = None, redo: Optional[list[str]] = None) -> dict[str, Any]:
     """The Start plan, over the whole project, one folder's live pages or the chosen `documents` (#6811) (`source.recipe.folder-scoped-start`).
     LookupError for a folder not in the project. `memo`: another plan's reads of the library in this same request, kept: the
     setup, the jobs, the caps and the spending are read fresh every time."""
@@ -2472,9 +2471,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
         # Nothing to run on: said, not run (seen 2026-10-11, a Start whose material never arrived ran every step
         # on nothing and failed each, "not run on 1 of 0 folders").
         plan["refusals"] = [*plan["refusals"], NO_MATERIAL]
-    annotate(db, plan, unfinished, within, memo=memo)
-    plan["done_skips"] = explicit_done_skips(plan, steps, redo=set(redo or ()))  # named steps done already say so (#8462)
-    return plan
+    return explicit_done_skips(annotate(db, plan, unfinished, within, memo=memo), steps, set(redo or ()))  # #8462
 
 
 def _counted_once(db: Database, memo: dict) -> dict[str, Any]:
@@ -3186,8 +3183,6 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
             raise ValueError(NO_MATERIAL)
         if plan["refusals"]:
             raise ValueError("Start is refused: " + "; ".join(plan["refusals"]))
-        if plan.get("done_skips") and not plan["runs"]:  # every named step is done: none runs, and Start says so (#8462)
-            raise ValueError("Start is refused: " + "; ".join(plan["done_skips"]))
         if plan["runs"] and not params.redo and all(r.get("of") and r.get("done") is not None and r["done"] >= r["of"]
                                                     for r in plan["runs"]):  # a redo runs what is done on purpose (#6811)
             raise ValueError("Start is refused: " + plan["runs"][0]["note"])
