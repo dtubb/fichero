@@ -217,8 +217,7 @@ struct ReaderToolbar: View {
     /// the head's slide-out row, the magnification family in the floating
     /// cluster beside the mini-map.
     private var quietBody: some View {
-        let layout = ReaderQuietBarLayout.items(hasSegments: segmentsFilter != nil)
-        return MiniToolbar(content: {
+        MiniToolbar(content: {
             chromeSection
             Spacer(minLength: 0)
             pageLayoutSection
@@ -226,7 +225,7 @@ struct ReaderToolbar: View {
             // Metadata · Filter at the far right, the shared controls of every bar (`panes.chrome.one-filter-pattern`,
             // owner 2026-11-27). When the page has segments, the segments bar holds them, and its Metadata is the page's
             // what-to-show button: one Metadata, the Filter last (#8334). Without segments, the trailing slot holds them.
-            if layout.content.contains(.segmentsBar), let segmentsFilter {
+            if let segmentsFilter {
                 SegmentsFilterBar(
                     filter: segmentsFilter, options: segmentsFilterOptions, count: segmentsFilterCount,
                     metadataButton: AnyView(whatToShowMenu)
@@ -235,8 +234,10 @@ struct ReaderToolbar: View {
             }
         }, trailing: {
             pinButton
-            if layout.trailing.contains(.metadata) { whatToShowMenu }
-            if layout.trailing.contains(.filter) { filterField }
+            if segmentsFilter == nil {
+                whatToShowMenu
+                filterField
+            }
         })
     }
 
