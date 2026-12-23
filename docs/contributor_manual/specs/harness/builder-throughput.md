@@ -466,6 +466,8 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   landings per hour with the track `on` against `off` (`builder throughput`), and the share of `hosted-track-report` rows that agree.
   Test: fichero-builder/tests/test_hosted_track.py (a faked gh: the dispatch and branch order, a run that never starts, an API that is
   down, known-red subtraction, conflicts, report agreement, the queue boarding on the local candidate and landing after it).
+  A step whose area an open tip-watch escape holds (`tip_watch.held_areas()`, read once per pick) does not board the hosted track, and
+  neither does a step stacked on one that was left out. Test: `fichero-builder/tests/test_train_queue.py::test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step`.
   Open: tests.yml's Swift job is report-only and the hosted track runs no Swift build or shards, so steps that touch the app stay on the
   local train; no test drives `real_procs`'s `hosted_report` and `train_run(hosted=True)` wiring.
 
@@ -547,6 +549,7 @@ without-patch run for every red, fix-forward with minimal gates, Xcode Cloud as 
 8. Rollback prerequisites, checked before a stage's key is flipped: `builder rollback` restores the last known-good sha; the key's
    flip commit reverts alone; a hosted train in flight is cancelled by the revert, its branch ref is deleted, and its steps return
    to the local queue; a canary after the revert shows the local path as before. A stage with no tested rollback does not start.
+
 ## What this changes in other specs
 
 In `building-fichero-locally.md` (notes appended 2026-12-14; each line's status is unchanged until the line here is built):

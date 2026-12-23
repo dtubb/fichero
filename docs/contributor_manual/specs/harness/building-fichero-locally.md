@@ -1794,9 +1794,10 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   read-only checkout made `sync_openapi_schema.sh` fail on `tests/contracts/openapi.json`, and the row said only "did not run"); a
   failed re-bake's row names the command that failed and its output. Test:
   `fichero-builder/tests/test_train.py::test_the_rebake_tree_is_writable_by_the_generators_and_a_failed_rebake_row_names_its_command`.
-  A train writes `run-<tid>.json` (its steps and heads, its candidate, the train-phase rungs that passed). At the loop's start a
+  A train writes `run-<tid>.json` (its steps and heads, its candidate, the train-phase rungs that passed, and the train's area, size and left count). At the loop's start a
   step still holding a train_id keeps it when that record still matches the steps, and `train_when_due` runs the train again on
-  the same candidate, skipping the rungs that passed. A train with no matching record (or a second train, with a base) frees its
+  the same candidate, skipping the rungs that passed; the resumed train takes its area, size and left count from the record, so its
+  journal row and size memory match the train that was cut off (`fichero-builder/tests/test_train_queue.py::test_a_resumed_train_keeps_its_area_and_sizing_after_any_rung`). A train with no matching record (or a second train, with a base) frees its
   steps to wait again (their wait kept), with one `train-lost` row per train; a lane missing its `paused` key reads as not
   paused. Tests:
   `fichero-builder/tests/test_train.py::test_a_train_killed_mid_rungs_resumes_on_its_candidate_and_runs_only_the_rungs_not_passed`,

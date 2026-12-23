@@ -3950,7 +3950,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
     if hosted:  # local.throughput.hosted-train-track: tests.yml's Swift job is report-only, so no app step boards the hosted track
-        waiting = _under_first([p for p in waiting if not touches_app(*p) and _area(procs, p[1]) not in tip_watch.held_areas()])  # a held area boards nothing here either; a child of an excluded step goes with it
+        tip_held = tip_watch.held_areas()
+        waiting = _under_first([p for p in waiting if not touches_app(*p) and _area(procs, p[1]) not in tip_held])  # a held area boards nothing here either; a child of an excluded step goes with it
     if keys and not waiting and not held_waiting and not hosted:  # steps wait and none can board (the hosted track leaves app steps for the local train): what rides after is a loop, or leans on a step that cannot board
         why = ", ".join(sorted(keys)) + " wait for a train and none can board: " + "; ".join(f"{k} rides after {', '.join(sorted(v & keys))}" for k, v in sorted(after.items()) if v & keys)
         if why != STUCK_TOLD[0]:
