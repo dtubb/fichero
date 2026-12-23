@@ -1316,9 +1316,9 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
             used = rem
             break
-    if res is None and getattr(TRAIN_LIMIT, "no_local", False):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run
+    if res is None and getattr(TRAIN_LIMIT, "no_local", False) and (tried or BASE_RUN[0] or not (fit := machines_.wait_fit(cfg, _runners(cfg)))[0] or (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, (used := fit[0]))) is None):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run; #8487: a head run none was tried for (every one refused) waits for a fit one first
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
-                "stdout_tail": "NOT RUN: no check runner answered: " + runner_wait.why(runners, _DOWN), "stderr_tail": "", "runner": ",".join(tried)}
+                "stdout_tail": "NOT RUN: no check runner answered: " + (runner_wait.why(runners, _DOWN) if tried or BASE_RUN[0] else fit[1] or runner_wait.why(runners, _DOWN)), "stderr_tail": "", "runner": ",".join(tried) or used}
     res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
     # its red names no test and no source error (#6589: runner trouble; #8354: not merely a fallback runner); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
