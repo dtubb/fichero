@@ -291,3 +291,21 @@ def test_a_session_id_that_is_not_one_is_not_recorded(world):
     fake.procs.row = lambda lane: {"moved": False, "waiting": "which baseline?", "session": "x; rm -rf ~"}
     tick_all(fake, {"l1": "proc-1"})
     assert "claude_session" not in queue.load()[0]["steps"][0]
+
+
+def test_a_step_in_fix_rounds_keeps_its_window_in_a_train_and_the_trains_red_reaches_that_live_session(world):
+    make(world, ["1"], fix_rounds=1, entered_at=queue._now())
+    fake = Fake()
+    fake.procs.alive = lambda h: True
+    with_handoffs(world, fake, ["l1"])
+    handles = {"l1": "proc-1"}
+    tick_all(fake, handles)
+    assert handles == {"l1": "proc-1"} and fake.stops == [] and rows("idle-window-closed") == []
+    lanes = queue.load()
+    lanes[0]["steps"][0]["train_back"] = {"ok": False, "kind": "red", "why": "the train is red", "findings": "pytest: test_x failed"}
+    queue.save(lanes)
+    for _ in range(3):
+        if fake.sent:
+            break
+        tick_all(fake, handles)
+    assert fake.starts == [] and any("pytest: test_x failed" in t for t in fake.sent), "the fix goes into the session that wrote the step"

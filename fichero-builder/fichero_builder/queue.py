@@ -874,7 +874,7 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
     """local.flow.idle-sessions-close: with [loop].close_idle_sessions, a session whose step is not being written is closed once its
     handoff is newer than its last write; the handoff is kept for the step's next session (`_reopen_brief`). With none, the session
     stays open and one `idle-kept` row says why. True when it was closed."""
-    if not CLOSE_IDLE[0] or lane["id"] not in handles or lane.get("kind") == "external":
+    if not CLOSE_IDLE[0] or lane["id"] not in handles or lane.get("kind") == "external" or waiting.keeps_session(s, _now()):  # #8487: fix rounds keep the window
         return False
     if not (text := procs.handoff_of(lane)):
         if s.get("idle_kept") != why:
@@ -894,7 +894,7 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
 def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
     """local.flow.idle-sessions-close: a step waiting in a train has no session. It closes with no flag and no handoff needed (a handoff
     the tree holds is kept for the next session); a send-back starts a new session on the brief, the findings and the branch head."""
-    if lane["id"] not in handles or lane.get("kind") == "external":
+    if lane["id"] not in handles or lane.get("kind") == "external" or waiting.keeps_session(s, _now()):  # #8487: a step in fix rounds keeps its window, so send_fix reaches it
         return
     if text := procs.handoff_of(lane):
         keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
