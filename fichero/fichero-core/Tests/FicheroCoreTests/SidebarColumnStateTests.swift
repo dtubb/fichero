@@ -1,4 +1,4 @@
-@testable import Fichero
+import FicheroCore
 import Testing
 
 @Suite("SidebarColumnState")
