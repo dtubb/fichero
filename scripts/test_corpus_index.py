@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Index the test corpus (#8327): read every set's set.yaml, check it, write INDEX.md, GAPS.md and by/ symlinks.
 
-Spec: specs/testing/test-corpus.md. Engine-free: yaml and jsonschema only.
+Spec: docs/contributor_manual/specs/testing/test-corpus.md. Engine-free: yaml and jsonschema only.
 
 Run: python3 scripts/test_corpus_index.py <corpus folder>
 Exit 1 when any set folder has no set.yaml or a set.yaml that fails the schema; nothing is written then.
