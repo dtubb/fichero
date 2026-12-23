@@ -84,16 +84,19 @@ def _lines_of(db: Any, document_ids: list[str], *, kind: str = "transcription", 
     from fichero_server.search.terms import Line, unsure_places
 
     documents = {d.id: d for d in db.query_in(Document, "id", sorted(document_ids))}
-    out: list[Line] = []
-    order = 0
+    per_document: list[tuple[str, list[Any], dict[str, Any]]] = []
     for document_id in sorted(documents, key=lambda i: (documents[i].sequence or 0, documents[i].name, i)):
         pass_id = working_pass(db, document_id).pass_id
         if not pass_id:
             continue
         rows = ordered_lines(db, pass_id)
-        texts = counting_readings(db, rows, kind, level)
-        say_who_read(db, list(texts.values()))
-        put_bands(list(texts.values()))
+        per_document.append((document_id, rows, counting_readings(db, rows, kind, level)))
+    every_reading = [r for _, _, texts in per_document for r in texts.values()]
+    say_who_read(db, every_reading)
+    put_bands(every_reading)
+    out: list[Line] = []
+    order = 0
+    for document_id, rows, texts in per_document:
         for row in rows:
             if row.id in texts:
                 out.append(Line(row.id, document_id, row.anchor.page_id, texts[row.id].content,

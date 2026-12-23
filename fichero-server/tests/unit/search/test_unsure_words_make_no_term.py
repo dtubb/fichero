@@ -74,3 +74,18 @@ def test_an_unsure_spelling_proposes_no_form(db, client, tmp_path, monkeypatch):
     _read_by_kraken(db, ids["q1"], "víuda", 0.5)
     body = _get(client, "forms", folder_id=folder_id)
     assert body["proposals"] == [] and body["too_unsure_to_count"] == 1
+
+
+def test_a_readers_calibration_card_is_read_once_for_all_documents(db, client, tmp_path, monkeypatch):
+    from fichero_server.training import calibration
+
+    monkeypatch.setattr(evaluation, "model_evaluations", lambda model, reader: [{"calibration": FIT}])
+    folder_id, ids = plant(db, tmp_path, {"q1": (None, ["viuda de Juan"]), "q2": (None, ["bruja o hechicera"])})
+    _read_by_kraken(db, ids["q1"], "viuda de Juan", 0.99)
+    _read_by_kraken(db, ids["q2"], "bruja o hechicera", 0.5)
+    reads: list[str] = []
+    real = calibration.latest_word_fit
+    monkeypatch.setattr(calibration, "latest_word_fit", lambda model: reads.append(model) or real(model))
+    body = _get(client, "vocabulary", folder_id=folder_id)
+    assert body["too_unsure_to_count"] == 3
+    assert reads == ["reader-x"], "one card read per reader per request, not one per document"
