@@ -27,6 +27,7 @@ final class ReaderQuietBarMetadataTests: XCTestCase {
             style: .quiet, pageNav: nil, scalePercent: 100,
             zoomIn: {}, zoomOut: {}, fitToWindow: {}, actualSize: {},
             imageEnabled: .constant(true),
+            isPinned: .constant(true), onTogglePin: {},
             segmentsFilter: hasSegments ? Binding(get: { filter }, set: { filter = $0 }) : nil,
             filterText: hasSegments ? nil : .constant("")
         )
@@ -49,7 +50,7 @@ final class ReaderQuietBarMetadataTests: XCTestCase {
         }
     }
 
-    func testTheFilterIsTheLastControlAtTheFarRight() throws {
+    func testTheFilterIsTheLastControlEvenWithAPin() throws {
         for hasSegments in [true, false] {
             let all = drawnControls(hasSegments: hasSegments)
             let filterID = hasSegments ? "segments.filter.field" : "previewFilterField"
@@ -57,8 +58,11 @@ final class ReaderQuietBarMetadataTests: XCTestCase {
             let metadata = try XCTUnwrap(all.first { $0.id == "previewWhatToShow" })
             XCTAssertLessThan(metadata.frame.minX, filter.frame.minX, "Metadata comes before the Filter")
             let others = all.filter { $0.id != filterID && !$0.id.hasPrefix(filterID) && $0.frame.width > 0 }
-            XCTAssertTrue(others.allSatisfy { $0.frame.minX <= filter.frame.minX || $0.frame.maxX <= filter.frame.maxX },
-                          "nothing sits right of the Filter (segments: \(hasSegments))")
+            XCTAssertTrue(others.contains { $0.id == "readerPin" }, "the pin is drawn (segments: \(hasSegments))")
+            for other in others {
+                XCTAssertLessThanOrEqual(other.frame.maxX, filter.frame.minX + 0.5,
+                                         "\(other.id) sits right of the Filter (segments: \(hasSegments))")
+            }
         }
     }
 }
