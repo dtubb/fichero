@@ -1078,6 +1078,15 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   author) for `SMALL_KINDS`, and move the step to `[models].builder` on its first red check or two empty rounds. Undeclared, a
   small step starts on haiku as before. Test:
   `fichero-builder/tests/test_model_ladder.py::test_small_step_starts_on_pi_role_and_escalates_to_builder_after_first_red`.
+- `local.report.window-carries-open-work` [GAP] (#8417) — a `builder throughput` window counts the in-window share of every
+  check, train and session that overlaps it, not only those that start or end in it: a check or train that crosses an edge
+  adds its minutes inside the window (`check50`, `train50`, session hours), while counts (trains, landings) stay by the row's
+  own time. Test: `fichero-builder/tests/test_throughput.py::test_a_window_counts_the_in_window_share_of_work_that_straddles_its_edge`.
+- `local.report.cost-per-landing-by-step` [GAP] (#8417) — a step's `usd`, `turns` and `seconds` are summed across every attempt
+  and handoff (a handoff no longer drops the first generation's spend), `builder model-report` prints the mean turns, and the
+  throughput window reports `usd_per_landing` and `usd_per_hour` from the sessions' in-window share. Not built: a review
+  session's cost is not yet added to its step. Tests: `fichero-builder/tests/test_dry_run.py::test_a_step_with_a_handoff_keeps_what_the_first_generation_spent`,
+  `fichero-builder/tests/test_throughput.py::test_a_window_counts_the_in_window_share_of_work_that_straddles_its_edge`.
 - `local.small.step-kind-is-recorded` [GAP] (#6116) — every step has a kind, decided by rule from the files and tests its
   brief names and never by a model: `docs` (only docs and specs), `tests` (only test files), `lint` (a lint or warnings
   batch), `mechanical` (only data and generated files, or a rename), `feature` (anything else), and `design` (a spec to
