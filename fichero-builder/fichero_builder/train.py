@@ -93,8 +93,8 @@ def load(rules: dict) -> Cfg:
         raise ValueError('harness.toml [train]: hosted_track is "off", "report" or "on"')
     if cfg.hosted_min_steps < 1:
         raise ValueError("harness.toml [train]: hosted_min_steps is 1 or more")
-    if cfg.overlap not in (1, 2):
-        raise ValueError("harness.toml [train]: overlap is 1 or 2 (never more than two trains)")
+    if cfg.overlap not in (1, 2, 3):
+        raise ValueError("harness.toml [train]: overlap is 1 to 3 (never more than three trains)")
     if not 0 <= cfg.overlap_min_green <= 5:
         raise ValueError("harness.toml [train]: overlap_min_green is 0 to 5 (of the last 5 trains)")
     if cfg.size_floor < 0 or cfg.size_min < 1:

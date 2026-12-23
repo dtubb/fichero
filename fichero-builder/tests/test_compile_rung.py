@@ -126,6 +126,26 @@ def test_compile_not_in_actions_never_asks_github(monkeypatch, tmp_path):
     assert not asked and len(build) == 1
 
 
+def test_one_remote_runner_held_by_a_train_compiles_on_github(monkeypatch, tmp_path):
+    """local.check.compile-on-github-when-the-imac-builds: with one remote build runner, the compile goes to GitHub whenever the iMac's build lock is held or a train waits for it."""
+    import fcntl
+    one = check_tool.Config(**{**HOSTED.__dict__, "build_remotes": ["imac:~/g"], "build_lock": str(tmp_path / "build.lock")})
+    out, asked, build, _ = _hosted(monkeypatch, tmp_path, {"state": "green", "run": 9}, cfg=one)
+    assert out["skipped"] and not asked and not build, "the lock is free: as before, no compile queues on the train's host"
+    f = open(tmp_path / "build.lock", "a")
+    fcntl.flock(f, fcntl.LOCK_EX)
+    try:
+        out, asked, build, _ = _hosted(monkeypatch, tmp_path, {"state": "green", "run": 9}, cfg=one)
+        assert out["ok"] and out["runner"] == "github" and not build and len(asked) == 1
+        out, asked, build, _ = _hosted(monkeypatch, tmp_path, {"state": "red", "run": 9}, cfg=one)
+        assert out["skipped"] and not build, "GitHub red or none: the Mac's lock is held, so nothing queues on it"
+    finally:
+        f.close()
+    (tmp_path / "build.lock.train-1-x").write_text("")  # a train waits (pid 1 is alive)
+    out, asked, build, _ = _hosted(monkeypatch, tmp_path, {"state": "green", "run": 9}, cfg=one)
+    assert out["runner"] == "github" and not build
+
+
 def test_every_ladder_rung_row_names_its_runner(monkeypatch):
     rows = []
     monkeypatch.setattr(check_tool, "ACTIVITY", lambda **f: rows.append(f))

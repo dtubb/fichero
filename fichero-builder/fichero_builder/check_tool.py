@@ -2069,10 +2069,13 @@ def compile_rung(root, changed: list[str], cfg: Config, hosted=None) -> dict:
     """local.train.compile-before-train: with the train on (the ladder skips `build`), a step whose diff has a `[check].build_paths` file is
     compiled once before it boards: build-for-testing, no tests, in its own `<gate>/derived-compile` (never the train's `derived`), under the same build lock and slots as
     every build, so one runs at a time. A compile error is this rung's red and sends the step back to its worker; the row carries the seconds."""
-    if "build" not in SKIP_RUNGS[0] or not cfg.build or not cfg.swift_tests or not cfg.swift_test_target or not any(f.startswith(cfg.build_paths) for f in changed) or (len(rs := _build_hosts(cfg)) == 1 and rs[0] != "local"):  # #8279: one remote build runner is the train's host; a compile there queues on its lock
+    if "build" not in SKIP_RUNGS[0] or not cfg.build or not cfg.swift_tests or not cfg.swift_test_target or not any(f.startswith(cfg.build_paths) for f in changed) or (len(rs := _build_hosts(cfg)) == 1 and rs[0] != "local" and not (hosted and not _build_lock_free(cfg))):  # #8279: one remote build runner is the train's host and a compile there queues on its lock, unless that lock is held or awaited: then GitHub compiles (local.check.compile-on-github-when-the-imac-builds)
         return {"ok": True, "skipped": True, "results": [], "detail": "no per-step compile (no app file, no train, or one remote build runner)"}
     from fichero_builder import build_reap; build_reap.reap(root); t0 = time.time()  # noqa: E702 - local.runner.reap-orphan-worker-builds: an orphaned worker build goes before this one
-    r = (hosted() if hosted else None) or _build_one(root, changed, replace(cfg, parallel_builds=False), _build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
+    if len(rs) == 1 and rs[0] != "local" and not _build_lock_free(cfg):  # the one remote runner is busy: GitHub's answer or no compile, never a queue on its lock
+        r = (hosted() if hosted else None) or {"ok": True, "skipped": True, "results": [], "detail": "no per-step compile (the one build runner is busy and GitHub did not answer green)"}
+    else:
+        r = (hosted() if hosted else None) or _build_one(root, changed, replace(cfg, parallel_builds=False), _build_for_testing_cmd(cfg), "compile", tuple(cfg.build))
     return {**r, "seconds": round(time.time() - t0, 1)}
 
 
@@ -2739,8 +2742,13 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
             lp.with_name(f"{lp.name}.train-{os.getpid()}-linger").touch()
 
 
-def build_lock_free(cfg: Config) -> bool:
-    """No build holds `[check].build_lock` now (local.train.second-train-on-the-first: a second train starts only then)."""
+def build_lock_free(cfg: Config, hosted_slot=None) -> bool:
+    """No build holds `[check].build_lock` now (local.train.second-train-on-the-first: a second train starts only then), or `hosted_slot()`
+    says GitHub has a free macOS slot (local.runner.github-is-a-build-slot)."""
+    return _build_lock_free(cfg) or bool(hosted_slot and hosted_slot())
+
+
+def _build_lock_free(cfg: Config) -> bool:
     if not cfg.build_lock:
         return True
     if cfg.build_lock_per_runner and (hosts := tuple(h for h in _build_hosts(cfg) if h != "local")):  # #7762: a build runner entry with no build on it and no train waiting for it

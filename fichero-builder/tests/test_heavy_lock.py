@@ -316,6 +316,31 @@ def test_a_second_train_sees_the_build_runner_busy_while_a_build_holds_the_lock(
     assert check_tool.build_lock_free(check_tool.Config()), "no build lock: always free"
 
 
+def test_a_held_imac_lock_with_a_free_hosted_slot_is_build_free(state, tmp_path):
+    """local.runner.github-is-a-build-slot: a hosted swift.yml run is a free build runner while fewer than [ci].train_macos_jobs of its jobs run."""
+    from fichero_builder import ci
+
+    class Runs:
+        def __init__(self, running):
+            self.running = running
+
+        def runs(self, workflow):
+            assert workflow == "swift.yml"
+            return [{"id": "1", "status": "in_progress"}, {"id": "2", "status": "completed"}]
+
+        def jobs(self, run_id):
+            return [{"status": "in_progress"}] * self.running + [{"status": "completed"}] if run_id == "1" else [{"status": "in_progress"}]
+    assert ci.Cfg().train_macos_jobs == 3 == ci.load({}).train_macos_jobs
+    assert ci.load({"ci": {"train_macos_jobs": 5}}).train_macos_jobs == 5
+    assert ci.macos_slot_free(Runs(2), ci.Cfg()) and not ci.macos_slot_free(Runs(3), ci.Cfg()), "completed runs and jobs count for nothing"
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    assert check_tool.build_lock_free(cfg, hosted_slot=lambda: False)
+    with check_tool.build_lock(cfg, train=False):
+        assert not check_tool.build_lock_free(cfg)
+        assert not check_tool.build_lock_free(cfg, hosted_slot=lambda: False)
+        assert check_tool.build_lock_free(cfg, hosted_slot=lambda: True)
+
+
 def test_the_slot_count_reads_the_pinned_check_and_probes_a_host_with_two_gate_dirs_once(tmp_path, monkeypatch):
     from fichero_builder import land_tool, queue, work
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
