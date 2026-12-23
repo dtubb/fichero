@@ -2,6 +2,7 @@
 `builder run` starts the worker. The guards are named in words so the writer meets them before they run."""
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 from fichero_builder import brief_tool
@@ -55,3 +56,25 @@ def run(issue_number: int, out, root, *, gh: str = "gh") -> str:
     text = brief(brief_tool.fetch_issue(issue_number, gh=gh), root)
     Path(out).write_text(text)
     return text
+
+
+def spec_touched(root, since: str, head: str) -> dict:
+    """local.check.spec-touched (#8487): red when the diff since...head changes a file a spec names by its `path:line` or test path
+    (`path::test`, or the path in backticks) and leaves that spec file alone. A cheap rung, and part of the DONE prediction."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    r = git("diff", "--name-only", "--no-renames", f"{since}...{head}")
+    if r.returncode:
+        return {"name": "spec-touched", "ok": False, "stdout_tail": "", "stderr_tail": (r.stderr or "git diff failed").strip()[-2000:]}
+    changed = [n for n in r.stdout.splitlines() if n]
+    specs = {n for n in changed if n.startswith(SPECS + "/")}
+    named: dict = {}  # (changed path, spec) -> the first spec line naming it
+    for path in (n for n in changed if n not in specs):
+        for ln in git("grep", "-n", "-F", "-e", f"{path}:", "-e", f"{path}`", head, "--", SPECS).stdout.splitlines():
+            _rev, spec, line, _text = ln.split(":", 3)
+            if spec not in specs:
+                named.setdefault((path, spec), line)
+    found = [f"{path} is named in {spec}:{line}, which the diff leaves alone" for (path, spec), line in sorted(named.items())]
+    msg = ("spec-touched: the diff changes behaviour a spec bullet names without touching that spec; update the bullet (its "
+           "status, a Built note, the test path):\n" + "\n".join(found[:20])) if found else ""
+    return {"name": "spec-touched", "ok": not found, "stdout_tail": f"{len(changed)} files, {len(found)} named in an untouched spec", "stderr_tail": msg}

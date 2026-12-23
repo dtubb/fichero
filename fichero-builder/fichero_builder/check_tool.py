@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -5358,7 +5358,7 @@ def _no_red_row(tree, whole: tuple, cfg: Config) -> dict:
     return {**_skipped("red-on-base"), "stdout_tail": "not required: no changed path is under [check].red_paths"}
 
 
-RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui")  # the ladder below, in order; perf is the nightly's (#8256)
+RUNGS = ("ready", "diff-bound", "spec-touched", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui")  # the ladder below, in order; perf is the nightly's (#8256)
 
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
@@ -5508,7 +5508,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
                                        since=since, pinned=pinned)
         out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
-            ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
+            ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)), ("spec-touched", lambda: spec_tool.spec_touched(root, since, head)),  # #8487
             ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), gate_scan, lane,
                                                       lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only))),
             ("guards", guards_rung),

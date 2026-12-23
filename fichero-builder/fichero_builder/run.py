@@ -140,7 +140,7 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
     contract-current, since-guards) and ruff on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
     changed test files run as the unit rung runs them."""
-    from fichero_builder import autofix, check_tool, queue
+    from fichero_builder import autofix, check_tool, queue, spec_tool
     if merge := merge_refusal(worktree, pinned, head):
         return merge
     cfg = check_tool.load(pinned)
@@ -153,6 +153,8 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
             return ("pinned-checks:\n" + "\n".join(bad))[-3000:]
         if not (d := check_tool.diff_bound(worktree, base, want, cfg)).get("ok"):
             return (d.get("stderr_tail") or "diff-bound: red").strip()[-3000:]
+        if not (d := spec_tool.spec_touched(worktree, base, want)).get("ok"):  # local.check.spec-touched (#8487)
+            return d["stderr_tail"][-3000:]
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
