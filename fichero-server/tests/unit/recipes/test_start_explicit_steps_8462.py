@@ -34,7 +34,7 @@ def hold_the_run(monkeypatch):
 
 RECIPE = {"fichero_recipe": 1, "id": "t/explicit", "version": "0.2.0", "title": "t", "steps": [
     {"id": "lines", "job": "find-lines", "model": {"kraken": "blla", "kraken_version": "bundled"}},
-    {"id": "read", "job": "read-a-line", "model": {"zenodo": "10.5281/zenodo.13788177"}},
+    {"id": "dates", "job": "work-out-dates", "model": {}},  # its own workflow card (a rule extractor), not merged with Kraken's
 ]}
 
 
@@ -84,7 +84,7 @@ def test_a_done_named_step_is_skipped_and_the_others_named_run(client, db, monke
     _save(client, RECIPE)
     _find_lines_done_on_every_page(monkeypatch)
 
-    r = client.post("/api/recipes/project/start", json={"steps": ["lines", "read"]})
+    r = client.post("/api/recipes/project/start", json={"steps": ["lines", "dates"]})
 
     assert r.status_code == 200, r.text
     body = r.json()
@@ -93,7 +93,7 @@ def test_a_done_named_step_is_skipped_and_the_others_named_run(client, db, monke
         body["skipped"], [(run["steps"], run.get("done"), run.get("of")) for run in body["runs"]])
     assert body["started"] is not None
     assert all("lines" not in run["steps"] for run in body["runs"])
-    assert any("read" in run["steps"] for run in body["runs"])
+    assert any("dates" in run["steps"] for run in body["runs"]), body["runs"]
 
 
 def test_a_redo_runs_the_done_step_again(client, db, monkeypatch):
