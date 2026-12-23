@@ -2494,6 +2494,23 @@ def test_a_failed_merge_check_restarts_the_train_that_ran_on(world):
     assert set(states().values()) == {"landed"}
 
 
+def test_a_disjoint_landing_in_the_other_area_keeps_the_running_train_and_its_green_rungs(world):
+    """local.train.areas-run-at-once (#8425): the running train is kept, its one run (the rungs it found green) is not repeated; only the merge is checked."""
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.swift"], "h2": ["builder.py"]})
+    kept = [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-kept"]
+    assert len(kept) == 1 and "no file" in kept[0]["detail"], "the landing names the train it leaves running"
+    assert cancelled == [] and t.trains.count(["l2/2"]) == 1, "no second run: the green rungs stand"
+    assert checks == [["h1", "h2"]], "only the merge check runs over the new tip"
+    assert set(states().values()) == {"landed"}
+
+
+def test_a_landing_that_touches_a_step_file_still_cancels_the_running_train(world):
+    """local.train.areas-run-at-once (#8425): a shared file cancels the running train as before, and its step boards again."""
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.py", "shared.py"], "h2": ["shared.py"]})
+    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"], "the shared file cancels it"
+    assert t.trains.count(["l2/2"]) == 2 and checks == [] and set(states().values()) == {"landed"}
+
+
 def test_the_merge_check_runs_only_the_guards_on_the_merge():
     ran = []
     def merge(heads):

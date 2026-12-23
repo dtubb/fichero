@@ -6436,9 +6436,9 @@ Running at once:
   Expected (#8425, 2026-12-23; train-20261223-093018 was cancelled 2954 s in with "the tip moved" when train-20261223-094941 landed
   in the other area, 49 min of checks thrown away): a running train whose steps' files the landing did not touch keeps its
   rungs and goes on, and is not cancelled. A landing that touches a file one of its steps changed still cancels it, as
-  built before. To build (#8425): `fichero-builder/fichero_builder/area_trains.py` `rebase` keeps the train when the landing's
+  built before. Built (#8425): `fichero-builder/fichero_builder/area_trains.py` `rebase` keeps the train when the landing's
   files (`changed_files` of the landed candidate) and the train's own step files (`changed_files` of each step head) are
-  disjoint, journal row `train-rebase-kept`; with no file lists the cancel is kept. Tests (owed): `fichero-builder/tests/test_train_queue.py::test_a_disjoint_landing_in_the_other_area_keeps_the_running_train_and_its_green_rungs`,
+  disjoint, journal row `train-kept`; with no file lists the cancel is kept. Tests: `fichero-builder/tests/test_train_queue.py::test_a_disjoint_landing_in_the_other_area_keeps_the_running_train_and_its_green_rungs`,
   `::test_a_landing_that_touches_a_step_file_still_cancels_the_running_train`. Not yet: the kept train does not re-merge
   onto the new tip mid-run; it lands on its candidate and the land step's `train_on` merges the head the tip moved past.
   Not yet: not started until a non-Swift step waits over 30 min at the median behind a Swift train with over 75% of trains green (`builder-throughput.md`, "Later, if the metrics say so", #7762).
