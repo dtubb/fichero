@@ -125,35 +125,46 @@ and a list for each; CLI and MCP are generated from them, so the three surfaces 
   A page with no recorded script shows nothing.
 - Wording of a figure keeps rules 2 and 4 of "How a score is shown" (`models.row.shows-what-was-measured`).
 
+## What the person sees
+
+- **Opener:** a model's row in the Models window opens its card; a script chip on the row opens the script card; the
+  search field finds a script or language by name or ISO code; Source settings links a page to its script's card.
+- **Empty:** a model with no measurement shows "Not measured yet" in place of the table; a script or language with no
+  measurement shows its facts and the gap "no reader measured".
+- **Loading:** a card shows its facts first and a "Reading measurements" line until the computed sections arrive.
+- **Error:** if the engine cannot read a card, the card says so in words and keeps what it has; it never shows a blank table.
+- **Acceptance:** after an evaluation run on Amharic pages, the Measured here table of each model compared shows a row for
+  Amharic, Ethiopic, its material and set, and the Ethiopic card lists that model among its readers with the date.
+
 ## Behaviours
 
 - `cards.measurement-row.is-the-unit` — **[GAP]** (#8342) every measured run writes one row per language, script and
   material it measured, with every field in "Measurement row"; a run that measured nothing writes none. *Test (to write):*
-  `fichero-server/tests/unit/evaluation/test_measurement_rows_8342.py`.
+  test_measurement_rows_8342.py (fichero-server/tests/unit/evaluation/).
 - `cards.history-is-kept` — **[GAP]** (#8342) a new run adds a row; the earlier rows stay and the card's headline figure is
   the newest row for that key. *Test (to write):* same file, `test_a_second_run_keeps_the_first_row`.
 - `cards.written-with-the-evaluation` — **[GAP]** (#8342) rows and the evaluation entry are written in one locked, atomic
   replace; a crash between them leaves neither. *Test (to write):* same file.
 - `cards.only-runs-write` — **[GAP]** (#8342) no route, CLI command or MCP tool accepts a figure; every row names its
-  `run`. *Test (to write):* `fichero-server/tests/unit/api/test_no_route_writes_a_card_figure_8342.py`, scanning the
+  `run`. *Test (to write):* test_no_route_writes_a_card_figure_8342.py (fichero-server/tests/unit/api/), scanning the
   OpenAPI file for any write on `/api/cards`.
 - `cards.corpus-and-disagreement-write` — **[GAP]** (#8342, #8335) the corpus harness and the disagreement step write rows
   through `write_measurements`; a run of each on a seeded set adds its rows. *Test (to write):*
-  `fichero-server/tests/unit/evaluation/test_harness_writes_cards_8342.py`.
+  test_harness_writes_cards_8342.py (fichero-server/tests/unit/evaluation/).
 - `cards.script-and-language-computed` — **[GAP]** (#8342) a script card and a language card are built on read from the
   model cards, corpus index, Loove coverage and checked-line counts, and carry the sections in "Script card and
   language card"; the `cards/index` file is rebuilt when missing. *Test (to write):*
-  `fichero-server/tests/unit/evaluation/test_script_and_language_cards_8342.py`.
+  test_script_and_language_cards_8342.py (fichero-server/tests/unit/evaluation/).
 - `cards.truth-levels-not-mixed` — **[GAP]** (#8342, #8336) readers measured against different truth levels are never
   ranked in one list. *Test (to write):* same file.
 - `cards.gaps-are-rules` — **[GAP]** (#8342) each gap sentence comes from a named rule over the card's own data, and a
   fixture with no checked lines, only print and no open reader below 10% CER shows exactly those three. *Test (to
   write):* same file.
 - `cards.one-read-for-all-surfaces` — **[GAP]** (#8342) CLI, MCP and app read the same routes; the generated reference
-  lists them. *Test (to write):* `fichero-mcp/tests/test_mcp_generated.py` and `fichero-cli/tests/` for the card commands.
+  lists them. *Test (to write):* the generated-tool test for the card routes, and a CLI test for the card commands.
 - `cards.shown-in-models-and-source-settings` — **[GAP]** (#8342) the Models window shows the Measured here table and the
   script and language cards; Source settings names the card of a page's script. *Test (to write):*
-  `fichero/Tests/Unit/general/Views/ModelsWindow/MeasuredCardsTests.swift`.
+  MeasuredCardsTests.swift (fichero/Tests/Unit/general/Views/ModelsWindow/).
 
 ## Build order
 
@@ -161,24 +172,24 @@ and a list for each; CLI and MCP are generated from them, so the three surfaces 
 
 #### Step 1.1 — Measurement rows are written with every evaluation (#8342)
 - Behaviours: `cards.measurement-row.is-the-unit`, `cards.history-is-kept`, `cards.written-with-the-evaluation`
-- Tests: fichero-server/tests/unit/evaluation/test_measurement_rows_8342.py (to write)
+- Tests: test_measurement_rows_8342.py (fichero-server/tests/unit/evaluation/) (to write)
 - Size: M
 
 #### Step 1.2 — The corpus harness and the disagreement step write rows; no route takes a figure (#8342, #8335)
 - Behaviours: `cards.corpus-and-disagreement-write`, `cards.only-runs-write`
-- Tests: fichero-server/tests/unit/evaluation/test_harness_writes_cards_8342.py (to write), fichero-server/tests/unit/api/test_no_route_writes_a_card_figure_8342.py (to write)
+- Tests: test_harness_writes_cards_8342.py (fichero-server/tests/unit/evaluation/) (to write), test_no_route_writes_a_card_figure_8342.py (fichero-server/tests/unit/api/) (to write)
 - Depends on: 1.1
 - Size: M
 
 #### Step 1.3 — Script cards and language cards, computed on read, with their gaps (#8342)
 - Behaviours: `cards.script-and-language-computed`, `cards.truth-levels-not-mixed`, `cards.gaps-are-rules`
-- Tests: fichero-server/tests/unit/evaluation/test_script_and_language_cards_8342.py (to write)
+- Tests: test_script_and_language_cards_8342.py (fichero-server/tests/unit/evaluation/) (to write)
 - Depends on: 1.1
 - Size: M
 
 #### Step 1.4 — The routes, then CLI and MCP by generation (#8342)
 - Behaviours: `cards.one-read-for-all-surfaces`
-- Tests: fichero-mcp/tests/test_mcp_generated.py, fichero-cli/tests/ (to write)
+- Tests: the generated-tool test for the card routes, a CLI test for the card commands (to write)
 - Depends on: 1.3
 - Size: S
 
@@ -186,7 +197,7 @@ and a list for each; CLI and MCP are generated from them, so the three surfaces 
 
 #### Step 2.1 — The Measured here table, the script and language cards, the Source settings line (#8342)
 - Behaviours: `cards.shown-in-models-and-source-settings`
-- Tests: fichero/Tests/Unit/general/Views/ModelsWindow/MeasuredCardsTests.swift (to write)
+- Tests: MeasuredCardsTests.swift (fichero/Tests/Unit/general/Views/ModelsWindow/) (to write)
 - Depends on: 1.4
 - Size: M
 
@@ -194,9 +205,9 @@ and a list for each; CLI and MCP are generated from them, so the three surfaces 
 
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
-| Pure rule (Swift) | y | the table and gap wording | `MeasuredCardsTests.swift` |
-| Backend (pytest) | y | rows, history, computed cards, no write route | `fichero-server/tests/unit/evaluation/` |
-| MCP | y | tools generated from the card routes | `fichero-mcp/tests/test_mcp_generated.py` |
+| Pure rule (Swift) | y | the table and gap wording | MeasuredCardsTests (to write) |
+| Backend (pytest) | y | rows, history, computed cards, no write route | the evaluation unit tests |
+| MCP | y | tools generated from the card routes | the generated-tool test |
 | CLI | y | commands generated from the card routes | `fichero-cli/tests/` |
 | Click-around, iPhone, iPad, Load | n | read-only lists; no new interaction | — |
 
