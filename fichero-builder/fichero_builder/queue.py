@@ -3857,7 +3857,7 @@ def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str
 
 
 GATHER_TOLD: list = [0.0]  # the oldest wait a `train-gathering` row was written for: one row a spell
-GATHER_DUE: list = [0.0, 0.0]  # [that oldest wait, when the train was first seen due]: gather_min counts from the second (#8279)
+GATHER_DUE: dict = {}  # area -> (that area's oldest wait, when its train was first seen due): gather_min counts from the second (#8279)
 
 
 def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
@@ -3869,9 +3869,9 @@ def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     if g <= 0 or base_tid or not waiting or len(waiting) >= TRAIN[0].max_steps or any(s.get("train_due") for _l, s in waiting):
         return False
     oldest = min(s.get("train_since", 0) for _l, s in waiting)
-    if GATHER_DUE[0] != oldest:  # `_is_due` asks only once the train is due: the gather wait starts now
-        GATHER_DUE[:] = [oldest, _now()]
-    if _now() - GATHER_DUE[1] >= g * 60:
+    if GATHER_DUE.get(area, (None, 0))[0] != oldest:  # `_is_due` asks only once the train is due: the gather wait starts now
+        GATHER_DUE[area] = (oldest, _now())
+    if _now() - GATHER_DUE[area][1] >= g * 60:
         return False
     near = lone.near(waiting, load(), _ours, TRAIN[0].by_area)
     if near and GATHER_TOLD[0] != oldest:

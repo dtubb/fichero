@@ -35,7 +35,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
     monkeypatch.setattr(area_trains, "RESTARTED", {})
     monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
-    for name, empty in (("GATHER_DUE", [0.0, 0.0]), ("GATHER_TOLD", [0.0]), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
+    for name, empty in (("GATHER_DUE", {}), ("GATHER_TOLD", [0.0]), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
@@ -1241,6 +1241,26 @@ def test_gather_min_counts_from_when_the_train_is_due_not_from_the_oldest_steps_
     assert not queue._is_due(waiting, [], ""), "4 of 5 gather minutes since it was due"
     clock.t += 60
     assert queue._is_due(waiting, [], ""), "gather_min since due is up: it starts with what it has"
+
+
+def test_the_gather_wait_of_two_due_areas_is_kept_per_area_and_each_expires(world):
+    """#8279: `_choose_area` asks `_is_due` for every area each pass; one area's ask must not restart another's gather wait."""
+    tmp, clock = world
+    for n in ("1", "2", "3"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t)
+    lanes[1]["steps"][0].update(state="train", head="h2", train_since=clock.t + 1)
+    lanes[2]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    lanes = queue.load()
+    app, other = [(lanes[0], lanes[0]["steps"][0])], [(lanes[1], lanes[1]["steps"][0])]
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=15, max_steps=4, gather_min=5)
+    assert not queue._is_due(app, [], "", 0, "app") and not queue._is_due(other, [], "", 0, "other"), "both due and gathering"
+    clock.t += 5 * 60
+    assert queue._is_due(app, [], "", 0, "app"), "app's gather_min since it was due is up"
+    assert queue._is_due(other, [], "", 0, "other"), "other's gather wait was not restarted by app's ask"
 
 
 def test_an_area_passed_over_by_three_trains_boards_next(world):
