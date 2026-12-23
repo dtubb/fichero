@@ -4,7 +4,7 @@ WHY: the run's model was set on every card and the route refused any card withou
 'Leave out' in it failed with 'Leave out has no model to choose'.
 """
 
-from fichero_server.recipes.runner import model_for_model_steps
+from fichero_server.recipes.step_model import model_for_model_steps
 
 
 def test_the_model_is_set_on_workflow_steps_and_the_rest_run_as_planned():
