@@ -2314,3 +2314,25 @@ def test_an_infra_result_on_the_build_rung_then_green_gives_a_landed_train(side_
                         rungs_for=lambda hs: ["build", "guards", "unit"], tid="t", infra=True, side_by_side=side_by_side)
     assert r.result == "green" and r.landed == ["l/a", "l/b"] and not r.back
     assert [c for c in calls if c[0] == "build"] == [("build", False), ("build", True)], "one retry, no more"
+
+
+def test_a_whole_tests_rung_that_was_not_run_for_want_of_a_runner_is_run_again_on_the_next_train_for_the_same_candidate(monkeypatch, tmp_path):
+    """#8483, local.train.green-rungs-are-not-run-twice: a train's whole-tests that no runner answered proved nothing and is never
+    kept; the next train over the same candidate runs it, and its green carries the owed dirs, so the step can land."""
+    from fichero_builder import check_tool, journal
+    got = []
+    real = train.real_runners
+    monkeypatch.setattr(train, "real_runners", lambda *a, **k: got.append(real(*a, **k)) or got[-1])
+    answers = [{"ok": False, "infra": True, "exit_code": 1, "stdout_tail": "NOT RUN: no check runner answered: x", "stderr_tail": "", "runs": []},
+               {"ok": True, "exit_code": 0, "stdout_tail": "3 passed", "stderr_tail": "", "runs": [{"ok": True, "stdout_tail": "3 passed"}]}]
+    ran = []
+    monkeypatch.setattr(check_tool, "green_runs", lambda *a, **k: ran.append(a[2]) or answers[len(ran) - 1])
+    rung, head, _ = _real_rung(monkeypatch, tmp_path, [], reuse_train_greens=True, real_kw={"owed": {"h1": ["pkg/tests"]}, "infra": True})
+    got[0][2](["h1"])
+    ok, _ = rung("whole-tests", head)
+    assert ok is False and rung.facts.last.get("infra"), "the first train's whole-tests did not run"
+    rung.facts.last = {}
+    ok, said = rung("whole-tests", head)
+    assert ok is True and ran == [("pkg/tests",)] * 2 and "reused" not in said, "the second train ran it, not a cached result"
+    assert rung.facts.last.get("dirs") == ["pkg/tests"], "its green names the owed dir it ran"
+    assert not [r for r in journal.read() if r.get("state") == "rung-reused"]
