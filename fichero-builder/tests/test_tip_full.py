@@ -118,6 +118,17 @@ def test_the_nightly_whole_swift_runs_on_github_and_files_a_step_on_red(state):
     assert [r["plan"] for r in journal.read() if r["event"] == "tip-full"] == [tip_full.GITHUB] * 3
 
 
+def test_github_failing_mid_fetch_is_one_failed_row_and_no_step(state):
+    import subprocess
+    from fichero_builder import ci
+
+    for exc in (ci.Down("gh api down"), subprocess.TimeoutExpired("gh run view", 120)):
+        def hosted(sha, night, exc=exc):
+            raise exc
+        row = tip_full.run_hosted(hosted, "abc1234567", "2026-12-10", "/wt", _clock())
+        assert row["plan"] == tip_full.GITHUB and row["failed"] == 1 and row["rc"] == 1 and row["steps"] == [] and state == []
+
+
 def test_the_hosted_swift_runs_beside_the_parts_and_never_makes_the_night_red(state):
     cfg = nightly.Cfg((22, 0), (0, 0), "m4", "local", "local", "dev", 14336)
     ok = lambda s: (0, "ok")  # noqa: E731
