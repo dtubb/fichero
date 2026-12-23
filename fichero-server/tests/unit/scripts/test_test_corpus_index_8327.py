@@ -7,8 +7,8 @@ from pathlib import Path
 
 import yaml
 
-_SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "test_corpus_index.py"
-_SPEC = importlib.util.spec_from_file_location("test_corpus_index", _SCRIPT)
+_SCRIPT = Path(__file__).resolve().parents[2] / "corpus_index.py"
+_SPEC = importlib.util.spec_from_file_location("corpus_index", _SCRIPT)
 assert _SPEC and _SPEC.loader
 idx = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = idx

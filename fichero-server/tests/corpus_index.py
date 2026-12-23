@@ -3,7 +3,7 @@
 
 Spec: docs/contributor_manual/specs/testing/test-corpus.md. Engine-free: yaml and jsonschema only.
 
-Run: python3 scripts/test_corpus_index.py <corpus folder>
+Run: python3 fichero-server/tests/corpus_index.py <corpus folder>
 Exit 1 when any set folder has no set.yaml or a set.yaml that fails the schema; nothing is written then.
 """
 
@@ -19,7 +19,7 @@ from pathlib import Path
 import jsonschema
 import yaml
 
-SCHEMA = Path(__file__).resolve().parents[1] / "docs/contributor_manual/specs/testing/set.schema.json"
+SCHEMA = Path(__file__).resolve().parents[2] / "docs/contributor_manual/specs/testing/set.schema.json"
 GENERATED = ("by", "INDEX.md", "GAPS.md")
 
 # ISO 15924 codes a set may name. A code outside this list fails: add it here when a set needs it.
