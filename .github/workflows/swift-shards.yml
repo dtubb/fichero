@@ -4,7 +4,8 @@ name: Swift shards
 # A whole Swift check on hosted macOS runners, beside the iMac and the Pro: the builder dispatches it on a train candidate
 # (inputs `sha` and `ref`), polls the run and reads the result-* artifacts. Report-only on GitHub: it is never a required check.
 # build: build-for-testing once (DerivedData + SwiftPM cached per `ref`, so a candidate starts warm; source mtimes restored for
-#        unchanged blobs so a warm run is incremental; Xcode compilation caching on), enumerate the tests, split them by suite into
+#        unchanged blobs so a warm run is incremental; Xcode compilation caching off and its store never
+#        cached: it filled the disk on restore, #8489; disk freed first; `shards2-` entries only), enumerate the tests, split them by suite into
 #        SHARDS shards, upload the Products (tar, symlinks kept) and the shard lists.
 # shard: download the Products, test-without-building on its own shard, upload the .xcresult summary and the failing cases.
 #        The last shard runs FicheroTests minus every suite named in the other shards, so no test is lost to the split.
@@ -49,34 +50,46 @@ jobs:
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
           sysctl -n hw.ncpu hw.memsize
+      - name: Free disk for the build (#8489)
+        timeout-minutes: 10
+        run: scripts/ci_free_disk.sh
       - name: SwiftPM cache
-        uses: actions/cache@v5
+        id: spm
+        uses: actions/cache/restore@v5  # restore only: the save is the capped step after the build (#8489)
         with:
           path: .ci/SourcePackages
-          key: shards-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: shards2-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: DerivedData cache
         id: dd
         uses: actions/cache/restore@v5
         with:
           path: .ci/DerivedData
-          key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+          key: shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
           restore-keys: |
-            shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-
-            shards-dd-xcode${{ env.XCODE_MAJOR }}-
+            shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-
+            shards2-dd-xcode${{ env.XCODE_MAJOR }}-
       - name: Restore source mtimes for unchanged files
         # A fresh checkout stamps every file with now, which makes Xcode rebuild everything. The manifest saved with the
         # DerivedData holds (blob, mtime, path) per tracked file; a file whose blob is unchanged gets its old mtime back.
         run: |
           echo "T_RESTORED=$(date +%s)" >> "$GITHUB_ENV"
+          rm -rf .ci/DerivedData/CompilationCache.noindex  # never kept (#8489)
+          free="$(df -g / | awk 'NR==2 {print $4}')"
+          if [ "${free:-99}" -lt 10 ]; then
+            echo "::warning title=Swift cache dropped::${free} GB free after the restore; building cold (#8489)"
+            rm -rf .ci/DerivedData
+          fi
           python3 scripts/ci_mtimes.py restore .ci/DerivedData/mtimes.txt
       - name: Build for testing (Dev Local, macOS)
+        id: build
+        timeout-minutes: 60
         run: |
           set -o pipefail
           t0=$(date +%s)
           xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
-            COMPILATION_CACHE_ENABLE_CACHING=YES | tail -n 120
+            COMPILATION_CACHE_ENABLE_CACHING=NO | tail -n 120
           echo "BUILD_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
       - name: Enumerate and split the tests
         run: |
@@ -141,22 +154,44 @@ jobs:
           path: shards/
           retention-days: 3
       - name: Write the mtime manifest
+        id: trim
         run: |
           python3 scripts/ci_mtimes.py save "$DERIVED/mtimes.txt"
-          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex"
+          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex" "$DERIVED/CompilationCache.noindex"
           du -sh "$DERIVED" || true
+          size="$(du -sg .ci 2>/dev/null | awk '{print $1}')"
+          # DerivedData and SwiftPM over 8 GB would not fit the next runner beside a build (#8489)
+          if [ "${size:-0}" -le 8 ]; then echo "save=true" >> "$GITHUB_OUTPUT"; else echo "save=false" >> "$GITHUB_OUTPUT"; fi
       - name: Save DerivedData
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' }}
+        continue-on-error: true  # a cache fault is never a red
         uses: actions/cache/save@v5
         with:
           path: .ci/DerivedData
-          key: shards-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+          key: shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+      - name: Save SwiftPM
+        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' && steps.spm.outputs.cache-hit != 'true' }}
+        continue-on-error: true  # a cache fault is never a red
+        uses: actions/cache/save@v5
+        with:
+          path: .ci/SourcePackages
+          key: shards2-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Times
         if: always()
         env:
           MATCHED: ${{ steps.dd.outputs.cache-matched-key }}
           HIT: ${{ steps.dd.outputs.cache-hit }}
+          BUILD: ${{ steps.build.outcome }}
+          JOB: ${{ job.status }}
         run: |
+          # #8489: the build job's verdict (green, red-build, infra: no compiler ran, cancelled); the shards' result-* stay as they are
+          if [ "$JOB" = "cancelled" ]; then v=cancelled
+          elif [ "$BUILD" = "skipped" ] || [ -z "$BUILD" ]; then v=infra
+          elif [ "$BUILD" != "success" ]; then v=red-build
+          else v=green; fi
+          mkdir -p "$RUNNER_TEMP/verdict"
+          printf '{"verdict": "%s", "job": "build", "head": "%s", "run": "%s", "build": "%s"}\n' "$v" "$CANDIDATE" "$GITHUB_RUN_ID" "$BUILD" > "$RUNNER_TEMP/verdict/verdict.json"
+          cat "$RUNNER_TEMP/verdict/verdict.json"
           {
             echo "### build job"
             echo "- DerivedData cache hit: '$HIT' (matched key: '$MATCHED')"
@@ -164,7 +199,17 @@ jobs:
             echo "- build-for-testing: ${BUILD_SECS:-?}s"
             echo "- pack: ${PACK_SECS:-?}s"
             echo "- job so far: $(( $(date +%s) - ${T_START:-0} ))s"
+            echo "- free disk at the end: $(df -g / | awk 'NR==2 {print $4}') GB"
+            echo "- verdict: **${v}**"
           } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: verdict-build
+          path: ${{ runner.temp }}/verdict/verdict.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   shard:
     name: shard ${{ matrix.shard }}

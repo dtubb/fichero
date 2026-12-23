@@ -234,6 +234,21 @@ it. Spec-change: owner 2026-11-20.
   Acceptance: the second integration push after this lands shows the build step under 10 minutes. The job stays report-only
   and runs the same test plan. Test: `test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`
   (the cache step keeps its name, its package key and both paths).
+  Changed 2026-12-23 for `swift.yml` (#8489; then `tests.yml`'s `swift` job and `swift-shards.yml`'s build job too, through `scripts/ci_free_disk.sh`, with `swift2-`/`shards2-` prefixes and their own verdict artifacts, `swift-verdict` and `verdict-build`; their keys keep the run id and the candidate): 18 of `swift.yml`'s last 30 runs
+  died "No space left on device" while the cache restored (51329517706, 51302878927, 51259664532; four push runs read green
+  under `continue-on-error`), because the entry held `CompilationCache.noindex`, whose sparse store tar writes back in full.
+  `swift.yml` now frees the disk before the restore (the other Xcodes, simulators in the macOS modes, Android, .NET, GHCup,
+  CodeQL), builds with `COMPILATION_CACHE_ENABLE_CACHING=NO` (as `local.pace.xcode-27-caching-and-explicit-modules` says until
+  it is measured), never saves that store, restores with `actions/cache/restore` under a new `swift2-` prefix (an old entry
+  would fill the disk again), builds cold when a restore leaves under 10 GB free, and saves at most one entry per mode per hour
+  (the key ends in the UTC hour, not the run id, so one run's entry no longer pushes the rest out of the 10 GB repository cache),
+  and only an entry of 8 GB or less. A test host that never reached the test runner is rerun once (only that launch fault; a
+  test that ran is never rerun), and every job that got a runner uploads `swift-verdict-<mode>` (green, red-build, red-tests,
+  infra, not-run or cancelled). Tests (`fichero-server/tests/unit/scripts/test_github_ci_files.py`):
+  `test_hosted_swift_jobs_build_without_the_compilation_cache_and_read_only_new_prefix_entries`,
+  `::test_hosted_swift_jobs_free_the_disk_before_the_cache_restores`,
+  `::test_hosted_swift_jobs_never_save_the_compilation_cache_store_and_cap_the_entry_at_8_gb`,
+  `::test_hosted_swift_jobs_upload_a_verdict_whatever_happened`.
 
 - `hosted.swift-on-integration` [PARTIAL] (#8091, manager 2026-12-18; no run of it read yet) — `swift.yml` builds and unit-tests
   the macOS app on every integration push that touches `fichero/`, report-only (`continue-on-error` on a push) until five green runs

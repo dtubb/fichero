@@ -94,7 +94,7 @@ def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_packa
     gated = [s for s in swift["steps"] if s.get("name") not in ("Select Xcode", "Start the memory sampler", "Minutes and peak memory", None)]
     assert gated and all(s["if"] == "steps.xcode.outputs.available == 'true'" for s in gated), "no Xcode: the rest is skipped, not red"
     cache = steps["DerivedData and SwiftPM cache"]
-    assert cache["uses"].startswith("actions/cache@") and "swiftpm/Package.resolved" in cache["with"]["key"]
+    assert cache["uses"].startswith("actions/cache/restore@") and "swiftpm/Package.resolved" in cache["with"]["key"], "restore only: the save is capped (#8489)"
     assert cache["continue-on-error"] is True and cache["timeout-minutes"] <= 10, "a cache fault is a cold build, not a red (#8309)"
     assert {".ci/DerivedData", ".ci/SourcePackages"} <= set(cache["with"]["path"].split())
     build, test = steps["Build (scheme Dev Local, macOS)"]["run"], steps["Swift unit tests"]["run"]
@@ -437,3 +437,68 @@ def test_swift_yml_runs_integration_pushes_report_only_on_free_xcode_27_one_grou
     assert tests["if"].endswith("env.MODE == 'tests'") and "^FicheroTests(/[A-Za-z_][A-Za-z0-9_]*){0,2}" in tests["run"], "a worker's ids are checked"
     assert "${{ inputs.only }}" not in tests["run"], "the input reaches the shell through env only, never inlined"
     assert any(s.get("uses", "").startswith("actions/cache/save") and s["if"].startswith("always()") for s in job["steps"])
+
+
+# #8489: 18 of swift.yml's last 30 runs died "No space left on device" while the DerivedData cache restored: the entry held
+# CompilationCache.noindex, whose sparse store tar writes back in full. Each hosted Swift build job frees the disk first, builds
+# without the compilation cache, never saves that store, reads only the new-prefix entries, saves at most 8 GB, leaves a verdict.
+_SWIFT_BUILD_JOBS = [("swift.yml", "swift", "swift2-"), ("tests.yml", "swift", "swift2-"), ("swift-shards.yml", "build", "shards2-")]
+
+
+def _cache_steps(job):
+    return [(i, s) for i, s in enumerate(job["steps"]) if s.get("uses", "").startswith("actions/cache")]
+
+
+def test_hosted_swift_jobs_build_without_the_compilation_cache_and_read_only_new_prefix_entries():
+    for name, job_id, prefix in _SWIFT_BUILD_JOBS:
+        job = _workflow(name)["jobs"][job_id]
+        builds = [s["run"] for s in job["steps"] if "xcodebuild build" in s.get("run", "")]
+        assert builds, f"{name}: a build step"
+        for run in builds:
+            assert "COMPILATION_CACHE_ENABLE_CACHING=NO" in run and "COMPILATION_CACHE_ENABLE_CACHING=YES" not in run, f"{name}: compilation caching off"
+        caches = _cache_steps(job)
+        assert caches, f"{name}: a cache step"
+        for _, s in caches:
+            keys = [s["with"]["key"]] + s["with"].get("restore-keys", "").splitlines()
+            assert all(k.startswith(prefix) for k in keys), f"{name}: every key and restore-key starts {prefix!r}: {keys}"
+
+
+def test_hosted_swift_jobs_free_the_disk_before_the_cache_restores():
+    script = (ROOT / "scripts/ci_free_disk.sh").read_text()
+    assert "Library/Android" in script and "simctl runtime delete" in script and "keep-simulators" in script and "pwd -P" in script
+    assert "exit 0" in script, "best effort: the clean-up never fails the job"
+    for name, job_id, _ in _SWIFT_BUILD_JOBS:
+        steps = _workflow(name)["jobs"][job_id]["steps"]
+        free = [i for i, s in enumerate(steps) if "scripts/ci_free_disk.sh" in s.get("run", "")]
+        assert free, f"{name}: calls scripts/ci_free_disk.sh"
+        assert free[0] < min(i for i, _ in _cache_steps({"steps": steps})), f"{name}: the disk is freed before the first cache step"
+
+
+def test_hosted_swift_jobs_never_save_the_compilation_cache_store_and_cap_the_entry_at_8_gb():
+    for name, job_id, _ in _SWIFT_BUILD_JOBS:
+        steps = _workflow(name)["jobs"][job_id]["steps"]
+        combined = [s.get("name", s["uses"]) for s in steps if s.get("uses", "").startswith("actions/cache@")]
+        assert not combined, f"{name}: the combined actions/cache saves after the job, past the 8 GB cap: {combined}"
+        saves = [(i, s) for i, s in enumerate(steps) if s.get("uses", "").startswith("actions/cache/save")]
+        assert saves, f"{name}: an explicit save"
+        for i, save in saves:
+            before = [s for s in steps[:i] if "CompilationCache.noindex" in s.get("run", "") and "rm -rf" in s.get("run", "")]
+            assert before, f"{name}: CompilationCache.noindex is removed before the save"
+            capped = [s for s in steps[:i] if s.get("id") and "-le 8" in s.get("run", "") and "save=true" in s.get("run", "")]
+            assert capped and f"steps.{capped[-1]['id']}.outputs.save == 'true'" in save["if"], f"{name}: the save waits for the 8 GB check"
+        restores = [i for i, s in _cache_steps({"steps": steps}) if "DerivedData" in s["with"]["path"] and not s["uses"].startswith("actions/cache/save")]
+        after = [s for s in steps[restores[0] + 1:] if "rm -rf .ci/DerivedData/CompilationCache.noindex" in s.get("run", "")]
+        assert after, f"{name}: a restored entry's store is removed before the build"
+
+
+def test_hosted_swift_jobs_upload_a_verdict_whatever_happened():
+    names = {"swift.yml": "swift-verdict-", "tests.yml": "swift-verdict", "swift-shards.yml": "verdict-build"}
+    for name, job_id, _ in _SWIFT_BUILD_JOBS:
+        steps = _workflow(name)["jobs"][job_id]["steps"]
+        writes = [s for s in steps if "verdict.json" in s.get("run", "") and s.get("if") == "always()"]
+        assert writes, f"{name}: an always() step writes verdict.json"
+        for v in ("green", "red-build", "infra", "cancelled"):
+            assert f"v={v}" in writes[0]["run"], f"{name}: verdict {v}"
+        ups = [s for s in steps if s.get("uses", "").startswith("actions/upload-artifact") and s["with"]["name"].startswith(names[name])]
+        assert ups and ups[0]["if"] == "always()" and "verdict/verdict.json" in ups[0]["with"]["path"], f"{name}: the verdict artifact"
+        assert not ups[0]["with"]["name"].startswith("result-"), "never a result-* name: the builder downloads those as shard results"

@@ -313,6 +313,12 @@ jobs:
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
           echo "available=true" >> "$GITHUB_OUTPUT"
+      # #8489 (as swift.yml): the disk is freed before the restore, the compilation-cache store is never built or cached (its
+      # sparse v9.data filled the disk on restore), only `swift2-` entries are read (every `swift-` entry holds that store).
+      - name: Free disk for the build (#8489)
+        if: steps.xcode.outputs.available == 'true'
+        timeout-minutes: 10
+        run: scripts/ci_free_disk.sh
       # hosted.swift-job-builds-warm: the cache is saved under a new key on EVERY run (the unnamed save step below, `always()`),
       # because a save that waits for green never happens while the base has known Swift reds. The restore takes the newest
       # entry of the same Xcode and package set.
@@ -320,20 +326,26 @@ jobs:
         if: steps.xcode.outputs.available == 'true'
         continue-on-error: true  # a cache fault is a cold build, never a red (#8309)
         timeout-minutes: 10
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5  # restore only: the combined action's post-job save would skip the 8 GB cap (#8489)
         with:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          key: swift2-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
           restore-keys: |
-            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
-            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-
+            swift2-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            swift2-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-
       - name: Restore source mtimes for unchanged files
         # A fresh checkout stamps every file with now, which makes Xcode rebuild everything. The manifest saved with the
         # DerivedData holds (blob, mtime, path) per tracked file; a file whose blob is unchanged gets its old mtime back.
         if: steps.xcode.outputs.available == 'true'
         run: |
+          rm -rf .ci/DerivedData/CompilationCache.noindex  # never kept (#8489), whatever an entry holds
+          free="$(df -g / | awk 'NR==2 {print $4}')"
+          if [ "${free:-99}" -lt 10 ]; then
+            echo "::warning title=Swift cache dropped::${free} GB free after the restore; building cold (#8489)"
+            rm -rf .ci/DerivedData
+          fi
           python3 scripts/ci_mtimes.py restore .ci/DerivedData/mtimes.txt
       - name: Write the mtime manifest
         # Written before the build and the tests, so a failing run still saves it with its cache.
@@ -342,24 +354,51 @@ jobs:
           mkdir -p .ci/DerivedData
           python3 scripts/ci_mtimes.py save .ci/DerivedData/mtimes.txt
       - name: Build (scheme Dev Local, macOS)
+        id: build
         if: steps.xcode.outputs.available == 'true'
+        timeout-minutes: 60
         run: |
           set -o pipefail
+          # COMPILATION_CACHE_ENABLE_CACHING=NO: its store filled the disk (#8489)
           xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
-            COMPILATION_CACHE_ENABLE_CACHING=YES | tail -n 200
+            COMPILATION_CACHE_ENABLE_CACHING=NO | tail -n 200
       - name: Swift unit tests
+        id: tests
         if: steps.xcode.outputs.available == 'true'
+        timeout-minutes: 45
         run: |
           set -o pipefail
           xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             -only-testing:FicheroTests -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
             -clonedSourcePackagesDirPath "$PACKAGES" CODE_SIGNING_ALLOWED=NO | tail -n 200
       - name: Minutes and peak memory
+        id: minutes
         if: always()
+        env:
+          XCODE: ${{ steps.xcode.outputs.available }}
+          BUILD: ${{ steps.build.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          JOB: ${{ job.status }}
         run: |
-          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex"  # not worth caching
+          # not worth caching, and CompilationCache.noindex must never go back in (#8489)
+          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex" "$DERIVED/CompilationCache.noindex"
+          size="$(du -sg .ci 2>/dev/null | awk '{print $1}')"
+          # an entry over 8 GB would not fit the next runner beside a build (#8489)
+          if [ "${size:-0}" -le 8 ]; then echo "save=true" >> "$GITHUB_OUTPUT"; else echo "save=false" >> "$GITHUB_OUTPUT"; fi
+          # #8489: a verdict for every job that got a runner: green, red-build, red-tests, infra (no compiler ran), not-run, cancelled
+          if [ -z "$XCODE" ]; then v=infra
+          elif [ "$XCODE" != "true" ]; then v=not-run
+          elif [ "$JOB" = "cancelled" ]; then v=cancelled
+          elif [ "$BUILD" = "skipped" ] || [ -z "$BUILD" ]; then v=infra
+          elif [ "$BUILD" != "success" ]; then v=red-build
+          elif [ "$TESTS" != "success" ]; then v=red-tests
+          else v=green; fi
+          mkdir -p "$RUNNER_TEMP/verdict"
+          printf '{"verdict": "%s", "mode": "tests", "head": "%s", "run": "%s", "build": "%s", "tests": "%s"}\n' \
+            "$v" "$(git rev-parse HEAD 2>/dev/null)" "$GITHUB_RUN_ID" "$BUILD" "$TESTS" > "$RUNNER_TEMP/verdict/verdict.json"
+          cat "$RUNNER_TEMP/verdict/verdict.json"
           mins=$(( ($(date +%s) - ${SWIFT_JOB_START:-$(date +%s)}) / 60 ))
           mem=$(sort -n "$RUNNER_TEMP/mem_used_mb.txt" 2>/dev/null | tail -1)
           swap=$(sort -n "$RUNNER_TEMP/swap_used_mb.txt" 2>/dev/null | tail -1)
@@ -369,17 +408,28 @@ jobs:
             echo "- peak memory in use: ${mem:-unknown} MB of $(( $(sysctl -n hw.memsize) / 1048576 )) MB"
             echo "- peak swap in use: ${swap:-unknown} MB"
             echo "- Xcodes on the image: $(ls -d /Applications/Xcode*.app 2>/dev/null | xargs -n1 basename | tr '\n' ' ')"
+            echo "- free disk at the end: $(df -g / | awk 'NR==2 {print $4}') GB; cache to save: ${size:-0} GB"
+            echo "- verdict: **${v}**"
           } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: swift-verdict
+          path: ${{ runner.temp }}/verdict/verdict.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       # No `name` and no `if: available`: this one runs after a red build or red tests too (`always()`), which is the point. It
-      # saves only when the cache step ran (Xcode found).
-      - if: always() && steps.xcode.outputs.available == 'true'
+      # saves only when the cache step ran (Xcode found) and the entry is small enough to restore (#8489).
+      - if: always() && steps.xcode.outputs.available == 'true' && steps.minutes.outputs.save == 'true'
         uses: actions/cache/save@v5
+        continue-on-error: true  # a cache fault is never a red
         with:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          key: swift2-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
 
   # hosted.floor-probe-job: started by hand with a floor and a platform. Compiles at that floor and changes no file in the
   # tree: the deployment target is a build setting on the command line, and the client package's `platforms` is edited in this

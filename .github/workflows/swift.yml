@@ -9,8 +9,10 @@ name: swift
 # - A dispatch (the builder: a worker's `builder try --compile` / `--swift-tests`, or the daily iOS Simulator build) runs one
 #   mode on the given head: compile (build-for-testing), tests (build-for-testing + test-without-building, all of
 #   FicheroTests or the given ids), ios-sim (a generic iOS Simulator build).
-# The steps are tests.yml's swift job's: Xcode 27 selected or NOT RUN, DerivedData + SourcePackages cached under a new key
-# on every run (the restore takes the newest), file mtimes restored so a warm build is incremental.
+# The steps are tests.yml's swift job's: Xcode 27 selected or NOT RUN, DerivedData + SourcePackages cached once an hour per
+# mode (the restore takes the newest), file mtimes restored so a warm build is incremental. #8489: the disk is freed before the
+# restore, the compilation-cache store is never built or cached, a test host that never connects is rerun once, and every
+# job leaves a verdict artifact (green | red-build | red-tests | infra | not-run | cancelled).
 run-name: ${{ inputs.key && format('swift {0}', inputs.key) || '' }}
 on:
   push:
@@ -71,23 +73,47 @@ jobs:
           sudo xcode-select -s "$app/Contents/Developer"
           xcodebuild -version
           echo "available=true" >> "$GITHUB_OUTPUT"
+      # #8489: 18 of the last 30 runs died here, "No space left on device" while the cache restored (runs 51329517706,
+      # 51302878927, 51259664532); four of them were push runs that read as green under continue-on-error. Two causes: the image
+      # leaves too little free disk, and the cache held CompilationCache.noindex, whose sparse v9.data store tar writes back in
+      # full. So: free the disk before the restore, build without the compilation cache, never save that store, and read only
+      # the `swift2-` entries (every `swift-` entry carries the store and would fill the disk again).
+      - name: Free disk for the build (#8489)
+        id: disk
+        if: steps.xcode.outputs.available == 'true'
+        timeout-minutes: 10
+        # the macOS modes never boot a simulator; ios-sim builds for the generic destination, which needs the SDK, not a runtime
+        run: scripts/ci_free_disk.sh "$([ "$MODE" = ios-sim ] && echo keep-simulators || true)"
+      - name: Cache hour
+        id: hour
+        if: steps.xcode.outputs.available == 'true'
+        # one save per mode per hour, read by the newest prefix: a warm restore stays close to the tip without a new 1-2 GB entry
+        # on every run (a run-id key filled the repository's 10 GB cache and evicted the rest, #8489)
+        run: echo "hour=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"
       - name: DerivedData and SwiftPM cache
         id: cache
         if: steps.xcode.outputs.available == 'true'
         continue-on-error: true  # a cache fault is a cold build, never a red (#8309)
         timeout-minutes: 10
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5  # restore only: the save is the explicit step below, after the trim
         with:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          key: swift2-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ steps.hour.outputs.hour }}
           restore-keys: |
-            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
-            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-
+            swift2-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            swift2-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-
       - name: Restore source mtimes for unchanged files
         if: steps.xcode.outputs.available == 'true'
         run: |
+          rm -rf .ci/DerivedData/CompilationCache.noindex  # never kept (#8489), whatever an entry holds
+          free="$(df -g / | awk 'NR==2 {print $4}')"
+          if [ "${free:-99}" -lt 10 ]; then
+            # a restore that leaves no room to build is a cold build, never a full disk mid-compile (#8489)
+            echo "::warning title=Swift cache dropped::${free} GB free after the restore; building cold"
+            rm -rf .ci/DerivedData
+          fi
           if [ -d .ci/DerivedData/Build ]; then echo "WARM=restored (warm)" >> "$GITHUB_ENV"; else echo "WARM=none (cold)" >> "$GITHUB_ENV"; fi
           set -o pipefail
           # a warm build's time is its distance from the cache: the changed-file count goes in the summary (#8091)
@@ -98,23 +124,29 @@ jobs:
           mkdir -p .ci/DerivedData
           python3 scripts/ci_mtimes.py save .ci/DerivedData/mtimes.txt
       - name: Build
+        id: build
         if: steps.xcode.outputs.available == 'true'
+        timeout-minutes: 60  # a cold build is about 40 minutes; a stuck one ends here with time left to report
         run: |
           set -o pipefail
           echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+          # COMPILATION_CACHE_ENABLE_CACHING=NO: its store is the multi-GB sparse file that filled the disk (#8489); the cached
+          # DerivedData and the restored mtimes are what keep a warm build incremental
           if [ "$MODE" = "ios-sim" ]; then
             xcodebuild build -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -destination 'generic/platform=iOS Simulator' \
               -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" -skipPackagePluginValidation -skipMacroValidation \
-              CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=YES | tail -n 200
+              CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=NO | tail -n 200
           else
             xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
               -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
               -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
-              COMPILATION_CACHE_ENABLE_CACHING=YES | tail -n 200
+              COMPILATION_CACHE_ENABLE_CACHING=NO | tail -n 200
           fi
           echo "BUILD_END=$(date +%s)" >> "$GITHUB_ENV"
       - name: Swift unit tests
+        id: tests
         if: steps.xcode.outputs.available == 'true' && env.MODE == 'tests'
+        timeout-minutes: 45  # a test host that never connects ends here, not at the job's 90 minutes
         run: |
           set -o pipefail
           args=()
@@ -124,31 +156,93 @@ jobs:
             args+=("-only-testing:$id")
           done
           [ ${#args[@]} -gt 0 ] || args=("-only-testing:FicheroTests")
-          xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
-            "${args[@]}" -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
-            -clonedSourcePackagesDirPath "$PACKAGES" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/tests.log" 2>&1 || rc=$?
+          run_tests() {
+            rc=0
+            xcodebuild test-without-building -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
+              "${args[@]}" -destination 'platform=macOS' -derivedDataPath "$DERIVED" \
+              -clonedSourcePackagesDirPath "$PACKAGES" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/tests.log" 2>&1 || rc=$?
+          }
+          run_tests
+          # #8489: a test host that never reached the test runner ran no test, so it is the machine, not a red: run it once more.
+          # Only these launch faults; a test that ran and failed is never rerun.
+          launch='hung before establishing connection|never began executing tests|Early unexpected exit, operation never finished bootstrapping|Failed to establish communication with the test runner|Test runner exited before starting test execution'
+          if [ "$rc" -ne 0 ] && grep -qE "$launch" "$RUNNER_TEMP/tests.log" && ! grep -qE "recorded an issue|✘ Test |XCTAssert" "$RUNNER_TEMP/tests.log"; then
+            echo "::warning title=Swift test host did not start::rerunning the tests once (#8489)"
+            cp "$RUNNER_TEMP/tests.log" "$RUNNER_TEMP/tests.first.log"
+            echo "TEST_HOST_RETRY=yes" >> "$GITHUB_ENV"
+            run_tests
+          fi
           tail -n 200 "$RUNNER_TEMP/tests.log"
           # the tail names the failing tests, not why: every issue line, so a red says what broke (try_run.details reads these)
           echo "::group::issues"; grep -E "recorded an issue|: error: |XCTAssert|✘ Test " "$RUNNER_TEMP/tests.log" | head -n 300 || true; echo "::endgroup::"
-          exit "${rc:-0}"
+          exit "$rc"
       - name: Minutes
         if: always()
         env:
           CACHE_KEY: ${{ steps.cache.outputs.cache-matched-key }}
         run: |
-          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex"  # not worth caching
           now=$(date +%s)
           {
             echo "### Swift ${MODE} on macOS $(sw_vers -productVersion)"
-            echo "- cache: ${WARM:-not reached}; from run ${CACHE_KEY##*-} (${CACHE_KEY:-no key})"
+            echo "- cache: ${WARM:-not reached}; from ${CACHE_KEY##*-} (${CACHE_KEY:-no key})"
             echo "- since the cache: $(cat "$RUNNER_TEMP/mtimes.txt" 2>/dev/null || echo 'not read')"
             echo "- build minutes: $(( (${BUILD_END:-$now} - ${BUILD_START:-$now}) / 60 ))"
             echo "- job minutes: $(( (now - ${SWIFT_JOB_START:-$now}) / 60 ))"
+            echo "- free disk at the end: $(df -g / | awk 'NR==2 {print $4}') GB"
+            [ -z "${TEST_HOST_RETRY:-}" ] || echo "- the test host did not start the first time; the tests ran once more"
           } >> "$GITHUB_STEP_SUMMARY"
-      - if: always() && steps.xcode.outputs.available == 'true'
+      # #8489: every run that got a runner leaves a verdict the builder and a person can read, whatever happened: green, red
+      # (build or tests), infra (a step before Build failed), not-run (no Xcode 27) or cancelled. A run GitHub never gave a
+      # runner ("not acquired by Runner of type hosted", 11 of the last 30) has no job to write one: its absence is infra.
+      - name: Verdict
+        if: always()
+        env:
+          XCODE: ${{ steps.xcode.outputs.available }}
+          DISK: ${{ steps.disk.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          JOB: ${{ job.status }}
+          HEAD: ${{ inputs.head || github.sha }}
+        run: |
+          if [ -z "$XCODE" ]; then v=infra
+          elif [ "$XCODE" != "true" ]; then v=not-run
+          elif [ "$JOB" = "cancelled" ]; then v=cancelled
+          elif [ "$BUILD" = "skipped" ] || [ -z "$BUILD" ]; then v=infra
+          elif [ "$BUILD" != "success" ]; then v=red-build
+          elif [ "$MODE" = "tests" ] && [ "$TESTS" != "success" ]; then v=red-tests
+          else v=green; fi
+          mkdir -p "$RUNNER_TEMP/verdict"
+          printf '{"verdict": "%s", "mode": "%s", "head": "%s", "run": "%s", "build": "%s", "tests": "%s", "test_host_retry": "%s"}\n' \
+            "$v" "$MODE" "$HEAD" "$GITHUB_RUN_ID" "$BUILD" "$TESTS" "${TEST_HOST_RETRY:-no}" > "$RUNNER_TEMP/verdict/verdict.json"
+          cat "$RUNNER_TEMP/verdict/verdict.json"
+          echo "- verdict: **${v}**" >> "$GITHUB_STEP_SUMMARY"
+          [ "$v" != "infra" ] || echo "::warning title=Swift infra::no compiler ran (a step before Build failed); not a red"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        continue-on-error: true
+        with:
+          name: swift-verdict-${{ inputs.mode || 'tests' }}
+          path: |
+            ${{ runner.temp }}/verdict/verdict.json
+            ${{ runner.temp }}/tests.log
+            ${{ runner.temp }}/tests.first.log
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Trim the cache
+        id: trim
+        if: always() && steps.xcode.outputs.available == 'true'
+        run: |
+          # not worth caching, and CompilationCache.noindex must never go back in (#8489)
+          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex" "$DERIVED/CompilationCache.noindex"
+          size="$(du -sg .ci 2>/dev/null | awk '{print $1}')"
+          echo "- cache to save: ${size:-0} GB" >> "$GITHUB_STEP_SUMMARY"
+          # an entry over 8 GB would not fit the next runner beside a build: keep the last good one instead
+          if [ -d "$DERIVED/Build" ] && [ "${size:-0}" -le 8 ]; then echo "save=true" >> "$GITHUB_OUTPUT"; else echo "save=false" >> "$GITHUB_OUTPUT"; fi
+      - if: always() && steps.xcode.outputs.available == 'true' && steps.trim.outputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
+        continue-on-error: true  # an entry this hour already saved, or a cache fault, is never a red
         with:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          key: swift2-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ steps.hour.outputs.hour }}
