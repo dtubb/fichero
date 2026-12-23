@@ -1019,3 +1019,4 @@ def test_a_step_with_a_handoff_keeps_what_the_first_generation_spent(root):
     run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed, model="sonnet")
     (row,) = [r for r in journal.read() if r["event"] == "step"]
     assert (row["usd"], row["turns"]) == (1.25, 6)
+    assert row["tokens_first"] == 900, "the first generation committed before its handoff: its count stays, not the successor's"

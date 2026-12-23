@@ -250,3 +250,18 @@ def test_a_session_on_builder_code_the_land_branch_moved_past_ends_with_its_step
     queue.save([])
     fake = run_two(state)  # builder_moved says "" (an engine-only landing): the session is kept
     assert [k for _, k, _ in session_rows()] == ["session-kept"]
+
+
+def test_a_step_sums_usd_seconds_and_turns_over_its_attempts_and_keeps_the_first_tokens_first(state):
+    """local.report.cost-per-landing-by-step: a send-back's second DONE adds to the first one's cost; tokens_first stays the first attempt's."""
+    queue.add("m1", "/w/m1", "s1", str(state / "ba"), [7])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(usd=1.0, seconds=60, turns=4, tokens_first=111)
+    queue.save(lanes)
+    run_two_row = {"usd": 0.5, "seconds": 30, "turns": 2, "tokens_first": 999}
+    fake = Fake()
+    fake.row = lambda lane: {"moved": True, **run_two_row} if lane["seq"] in fake.seqs else None
+    fake.procs.row = fake.row
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    (s,) = steps()
+    assert (s["usd"], s["seconds"], s["turns"], s["tokens_first"]) == (1.5, 90, 6, 111)
