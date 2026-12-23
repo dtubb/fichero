@@ -149,6 +149,8 @@ def billed(job: dict, cfg: Cfg) -> float:
 def record(jobs: list[dict], sha: str, cfg: Cfg, seen: set | None = None, workflow: str = "") -> None:
     """One `ci` row `job` per completed job the builder started (by id, once): its billed minutes, or an Xcode Cloud build's hours;
     `workflow` (a file name, "" when not known) says whose minutes they are (#8324)."""
+    if not jobs:
+        return
     have = seen if seen is not None else {r.get("job") for r in journal.read() if r.get("event") == "ci" and r.get("state") == "job"}
     for j in jobs:
         if j.get("id") in have or j.get("status") != "completed":
@@ -173,20 +175,24 @@ def busy_jobs(runs: list[dict], jobs_of: Callable[[str], list[dict]]) -> int:
     return sum(1 for r in runs if r.get("status") != "completed" for j in jobs_of(r["id"]) if j.get("status") != "completed")
 
 
+def _setup_failed(job: dict) -> bool:
+    """A failed job whose first failed step comes before the step that runs the tests or guards (checkout, set-up, install)."""
+    steps = job.get("steps", [])
+    bad = next((i for i, s in enumerate(steps) if s.get("conclusion") == "failure"), None)
+    work = next((i for i, s in enumerate(steps) if TEST_STEP.search(s["name"])), None)
+    return bad is not None and (work is None or bad < work)
+
+
 def runner_fault(jobs: list[dict]) -> str:
-    """#8324: why a failed run is the runner's, not the code's: a job cancelled, timed out or never started, or whose first failed step
-    comes before the step that runs the tests or guards (checkout, set-up, install). '' when a job failed in the tests' own step or the
-    steps are not known."""
+    """#8324: why a failed run is the runner's, not the code's: a job cancelled, timed out or never started, or every failed job failed
+    in set-up (the same test as `_failed`). '' when any job failed in the tests' own step or the steps are not known."""
     for j in jobs:
         if j.get("conclusion") in INFRA:
             return f"{j['conclusion']} ({j.get('name', '')})"
-        if j.get("conclusion") != "failure":
-            continue
-        steps = j.get("steps", [])
-        bad = next((i for i, s in enumerate(steps) if s.get("conclusion") == "failure"), None)
-        work = next((i for i, s in enumerate(steps) if TEST_STEP.search(s["name"])), None)
-        if bad is not None and (work is None or bad < work):
-            return f"step '{steps[bad]['name']}' failed before the tests ran"
+    failed = [j for j in jobs if j.get("conclusion") == "failure"]
+    if failed and all(_setup_failed(j) for j in failed):
+        j = failed[0]
+        return f"step '{next(s['name'] for s in j['steps'] if s.get('conclusion') == 'failure')}' failed before the tests ran"
     return ""
 
 
@@ -365,10 +371,7 @@ def _failed(h: Hosted, check: dict) -> tuple[bool, list[str], list[dict]]:
         return True, [], jobs
     cases, infra = [], bool(jobs)
     for j in jobs:
-        steps = j.get("steps", [])
-        first_bad = next((i for i, s in enumerate(steps) if s["conclusion"] == "failure"), None)
-        first_test = next((i for i, s in enumerate(steps) if TEST_STEP.search(s["name"])), None)
-        if first_bad is not None and (first_test is None or first_bad < first_test):
+        if _setup_failed(j):
             continue  # this job failed setting up
         infra = False
         cases += failing(h.failed_log(check["run_id"], j["id"]))
