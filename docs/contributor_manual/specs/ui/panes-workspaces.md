@@ -212,14 +212,14 @@ itself works (committed c4a22c2b5). The rest are the workspace/pane defects to p
   *Built under `shell.toolbar.ipad-matches-the-mac` and `panes.toolbar.sidebar-pair-once`:* the Chat button is one of
   the Sidebar/Chat pair, drawn in the sidebar column's own bar while the column is up (`SidebarPairHome`,
   `ContentView+SidebarButtons.swift`); the window toolbar has no Chat button except on an iPhone. *Test:*
-  `fichero/Tests/Unit/general/Models/SidebarColumnStateTests.swift::pairInSidebarWhileShown`,
+  `fichero/fichero-core/Tests/FicheroCoreTests/SidebarColumnStateTests.swift::pairInSidebarWhileShown`,
   `::macDeclaresPairOnlyInItsHome`.
 - `panes.sidebar-button.in-sidebar-section` — **[OK]** (#4735) the sidebar toggle button belongs IN
   the sidebar's own top-left section (Xcode-style), not floating in the main window toolbar's
   left group.
   *Built under `panes.toolbar.sidebar-pair-once`:* the sidebar button is declared in the sidebar column's own toolbar
   section while the column is up (`SidebarPairHome.declaredInColumn`, `ContentView.sidebarToolbarContent`). *Test:*
-  `fichero/Tests/Unit/general/Models/SidebarColumnStateTests.swift::macDeclaresPairOnlyInItsHome`,
+  `fichero/fichero-core/Tests/FicheroCoreTests/SidebarColumnStateTests.swift::macDeclaresPairOnlyInItsHome`,
   `::pairInSidebarWhileShown`.
 - `panes.split.asymmetric` — **[OK]** (#4669, #4737) splitting a preview vertically then horizontally
   makes a **2×2 grid of 4**; the CD wants asymmetric nesting ("2 over 1" — two panes on top,
@@ -385,7 +385,7 @@ starting a new one.
   sidebar hidden there were two pairs, because macOS moves the sidebar column's toolbar item into the window toolbar
   when the column collapses, next to the island. *Built:* `ContentView.sidebarToolbarContent` offers its item only
   while the sidebar is shown (`SidebarPairHome.declaredInColumn`, #6558). *Not built:* a look on screen. *Tests:*
-  `Models/SidebarColumnStateTests.swift`.
+  `fichero-core/Tests/FicheroCoreTests/SidebarColumnStateTests.swift`.
 - `panes.chrome.bars-do-not-name-the-selection` — **[OK]** (#4880) (owner 2026-11-13, a screenshot) a pane's bottom bar never
   repeats what is selected: the Inspector's Content, Info, Outline and Order bars carried the selected item's name
   (a test page) as their status line, which the pane head and the toolbar already say. The bar stays
@@ -751,7 +751,7 @@ the browse→read flow down the centre.
   close routes through `\.paneCloseAction` → `removingLeaf(id:)` rather than the legacy `setPaneVisible`
   Bool. Split-then-close-both is fixed by reordering the PaneHead close ladder so an active in-slot
   split collapses by one before the leaf is removed. Pinned:
-  `Tests/Unit/general/Models/PaneListTests.swift` ("closing a pane removes ONLY that pane…",
+  `fichero-core/Tests/FicheroCoreTests/PaneListTests.swift` ("closing a pane removes ONLY that pane…",
   "…collapses to the survivor — the row does not disappear") + `PaneInstanceIndependenceTests`.
 - `panes.head.one-menu-button` — **[PARTIAL]** (#6741, #7103; app; owner 2026-11-19, refined the same day, and 2026-11-27; spec-change: owner) every pane's
   head has, at its far left, one button showing the pane's kind icon (a photograph for Source, a list for Items, a book for
@@ -1124,7 +1124,7 @@ math, not a mounted pane" lesson.
 
 - `panes.model.per-pane-scope-and-kind-unread` — **[BROKEN]** (#4887) the pane MODEL already
   carries per-pane fields — `PaneScope` (`libraryId`, `documentId`, `folderId`) and
-  `PaneConfig.libraryContentKind` (both `fichero/fichero/Models/PaneList.swift`) — but nothing
+  `PaneConfig.libraryContentKind` (both `fichero/fichero-core/Sources/FicheroCore/PaneList.swift`) — but nothing
   in the LIVE rendering reads them. Verified on disk: `PaneConfig.libraryContentKind`
   (`PaneList.swift:79`) is written at `init` and read in exactly one place outside its own
   struct — `WorkspaceLayoutPreview.swift:95`, a layout-preview thumbnail label, never the live
@@ -1682,7 +1682,7 @@ tests miss.
 
 #### Step 5.2 — any pane shows any view; three or more panes; a hidden pane comes back where it was (#4722, #4724, #4887, #5233, #4689, #5027)
 - Behaviours: `panes.open-view-arbitrarily`, `panes.compose-three-plus`, `panes.model.per-pane-scope-and-kind-unread`, `panes.options-per-pane-still-shared`, `panes.visibility.hidden-pane-returns-into-its-split`
-- Tests: fichero/Tests/Unit/general/Models/PaneListTests.swift, fichero/Tests/Unit/general/Models/PaneHideShowRoundTripTests.swift, PaneScopeAndKindReadTests.swift (not yet written)
+- Tests: fichero/fichero-core/Tests/FicheroCoreTests/PaneListTests.swift, fichero/Tests/Unit/general/Models/PaneHideShowRoundTripTests.swift, PaneScopeAndKindReadTests.swift (not yet written)
 - Depends on: 5.1
 - Size: M
 
@@ -2419,7 +2419,7 @@ is the source for the manuals' workspace screenshots. (As of 2026-09-16 the buil
 - `panes.head.kind-name-comes-from-the-kind` **[GAP]** (#5062): a pane head's kind chooser always shows the name of the kind the pane really is, because the name comes from the kind and is never passed separately.
 - `panes.inspector.sidebar-material` **[GAP]** (#5226): the Inspector column (and its tab strip) sits on the same translucent system material as the sidebar, as Xcode's inspector and NetNewsWire do, so both side columns look like one family in light and dark mode with text contrast intact.
 - `shell.inspector.toggle-reachable-on-ipad` **[OK]** (#6561; owner, on an iPad mini, 2026-11-12): on the iPad the Show/Hide Inspector button is in the content's navigation bar, beside the pane toggles, so the docked Inspector can be closed and brought back, as the Mac's toolbar button does. It used to be an item of the Inspector column's own toolbar, the Mac's place for it, and the iPad's docked column has no bar to draw it in. The Mac is unchanged. *Built:* `InspectorToggleHome` (the Mac's docked column, else the content bar), read by both toolbars. *Test:* `InspectorToggleHomeTests`. *Test:* `fichero/Tests/Unit/general/Views/Inspector/InspectorToggleHomeTests.swift::anIPadDockedInspectorIsToggledFromTheContentBar`, `::theMacDockedInspectorCarriesItsOwnToggle`.
-- `shell.toolbar.ipad-matches-the-mac` **[OK]** (#6563; owner, on an iPad mini, 2026-11-12): the iPad's bars carry what the Mac's toolbar does. The top of the sidebar has the Mac's Sidebar/Chat pair in place of the system toggle, and the pair moves to the content bar while the sidebar is hidden (`SidebarPairHome`; an iPhone keeps the system's own). The content bar has Back/Forward at its leading edge and search at its far right, with the search options as a submenu of the bar's overflow menu rather than a second loupe. The pane group has no Chat toggle wherever the pair is drawn. On the iPad the pair sits at the leading edge of the sidebar's bar and, with the sidebar hidden, at the content bar's leading edge ahead of Back/Forward, in the bar's own capsule; each glyph fits inside its pill (`.body` in 32 × 28 on iOS, `.title3` in 28 × 24 on the Mac). On iOS Show/Hide Items, Source and Reader are the Workspaces menu's first section, not a group in the bar (`PaneToggleHome`), so the bar reads Workspaces, the Inspector toggle, then search at the far right, and search stays whether the Inspector is open or not (owner, 2026-11-13). With that room the centre island is drawn on an iPad mini with both side columns open. *Not met:* the owner wants search in a capsule apart from the Inspector toggle; iPadOS keeps the "…" overflow button with search and draws the item before them in the same capsule, and no spacer, placement or pin parted them. When the bar is tight the Inspector toggle, search and the centre island stay, and the model chip, the bars capsule and the Workspaces menu overflow first; on the iPad the island is the bar's only centre item and its neighbours are secondary actions (`ContentView.islandNeighbourPlacement`). *Seen on the iPad 2026-11-12:* the pair, Back/Forward, search far right and the options in the overflow. *Test:* `fichero/Tests/Unit/general/Models/SidebarColumnStateTests.swift` (the pair's home), `fichero/Tests/Unit/general/Views/Shell/ToolbarGroupingTests.swift::exactlyFourPrincipalItems`. The item under Not met is now `shell.toolbar.ipad-search-in-its-own-capsule`.
+- `shell.toolbar.ipad-matches-the-mac` **[OK]** (#6563; owner, on an iPad mini, 2026-11-12): the iPad's bars carry what the Mac's toolbar does. The top of the sidebar has the Mac's Sidebar/Chat pair in place of the system toggle, and the pair moves to the content bar while the sidebar is hidden (`SidebarPairHome`; an iPhone keeps the system's own). The content bar has Back/Forward at its leading edge and search at its far right, with the search options as a submenu of the bar's overflow menu rather than a second loupe. The pane group has no Chat toggle wherever the pair is drawn. On the iPad the pair sits at the leading edge of the sidebar's bar and, with the sidebar hidden, at the content bar's leading edge ahead of Back/Forward, in the bar's own capsule; each glyph fits inside its pill (`.body` in 32 × 28 on iOS, `.title3` in 28 × 24 on the Mac). On iOS Show/Hide Items, Source and Reader are the Workspaces menu's first section, not a group in the bar (`PaneToggleHome`), so the bar reads Workspaces, the Inspector toggle, then search at the far right, and search stays whether the Inspector is open or not (owner, 2026-11-13). With that room the centre island is drawn on an iPad mini with both side columns open. *Not met:* the owner wants search in a capsule apart from the Inspector toggle; iPadOS keeps the "…" overflow button with search and draws the item before them in the same capsule, and no spacer, placement or pin parted them. When the bar is tight the Inspector toggle, search and the centre island stay, and the model chip, the bars capsule and the Workspaces menu overflow first; on the iPad the island is the bar's only centre item and its neighbours are secondary actions (`ContentView.islandNeighbourPlacement`). *Seen on the iPad 2026-11-12:* the pair, Back/Forward, search far right and the options in the overflow. *Test:* `fichero/fichero-core/Tests/FicheroCoreTests/SidebarColumnStateTests.swift` (the pair's home), `fichero/Tests/Unit/general/Views/Shell/ToolbarGroupingTests.swift::exactlyFourPrincipalItems`. The item under Not met is now `shell.toolbar.ipad-search-in-its-own-capsule`.
 - `shell.toolbar.ipad-search-in-its-own-capsule` — **[GAP]** (#6563; app, iPadOS) split from
   `shell.toolbar.ipad-matches-the-mac` (manager 2026-11-27 retag); what that line left: on the iPad, search in a
   capsule apart from the Inspector toggle (iPadOS draws the item before the overflow button in the same capsule, and
