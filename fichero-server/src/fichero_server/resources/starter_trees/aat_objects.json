@@ -1,0 +1,13 @@
+{
+  "id": "aat_objects",
+  "tree": "thing_category",
+  "title": {"en": "Objects (after the Art & Architecture Thesaurus)", "es": "Objetos (según el Art & Architecture Thesaurus)"},
+  "categories": [
+    {"key": "objects", "label": {"en": "Objects", "es": "Objetos"}, "parent": null, "aat": null},
+    {"key": "statues", "label": {"en": "Statues", "es": "Estatuas"}, "parent": "objects", "aat": "300047600"},
+    {"key": "vestments", "label": {"en": "Liturgical vestments", "es": "Vestiduras litúrgicas"}, "parent": "objects", "aat": null},
+    {"key": "chasubles", "label": {"en": "Chasubles", "es": "Casullas"}, "parent": "vestments", "aat": null},
+    {"key": "albs", "label": {"en": "Albs", "es": "Albas"}, "parent": "vestments", "aat": null},
+    {"key": "furniture", "label": {"en": "Furniture", "es": "Mobiliario"}, "parent": "objects", "aat": null}
+  ]
+}
