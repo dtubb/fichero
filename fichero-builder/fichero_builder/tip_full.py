@@ -13,6 +13,7 @@ from fichero_builder import check_tool, ci, journal, train
 
 LANE = "base-reds-now"
 SERVER = "server"
+GITHUB = "github-swift"  # the whole Swift plan on a hosted runner; not one of PLANS (the build machine runs those)
 # (plan name in the journal, the Xcode test plan, the destination); the server suite has no Xcode plan
 SWIFT_PLANS = (
     ("mac-unit", "fichero", "platform=macOS"),
@@ -60,9 +61,41 @@ def queue_steps(plan: str, sha: str, new: list[str], tree: str, night: str) -> l
     return steps
 
 
+def _report(plan: str, rc: int, out: str, sha: str, night: str, tree: str, seconds: int, **extra) -> dict:
+    """One plan's whole output kept as a log, its failing cases listed as base reds, one step per suite of the new ones, one `tip-full` row."""
+    from fichero_builder import nightly
+    try:
+        log = str(nightly.keep_log(night, f"tip-{plan}", out))
+    except OSError as e:
+        log, out = "", f"{out}\nlog not kept: {e}"
+    tests, failed = summarize(plan, rc, out)
+    new: list[str] = []
+    if failed:
+        keep = (lambda ids: check_tool._keep_base_reds(ids, sha, "", plan, check_tool.BASE_REDS_FILE)) if plan == SERVER else \
+               (lambda ids: check_tool._keep_base_reds(ids, sha, lambda c: train._failure_line(c, out), plan, train.BASE_REDS))
+        new = keep(failed)
+    steps = queue_steps(plan, sha, new, tree, night) if new else []
+    return journal.append("tip-full", plan=plan, sha=sha, night=night, tests=tests, failed=len(failed), seconds=seconds, rc=rc,
+                          log=log, steps=steps, detail=", ".join(failed)[:300], **extra)
+
+
+def run_hosted(hosted: Callable[[str, str], tuple], sha: str, night: str, tree: str, clock: Callable[[], float] = time.monotonic) -> dict:
+    """ci.nightly-swift-whole-on-github: the whole Swift plan (every FicheroTests case) on a hosted macOS runner at `sha`.
+    `hosted(sha, night) -> (state green|red|none, run id, the failed jobs' log)`. A red files steps as `run` does; a GitHub that did not
+    answer (`none`) is one failed row naming why and files no step. Nothing waits on it: it is a row and steps, never a red night."""
+    t0 = clock()
+    try:
+        state, run_id, log = hosted(sha, night)
+    except (RuntimeError, OSError, ValueError) as e:
+        state, run_id, log = "none", "", f"{type(e).__name__}: {e}"
+    if state == "none":
+        return journal.append("tip-full", plan=GITHUB, sha=sha, night=night, tests=0, failed=1, seconds=round(clock() - t0), rc=1, log="", steps=[],
+                             detail=f"GitHub gave no result: {log}"[:300], run=run_id)
+    return _report(GITHUB, 0 if state == "green" else 1, log, sha, night, tree, round(clock() - t0), run=run_id)
+
+
 def run(runner: Callable[[str, str, str], tuple], sha: str, night: str, tree: str, clock: Callable[[], float] = time.monotonic) -> dict:
     """Each plan on `sha` in order; a runner that cannot run is a red row with its reason, never a skipped plan. Returns {plan: row}."""
-    from fichero_builder import nightly
     rows = {}
     for plan in PLANS:
         t0 = clock()
@@ -70,20 +103,7 @@ def run(runner: Callable[[str, str, str], tuple], sha: str, night: str, tree: st
             rc, out = runner(plan, sha, night)
         except (RuntimeError, OSError, ValueError) as e:
             rc, out = 1, f"{type(e).__name__}: {e}"
-        seconds = round(clock() - t0)
-        try:
-            log = str(nightly.keep_log(night, f"tip-{plan}", out))
-        except OSError as e:
-            log, out = "", f"{out}\nlog not kept: {e}"
-        tests, failed = summarize(plan, rc, out)
-        new: list[str] = []
-        if failed:
-            keep = (lambda ids: check_tool._keep_base_reds(ids, sha, "", plan, check_tool.BASE_REDS_FILE)) if plan == SERVER else \
-                   (lambda ids: check_tool._keep_base_reds(ids, sha, lambda c: train._failure_line(c, out), plan, train.BASE_REDS))
-            new = keep(failed)
-        steps = queue_steps(plan, sha, new, tree, night) if new else []
-        rows[plan] = journal.append("tip-full", plan=plan, sha=sha, night=night, tests=tests, failed=len(failed), seconds=seconds, rc=rc,
-                                    log=log, steps=steps, detail=", ".join(failed)[:300])
+        rows[plan] = _report(plan, rc, out, sha, night, tree, round(clock() - t0))
     return rows
 
 

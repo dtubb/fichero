@@ -96,3 +96,32 @@ def test_a_tip_runner_that_blocks_never_holds_the_publish(state):
     r = nightly.Runners(head=lambda: "s", check=ok, dmg=ok, smoke=ok, publish=publish, text=lambda m: None, test_list=lambda s: "t", tip=tip, tree="/wt")
     assert nightly.run_night(cfg, r, "abc1234567", "2026-12-10", lambda m: pytest.fail(m)) is True and published == [1]
     assert len([x for x in journal.read() if x["event"] == "tip-full"]) == 5, "the night's process waits for the tip run at its very end"
+
+
+def test_the_nightly_whole_swift_runs_on_github_and_files_a_step_on_red(state):
+    seen = []
+    red = "Test Case '-[BarTests testZ]' failed (0.1 seconds).\nExecuted 40 tests, with 1 failures\n"
+
+    def hosted(sha, night):
+        seen.append((sha, night))
+        return "red", "77", red
+    row = tip_full.run_hosted(hosted, "abc1234567", "2026-12-10", "/wt", _clock())
+    assert seen == [("abc1234567", "2026-12-10")] and row["plan"] == tip_full.GITHUB and row["failed"] == 1 and row["run"] == "77"
+    assert [a[0] for a in state] == ["base-reds-now"] and len(row["steps"]) == 1
+    assert "-[BarTests testZ]" in next(journal.STATE.joinpath("base-reds-now").glob("*github*")).read_text()
+    assert json.loads((journal.STATE / "base-reds.json").read_text())["-[BarTests testZ]"]["plan"] == tip_full.GITHUB
+    state.clear()
+    green = tip_full.run_hosted(lambda s, n: ("green", "78", ""), "def", "2026-12-11", "/wt", _clock())
+    assert green["failed"] == 0 and state == []
+    none = tip_full.run_hosted(lambda s, n: ("none", "", "Actions not usable"), "ghi", "2026-12-12", "/wt", _clock())
+    assert none["failed"] == 1 and none["rc"] == 1 and state == [], "GitHub not answering is a red row, not a test to fix"
+    assert [r["plan"] for r in journal.read() if r["event"] == "tip-full"] == [tip_full.GITHUB] * 3
+
+
+def test_the_hosted_swift_runs_beside_the_parts_and_never_makes_the_night_red(state):
+    cfg = nightly.Cfg((22, 0), (0, 0), "m4", "local", "local", "dev", 14336)
+    ok = lambda s: (0, "ok")  # noqa: E731
+    r = nightly.Runners(head=lambda: "s", check=ok, dmg=ok, smoke=ok, publish=ok, text=lambda m: None, test_list=lambda s: "t",
+                        hosted_swift=lambda s, n: ("red", "5", SWIFT_RED), tree="/wt")
+    assert nightly.run_night(cfg, r, "abc1234567", "2026-12-10", lambda m: pytest.fail(m)) is True
+    assert [x["plan"] for x in journal.read() if x["event"] == "tip-full"] == [tip_full.GITHUB]
