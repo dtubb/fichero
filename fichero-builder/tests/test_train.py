@@ -2275,3 +2275,12 @@ def test_local_train_files_are_the_candidates_diff_a_head_with_an_empty_diff_is_
     assert boarded == [["b"]] and res.landed == ["l/a", "l/b"] and res.steps == ["l/a", "l/b"] and res.result == "green"
     only = train_files.run_train(train.run_train, [{"key": "l/a", "head": "a"}], lambda h: True, merge=lambda hs: 1 / 0, rung=lambda n, c, only=(): 1 / 0, rungs_for=lambda hs: ["unit"], tid="t")
     assert only.landed == ["l/a"] and only.result == "green" and not only.rungs
+
+
+def test_a_green_whole_tests_rerun_credits_the_dirs_of_the_red_run_on_the_same_candidate_only():
+    """local.train.flaky-cases (#8422): the rerun of the flaky cases records no dirs; the red run on the same candidate did."""
+    red = {"name": "whole-tests", "ok": False, "on": "c1", "dirs": ["fichero-builder/tests"]}
+    other = {"name": "whole-tests", "ok": False, "on": "c2", "dirs": ["other/tests"]}
+    row = train.credit_dirs({"name": "whole-tests", "ok": True, "on": "c1"}, [other, red])
+    assert row["dirs"] == ["fichero-builder/tests"]
+    assert "dirs" not in train.credit_dirs({"name": "whole-tests", "ok": False, "on": "c1"}, [red])
