@@ -38,7 +38,7 @@ from fichero_server.models.knowledge import (
     KnowledgeClaim,
     ProvenanceKind,
 )
-from fichero_server.models.packed_words import pack_line_words
+from fichero_server.models.packed_words import save_packed
 from fichero_server.models.segments import (
     Segment,
     SegmentPass,
@@ -632,7 +632,7 @@ def _convert_one(db: Any, artifact: Artifact) -> tuple[SegmentPass, list[Segment
     db.save(pass_row)
     # ONE batch: a dense page is 20,000 rows, and `save_many` joins the ambient transaction, so the rows and this
     # action's audit commit together. A line's flat words go on the line (`source.words.packed-per-line`).
-    db.save_many(pack_line_words(rows))
+    save_packed(db, rows)
 
     # Slice 10 (#4930): the converted page's `as-written` order, IN THIS
     # TRANSACTION. Atomic or absent: a page that converted and then failed to get
