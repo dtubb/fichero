@@ -68,7 +68,7 @@ def spec_touched(root, since: str, head: str) -> dict:
         return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
     r = git("diff", "--name-only", "--no-renames", f"{since}...{head}")
     if r.returncode:
-        return {"name": "spec-touched", "ok": False, "stdout_tail": "", "stderr_tail": (r.stderr or "git diff failed").strip()[-2000:]}
+        return {"name": "spec-touched", "ok": False, "git_error": True, "stdout_tail": "", "stderr_tail": (r.stderr or "git diff failed").strip()[-2000:]}
     changed = [n for n in r.stdout.splitlines() if n]
     specs = {n for n in changed if n.startswith(SPECS + "/")}
     named: dict = {}  # (changed path, spec) -> the first spec line naming it

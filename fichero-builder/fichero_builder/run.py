@@ -153,7 +153,7 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
             return ("pinned-checks:\n" + "\n".join(bad))[-3000:]
         if not (d := check_tool.diff_bound(worktree, base, want, cfg)).get("ok"):
             return (d.get("stderr_tail") or "diff-bound: red").strip()[-3000:]
-        if not (d := spec_tool.spec_touched(worktree, base, want)).get("ok"):  # local.check.spec-touched (#8487)
+        if not (d := spec_tool.spec_touched(worktree, base, want)).get("ok") and not d.get("git_error"):  # local.check.spec-touched (#8487); a setup failure is the ladder's
             return d["stderr_tail"][-3000:]
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
