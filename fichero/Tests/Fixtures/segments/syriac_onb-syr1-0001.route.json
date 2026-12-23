@@ -20,6 +20,8 @@
    "has_original": true,
    "transformation": null,
    "ground_truth": false,
+   "import_made": "machine",
+   "import_description": "Creator: escriptorium",
    "working": true,
    "working_basis": "newest-machine-unchosen",
    "drawn": true,

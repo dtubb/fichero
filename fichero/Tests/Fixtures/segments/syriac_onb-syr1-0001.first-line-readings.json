@@ -245,7 +245,7 @@
    "level": null,
    "provenance_kind": "external_import",
    "created_by": "historian",
-   "machine_confidence": null,
+   "machine_confidence": 0.963325,
    "char_confidences": null,
    "char_positions": null,
    "bands": null,

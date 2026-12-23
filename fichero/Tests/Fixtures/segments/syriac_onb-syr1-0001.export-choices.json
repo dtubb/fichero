@@ -124,6 +124,11 @@
     "why": "hOCR has no place for an editorial mark on a reading"
    },
    {
+    "what": "a reading's confidence",
+    "count": 3,
+    "why": "hOCR has no place for the confidence of a reading"
+   },
+   {
     "what": "baseline",
     "count": 12,
     "why": "hOCR's baseline is a polynomial relative to the line's box, not a polyline, so a polyline baseline cannot be written without inventing a fit"
