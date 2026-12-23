@@ -13935,6 +13935,27 @@
         "response_model": "StartSheet"
       },
       {
+        "method": "GET",
+        "path": "/training/tree",
+        "operation_id": "training_tree_api_training_tree_get",
+        "summary": "The project's training tree: each row's state and the editors' truth",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "TrainingTree"
+      },
+      {
         "method": "POST",
         "path": "/training/vision-lora",
         "operation_id": "start_vision_lora_training_api_training_vision_lora_post",
