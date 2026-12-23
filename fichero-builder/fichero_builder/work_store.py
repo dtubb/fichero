@@ -7,6 +7,8 @@ import re
 import subprocess
 from typing import Callable, Protocol, runtime_checkable
 
+from fichero_builder import closure
+
 
 class StoreError(RuntimeError):
     pass
@@ -63,7 +65,7 @@ class GithubStore:
         self.run(*args)
 
     def close(self, issue: int, residue: str) -> None:
-        self.run("issue", "close", str(issue), "--comment", residue)
+        self.run(*closure.close_argv(issue, closure.decide(labels=[], why="work store"), comment=residue))
 
     def create(self, milestone: str, title: str, body: str, labels: list[str]) -> int:
         args = ["issue", "create", "--milestone", milestone, "--title", title, "--body", body]

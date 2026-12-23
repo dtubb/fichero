@@ -11,7 +11,7 @@ import json
 import re
 from pathlib import Path
 
-from fichero_builder import client
+from fichero_builder import client, closure
 
 LABEL = "Build warnings"
 MILESTONE = "performance-sweep"
@@ -159,7 +159,8 @@ def file_issues(rows: list[dict], measured: set, run: str, gh) -> list[int]:
     for key, issue in open_by_key.items():
         _, source, platform, _kind = key.split(":", 3)
         if key not in live and (source, platform) in measured:
-            gh("issue", "close", str(issue["number"]), "--comment", f"This kind reached zero in run {run}.")
+            gh(*closure.close_argv(issue["number"], closure.decide(labels=[x["name"] for x in issue.get("labels") or []], why="measured"),
+                                   comment=f"This kind reached zero in run {run}."))
     return new
 
 

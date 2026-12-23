@@ -18,9 +18,12 @@ from __future__ import annotations
 import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "fichero-builder"))
+from fichero_builder import closure  # noqa: E402  (#8414: the one closure decision)
 SPECS = ROOT / "docs" / "contributor_manual" / "specs"
 TRIAGED = "## Triaged from the backlog (2026-10-04)"
 FUTURE = "## Future (ideas, not scheduled)"
@@ -70,6 +73,16 @@ def gh(*args: str) -> None:
     subprocess.run(["gh", *args], check=False, capture_output=True)
 
 
+def close(number: str, why: str, reason: str, comment: str) -> None:
+    """#8414: through the one closure decision, on the labels read now (needs-your-test is never closed)."""
+    labels = subprocess.run(["gh", "issue", "view", number, "--json", "labels", "--jq", ".labels[].name"], check=False, capture_output=True, text=True).stdout.split()
+    d = closure.decide(labels=labels, why=why, behaviours=closure.owning(ROOT).get(int(number), []))
+    if d.action == "close":
+        gh(*closure.close_argv(number, d, reason=reason, comment=comment))
+    else:
+        print(f"#{number}: left open ({d.comment or 'labelled needs-your-test'})")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("tsv")
@@ -97,9 +110,9 @@ def main() -> int:
             action = f"idea -> {path.relative_to(ROOT) if path else '?'} Future; close"
             if args.apply and path:
                 add_under(path, FUTURE, f"- (#{number}) {note}")
-                gh("issue", "close", number, "--reason", "not planned", "--comment",
-                   f"Kept as an idea in {path.relative_to(ROOT)} (Future), not scheduled work. Closed in "
-                   "backlog triage 2026-10-04; it becomes work again when a spec behaviour picks it up.")
+                close(number, "not planned", "not planned",
+                      f"Kept as an idea in {path.relative_to(ROOT)} (Future), not scheduled work. Closed in "
+                      "backlog triage 2026-10-04; it becomes work again when a spec behaviour picks it up.")
         elif decision == "DONE":
             if AWAITS.search(note) or AWAITS.search(target):
                 action = "label needs-your-test"
@@ -108,13 +121,13 @@ def main() -> int:
             else:
                 action = "close completed"
                 if args.apply:
-                    gh("issue", "close", number, "--reason", "completed", "--comment",
-                       f"Closed in backlog triage 2026-10-04: done. Evidence: {target}. {note}")
+                    close(number, "done", "completed",
+                          f"Closed in backlog triage 2026-10-04: done. Evidence: {target}. {note}")
         elif decision in ("OBSOLETE", "DUPLICATE"):
             action = "close not planned"
             if args.apply:
-                gh("issue", "close", number, "--reason", "not planned", "--comment",
-                   f"Closed in backlog triage 2026-10-04 ({decision.lower()}): {target}. {note}")
+                close(number, "not planned", "not planned",
+                      f"Closed in backlog triage 2026-10-04 ({decision.lower()}): {target}. {note}")
         print(f"#{number}\t{decision}\t{action}")
     if not args.apply:
         print("Dry run; pass --apply.")

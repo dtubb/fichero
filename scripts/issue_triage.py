@@ -23,7 +23,11 @@ import datetime as dt
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fichero-builder"))
+from fichero_builder import closure  # noqa: E402  (#8414: the one closure decision)
 
 SPECS = Path(__file__).resolve().parents[1] / "docs" / "contributor_manual" / "specs"
 TAG = re.compile(r"\[(OK|GAP|PARTIAL|BROKEN|MISSING|PROPOSED)(?:[/,-][^\]]*)?\]")
@@ -110,10 +114,14 @@ def main() -> int:
         for name, issue in rows:
             if name != target:
                 continue
-            subprocess.run(["gh", "issue", "close", str(issue["number"]), "--reason", reason, "--comment",
+            d = closure.decide(labels=[x["name"] for x in issue["labels"]], why="done" if target == "DONE" else "not planned",
+                               behaviours=closure.owning().get(issue["number"], []))
+            if d.action != "close":
+                continue  # #8414: needs-your-test, or an owning bullet not complete
+            subprocess.run(["gh", *closure.close_argv(issue["number"], d, reason=reason, comment=
                             f"Closed in backlog triage (scripts/issue_triage.py, 2026-10-04): {note}. "
                             "If the need is still real, reopen it or refile it with the Bug or Spec-task "
-                            "template against a spec behaviour."], check=False, capture_output=True)
+                            "template against a spec behaviour.")], check=False, capture_output=True)
         print(f"closed the {target} bucket")
     return 0
 

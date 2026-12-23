@@ -137,8 +137,8 @@ def main() -> int:
         labels = {label["name"] for label in issue["labels"]}
         if issue["state"] != "OPEN":
             continue
-        if closure.decide(labels=labels, sha=sha).action != "close":
-            print(f"#{number}: open, labelled {'needs-your-test' if 'needs-your-test' in labels else 'residue'} -- left open")
+        if (d := closure.decide(labels=labels, sha=sha, behaviours=closure.owning().get(number, []))).action != "close":
+            print(f"#{number}: open -- left open ({d.comment or 'labelled needs-your-test'})")
             continue
         if owes_more(last_comment(number)):
             print(f"#{number}: its last comment says what is left -- left open")
@@ -148,8 +148,7 @@ def main() -> int:
             continue
         print(f"#{number}: {'closing' if args.apply else 'would close'} (fixed in {sha[:9]}: {subject})")
         if args.apply:
-            _run("gh", "issue", "close", str(number), "--comment",
-                 f"Fixed in {sha[:9]} on integration: {subject}")
+            _run("gh", *closure.close_argv(number, d, comment=f"Fixed in {sha[:9]} on integration: {subject}"))
             if (issue.get("author") or {}).get("login") == OWNER and "type:bug" in labels:
                 owner_verify(number, sha, issue.get("title", ""), issue.get("url", ""))
             closed += 1

@@ -18,7 +18,7 @@ from collections import Counter
 import tomllib
 from pathlib import Path
 
-from fichero_builder import journal
+from fichero_builder import closure, journal
 
 KEPT = re.compile(r"^(step:\d+\.\d+|type:(bug|feature|task)|priority:P[0-3]|phase:R[0-6]|needs-spec|needs-your-decision|needs-your-test|status:blocked)$")
 OWNER_LABELS = ("needs-your-decision", "needs-your-test")
@@ -316,7 +316,7 @@ def close(gh: str, n: int, reason: str, as_: str, approved: bool, dry: bool) -> 
         raise Refused("--reason is required: it is the issue's comment")
     body = f"{reason.strip()}\n\nClosed as {as_} through `builder triage --close` (owner-approved)."
     if not dry:
-        _gh(gh, "issue", "close", str(n), "--reason", GH_REASON[as_], "--comment", body)
+        _gh(gh, *closure.close_argv(n, closure.decide(labels=[], why="owner"), reason=GH_REASON[as_], comment=body))
     journal.append("triage", what="close", dry=dry, issue=n, close_as=as_, reason=reason.strip())
     return f"#{n} {'would close' if dry else 'closed'} as {as_}"
 

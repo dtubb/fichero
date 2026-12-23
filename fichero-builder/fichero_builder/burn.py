@@ -288,7 +288,8 @@ def apply_one(r: dict, *, gh: str, cwd, head: str = "") -> tuple[bool, str]:
     if v in ("done", "obsolete", "duplicate"):
         if held(cur):
             return False, f"labelled {'/'.join(sorted(labels_of(cur) & set(OWNER_LABELS)))}: never closed by the builder"
-        if (d := closure.decide(labels=labels_of(cur))).action != "close":  # #8414: needs-your-test and residue are never closed here
+        d = closure.decide(labels=labels_of(cur), why="done" if v == "done" else "not planned", behaviours=closure.owning().get(n, []))
+        if d.action != "close":  # #8414: needs-your-test, residue, and done work whose owning bullets are not all [OK]
             return False, d.comment or "labelled needs-your-test: only the owner's tick closes it"
         if v == "duplicate":
             if not isinstance(r.get("of"), int) or r["of"] == n:
@@ -296,8 +297,8 @@ def apply_one(r: dict, *, gh: str, cwd, head: str = "") -> tuple[bool, str]:
             ev = f"duplicate of #{r['of']}"
         if not ev:
             return False, f"a {v} verdict needs evidence"
-        _gh(gh, cwd, "issue", "close", str(n), "--reason", "completed" if v == "done" else "not planned",
-            "--comment", f"Burn triage: {v}. {ev}" + (f" (landed {head[:9]})" if head else ""))
+        _gh(gh, cwd, *closure.close_argv(n, d, reason="completed" if v == "done" else "not planned",
+                                          comment=f"Burn triage: {v}. {ev}" + (f" (landed {head[:9]})" if head else "")))
         return True, "closed"
     if v == "partial":
         if not text:

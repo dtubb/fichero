@@ -17,7 +17,6 @@ from fichero_builder import closure, journal, landed, review_page
 
 ROOT = Path(__file__).resolve().parents[2]
 SPECS = "docs/contributor_manual/specs"
-OPEN = ("BROKEN", "GAP")
 
 
 def previous_tag(repo, sha: str, version: str) -> str:
@@ -68,14 +67,17 @@ def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
                 if rc:
                     raise RuntimeError(f"gh label create {label} failed: {text[-200:]}")
                 made = True
+            rc, names = gh("issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name")
+            if (d := closure.decide(labels=names.split() if not rc else [], why="release", closing="landed" in names.split())).action == "hold":
+                out.append(f"#{n} held: needs-your-test closes only with the owner's tick")  # #8414: never labelled or commented either
+                continue
             for args in (("issue", "edit", str(n), "--add-label", label),
                          ("issue", "comment", str(n), "--body", f"In dev release {version}: " + "; ".join(what))):
                 rc, text = gh(*args)
                 if rc:
                     raise RuntimeError(f"gh {args[1]} #{n} failed: {text[-200:]}")
-            rc, names = gh("issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name")
-            if not rc and "landed" in names.split() and closure.decide(labels=names.split(), visible=True, at_release=True).action == "close":  # #8090: the person sees it; this release carries it, so it closes; the owner reopens what does not work
-                rc, text = gh("issue", "close", str(n), "--comment", f"Closed: dev release {version} carries it ({'; '.join(what)}). Please check it; reopen it if it does not work.")
+            if d.action == "close":  # #8090: an issue labelled `landed` before #8414; this release carries it, so it closes; the owner reopens what does not work
+                rc, text = gh(*closure.close_argv(n, d, comment=f"Closed: dev release {version} carries it ({'; '.join(what)}). Please check it; reopen it if it does not work."))
                 if rc:
                     raise RuntimeError(f"gh issue close #{n} failed: {text[-200:]}")
                 check.append(f"#{n} {what[0].split(' ', 1)[1]}")
@@ -95,17 +97,6 @@ def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
     return out
 
 
-def open_lines(number: int) -> list[str]:
-    """The behaviour ids whose spec line cites #N and is still [BROKEN] or [GAP]."""
-    from fichero_builder import issue_reconcile
-    out = []
-    for p in sorted(Path(ROOT, SPECS).rglob("*.md")):
-        for b in issue_reconcile.parse_bullets(p.name, p.read_text()):
-            if b.tag in OPEN and number in b.owned:
-                out.append(f"{b.behavior_id} [{b.tag}]")
-    return out
-
-
 def _number(item: dict) -> int:
     m = re.search(r"(\d+)\s*$", str(item.get("issue", "")))
     if not m:
@@ -115,10 +106,12 @@ def _number(item: dict) -> int:
 
 def close_on_ok(item: dict) -> str:
     n, version = _number(item), item.get("release", "")
-    if left := open_lines(n):
+    own = closure.owning(ROOT).get(n, [])
+    if (d := closure.decide(labels=[], why="owner", behaviours=own)).action != "close":
+        left = [f"{b} {t}" for b, t in own if t not in closure.DONE_TAGS]
         review_page._gh("issue", "comment", str(n), "--body", f"The owner marked this OK in dev release {version}, but the spec still has: {', '.join(left)}. Left open.")
         return f"#{n} kept open: {', '.join(left)}"
-    rc, text = review_page._gh("issue", "close", str(n), "--comment", f"Closed: in dev release {version} and the owner tested it (verdict: works).")
+    rc, text = review_page._gh(*closure.close_argv(n, d, comment=f"Closed: in dev release {version} and the owner tested it (verdict: works)."))
     if rc:
         raise RuntimeError(f"gh issue close #{n} failed: {text[-200:]}")
     return f"#{n} closed"

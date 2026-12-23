@@ -174,3 +174,16 @@ def test_visible_numbers_need_the_heading_and_an_owning_behaviour_not_the_phrase
     assert 11 not in release_issues.visible_numbers(tmp_path)
     assert 12 in release_issues.visible_numbers(tmp_path)
     assert 13 not in release_issues.visible_numbers(tmp_path)
+
+
+def test_a_release_neither_labels_nor_comments_a_needs_your_test_issue(repo):
+    """#8414 review: only the owner's tick closes or comments a needs-your-test issue; the release leaves it alone."""
+    class Held(GH):
+        def __call__(self, *a):
+            super().__call__(*a)
+            return (0, "needs-your-test\n" if a[2] == "7" else "") if a[:2] == ("issue", "view") else (0, "")
+    gh = Held()
+    out = release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
+    assert not [c for c in gh.calls if c[:3] in (("issue", "edit", "7"), ("issue", "comment", "7"), ("issue", "close", "7"))], gh.calls
+    assert any(c[:3] == ("issue", "comment", "8") for c in gh.calls)
+    assert any(x.startswith("#7 held") for x in out)

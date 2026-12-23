@@ -332,15 +332,17 @@ def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
     return out
 
 
-def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set[int] | None = None, visible: set[int] = frozenset(), train: str = "") -> list[str]:
+def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set[int] | None = None, visible: set[int] = frozenset(), train: str = "",
+                  root=None) -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
     close or label as below, `Part of` comments (or closes, when it is in `closes`), `Already built`
     comments the proving test and labels the issue needs-your-test. A commit whose short sha an earlier comment on the issue already
     names is not cited again (#7186: a landing's range once re-included old commits); an issue with nothing new is left alone.
 
-    #8090 (owner ruling 2026-12-17): an issue in `closes` that the person does not see closes with the comment (the commits and the train id);
-    one in `visible` gets the label `landed` and stays open until a published release carries it (release_issues.tag_release).
-    `closes` None: every `Fixes`/`Closes` issue."""
+    #8414: every issue goes through `closure.decide`: needs-your-test is never commented, labelled or closed; one in `closes` closes
+    (the commits, the evidence, the train) only when every spec bullet under `root` naming it as primary is [OK]/[BUILT] (a
+    `Behaviour:` trailer of this landing counts as [OK]), else one comment says what remains; one in `visible` gets needs-your-test
+    when complete and no comment. `closes` None: every `Fixes`/`Closes` issue."""
     done = []
     note = f"landed on {branch} at {sha[:7]}" + (f" (train {train})" if train else "")
     if closes is None:
@@ -358,6 +360,8 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
                 raise Red(str(e)) from None
             labels.append(name)
         _gh(gh, "issue", "edit", str(n), "--add-label", name)
+    flipped = {b for c in cited for b in BEHAVIOUR_ID.findall(c["commit"].get("message", ""))}
+    own = closure.owning(root, flipped)
     for n, cs in by_issue.items():
         try:
             said = _gh(gh, "issue", "view", str(n), "--json", "comments", "--jq", ".comments[].body")
@@ -371,32 +375,25 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
             continue
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
-        d = None
-        if n in closes:  # #8414: the one closure decision (needs-your-test holds, residue comments, else close or label landed)
-            have = _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()
-            d = closure.decide(labels=have, visible=n in visible, sha=sha, train=train, said=said,
-                               behaviours=[(b, "[OK]") for c in cs for b in BEHAVIOUR_ID.findall(c["commit"]["message"])],
-                               test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
-        if d and d.action == "hold":
-            done.append(f"#{n} held: " + ("needs-your-test closes only with the owner's tick" if "needs-your-test" in have else "what remains is already commented"))
-        elif d and d.action == "comment":
-            _gh(gh, "issue", "comment", str(n), "--body", f"{body} | {d.comment}")
-            done.append(f"#{n} left open: {d.comment}")
-        elif d and d.action == "close":
-            _gh(gh, "issue", "close", str(n), "--comment", f"{body} | {d.comment}")
+        have = _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()
+        d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
+                           test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
+        if d.action == "hold":
+            done.append(f"#{n} held: " + ("needs-your-test closes only with the owner's tick" if closure.HOLD_LABEL in have else "the person sees it, or what remains is already commented"))
+        elif d.action == "close":
+            _gh(gh, *closure.close_argv(n, d, comment=body))
             done.append(f"#{n} closed: {note}")
-        elif d and d.action == "label-landed":
-            label(n, "landed")
-            _gh(gh, "issue", "comment", str(n), "--body", f"{body} | {d.comment}")
-            done.append(f"#{n} labelled landed (the person sees it: closes with the release that carries it): {note}")
+        elif d.action == "label-test":
+            label(n, closure.HOLD_LABEL)
+            done.append(f"#{n} labelled needs-your-test (the person sees it: only the owner closes it): {note}")
         elif kinds == {"already built"}:
             tests = ", ".join(c["rest"] for c in cs if c["rest"]) or "(none named)"
             _gh(gh, "issue", "comment", str(n), "--body", f"already built; the test that proves it: {tests} ({note})")
             label(n, "needs-your-test")
             done.append(f"#{n} already built, labelled needs-your-test")
         else:
-            _gh(gh, "issue", "comment", str(n), "--body", body)
-            done.append(f"#{n} comment: {note}")
+            _gh(gh, "issue", "comment", str(n), "--body", f"{body} | {d.comment}" if d.comment else body)
+            done.append(f"#{n} " + (f"left open: {d.comment}" if d.comment else f"comment: {note}"))
     return done
 
 
@@ -636,7 +633,7 @@ def main(a) -> int:
         closes, owed = closes_on_landing(cited, view, commits)
         fate.update(view=view, closes=closes, visible=visible_issues(a.gh, sorted(closes), [f for c in commits for f in c["files"]]))
         cited.extend(owed)
-        return "; ".join(update_issues(a.gh, cited, branch, sha, closes, fate["visible"], getattr(a, "train", "") or "")) or "no issue cited"
+        return "; ".join(update_issues(a.gh, cited, branch, sha, closes, fate["visible"], getattr(a, "train", "") or "", a.root)) or "no issue cited"
 
     def specs():
         # manager 2026-11-04: never a write into the loop's root (twice its tree was left dirty with [OK] flips origin had not taken,

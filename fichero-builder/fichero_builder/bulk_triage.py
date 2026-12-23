@@ -22,7 +22,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import issue_reconcile, journal
+from fichero_builder import closure, issue_reconcile, journal
 
 BATCH = 50
 SAMPLE = 0.1
@@ -36,6 +36,12 @@ def _gh(gh, root, *args) -> str:
     if r.returncode != 0:
         raise RuntimeError(f"gh {' '.join(args[:3])} failed: {(r.stderr or r.stdout).strip()[-300:]}")
     return r.stdout
+
+
+def decision(gh, root, d: dict, cls: str) -> closure.Decision:
+    """#8414: the one closure decision on labels read now; `fixed` is a claim the work is done, so it closes from the spec's status."""
+    labels = _gh(gh, root, "issue", "view", str(d["issue"]), "--json", "labels", "--jq", ".labels[].name").split()
+    return closure.decide(labels=labels, why="done" if cls == "fixed" else cls, behaviours=closure.owning(root).get(d["issue"], []))
 
 
 def norm(title: str) -> str:
@@ -397,9 +403,13 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -
             _gh(gh, root, "issue", "edit", str(d["issue"]), "--add-label", "landed")
             _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Done work the person sees ({d['evidence']}): it closes with the release that carries it.\n\n{undo_line}")
             journal.append("triage-bulk", what="labelled", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"])
+        elif (dec := decision(gh, root, d, d["class"])).action != "close":
+            journal.append("triage-bulk", what="held", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], detail=dec.comment or "labelled needs-your-test")
+            held += 1
+            continue
         else:
-            _gh(gh, root, "issue", "close", str(d["issue"]), "--reason", GH_REASON[d["class"]], "--comment",
-                f"Closed by the backlog triage ({d['class']}): {d['evidence']}.\n\n{undo_line}")
+            _gh(gh, root, *closure.close_argv(d["issue"], dec, reason=GH_REASON[d["class"]],
+                                              comment=f"Closed by the backlog triage ({d['class']}): {d['evidence']}.\n\n{undo_line}"))
             journal.append("triage-bulk", what="closed", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"])
         closed += 1
     return {"batch": bid, "closed": closed, "held": held, "disputed": sorted(disputed), "reviewed": len(sample),
@@ -431,9 +441,9 @@ def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
             _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Retitled by the backlog triage (residue, every one reviewed): {d['evidence']}.\nIt was: {d['title']}\n\n{undo_line}")
             journal.append("triage-bulk", what="retitled", batch=bid, issue=d["issue"], cls=cls, was=d["title"], title=d["new_title"])
             closed += 1
-        elif ok:
-            _gh(gh, root, "issue", "close", str(d["issue"]), "--reason", GH_REASON[cls], "--comment",
-                f"Closed by the backlog triage ({cls}, every one reviewed): {d['evidence']}.\n\n{undo_line}")
+        elif ok and (dec := decision(gh, root, d, cls)).action == "close":
+            _gh(gh, root, *closure.close_argv(d["issue"], dec, reason=GH_REASON[cls],
+                                              comment=f"Closed by the backlog triage ({cls}, every one reviewed): {d['evidence']}.\n\n{undo_line}"))
             journal.append("triage-bulk", what="closed", batch=bid, issue=d["issue"], cls=cls, evidence=d["evidence"])
             closed += 1
     return {"batch": bid, "closed": closed, "kept": len(todo) - closed}

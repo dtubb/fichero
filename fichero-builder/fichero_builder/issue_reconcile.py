@@ -345,11 +345,12 @@ def apply_rows(rows: list[Row], landed: str = "", milestones: bool = True, keep_
     for r in rows:
         if r.cls in ("CLOSE-A", "CLOSE-B"):
             seen = _run_gh("issue", "view", str(r.number), "-R", REPO, "--json", "labels", "--jq", ".labels[].name")
-            if seen.returncode or closure.decide(labels=seen.stdout.split(), visible="landed" in seen.stdout.split()).action != "close":
-                counts["held"] = counts.get("held", 0) + 1  # #8414: needs-your-test, residue, or visible work the release closes
+            d = closure.decide(labels=seen.stdout.split(), visible="landed" in seen.stdout.split(), behaviours=[tuple(x.split(" ")[:2]) for x in r.spec_ids])
+            if seen.returncode or d.action != "close":
+                counts["held"] = counts.get("held", 0) + 1  # #8414: needs-your-test, residue, visible work, or no owning bullet (a fix commit alone)
                 continue
             c = _run_gh("issue", "comment", str(r.number), "-R", REPO, "-F", "-", input=close_comment(r, landed, ref or landed))
-            k = _run_gh("issue", "close", str(r.number), "-R", REPO)
+            k = _run_gh(*closure.close_argv(r.number, d, extra=("-R", REPO)))
             counts["closed" if c.returncode == 0 and k.returncode == 0 else "errors"] += 1
         elif r.cls == "KEEP":
             if keep_comments and not (partly_only and len(r.left) == len(r.spec_ids)):  # partly_only: a row with a done line
