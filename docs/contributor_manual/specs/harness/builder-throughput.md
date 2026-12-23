@@ -210,6 +210,9 @@ and a new file for the rollback. Serves: reliable.
   of a rung names the ladder key of its own thread; the build lock file names its holder, and a train that waits for it
   writes one `build-lock-wait` check row naming the holder (the daily builds when they hold it). Tests
   `fichero-builder/tests/test_heavy_lock.py`, `test_train_queue.py`.
+- `local.tests.core-first` [GAP] (#8426, #8425) — the train's Swift selection runs `swift test` on a local Swift package (the
+  `swift-core` rung: no app host, so it may run on a hosted macOS runner) for any change under it, and the app-hosted rungs
+  (`swift-tests`, `ui`, `ui-smoke`) only when a changed file lies outside the packages. Test: `test_swift_batches.py::test_a_core_only_change_runs_swift_test_and_no_app_host_batch`.
 - `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as
   `local.train.size-follows-the-last-result` has it). With it set, the size the memory keeps after a train's result is never
   under min(`size_min`, `max_steps`): a red, unresolved, timed-out or error train halves the size only down to the floor, and
