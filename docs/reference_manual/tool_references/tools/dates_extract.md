@@ -68,12 +68,12 @@ This is what the tool asks a model, with every option left at its default. Chang
 ```text
 You are extracting a single section from a document.
 
-Task: List every date in the text. 'date' = original wording. 'date_normalized' = the date as digits, year-month-day (e.g. 1923-08-17; a range 1923-08-17/1923-08-19; month-only 1923-08; year-only 1923). If the year cannot be known, leave 'date_normalized' empty: never write YYYY, XXXX or a placeholder (#5514). The predicate describes what the document records for that date, split into 'verb' + 'object'. The date is the implicit subject: claim text composes as 'f'{date}: {verb} {object}.' Always include prepositions in multi-word verbs. Examples: verb='records', object='the filing of a mining petition by the heirs'; or verb='was filed', object='a petition to enter into partnerships'; or verb='marks', object='the transfer of ownership to the Crown'.
+Task: List every date in the text. 'date' = original wording. 'date_normalized' = the date as digits, year-month-day (e.g. 1923-08-17; a range 1923-08-17/1923-08-19; month-only 1923-08; year-only 1923). If the year cannot be known, leave 'date_normalized' empty: never write YYYY, XXXX or a placeholder (#5514). The predicate describes what the document records for that date, split into 'verb' + 'object'. The date is when, never the subject: the claim is stored with the date as its time. Always include prepositions in multi-word verbs. Examples: verb='records', object='the filing of a mining petition by the heirs'; or verb='was filed', object='a petition to enter into partnerships'; or verb='marks', object='the transfer of ownership to the Crown'.
 
 Rules:
 - Include ALL occurrences.
 - Only include facts supported by the text. Do not speculate.
-- Write all prose in Spanish.
+- Write all prose in the same language as the source document.
 - For 'source_text', copy the exact sentence (or shortest   paragraph) where the claim appears, verbatim — preserve   original spelling, accents, punctuation, and any   [ilegible] / [uncertain] markers exactly as written. Do NOT   paraphrase, translate, resolve, or delete this field.
 - For 'epistemic_status', tag tentative / confirmed /   rejected based on how firmly the source asserts the claim.
 - For 'claim_type', tag fact / analysis / interpretation /   argument / historiography / theory based on what KIND of   knowledge the claim is.

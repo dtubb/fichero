@@ -73,7 +73,7 @@ Task: Extract every DIRECT QUOTATION — text the source presents as verbatim wo
 Rules:
 - Include ALL occurrences.
 - Only include facts supported by the text. Do not speculate.
-- Write all prose in Spanish.
+- Write all prose in the same language as the source document.
 - For 'source_text', copy the exact sentence (or shortest   paragraph) where the claim appears, verbatim — preserve   original spelling, accents, punctuation, and any   [ilegible] / [uncertain] markers exactly as written. Do NOT   paraphrase, translate, resolve, or delete this field.
 - For 'epistemic_status', tag tentative / confirmed /   rejected based on how firmly the source asserts the claim.
 - For 'claim_type', tag fact / analysis / interpretation /   argument / historiography / theory based on what KIND of   knowledge the claim is.
