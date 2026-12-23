@@ -246,23 +246,6 @@ extension ContentView {
             }
         }
 
-        // The Activity indicator at the far right of the content section, after Workspaces and beside the Inspector
-        // toggle (#7090), where macOS apps keep status and activity (Xcode, Safari downloads). Declared whenever the
-        // island is, with only its content varying (#3163).
-        if horizontalSizeClass != .compact {
-            ToolbarItem(id: ContentToolbarID.activityStatus, placement: .automatic) {
-                ActivityStatusToolbarItem(
-                    isImporting: isImporting,
-                    importProgress: importProgress,
-                    libraryId: windowState.libraryId,
-                    libraryName: searchChromeLibraryName,
-                    importError: $importError,
-                    revealActivityPane: revealActivityPane
-                )
-                .padding(.horizontal, 5)
-            }
-        }
-
         // Sort and filter used to sit here, outside the split-pane block, with
         // a comment explaining that "sorting and filtering a list is not a
         // split-pane concept". That special case is GONE rather than ported
@@ -420,11 +403,24 @@ extension ContentView {
             #if !os(iOS)
             ToolbarSpacer(.fixed, placement: .principal)
             #endif
-            // The engine's status is its own item here; the Activity indicator left it for the far right, beside
-            // the Inspector toggle (`contentPaneToolbarContent`, #7090).
+            // The engine's status is its own item here; the Activity indicator follows it.
             ToolbarItem(id: ContentToolbarID.engineStatus, placement: Self.islandNeighbourPlacement) {
                 EngineStatusToolbarItem()
                     .padding(.horizontal, 5)
+            }
+            // Activity is the engine status button's neighbour in the same group, no spacer between (owner, 2026-12-21):
+            // both report what the engine is doing, and Search is its own item. Declared whenever the island is, with
+            // only its content varying (#3163).
+            ToolbarItem(id: ContentToolbarID.activityStatus, placement: Self.islandNeighbourPlacement) {
+                ActivityStatusToolbarItem(
+                    isImporting: isImporting,
+                    importProgress: importProgress,
+                    libraryId: windowState.libraryId,
+                    libraryName: searchChromeLibraryName,
+                    importError: $importError,
+                    revealActivityPane: revealActivityPane
+                )
+                .padding(.horizontal, 5)
             }
         }
     }
