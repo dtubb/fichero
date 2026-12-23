@@ -414,9 +414,6 @@ starting a new one.
   - **🗑** moves the selection to the Trash (the old **−**; the trash icon, as it says what happens).
   - **Metadata** chooses what each row or card shows about an item (its attributes, `LibraryRowAttributesMenu`);
     present in every bar, its menu empty where a view has nothing to show yet.
-    The Reader's quiet bar follows it with ONE Metadata (the page's what-to-show button) and the Filter last: with
-    segments, the segments bar carries both and `quietBody` adds no second Metadata; without, the trailing slot holds
-    Metadata then Filter (#8334; pinned: `ReaderQuietBarMetadataTests`).
   - **Sort** chooses the order (`librarySortMenu`); distinct from Metadata. On the Canvas and the 3D Space, where
     position is the person's, Sort ARRANGES the cards in that order, once, as an action that can be undone (owner
     2026-11-13), and the board then keeps whatever is moved by hand. Left out where order means nothing: the Map
@@ -462,6 +459,9 @@ starting a new one.
   `LibraryPaneSurfaceGuardTests`, `ToolbarGroupingTests`, `IconGridNarrowPaneTests`; Sort arranging:
   `Views/Library/CanvasSortArrangeTests.swift`.
   *Correction* (read on disk 2026-11-28; owner 2026-11-28): built for Items and the sidebar, as the note above says, so the tag is in part. *Superseded (#6741, 2026-11-29):* the Segments bar (`fichero/fichero/Views/Segments/SegmentsFilterBar.swift`) and the Source bar (`fichero/fichero/Views/Reader/ReaderToolbar.swift`) now use the shared `PaneMetadataButton` and `PaneFilterField`; the Source bar's Metadata holds what the page shows (`SourceShowMenuContent`), the Segments bar's holds its row choices or says "Nothing to choose yet". The move is specified in `../source/segment-metadata.md`.
+  *Built (#8334):* the Reader's quiet bar has ONE Metadata (the page's what-to-show button) and the Filter last: with segments,
+  the segments bar carries both and `quietBody` adds no second Metadata; without, the trailing slot holds Metadata then Filter.
+  Pinned: `ReaderQuietBarMetadataTests`.
 - `panes.chrome.items-head-has-no-kind-menu` — **[PARTIAL]** (#4880) (owner 2026-11-13, a screenshot) the Items pane head has no
   Documents / Claims / Entities menu: what the Items list shows is not a top-level choice of its head. Claims and
   Entities are reached through their own rows in the sidebar (the project's Entities and Claims,
