@@ -266,3 +266,15 @@ def test_the_loops_canary_hook_ticks_with_a_bench_and_no_down_fact(state, monkey
     monkeypatch.setattr(queue.check_tool, "swift_canary_tick", lambda repo, cfg: ticks.append(repo))
     queue.real_procs(state).swift_canary()
     assert len(ticks) == 1
+
+
+def test_a_workers_command_writes_no_bytecode(state, monkeypatch):
+    """#8212: a __pycache__ the worker leaves in a pinned tree blocks the owner's removal of it."""
+    popens = []
+    monkeypatch.setattr(queue.work, "as_worker", lambda a, s: type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(queue.subprocess, "Popen", lambda argv, **k: popens.append(argv[-1]) or object())
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: "")
+    monkeypatch.setattr(queue.work, "ensure_pinned", lambda root, brief, base: str(state))
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    queue.real_procs(state).start({"id": "mf", "worktree": str(state / "wr" / "wt-mf"), "seq": 0}, {"step": "1.1", "brief": str(state / "brief"), "issues": []})
+    assert "PYTHONDONTWRITEBYTECODE=1" in popens[0]

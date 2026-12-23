@@ -121,7 +121,11 @@ def pin(repo, sha: str, pinned_dir: Path, keep_others: bool = False, keep: set |
     held = {name} if keep_others else {name, *(pins_in_use() if keep is None else keep), *_newest_pins(repo, KEEP_NEWEST_PINS)}
     for b, path in ({} if keep_others else pinned_worktrees(repo)).items():
         if b not in held:
-            _remove_worktree(repo, path)
+            try:
+                _remove_worktree(repo, path)
+            except Red as e:  # #8212: the push already reached origin; a stale pinned copy is a warning, never a refusal
+                print(f"warning: older pinned copy {b} not removed: {e}", file=sys.stderr)
+                held.add(b)  # its branch stays with its worktree
     for b in ([] if keep_others else _git(repo, "branch", "--list", "pinned-*", "--format=%(refname:short)").stdout.split()):
         if b not in held:
             _ok(_git(repo, "branch", "-D", b), f"branch -D {b}")

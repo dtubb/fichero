@@ -25,14 +25,15 @@ QUOTA_FILE = "quota-hit.json"
 LINGER = 3  # ticks a finished CLI stays "alive": the loop reads its last text, nudges a missing DONE line
 
 
-def argv(provider: str, model: str, prompt: str, cfg: dict | None = None) -> list[str]:
-    """The CLI's command line; `cfg` is [cli_workers] (its `<provider>.bin` and `<provider>.args` override the program and add arguments)."""
+def argv(provider: str, model: str, prompt: str, cfg: dict | None = None, sandbox: str = "workspace-write", before: tuple[str, ...] = ()) -> list[str]:
+    """The CLI's command line; `cfg` is [cli_workers] (its `<provider>.bin` and `<provider>.args` override the program and add arguments).
+    `sandbox` and `before` (codex: arguments ahead of the prompt) let a read-only review use the same line."""
     row = (cfg or {}).get(provider) or {}
     flag = [] if model in NO_MODEL else [("-m" if provider == "codex" else "--model"), model]
     base = row.get("bin") or ("codex" if provider == "codex" else "agy")
     extra = list(row.get("args") or [])
     if provider == "codex":
-        return [base, "exec", "--sandbox", "workspace-write", *flag, *extra, prompt]
+        return [base, "exec", "--sandbox", sandbox, *flag, *before, *extra, prompt]
     if provider == "antigravity":
         return [base, "--print", prompt, "--sandbox", *flag, *extra]
     raise ValueError(f"no CLI worker for provider {provider!r}")
