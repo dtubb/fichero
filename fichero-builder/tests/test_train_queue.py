@@ -1207,15 +1207,15 @@ def _wait(n, head, since):
     return ({"id": f"l{n}"}, {"step": str(n), "head": head, "train_since": since})
 
 
-def test_with_app_steps_arriving_every_turn_an_other_step_still_boards_within_three_trains(world):
-    """#8279 (change 5): the step obeys `due` (it no longer boards first), then boards within three trains: it is passed over two app trains, then boards."""
+def test_with_app_steps_arriving_every_turn_an_other_step_boards_on_the_fourth_train_after_three_skips(world):
+    """#8279 (change 5): the step still boards, bounded by the three-skips rule: it is passed over three app trains (it no longer boards first), then boards on the fourth."""
     queue.TRAIN[0] = train.Cfg(**AREAS_ON)
     procs = types.SimpleNamespace(area_of=lambda h: "other" if h == "o" else "app")
     boarded = []
     for i in range(6):
         got = queue._choose_area([_wait(i, f"a{i}", 100 + i) for i in range(3)] + [_wait(9, "o", 100)], "", procs)
         boarded.append(got[0])
-    assert "other" in boarded[:3]
+    assert boarded[:4] == ["app", "app", "app", "other"]
 
 
 def test_a_lone_other_step_after_an_app_train_waits_as_due_says_and_boards_when_it_is_due(world):

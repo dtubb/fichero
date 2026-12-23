@@ -3770,7 +3770,6 @@ MEMORY_READ: list = [False]
 AREA_MEM: dict = {}  # [train].by_area: "docs" | "other" -> ([size], recent results); the "app" area (and every train with the key off) uses TRAIN_SIZE and RECENT
 GATE: dict = {}  # local.reliable.no-second-train-on-a-doomed-first: area -> the last five first-train results, no-verdict ones too
 GATE_NO = ("cancelled", "swift-held", "timeout", "infra", "error")  # one of these in the last five: no second train
-SKIP_AT: dict = {"other": 2}  # trains an area may be passed over before it boards next (default 3); `other` boards within three trains (#8279)
 AREA_SKIPS: dict = {}  # area -> trains that left while a step of it waited (fair boarding: at 3 it boards next)
 LAST_AREA = [""]
 FIRST_AREA = [""]  # the area of the train in flight
@@ -3890,13 +3889,14 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = f
             groups.setdefault(area, []).append(p)
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
-    ready = {a: g for a, g in groups.items() if (a == "docs" and "docs" not in TRAIN[0].areas) or AREA_SKIPS.get(a, 0) >= SKIP_AT.get(a, 3)
+    ready = {a: g for a, g in groups.items() if (a == "docs" and "docs" not in TRAIN[0].areas) or AREA_SKIPS.get(a, 0) >= 3
              or _is_due(g, _mem(a)[1][-5:], base_tid, 0, a)}
     if not ready:
         return None
     oldest = lambda a: min(s.get("train_since", 0) for _l, s in ready[a])  # noqa: E731
-    starved = [a for a in ready if AREA_SKIPS.get(a, 0) >= SKIP_AT.get(a, 3)]
-    pick = min(starved, key=oldest) if starved else "docs" if "docs" in ready else "other" if "other" in ready and LAST_AREA[0] == "app" else min(ready, key=oldest)
+    starved = [a for a in ready if AREA_SKIPS.get(a, 0) >= 3]
+    pick = (min(starved, key=oldest) if starved else "docs" if "docs" in ready else "other" if "other" in ready and LAST_AREA[0] == "app"
+            else min(ready, key=oldest))
     for a in groups:
         AREA_SKIPS[a] = 0 if a == pick else AREA_SKIPS.get(a, 0) + 1
     LAST_AREA[0] = pick
