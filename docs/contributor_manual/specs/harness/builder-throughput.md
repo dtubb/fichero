@@ -471,7 +471,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   Open: tests.yml's Swift job is report-only and the hosted track runs no Swift build or shards, so steps that touch the app stay on the
   local train; no test drives `real_procs`'s `hosted_report` and `train_run(hosted=True)` wiring.
 - `local.throughput.hosted-track-has-its-own-slot` [OK] (#8426, #8425) — the hosted train runs in its own slot (`queue.HOSTED`), beside the
-  second train's (`queue.SECOND`): a running second train does not shut the hosted track out, nor the hosted train a second train. The
+  second train's (`queue.SECOND`): a running second train does not shut the hosted track out, and a running hosted train does not stop the second train on the first one's candidate (`local.train.second-train-on-the-first`). The
   hosted track boards while no hosted train runs. Test: fichero-builder/tests/test_hosted_track.py::test_a_hosted_train_boards_while_a_second_train_runs.
 
 - `local.throughput.preboard-affected` [OK] (#6589; review 2026-12-19: the builder lands about 2 steps an hour against 5-6, and a

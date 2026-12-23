@@ -154,6 +154,8 @@ def _hosted_world(world, monkeypatch, app=(), waiting=("3", "4", "5"), min_steps
     queue.TRAIN_THREAD[0].join(10)
     if queue.SECOND.get("thread"):
         queue.SECOND["thread"].join(10)
+    if queue.HOSTED.get("thread"):
+        queue.HOSTED["thread"].join(10)
     return calls
 
 
