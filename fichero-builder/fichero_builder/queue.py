@@ -94,8 +94,7 @@ def load_cfg(root) -> None:
     CFG.update(cfg)
     toml = tomllib.loads(f.read_text()) if f.is_file() else {}
     TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
-    PER_STAGE[0] = bool(toml.get("review", {}).get("per_stage", False))
-    CFG["small_builder"] = models.SMALL_ROLE in toml.get("models", {})
+    PER_STAGE[0], CFG["small_builder"] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {})
 
 
 def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
