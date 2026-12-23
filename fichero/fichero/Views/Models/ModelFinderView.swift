@@ -194,6 +194,9 @@ struct ModelFinderCard: View {
                 Text(Self.facts(candidate)).font(.caption).foregroundStyle(.secondary)
             }
             Text(candidate.measured).font(.caption).foregroundStyle(.secondary)
+            if let fit = Self.scriptFitWords(candidate) {
+                Text(fit).font(.caption).foregroundStyle(.secondary)
+            }
             // Whether it fits this Mac, in the engine's words, with a smaller build as one press (#5641).
             if let fit = CandidateFit.of(candidate, in: store.candidates) {
                 CandidateFitLabel(fit: fit, useSmaller: useSmaller)
@@ -273,6 +276,17 @@ struct ModelFinderCard: View {
     static func failed(_ state: ModelDownloads.State?) -> Bool {
         if case .failed? = state { return true }
         return false
+    }
+
+    /// How the card stands on the asked scripts (`script_fit`, #8373), in words; nil when no script is asked.
+    static func scriptFitWords(_ candidate: Components.Schemas.ModelCandidate) -> String? {
+        switch candidate.scriptFit {
+        case "not-read": return "Its card names other scripts, not this one"
+        case "measured": return "Measured on this project's pages for this script"
+        case "stated": return "Its card states this script (not measured)"
+        case "unstated": return "Its card names no script: unknown for this one"
+        default: return nil
+        }
     }
 
     /// Where the card stands for this Mac, as the engine words it ("Available", "Download (2.3 GB)",
