@@ -9281,9 +9281,11 @@ def fichero_terms_forms(
     folder_id: Annotated[Optional[str], Field(description='the set: a folder and everything under it; empty is the whole project')] = None,
     kind: Annotated[Optional[str], Field(description='Kind')] = None,
     level: Annotated[Optional[str], Field(description='Level')] = None,
+    limit: Annotated[Optional[int], Field(description='forms returned; `form_count` stays the total')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
 ) -> Any:
     "Forms\n\nThe spellings of the set's words with their counts, the groupings a method proposes (a proposal changes no count)\nand the groupings a person accepted. A form is `single`, `proposed` or `accepted`.\n\nRoute: GET /api/terms/forms (toolset `terms`; reads)."
-    return _rt.call("GET", "/api/terms/forms", params={"folder_id": folder_id, "kind": kind, "level": level})
+    return _rt.call("GET", "/api/terms/forms", params={"folder_id": folder_id, "kind": kind, "level": level, "limit": limit, "offset": offset})
 
 
 def fichero_terms_vocabulary(

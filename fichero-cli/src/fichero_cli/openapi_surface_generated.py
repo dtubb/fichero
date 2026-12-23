@@ -19613,6 +19613,8 @@ def register_generated_openapi_commands(
         folder_id: Optional[str] = typer.Option(None, '--folder-id', help='the set: a folder and everything under it; empty is the whole project.'),
         kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
         level: Optional[str] = typer.Option(None, '--level', help='Level.'),
+        limit: Optional[int] = typer.Option(None, '--limit', help='forms returned; `form_count` stays the total.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
     ) -> None:
         """Forms (GET /api/terms/forms)."""
         def op_call(client: FicheroClient) -> Any:
@@ -19621,6 +19623,8 @@ def register_generated_openapi_commands(
                 "folder_id": folder_id,
                 "kind": kind,
                 "level": level,
+                "limit": limit,
+                "offset": offset,
             }
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)

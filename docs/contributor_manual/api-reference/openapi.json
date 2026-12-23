@@ -14664,6 +14664,31 @@
               "nullable": true,
               "title": "Level"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "nullable": true,
+              "description": "forms returned; `form_count` stays the total",
+              "title": "Limit"
+            },
+            "description": "forms returned; `form_count` stays the total"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
           }
         ],
         "responses": {
@@ -85411,6 +85436,10 @@
             "type": "integer",
             "title": "Too Unsure To Count"
           },
+          "form_count": {
+            "type": "integer",
+            "title": "Form Count"
+          },
           "forms": {
             "items": {
               "$ref": "#/components/schemas/TermFormRow"
@@ -85438,6 +85467,7 @@
           "kind",
           "method",
           "too_unsure_to_count",
+          "form_count",
           "forms",
           "proposals",
           "accepted"

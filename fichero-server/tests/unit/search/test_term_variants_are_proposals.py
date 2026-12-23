@@ -82,3 +82,12 @@ def test_the_inverse_of_accept_cuts_and_the_inverse_of_cut_accepts_again(db, cli
     accept_name, accept_params = invert_cut(None, cut.result, PERSON)
     registry.invoke(db, accept_name, accept_params, PERSON)
     assert _rows(client, folder_id)["viuda"] == 3
+
+
+def test_the_forms_list_is_paged_and_form_count_stays_the_total(db, client, tmp_path):
+    folder_id, _ids = plant(db, tmp_path, PAGES)
+    whole = _get(client, "forms", folder_id=folder_id)
+    page = _get(client, "forms", folder_id=folder_id, limit=3, offset=2)
+    assert whole["form_count"] == len(whole["forms"]) == page["form_count"]
+    assert page["forms"] == whole["forms"][2:5]
+    assert page["proposals"] == whole["proposals"]

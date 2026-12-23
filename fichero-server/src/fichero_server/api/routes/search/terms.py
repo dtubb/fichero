@@ -196,6 +196,7 @@ class FormsResponse(BaseModel):
     level: str | None = None
     method: FormMethod
     too_unsure_to_count: int
+    form_count: int
     forms: list[TermFormRow]
     proposals: list[FormGroup]
     accepted: list[FormGroup]
@@ -208,6 +209,8 @@ def forms(
     folder_id: str = Query("", description="the set: a folder and everything under it; empty is the whole project"),
     kind: str = Query("transcription"),
     level: str | None = Query(None),
+    limit: int | None = Query(None, ge=1, le=100000, description="forms returned; `form_count` stays the total"),
+    offset: int = Query(0, ge=0),
     db: Database = Depends(get_library_database),
     library_path: str = Depends(require_library_path),
 ) -> FormsResponse:
@@ -233,7 +236,8 @@ def forms(
         for key, count in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
     return FormsResponse(
-        kind=kind, level=level, method=term_forms.METHOD, too_unsure_to_count=too_unsure, forms=rows,
+        kind=kind, level=level, method=term_forms.METHOD, too_unsure_to_count=too_unsure, form_count=len(rows),
+        forms=rows[offset:offset + limit] if limit else rows[offset:],
         proposals=[FormGroup(**p) for p in proposed],
         accepted=[FormGroup(term=g["term"], forms=g["forms"], method=g.get("method")) for g in term_forms.accepted(db)],
     )
