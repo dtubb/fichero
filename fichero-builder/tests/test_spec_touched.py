@@ -50,10 +50,13 @@ def test_the_same_change_with_its_spec_touched_or_a_file_no_bullet_names_is_gree
     assert spec_tool.spec_touched(t, head, other)["ok"] is True
 
 
-def test_a_test_file_a_bullet_names_counts_as_named(tree):
+def test_a_test_file_a_bullet_names_counts_as_named_and_a_file_named_outside_a_bullet_does_not(tree):
     t, base = tree
     head = put(t, {"tests/test_a.py": "def test_thing():\n    assert True\n"}, "test")
     assert spec_tool.spec_touched(t, base, head)["ok"] is False
+    put(t, {"docs/contributor_manual/specs/map.md": "| the loop | `pkg/other.py:12` |\n\nThe loop lives in `pkg/other.py:3`.\n"}, "a map")
+    later = put(t, {"pkg/other.py": "B = 3\n"}, "other")
+    assert spec_tool.spec_touched(t, git(t, "rev-parse", "HEAD~1"), later)["ok"] is True
 
 
 def test_the_done_prediction_reports_spec_drift_and_the_ladder_runs_it_after_the_diff_bound_before_the_tests(tree, monkeypatch, tmp_path):
