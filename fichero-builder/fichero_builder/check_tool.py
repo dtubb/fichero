@@ -5567,7 +5567,9 @@ def run_tests(root, head: str, pinned, paths: list[str], jail_required: bool = T
     _jailmod.note_unjailed(j, "tests", head=str(head))
     tree = _scratch_tree(root, head, pinned, cfg, overlay=False)  # tests run on head as it is (manager 2026-11-02)
     try:
-        return {**green_runs(tree, list(paths), (), cfg, 3600), "name": "tests"}
+        from . import test_slots
+        with test_slots.hold(pinned, "check tests"):  # #8262: the machine-wide test semaphore
+            return {**green_runs(tree, list(paths), (), cfg, 3600), "name": "tests"}
     finally:
         _jail_exit()
         _git(root, "worktree", "remove", "--force", "--force", tree)
