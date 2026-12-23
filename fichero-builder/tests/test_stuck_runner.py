@@ -331,3 +331,44 @@ def test_the_idle_watch_records_each_killed_process_with_its_state_and_command(s
     stop.set()
     t.join(5)
     assert hit["procs"] == ["101 S+ /usr/bin/xcodebuild -derivedDataPath /g/derived"]
+
+
+def _scripted_watch(monkeypatch, trees):
+    """#8490: _watch_idle over a fake clock, one poll a minute; `trees` is what each look at the runner's process tree sees."""
+    clock, kills, left = [0.0], [], list(trees)
+    monkeypatch.setattr(check_tool, "IDLE_POLL_S", 60.0)
+    monkeypatch.setattr(check_tool, "IDLE_KILL_S", 600.0)
+    monkeypatch.setattr(check_tool, "time", type("T", (), {"time": staticmethod(lambda: clock[0])}))
+    monkeypatch.setattr(check_tool, "tree_cpu", lambda host, derived: left.pop(0))
+    monkeypatch.setattr(check_tool.stuck_why, "kill", lambda ssh, host, pids: (kills.append(pids) or True, [{"pid": p} for p in pids]))
+    monkeypatch.setattr(check_tool, "mark_test_host_stale", lambda host, why: None)
+
+    class Stop:
+        def wait(self, s):
+            clock[0] += s
+            return not left
+    hit = {}
+    check_tool._watch_idle("imac", "/g/derived", Stop(), hit)
+    return hit, kills
+
+
+def test_a_lock_wait_then_a_few_quiet_minutes_of_real_work_is_never_killed(monkeypatch):
+    hit, kills = _scripted_watch(monkeypatch, [(0.0, [])] * 8 + [(1.0, [4242])] * 5)  # 480 s waiting on the lock, then 5 quiet polls
+    assert hit == {} and kills == [], "the idle clock starts when the tree has a process, not when the lock wait began"
+
+
+def test_a_tree_idle_for_the_full_ten_minutes_after_a_lock_wait_is_still_killed(monkeypatch):
+    hit, kills = _scripted_watch(monkeypatch, [(0.0, [])] * 8 + [(1.0, [4242])] * 12)
+    assert kills == [[4242]] and "under 5% CPU" in hit["why"]
+
+
+def test_the_lock_wrapper_says_heavy_lock_got_before_its_command_starts_after_a_wait(tmp_path):
+    import fcntl
+    held = open(tmp_path / "heavy.lock", "a")
+    fcntl.flock(held, fcntl.LOCK_EX)  # another job holds the lock for about 1.5 s
+    threading.Timer(1.5, lambda: (fcntl.flock(held, fcntl.LOCK_UN), held.close())).start()
+    r = subprocess.run(["python3", "-c", check_tool._LOCK_CODE, str(tmp_path / "heavy.lock"), "echo the-command-ran >&2", "", ""],
+                       capture_output=True, text=True, timeout=30)
+    lines = r.stderr.splitlines()
+    assert r.returncode == 0 and lines[0].startswith("heavy-lock-got ") and lines[1] == "the-command-ran", r.stderr
+    assert lines[-1].startswith("heavy-lock-waited "), "the wait line the build row reads is unchanged"

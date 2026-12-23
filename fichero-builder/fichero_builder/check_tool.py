@@ -1182,7 +1182,7 @@ _LOCK_CODE = (
     "    except BlockingIOError:\n"
     "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
     "        time.sleep(1)\n"
-    "got = time.time() - t\np = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
+    "got = time.time() - t\nif got >= 1:\n    print('heavy-lock-got %.1f' % got, file=sys.stderr, flush=True)\np = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
     "try:\n    rc = p.wait(None if limit is None else max(1, limit - (time.time() - t)))\n    print('heavy-lock-waited %.1f' % got, file=sys.stderr, flush=True)\n    sys.exit(rc)\n"
     "except subprocess.TimeoutExpired:\n"
     "    try:\n        os.killpg(p.pid, signal.SIGKILL)\n    except ProcessLookupError:\n        pass\n"
@@ -2287,7 +2287,7 @@ def mark_test_host_stale(host: str, why: str) -> None:
 
 def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> None:
     """While a Swift run is out on `host`: one look at its process tree every IDLE_POLL_S. A tree under IDLE_CPU_PCT for IDLE_KILL_S is
-    killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting but is never killed."""
+    killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting, is never killed and resets the idle clock."""
     tid, since = threading.get_ident(), None
     try:
         while not stop.wait(IDLE_POLL_S):
@@ -2299,8 +2299,8 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
                 since = None
                 RUNNER_IDLE.pop(tid, None)
                 continue
-            since = since or time.time()
-            RUNNER_IDLE[tid] = since
+            since = (since or time.time()) if pids else None  # #8490: an empty tree (a lock wait) resets the kill clock
+            RUNNER_IDLE[tid] = RUNNER_IDLE.get(tid) or time.time()  # waiting on its runner, with no process yet or an idle one
             if pids and time.time() - since >= IDLE_KILL_S:
                 if not (killed := stuck_why.kill(_ssh, host, pids))[0]:
                     continue  # nothing was killed: no stuck report; the next look tries again
