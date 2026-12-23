@@ -1351,4 +1351,11 @@ picture to the shape.
 - `source.tool.run-on-selection` **[GAP]** (#5230): one Run on Selection… (Segment menu, right-click, the Inspector for one segment) runs a segment-scoped tool on just the selected lines, words or regions: transcribe (VLM, Kraken, Apple Vision) writes a machine reading on each, word segmentation and line detection write child segments under each. One ⌘Z per run, a pre-run estimate for the selection, and never over a person's reading.
   **Not built** here (#6069): the engine call a selection runs through, its doors and its Activity row are specified once,
   in `segment-actions.run-step-on-selection` (`segment-actions.md`); this line does not specify them a second time.
-- `source.words.packed-per-line` **[GAP]** (#5395): Apple Vision's word boxes are kept and the word pass keeps running, but a line's words are stored as one packed row per line with integer coordinates, not one row per word, so a photo's words no longer cost about 2 MB; the words still read back with their boxes for showing later. (Ruled 2026-10-04.)
+- `source.words.packed-per-line` **[PARTIAL]** (#5395): Apple Vision's word boxes are kept and the word pass keeps running, but a line's words are stored as one packed row per line with integer coordinates, not one row per word, so a photo's words no longer cost about 2 MB; the words still read back with their boxes for showing later. (Ruled 2026-10-04.)
+  **Built 2026-12-23:** conversion stores a line's flat words on the line's row (`models/packed_words.py`,
+  `pack_line_words`; integer coordinates in millionths of the page), and `Database`'s read expander for `Segment`
+  (`db/read_expanders.py`) returns them as rows on every read, a stored row winning over its packed entry; a word an
+  action touches is made a real row (`materialize_word`). A page of 300 lines and 2,400 words keeps 300 segment rows
+  (0.53 MB) instead of 2,700 (2.88 MB), and the segments route answers as before. Test:
+  `fichero-server/tests/unit/models/test_words_packed_per_line_5395.py`. **Not yet:** each packed word still has a
+  reading, a box origin and a reading-order entry of its own, one row each.

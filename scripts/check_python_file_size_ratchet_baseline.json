@@ -27,7 +27,7 @@
     "fichero-server/src/fichero_server/api/routes/system/recipes.py": 3469,
     "fichero-server/src/fichero_server/api/routes/workflow/workflows.py": 2144,
     "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py": 1590,
-    "fichero-server/src/fichero_server/db/__init__.py": 9321,
+    "fichero-server/src/fichero_server/db/__init__.py": 9260,
     "fichero-server/src/fichero_server/db/app.py": 2590,
     "fichero-server/src/fichero_server/db/embeddings.py": 2086,
     "fichero-server/src/fichero_server/db/migrations/runner.py": 1684,
@@ -54,7 +54,7 @@
     "fichero-server/src/fichero_server/workflows/tools/vision_base.py": 6331
   },
   "init-logic": {
-    "fichero-server/src/fichero_server/db/__init__.py": 9321,
+    "fichero-server/src/fichero_server/db/__init__.py": 9260,
     "fichero-server/src/fichero_server/formats/__init__.py": 284,
     "fichero-server/src/fichero_server/llm/__init__.py": 5050,
     "fichero-server/src/fichero_server/models/__init__.py": 3182,
