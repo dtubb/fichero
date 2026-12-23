@@ -3400,7 +3400,7 @@ def test_the_heartbeat_limit_is_three_measured_ticks_between_90_s_and_10_min(sta
     assert queue.heartbeat_check(30, 3, now=last + limit + 1) is not None
 
 
-def test_park_rows_name_a_reason_and_the_earliest_resume_and_only_a_clock_ends_one():
+def test_park_rows_name_a_reason_and_the_earliest_resume_and_only_a_clock_ends_one(monkeypatch):
     """#8259: a day cap resumes at the next midnight, a week cap the next Monday, a quota refusal an hour on; a provider error, a
     generation limit or a handoff loop has no resume time and stays a person's call."""
     import datetime
@@ -3414,16 +3414,18 @@ def test_park_rows_name_a_reason_and_the_earliest_resume_and_only_a_clock_ends_o
     for hard in ("park: provider error: boom", "park: 5 generations, the cap", "alert: 3 handoffs"):
         assert "resume_at" not in watcher.park_resume(hard, now), hard
     rows = [{"event": "watch", "task": "c", "what": "park: the provider refused for quota or credit", "reason": "provider-quota", "resume_at": 100.0}]
-    assert queue.park_resume_due(rows, "c", 99.0) == "" and queue.park_resume_due(rows, "c", 100.0) == "provider-quota"
-    assert queue.park_resume_due(rows, "other", 500.0) == ""
-    assert queue.park_resume_due([{**rows[0], "resume_at": None}], "c", 500.0) == "", "no resume time: a person's call"
+    monkeypatch.setattr(queue.time, "time", lambda: 99.0)
+    assert not queue.day_cap_park_cleared(rows, "c", 800.0)
+    monkeypatch.setattr(queue.time, "time", lambda: 100.0)
+    assert queue.day_cap_park_cleared(rows, "c", 800.0) and not queue.day_cap_park_cleared(rows, "other", 800.0)
+    assert not queue.day_cap_park_cleared([{**rows[0], "resume_at": None}], "c", 800.0), "no resume time: a person's call"
 
 
 def test_a_step_blocked_by_a_cap_park_goes_to_a_fresh_session_once_its_reset_has_come_and_spends_no_retry(state, monkeypatch):
     """#8259: the blocked watchdog waits 4 h; a cap park whose resume time has come waits for nothing and needs no `queue resume`."""
     lane(state)
     ls = queue.load()
-    ls[0]["steps"][0].update(state="blocked", why=queue.PARKED_WHY, blocked_at=1_000_000.0)
+    ls[0]["steps"][0].update(state="blocked", why="the worker was parked (a cap or a provider refusal); read the journal, then `builder queue resume`", blocked_at=1_000_000.0)
     queue.save(ls)
     monkeypatch.setattr(queue, "_now", lambda: 1_000_060.0)
     fake = Fake()

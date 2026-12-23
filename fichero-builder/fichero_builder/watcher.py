@@ -4,6 +4,7 @@ decide handoff, park, alert or nothing. Plain functions, no process control here
 Caps come from `harness.toml [spend]`; a missing cap or an unknown price REFUSES to start (audit 2026-11-01 H6)."""
 from __future__ import annotations
 
+import datetime
 import re
 
 import json
@@ -123,7 +124,6 @@ def park_resume(what: str, now: float) -> dict:
     """#8259: the fields a `park` watch row carries: `reason`, and `resume_at` (epoch s), the earliest a fresh session may take the
     step again, when the park is one a clock ends: a day cap (next local midnight), a week cap (next local Monday), a provider
     quota refusal (PROVIDER_RETRY_S on). Any other park (provider error, generation limit, handoff loop) has no `resume_at`: a person's call."""
-    import datetime
     t = datetime.datetime.fromtimestamp(now)
     midnight = datetime.datetime.combine(t.date(), datetime.time()) + datetime.timedelta(days=1)
     if what.startswith("park: today's spend"):
