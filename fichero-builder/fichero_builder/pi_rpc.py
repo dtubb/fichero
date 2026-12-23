@@ -154,8 +154,11 @@ def start(worktree, *, root, scratch, model: str, provider: str, session_dir, ag
     e["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
     if agent_dir:
         e["PI_CODING_AGENT_DIR"] = str(agent_dir)
+    from fichero_builder import profiles
+    e.update(GIT_AUTHOR_NAME="Claude", GIT_COMMITTER_NAME="Claude", GIT_AUTHOR_EMAIL="noreply@anthropic.com", GIT_COMMITTER_EMAIL="noreply@anthropic.com")
+    prompt = profiles.assemble(root, worktree=worktree, scratch=scratch, harness="Pi", model=model)
     cmd = [pi_bin, "--mode", "rpc", "--no-extensions", "-e", str(EXTENSION), "--provider", provider, "--model", model,
-           "--session-dir", str(session_dir), *extra]
+           "--session-dir", str(session_dir), "--append-system-prompt", prompt, *extra]
     Path(session_dir).mkdir(parents=True, exist_ok=True)
     return Pi(cmd, cwd=worktree, env=e, stderr=open(Path(session_dir) / "pi.stderr", "ab"))
 

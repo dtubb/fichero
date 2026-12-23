@@ -89,3 +89,37 @@ def test_an_unsized_step_on_a_non_sonnet_lane_gets_its_fix_round_in_the_live_ses
     procs = queue.Procs(start=None, alive=lambda h: True, send=lambda ln, t: sent.append(t), rebase=None, row=None, chain=None, landed=None, end_of=None, stop=None)
     queue.send_fix(lane, s, "fix it", "f", "red", procs, {"a": "live"}, lambda x, st, why: moves.append(st))
     assert sent == ["fix it"] and moves == ["sent"]
+
+
+def test_small_step_starts_on_pi_role_and_escalates_to_builder_after_first_red(tmp_path):
+    """local.models.small-start-role-and-pi-prompt: with [models].small_builder declared a small kind starts on that role (a Pi session
+    with the assembled system prompt and the worktree's git author); the first red or two empty rounds move it to the builder role.
+    Undeclared, a small step starts on haiku as before."""
+    import json
+    import sys
+
+    from fichero_builder import pi_rpc
+    guard = "Add a guard scripts/check_foo.py"
+    assert models.sized_start(guard, "sonnet", [], small=True) == "small_builder"
+    assert models.sized_start(guard, "sonnet", []) == "haiku"
+    assert models.sized_start("Add a page export to fichero-server/src/x.py", "sonnet", [], small=True) == ""
+    s = {"sized": "small_builder", "fix_rounds": 0, "rounds": 1, "head": ""}
+    assert models.step_role(s) == "small_builder"
+    assert models.step_role({**s, "fix_rounds": 1}) == "" and models.step_role({**s, "rounds": 2}) == ""
+    assert models.step_role({**s, "rounds": 2, "head": "abc"}) == "small_builder"
+    assert models.step_role({"sized": "haiku"}) == "" and models.step_role({}) == ""
+    assert models.step_model(s, "sonnet") == "sonnet", "the model comes from the role, not the ladder"
+    green = [{"kind": "guard", "sized": "small_builder", "ran_on": "qwen", "state": "landed", "fix_rounds": 0} for _ in range(10)]
+    assert models.sized_start(guard, "sonnet", green, small=True) == "small_builder", "first-time-green by fix rounds, not by the ladder's model name"
+
+    out, fake = tmp_path / "out.json", tmp_path / "fake_pi"
+    fake.write_text(f"#!{sys.executable}\nimport json, os, sys\nopen({str(out)!r}, 'w').write(json.dumps({{'argv': sys.argv, "
+                    "'author': os.environ.get('GIT_AUTHOR_NAME'), 'email': os.environ.get('GIT_COMMITTER_EMAIL')}))\n")
+    fake.chmod(0o755)
+    pi = pi_rpc.start(tmp_path, root=tmp_path, scratch=tmp_path / "scratch", model="qwen", provider="omlx", session_dir=tmp_path / "s", pi_bin=str(fake))
+    pi.proc.wait(timeout=30)
+    pi.stop()
+    got = json.loads(out.read_text())
+    prompt = got["argv"][got["argv"].index("--append-system-prompt") + 1]
+    assert "Written-By: qwen using Pi using" in prompt and "Fichero builder worker" in prompt
+    assert (got["author"], got["email"]) == ("Claude", "noreply@anthropic.com")
