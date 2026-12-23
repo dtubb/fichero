@@ -45,13 +45,13 @@ def review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT
         out = Path(d) / "last.txt"
         argv = review_argv(model, tree, str(out), cfg)
         try:
-            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=tree, env=env())
+            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=tree, env=env())  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argv is the harness.toml bin plus the role model and our own paths, no shell, env is the four-key allowlist (#8188)
             text = out.read_text() if out.is_file() else ""
-            res = subprocess.CompletedProcess(argv, r.returncode, text or r.stdout, r.stderr)
+            res = subprocess.CompletedProcess([PROVIDER], r.returncode, text or r.stdout, r.stderr)
             if not text.strip() and not r.returncode:
                 res.returncode = 1
                 res.stdout = "codex wrote no final message"
         except subprocess.TimeoutExpired:
-            res = subprocess.CompletedProcess(argv, 124, f"codex timed out after {timeout} s", "")
+            res = subprocess.CompletedProcess([PROVIDER], 124, f"codex timed out after {timeout} s", "")
     journal.append("cost", task=task, model=model, provider=PROVIDER, plan="chatgpt", usd=0, calls=1, seconds=int(time.time() - started))
     return res
