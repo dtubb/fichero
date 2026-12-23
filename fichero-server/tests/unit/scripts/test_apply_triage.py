@@ -38,3 +38,17 @@ def test_an_issue_covered_by_an_existing_behaviour_is_cited_on_its_tag_line(tmp_
     assert _mod.cite_on(spec, "a.b", "20")  # citing twice changes nothing
     assert spec.read_text() == "- `a.b` — **[GAP]** (#20, #10) x\n- `c.d` — **[PARTIAL]** (#30) y\n"
     assert not _mod.cite_on(spec, "missing.id", "40")
+
+
+def test_a_done_row_awaiting_the_owners_test_is_labelled_only_through_the_closure_decision(tmp_path, monkeypatch):
+    """#8414: the needs-your-test label goes on through closure.decide: complete visible work gets it with no comment and no
+    close; an unfinished owning bullet keeps it open with nothing written."""
+    import subprocess
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, **k: calls.append(argv[1:]) or subprocess.CompletedProcess(argv, 0, "", ""))
+    monkeypatch.setattr(_mod.closure, "owning", lambda root=None, flipped=(): {8: [("a.b", "[GAP]")]})
+    (tsv := tmp_path / "t.tsv").write_text("7\tDONE\tneeds-your-test\tshown\n8\tDONE\tneeds-your-test\tshown\n")
+    monkeypatch.setattr(sys, "argv", ["apply_triage.py", str(tsv), "--apply"])
+    _mod.main()
+    writes = [a for a in calls if a[:2] != ["issue", "view"]]
+    assert writes == [["issue", "edit", "7", "--add-label", "needs-your-test"]]

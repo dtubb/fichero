@@ -73,11 +73,14 @@ def gh(*args: str) -> None:
     subprocess.run(["gh", *args], check=False, capture_output=True)
 
 
-def close(number: str, why: str, reason: str, comment: str, own: dict) -> None:
-    """#8414: through the one closure decision, on the labels read now (needs-your-test is never closed)."""
+def close(number: str, why: str, reason: str, comment: str, own: dict, visible: bool = False) -> None:
+    """#8414: through the one closure decision, on the labels read now (needs-your-test is never closed); `visible` work that is
+    complete gets the needs-your-test label, with no comment and no close."""
     labels = subprocess.run(["gh", "issue", "view", number, "--json", "labels", "--jq", ".labels[].name"], check=False, capture_output=True, text=True).stdout.split()
-    d = closure.decide(labels=labels, why=why, behaviours=own.get(int(number), []))
-    if d.action == "close":
+    d = closure.decide(labels=labels, why=why, behaviours=own.get(int(number), []), visible=visible)
+    if d.action == "label-test":
+        gh("issue", "edit", number, "--add-label", closure.HOLD_LABEL)
+    elif d.action == "close":
         gh(*closure.close_argv(number, d, reason=reason, comment=comment))
     else:
         print(f"#{number}: left open ({d.comment or 'labelled needs-your-test'})")
@@ -118,7 +121,7 @@ def main() -> int:
             if AWAITS.search(note) or AWAITS.search(target):
                 action = "label needs-your-test"
                 if args.apply:
-                    gh("issue", "edit", number, "--add-label", "needs-your-test")
+                    close(number, "done", "completed", own=own, comment="", visible=True)
             else:
                 action = "close completed"
                 if args.apply:
