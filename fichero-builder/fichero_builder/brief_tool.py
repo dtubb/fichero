@@ -116,7 +116,7 @@ def build(issue: dict, *, repo: str, refs: Path | None = None) -> str:
         out += [f"({len(comments) - len(trusted)} comment(s) from untrusted authors left out.)", ""]
     loc = localise(repo, "\n".join([issue.get("body") or "" if body_ok else ""] + [c.get("body") or "" for c in trusted]))
     if loc["files"] or loc["symbols"]:
-        out += ["## Where (found by the tool; edit these, do not search further)", *[f"- {f}" for f in loc["files"]]]
+        out += ["## Where (found by the tool; start here; search for an existing implementation before writing a new one)", *[f"- {f}" for f in loc["files"]]]
         out += [f"- `{n}`: {h}" for n, hs in loc["symbols"].items() for h in hs] + [""]
     todo = [t for t in loc["tests"] if not t["exists"]]
     if todo:
