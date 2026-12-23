@@ -9248,7 +9248,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContentRepresentation"
+                  "$ref": "#/components/schemas/LineCorrection"
                 }
               }
             },
@@ -69575,12 +69575,14 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -69598,6 +69600,7 @@
           "files": {
             "items": {
               "type": "string",
+              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -71940,6 +71943,41 @@
           "reasons"
         ],
         "title": "CheckVerdictParams"
+      },
+      "CheckedLine": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "by": {
+            "type": "string",
+            "nullable": true,
+            "title": "By",
+            "description": "who chose or typed it"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "when"
+          },
+          "proposed_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Proposed By",
+            "description": "the readers (`model#run`) that gave it; empty: typed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "at"
+        ],
+        "title": "CheckedLine",
+        "description": "A person's check of a line: what they settled on, who, when, and which readers proposed it (#8492)."
       },
       "ChecklistCreateRequest": {
         "properties": {
@@ -78292,6 +78330,11 @@
             },
             "type": "array",
             "title": "Words"
+          },
+          "checked": {
+            "$ref": "#/components/schemas/CheckedLine",
+            "nullable": true,
+            "description": "the newest live person's reading of this line, with its origin (#8492); null when no person has checked it"
           }
         },
         "type": "object",
@@ -92767,6 +92810,204 @@
         "title": "LibraryStatsResponse",
         "description": "Response from ``GET /api/stats`` for the active library."
       },
+      "LineCorrection": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "title": "Language"
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script"
+          },
+          "source_anchor": {
+            "$ref": "#/components/schemas/SourceAnchor-Output",
+            "description": "Where the segment sits on the page: a box or polygon in page coordinates."
+          },
+          "parent_representation_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Parent Representation Id"
+          },
+          "derived_from_representation_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Derived From Representation Id"
+          },
+          "producer_run_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Producer Run Id"
+          },
+          "producer_tool": {
+            "type": "string",
+            "nullable": true,
+            "title": "Producer Tool"
+          },
+          "producer_model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Producer Model"
+          },
+          "review_state": {
+            "$ref": "#/components/schemas/ContentReviewState",
+            "default": "source"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "segment_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Segment Id"
+          },
+          "language_meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Language Meta"
+          },
+          "script_meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Script Meta"
+          },
+          "level": {
+            "type": "string",
+            "nullable": true,
+            "title": "Level"
+          },
+          "read_from_rendition_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Read From Rendition Id"
+          },
+          "guideline": {
+            "type": "string",
+            "nullable": true,
+            "title": "Guideline"
+          },
+          "provenance_kind": {
+            "$ref": "#/components/schemas/ProvenanceKind",
+            "nullable": true
+          },
+          "created_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Created By"
+          },
+          "machine_confidence": {
+            "type": "number",
+            "nullable": true,
+            "title": "Machine Confidence"
+          },
+          "char_confidences": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "nullable": true,
+            "title": "Char Confidences"
+          },
+          "char_positions": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "nullable": true,
+            "title": "Char Positions"
+          },
+          "corrects_representation_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Corrects Representation Id"
+          },
+          "derived_from_artifact_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Derived From Artifact Id"
+          },
+          "pair_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Pair Id"
+          },
+          "pair_role": {
+            "type": "string",
+            "nullable": true,
+            "title": "Pair Role"
+          },
+          "campaign_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "nullable": true,
+            "title": "Campaign Ids"
+          },
+          "sign_map": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Sign Map"
+          },
+          "retracted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Retracted At"
+          },
+          "ground_truth_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Ground Truth By"
+          },
+          "ground_truth_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Ground Truth At"
+          },
+          "proposed_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "nullable": true,
+            "title": "Proposed By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "kind",
+          "content",
+          "source_anchor"
+        ],
+        "title": "LineCorrection",
+        "description": "The new reading, and the readers it was chosen from (null: typed)."
+      },
       "LineCorrectionBody": {
         "properties": {
           "text": {
@@ -92792,6 +93033,18 @@
             "nullable": true,
             "title": "Corrects Representation Id",
             "description": "The reading of this line to correct, at ITS level and kind (a compared reading, `source.editor.compare-two-to-four-readings-with-the-line-picture-and-edit-in-line`). Unset: the one that counts now."
+          },
+          "proposed_by": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 8,
+            "nullable": true,
+            "title": "Proposed By",
+            "description": "The readers (`model#run`, as the disagreement route names them) whose candidate this text is, when the person chose it from them (#8492); kept as the reading's origin. Unset: the person typed it."
           }
         },
         "additionalProperties": false,

@@ -134,6 +134,8 @@ CLASSIFICATION: dict[str, tuple[str, str]] = {
     "ReadingChoice.document_id": (MAPPED, "the counted reading stays counted"),
     "ReadingChoice.segment_id": (MAPPED, "the counted reading stays counted"),
     "ReadingChoice.representation_id": (MAPPED, "the counted reading stays counted"),
+    "ReadingOrigin.document_id": (MAPPED, "a chosen reading keeps which readers proposed it"),
+    "ReadingOrigin.representation_id": (MAPPED, "a chosen reading keeps which readers proposed it"),
     "ReadingOrder.document_id": (MAPPED, "a reading order on a moved page"),
     "ReadingOrder.pass_id": (MAPPED, "the pass the order reads"),
     "LinkEvidence.from_segment_id": (NOT_DOCUMENT_SCOPED, "a segment named in a link's evidence note; kept as written, not re-pointed"),

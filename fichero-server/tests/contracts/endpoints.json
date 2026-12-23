@@ -12556,7 +12556,7 @@
         ],
         "query_params": [],
         "request_model": "LineCorrectionBody",
-        "response_model": "ContentRepresentation"
+        "response_model": "LineCorrection"
       },
       {
         "method": "GET",
