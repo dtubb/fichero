@@ -43,7 +43,7 @@ from typing import Callable, Optional
 
 from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
-from fichero_builder.queue_land_tree import land_tree  # noqa: F401 (#8496: done takes the land tree from there)
+from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -2110,9 +2110,8 @@ def done(lane_id: str, sha: str = "") -> str:
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
         close_alerts(lane_id, s["step"], f"superseded by the new head {sha[:9]}")
-    elif "not writable by this user" in why:  # #8496: one alert naming the path and its owner, before any rebase runs
-        n = sum(1 for x in journal.read() if x.get("event") == "alert") + 1
-        journal.append("alert", id=f"land-access-{n}", lane=lane_id, step=s["step"] if s else "-", what=why[:300], evidence=lane_id, actions=[])
+    elif NOT_WRITABLE in why:  # #8496: one alert naming the path and its owner, before any rebase runs
+        alert(lane_id, s["step"] if s else "-", why, lane_id, [])
     return why
 
 

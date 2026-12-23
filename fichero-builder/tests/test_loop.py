@@ -1124,7 +1124,7 @@ def test_a_done_while_the_batch_is_landing_is_refused_and_the_landing_keeps_its_
 
 
 def test_a_new_land_tree_is_group_writable_so_another_user_of_the_repo_can_rebase_in_it(state, tmp_path):
-    """dev-workflows.run.loop-external-intake (#8496): the land tree and its admin dir are made g+w, and the repo is shared by group."""
+    """dev-workflows.run.loop-external-land-writable (#8496): the land tree and its admin dir are made g+w, and the repo is shared by group."""
     import stat as _stat
     wt, g = _ext_repo(tmp_path)
     queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")

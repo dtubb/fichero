@@ -12,6 +12,9 @@ import subprocess
 from pathlib import Path
 
 
+NOT_WRITABLE = "is not writable by this user"  # queue.done tells this refusal from the others by it
+
+
 def _writable_by_us(p: Path) -> str:
     """'' when this process may write `p` (the owner, or a group-writable path), else why, naming the path and its owner (#8496:
     a land tree made by one user inside a repo another user writes refused every rebase with a bare Permission denied)."""
@@ -22,7 +25,7 @@ def _writable_by_us(p: Path) -> str:
         owner = pwd.getpwuid(st.st_uid).pw_name
     except KeyError:
         owner = str(st.st_uid)
-    return f"{p} is not writable by this user (owner {owner}, mode {stat.filemode(st.st_mode)}): the land tree's git state must be group-writable; fix its mode and run builder done again"
+    return f"{p} {NOT_WRITABLE} (owner {owner}, mode {stat.filemode(st.st_mode)}): the land tree's git state must be group-writable; fix its mode and run builder done again"
 
 
 def _land_access(path: str) -> str:
