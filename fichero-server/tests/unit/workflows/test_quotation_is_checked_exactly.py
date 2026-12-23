@@ -18,13 +18,13 @@ PAGE = "Juan Pérez sold the mill to Ana Ruiz. Ana Ruiz paid ten ducats."
 def _saved_claim(tmp_path, source_text):
     from fichero_server.db import Database
     from fichero_server.models import DocType, Document
-    from fichero_server.models.knowledge import KnowledgeClaim
+    from fichero_server.models.knowledge import EntityType, KnowledgeClaim
 
     db = Database(tmp_path / "exact.fichero")
     db.save(Document(id="doc-1", name="page.pdf", doc_type=DocType.file))
     items = [{"name": "Ana Ruiz", "subject": "Ana Ruiz", "verb": "bought", "object": "the mill",
               "source_text": source_text}]
-    _write_kg_rows(db, {"key": "people", "entity_type": None}, items, "doc-1",
+    _write_kg_rows(db, {"name": "people", "entity_type": EntityType.person}, items, "doc-1",
                    page_label="1", source_excerpt=PAGE, provider="fixture", model="fixture-v1",
                    grounding_text=PAGE)
     claims = list(db.query(KnowledgeClaim))
