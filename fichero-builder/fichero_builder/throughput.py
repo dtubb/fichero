@@ -90,14 +90,14 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
         elif e == "cost" and r.get("seconds") and (sh := _share((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts, since, until)):
             session_min[sh[0]] += sh[1]
             spent[sh[0]] += float(r.get("usd") or 0) * sh[1] * 60 / r["seconds"]
-        if since and not since <= ts < until:  # outside the window: only a check's start or end is read, for its share
-            if e == "activity" and r.get("kind") == "check":
-                key = r.get("key") or k
-                if r.get("state") == "start":
-                    check_open[key] = ts
-                elif r.get("state") == "end" and key in check_open and (sh := _share(check_open.pop(key), ts, since, until)):
-                    check_dur[sh[0]].append(sh[1])
-            elif e == "loop" and r.get("state") == "restarted" and ts < since:
+        if e == "activity" and r.get("kind") == "check":  # a check's start or end is read at any time, for its share of the window
+            key = r.get("key") or k
+            if r.get("state") == "start":
+                check_open[key] = ts
+            elif r.get("state") == "end" and key in check_open and (sh := _share(check_open.pop(key), ts, since, until)):
+                check_dur[sh[0]].append(sh[1])
+        if since and not since <= ts < until:  # outside the window nothing else is counted
+            if e == "loop" and r.get("state") == "restarted" and ts < since:
                 check_open.clear()  # the cut checks never write an end row: they did not run into the window
             continue
         if e == "queue":
@@ -124,15 +124,9 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
             autofixed.add(k)
         elif e == "auto" and r.get("rule") == "fix-rounds-spent-parks":
             capped[d] += 1
-        elif e == "activity" and r.get("kind") == "check":
-            key = r.get("key") or k
-            if r.get("state") == "start":
-                check_open[key] = ts
-            elif r.get("state") == "end" and key in check_open and (sh := _share(check_open.pop(key), ts, since, until)):
-                check_dur[sh[0]].append(sh[1])
         elif e == "train" and "result" in r:
             n = max(len(r.get("steps") or []), len(r.get("landed") or []) + len(r.get("again") or []) + len(r.get("back") or {}))
-            trains[d].append((r["result"], n, (r.get("seconds") or 0) / 60, bool(r.get("landed"))))
+            trains[d].append((r["result"], n, bool(r.get("landed"))))
             results[r["result"]] += 1
             causes[r.get("cause") or "-"] += 1
         elif e == "alert" and any(h in str(r.get("what") or "")[:200] for h in HOLD):
@@ -174,7 +168,7 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
             "session_h": round(sum(session_min[d] for d in days) / 60, 1), "usd": round(sum(spent[d] for d in days), 2),
             "usd_per_landing": round(sum(spent[d] for d in days) / land, 2) if land else None,
             "usd_per_hour": round(sum(spent[d] for d in days) / max(1, n_days) / 24, 2),
-            "_trains": len(t), "_landed_trains": sum(x[3] for x in t), "_landings": land,
+            "_trains": len(t), "_landed_trains": sum(x[2] for x in t), "_landings": land,
         }
     all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts) | set(capped) | set(train_min) | set(spent) | set(check_dur))
     repeat = collections.Counter(key for k, c in reds_at.items() if k not in autofixed for key, n in c.items() if n >= 2)
