@@ -37,7 +37,6 @@ import contextlib
 import contextvars
 import json
 import logging
-import os
 import sys
 import threading
 import time
@@ -46,7 +45,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from fichero_server.core import duckdb_session
 from fichero_server.db import document_tree
 from fichero_server.execution import jobs
 from fichero_server.llm import cloud_pages, run_overrides, spend
@@ -1951,13 +1949,10 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
         jobs.save_detail(db, job_id, json.dumps(detail), reason=jobs.STOPPING if _stop_asked(job_id) else
                          f"Running step {named}: {_folders_words(detail)}")
         done_notes.pop(job_id, None)
-        bench_clock = step_memory.PageClock() if os.environ.get(step_memory.BENCH_ENV) == "1" else None
         if card.get("job") in PAGE_NOTED_JOBS:
             # Each page the step finishes is noted on the run's detail as it finishes (`done.page_finished`), saved at once.
-            def _noted(key: str, step: dict[str, Any] = step, index: int = index, clock=bench_clock) -> None:
-                if clock is not None:
-                    clock.finished()
-                done.note_page_finished(db, job_id, index, key)  # a row, not the run's growing `ran_on` re-saved (#8214)
+            def _noted(key: str, step: dict[str, Any] = step, index: int = index) -> None:
+                memory.bench.page_finished(), done.note_page_finished(db, job_id, index, key)  # `memory`: this step's, set below; a row, not the run's growing `ran_on` re-saved (#8214)
                 counted = (detail.get("batch_counts") or {}).get("steps") or []
                 if index < len(counted) and counted[index] and counted[index][0] is not None:
                     counted[index][0] += 1  # the folder's count is current page by page
@@ -1971,9 +1966,7 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
                 card = _text_is_the_hosted_readers(card)
         if card["card"] == "export":
             card = {**card, "final": final}  # the workbook and the transcripts are written once, on the last batch
-        memory = step_memory.StepMemory().start()
-        counting = contextlib.ExitStack()
-        counted = counting.enter_context(duckdb_session.count_statements(db)) if bench_clock is not None and db is not None else None
+        memory = step_memory.StepMemory().start(db)
         try:
             if early is not None:  # it has been running beside the step before: its end is what this step ended with
                 child, state, why = early.future.result()
@@ -1995,11 +1988,8 @@ def _run_batch_steps(db: Any, job_id: str, detail: dict[str, Any], batch: dict[s
             child, state, why = None, "failed", could_not_start(card, exc)
         finally:
             measured = memory.finish()  # also when the step is stopped or deferred: the sampling thread ends
-            counting.close()
         done_notes.pop(job_id, None)
         step_memory.record(step, named, measured)  # `recipes-run.memory.recorded-per-step`
-        if bench_clock is not None:
-            step_memory.record_bench(step, counted.count if counted else 0, bench_clock.seconds)  # `recipes-run.speed.perf-record`
         if state != "done" and _stop_asked(job_id):  # it was stopped with the run (#5609)
             state, why = "cancelled", "Stopped by you"
         if state == "done" and card.get("job") in RAN_ON_JOBS:
