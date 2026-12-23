@@ -238,6 +238,7 @@ targets:
       ai/local-runtimes.md: ai-settings
       ai/where-models-run.md: ai-settings
       source/readers.md: readers-measured
+      compute/measured-cards.md: ai-settings
       ui/models-and-compute-window.md: ai-settings
   - id: teach
     title: "1.0 Teach"
