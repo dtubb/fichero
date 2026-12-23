@@ -341,6 +341,10 @@ Rules for every format
   language NAMES, that `script` is `"Arab - Arabic"`, that the attribute is `primaryScript`, and
   that a region's `TextEquiv` must follow its lines — four defects an unvalidated writer would have
   shipped.
+- `source.format.pagexml-child-lines-valid` — **[OK]** (#8471) a line that has a child line (a gloss, an interlinear,
+  a sub-line) exports to PAGE XML that validates: PAGE 2019 has no `TextLine` inside a `TextLine`, so the child is written
+  as its own line beside its parent in the region, and the export reads back to the same lines and text.
+  *Test:* `fichero-server/tests/unit/formats/test_pagexml_child_lines_8471.py` (`test_a_line_with_a_child_line_exports_valid_with_no_line_inside_a_line`, `test_the_export_round_trips_to_the_same_lines`).
 - `source.format.validate-a-directory` — **[OK]** (→ #4943) one command answers the question that
   matters, **does OUR export validate?**, for every interchange file in a directory, offline:
   `PYTHONPATH=fichero-server/src .venv/bin/python scripts/validate_exports.py <dir> [-r] [--inputs]`.

@@ -2943,6 +2943,11 @@ Projects
   ("2 · ") is part of a shipped workflow's name. Start's answer is the run it started: its `runs` and
   `workflows` are that run's, as `started.workflows` is.
   M4 PASS 2026-10-20 c979508a5: test_recipe_execution_to_spec.py, test_recipe_runs_to_spec.py, test_step_that_cannot_start_5684.py (13 passed). (Red at 9707dcc83 for a stale test, not the engine: two tests took `with_material` on top of their own pages (563753cc4).)
+- `source.recipe.start-count-tolerates-a-bad-page` — **[OK]** (#8471) the library-wide ground-truth count that Start and the
+  plan view run skips a page whose export fails (a refused export or one that fails its schema), records its reason, and
+  the plan says `N pages could not be counted: <reason>` (`uncounted.sentence`, with `uncounted.pages`). A page that cannot be
+  counted never refuses Start or the plan view, whatever page Start was asked about.
+  *Test:* `fichero-server/tests/unit/recipes/test_start_counts_past_a_bad_page_8471.py`.
 - `source.recipe.failed-step-offered-again` — **[OK]** (#5498; built: `runner.unfinished_steps`, the plan's
   `last_run`/`last_why`; tested in `fichero-server/tests/unit/recipes/test_recipe_runs_to_spec.py`) a step the
   project's last finished run did not do (failed, partial, or not run) stays in the Start plan, even beside a layer's
