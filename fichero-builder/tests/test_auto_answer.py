@@ -54,16 +54,21 @@ def test_a_question_a_ruling_covers_is_sent_back_with_the_answer(state):
     assert answer_session.sweep(state / "root", ask=ask) == [], "answered once"
 
 
-def test_a_question_nothing_covers_is_written_for_the_owner_and_its_step_parks(state):
+def test_a_question_nothing_covers_stays_blocked_with_its_session_kept_and_the_manager_alerted_not_parked(state):
+    """Spec-change local.queue.auto-answer-questions, owner 2026-12-23 (#8491): only the manager or the owner parks."""
+    from fichero_builder import waiting
     aid = _question(state)
 
     def ask(root, prompt, model):
         return "ACTION: none\nTEXT: no ruling names it"
-    assert answer_session.sweep(state / "root", ask=ask) == [aid]
+    assert answer_session.sweep(state / "root", ask=ask) == []
     assert "is the workflow canvas in scope?" in (journal.STATE / "manager" / "questions-pending.md").read_text()
-    lane = queue.load()[0]
-    assert next(s for s in lane["steps"] if s["step"] == "1.1")["state"] == "parked"
-    assert _rows("answer")[0]["action"] == "park"
+    s = next(s for s in queue.load()[0]["steps"] if s["step"] == "1.1")
+    assert s["state"] == "blocked" and waiting.keeps_session(s, queue._now())
+    answered = {r["id"] for r in _rows("alert-answer")}
+    open_ = [r for r in _rows("alert") if r["id"] not in answered]
+    assert len(open_) == 1 and open_[0]["what"].startswith("for the manager:") and "park" in open_[0]["actions"]
+    assert aid in answered and _rows("answer")[0]["action"] == "to-manager"
 
 
 def _guard_alert(state, old: str, new: str, same_as_integration=False):

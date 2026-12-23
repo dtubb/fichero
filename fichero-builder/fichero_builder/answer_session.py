@@ -180,10 +180,12 @@ def sweep(root, ask=None) -> list[str]:
                     if st is None or st["state"] != "blocked":
                         journal.append("answer", id=a["id"], action="none", text="the step is no longer blocked", ok=False)
                         continue
-                    _pending(a, text)
-                    queue._park(ln, st, f"no ruling covers the question: {a['what'][:200]}")
-                    queue.save(now)
-                action = "park"
+                    _pending(a, text)  # owner 2026-12-23 (#8491): the manager decides; the step stays blocked and keeps its session
+                    mid = queue.alert(a["lane"], a["step"], f"for the manager: no ruling covers the question; {a['what'].removeprefix('WAITING:').strip()[:300]}",
+                                      a.get("evidence", ""), ["send-back", "retry", "park"])
+                    journal.append("alert-answer", id=a["id"], action="to-manager", ok=True, detail=f"passed to the manager as {mid}")
+                journal.append("answer", id=a["id"], action="to-manager", text=text[:500], ok=False, provider=m.provider, model=m.model)
+                continue
             elif not _open(a):
                 continue
             code, _ = queue.answer(a["id"], action, text=text)
