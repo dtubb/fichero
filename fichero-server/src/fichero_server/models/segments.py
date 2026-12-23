@@ -1000,7 +1000,7 @@ def segment_read_from_row(
             if isinstance(stored_page_index, int) and not isinstance(stored_page_index, bool)
             else None
         ),
-        metadata=dict(row.metadata),
+        metadata={k: v for k, v in row.metadata.items() if k != "packed_words"},  # packed_words.PACKED_WORDS_KEY
         cell=table_cell_place(row.metadata),
         version=row.version,
     )

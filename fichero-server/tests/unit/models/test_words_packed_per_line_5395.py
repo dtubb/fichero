@@ -204,3 +204,54 @@ class TestEveryReadSeesPackedWords:
         db.save(word.model_copy(update={"deleted_at": MADE}))
         live = {row.id for row in db.query(Segment, pass_id=kept[0].pass_id, deleted_at=None)}
         assert PACKED[0] not in live and PACKED[1] in live
+
+
+def _vision_page(db) -> Document:
+    doc = Document(name="photo.jpg", doc_type=DocType.file, file_type=FileType.image, path="/path/photo.jpg",
+                   status=Status.completed)
+    db.save(doc)
+    db.save(Artifact(document_id=doc.id, artifact_type="transcription", provider="apple_vision",
+                     model="VNRecognizeTextRequest", ocr_geometry=vision_block()))
+    return doc
+
+
+#: What any conversion changes in the route's answer, packed or not: the new ids, the record's version and
+#: time, how its reading is counted, and the two keys conversion stores on every row.
+_CONVERSION_FIELDS = ("id", "pass_id", "provisional", "version", "updated_at", "read_by", "counting_basis")
+
+
+def _seen(client, doc_id: str) -> list[dict]:
+    """What the app is given for the page, less what every conversion changes."""
+    response = client.get(f"/api/segments/document/{doc_id}")
+    assert response.status_code == 200, response.text
+    return sorted(({**{k: v for k, v in segment.items() if k not in _CONVERSION_FIELDS},
+                    "metadata": {k: v for k, v in segment["metadata"].items() if k not in ("box_index", "page_index")}}
+                   for segment in response.json()["segments"]), key=lambda segment: segment["box_index"])
+
+
+class TestConversionPacksTheWords:
+    """Through the real action (`segment.convert_and_edit`) and the real segments route."""
+
+    def _convert(self, db, doc):
+        from fichero_server.actions.registry import ActionContext, registry
+
+        registry.invoke(db, "segment.convert_and_edit", {"document_id": doc.id},
+                        ActionContext(actor="historian", library_path=None, is_bootstrap=True))
+
+    def test_a_converted_vision_page_reads_as_it_did(self, client, db):
+        doc = _vision_page(db)
+        before = _seen(client, doc.id)
+        self._convert(db, doc)
+        after = _seen(client, doc.id)
+        assert [segment["kind"] for segment in after] == ["line", "line", "word", "word", "word"]
+        assert after == before, "the packed words, and the lines that hold them, read as before"
+
+    def test_the_packed_words_have_no_row_of_their_own(self, client, db):
+        doc = _vision_page(db)
+        self._convert(db, doc)
+        with plain_reads():
+            stored = db.query(Segment, document_id=doc.id)
+        assert sorted(row.kind for row in stored) == ["line", "line", "word"], \
+            "two lines carry the two packable words; the word with a polygon of its own stays a row"
+        assert sum(len(row.metadata.get(PACKED_WORDS_KEY, [])) for row in stored) == 2
+        assert db.count(Segment, document_id=doc.id, kind="word", deleted_at=None) == 3
