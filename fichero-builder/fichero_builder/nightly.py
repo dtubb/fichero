@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
-from fichero_builder import check_tool, client, journal, perf_rung, tip_full
+from fichero_builder import actions, check_tool, client, journal, perf_rung, tip_full
 
 LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
 BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
@@ -243,6 +243,7 @@ class Runners:
     sizes: Callable[[], str] | None = None         # the build folders' sizes, one line each, for the report
     tip: Callable[[str, str, str], tuple] | None = None  # (plan, sha, night) -> one plan of tip_full.PLANS on the frozen sha; None = off
     probe: Callable[[str, str], bool] | None = None  # (sha, pytest id) -> the test fails at that sha, in its own clone (the tip watch's bisect)
+    hosted_swift: Callable[[str, str], tuple] | None = None  # (sha, night) -> (green|red|none, run id, failed log): the whole Swift plan on a hosted runner; None = off
     tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
     perf: Callable[[str], tuple] | None = None     # sha -> the engine perf run on check_runner, after the night's other work (#8256); None = off
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
@@ -252,13 +253,16 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
     """The nightly's parts (`_run_parts`) with the tip run (tip_full) beside them: it starts on its own thread, nothing in the parts waits
     for it, and the night's process ends only after it (a red case is a base red and a step, never a red night)."""
     tip = threading.Thread(target=tip_full.run, args=(r.tip, sha, night, r.tree), name="tip-full") if r.tip else None
-    if tip:
-        tip.start()
+    gh = threading.Thread(target=tip_full.run_hosted, args=(r.hosted_swift, sha, night, r.tree), name="hosted-swift") if r.hosted_swift else None
+    for t in (tip, gh):
+        if t:
+            t.start()
     try:
         published = _run_parts(cfg, r, sha, night, alert)
     finally:
-        if tip:
-            tip.join()
+        for t in (tip, gh):
+            if t:
+                t.join()
     if r.perf:  # perf needs an idle machine (it is VOID under load): it runs last, when the parts and the tip run are done; a red is a row, never a red night
         _perf_part(r, sha, night)
     return published
@@ -493,6 +497,13 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}{_clean_tree(origin, sha, t)} && mkdir -p {_q(t)}-results && "
                    f"({tip_full.shell(plan, _q(t), _q(results))}); rc=$?; {keep}; exit $rc", TIP_S, tail=None)
 
+    def hosted_swift(sha, night):
+        got = actions.fetch_swift(root, sha, f"nightly-{night}", client.land_branch(root), "tests", [], 100 * 60)
+        if got["state"] != "red":
+            return got["state"], str(got.get("run", "")), got.get("why", "")
+        h = ci.Hosted(ci.Cfg(), str(root))
+        return "red", str(got["run"]), "\n".join(h.failed_log(got["run"], j["id"]) for j in h.jobs(str(got["run"])) if j.get("conclusion") == "failure")
+
     def head():
         out = subprocess.run(["git", "-C", str(root), "rev-parse", f"origin/{branch}"], capture_output=True, text=True)
         if out.returncode:
@@ -507,7 +518,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
     return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
-                   tip=tip, probe=probe, perf=perf, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
+                   tip=tip, probe=probe, perf=perf, hosted_swift=hosted_swift if cic.nightly else None, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
 
 
 def project_venv(root) -> str:

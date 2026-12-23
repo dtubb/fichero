@@ -924,6 +924,12 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `base-reds-now` step per plan and suite, its brief naming the cases, the plan and the sha it first failed at. A red tip is never a
   red night: nothing about the publish waits on it. A plan whose runner cannot run is one failed row, never a skipped plan. Left: a
   night part for a loop with no `[nightly]` (the quiet hour). Tests: `fichero-builder/tests/test_tip_full.py`.
+- `ci.nightly-swift-whole-on-github` [OK] (#8426) — the whole Swift plan runs nightly on hosted macOS on the frozen sha; a red files a fix step naming the test; it never blocks trains.
+  With `[ci].nightly` on, each night dispatches `swift.yml` in `tests` mode with no test ids (every `FicheroTests` case) on the frozen sha,
+  beside the night's parts and the Mac tip run. It is one `tip-full` journal row (plan `github-swift`, with the run id); a failing case
+  goes into `base-reds.json` and, if not listed before, gets one `base-reds-now` step per suite naming it. GitHub giving no result is one
+  failed row and no step. The run is never a part of the night: nothing about the publish or a train waits on it. Test:
+  `fichero-builder/tests/test_tip_full.py::test_the_nightly_whole_swift_runs_on_github_and_files_a_step_on_red`.
 - `local.queue.add-refuses-a-repeated-brief` [OK] (#6589; built 2026-11-25, `queue.repeated_brief` and `queue.continuation`: a continuation lists each step the lane landed since the continued one was first sent, its landed head commit with subject and files; test `fichero-builder/tests/test_queue_verb.py::test_add_refuses_a_repeated_brief_by_name_and_a_continuation_appends_the_landed_and_the_left`) — two steps of one lane never share one brief. `queue add`
   compares the brief's content with the kept brief of every step the lane has, landed or not, and refuses a repeat,
   naming the step that has it. With `--continues <step>` it takes the repeat and appends to the kept copy what a
