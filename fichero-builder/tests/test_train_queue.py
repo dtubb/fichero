@@ -35,7 +35,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
     monkeypatch.setattr(area_trains, "RESTARTED", {})
     monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
-    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
+    for name, empty in (("GATHER_DUE", {}), ("GATHER_TOLD", [0.0]), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
@@ -1199,13 +1199,68 @@ def _wait(n, head, since):
 
 
 def test_with_app_steps_arriving_every_turn_an_other_step_still_boards_within_three_trains(world):
+    """#8279 (change 5): the step still boards, bounded by the three-skips rule: it is passed over three app trains (it no longer boards first), then boards on the fourth."""
     queue.TRAIN[0] = train.Cfg(**AREAS_ON)
     procs = types.SimpleNamespace(area_of=lambda h: "other" if h == "o" else "app")
     boarded = []
     for i in range(6):
         got = queue._choose_area([_wait(i, f"a{i}", 100 + i) for i in range(3)] + [_wait(9, "o", 100)], "", procs)
         boarded.append(got[0])
-    assert "other" in boarded[:3]
+    assert boarded[:4] == ["app", "app", "app", "other"]
+
+
+def test_a_lone_other_step_after_an_app_train_waits_as_due_says_and_boards_when_it_is_due(world):
+    """#8279 (change 5): after an app train a lone `other` step no longer boards at once; it obeys min_steps and max_wait_min."""
+    tmp, clock = world
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON, max_wait_min=15)
+    queue.LAST_AREA[0] = "app"
+    procs = types.SimpleNamespace(area_of=lambda h: "other")
+    waiting = [_wait(1, "o", clock.t)]
+    assert queue._choose_area(waiting, "", procs) is None, "one step, min_steps 3, not waited max_wait_min"
+    clock.t += 15 * 60
+    assert queue._choose_area(waiting, "", procs)[0] == "other", "max_wait_min is up: it boards"
+
+
+def test_gather_min_counts_from_when_the_train_is_due_not_from_the_oldest_steps_arrival(world):
+    """#8279 (change 5): a train due by max_wait_min waits gather_min for the steps in their checks, however old its oldest step is."""
+    tmp, clock = world
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t)
+    lanes[1]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    waiting = [(queue.load()[0], queue.load()[0]["steps"][0])]
+    queue.TRAIN[0] = train.Cfg(min_steps=3, max_wait_min=15, max_steps=4, gather_min=5)
+    clock.t += 14 * 60
+    assert not queue._is_due(waiting, [], ""), "not due yet: 14 min of 15"
+    clock.t += 60
+    assert not queue._is_due(waiting, [], ""), "due by max_wait_min, but a step is in its check: the gather wait starts now"
+    clock.t += 4 * 60
+    assert not queue._is_due(waiting, [], ""), "4 of 5 gather minutes since it was due"
+    clock.t += 60
+    assert queue._is_due(waiting, [], ""), "gather_min since due is up: it starts with what it has"
+
+
+def test_the_gather_wait_of_two_due_areas_is_kept_per_area_and_each_expires(world):
+    """#8279: `_choose_area` asks `_is_due` for every area each pass; one area's ask must not restart another's gather wait."""
+    tmp, clock = world
+    for n in ("1", "2", "3"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t)
+    lanes[1]["steps"][0].update(state="train", head="h2", train_since=clock.t + 1)
+    lanes[2]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    lanes = queue.load()
+    app, other = [(lanes[0], lanes[0]["steps"][0])], [(lanes[1], lanes[1]["steps"][0])]
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=15, max_steps=4, gather_min=5)
+    assert not queue._is_due(app, [], "", 0, "app") and not queue._is_due(other, [], "", 0, "other"), "both due and gathering"
+    clock.t += 5 * 60
+    assert queue._is_due(app, [], "", 0, "app"), "app's gather_min since it was due is up"
+    assert queue._is_due(other, [], "", 0, "other"), "other's gather wait was not restarted by app's ask"
 
 
 def test_an_area_passed_over_by_three_trains_boards_next(world):
@@ -2558,3 +2613,41 @@ def test_a_first_train_leaves_no_thread_entry_behind_when_it_ends(world):
     for th in list(queue.BUILDS) + [queue.TRAIN_THREAD[0]]:
         th.join(5)
     assert not hosted_track.FIRST_THREADS
+
+
+def test_a_docs_step_with_a_docs_table_waits_its_short_wait_then_boards_first(world):
+    """#8279 (change 5): `[train.docs]` gives docs a short wait; with none docs still boards at once."""
+    tmp, clock = world
+    procs = types.SimpleNamespace(area_of=lambda h: "docs")
+    waiting = [_wait(1, "d", clock.t)]
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON)
+    assert queue._choose_area(waiting, "", procs)[0] == "docs", "no table: at once"
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON, areas={"docs": {"max_wait_min": 2.0}})
+    assert queue._choose_area(waiting, "", procs) is None, "table: a lone docs step waits"
+    clock.t += 2 * 60
+    assert queue._choose_area(waiting, "", procs)[0] == "docs"
+
+
+def test_steps_arriving_at_0_6_8_minutes_with_one_in_its_check_board_together_after_gather_min(world):
+    """#8279 (change 5): a fake clock; the train is due by max_wait_min, waits gather_min for the step in its check, then takes all four."""
+    tmp, clock = world
+    for n in "12345":
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    queue.TRAIN[0] = train.Cfg(min_steps=5, max_wait_min=10, max_steps=8, gather_min=2)
+    lanes = queue.load()
+    t0 = clock.t
+    for i, at in enumerate((0, 6, 8, 9)):
+        lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=t0 + at * 60)
+    lanes[4]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    def waiting():
+        return [(x, x["steps"][0]) for x in queue.load() if x["steps"][0]["state"] == "train"]
+    clock.t = t0 + 9 * 60
+    assert not queue._is_due(waiting(), [], ""), "4 of 5 steps, the oldest has waited 9 of 10 min"
+    clock.t = t0 + 10 * 60
+    assert not queue._is_due(waiting(), [], ""), "due by max_wait_min: it waits gather_min for the step in its check"
+    clock.t = t0 + 11 * 60 + 59
+    assert not queue._is_due(waiting(), [], "")
+    clock.t = t0 + 12 * 60
+    assert queue._is_due(waiting(), [], "") and len(waiting()) == 4, "gather_min since due is up: all four board"
