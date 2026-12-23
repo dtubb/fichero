@@ -247,7 +247,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         if got["state"] not in ("green", "red"):
             out["infra"] = bool(got.get("infra"))
             out.update(unrun(ccfg, kind, got.get("why", "")))
-        elif got["state"] == "red" and (fault := ci.runner_fault(jobs)):  # #8324: the runner's fault is not a red
+        elif got["state"] == "red" and kind not in SWIFT and (fault := ci.runner_fault(jobs)):  # #8324: the runner's fault is not a red (a Swift try's was decided by fetch_swift; its Build step is the code's)
             out.update(ok=None, fault=fault, **unrun(ccfg, kind, f"runner fault, not a red: {fault}"))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
             out["failed"] = got["failed"] if "failed" in got else details(h, got["run"], kind)
