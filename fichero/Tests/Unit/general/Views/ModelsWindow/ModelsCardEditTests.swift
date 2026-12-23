@@ -5,10 +5,10 @@ import Testing
 struct ModelsCardEditTests {
     @Test("a list field is the words between commas, a number field a number, a text field its text")
     func values() {
-        #expect(ModelsCardEditSection.value("languages", typed: " es, pt ,") as? [String] == ["es", "pt"])
-        #expect(ModelsCardEditSection.value("memory_gb", typed: "5.5") as? Double == 5.5)
-        #expect(ModelsCardEditSection.value("memory_gb", typed: "lots") == nil)
-        #expect(ModelsCardEditSection.value("note", typed: "Mine") as? String == "Mine")
+        #expect(ModelsCatalogStore.value("languages", typed: " es, pt ,") as? [String] == ["es", "pt"])
+        #expect(ModelsCatalogStore.value("memory_gb", typed: "5.5") as? Double == 5.5)
+        #expect(ModelsCatalogStore.value("memory_gb", typed: "lots") == nil)
+        #expect(ModelsCatalogStore.value("note", typed: "Mine") as? String == "Mine")
     }
 
     @Test("the words an edit is read back as go to the engine as lists and numbers, so Undo's PUT is accepted")

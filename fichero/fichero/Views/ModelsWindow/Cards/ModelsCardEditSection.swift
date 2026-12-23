@@ -18,19 +18,6 @@ struct ModelsCardEditSection: View {
         ("handwriting_scripts", "Hands"), ("material", "Material"), ("licence", "Licence"),
         ("cer_published", "Measured CER"), ("memory_gb", "Memory (GB)")
     ]
-    nonisolated static let numberFields: Set<String> = ["cer_published", "memory_gb"]
-    nonisolated static let listFields: Set<String> = ["languages", "scripts", "handwriting_scripts", "material"]
-
-    /// The engine's value for what the person typed: a list of words, a number or text; nil leaves the field as it is.
-    nonisolated static func value(_ key: String, typed: String) -> Any? {
-        let text = typed.trimmingCharacters(in: .whitespaces)
-        if listFields.contains(key) {
-            return text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        }
-        if numberFields.contains(key) { return Double(text) }
-        return text
-    }
-
     var body: some View {
         let view = store.edits[cardId]
         Group {
@@ -51,7 +38,7 @@ struct ModelsCardEditSection: View {
         EditForm(cardId: cardId, start: store.edits[cardId]?.card ?? [:], fields: Self.fields) { typed in
             var changes: [String: Any] = [:]
             for (key, text) in typed {
-                if let value = Self.value(key, typed: text), (store.edits[cardId]?.card[key] ?? "") != text { changes[key] = value }
+                if let value = ModelsCatalogStore.value(key, typed: text), (store.edits[cardId]?.card[key] ?? "") != text { changes[key] = value }
             }
             editing = false
             guard !changes.isEmpty else { return }
