@@ -4456,8 +4456,7 @@ def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: boo
         names = [x["step"] for x in cur["steps"]] if cur else []
         if key not in names or (cur["steps"][names.index(key)]["state"], bool(cur["steps"][names.index(key)].get("train_cleared"))) != ("done", True):
             continue
-        old = cur["cursor"]
-        mine = {k: cur[k] for k in ("feed", "session_steps", "sent_misses") if k in cur}
+        old, mine = cur["cursor"], {k: cur[k] for k in ("feed", "session_steps", "sent_misses") if k in cur}
         cur["cursor"] = names.index(key)
         snapshot(cur)
         try:
@@ -4553,11 +4552,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                 continue
             journal.append("loop", state="lane-error", lane=lane["id"], detail=traceback.format_exc()[-1500:])
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
-    for _ in range(20):  # #8279: at most 20 passes in a tick; a cleared step waits for the earlier steps of its train, which may sit in a later lane: land only (never manage or tick_lane again) while that lets steps land
-        before = lane_priority.cleared_steps(load())
-        busy = any([_safe(_land_cleared_off_cursor, lane, procs, workers_n, push, out, True) for lane in lane_priority.order(load(), handles, _green_first, _ours, needs_clean_up)]) or busy  # the cursor's step too; a lane with no cleared step does nothing
-        if lane_priority.cleared_steps(load()) >= before:  # nothing left, or nothing more landed: the rest waits for its own reasons
-            break
+    busy = lane_priority.land_cleared_passes(load, lambda: lane_priority.order(load(), handles, _green_first, _ours, needs_clean_up), lambda lane: _safe(_land_cleared_off_cursor, lane, procs, workers_n, push, out, True)) or busy  # #8279: land only, never manage or tick_lane again
     _mark("alerts")
     _safe(idle_alert, chains)
     _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json")))

@@ -71,3 +71,15 @@ def starved_alert(handles: dict, lanes: list, now: float, ours, alert, writing: 
 def cleared_steps(lanes: list) -> int:
     """#8279: how many steps a train cleared (`done`, `train_cleared`) still wait to land."""
     return sum(1 for x in lanes for st in x["steps"] if st["state"] == "done" and st.get("train_cleared"))
+
+
+def land_cleared_passes(load, ordered_lanes, land, passes: int = 20) -> bool:
+    """#8279: at most `passes` passes over the lanes in one tick; a cleared step waits for the earlier steps of its train, which may sit in a later lane,
+    so go on while that lets steps land. Stops when nothing is left or nothing more landed: the rest waits for its own reasons."""
+    busy = False
+    for _ in range(passes):
+        before = cleared_steps(load())
+        busy = any([land(lane) for lane in ordered_lanes()]) or busy
+        if cleared_steps(load()) >= before:
+            break
+    return busy
