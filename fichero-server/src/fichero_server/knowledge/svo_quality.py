@@ -466,6 +466,15 @@ def trim_predicate(verb: str, obj: str) -> tuple[str, str]:
     return head.strip(), tail.strip()
 
 
+def date_subject_refusal(subject: str | None) -> str | None:
+    """Why ``subject`` cannot be a claim's subject because it is a date or a bare number, else ``None``.
+
+    A date is when, not who (`kg.dates.never-a-subject-or-an-entity`): every writer of a claim refuses it."""
+    if subject and is_date_only(subject):
+        return f"subject {subject!r} is a date or a number — a date is when, not who"
+    return None
+
+
 def claim_rejection(
     subject: str | None,
     verb: str | None,

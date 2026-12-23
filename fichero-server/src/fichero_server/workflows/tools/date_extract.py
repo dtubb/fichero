@@ -75,6 +75,12 @@ def _first_line(text: str | None) -> str:
     return ""
 
 
+def declared_years(folder: Any) -> list[int]:
+    """The years a folder's name declares, never the year the folder was imported or later."""
+    created = getattr(folder, "created_at", None)
+    return years_from_name(folder.name, before_year=created.year if created is not None else None)
+
+
 def volume_years_for(db: Any, doc: Document) -> list[int]:
     """The years the page's volume covers, read from the nearest ancestor whose name has them.
 
@@ -92,7 +98,7 @@ def volume_years_for(db: Any, doc: Document) -> list[int]:
         parent = db.get(Document, parent_id)
         if not isinstance(parent, Document):
             break
-        years = years_from_name(parent.name)
+        years = declared_years(parent)
         if years:
             return years
         parent_id = parent.parent_id
@@ -120,7 +126,7 @@ def _volume_and_place(db: Any, doc: Document, parents: dict[str, Any]) -> tuple[
         parent = parents[parent_id]
         if not isinstance(parent, Document):
             break
-        if years_from_name(parent.name):
+        if declared_years(parent):
             place = tuple((d.sort_order or 0, d.sequence or 0, natural_key(d.name))
                           for d in reversed(chain))
             return parent, place
@@ -372,7 +378,7 @@ async def date_extract_tool(
         first_seen.setdefault(volume.id, position)
         queue.append(((first_seen[volume.id], place), doc_id, volume.id))
     queue.sort(key=lambda item: item[0])
-    volume_years = {vid: years_from_name(v.name) for vid, v in volumes.items()}
+    volume_years = {vid: declared_years(v) for vid, v in volumes.items()}
     volume_spans = {vid: range_from_name(v.name) for vid, v in volumes.items()}
     carry: dict[str, int] = {}
     from fichero_server.actions.page_text_cache import page_text_in_lines

@@ -2376,6 +2376,12 @@ def save_claim(
     pred_canonical = _canonical_verb(sv)
 
     incoming_svo_subject = svo_subject if svo_subject is not None else sc
+    # A date is a value, never a subject (`kg.dates.never-a-subject-or-an-entity`).
+    from fichero_server.knowledge.svo_quality import date_subject_refusal
+    for named_subject in (sc, incoming_svo_subject):
+        refusal = date_subject_refusal(named_subject)
+        if refusal:
+            raise ValueError(refusal)
     incoming_svo_verb = svo_verb if svo_verb is not None else pred_canonical
     incoming_svo_object = svo_object if svo_object is not None else so
 
