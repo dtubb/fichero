@@ -27,7 +27,7 @@ def _tree(client) -> dict:
     return r.json()
 
 
-def test_a_recipe_and_a_lone_workflow_read_back_as_one_tree(client, db):
+def test_a_recipe_and_a_lone_workflow_read_back_as_one_tree(client, db, with_material):
     recipe = _set_up(client)
     db.save(Workflow(name="My own flow"))
     tree = _tree(client)
@@ -39,13 +39,13 @@ def test_a_recipe_and_a_lone_workflow_read_back_as_one_tree(client, db):
     assert all("state" in r and "contract" in r for r in tree["rows"]) and tree["total"] == len(tree["rows"])
 
 
-def test_a_step_with_no_trainer_says_why_it_cannot_be_trained(client):
+def test_a_step_with_no_trainer_says_why_it_cannot_be_trained(client, with_material):
     _set_up(client)
     no_trainer = next(r for r in _tree(client)["rows"] if r["job"] == "find-lines")
     assert no_trainer["state"]["code"] == "cannot-be-trained" and "not built" in no_trainer["reason"]
 
 
-def test_below_the_minimum_says_the_count_and_the_need(client, db, tmp_path):
+def test_below_the_minimum_says_the_count_and_the_need(client, db, tmp_path, with_material):
     _set_up(client)
     _corrected_pages(db, tmp_path, 2)  # 2 pages of 44 lines: under the 100 a reader needs
     reader = next(r for r in _tree(client)["rows"] if r["job"] == "read-a-line")
@@ -54,14 +54,14 @@ def test_below_the_minimum_says_the_count_and_the_need(client, db, tmp_path):
     assert "Needs 100 corrected lines" in reader["state"]["text"]
 
 
-def test_enough_corrected_lines_is_enough_to_train(client, db, tmp_path):
+def test_enough_corrected_lines_is_enough_to_train(client, db, tmp_path, with_material):
     _set_up(client)
     _corrected_pages(db, tmp_path, 3)
     reader = next(r for r in _tree(client)["rows"] if r["job"] == "read-a-line")
     assert reader["state"]["code"] == "enough" and reader["contract"]["available"]
 
 
-def test_the_read_is_paged(client):
+def test_the_read_is_paged(client, with_material):
     _set_up(client)
     r = client.get("/api/training/tree?limit=2")
     page = r.json()
