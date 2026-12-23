@@ -1207,7 +1207,7 @@ def _wait(n, head, since):
     return ({"id": f"l{n}"}, {"step": str(n), "head": head, "train_since": since})
 
 
-def test_with_app_steps_arriving_every_turn_an_other_step_boards_on_the_fourth_train_after_three_skips(world):
+def test_with_app_steps_arriving_every_turn_an_other_step_still_boards_within_three_trains(world):
     """#8279 (change 5): the step still boards, bounded by the three-skips rule: it is passed over three app trains (it no longer boards first), then boards on the fourth."""
     queue.TRAIN[0] = train.Cfg(**AREAS_ON)
     procs = types.SimpleNamespace(area_of=lambda h: "other" if h == "o" else "app")
