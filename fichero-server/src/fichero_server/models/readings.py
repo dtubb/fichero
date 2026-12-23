@@ -349,6 +349,19 @@ def artifact_id_for_provisional_reading(reading_id: str) -> str | None:
 # ---------------------------------------------------------------------------
 
 
+class ReadingOrigin(BaseModel):
+    """Which readers proposed a person's reading, when the person chose it from their candidates (#8492,
+    `source.disagree.pick-a-candidate-with-its-origin-and-the-word-as-written`). Table ``readingorigins``: one row per such
+    reading, naming the readers (`model#run`, as the disagreement route names them); who chose it and when are the
+    reading's own ``created_by`` and ``created_at``. A reading the person typed has none."""
+
+    id: str = Field(default_factory=_new_id)
+    document_id: str
+    representation_id: str
+    proposed_by: list[str]
+    created_at: datetime = Field(default_factory=utc_now)
+
+
 class ReadingChoice(BaseModel):
     """"This is the reading that counts" -- a person's choice, recorded.
 
