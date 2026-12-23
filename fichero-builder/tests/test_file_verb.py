@@ -53,7 +53,7 @@ def env(tmp_path, monkeypatch):
     body.write_text("Write the spec.\n")
 
     def run(*extra):
-        return cli.main(["file", "--milestone", "Builder app", "--title", "Write the spec", "--body-file", str(body),
+        return cli.main(["file", "--milestone", "Builder", "--title", "Write the spec", "--body-file", str(body),
                          "--label", "needs-spec", "--gh", str(gh), "--state", str(tmp_path / "s"), *extra])
 
     def db():
@@ -62,12 +62,13 @@ def env(tmp_path, monkeypatch):
 
 
 def test_a_second_run_edits_the_issue_and_a_dry_run_writes_nothing(env):
+    """#8513: the milestone is one on the target list (`Builder`), never an ad-hoc one."""
     run, db, body = env
     assert run("--dry-run") == 0
     assert db()["milestones"] == [] and db()["issues"] == []  # nothing written, only reads
     assert not any(c[:2] in (["issue", "create"], ["label", "create"]) or "-X" in c for c in db()["calls"])
     assert run() == 0
-    assert [m["title"] for m in db()["milestones"]] == ["Builder app"] and len(db()["issues"]) == 1
+    assert [m["title"] for m in db()["milestones"]] == ["Builder"] and len(db()["issues"]) == 1
     assert db()["labels"] == ["needs-spec"]
     body.write_text("Changed.\n")
     assert run() == 0
@@ -80,3 +81,15 @@ def test_an_empty_body_is_refused(env, capsys):
     body.write_text("  \n")
     assert run() == 1
     assert "REFUSED" in capsys.readouterr().err and db()["issues"] == []
+
+
+def test_a_milestone_not_on_the_target_list_is_refused_and_nothing_is_written(env, tmp_path, capsys):
+    """#8513 (one plan): `builder file` never makes an ad-hoc milestone; one on the target list is filed into."""
+    _run, db, body = env
+    gh = tmp_path / "gh"
+    go = lambda m: cli.main(["file", "--milestone", m, "--title", "Write the spec", "--body-file", str(body), "--gh", str(gh),  # noqa: E731
+                             "--state", str(tmp_path / "s")])
+    assert go("made-up-milestone") != 0
+    assert "not on the target list" in capsys.readouterr().err
+    assert db()["milestones"] == [] and db()["issues"] == []
+    assert go("Builder") == 0 and [m["title"] for m in db()["milestones"]] == ["Builder"]

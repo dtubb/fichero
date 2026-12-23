@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 
-from fichero_builder import closure, journal, steps
+from fichero_builder import closure, journal, steps, target_milestones
 
 API = "repos/{owner}/{repo}/milestones"
 
@@ -16,6 +16,8 @@ def run(*, milestone: str, title: str, body: str, labels: list[str], gh: str = "
     """The issue number (None on a dry run that would create it). Raises steps.Refused when gh fails or an input is empty."""
     if not (milestone.strip() and title.strip() and body.strip()):
         raise steps.Refused("--milestone, --title and a non-empty body are all required")
+    if milestone not in target_milestones.names():  # #8513 (one plan): never an ad-hoc milestone
+        raise steps.Refused(f"milestone {milestone!r} is not on the target list ({target_milestones.PATH}): file into one that is, or add it there in a reviewed commit")
     rows = json.loads(steps._gh(gh, "api", f"{API}?state=all&per_page=100", "--paginate") or "[]")
     have = any(m.get("title") == milestone for m in rows)
     if not have:
