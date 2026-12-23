@@ -6362,8 +6362,7 @@ def real_procs(root) -> Procs:
         if resume and train._git(repo, "cat-file", "-e", f"{resume['candidate']}^{{commit}}").returncode:  # the ref that pinned it is gone: a fresh merge
             journal.append("train", state="train-resume-gone", id=tid, detail=f"candidate {resume['candidate'][:9]} is not in the repo: the train merges again")
             resume = None
-        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}, "pinned": Path(pinned).name, "area": area,
-                          "size": TRAIN_STARTED[tid][3],
+        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}, "pinned": Path(pinned).name, "area": area, "size": TRAIN_STARTED[tid][3],
                           "left": TRAIN_STARTED[tid][4]}, threading.Lock()
         if resume:
             rec.update(candidate=resume["candidate"], passed=dict(resume.get("passed", {})), conflicts=resume.get("conflicts", {}))
