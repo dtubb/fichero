@@ -308,7 +308,7 @@ def heartbeat_limit(rows: list[dict], tick_s: float, ticks: int, now: float) -> 
     """(age of the last tick at `now`, the tick used, the silence limit in s). The tick is the MEASURED one (work + sleep: the median gap between the last
     HEARTBEAT_RECENT tick rows, gaps over HEARTBEAT_MAX_S left out as not healthy); with no gap to measure it is `tick_s`.
     The limit is max(`ticks` x tick, HEARTBEAT_MIN_S), never over HEARTBEAT_MAX_S."""
-    at = [time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S")) for r in rows if r.get("event") == "loop" and r.get("state") == "tick"][-HEARTBEAT_RECENT:]
+    at = [time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S")) for r in [r for r in rows if r.get("event") == "loop" and r.get("state") == "tick"][-HEARTBEAT_RECENT:]]  # slice first, parse the last few only
     gaps = [y - x for x, y in zip(at, at[1:]) if 0 < y - x <= HEARTBEAT_MAX_S]
     tick_s = statistics.median(gaps) if gaps else tick_s
     return (now - at[-1] if at else None), tick_s, min(HEARTBEAT_MAX_S, max(ticks * tick_s, HEARTBEAT_MIN_S))
