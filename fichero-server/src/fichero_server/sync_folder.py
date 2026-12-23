@@ -86,6 +86,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from fichero_server.core.duckdb_session import alter_table
 from fichero_server.core.timeutil import utc_now
 from fichero_server.execution import jobs
 
@@ -106,16 +107,16 @@ _SCHEMA = (
     "CREATE TABLE IF NOT EXISTS sync_folders (id TEXT PRIMARY KEY, path TEXT NOT NULL, formats TEXT NOT NULL, "
     "created_at TIMESTAMP NOT NULL, untied_at TIMESTAMP)",
     # An adopted folder keeps its own layout: only its recorded files are written, in place.
-    "ALTER TABLE sync_folders ADD COLUMN IF NOT EXISTS adopted BOOLEAN DEFAULT FALSE",
-    "ALTER TABLE sync_folders ADD COLUMN IF NOT EXISTS intake BOOLEAN DEFAULT FALSE",
+    ("sync_folders", "ADD COLUMN IF NOT EXISTS adopted BOOLEAN DEFAULT FALSE"),
+    ("sync_folders", "ADD COLUMN IF NOT EXISTS intake BOOLEAN DEFAULT FALSE"),
     # One row per file Fichero wrote, found in its way, or took in. `state`: written | in-the-way |
     # changed-outside | deleted-outside | conflict | taken-in | not-read-back.
     "CREATE TABLE IF NOT EXISTS sync_files (folder_id TEXT NOT NULL, rel_path TEXT NOT NULL, document_id TEXT, "
     "format TEXT, sha256 TEXT, written_at TIMESTAMP, state TEXT NOT NULL, PRIMARY KEY (folder_id, rel_path))",
     # The exporter's output for the file when Fichero last wrote or read it (null: same as sha256).
-    "ALTER TABLE sync_files ADD COLUMN IF NOT EXISTS exported_sha256 TEXT",
+    ("sync_files", "ADD COLUMN IF NOT EXISTS exported_sha256 TEXT"),
     # `index` (files stay where they are) or `keep-arranged` (#5480).
-    "ALTER TABLE sync_folders ADD COLUMN IF NOT EXISTS mode TEXT DEFAULT 'index'",
+    ("sync_folders", "ADD COLUMN IF NOT EXISTS mode TEXT DEFAULT 'index'"),
 )
 INDEX, KEEP_ARRANGED = "index", "keep-arranged"
 MODES = (INDEX, KEEP_ARRANGED)
@@ -133,7 +134,10 @@ def _ensure(db: Any) -> None:
     if db in _ENSURED:
         return
     for statement in _SCHEMA:
-        db.execute(statement)
+        if isinstance(statement, tuple):
+            alter_table(db.execute, *statement, checkpoint=db._checkpoint_after_migrations)
+        else:
+            db.execute(statement)
     # An ALTER ... ADD COLUMN must not stay in the WAL: DuckDB cannot replay one on a non-constant default (#8041).
     db._checkpoint_after_migrations()
     _ENSURED.add(db)

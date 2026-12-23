@@ -14,6 +14,78 @@
 
 ## Build order
 
+### The statements lane: the plan (#8183, audited 2026-12-20)
+
+The statements lane builds rows 22.1 to 22.27 and the engine half of 22.42 and 22.74: the shape, the anchors, the
+checks, the extraction, the review and the paragraph. Rows 22.28 to 22.81 (translation, the recipe's stages, the
+views, the outputs, the automatic run, the queue, Read the Graph, biographies, render-review-repair) belong to the
+other lanes the Alpha order names and keep their steps' text below.
+
+**What the audit found.** Every [GAP] and [PARTIAL] line of parts 1 and 2 was checked against the engine, the app and
+their tests at integration `7fd9be1723`. One line is built whole: `etp.para.the-renderers-own-repairs`, now [OK]
+(`fichero-server/tests/unit/knowledge/test_paragraph_repairs.py`). In part 1, 31 lines are built in part and 37 are
+not built. In part 2, 28 are built in part and 38 are not built. Each line built in part now says what is built, with
+its test, and what is not. Of the test files Stage 11 names, three exist: `test_paragraph_repairs.py` (Step 11.8, all
+green), `test_paragraph_attributes_by_default.py` (Step 11.22, in part) and `fichero-server/tests/unit/kg/test_review_queue.py`.
+That last file pins the same-entity pairs of an older spec, not Step 11.65. Nothing in Steps 11.1 to 11.92 is
+skipped as already built.
+
+**The plan.** One step a day, in this order. Each step lists its lines, the files it touches (engine paths under
+`fichero-server/src/fichero_server/`), its test and the issue it cites. A step builds only its lines, and its test
+is red before the change. The order is the review's (`agent-work/reviews/kg-languages-review-2026-12-19.md`,
+section 9: measure first, then anchors, then the shape) over the "Waits for" column of the Alpha order.
+
+| Day | Step | Lines | Files | Test | Issue |
+|---:|---|---|---|---|---|
+| 1 | The scorer scores by part, by language and by genre, with cost, time and the ten-page note | `etp.extract.statements-are-scored-part-by-part` (on `kg.teach.statements-set-and-scorer`) | `knowledge/statements_scorer.py` | test_statement_scorer.py | #7943 |
+| 2 | The gold set: domains, languages, a held-out third, its credits (R46) | `etp.extract.gold-set-spans-domains-and-languages` | `fichero-server/tests/fixtures/` (new gold folder), a coverage reader | test_gold_set_coverage.py | #7943 |
+| 3 | Offsets are code points; the app converts in one function | `etp.statement.anchor-offsets-are-half-open-code-points` | `core/utf16_offsets.py`, `models/anchors.py`, `ReaderMark.swift`, `InspectorStatements.swift`, `ClaimSourceRequest.swift` | test_anchor_offsets_are_code_points.py, SpanOffsetConversionTests.swift | #7939 |
+| 4 | A quotation is checked exactly; ambiguous and unplaced are outcomes | `etp.statement.quotation-is-checked-exactly`, `etp.statement.ambiguous-and-unplaced-are-outcomes` | `workflows/tools/extractors.py` (`_fuzzy_anchor`), `models/knowledge.py` | test_quotation_is_checked_exactly.py, test_anchor_outcomes.py | #7939 |
+| 5 | A claim's evidence is an ordered list of anchors, and so is each component | `etp.statement.evidence-anchors-are-ordered` | `models/knowledge.py`, `models/anchors.py`, `workflows/tools/extractors.py`, a migration | test_evidence_anchors_are_ordered.py | #7939 |
+| 6 | Page-only claims migrate; the mention index is rebuilt from the record | `etp.statement.page-only-claims-migrate`, `etp.statement.mention-index-is-not-the-evidence` | `db/migrations/`, `db/__init__.py`, `knowledge/rebuild.py` | test_page_only_claims_migrate.py, test_mention_index_rebuilds_from_record.py | #7939 |
+| 7 | An anchor names its reading and is carried by characters (`readings.replace_stretch`, today called only by tests) | `etp.statement.anchor-names-its-revision` | `models/readings.py`, `actions/page_text_cache.py` | test_anchor_names_its_revision.py | #7939 |
+| 8 | Polarity, modality and the evidence state: five fields that never stand in for one another | `etp.statement.five-independent-fields`, `etp.statement.modality-is-its-own-value`, `etp.statement.a-denial-is-kept-and-is-not-a-rejection` | `models/knowledge.py`, a migration, the claim routes | test_statement_five_fields.py, test_modality_values.py, test_denial_is_not_rejection.py | #7937 |
+| 9 | An event with roles; evidence and reading as two layers | `etp.statement.an-event-with-roles-is-the-shape`, `etp.statement.evidence-and-reading-are-two-layers` | `models/knowledge.py`, a migration | test_event_roles_shape.py, test_statement_evidence_and_reading.py | #7937 |
+| 10 | Who says so: the reporter step with its span, a step per voice | `etp.statement.who-says-so-is-a-named-field` | `workflows/tools/_entity_writer.py` (`_detect_speaker` and the chain it writes) | test_reported_speech_fills_attribution.py | #7937 |
+| 11 | The graph projection is a function of the five fields (the default graph a query sees waits for Q5) | `etp.statement.graph-projection-is-deterministic` | `knowledge/triples.py` | test_graph_projection.py | needs an issue |
+| 12 | Grounding by offsets replaces the share-of-words gate | `etp.extract.grounding-is-a-verbatim-slice-with-offsets` | `knowledge/svo_quality.py`, `workflows/tools/extractors.py` | test_grounding_by_offsets.py | #7939 |
+| 13 | Old spellings match by listed variants and are never rewritten | `etp.extract.old-spelling-matches-and-is-never-rewritten` | `workflows/tools/extractors.py`, a variant list per language under `resources/` | test_grounding_spelling_tolerance.py | #7939 |
+| 14 | One date value | `kg.qualifier.date-value-*` in `kg/kg-confidence-and-provenance.md`, `etp.statement.a-date-keeps-its-words-precision-and-calendar` | `models/knowledge.py`, `histdate.py` | test_statement_dates_shape.py | #7940 |
+| 15 | Dates from words and calendars; the four-digit gate removed | `etp.extract.dates-are-read-from-words-and-calendars` | `histdate.py`, month names and number words per language under `resources/`, `workflows/tools/extract_all.py` | test_dates_from_words_and_calendars.py | #7940 |
+| 16 | An amount in its parts, in a declared unit system | `etp.extract.amounts-and-totals-are-cross-checked` (parts) | `knowledge/units.py` | test_amount_cross_checks.py (parts) | #7941 |
+| 17 | Words against figures, lines against the stated total | `etp.extract.amounts-and-totals-are-cross-checked` (checks) | `workflows/tools/consistency_check.py`, `knowledge/units.py` | test_amount_cross_checks.py | #7941 |
+| 18 | A living person is not sent to a model unasked | `etp.extract.a-living-person-is-not-sent-unasked` | `workflows/tools/extract_all.py`, `models/rights.py`, the Waiting for You list | test_living_person_check_in_extraction.py | #7942 |
+| 19 | The model extracts into the shape: one versioned schema and prompt | `etp.extract.a-model-extracts-into-the-shape` | `workflows/tools/extract_all.py`, `workflows/tools/extractors.py` | test_extraction_schema_shape.py | #7945 |
+| 20 | The same path for every language and script | `etp.statement.the-shape-is-language-neutral` | `knowledge/svo_quality.py`, `knowledge/_common.py` | test_shape_is_language_neutral.py | #7945 |
+| 21 | People and places as worded; status; a person listed as property | `etp.extract.people-and-places-as-worded`, `etp.statement.status-and-occupation-as-worded`, `etp.statement.a-person-listed-as-property-is-never-a-link-of-a-chain` | `workflows/tools/extract_all.py`, `workflows/tools/_entity_writer.py` | test_extraction_people_and_places.py, test_status_as_worded.py, test_person_listed_as_property.py | #7946 |
+| 22 | Things as worded and valuations; an image is a thing (waits for row 10's kinds) | `etp.extract.things-as-worded-and-valuations`, `etp.statement.an-image-is-a-thing-apart-from-whom-it-shows` | `workflows/tools/extract_all.py`, `knowledge/units.py` | test_extraction_things_and_valuations.py, test_image_is_a_thing.py | #7947 |
+| 23 | The document's own facts and its label | `etp.extract.the-documents-own-facts-give-the-source-a-label` | `workflows/tools/extract_all.py`, `knowledge/readable.py` | test_document_facts_and_source_label.py | #7948 |
+| 24 | Genres as an open list with guidance; no code branches on one | `etp.extract.genres-are-guidance-on-an-open-list` | `models/knowledge.py` (`SourceGenre` as the seed), the prompt builder | test_genres_are_open_guidance.py, test_no_code_branches_on_a_genre.py | #7949 |
+| 25 | The review model judges a page's statements in one call; its provenance | `etp.extract.a-review-model-judges-each-statement-by-page`, `etp.extract.provenance-says-proposer-reviewer-and-reason` | a review step beside `workflows/tools/extract_all.py`, `models/knowledge.py` | test_review_stage_by_page.py, test_statement_provenance_of_review.py | #7824 |
+| 26 | The parser tier's faults mended | `etp.extract.the-parser-tier-is-an-optional-proposer` | `knowledge/spacy_svo.py` | test_parser_tier_shape.py | #7823 |
+| 27 | Short mentions linked as proposals across a document and a folder | `etp.extract.mentions-in-one-document-are-linked-as-proposals` | `knowledge/spacy_ner.py`, `knowledge/dedupe.py` | test_mentions_linked_as_proposals.py | #7951 |
+| 28 | Once-only events that disagree are proposed | `etp.extract.once-only-events-that-disagree-are-proposed` | `api/routes/kg/claim_analysis.py`, a seeded list | test_once_only_contradictions.py | #7952 |
+| 29 | A changed extractor keeps what was decided | `etp.extract.a-changed-extractor-keeps-what-was-decided` | `workflows/curation_guard.py` | test_reextraction_keeps_decisions.py | #7953 |
+| 30 | The run says its model, its cost and its fit | `etp.extract.the-run-says-its-model-its-cost-and-its-fit` | `recipes/start.py`, `recipes/cloud_cap.py` | test_extraction_run_estimate.py | #7954 |
+| 31 | The bake-off on the gold set | Step 11.21's lines | `knowledge/statements_scorer.py`, `recipes/bakeoff.py` | test_statement_scorer.py (bake-off cases) | #7955 |
+| 32 | The paragraph attributes every clause by default | `etp.para.attributed-by-default-and-on-confirmation` | `knowledge/readable.py` | test_paragraph_attributes_by_default.py | #7822 |
+| 33 | An event is one sentence; a teller is named once | `etp.para.an-event-is-one-sentence-and-a-teller-is-named-once` | `knowledge/readable.py`, `knowledge/paragraph.py`, the language tables | test_paragraph_events_and_tellers.py | #7822 |
+| 34 | Gold pages end to end | `etp.para.gold-pages-are-read-end-to-end` | tests only | test_gold_pages_end_to_end.py | #7956 |
+| 35 | The frame from CLDR; Grammatical Framework as a spike | `etp.para.the-frame-comes-from-published-locale-data` | `knowledge/language_tables.py`, `resources/language_tables/` | test_paragraph_frame_from_locale_data.py | #7957 |
+| 36 | Every change is a revision | `etp.statement.every-change-is-a-revision` | `models/knowledge.py`, `api/routes/claim/claims.py`, `api/routes/claim/curation.py` | test_statement_revisions.py | #7972 |
+| 37 | Evidence re-anchored when the transcription changes | `etp.statement.evidence-is-re-anchored-when-the-transcription-changes` | `models/readings.py`, `actions/page_text_cache.py` | test_statement_reanchoring.py | #7972 |
+| 38 | What prose needs of the shape | the five lines of Step 11.85 (`etp.statement.gender-is-recorded-only-from-the-sources-words` and the four after it) | `models/knowledge.py`, `workflows/tools/extract_all.py` | test_shape_for_prose.py | #8018 |
+| 39 | The Inspector shows the statement's shape (app) | `etp.screen.the-statement-shape-is-seen` | `ClaimAttributionView.swift`, `InspectorStatements.swift` | StatementShapeInspectorTests.swift | #7938 |
+| 40 | Genres listed and edited; a document's genre in its Inspector (app) | `etp.screen.genres-are-listed-and-edited` | the project's lists view, the document Inspector | GenresListTests.swift | #7950 |
+
+A step that turns out larger than a day is split before it starts, by the rules below. Step 11.1 is days 8 to 10,
+Step 11.3 is days 3 to 7, 12 and 13, Step 11.4 is days 14 and 15, Step 11.5 is days 16 and 17, Step 11.7 is days 1
+and 2, and Step 11.40 is days 36 and 37. The lines days 3 to 7 add to those steps come from row 22.3's amendment.
+
+**Needs an issue** (for the manager to file):
+- Day 11, `etp.statement.graph-projection-is-deterministic`. The line cites only #8183, the review, and no Stage 11
+  step builds it; `kg/kg-store-and-query.md` reads it for its `asserted` graph.
+
 Rules for every step, here and in the children: engine before app, and the app half in the same step or the next;
 each step ships alone, with its tests red then green; **at most 40 files and 2,500 lines changed**, so a step that
 would be larger is split before it starts (the second pass split eleven of the first draft's steps: one adapter,
@@ -38,6 +110,12 @@ paragraph is right before they do. The builder runs them in nine lanes (the chec
 translation, the recipe's two halves and the views' two halves beside the extraction and the paragraph), each taking the next row whose waits are met. The rest of Alpha
 follows in two more cuts, and **rights come before anything leaves** (R25): rows 27 to 32 are above the first
 export (row 37).
+
+**Approved and open (#8183).** The language and statement review of 2026-12-19
+(`agent-work/reviews/kg-languages-review-2026-12-19.md`, sections 9 and 10) amends rows 22.3, 22.4, 22.18 and 22.24
+to 22.27 and adds no row. What it amends is approved for building except where a row says it waits for one of the
+owner's questions of that review (Q1 translation routes, Q5 the default graph a query sees, Q6 showing a converted
+date); a step waiting on a question is not started before the answer.
 
 | # | Step | Owner | Waits for | What a historian gets |
 |---:|---|---|---|---|
@@ -66,8 +144,8 @@ export (row 37).
 | 22 | **The card** in the Inspector; the category browser (the card at the head of the life page arrives with row 46) | the same, Step 4.1 | 20, 21 | the card seen and edited |
 | 22.1 | The statement shape: evidence and reading, roles in an event, who says so, modality, a denial, the date as written | Step 11.1 here (#7937) | nothing | a sale is one event with its seller, buyer, thing, price and notary, each opening its words |
 | 22.2 | The Inspector shows who says so, how it is said, a denial, the roles of an event and the date as written | Step 11.2 here (#7938) | 22.1 | what the engine now holds about a statement is seen where the statement is |
-| 22.3 | Grounding is a verbatim slice with offsets; old spellings match and are never rewritten | Step 11.3 here (#7939) | 22.1 | a name on the page can no longer be joined to a verb from another sentence |
-| 22.4 | Dates read from words, Roman numerals, feast days and other calendars; the date gate replaced | Step 11.4 here (#7940) | 22.1 | a deed dated in words is dated, and a Hijri date keeps its original |
+| 22.3 | Grounding is a verbatim slice with offsets; old spellings match and are never rewritten. Amended (#8183): the anchor contract first, `etp.statement.evidence-anchors-are-ordered` to `etp.statement.page-only-claims-migrate` in part 1 (review steps B1, B5); the offset conversion is the app's one existing converter | Step 11.3 here (#7939) | 22.1 | a name on the page can no longer be joined to a verb from another sentence |
+| 22.4 | Dates read from words, Roman numerals, feast days and other calendars; the date gate replaced. Amended (#8183): one date value first, the date-value behaviours of `kg/kg-confidence-and-provenance.md` section H (review steps E1 to E5); the gate's year zero is fixed by `kg.qualifier.date-value-year-numbering` before it is replaced; showing a conversion waits for Q6 | Step 11.4 here (#7940) | 22.1 | a deed dated in words is dated, and a Hijri date keeps its original |
 | 22.5 | Amounts and measures read as written; words against figures and lines against totals are cross-checked | Step 11.5 here (#7941) | 22.1 | an account whose words and figures differ is flagged, with both readings |
 | 22.6 | A living person is never sent to a model unasked: the check in the extraction, review and translation path | Step 11.6 here (#7942) | nothing | an interview is not posted to a service by a recipe |
 | 22.7 | The gold set rebuilt across domains and languages, with a held-out third, and a statement scorer | Step 11.7 here (#7943) | 22.1 |  |
@@ -81,16 +159,16 @@ export (row 37).
 | 22.15 | A review model second-guesses every statement of a page in one call: keep, fix or reject, with a reason | Step 11.15 here (#7824) | 22.9 | what the extractor got wrong is caught, and the historian sees why |
 | 22.16 | The parser tier stays as an optional proposer, in the same shape and under the same checks | Step 11.16 here (#7823) | 22.3, 22.4 | a project with no model still gets proposals, and they are honest |
 | 22.17 | Short and repeated mentions in one document are linked as proposals; two people of one name are never merged | Step 11.17 here (#7951) | 8, 22.9 | a life gains the statements that named its subject by a short form |
-| 22.18 | Two once-only events that cannot both hold are proposed as a disagreement | Step 11.18 here (#7952) | 4, 22.4 | two birthplaces read as two sources disagreeing |
+| 22.18 | Two once-only events that cannot both hold are proposed as a disagreement. Amended (#8183): generalised to constraints as data (review step F4, `kg/ontological-layer.md`) | Step 11.18 here (#7952) | 4, 22.4 | two birthplaces read as two sources disagreeing |
 | 22.19 | When the extractor changes, what was decided is kept: new proposals beside old statements, nothing confirmed replaced | Step 11.19 here (#7953) | 6, 22.9 | a better model does not undo a year of decisions |
 | 22.20 | The run says its model, its cost and its fit before it starts: local by default, cloud when chosen, under the cap | Step 11.20 here (#7954) | 22.15 | nobody learns the price of an archive after it is spent |
 | 22.21 | The bake-off on the gold set: the parser tier, a local model with and without review, the cloud models chosen | Step 11.21 here (#7955) | 22.7, 22.15, 22.16 | which model to trust for which language and genre, measured |
 | 22.22 | The paragraph attributes by default, and stays attributed when a person confirms | Step 11.22 here (#7822) | 22.8, 22.12 | "according to the book of miracles, it healed a child", before and after confirmation |
 | 22.23 | Gold pages through extraction, review and the paragraph, scored end to end | Step 11.23 here (#7956) | 22.7, 22.15, 22.22 |  |
-| 22.24 | A language's table is a data file; seams | `kg/kg-paragraph-realisation.md` Step 2.1 (#6842) | nothing |  |
-| 22.25 | The frame's lists, dates and plurals from published locale data; Grammatical Framework measured as a spike | Step 11.24 here (#7957) | 22.24 | French, Portuguese, Italian, German, Latin and Arabic lives join their clauses |
-| 22.26 | A statement keeps its language; the translation is a record on the statement; the English fields migrated | `kg/kg-entities-and-statements.md` Steps 9.1 and 9.2 (#7162) | 8, 22.1 |  |
-| 22.27 | The translate-statements step writes the record; an edited original makes it stale; the living check before it sends | the same, Step 9.3 (#7162) | 22.6, 22.26 |  |
+| 22.24 | A language's table is a data file; seams. Amended (#8183): the table also holds function words, spelling variants, uncertainty markers and quotation marks, from CLDR where it has them (review step C3) | `kg/kg-paragraph-realisation.md` Step 2.1 (#6842) | nothing |  |
+| 22.25 | The frame's lists, dates and plurals from published locale data; Grammatical Framework measured as a spike. Amended (#8183): the same CLDR source as 22.24 (review step C3) | Step 11.24 here (#7957) | 22.24 | French, Portuguese, Italian, German, Latin and Arabic lives join their clauses |
+| 22.26 | A statement keeps its language; the translation is a record on the statement; the English fields migrated. Amended (#8183): the language is the segment's resolved one, never a name cut to two letters (review step C1; `kg.lang.language-tag-resolved` in `knowledge/kg-all-languages.md`); the record's `from` and `via` wait for Q1 | `kg/kg-entities-and-statements.md` Steps 9.1 and 9.2 (#7162) | 8, 22.1 |  |
+| 22.27 | The translate-statements step writes the record; an edited original makes it stale; the living check before it sends. Amended (#8183): each hop names its parent's revision and staleness passes down the route (`kg.lang.translation-hop-names-its-parent-revision`, `kg.lang.translation-stale-passes-down` in `kg/kg-entities-and-statements.md` section K); routes of more than one hop wait for Q1 | the same, Step 9.3 (#7162) | 22.6, 22.26 |  |
 | 22.28 | Two paragraphs from one plan; the second reads stored translations | `kg/kg-paragraph-realisation.md` Step 5.1 (#7162) | 22.24, 22.26 |  |
 | 22.29 | The translated paragraph's label, the name kept, an institution glossed once, a period term in brackets, the same passage opened | Step 11.25 here (#7825) | 22.27, 22.28 | a translation that cannot be mistaken for the record |
 | 22.30 | The knowledge pipeline is a recipe: Extract, Review, Check, Write, Paragraph, each a stage with its settings | Step 11.27 here (#7959) | 22.3, 22.4, 22.5, 22.6, 22.13, 22.15 | the path from a page to a paragraph is seen, and each part can be changed |

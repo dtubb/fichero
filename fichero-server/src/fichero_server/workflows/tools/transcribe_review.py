@@ -20,6 +20,7 @@ prompt.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 
@@ -348,18 +349,23 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
     language = inputs.get("language")
     pages = list(prior_text) if isinstance(prior_text, list) else [prior_text]
     result: dict[str, Any] = {"text": "", "value": None, "texts": [], "values": [], "results": [], "artifacts": [],
-                              "output_files": [], "page_records": [], "notes": [], "lines_sent": 0}
-    total_lines = already = 0
-    for index, file_path in enumerate(files):
+                              "output_files": [], "page_records": [], "notes": [], "lines_sent": 0,
+                              "reading_prompts": []}
+    from fichero_server.workflows.builder import _is_remote_model, vision_slot
+    from fichero_server.workflows.tools.page_source import page_reading_source
+
+    async def _one_page(index: int, file_path: str) -> dict[str, Any]:
+        """One page's review: its rows for `result` and its counts, merged in page order by the caller."""
+        out: dict[str, Any] = {"results": [], "notes": [], "total": 0, "already": 0, "sent": 0, "artifact": None}
         doc = documents[index] if index < len(documents) else None
         doc_id = doc.get("id") if isinstance(doc, dict) else getattr(doc, "id", None)
         shown = {row[:32] for row in str(pages[index] if index < len(pages) else "").split("\n")
                  if _SHOWN_LINE.match(row)}
         rows = working_lines(db, str(doc_id)) if doc_id else None
-        total_lines += len(rows.lines) if rows is not None else 0
+        out["total"] = len(rows.lines) if rows is not None else 0
         if rows is None or not shown:
-            result["results"].append({"file": file_path, "text": "", "value": None, "lines": "no line under the bar"})
-            continue
+            out["results"].append({"file": file_path, "text": "", "value": None, "lines": "no line under the bar"})
+            return out
         page = db.get(Document, str(doc_id))
         texts = counting_texts(db, rows.lines)
         with Image.open(page.path) as img:
@@ -367,19 +373,23 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
         # a forced re-run (`skip_if_artifact_exists` False) asks every unsure line again
         done = (_answered_by(db, str(doc_id), llm_config.provider, llm_config.model)
                 if inputs.get("skip_if_artifact_exists", True) else set())
-        already += len(shown & done)
+        out["already"] = len(shown & done)
         by_id = segments_with_ancestors(db, rows.lines)
         asked = [{"id": r.id, "text": texts.get(r.id, ""), "polygon": in_pixels(r, width, height)["polygon"],
                   "orientation": effective_orientation(r, by_id)}
                  for r in rows.lines if r.id in shown and r.id not in done]
         if not asked:
-            result["results"].append({"file": file_path, "text": "", "value": None,
-                                      "lines": "every unsure line was already answered by this model"})
-            continue
+            out["results"].append({"file": file_path, "text": "", "value": None,
+                                   "lines": "every unsure line was already answered by this model"})
+            return out
         cut_from, asked, cut_frame = _lines_on_current_image(db, page, asked, rows.frame)
-        got, missing = await re_ask(cut_from, asked, "", llm_config, frame=cut_frame,
-                                    batch=lines_per_request_for(str(llm_config.model)) or LINES_PER_CALL,
-                                    language=language)
+        # the model's own pool: a hosted model draws from the remote slots and never waits on Kraken's memory gate
+        async with vision_slot(remote=_is_remote_model(llm_config)):
+            got, missing = await re_ask(cut_from, asked, "", llm_config, frame=cut_frame,
+                                        batch=lines_per_request_for(str(llm_config.model)) or LINES_PER_CALL,
+                                        language=language,
+                                        prompts=result["reading_prompts"],
+                                        **page_reading_source(library_path, str(doc_id)))
         name = getattr(page, "name", None) or doc_id
         for line_id in list(got):  # the same guard as a whole-page review: commentary is not a line (#4496)
             try:
@@ -387,23 +397,38 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
             except Exception as err:
                 del got[line_id]
                 missing.append(line_id)
-                result["notes"].append(f"{name}: {model}'s answer for line {line_id} was not a reading ({err}); "
-                                       "the line keeps its first reader's text")
-        result["lines_sent"] += len(asked)
+                out["notes"].append(f"{name}: {model}'s answer for line {line_id} was not a reading ({err}); "
+                                    "the line keeps its first reader's text")
+        out["sent"] = len(asked)
         if missing:
-            result["notes"].append(f"{name}: {model} gave no reading for {len(missing)} of {len(asked)} lines "
-                                   f"({', '.join(missing)}); they keep their first reader's text")
+            out["notes"].append(f"{name}: {model} gave no reading for {len(missing)} of {len(asked)} lines "
+                                f"({', '.join(missing)}); they keep their first reader's text")
         content = "\n".join(f"{r['id']} | {got[r['id']]}" for r in asked if r["id"] in got)
         if not content:
-            result["results"].append({"file": file_path, "text": "", "value": None, "lines": "no line answered"})
-            continue
+            out["results"].append({"file": file_path, "text": "", "value": None, "lines": "no line answered"})
+            return out
         art = Artifact(document_id=str(doc_id), artifact_type="transcription_review", content=content,
                        provider=llm_config.provider, model=llm_config.model, version=1, reviewed=False)
         db.save(art)
-        result["artifacts"].append(art.id)
-        result["texts"].append(content)
-        result["page_records"].append({"doc_id": str(doc_id), "text": content})
-        result["results"].append({"file": file_path, "text": content, "value": content, "artifact_id": art.id})
+        out["artifact"] = art.id
+        out["texts"] = content
+        out["page_record"] = {"doc_id": str(doc_id), "text": content}
+        out["results"].append({"file": file_path, "text": content, "value": content, "artifact_id": art.id})
+        return out
+
+    # Every page is asked at once and the slots bound the calls in flight; no wave of pages waits for its slowest.
+    per_page = await asyncio.gather(*(_one_page(i, f) for i, f in enumerate(files)))
+    total_lines = already = 0
+    for out in per_page:
+        total_lines += out["total"]
+        already += out["already"]
+        result["lines_sent"] += out["sent"]
+        result["notes"].extend(out["notes"])
+        result["results"].extend(out["results"])
+        if out["artifact"]:
+            result["artifacts"].append(out["artifact"])
+            result["texts"].append(out["texts"])
+            result["page_records"].append(out["page_record"])
     if already:
         result["notes"].append(f"{already} unsure line(s) were already answered by {model} and were not asked again")
     result["notes"].append(f"{result['lines_sent']} of {total_lines} lines sent to {model}")

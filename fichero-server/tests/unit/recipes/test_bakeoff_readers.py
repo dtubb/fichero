@@ -34,6 +34,7 @@ from tests.unit.training.test_kraken_training_set import _page
 PPOCR = "kraken:zenodo/10.5281/zenodo.21788410@unpinned"
 MEDIEVAL = "kraken:zenodo/10.5281/zenodo.12743230@unpinned"
 MCCATMUS = "kraken:zenodo/10.5281/zenodo.13788177@unpinned"
+TRIDIS = "kraken:zenodo/10.5281/zenodo.13862096@unpinned"  # a fourth Latin-script reader, never installed in these tests
 TESSERACT = "tesseract:tessdata/spa@unpinned"
 READER_IDS = {PPOCR: "kraken-zenodo-21788410", MEDIEVAL: "kraken-catmus-medieval", MCCATMUS: "kraken-mccatmus"}
 LINES_PER_PAGE = 44  # the corpus fixture's PAGE file
@@ -75,13 +76,13 @@ def no_apple_vision(monkeypatch):
 
 
 def _by_rule(rows):
-    """The Kraken readers taking part, in the table's order (ruled 2026-10-11: at most two of each kind, from what
-    the finder found, no fixed ranking; the other kinds are #5660's tests)."""
+    """The Kraken readers taking part, in the table's order (every Kraken reader that runs here and fits the project takes
+    part, `readers.bakeoff.every-measured-specialist-takes-part`, #6821; the other kinds are #5660's tests)."""
     return [r for r in rows if str(r["card"]).startswith("kraken:")]
 
 
-#: The two Kraken readers that take part when all three are on this Mac: the rules' order only chooses who.
-TAKING_PART = (PPOCR, MEDIEVAL)
+#: The Kraken readers that are scored when the three installed here are on this Mac (a fourth, TRIDIS, is named and not scored).
+TAKING_PART = (PPOCR, MEDIEVAL, MCCATMUS)
 
 
 @pytest.fixture
@@ -189,7 +190,7 @@ def test_tesseract_joins_for_print_and_never_for_handwriting():
     assert TESSERACT not in named(languages=frozenset({"es"}), materials=("handwriting",))
     assert TESSERACT not in named(languages=frozenset({"fr"}), materials=("print",))  # no French data
     readers_by_rank = _by_rule(named(languages=frozenset({"es"}), materials=("handwriting",)).values())
-    assert [c["card"] for c in readers_by_rank] == [PPOCR, MEDIEVAL]  # at most two of a kind
+    assert [c["card"] for c in readers_by_rank] == [PPOCR, MEDIEVAL, MCCATMUS, TRIDIS]  # every Kraken reader that fits (#6821)
     assert all(c["rule_rank"] is None and c["role"] == "contender" for c in readers_by_rank)
 
 
@@ -216,13 +217,12 @@ def test_every_candidate_is_scored_by_the_one_cer_on_the_same_pages(client, db, 
 
     assert started["lines"] == 3 * LINES_PER_PAGE
     assert started["rows"] and all(r["why"] == "waiting for the evaluation job to score it"
-                                   for r in _by_rule(started["rows"]))
+                                   for r in _by_rule(started["rows"]) if r["card"] in TAKING_PART)
     assert [p["document_id"] for p in done["pages"]] == [p.id for p in pages]
     photos = sorted(p.path for p in pages)
     for card in TAKING_PART:
         assert sorted(readers.read[readers.paths[card]]) == photos
-    assert readers.paths[MCCATMUS] not in readers.read  # a third of the kind does not take part
-    assert len(calls) == 2 * 3 * len(transcription_accuracy.POLICIES)  # 2 readers x 3 pages
+    assert len(calls) == 3 * 3 * len(transcription_accuracy.POLICIES)  # 3 installed readers x 3 pages
     rows = {r["card"]: r for r in done["rows"] if r["measured"]}
     assert set(rows) == set(TAKING_PART)
     for card, row in rows.items():

@@ -1,0 +1,88 @@
+# Directions for reading Spanish (Castilian) documents from the Middle Ages to the 18th century, Peninsular and colonial.
+id: spanish
+title: Spanish documentary hands, medieval to colonial
+scripts: [Latn]
+languages: [Spanish (Castilian), "Latin in the same documents", "Spanish written in the Americas and the Philippines"]
+periods_and_styles:
+  - name: Letra precortesana and cortesana
+    period: 14th to early 16th century
+    region: Castile, royal chancery
+    features: "Small, rounded, compact cursive; letters linked by wraparound strokes; many abbreviations; the court's hand under the Catholic Monarchs."
+  - name: Letra procesal
+    period: late 15th to 17th century
+    region: Castile, the Indies (escribanos, courts, notaries)
+    features: "Large, fast, sprawling; words joined into each other with no pen lift; letters lose their shapes into loops; few lines per page (paid by the sheet)."
+  - name: Letra procesal encadenada
+    period: 16th to 17th century
+    region: Castile and the Indies
+    features: "Extreme procesal: whole lines written in a single chain; word boundaries invisible; letters reduced to loops and waves."
+  - name: Letra humanística (bastarda) and itálica
+    period: 16th to 18th century
+    region: Spain and the Indies
+    features: "Clear, upright or slanted, separated letters modelled on Italian italic; replaced procesal by the 17th century; the everyday colonial hand."
+direction_and_layout: "Left to right. Notarial protocols: invocation cross or chrismon at the top, the date clause (En la ciudad de..., a ... días del mes de ...), body, witnesses and signatures with rubrics (paraphs) at the foot; marginal summary (nota marginal) on the left. Keep line breaks; mark a rubric or signature as such."
+look_for:
+  - "The escribanos' abbreviations by suspension and contraction with a stroke or loop above: q̃ (que), dho/dha (dicho/dicha), escriuº (escribano), mrs (maravedís), pº (Pedro/pero by context), vro/nro (vuestro/nuestro), sor/señor, Md (Majestad), V.M. (Vuestra Merced/Majestad)."
+  - "Superscript letters at word end: escriu^o, d^o, x^l."
+  - "The ç (c cedilla) and the double rr / ss written as one sign; long s; the sigma-shaped final s in procesal."
+  - "Initial rr and doubled ff; y as a vowel (yglesia, oy); v and u, b and v interchanged."
+  - "The calderón (¶) and the paraph (rúbrica) after signatures."
+  - "Money and measures: maravedís (mrs), reales, ducados, pesos de oro; a calderón-like sign separates thousands in numerals (U for mil)."
+keep_exactly:
+  - "Old spelling: ç, ss, x for /ʃ/ (dixo, xabón), h as written or absent (aver, hazer), b/v/u as written, y as vowel, initial rr and ff."
+  - "Capitals and punctuation as written (punctuation is sparse); no added accents, unless {editorial_policy} is a modernising one."
+  - "Word joins as written (dela, quel, desta) unless policy separates them; then separate without adding letters."
+  - "Numerals, the U (thousand) sign and the calderón in sums."
+may_expand:
+  - what: "Abbreviations with one expansion (q̃, dho, mrs, escriuº, nro)"
+    how_marked: "supplied letters in square brackets: q[ue], d[ic]ho, mr[av]s or mara[vedi]s, escriu[an]o"
+  - what: "Titles and forms of address (V.M., S.M., Md)"
+    how_marked: "expand in brackets only if the referent is clear: V[uestra] M[erced]; otherwise keep"
+  - what: "Personal names abbreviated with superscript endings (Fr^co, Ant^o, P^o)"
+    how_marked: "Fr[ancis]co, Ant[oni]o only where the scribe writes the name in full elsewhere or it is unambiguous (P^o can be Pedro or pero); else keep as written and mark [UNCERTAIN: ...]"
+abbreviations_ligatures_diacritics:
+  - "Tilde or general stroke over a word = letters omitted (not always n)."
+  - "Superscript final letters show the word ends: Ant^o = Antonio, s^or = señor, d^ha = dicha."
+  - "The ç with cedilla; ñ often written with a long tilde over n or as nn."
+  - "Procesal ligatures fuse de, que, en, por; the encadenada chain links all letters."
+common_misreadings:
+  - seen: "procesal e (reversed, like a backwards c or θ)"
+    often_misread_as: "o or a"
+    how_to_tell: "the reversed loop opens to the left; compare with the scribe's o"
+  - seen: "procesal sigma s at word end"
+    often_misread_as: "o, a or a loop"
+    how_to_tell: "it closes downward to the left at the end of plurals"
+  - seen: "long s and f; ç and z"
+    often_misread_as: "each other"
+    how_to_tell: "f's crossbar; ç has the cedilla tail under a c-bow; z descends with a loop"
+  - seen: "u, v and b"
+    often_misread_as: "each other"
+    how_to_tell: "transcribe the letter shape, not the modern spelling"
+  - seen: "chained word boundaries in encadenada"
+    often_misread_as: "one long word, or a split in the wrong place"
+    how_to_tell: "find the formula (que el dicho, en la dicha) and the scribe's habitual joins"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading], [ILLEGIBLE: about n words], [deleted: ...] for testado (struck) text; 'entre renglones' insertions in place with a note; ink burn-through (common in iron-gall colonial paper) described."
+  - "The salvedad at the end ('testado ... no vala; entre renglones ... vala') confirms deletions and insertions: check against it."
+review_checklist:
+  - "Every tilde, superscript and loop accounted for; brackets only around supplied letters."
+  - "Old spelling kept; no accents or modern ñ/v/b normalisation unless policy says."
+  - "Sums of money and dates checked against each other and the date clause."
+  - "Names spelled as the scribe spells them; signatures and rúbricas marked."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Agustín Millares Carlo (with José Manuel Ruiz Asencio)
+    title: "Tratado de paleografía española"
+    year: 1983
+    publisher_or_series: "Espasa-Calpe, Madrid (3rd ed., 3 vols.)"
+    note: "The standard handbook of Spanish scripts, with plates and abbreviation lists."
+  - author: Agustín Millares Carlo and José Ignacio Mantecón
+    title: "Álbum de paleografía hispanoamericana de los siglos XVI y XVII"
+    year: 1955
+    publisher_or_series: "Instituto Panamericano de Geografía e Historia, México"
+    note: "Colonial documents with transcriptions; procesal and encadenada in the Indies."
+  - author: Red CHARTA
+    title: "Criterios de edición de documentos hispánicos"
+    publisher_or_series: "Red Internacional CHARTA (online)"
+    note: "Current paleographic and critical transcription criteria for Spanish documents."
+measured: null

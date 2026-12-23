@@ -11,7 +11,7 @@ from pathlib import Path
 
 import json
 
-from fichero_builder import check_tool, client, journal, models, spec_tool, steps, work
+from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, work
 from fichero_builder import run as run_mod
 
 # `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
@@ -71,7 +71,7 @@ def main(argv=None) -> int:
     r.add_argument("--root", default=str(Path.cwd()))
     r.add_argument("--name", default=f"worker-{int(time.time())}")
     r.add_argument("--model", help="default [models].builder of --root's harness.toml (no model name is written in code)")
-    r.add_argument("--kind", default="claude", choices=["claude", "pi"])
+    r.add_argument("--kind", default="claude", choices=["claude", "pi", "codex", "agy"])
     r.add_argument("--provider", default="anthropic", help="pi: the provider in Pi's models.json")
     r.add_argument("--agent-dir", help="pi: an OWNER-owned Pi agent dir holding models.json (prices and base URLs the cap trusts); required for --kind pi")
     r.add_argument("--scratch", help="pi: the scratch path the policy allows writes under (default $TMPDIR)")
@@ -165,7 +165,7 @@ def main(argv=None) -> int:
     gw.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml; gh runs from it")
     gw.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
     q = sub.add_parser("queue", help="one long-running worker per lane, fed step by step: no action prints the steps; add; run (the owner-side loop; push only with --push); pause (no new step is fed); stop (the worker commits what is green and its session ends; the tree is kept); resume; hold-trains (the train running finishes, none starts: a hand landing or a restart waits for it; release-trains ends it); train-size N (the next train's size; editing train-memory.json by hand has no effect)")
-    q.add_argument("action", nargs="?", choices=["add", "run", "pause", "resume", "tell", "stop", "move", "park", "unpark", "drop", "landed", "moved", "said-done", "hold-trains", "release-trains", "train-size"])
+    q.add_argument("action", nargs="?", choices=["add", "run", "pause", "resume", "tell", "stop", "move", "park", "unpark", "drop", "send-back", "landed", "moved", "said-done", "hold-trains", "release-trains", "train-size"])
     q.add_argument("size", nargs="?", type=int, help="train-size: the next train's size (the loop reads it each tick)")
     q.add_argument("--to", type=int, help="move: the step's new index in the lane's steps (below the cursor = next; past the end = last); with no --step, the lane's new index among the lanes")
     q.add_argument("--grace", type=float, default=300.0, help="stop: seconds the worker has to commit what is green before its session is closed")
@@ -204,16 +204,21 @@ def main(argv=None) -> int:
     db.add_argument("--root", default="."), db.add_argument("--state", help="where the journal lives")
     wst = sub.add_parser("worker-swift-test", help="a worker's named Swift suites on the iMac tester session ([check].worker_test_remote), in their own tree and derived data, under the runner's heavy lock: --suite Target/Suite [--suite ...]; exit 0 green, 1 red, 2 could not run")
     wst.add_argument("--suite", action="append", default=[]), wst.add_argument("--root", default="."), wst.add_argument("--state", help="where the journal lives")
+    wst.add_argument("--local", action="store_true", help="run on the iMac tester session as before (default: GitHub's swift.yml through the loop, the iMac when GitHub is unavailable)")
+    wst.add_argument("--lane", default="")
     wst.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
     wm = sub.add_parser("worker-measure", help="pages a minute of a worker's tree against the land branch's, on the runner ([check].worker_test_remote, [check].measure_folder) under its heavy lock: --steps regions,segment,read [--pages 30] [--base REF] [--wait-min N]; exit 0 measured, 2 could not run (no figure)")
     wm.add_argument("--steps", default="regions,segment,read"), wm.add_argument("--pages", type=int, default=30), wm.add_argument("--base", default=None, help="the land branch's tree; default origin/<[land].branch>"), wm.add_argument("--root", default="."), wm.add_argument("--state", help="where the journal lives")
     wm.add_argument("--wait-min", type=float, default=20.0, help="how long to wait for the runner's lock before saying it is busy")
+    mr = sub.add_parser("model-report", help="per step kind and model: steps, first-time-green rate, rounds, seconds, USD and tokens before the first commit, from the queue's landed steps")
+    mr.add_argument("--state", help="where the journal lives")
     tr_ = sub.add_parser("try", description=(_TRY_HELP := "run this worktree's committed tests (--tests PATH...) or guards (--guards check_x...) on GitHub's hosted runners, through the loop: "
                          "no credential here, a push scan first, one try per lane. A try NEVER lands anything: it only reports. When GitHub's share is full it runs here instead and says so (FELL BACK); exit 0 green, 1 red, 2 refused or no result"), help=_TRY_HELP)
     tr_.add_argument("--tests", nargs="+", default=[]), tr_.add_argument("--guards", nargs="+", default=[]), tr_.add_argument("--lane", default=""), tr_.add_argument("--root", default=".")
     tr_.add_argument("--compile", action="store_true", help="build the macOS app and its tests on GitHub's xcode-27 runner (you never run xcodebuild yourself)")
     tr_.add_argument("--swift-tests", nargs="*", default=None, help="the Swift unit tests (FicheroTests, or the given FicheroTests/Suite[/test] ids) on xcode-27")
-    tr_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), tr_.add_argument("--wait-min", type=float, default=60.0)
+    tr_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), tr_.add_argument("--wait-min", type=float, default=try_run.WAIT_MAX_MIN, help="minutes to wait, at most 9 (the worker shell ends a command at 10)")
+    tr_.add_argument("--collect", action="store_true", help="send nothing: wait for the result of this HEAD's try already sent")
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
     hv.add_argument("--state", help="where the journal and the lock live"), hv.add_argument("argv", nargs=argparse.REMAINDER)
     hb = sub.add_parser("heartbeat", help="the loop's watchdog: an alert row when the journal has no `loop` tick for more than --ticks ticks (once per silence); exit 1 while stale")
@@ -265,6 +270,9 @@ def main(argv=None) -> int:
     tp.add_argument("--against", nargs=2, metavar=("SINCE", "UNTIL"), help="a second window printed beside the first, with the change")
     tp.add_argument("--json", action="store_true"), tp.add_argument("--issues", action="store_true", help="also count issues opened and closed (gh)")
     tp.add_argument("--state")
+    hl = sub.add_parser("health", help="the hourly builder numbers beside their targets: landings, trains, outcomes, waits, backlog, builds, waste (local.health.hourly-numbers)")
+    hl.add_argument("--hours", type=float, default=1.0), hl.add_argument("--json", action="store_true"), hl.add_argument("--state")
+    hl.add_argument("--strict", action="store_true", help="exit 1 when any number is off target")
     mc = sub.add_parser("machines", help="test machines: `sync <name>` installs the test plugins at the jail venv's exact pins into the machine's gate venv")
     mc.add_argument("action", choices=["sync", "scanners"]), mc.add_argument("machine", nargs="?", default=""), mc.add_argument("--install", action="store_true", help="scanners: install the pinned security scanners where missing first"), mc.add_argument("--root", default=str(Path.cwd())), mc.add_argument("--state")
     ins = sub.add_parser("install", help="copy the newest dev DMG to a [machines] test machine over ssh, install it in ~/Applications there, open it and say whether the app and its engine run")
@@ -444,7 +452,13 @@ def main(argv=None) -> int:
         return _try(a)
     if a.cmd == "worker-swift-test":
         journal.STATE = Path(a.state) if a.state else journal.STATE
-        rc, msg = check_tool.worker_swift_test(a.root, check_tool.load(Path(a.root)), a.suite, a.wait_min)
+        import tomllib
+
+        root = Path(a.root).resolve()
+        old = lambda: check_tool.worker_swift_test(a.root, check_tool.load(root), a.suite, a.wait_min)  # noqa: E731
+        rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
+        rc, msg = try_run.worker_swift_test(root, Path(a.state) if a.state else Path(rules.get("jail", {}).get("workroot", "")) / "state",
+                                            a.lane or (root.name[3:] if root.name.startswith("wt-") else ""), a.suite, client.land_branch(root), 60.0, old, a.local)
         print(msg)
         return rc
     if a.cmd == "worker-measure":
@@ -452,6 +466,12 @@ def main(argv=None) -> int:
         rc, msg = check_tool.worker_measure(a.root, check_tool.load(Path(a.root)), [x for x in a.steps.split(",") if x], a.pages, a.wait_min, a.base)
         print(msg)
         return rc
+    if a.cmd == "model-report":
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        from fichero_builder import queue
+        for r in models.report([x for lane in queue.load() for x in lane["steps"]]):
+            print(f"{r['kind']:13} {r['model']:7} steps={r['steps']} first-green={r['first_green']:.0%} rounds={r['rounds']} seconds={r['seconds']} usd={r['usd']} turns={r['turns']} tokens-first={r['tokens_first']}")
+        return 0
     if a.cmd == "daily-builds":
         journal.STATE = Path(a.state) if a.state else journal.STATE
         cfg = check_tool.load(Path(a.root))
@@ -648,6 +668,11 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         return throughput.main(a)
+    if a.cmd == "health":
+        from fichero_builder import health
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        return health.main(a)
     if a.cmd == "perf-warnings":
         from fichero_builder import perf_warnings
 
@@ -923,6 +948,12 @@ def main(argv=None) -> int:
         scratch = Path(a.scratch or os.environ.get("TMPDIR", "/tmp"))
         procs = pi_rpc.pi_procs(root=a.root, scratch=scratch, provider=a.provider, session_dir=scratch / "pi-sessions" / a.name,
                                 agent_dir=agent_dir)
+    elif a.kind in cli_worker.KINDS:  # #8216: codex and antigravity, headless in the worktree
+        from fichero_builder import jail as jail_mod, profiles, start_tool
+        prov = cli_worker.PROVIDER[a.kind]
+        scratch = Path(a.scratch or os.environ.get("TMPDIR", "/tmp"))
+        procs = cli_worker.cli_procs(root=a.root, provider=prov, model=a.model, cfg=cli_worker.config(a.root), log_dir=scratch / "cli-sessions" / a.name,
+                                     trailer=profiles.trailer(a.model, cli_worker.HARNESS[prov], a.root), wall=lambda r: start_tool.refusals(r, jail_mod.load(r)))
     else:
         procs = run_mod.real_procs(Path.home(), a.worktree, a.root, a.pinned)
         if a.host:
@@ -932,7 +963,7 @@ def main(argv=None) -> int:
             procs.predict = lambda head: ""
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
-                      provider=a.provider if a.kind == "pi" else "claude-code", attach=a.attach, outstanding=not a.idle, base_sha=a.base)
+                      provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base)
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
 
 
@@ -942,27 +973,32 @@ def _try(a) -> int:
     import tomllib
     from fichero_builder import try_run
     root = Path(a.root).resolve()
+    wait_min = min(a.wait_min, try_run.WAIT_MAX_MIN)
     asked = [(k, list(v)) for k, v in (("tests", a.tests or None), ("guards", a.guards or None), ("compile", [] if a.compile else None), ("swift-tests", a.swift_tests)) if v is not None]
-    if len(asked) != 1:
-        print("REFUSED: builder try --tests PATH... | --guards check_x... | --compile | --swift-tests [FicheroTests/Suite...]")
+    refuse = a.collect and asked  # --collect stands alone
+    if a.collect and not asked:
+        asked = [("collect", [])]
+    if refuse or len(asked) != 1:
+        print("REFUSED: builder try --tests PATH... | --guards check_x... | --compile | --swift-tests [FicheroTests/Suite...] | --collect (alone)")
         return 2
     kind, args = asked[0]
     lane = a.lane or (root.name[3:] if root.name.startswith("wt-") else "")
     rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
     state = Path(a.state or Path(rules.get("jail", {}).get("workroot", "")) / "state")
-    if why := try_run.request(root, state, lane, kind, args, client.land_branch(root)):
+    if kind != "collect" and (why := try_run.request(root, state, lane, kind, args, client.land_branch(root))):
         print(f"REFUSED: {why}")
         return 2
     head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    print(f"try {kind} of {head[:9]} sent for lane {lane}; waiting up to {a.wait_min:g} min (a try never lands anything)", flush=True)
-    res = try_run.wait_result(state, lane, head, a.wait_min * 60)
+    print(f"try {kind} of {head[:9]} {'asked earlier' if kind == 'collect' else 'sent'} for lane {lane}; waiting up to {wait_min:g} min (a try never lands anything)", flush=True)
+    res = try_run.wait_result(state, lane, head, wait_min * 60)
     if res is None:
-        print(f"NO RESULT within {a.wait_min:g} min: the loop has not answered")
+        print(f"STILL RUNNING: try {head[:9]} has no result after {wait_min:g} min; collect it with: builder try --collect")
         return 2
+    kind, args = (res.get("kind") or kind), (res.get("args") or args)
     if res.get("fell_back") == "local":
         print(f"FELL BACK: not run on GitHub ({res.get('why')}); running locally in {root}", flush=True)
         return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1
-    print(try_run.report(res))  # the reds themselves: a worker has no gh to open the run
+    print(try_run.report(res, str(try_run.paths(state, lane)[1])))  # the reds themselves: a worker has no gh to open the run
     return 0 if res.get("ok") is True else 1 if res.get("ok") is False else 2
 
 

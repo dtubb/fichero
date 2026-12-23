@@ -475,6 +475,13 @@ def _stated_fact(
     return None
 
 
+def _source_owner(holder: Any) -> str:
+    """How a file or folder above the page is named in a basis: its kind and its name."""
+    kind = _doc_get(holder, "doc_type")
+    kind = getattr(kind, "value", kind) or "source"
+    return f"the {kind} \"{_doc_get(holder, 'name') or _doc_get(holder, 'id')}\""
+
+
 def _segment_rungs(segment: Any, ancestors: Sequence[Any]) -> list[tuple[Any, str, str | None]]:
     """The segment rung as a walk UP its parents (#4938, `source.lang.cascade-walks-the-parent-segments`): the
     segment itself, then each parent nearest first (word -> line -> region), each with how it is named in a basis
@@ -553,6 +560,7 @@ def resolve_script(
     project: Any = None,
     text: str | None = None,
     ancestors: Sequence[Any] = (),
+    source: Any = None,
 ) -> LanguageResolution:
     """Which script a thing is written in, and which rung said so (#4938).
 
@@ -599,6 +607,8 @@ def resolve_script(
             return stated
     for holder, level, noun in (
         (document, LEVEL_DOCUMENT, "document"),
+        # The nearest file or folder above the page that states a script (#8352), as direction's.
+        (source, LEVEL_DOCUMENT, "source"),
         # The PROJECT rung. A plain holder like the one above -- a
         # `ProjectFacts` record read once by the caller -- so adding a level cost
         # this walk one line and no new way of reading a fact. There is still no
@@ -608,7 +618,8 @@ def resolve_script(
         if holder is None:
             continue
         stated = _stated_fact(
-            holder, value_field="script", meta_field="script_meta", level=level, noun=noun
+            holder, value_field="script", meta_field="script_meta", level=level, noun=noun,
+            owner=_source_owner(holder) if noun == "source" else None,
         )
         if stated is not None:
             return stated
@@ -679,6 +690,7 @@ def resolve_language(
     guess_english: bool = True,
     project_language: str | None = None,
     ancestors: Sequence[Any] = (),
+    source: Any = None,
 ) -> LanguageResolution:
     """Resolve the language to use for one document, or one segment of one.
 
@@ -760,6 +772,19 @@ def resolve_language(
             basis="set on this document by a user",
             level=LEVEL_DOCUMENT,
         )
+
+    # The nearest file or folder above the page that states a language (#8352): set once on a folder,
+    # everything inside inherits. A language the FILE states (its metadata) is the page's own word
+    # and wins; one detected on the page does not, a folder's statement is a person's.
+    if source is not None and not (
+        doc_language is not None and doc_language.is_known and doc_language.source != SOURCE_DETECTED
+    ):
+        stated = _stated_fact(
+            source, value_field="language", meta_field="language_meta", level=LEVEL_DOCUMENT, noun="source",
+            owner=_source_owner(source),
+        )
+        if stated is not None:
+            return stated
 
     if policy.mode == "one":
         return LanguageResolution(
@@ -1058,8 +1083,9 @@ def first_strong_direction(text: str | None) -> str | None:
     return None
 
 
-def stated_direction_source(get_document: Any, document: Any) -> Any:
-    """The nearest ancestor of `document` whose direction was stated or examined, or None.
+def stated_source(get_document: Any, document: Any, key: str) -> Any:
+    """The nearest ancestor of `document` whose `key` (`direction`, `language` or `script`) was stated or
+    examined, or None.
 
     `get_document(id)` loads a parent (the caller's own db read). Walks `parent_id` up from the
     page's parent; a cycle or a missing parent ends the walk.
@@ -1068,7 +1094,7 @@ def stated_direction_source(get_document: Any, document: Any) -> Any:
 
     return nearest_ancestor(
         document, get_document,
-        lambda parent: _stated_fact(parent, value_field="direction", meta_field="direction_meta",
+        lambda parent: _stated_fact(parent, value_field=key, meta_field=f"{key}_meta",
                                     level=LEVEL_DOCUMENT, noun="source") is not None,
     )
 
@@ -1091,7 +1117,7 @@ def resolve_direction(
     `ancestors`: the segment's parents, nearest first, walked after the segment itself.
 
     `source` is the nearest document ABOVE the page that states a direction
-    (`stated_direction_source`): a direction set on a file or folder reaches its pages'
+    (`stated_source`): a direction set on a file or folder reaches its pages'
     lines, after the page's own and before the project's (#5172). It answers at the
     document level -- the same vocabulary, not a new rung name.
 
@@ -1151,7 +1177,7 @@ def resolve_direction(
             continue
         stated = _stated_fact(
             holder, value_field="direction", meta_field="direction_meta",
-            level=level, noun=noun,
+            level=level, noun=noun, owner=_source_owner(holder) if noun == "source" else None,
         )
         if stated is not None:
             return stated

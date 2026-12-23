@@ -1,4 +1,5 @@
 #if canImport(AppKit)
+import FicheroCore
 import Foundation
 import OSLog
 import SwiftUI
@@ -38,6 +39,10 @@ final class EngineLifecycleController {
 
     /// What `restart(reason:whileStopped:)` stops and starts. The app's engine process; a test swaps in a counting fake.
     var restartProcess: any EngineProcessControl
+
+    /// What runs after the engine answers health: keys, grants, libraries. Nil runs `handOffToReadyEngine()`; a test
+    /// swaps in a recorder, because the real one reads the keychain and the open libraries.
+    @ObservationIgnored var handOff: (() async -> Void)?
 
     /// The connection half — readiness probe, auth, heartbeat, and the observable
     /// `EngineSession` phase the window gate renders.
@@ -101,6 +106,7 @@ final class EngineLifecycleController {
         await appState.checkBackendHealth()
         appState.reconfigureGeneratedClientsForCurrentHost()
         libraryManager.reconfigureGeneratedClientsForCurrentHost()
+        await runHandOff()
     }
 
     /// Auto-restart the supervised embedded backend after a mid-session drop
@@ -346,6 +352,16 @@ final class EngineLifecycleController {
         // keeps the old token (the expired → re-pair path is the safety net).
         await DeviceTokenRenewal.renewIfNeeded(host: EngineConfig.host)
         LaunchProfile.milestone("device token checked")
+        await runHandOff()
+    }
+
+    private func runHandOff() async {
+        if let handOff { await handOff() } else { await handOffToReadyEngine() }
+    }
+
+    /// The post-health handoff every connect and every restart runs (`engine.one-restart-path`): a respawned engine
+    /// holds no provider keys, no folder grants and no loaded libraries, so each is supplied again.
+    private func handOffToReadyEngine() async {
         // #4534: push the app-owned provider keys to the engine, EVERY connect.
         //
         // This sits here rather than at a user action on purpose. The engine
@@ -364,6 +380,7 @@ final class EngineLifecycleController {
         // Grants must still precede restore (a sandboxed library open needs
         // its bookmark re-sent first), so that ordering is unchanged.
         async let keysSupplied: Void = supplyProviderKeysToEngine()
+        async let mcpSecretsSupplied: Void = supplyMCPSecretsToEngine()
         #if os(macOS)
         // Re-send every persisted security-scoped bookmark NOW that the
         // engine is authenticated (2026-08-08): the launch-time grant
@@ -400,6 +417,7 @@ final class EngineLifecycleController {
         await grantsResent.value
         #endif
         await keysSupplied
+        await mcpSecretsSupplied
     }
 
     /// A process we didn't spawn holds :8765 → surface the in-window decision
@@ -451,6 +469,38 @@ final class EngineLifecycleController {
         // path that LOWERS the alarm (`markReady` on a passing probe), so
         // every failure phase must leave it running. Idempotent by its guard.
         appState.startBackendHeartbeat()
+    }
+}
+
+extension EngineLifecycleController {
+
+    /// Hand the engine the MCP env and header values the Keychain holds (#8071), at every connect: the
+    /// engine keeps them in memory only. Values an older engine row still held are taken into the
+    /// Keychain first, so they move out of the database once the app supplies them.
+    ///
+    /// Not for a remote engine, for the reason `supplyProviderKeysToEngine` gives. A failure for one
+    /// server never blocks the others or the connect.
+    func supplyMCPSecretsToEngine() async {
+        guard !EngineConfig.engineProvisioningStrategy().connectsToRemoteHost else { return }
+        let service = appState.mcpService
+        do {
+            let migrated = try await service.takeMigratedSecrets()
+            let adopted = await Task.detached(priority: .userInitiated) { MCPSecretStore.adopt(migrated: migrated) }.value
+            logger.info("Took \(adopted.count) MCP server's values from the engine into the Keychain (#8071)")
+        } catch {
+            logger.error("Could not take migrated MCP values: \(error.localizedDescription, privacy: .public)")
+        }
+        do {
+            for server in try await service.listServers() { try await supply(server.id, service) }
+        } catch {
+            logger.error("Could not list MCP servers to supply values: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    private func supply(_ id: String, _ service: MCPService) async throws {
+        let held = await Task.detached(priority: .userInitiated) { MCPSecretStore.values(for: id) }.value
+        guard let held else { return }
+        try await service.supplySecrets(id, values: held)
     }
 }
 #endif

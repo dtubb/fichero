@@ -383,3 +383,92 @@ def test_a_source_path_that_says_tree_denied_after_the_real_answer_does_not_flag
     assert gui is True, why
     gui, why = check_tool._gui_proof(["gui-launch 0 1 tree denied /x/y.swift"], "u", "u")
     assert gui is False and "cannot read its build tree" in why
+
+
+def _fallback_world(monkeypatch, tmp_path, unfit: set):
+    """THREE runners with fresh rows (an injected clock); the runners in `unfit` are over the load limit. Records what is dispatched."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    check_tool._DEAD.clear(), check_tool._DOWN.clear()
+    now = 5000.0
+    monkeypatch.setattr(check_tool.time, "time", lambda: now)
+    rows = {n: _row(n, at=now, load=90.0 if n in unfit else 1.0) for n in THREE.remotes}
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: rows)
+    sent = []
+    monkeypatch.setattr(check_tool, "_remote_run", lambda name, argv, root, t, cfg, extra, cwd, rem: sent.append(rem) or {"name": name, "ok": True, "exit_code": 0})
+    monkeypatch.setattr(check_tool, "_local", lambda *a, **k: sent.append("here") or {"name": a[0], "ok": True, "exit_code": 0})
+    return rows, sent
+
+
+def test_the_one_predicate_is_the_routers_and_a_fallback_never_takes_a_runner_the_router_refuses(monkeypatch, tmp_path):
+    """#8288: where() and every fallback ask check_tool.refusal; a loaded runner is refused by both, an unknown one only by the router."""
+    rows, _ = _fallback_world(monkeypatch, tmp_path, {"imac:~/g"})
+    assert check_tool.refusal(THREE, "imac:~/g", rows, 5000.0) and check_tool.where(["swift", "build"], THREE, rows, 5000.0)[0] != "imac:~/g"
+    assert check_tool.refusal(THREE, "m4:~/g", rows, 5000.0) == ""
+    assert check_tool.refusal(THREE, "m4:~/g", {}, 5000.0), "the router wants a fresh row"
+    assert check_tool.refusal(THREE, "m4:~/g", {}, 5000.0, need_row=False) == "", "a fallback treats no row as unknown, as before"
+
+
+def test_a_base_run_skips_a_loaded_runner_and_with_every_runner_refused_it_dispatches_nothing(monkeypatch, tmp_path):
+    rows, sent = _fallback_world(monkeypatch, tmp_path, {"air:~/g", "imac:~/g"})
+    check_tool.BASE_RUN[0] = True
+    try:
+        r = check_tool._run("pytest", ["python", "-m", "pytest", "a.py", "b.py"], tmp_path, 60, THREE, remote=True)
+        assert sent == ["m4:~/g"] and r["ok"], "only the fit runner is sent the base run"
+        sent.clear()
+        for n in rows:
+            rows[n] = {**rows[n], "load": 90.0}
+        check_tool.TRAIN_LIMIT.no_local = True
+        try:
+            r = check_tool._run("pytest", ["python", "-m", "pytest", "a.py", "b.py"], tmp_path, 60, THREE, remote=True)
+        finally:
+            check_tool.TRAIN_LIMIT.no_local = False
+        assert sent == [] and r.get("infra") and r["not_run"], "all refused: held as infrastructure, nothing dispatched"
+    finally:
+        check_tool.BASE_RUN[0] = False
+
+
+def test_the_guard_batch_skips_a_refused_runner_and_ships_nothing_when_all_are_refused(monkeypatch, tmp_path):
+    rows, _ = _fallback_world(monkeypatch, tmp_path, set(THREE.remotes))
+    shipped = []
+    monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, rem: shipped.append(rem) or (_ for _ in ()).throw(OSError("stop")))
+    monkeypatch.setattr(check_tool, "_remote_down", lambda *a, **k: None)
+    assert check_tool._remote_guard_batch([tmp_path / "check_x.py"], tmp_path, THREE) is None and shipped == []
+    rows["m4:~/g"] = {**rows["m4:~/g"], "load": 1.0}
+    check_tool._remote_guard_batch([tmp_path / "check_x.py"], tmp_path, THREE)
+    assert shipped == ["m4:~/g"], "only the fit runner is sent the guards"
+
+
+def test_one_probe_checks_the_interpreter_of_every_gate_dir_of_its_host(monkeypatch):
+    """#8288: the host's one ssh tests each listed gate dir's venv; each dir's answer is its own, never the first dir's."""
+    sent = []
+    text = b"8\n2.5\n10.0\n50\n2\n1.0\nwk wk 0 1\nsysfree 90\npressure 1\npython-ok 0 1\npython-ok 1 0\n"
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: sent.append(script) or subprocess.CompletedProcess([], 0, text, b""))
+    row = _probe("m4:~/g1", python="", gates=("m4:~/g1", "m4:~/g2"))
+    assert len(sent) == 1 and "[ -x ~/g1/venv/bin/python ]" in sent[0] and "[ -x ~/g2/venv/bin/python ]" in sent[0]
+    assert row["python_ok_of"] == {"m4:~/g1": True, "m4:~/g2": False} and row["python_ok"] is True
+
+
+def test_the_probe_checks_the_gates_interpreter_and_a_gate_without_one_is_refused_not_red(monkeypatch):
+    """#8288: m4:~/fichero-gate2 was configured but never provisioned: the probe says python_ok False and runner_unfit refuses it."""
+    sent, out = [], {"text": b"8\n2.5\n10.0\n50\n2\n1.0\nwk wk 0 1\nsysfree 90\npressure 1\npython-ok 0 0\n"}
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, stdin=None, probe=False: sent.append(script) or subprocess.CompletedProcess([], 0, out["text"], b""))
+    row = _probe("m4:~/fichero-gate2", python="")
+    assert "[ -x ~/fichero-gate2/venv/bin/python ]" in sent[0] and row["python_ok"] is False
+    assert "no interpreter" in check_tool.runner_unfit(row, THREE)
+    out["text"] = out["text"].replace(b"python-ok 0 0", b"python-ok 0 1")
+    assert _probe("m4:~/fichero-gate2", python="")["python_ok"] is True
+    assert "python_ok" not in _probe("m4:~/fichero-gate2") and "[ -x" not in sent[-1], "a probe not asked about the interpreter does not check it"
+    assert check_tool.runner_unfit(_row("m4:~/g"), THREE) == ""
+
+
+def test_a_configured_gate_with_no_interpreter_is_not_a_red_the_run_goes_to_the_next_runner(monkeypatch, tmp_path):
+    """#8288: ssh exit 127 naming the gate's interpreter is nothing judged: a journal row, the runner marked, the next one tried."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    check_tool._DEAD.clear(), check_tool._DOWN.clear()
+    monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, rem: "/gate/tree")
+    py = "/gate/venv/bin/python"
+    row = {"name": "pytest", "exit_code": 127, "ok": False, "timed_out": False, "seconds": 0, "stdout_tail": "", "stderr_tail": f"bash: {py}: No such file or directory"}
+    monkeypatch.setattr(check_tool, "run_command", lambda *a, **k: dict(row))
+    got = check_tool._remote_run("pytest", ["python", "-m", "pytest", "a.py"], tmp_path, 60, THREE, None, None, "m4:~/g")
+    assert got is None and check_tool._dead("m4:~/g")
+    assert [r["state"] for r in journal.read() if r["event"] == "check"] == ["gate-no-interpreter"]

@@ -68,6 +68,18 @@ ALSO_CALLED: dict[str, tuple[str, ...]] = {
 ALSO_COVERS: dict[str, tuple[str, ...]] = {"syr": ("syc",)}
 
 
+#: Tags models are published under that differ from the project's language tag: Ottoman Turkish is `ota` in the registry and
+#: `ott` on the Hub, Church Slavonic `cu` and `chu`, Syriac and Aramaic each other's, classical Chinese `lzh` and `zh`
+#: (the search audit, 2026-10-20, #5970: nobody tags models `ota`).
+TAG_ALIASES = {"ota": ("ott",), "cu": ("chu",), "chu": ("cu",), "arc": ("syc", "syr"), "syc": ("arc", "syr"), "syr": ("syc", "arc"),
+                "lzh": ("zh",), "grc": ("el",), "fro": ("fr",), "pro": ("oc",), "ang": ("en",)}
+
+def with_aliases(tags) -> frozenset[str]:
+    """Project languages with the tags models of them are published under, for matching a card's languages (#8282)."""
+    tags = frozenset(tags)
+    return tags | {a for t in tags for a in TAG_ALIASES.get(t.split("-")[0].lower(), ())}
+
+
 def languages_covered(tags) -> frozenset[str]:
     """A card's languages with those written as them (`ALSO_COVERS`)."""
     tags = frozenset(tags)
@@ -203,6 +215,20 @@ def _as_tag(value: str) -> str | None:
     primary, _, rest = v.partition("-")
     tag = _language_tags().get(primary.lower())
     return None if tag is None else (f"{tag}-{rest}" if rest else tag)
+
+
+#: Library and runtime tags that are also ISO 639-3 codes (`mlx`, `jax`) but never languages (#8282).
+FRAMEWORK_TAGS = frozenset({"mlx", "jax", "tf", "onnx", "gguf", "peft", "safetensors", "kraken", "pylaia"})
+
+
+def hub_tags(model: dict) -> frozenset[str] | None:
+    """The languages a Hub listing's tags state: registered language codes only, never its library or a framework
+    tag that is also a code; None when it states none (#8282)."""
+    library = str(model.get("library_name") or "").lower()
+    codes = (_as_tag(str(t)) for t in model.get("tags") or []
+             if len(str(t)) in (2, 3) and str(t).isascii() and str(t).islower() and str(t).isalpha()
+             and t != library and t not in FRAMEWORK_TAGS)
+    return frozenset(c for c in codes if c) or None
 
 
 def resolve_language(value: str) -> str:

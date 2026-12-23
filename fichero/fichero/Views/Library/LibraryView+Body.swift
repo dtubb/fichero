@@ -107,6 +107,10 @@ extension LibraryView {
                 await libraryManager.globalLibrary?.workflowStore.loadWorkflowsIfNeeded()
             }
             .task {
+                let service = activeLibraryReference?.workflowStore.workflowService
+                runAloneTools = ((try? await service?.listToolsGrouped().categories) ?? []).flatMap(\.tools)
+            }
+            .task {
                 await workflowRunProviderCache.ensureLoaded(providerService: appState.providerService)
             }
         // No toolbar .searchable here — ContentView owns the single GLOBAL

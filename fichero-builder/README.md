@@ -54,8 +54,9 @@ lines it cites and `docs/contributor_manual/specs/harness/github-ci.md`. The tar
   work to a try ref only after the public-boundary check and a gitleaks scan pass, and starts only a workflow that
   reads no secret and deploys nothing. A try never lands anything.
 - **The routes of a try.** GitHub first. Tries hold at most `[ci].try_share` of GitHub's `[ci].max_concurrent` jobs;
-  when the share stays full for `[ci].try_wait_s`, a `--tests` or `--guards` try runs in the worker's own tree and
-  says FELL BACK. A Swift try says NOT RUN: a worker never runs Xcode's tools. Planned, not built
+  a `--tests` or `--guards` try queues while the share stays full, for up to six times `[ci].try_wait_s` and at most 55 minutes from its ask, then says NOT RUN
+  and the worker tries again. Only the manager's switch `[ci].try_local_fallback = true` makes it run in the worker's
+  own tree after `try_wait_s` and say FELL BACK. A Swift try says NOT RUN: a worker never runs Xcode's tools. Planned, not built
   (`local.pace.swift-try-routes`): a free Mac gate slot while GitHub's share is full, then Xcode Cloud as paid
   overflow, at 0 hours unless the owner raises it.
 - **`swift.yml`**: builds and unit-tests the macOS app on a push to the land branch (report-only), and runs one mode

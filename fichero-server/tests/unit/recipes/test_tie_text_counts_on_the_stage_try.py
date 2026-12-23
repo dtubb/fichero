@@ -3,6 +3,8 @@ result carries the tie's counts, in the project's own page ids, so Set Up can sh
 from __future__ import annotations
 
 from fichero_server.execution import jobs
+from fichero_server.models import ContentRepresentation
+from fichero_server.models.anchors import SourceAnchor
 from tests.unit.recipes.test_stage_try_words_5687 import _pages, _run, _set_up
 
 
@@ -12,7 +14,14 @@ def test_wide_the_read_try_carries_the_ties_counts_per_page(client, db, tmp_path
 
     pages = _pages(db, tmp_path, 2)
     _set_up(client, ["read-a-line", "tie-text-to-lines"])
-    monkeypatch.setattr(runner, "_run_workflow", lambda *a, **k: (None, "done", None))  # the reader's own run is not under test
+    def fake_read(copy, card, documents, parent, adopt=None):
+        """The reader's own run is not under test: it only reads a line on each page, so the try is not a read of nothing (#6733)."""
+        for doc_id in documents:
+            copy.save(ContentRepresentation(document_id=doc_id, kind="transcription", content="Muy señor mío",
+                                            source_anchor=SourceAnchor(document_id=doc_id)))
+        return None, "done", None
+
+    monkeypatch.setattr(runner, "_run_workflow", fake_read)
     tied_on = []
 
     def fake_tie(copy_db, job_id, request, started_by):

@@ -254,3 +254,33 @@ def test_a_missing_or_bad_harness_toml_keeps_the_rung_on_the_mac(ladder):
         else:
             (pinned / "harness.toml").write_text(text)
         assert go()["stdout_tail"] == "local" and calls == {"fetch": [], "local": 1}
+
+
+class JobsGh(FakeGh):
+    """FakeGh that answers the run's jobs endpoint with `jobs` ({name: conclusion})."""
+
+    def __init__(self, jobs, **kw):
+        super().__init__(**kw)
+        self.jobs = jobs
+
+    def __call__(self, argv):
+        if argv[:2] == ["gh", "api"] and argv[2].endswith("/jobs?per_page=100"):
+            self.calls.append(argv)
+            return 0, json.dumps({"jobs": [{"id": i, "name": n, "conclusion": c, "status": "completed"} for i, (n, c) in enumerate(self.jobs.items())]})
+        return super().__call__(argv)
+
+
+def test_a_sharded_run_is_green_only_when_every_head_shard_reports_success_and_dispatches_the_leg_count():
+    """ci.python-sharded-on-linux: the dispatch carries `shards`; a success run missing a head shard is none, never green."""
+    full = {"python (base)": "success", **{f"python (head {i}/3)": "success" for i in (1, 2, 3)}}
+    gh = JobsGh(full, runs=[run_row(key(), conclusion="success")])
+    assert fetch(gh, shards=3)["state"] == "green"
+    run = next(c for c in gh.calls if c[:3] == ["gh", "workflow", "run"])
+    assert "shards=3" in run
+    gone = {k: v for k, v in full.items() if k != "python (head 2/3)"}
+    assert fetch(JobsGh(gone, runs=[run_row(key(), conclusion="success")]), shards=3)["state"] == "none"
+
+
+def test_a_success_run_with_no_head_job_at_all_is_none_not_green():
+    gh = JobsGh({"python (base)": "success"}, runs=[run_row(key(), conclusion="success")])
+    assert fetch(gh, shards=3)["state"] == "none"

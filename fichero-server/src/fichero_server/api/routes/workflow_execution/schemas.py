@@ -1,11 +1,12 @@
 """Request/response models and SSE event types for workflow execution."""
 
+import json
 import logging
 from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from fichero_server.workflows.run_account import RunAccount
 from fichero_server.workflows.run_progress import RunProgress
@@ -193,6 +194,28 @@ class DryRunResponse(BaseModel):
     model_steps: int = Field(0, description="How many of the steps call a model.")
     scope: str = Field("per_file", description="per_file or once_per_folder (`workflows.defaults.declared-scope`).")
     scope_sentence: str = ""
+
+
+#: The most settings, and the most characters of settings, one run-alone request may carry.
+MAX_RUN_ALONE_SETTINGS = 64
+MAX_RUN_ALONE_CONFIG_CHARS = 20_000
+
+
+class RunToolAloneRequest(BaseModel):
+    """Run one tool alone on the pages pointed at (`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`)."""
+
+    tool_name: str = Field(max_length=100, pattern=r"^[a-z0-9_-]+$",
+                           description="The tool's registry name, as `GET /api/workflows/tools` lists it.")
+    selection: WorkflowSelection = Field(description='What the tool reads: the documents pointed at.')
+    config: dict[str, Any] = Field(default_factory=dict, max_length=MAX_RUN_ALONE_SETTINGS,
+                                   description="The tool's settings; its defaults where not given.")
+
+    @field_validator("config")
+    @classmethod
+    def _config_is_small(cls, config: dict[str, Any]) -> dict[str, Any]:
+        if len(json.dumps(config, default=str)) > MAX_RUN_ALONE_CONFIG_CHARS:
+            raise ValueError(f"the settings are over {MAX_RUN_ALONE_CONFIG_CHARS} characters")
+        return config
 
 
 class ExecuteAcceptedResponse(BaseModel):

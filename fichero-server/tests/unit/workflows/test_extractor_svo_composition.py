@@ -28,6 +28,10 @@ from fichero_server.workflows.tools.extractors import (
 )
 
 
+# The detector names this English; a page it cannot name is not taken for English (#6771).
+ENGLISH_PAGE = "The region of the river and the town is described in the book and the map of the coast."
+
+
 # =============================================================================
 # Pydantic models accept verb+object
 # =============================================================================
@@ -145,7 +149,8 @@ def test_person_svo_composes_as_real_sentence(_capture_save_claim) -> None:
     assert meta["object"] == "the alcalde of Popayán"
 
 
-def test_date_svo_composes_with_normalized_subject(_capture_save_claim) -> None:
+def test_date_svo_stores_the_date_as_a_value_never_the_subject(_capture_save_claim) -> None:
+    """kg.dates.never-a-subject-or-an-entity (#8482): the date is the claim's value, not its subject."""
     db, captured = _capture_save_claim
     _write_kg_rows(
         db,
@@ -160,13 +165,33 @@ def test_date_svo_composes_with_normalized_subject(_capture_save_claim) -> None:
     )
     assert len(captured) == 1
     claim = captured[0]
-    # Date section uses the normalized date as the subject.
-    assert claim["text"] == "1933-07-23: records the filing of the original mining petition."
+    assert claim.get("subject_canonical") is None and claim.get("svo_subject") is None
+    assert "subject" not in claim["metadata"]
+    assert claim["time_start"] == "1933-07-23"
+    assert claim["date_values"][0]["start"] == "1933-07-23"
+    assert claim["date_values"][0]["label"] == "23 de julio de 1933"
     meta = claim["metadata"]
     assert meta["date_text"] == "23 de julio de 1933"
     assert meta["date_normalized"] == "1933-07-23"
     assert meta["verb"] == "records"
     assert meta["object"] == "the filing of the original mining petition"
+
+
+def test_date_row_not_written_on_the_page_is_dropped(_capture_save_claim) -> None:
+    db, captured = _capture_save_claim
+    page = "On 23 de julio de 1933 the heirs filed the petition."
+    _write_kg_rows(
+        db,
+        _dates_section(),
+        items=[
+            {"date": "23 de julio de 1933", "date_normalized": "1933-07-23", "verb": "records", "object": "a petition"},
+            {"date": "2026", "date_normalized": "2026", "verb": "covers", "object": "the volume"},
+        ],
+        container_id="doc-1",
+        source_excerpt=page,
+        grounding_text=page,
+    )
+    assert [c["time_start"] for c in captured] == ["1933-07-23"]
 
 
 def test_legacy_context_synthesises_svo_via_fallback(_capture_save_claim) -> None:
@@ -185,6 +210,7 @@ def test_legacy_context_synthesises_svo_via_fallback(_capture_save_claim) -> Non
             "context": "is described as the alcalde of Popayán.",
         }],
         container_id="doc-1",
+        source_excerpt=ENGLISH_PAGE,
     )
     assert len(captured) == 1
     claim = captured[0]
@@ -216,6 +242,7 @@ def test_empty_predicate_synthesises_typed_default(_capture_save_claim) -> None:
         _people_section(),
         items=[{"name": "Eugenio Córdoba", "verb": "", "object": ""}],
         container_id="doc-1",
+        source_excerpt=ENGLISH_PAGE,
     )
     claim = captured[0]
     # Typed default — "is a person" for an EntityType.person section.
@@ -236,6 +263,7 @@ def test_verb_only_or_object_only_still_composes(_capture_save_claim) -> None:
         _people_section(),
         items=[{"name": "Juan Pérez", "verb": "signed", "object": ""}],
         container_id="doc-1",
+        source_excerpt=ENGLISH_PAGE,
     )
     # After the #1113 SVO synth: verb-only promotes to ("is", "signed").
     assert captured[0]["predicate_verb"] == "is"
@@ -528,3 +556,23 @@ def test_write_kg_rows_sanitizes_kwarg_repr_in_object(_capture_save_claim) -> No
     )
     assert claim["metadata"]["verb"] == "worked as"
     assert claim["metadata"]["object"] == "a journalist at a local paper"
+
+
+@pytest.mark.parametrize("actors", [[], ["p1"], ["p1", "p2"]])
+def test_date_claim_has_no_subject_whatever_the_actors(_capture_save_claim, monkeypatch, actors) -> None:
+    """kg.dates.never-a-subject-or-an-entity (#8482): zero, one or two names in the claim's span; the date stays a value."""
+    import fichero_server.workflows.tools.extractors as ex
+
+    monkeypatch.setattr(ex, "page_mentions", lambda *_a, **_k: [object()])
+    monkeypatch.setattr(ex, "entities_mentioned_in", lambda *_a, **_k: list(actors))
+    db, captured = _capture_save_claim
+    _write_kg_rows(
+        db, _dates_section(),
+        items=[{"date": "1933", "date_normalized": "1933", "verb": "records", "object": "a petition"}],
+        container_id="doc-1",
+    )
+    claim = captured[0]
+    assert claim["entity_ids"] == actors
+    assert claim.get("subject_canonical") is None and claim.get("svo_subject") is None
+    assert claim["date_values"][0]["start"] == "1933"
+

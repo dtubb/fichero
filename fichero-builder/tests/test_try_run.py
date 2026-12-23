@@ -126,7 +126,34 @@ def test_the_share_comes_from_the_land_tips_pinned_copy_not_the_workers_older_ba
     assert got["state"] == "green" and not got["why"], got
 
 
+def test_a_queued_try_answers_not_run_before_the_clis_wait_ends_even_when_the_loop_picks_it_up_late(world):
+    """#8262: asked at t=0, picked up at +10 min, no runner: the answer (NOT RUN) lands before the CLI's 60 min wait, measured from the ask."""
+    (world["pinned"] / "harness.toml").write_text("[ci]\nmax_concurrent = 20\ntry_share = 8\ntry_wait_s = 600\n")
+    try_run.LEGS.update({"other": 8}), try_run.RUNNING.update({"other": threading.current_thread()})
+    req = _ask(world)
+    t = iter(range(0, 100_000, 10))
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], req, h=Hosted(), scan=_clean,
+                          clock=lambda: next(t), sleep=lambda s: None, wall=lambda: req["asked_at"] + 600)
+    assert got["state"] == "none" and not got["fell_back"], got
+    assert 600 + got["seconds"] < 60 * 60 - 60, "NOT RUN before builder-try's --wait-min ends, with a margin"
+    try_run.LEGS.clear(), try_run.RUNNING.clear()
+
+
+def test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_managers_switch_is_on(world):
+    """#8262: with no `[ci].try_local_fallback` the try waits six times try_wait_s, then answers `none` (no fell_back)."""
+    try_run.LEGS.update({"other": 8}), try_run.RUNNING.update({"other": threading.current_thread()})
+    ticks = []
+    t = iter(range(0, 100_000, 10))
+    h = Hosted()
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean, clock=lambda: (ticks.append(1), next(t))[1], sleep=lambda s: None)
+    assert got["state"] == "none" and not got["fell_back"] and "try_local_fallback" in got["why"], got
+    assert len(ticks) > 6 * 30 / 10, "it queued past try_wait_s before answering"
+    assert not [c for c in h.calls if c[0] == "dispatch"]
+    try_run.LEGS.clear(), try_run.RUNNING.clear()
+
+
 def test_the_share_holds_and_a_full_share_falls_back_to_the_workers_tree_saying_so(world):
+    (world["pinned"] / "harness.toml").write_text("[ci]\nmax_concurrent = 20\ntry_share = 8\ntry_wait_s = 30\ntry_local_fallback = true\n")
     try_run.LEGS.update({"other": 8}), try_run.RUNNING.update({"other": threading.current_thread()})
     t = iter(range(0, 10_000, 10))
     h = Hosted()
@@ -187,6 +214,9 @@ class RedHosted(Hosted):
     def dispatch(self, ref, inputs=None, workflow=None):
         super().dispatch(ref, inputs, workflow)
         self.n += 1
+
+    def annotations(self, job_id):
+        return []
 
     def runs(self, workflow):
         return [{"id": 76 + self.n, "title": f"{'python' if workflow == actions.PYTHON_WORKFLOW else 'guards'} {self.key}", "status": "completed", "conclusion": "failure"}]
@@ -336,3 +366,155 @@ def test_a_red_swift_tests_try_lists_only_the_failed_cases_never_the_steps_echoe
                    "✘ Test \"createInvite appends the minted invite\" recorded an issue at UsersStoreSpliceTests.swift:78:6: Caught error",
                    "/w/fichero/Tests/A.swift:60: error: -[FicheroTests.ATests testX] : failed - nope"]
     assert not [g for g in got if "\x1b" in g or "grep" in g or "CitationStore" in g]
+
+
+def test_a_try_with_100_failures_and_one_huge_line_is_bounded_keeps_50_ids_a_count_and_the_log_path():
+    """output-budget (#8216): one character budget for what a worker is shown."""
+    failed = [{"test": f"fichero-server/test_x.py::test_{i}", "error": "E" * 250, "job": "tests"} for i in range(100)]
+    failed[3]["error"] = "X" * 100_000
+    text = try_run.report({"state": "red", "failed": failed}, "/state/try-lane.json")
+    assert len(text) <= try_run.OUTPUT_CHARS
+    assert all(f"FAILED fichero-server/test_x.py::test_{i}" in text for i in range(try_run.MAX_NAMES)), "the first 50 failing ids survive"
+    assert "... and 50 more failing" in text and "test_50" not in text, "then a count"
+    assert text.endswith("full text: /state/try-lane.json]"), "the log path is on the last line"
+    small = try_run.report({"state": "red", "failed": failed[:2]}, "/state/try-lane.json")
+    assert len(small) <= try_run.OUTPUT_CHARS and "FAILED fichero-server/test_x.py::test_0 - EEE" in small
+
+
+def test_bound_cuts_long_lines_and_names_the_log_for_the_lines_it_left_out():
+    text = try_run.bound("\n".join(["first error", "y" * 50_000, *[f"line {i}" for i in range(2000)]]), "/tmp/full.txt")
+    assert len(text) <= try_run.OUTPUT_CHARS and text.startswith("first error\n" + "y" * try_run.LINE_CHARS + " ... [50000 characters]")
+    assert text.endswith("full text: /tmp/full.txt]") and try_run.bound("a\nb", "/x") == "a\nb"
+
+
+def test_review_findings_fed_to_a_worker_share_the_budget_and_keep_the_full_text_in_a_file(tmp_path, monkeypatch):
+    from fichero_builder import queue
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    findings = "\n".join(["fichero-server/a.py:1 first problem", "z" * 90_000, *[f"finding {i}" for i in range(500)]])
+    text = queue.fix_text("1.1", "stage review", findings)
+    assert len(text) < try_run.OUTPUT_CHARS + 1500 and "first problem" in text
+    [full] = tmp_path.glob("findings-1.1.txt")
+    assert full.read_text() == findings and str(full) in text
+
+
+def _answers(monkeypatch, **res):
+    monkeypatch.setattr(try_run, "wait_result", lambda st, lane, head, t, **kw: {"head": head, **res})
+
+
+def test_worker_swift_test_dispatches_to_github_by_default_and_maps_the_result(world, monkeypatch):
+    """local.worker.swift-on-github (#8426): the step's Swift run goes to swift.yml; green 0, red 1, no answer 2."""
+    sent, ran_local = [], []
+    monkeypatch.setattr(try_run, "request", lambda w, s, lane, kind, args, land="": sent.append((lane, kind, args)) or "")
+    for res, rc in (({"ok": True, "run_url": "https://x/runs/1"}, 0), ({"ok": False, "run_url": "https://x/runs/2"}, 1), ({"ok": None}, 2)):
+        _answers(monkeypatch, **res)
+        got, msg = try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/AppSourceTests"], "integration", 5, lambda: ran_local.append(1) or (0, "local"))
+        assert got == rc, msg
+    assert sent[0] == ("x", "swift-tests", ["FicheroTests/AppSourceTests"]) and not ran_local, "GitHub by default: the runner path is not touched"
+
+
+def test_worker_swift_test_falls_back_to_the_runner_path_when_github_is_unavailable(world, monkeypatch):
+    monkeypatch.setattr(try_run, "request", lambda *a, **k: "")
+    for res in ({"fell_back": "local", "why": "share is full"}, {"state": "none", "why": "Swift tries' share is full", "ok": None}):
+        _answers(monkeypatch, **res)
+        assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (1, "local red")) == (1, "local red")
+    monkeypatch.setattr(try_run, "request", lambda *a, **k: "could not bundle")
+    assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (0, "local green")) == (0, "local green")
+
+
+def test_worker_swift_test_local_flag_keeps_the_old_path_and_refuses_a_bad_suite(world, monkeypatch):
+    def never(*a, **k):
+        raise AssertionError("--local never asks GitHub")
+    monkeypatch.setattr(try_run, "request", never)
+    assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (0, "local"), local_only=True) == (0, "local")
+    assert try_run.worker_swift_test(world["wt"], world["state"], "x", ["not a suite"], "integration", 5, lambda: (0, "local"))[0] == 2
+
+
+def _swift_run(world):
+    return try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "swift-tests", ("FicheroTests/A",)), h=Hosted(),
+                           scan=_clean, sleep=lambda s: None)
+
+
+@pytest.fixture
+def infra(monkeypatch):
+    """local.worker.swift-infra-fallback (#8422): GitHub answers infra; a gate answers green on the iMac; the infra window starts empty."""
+    monkeypatch.setattr(try_run, "INFRA_AT", [])
+    state = {"github": {"state": "none", "run": 5, "infra": True, "why": "infra: swift.yml run 5: the job was not acquired by Runner"}, "sent": [], "gated": []}
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: state["sent"].append(1) or state["github"])
+    monkeypatch.setattr(try_run, "gate_route", lambda *a: state["gated"].append(1) or ({"state": "green"}, "imac"))
+    return state
+
+
+def test_an_infra_result_from_github_reruns_at_once_on_a_builders_runner_and_says_so(world, infra):
+    out = _swift_run(world)
+    assert out["state"] == "green" and out["ok"] is True and out["where"] == "imac" and infra["gated"]
+    assert out["why"] == "GitHub infra, rerun on imac"
+
+
+def test_after_n_infra_results_in_an_hour_the_default_dispatch_skips_github_and_a_github_success_switches_back(world, infra):
+    for _ in range(try_run.INFRA_SWITCH_N):
+        _swift_run(world)
+    assert len(infra["sent"]) == try_run.INFRA_SWITCH_N
+    infra["sent"].clear(), infra["gated"].clear()
+    out = _swift_run(world)
+    assert not infra["sent"] and infra["gated"] and out["where"] == "imac", "switched: GitHub is not asked"
+    assert [r for r in journal.read() if r["event"] == "try-switch"], "a report-only journal row says so"
+    try_run.INFRA_AT.clear()  # the hour has passed; GitHub is tried again and succeeds
+    infra["github"] = {"state": "green", "run": 8}
+    infra["gated"].clear()
+    assert _swift_run(world)["where"] == "github" and try_run.INFRA_AT == [] and not infra["gated"]
+    infra["sent"].clear()
+    _swift_run(world)
+    assert infra["sent"], "back on GitHub"
+
+
+def test_a_worker_swift_test_whose_github_answer_is_infra_runs_on_the_runner_path_and_the_message_says_so(world, monkeypatch):
+    monkeypatch.setattr(try_run, "request", lambda *a, **k: "")
+    _answers(monkeypatch, state="none", ok=None, infra=True, why="not run: infra: swift.yml run 5: the job was not acquired by Runner")  # what run_one writes
+    rc, msg = try_run.worker_swift_test(world["wt"], world["state"], "x", ["FicheroTests/A"], "integration", 5, lambda: (0, "local green"))
+    assert rc == 0 and msg.startswith("GitHub infra, rerun on the builder's runner") and "local green" in msg
+
+
+def test_an_infra_result_with_no_gate_free_is_written_not_run_with_the_infra_flag_and_a_window_count(world, infra, monkeypatch):
+    """#8422: run_one writes `not run: infra: ...`; the flag, not the why prefix, tells the worker it was GitHub's fault."""
+    monkeypatch.setattr(try_run, "gate_route", lambda *a: (None, ""))
+    monkeypatch.setattr(try_run, "INFRA_AT", [-1e9, -1e9])  # two old entries outside the hour are not counted
+    out = _swift_run(world)
+    assert out["state"] == "none" and out["infra"] is True and out["why"].startswith("not run: infra:")
+
+
+def _try_args(world, **kw):
+    import argparse
+    base = dict(tests=["fichero-server/test_x.py"], guards=[], compile=False, swift_tests=None, lane="lane-x", root=str(world["wt"]),
+                state=str(world["state"]), wait_min=60.0, collect=False)
+    return argparse.Namespace(**{**base, **kw})
+
+
+def test_builder_try_returns_early_with_the_try_id_under_the_shell_cap_and_collect_returns_the_stored_result(world, monkeypatch, capsys):
+    """#8256: a worker's shell ends a command at 10 min: the wait is capped at 9 min, `STILL RUNNING` names the try, and `--collect`
+    sends nothing and returns the result the loop wrote meanwhile."""
+    from fichero_builder import __main__ as m
+    waits, sent = [], []
+    monkeypatch.setattr(try_run, "request", lambda *a: sent.append(a) or "")
+    monkeypatch.setattr(try_run, "wait_result", lambda state, lane, head, timeout_s, **k: waits.append(timeout_s) or None)
+    assert m._try(_try_args(world)) == 2
+    assert waits == [try_run.WAIT_MAX_MIN * 60] and try_run.WAIT_MAX_MIN * 60 <= 540
+    out = capsys.readouterr().out
+    assert f"STILL RUNNING: try {world['head'][:9]}" in out and "builder try --collect" in out
+    stored = {"head": world["head"], "ok": True, "kind": "tests", "results": []}
+    monkeypatch.setattr(try_run, "wait_result", lambda state, lane, head, timeout_s, **k: stored)
+    monkeypatch.setattr(try_run, "report", lambda res, log="": "REPORT")
+    assert m._try(_try_args(world, tests=[], collect=True)) == 0
+    assert len(sent) == 1, "--collect sent no second request"
+    assert "REPORT" in capsys.readouterr().out
+
+
+def test_a_collected_try_that_fell_back_runs_the_original_args_and_collect_with_a_kind_is_refused(world, monkeypatch, capsys):
+    """A fell-back result keeps the request's args: `--collect` runs those, never an empty list (a guards try would be green having run nothing)."""
+    from fichero_builder import __main__ as m
+    ran = []
+    stored = {"head": world["head"], "kind": "guards", "args": ["check_a"], "ok": None, "fell_back": "local", "why": "share full"}
+    monkeypatch.setattr(try_run, "wait_result", lambda state, lane, head, timeout_s, **k: stored)
+    monkeypatch.setattr(try_run, "run_local", lambda root, kind, args, python: ran.append((kind, args)) or 0)
+    assert m._try(_try_args(world, tests=[], collect=True)) == 0
+    assert ran == [("guards", ["check_a"])]
+    assert m._try(_try_args(world, collect=True)) == 2 and "REFUSED" in capsys.readouterr().out and len(ran) == 1

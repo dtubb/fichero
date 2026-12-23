@@ -186,7 +186,7 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   is proposed, with no budget, ranked by how much it joins. A given-name gender variant or a
   father-and-son pair with the same surname is never one person: it is shown as "same family"
   for the person to decide (`_terminal_surname_diverges`).
-- `kg.resolve.unmistakable-auto-merge` — **[GAP]** (#6280, #4842; owner ruling 2026-10-29) a
+- `kg.resolve.unmistakable-auto-merge` — **[GAP]** (#6280, #4842; owner ruling 2026-10-29) **WITHDRAWN 2026-12-22 (#8479) by `graph.identity.spelling-never-joins` in `kg/generic-graph.md`: spelling alone joins nothing, even in one folder; the text below is kept as history.** a
   merge happens by itself only when it is unmistakable, and the spec says what that is: two
   names of the SAME type whose forms are identical once case, accents, punctuation, spacing and
   the MARKED abbreviations of `dedupe.spelling_key` are set aside (a point or a raised letter, a
@@ -221,7 +221,7 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
 
 ### C. Statements: one of the names says or is said something, on its line
 
-- `kg.statements.subject-is-a-page-name` — **[OK]** a statement's subject is one of the page's
+- `kg.statements.subject-is-a-page-name` — **[PARTIAL]** (#8482: refused at `save_claim` and the claim create and edit routes; the statements pass is the only other writer not yet pinned) a statement's subject is one of the page's
   names, the agent of the verb, never a pronoun or a date; a dated statement with no subject
   goes to the one person or organisation named in its words; the page is read as running text
   and each statement rests on its line through the offset map
@@ -241,6 +241,56 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   are such rows. Not built: where a statement's date and place come from (its sentence, the page, the
   document or folder, inferred), their form (as written, EDTF, calendar) and why no graph view
   draws a date as a node are specified in `kg-confidence-and-provenance.md`, section H.
+- `kg.dates.cleanup-is-a-model-pass` — **[GAP]** (#8359; owner ruling: every model pass proposes and a
+  person accepts; no hard-coded rules decide content) a model pass, run once per claim and once per
+  entity of a folder, reads the page reading that the claim or entity rests on and returns one proposal
+  per date it finds, with these fields: `date` (the value, as the date form in `kg.qualifier.date-form`),
+  `role` (one of `event`, `written`, `covers-period`, `lease-term`, `deposition`), `precision`,
+  `source_excerpt` (the date words only, as written: never the verb phrase, a sentence, or the words
+  around the date), `span` (its offsets in the segment's reading, the segment named by
+  `source.extract.statements-on-segments`), and `belongs_to` (the entity or event the date is a value of).
+  A proposal is stored as a row with state `proposed`; no field of a claim or entity changes until a person
+  accepts that row. A rejected row stays, with the reason. Acceptance: a model fixture returns three rows
+  for "en 22 de octubre de 1770" written beside a sale claim; each row carries its own date words and
+  span, none is written before acceptance, and accepting one writes only its own value. *Tests:* to write:
+  `test_date_cleanup_proposals.py` in fichero-server/tests/unit/kg/ (model fixtures, no pattern rule).
+- `kg.dates.move-keeps-origin` — **[GAP]** (#8359) an accepted proposal moves the date into `date_values`
+  of the claim or entity it belongs to, or into the claim's time fields, reusing the existing fields
+  (`date_original` as written, `date_jdn` and `date_jdn_end`, `date_meta`) and adding the two fields
+  `date_role` and `date_source` (the segment id and the run id that proposed it). The value the field held
+  before, and where it held it (the subject slot, the claim, the entity's description or metadata), is kept
+  as a prior value with its origin; nothing is moved silently and no move is a batch rewrite. Acceptance:
+  accepting a date that sat in a claim's subject slot leaves the claim with the same verb and object, the
+  date in `date_values` with role and source, and the old subject kept as a prior value naming its segment.
+  *Tests:* to write: `test_date_move_keeps_origin.py` in fichero-server/tests/unit/kg/.
+- `kg.dates.never-a-subject-or-an-entity` — **[PARTIAL]** (#8359, #8482, extends `kg.statements.dates-are-values`)
+  a date is never a claim's subject or object, never an entity of its own, and never inside an entity's
+  name, description or metadata; a write that would put one there is refused at the writer, with the
+  proposal it came from left in `proposed`. Acceptance: a claim whose subject is a date is refused by the
+  writer with the reason, and the same claim written through the proposal path has its date in
+  `date_values` and a person's subject in the subject slot. *Built (#8482):* `save_claim` (ValueError), the claim create route and the claim edit route (422)
+  refuse a date or a bare number as a subject; the dates section stores the date in `date_values` and
+  `time_start` and gives the claim no subject. Not yet built: an entity named a date, and a date inside an
+  entity's name or description. *Tests:*
+  `fichero-server/tests/unit/kg/test_date_never_subject_or_entity.py`,
+  `fichero-server/tests/unit/workflows/test_extractor_svo_composition.py::test_date_svo_stores_the_date_as_a_value_never_the_subject`.
+- `kg.dates.excerpt-is-the-date-words` — **[GAP]** (#8359) `source_excerpt` on a date value holds the
+  date words as written and nothing else; a value whose excerpt is not a span containing the date's own
+  words (the verb phrase, a sentence) is a proposal in error and is not accepted. Acceptance: for each
+  accepted date the excerpt is a substring of the segment reading that parses to the stored value's words,
+  and an excerpt that does not contain the value's words is refused. *Tests:* to write:
+  `test_date_excerpt_is_the_date_words.py` in fichero-server/tests/unit/kg/.
+- `kg.dates.merge-proposed-for-embedded-date` — **[GAP]** (#8359) where two entities differ only by a date
+  embedded in their name, the pass proposes one merge with both entities' rows as evidence, and the date
+  moves to `date_values` of the surviving entity on acceptance. The project under review has no such case,
+  so this branch is specified and not exercised by that project. Acceptance: two fixture entities
+  "Tena 1770" and "Tena" give one merge proposal; nothing is merged before acceptance. *Tests:* to write:
+  `test_date_embedded_merge_proposal.py` in fichero-server/tests/unit/kg/.
+- `kg.dates.step-runs-on-every-folder` — **[GAP]** (#8359) the "Work Out Dates" step runs on every folder
+  of a project, not on a chosen subset: the review of 2026-12-21 found it had run on three folders and never
+  on the Panama folder, Ibague or Pamplona. Acceptance: the step's run record lists every folder of the
+  fixture project, and a folder with no run is reported as not yet run. *Tests:* to write:
+  `test_date_step_runs_on_every_folder.py` in fichero-server/tests/unit/workflows/.
 - `kg.statements.object-role` — **[GAP]** (#3808, #5541) a statement's object carries a role
   where the extraction knows it (patient, recipient, place, instrument), seeded from the
   language's dependency labels and the prompt's fields, so a renderer and a query can ask who
@@ -255,6 +305,22 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   single or multi-select, the table filters by state, and a machine actor is refused by
   `claim.transition`. Built: the routes and batch routes; not built: the table's verbs and
   filter, the refusal.
+- `kg.dates.volume-years-from-real-names` — **[OK]** (#8456, #5514) a folder or file name's
+  timestamp, such as a download, export or scan stamp (`drive-download-20261222T132325Z-1-001`),
+  is never a volume year; only a declared date or a name whose year stands alone or in a
+  range (`Libro 1764-1770`) counts. *Test:*
+  `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_download_stamp_is_no_volume_year`.
+- `kg.dates.date-rows-grounded` — **[OK]** (#8456) a date the dates pass keeps is written on the
+  page (its year, or its words as written); a date only in the prompt's note is never written.
+  *Built (#8482):* the dates section writes only the rows `ground_date_items` keeps. *Tests:*
+  `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_date_row_not_on_the_page_is_dropped`,
+  `fichero-server/tests/unit/workflows/test_extractor_svo_composition.py::test_date_row_not_written_on_the_page_is_dropped`.
+- `kg.dates.note-is-context-not-content` — **[OK]** (#8456) the page/volume note helps place a
+  yearless date; on a page with no date the pass returns nothing, and no claim's subject is a
+  date. *Test:* `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_page_without_a_date_gets_no_row_from_the_note`.
+- `kg.lang.no-default-output-language` — **[OK]** (#8456) prose follows the segment's language,
+  else the declared project languages; never a hard-coded default such as Spanish. *Test:*
+  `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_no_section_prompt_defaults_to_spanish`.
 
 ### D. The attribute link: folder names become the catalogue
 
@@ -568,6 +634,39 @@ The translation record, one per statement (or name form) and target:
   never overwritten by a machine; the new machine translation is offered beside it for the
   person to take or dismiss. A changed target leaves the old target's entries in place.
   Test (to write): `test_translation_goes_stale_on_edit.py`.
+- `kg.lang.translation-routes-compete-per-target` — **[GAP]** (#8183) the rule of
+  `kg.lang.translation-is-a-field-on-the-statement` stands: at most one **current** translation per target language.
+  Two routes into the same target (direct, or through a pivot) **compete**: each result is kept as an entry for that
+  target with its route, and exactly one is current, chosen by a person or, with no person's choice, the latest run
+  of the project's chosen route; the others stay as kept alternatives, shown on request, never current at once. A
+  pivot's middle result is an entry for its own language (current there only if that language is a target of the
+  project, otherwise an intermediate kept with the route). Several target languages and routes per project wait for
+  the review's Q1; until then a project has its one shared default (`source/models-chains-and-projects.md`) and a
+  route is one hop. Acceptance: a direct and a pivot translation into English of one statement give two entries with
+  one current, and choosing the other swaps them and writes both choices to the audit. *Test:*
+  test_statement_translation_record.py.
+- `kg.lang.translation-hop-names-its-parent-revision` — **[GAP]** (#8183) every hop of a route records the exact
+  revision of what it was made from: the original statement's revision for the first hop, the previous hop's entry
+  and revision for the next, as a reading already names its parent reading (the parent reference in
+  `fichero-server/src/fichero_server/models/__init__.py`). A hop is identified by (parent revision, from language,
+  into language, step and model); the same five give the same hop, so nothing is translated twice. The evidence of a
+  translated statement stays the original's anchors (`etp.statement.evidence-anchors-are-ordered`): a translation is
+  never grounded on its own words. Acceptance: a two-hop entry lists both parents with their revisions, and
+  re-running the route on unchanged parents writes nothing. *Test:* test_pivot_route_keeps_every_hop.py.
+- `kg.lang.translation-stale-passes-down` — **[GAP]** (#8183) when a parent revision changes (the original edited, or
+  a middle hop corrected by a person), every hop made from it, and every hop made from those, is marked stale with
+  the revision it was made from; a stale entry stays current and shown as stale until it is re-run or a person keeps
+  it, and is never replaced silently. A person's correction of a middle hop is a new revision of that hop and is
+  ground truth for it (`kg.lang.correction-is-ground-truth`). Acceptance: correcting the Spanish middle of a
+  Nahuatl to Spanish to English route marks the English stale and leaves the Nahuatl untouched. *Test:*
+  test_pivot_route_keeps_every_hop.py.
+- `kg.lang.translation-follows-clause-alignment` — **[GAP]** (#8183) a translation of a page's text is prose
+  aligned by clause to line ranges, as the owner's ruling of 2026-11-08 in `source/segment-editor-crud.md`
+  (`source.editor.translation-aligned-by-clause-to-line-ranges`) says; it is not one reading per line. The review's
+  step D2 ("a translation is a reading on its line") reads as "on its clause's line range". A statement's
+  translation is a record on the statement, not a slice of the page's translation. Acceptance: a clause spanning
+  three lines has one translation aligned to the three, and the statement drawn from it keeps its anchors on the
+  original lines. *Test:* test_translate_is_per_segment_language.py.
 - `kg.lang.correction-is-ground-truth` — **[GAP]** (#7162, #5536) a person edits a translation in
   place; the entry becomes `corrected` with who and when, the machine text kept in `was`, one
   audited, undoable action (`kg.lens.decision-audited-undoable-teaches`). Corrected pairs
@@ -763,6 +862,79 @@ its line or words. It is built on this spec's two records and adds none. The pat
   audited attribute actions of `structured.review.one-action-per-answer` on the entity; selecting a field lights
   its words in the Source view. *Test (to write):* EntityCardSectionTests.swift.
 
+### M. Entities, claims and dates right end to end, for colonial property and religious records (#8357–#8366; DRAFT, review 2026-12-21)
+
+Source: a read-only review (2026-12-21) of a test project of 18th-century Spanish colonial records (an auction,
+accounts, inventories, a chapel), run through the CLI. Owner rulings: entities, categories and taxonomy must be right
+end to end; every model pass proposes and a person accepts (models, not hard-coded rules; no regular expression decides
+a field). Counts below are that project's, as found.
+
+- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[GAP]** (#8357) the entity step and the claim step
+  run on every folder that has a chosen reading, queued as a reviewed pass; a per-folder coverage table shows pages
+  read, pages extracted and pages failed with the reason. A step that fails never leaves partial results stored under
+  the failed run without saying so: they are marked as from a failed run or taken back. Found: 15 of 263 image pages
+  with entities, 18 claims in the project, the step failed 90 of 90 on one folder (a record-validation error, key,
+  label and created_at None) yet stored 27 entities under it; one folder had no reading and no run. *Test (to write):*
+  test_extraction_coverage_report.py (a folder of three pages, one failing: the table says 2 extracted, 1 failed and
+  why; the failed run's partial rows are marked), through the real route.
+- `kg.review.claim-is-a-typed-fact-with-a-quoted-span` — **[GAP]** (#8358) a claim step has a prompt per document kind
+  and writes "X bought Y for Z on D": subject and object linked to entities, a verbatim evidence span checked against
+  the reading (a span not found in the reading is rejected), a minimum shape (a subject is an entity or a clear noun
+  phrase, never a date, a stamp or a bare year); a non-fact is dropped before it is stored; claims go to a review
+  queue with accept, edit and reject. Found: 7 of 11 claims on one folder the same non-fact; 12 of 18 with a date as
+  subject; 0 of 18 with a subject entity. *Test (to write):* test_claim_typed_fact_shape.py (a stub model returning a
+  year subject, a missing span and a good claim: only the good one is stored).
+- `kg.review.dates-live-in-date-fields-with-role-and-source` — **[GAP]** (#8359) a date lives in `date_values` or the
+  claim's time fields with a role (event date, written date, covers-period, term of a lease, deposition), a precision,
+  the original words as `source_excerpt` (the date words, not the verb phrase) and the span; never inside a name, a
+  description or metadata, never a subject or an entity of its own. A reviewed model pass reads each claim's and
+  entity's page reading and proposes (date, role, precision, quoted words, span, the entity or event it belongs to);
+  the person accepts per row; the original text stays as evidence; two entities differing only by an embedded date are
+  proposed for merge. The date step runs on every folder with a reading. Found: 0 of 66 entities carry a date; 12 of
+  18 claims have a date as subject; 12 of 12 date_values cite a wrong excerpt; the step never ran on three folders.
+  *Test (to write):* test_date_cleanup_pass.py (a claim with a year subject and a page giving a day and month: the
+  proposal moves it to a date field with role, precision day, the quoted date words and a span; nothing is written
+  until accepted).
+- `kg.review.extractor-reads-and-anchors-the-chosen-reading` — **[GAP]** (#8360) the entity extractor reads the chosen
+  reading only and anchors each name (page and offset) in that same text; a modernised form is stored as a second name;
+  a name that cannot be anchored is reported as a defect, not a note. Found: 33 of 91 supports (29 of 66 entities) had
+  no anchor, "the name is not written in the page text", and names came from the noisier reading when a cleaner one
+  existed. *Test (to write):* test_entity_anchor_in_chosen_reading.py (a page with a modernised and a raw reading: the
+  name is anchored in the chosen one; an unanchorable name is a defect row).
+- `kg.review.taxonomy-for-colonial-property-and-religious-records` — **[GAP]** (#8361, builder #7929) a taxonomy tree
+  seeded for the period gives types and subtypes: religious house, hacienda or estate, parish, chapel; priest, brother,
+  administrator, royal official, bidder or buyer, enslaved person; body (junta, council, treasury); object or lot, book
+  or work; money amount with currency; measure; office; devotion or image. A model pass proposes a type from the tree
+  for each entity and a person accepts; `other` and `concept` stay available and are never the default. Found: the
+  engine offered six types, no project defined any, `parent_id` null on 66, statues typed as persons, paintings as
+  places. *Test (to write):* test_seeded_period_taxonomy.py (the tree has the listed nodes; a proposal never defaults to
+  `other`; a person is never under a thing, per `kg.card.person-is-never-under-thing`).
+- `kg.review.variant-names-merge-by-a-reviewed-pass` — **[GAP]** (#8362) one entity per person, hacienda or body, its
+  spellings and abbreviations (D., Dn., Dr., P., Hno., Fran.co, Sn) stored on `names` with language and source, a single
+  canonical form chosen by the person, honorifics outside the name. A model pass over all entities proposes merge
+  groups with a reason and an evidence line from each page; a person accepts. Found: 6 queued merges none decided, at
+  least 8 more groups never queued, `names` empty on 66 of 66. *Test (to write):* test_variant_merge_pass.py (three
+  spellings of one name become one group with evidence; accepting writes the aliases to `names` with their source and
+  keeps the person's canonical form).
+- `kg.review.non-entities-are-reviewed-out` — **[GAP]** (#8363) a model pass reviews each entity with its excerpt and
+  proposes keep, retype, merge into a named entity, or reject; a person accepts; the extractor skips page furniture
+  (stamps, running heads, "Sello Quarto"). Found: about 14 of 66 (21%): "BOGOTA" with 16 supports, "Colegio",
+  "Capilla", "esta Ciudad", "Su Magestad" typed a person. *Test (to write):* test_non_entity_review_pass.py (a stamp
+  entity is proposed reject, "Colegio" merge into the college the page names; nothing changes until accepted).
+- `kg.review.review-trail-and-precision` — **[GAP]** (#8365) every extraction run ends in the review queue (a sample
+  first, then the rest); each entity and claim records who checked it, what (name, type, anchor, merge) and when, at
+  every state change; a per-folder count of reviewed and unreviewed is shown, and `get-review-precision` reports each
+  model's precision from the reviewed sample. Found: 0 of 66 entities and 0 of 18 claims reviewed, precision null for
+  every maker. *Test (to write):* test_review_trail_and_precision.py (accept one of two proposals: the reviewer, what
+  and when are recorded, the folder count reads 1 of 2, the maker's precision is not null).
+- `kg.review.relation-kinds-and-typed-amounts` — **[GAP]** (#8366) a registry of relation kinds (sold to, bought by,
+  owned by, leased to, member of, holds office of, price of, located in, annex of, signed by), each with typed ends, an
+  evidence span and a role-bearing date; an amount is a typed field with value, currency and unit, not prose in an
+  object phrase ("3501 pesos 1 real 25 1/2 maravedis"). A model proposes both from the reading and a person accepts.
+  Found: claims with a free verb and two optional entity slots, no registry, amounts held as prose. *Test (to write):*
+  test_relation_kinds_and_amounts.py (a sale line yields a "sold to" relation with typed ends and an amount of 3501
+  pesos, 1 real, 25 1/2 maravedis, each with its span; an unregistered kind is refused).
+
 ## Build order
 
 ### Stage 0 — Check what is running today
@@ -884,6 +1056,30 @@ its line or words. It is built on this spec's two records and adds none. The pat
 - Tests: fichero-server/tests/unit/kg/test_dates_artifact_and_catalogue_dates_derive_from_the_record.py, fichero-server/tests/unit/kg/test_claim_place_points_at_the_place_entity.py, fichero-server/tests/unit/kg/test_derived_stores_rederive_on_change.py
 - Depends on: 4.1
 - Size: M
+
+#### Step 4.5 — Dates moved to their role, by a reviewed model pass (#8359)
+- Behaviours: `kg.dates.cleanup-is-a-model-pass`, `kg.dates.move-keeps-origin`, `kg.dates.never-a-subject-or-an-entity`, `kg.dates.excerpt-is-the-date-words`, `kg.dates.step-runs-on-every-folder`
+- Tests: to write: `test_date_cleanup_proposals.py`, `test_date_move_keeps_origin.py`, `test_date_never_subject_or_entity.py`, `test_date_excerpt_is_the_date_words.py` in fichero-server/tests/unit/kg/; `test_date_step_runs_on_every_folder.py` in fichero-server/tests/unit/workflows/
+- Depends on: 4.1, 4.4
+- Cites, does not restate: `kg-confidence-and-provenance.md` section H (the date's form and where it comes from).
+- Size: M
+- Engine only. The review queue and the Inspector's date rows are a separate step.
+- Defaults chosen for this step (a person may redirect any of them):
+  - proposals are stored as rows `date_proposal` (one per claim or entity and run; state `proposed`, `accepted` or `rejected`), never as edits to the claim;
+  - the new fields are `date_role` and `date_source` on the date value; the others are the existing ones;
+  - the pass's prompt is versioned (`kg.names.prompt-is-versioned`) and tests use model fixtures, never a pattern rule.
+- Open questions (for the owner, not decided here):
+  1. Whether a whole-year sum (the first 1787 claim) is `covers-period` or a plain `event` date.
+  2. Whether a Tena year claim that the page gives as day and month is re-proposed as a day (the pass proposes; it does not correct on its own).
+  3. Whether the five roles are enough, or a sixth role (for example `payment`) is needed.
+  4. Whether an accepted move also rewrites the claim's `time_start` and `time_end`, or only the value (the default here: both, from the accepted value, with the old ones kept as prior values).
+
+#### Step 4.6 — Entities that differ only by an embedded date: one merge proposal (#8359)
+- Behaviours: `kg.dates.merge-proposed-for-embedded-date`
+- Tests: to write: `test_date_embedded_merge_proposal.py` in fichero-server/tests/unit/kg/
+- Depends on: 4.5
+- Size: S
+- Specified, not exercised by the project under review (it has no such case).
 
 ### Stage 5 — Graph views on reviewed names
 
@@ -1032,6 +1228,26 @@ words to count as a thing's mention.
 - Behaviours: `kg.card.enslavement-is-an-event-the-source-asserts`, `kg.card.person-first-wording-in-every-view-and-export`, `kg.card.shown-and-edited-where-the-entity-is`
 - Tests: test_enslavement_is_an_event.py, test_person_first_wording.py, EntityCardSectionTests.swift (to write)
 - Depends on: 10.1
+- Size: M
+
+### Stage 11 — Entities, claims and dates right end to end (section M; DRAFT, #8357–#8366)
+
+#### Step 11.1 — Coverage, anchoring and the typed claim (#8357, #8358, #8360)
+- Behaviours: `kg.review.every-folder-with-a-reading-is-extracted-and-reported`, `kg.review.claim-is-a-typed-fact-with-a-quoted-span`, `kg.review.extractor-reads-and-anchors-the-chosen-reading`
+- Tests: test_extraction_coverage_report.py, test_claim_typed_fact_shape.py, test_entity_anchor_in_chosen_reading.py (to write)
+- Depends on: none
+- Size: L
+
+#### Step 11.2 — The reviewed passes: dates, taxonomy, variant names, non-entities (#8359, #8361, #8362, #8363)
+- Behaviours: `kg.review.dates-live-in-date-fields-with-role-and-source`, `kg.review.taxonomy-for-colonial-property-and-religious-records`, `kg.review.variant-names-merge-by-a-reviewed-pass`, `kg.review.non-entities-are-reviewed-out`
+- Tests: test_date_cleanup_pass.py, test_seeded_period_taxonomy.py, test_variant_merge_pass.py, test_non_entity_review_pass.py (to write)
+- Depends on: 11.1
+- Size: L
+
+#### Step 11.3 — The review trail, relation kinds and typed amounts (#8365, #8366)
+- Behaviours: `kg.review.review-trail-and-precision`, `kg.review.relation-kinds-and-typed-amounts`
+- Tests: test_review_trail_and_precision.py, test_relation_kinds_and_amounts.py (to write)
+- Depends on: 11.1
 - Size: M
 
 ## Test matrix (legs this surface touches)

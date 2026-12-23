@@ -185,3 +185,30 @@ def test_a_thumbnail_finishing_mid_look_does_not_strand_the_work_it_held(test_pa
     monkeypatch.setattr(db, "execute_fetchone", real_fetchone)
     picked = scheduler._next(lane)
     assert picked is not None and picked[2][0] == "emb"
+
+
+def test_a_job_a_person_started_is_not_held_behind_500_thumbnails_8220(test_package, monkeypatch):
+    """WHY: a person who imports 500 scans and presses Start waited for every thumbnail before page 1 was read.
+    A person-started job on the local ML lane starts within 200 ms of its enqueue while the thumbnails still queue;
+    a bulk run's page row ('workflow') stays held."""
+    release = threading.Event()
+    started: dict[str, float] = {}
+    monkeypatch.setitem(jobs.KINDS, "thumb-8220", jobs.Kind(run=lambda db, subject: release.wait(30), model=None,
+                                                            lane="images", name="Thumbnails", first=True))
+    monkeypatch.setitem(jobs.KINDS, "read-8220", jobs.Kind(
+        run=lambda db, subject: started.setdefault(subject, time.monotonic()), model=None, lane="local-ml", name="Read"))
+    db = db_manager.get_database(test_package)
+    try:
+        jobs.enqueue(db, "read-8220", "warm-up", started_by="person")  # the lane's thread is up before the clock starts
+        assert _wait_for(lambda: "warm-up" in started, 10.0)
+        for i in range(500):
+            jobs.enqueue(db, "thumb-8220", f"t{i}", started_by="automatic")
+        jobs.enqueue(db, "read-8220", "bulk-page", started_by="workflow")
+        time.sleep(1.5)  # the lane has looked at the queue and sleeps until its next look or a wake
+        asked = time.monotonic()
+        jobs.enqueue(db, "read-8220", "person-page", started_by="person")
+        assert _wait_for(lambda: "person-page" in started, 5.0), "the person's job was held behind the thumbnails"
+        assert started["person-page"] - asked < 0.2
+        assert "bulk-page" not in started, "a bulk run's page row must still wait for the thumbnails"
+    finally:
+        release.set()

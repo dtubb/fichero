@@ -60,6 +60,7 @@ from fichero_server.llm.language_policy import (
     resolve_direction,
     resolve_language,
     resolve_script,
+    stated_source,
 )
 from fichero_server.models import Document
 from fichero_server.models.knowledge import ProvenanceKind
@@ -443,11 +444,17 @@ def _resolved_for(db: Database, segment_id: Optional[str], document_id: Optional
     text = _text_of(db, segment, document)
     # The segment's parents, nearest first: a value set on a region is its lines' and words' (#4938).
     ancestors = segment_ancestors(db, segment)
-    script = resolve_script(segment=segment, document=document, project=project, text=text, ancestors=ancestors)
+    # The nearest file or folder above the page stating each (#8352), as direction's source is found.
+    get_parent = lambda i: db.get(Document, i)  # noqa: E731
+    script = resolve_script(
+        segment=segment, document=document, project=project, text=text, ancestors=ancestors,
+        source=stated_source(get_parent, document, "script"),
+    )
     language = resolve_language(
         document=document, segment=segment, detect=False,
         script=script.language if script.source == SOURCE_DETECTED else None,
         guess_english=False, project_language=project.language, ancestors=ancestors,
+        source=stated_source(get_parent, document, "language"),
     )
     from fichero_server.api.routes.document.segment_readings import _lines_are_vertical, direction_rungs
 

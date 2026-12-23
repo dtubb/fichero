@@ -78,8 +78,28 @@ def localise(repo: str, text: str) -> dict:
     return {"files": sorted(touched), "tests": tests, "symbols": symbols}
 
 
-def build(issue: dict, *, repo: str) -> str:
-    """The brief text. An untrusted body or comment never reaches it (named once, so the worker knows)."""
+KEEP_COMMENTS = 2  # with `refs`, the newest this many trusted comments stay in the brief; older ones are one line each and a file
+REFS_DIR = ".builder-brief-comments"  # beside the brief file; `run.run` copies it into the worktree, where the jailed worker reads it (.gitignore: .builder-brief-*)
+
+
+def _comment_head(c: dict) -> str:
+    return f"{(c.get('author') or {}).get('login', '?')} {c.get('createdAt', '')}"
+
+
+def _collapsed(trusted: list[dict], issue: dict, refs: Path) -> list[str]:
+    """The older comments written whole to `refs/REFS_DIR/issue-N-comments.md`; the brief gets one line each (author, date, first line) and the
+    path relative to the worktree."""
+    old = trusted[KEEP_COMMENTS:]
+    (refs / REFS_DIR).mkdir(parents=True, exist_ok=True)
+    name = f"issue-{issue['number']}-comments.md"
+    (refs / REFS_DIR / name).write_text("\n".join(f"### {_comment_head(c)}\n{c.get('body') or ''}\n" for c in old))
+    return [f"### Older comments ({len(old)}), in full at {REFS_DIR}/{name} in the worktree: read it before you decide a point these touch"] + [
+        f"- {_comment_head(c)}: {((c.get('body') or '').strip().split(chr(10)) or [''])[0][:100]}" for c in old] + [""]
+
+
+def build(issue: dict, *, repo: str, refs: Path | None = None) -> str:
+    """The brief text. An untrusted body or comment never reaches it (named once, so the worker knows). With `refs` (the brief file's folder), comments past the
+    newest KEEP_COMMENTS go to a file in its REFS_DIR and the brief names it relative to the worktree."""
     body_ok = issue.get("authorAssociation") in TRUSTED
     title = issue["title"] if body_ok else "(title left out: its author is not trusted)"
     out = [f"# Issue #{issue['number']}: {title}", ""]
@@ -88,13 +108,15 @@ def build(issue: dict, *, repo: str) -> str:
     trusted = [c for c in comments if c.get("authorAssociation") in TRUSTED]
     if trusted:
         out += ["## Comments (newest first; owner and collaborators only)"]
-        for c in trusted:
-            out += [f"### {(c.get('author') or {}).get('login', '?')} {c.get('createdAt', '')}", c.get("body") or "", ""]
+        for c in trusted[:KEEP_COMMENTS if refs else None]:
+            out += [f"### {_comment_head(c)}", c.get("body") or "", ""]
+        if refs and len(trusted) > KEEP_COMMENTS:
+            out += _collapsed(trusted, issue, Path(refs))
     if len(trusted) < len(comments):
         out += [f"({len(comments) - len(trusted)} comment(s) from untrusted authors left out.)", ""]
     loc = localise(repo, "\n".join([issue.get("body") or "" if body_ok else ""] + [c.get("body") or "" for c in trusted]))
     if loc["files"] or loc["symbols"]:
-        out += ["## Where (found by the tool; edit these, do not search further)", *[f"- {f}" for f in loc["files"]]]
+        out += ["## Where (found by the tool; start here; search for an existing implementation before writing a new one)", *[f"- {f}" for f in loc["files"]]]
         out += [f"- `{n}`: {h}" for n, hs in loc["symbols"].items() for h in hs] + [""]
     todo = [t for t in loc["tests"] if not t["exists"]]
     if todo:
@@ -113,13 +135,13 @@ class Refused(Exception):
 
 
 def cluster(issues: list[dict], *, repo: str, branch: str, base: str, rules: str = "", where: list[str] = (), context: list[str] = (), template: str = "",
-            need_tests: bool = False) -> str:
+            need_tests: bool = False, refs: Path | None = None) -> str:
     """One brief for a cluster: two preamble lines, the project's [brief].rules from harness.toml as the THIRD line with
     `#N` filled from the cluster's issues (so no brief needs a hand edit), the rest of the preamble, then every issue's
     build(). The worker needs no issue tool: everything it may read is in the brief. `template` (the text of [brief].template,
     `{numbers}`, `{branch}` and `{base}` filled) replaces the code-shaped rest of the preamble (Fixes #N, test first, DONE).
     Raises Refused (small_worker.brief_problems) for a cluster of more than one step, a brief over 120 lines, or, with
-    `need_tests`, one that names no test file."""
+    `need_tests`, one that names no test file. `refs`: the folder the brief file is written to; `build` puts a long thread's older comments in its REFS_DIR."""
     numbers = ", ".join(f"#{i['number']}" for i in issues)
     head = [f"You are a worker in the dev harness. Branch {branch} in this worktree (base {base}). No push.",
             "Everything you need is below: the issues' text, trusted comments and where the code is. There is no issue "
@@ -135,7 +157,7 @@ def cluster(issues: list[dict], *, repo: str, branch: str, base: str, rules: str
         head += ["## Context to read yourself (paths, one line each; open the files, nothing is pasted here)", *[f"- {c}" for c in context], ""]
     if where:
         head += ["## Where to start (found by the tool; your code tools find the rest)", *[f"- {w}" for w in where], ""]
-    text = "\n".join(head + [build(i, repo=repo) for i in issues])
+    text = "\n".join(head + [build(i, repo=repo, refs=refs) for i in issues])
     if problems := small_worker.brief_problems(text, issues, need_tests=need_tests):
         raise Refused("; ".join(problems), over_cap=len(text.splitlines()) > small_worker.CAP)
     return text

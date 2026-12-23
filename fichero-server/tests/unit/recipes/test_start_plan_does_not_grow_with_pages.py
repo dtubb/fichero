@@ -320,6 +320,7 @@ def test_lines_known_on_the_same_reads_answers_any_pages_without_asking_again(db
 def test_a_reload_after_a_save_does_not_join_the_plan_from_before_it(db, tmp_path, monkeypatch):
     """Review M2: the Start sheet could show the old cap until the next load."""
     import asyncio
+    import json
     import time
     from types import SimpleNamespace
 
@@ -339,13 +340,16 @@ def test_a_reload_after_a_save_does_not_join_the_plan_from_before_it(db, tmp_pat
     monkeypatch.setattr(routes, "StartPlan", lambda **kw: kw)
 
     def reload():
-        return routes.get_start_plan(http=SimpleNamespace(), folder_id=None, summary=False, first_pages=None, steps=None, db=db)
+        return routes.get_start_plan(http=SimpleNamespace(headers={}), folder_id=None, summary=False, first_pages=None, steps=None, db=db)
+
+    async def reloaded():
+        return json.loads((await reload()).body)
 
     async def in_flight_then_saved():
-        first = asyncio.ensure_future(reload())
+        first = asyncio.ensure_future(reloaded())
         await asyncio.sleep(0.1)
         project.write_project_setup(tmp_path, {"cloud_spend_cap_usd": 99}, None)
-        return await asyncio.gather(first, reload())
+        return await asyncio.gather(first, reloaded())
 
     before, after = asyncio.run(in_flight_then_saved())
     assert (before["cap_seen"], after["cap_seen"]) == (1, 99)

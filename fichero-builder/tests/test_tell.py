@@ -47,3 +47,32 @@ def test_a_choice_menu_is_a_draft_but_never_awaiting_enter():
     menu = "❯ [Pasted text #1 +4 lines]\nChoose:\n❯ 1. Yes\n  2. No\n"
     assert tell.input_unsent(menu) and not tell.awaiting_enter(menu, "the step words")
     assert tell.awaiting_enter("❯ [Pasted text #2 +12 lines]\n") and tell.awaiting_enter("❯ the step words go here", "the step words go here")
+
+
+def test_a_long_message_is_written_into_the_lane_inbox_when_it_has_one(tmp_path, monkeypatch):
+    """#8105: a file a message points a jailed worker at is in its inbox, world-readable, never in the builder's state dir."""
+    b, feed = tmp_path / "bin", tmp_path / "feed"
+    b.mkdir(), feed.mkdir()
+    (b / "tmux").write_text('#!/bin/sh\ncase "$1" in list-panes) echo "%9";; capture-pane) echo "❯ ";; esac\n')
+    (b / "tmux").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{b}:{os.environ['PATH']}")
+    monkeypatch.setattr(tell.journal, "STATE", tmp_path / "state")
+    assert tell.send("%9", "x" * 500, sleep=lambda s: None, feed=str(feed))[0] == 0
+    (f,) = feed.iterdir()
+    assert f.read_text().strip() == "x" * 500 and f.stat().st_mode & 0o044 == 0o044 and not (tmp_path / "state").exists()
+
+
+def test_a_message_not_confirmed_submitted_exits_non_zero_and_journals_one_row_naming_the_pane(tmp_path, monkeypatch, capsys):
+    """local.flow.tell-fails-loudly: a fake tmux whose input line keeps the text after every Enter (deliver returns False)."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    b = tmp_path / "bin"
+    b.mkdir()
+    (b / "tmux").write_text('#!/bin/sh\ncase "$1" in list-panes) echo "%9";; capture-pane) echo "❯ [Pasted text #1 +3 lines]";; esac\n')
+    (b / "tmux").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{b}:{os.environ['PATH']}")
+    monkeypatch.setattr(tell.time, "sleep", lambda s: None)
+    monkeypatch.setattr(tell, "input_unsent", lambda capture, words="": False)
+    assert cli.main(["tell", "%9", "FINDINGS", "x"]) != 0
+    assert "did not submit" in capsys.readouterr().out
+    rows = [r for r in journal.read() if r.get("event") == "tell"]
+    assert len(rows) == 1 and rows[0]["pane"] == "%9" and rows[0]["state"] == "undelivered" and rows[0]["detail"]

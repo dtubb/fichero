@@ -6,6 +6,12 @@
 > **Status: DRAFT.** Written 2026-12-19 from the owner's words of that day: "french, latin, german, all languages is
 > the goal. how do we get there? some are characters, scripts ... left to right, right to left ... it's as complex as
 > the source model." Every behaviour below is design, tagged **[GAP]** with #8183.
+>
+> **Approved and open (#8183, after the second review of 2026-12-19).** Stage 1 and the measuring steps are approved
+> for building as written. Open, and not built before the owner answers: the floors that make a language Supported
+> (question 1; until then no language is Supported), the page count at which the check set takes over (question 2),
+> offering a non-open model (question 3; until then measured by hand only), and the order of families (e) to (g)
+> (question 4). The translation routes of section K of `kg/kg-entities-and-statements.md` wait for the review's Q1.
 
 ## Intent
 
@@ -193,9 +199,43 @@ of about one day.
 - `kg.lang.unvocalised-forms-meet` — **[GAP]** (#8183) merge compares names with vowel points stripped by the one fold,
   driven by per-script data. Acceptance: a Hebrew name pointed and unpointed are proposed as one entity, and each
   mention keeps its written form.
-- `kg.lang.spans-inside-words` — **[GAP]** (#8183) an entity span may start or end inside a whitespace word, and merge
+- `kg.lang.spans-inside-words` — **[GAP]** (#8183; reconciled with `etp.extract.grounding-is-a-verbatim-slice-with-offsets` by `graph.ground.span-inside-a-word` in `kg/generic-graph.md`, #8479) an entity span may start or end inside a whitespace word, and merge
   compares lemmas. Acceptance: a Quechua fixture with `Cuzcopi` and `Cuzco` gives one place with two mentions.
-- `kg.lang.matrix-scored` — **[GAP]** (#8183) the bench writes one cell per language, step and dataset, with the model,
+- `kg.lang.indic-marks-are-kept` — **[GAP]** (#8183) matching keys for merge and dedupe never strip a mark that
+  changes a word in its script: Indic vowel signs, nukta, virama, and the zero-width joiner and non-joiner that
+  choose a conjunct's form. Today `fichero-server/src/fichero_server/knowledge/dedupe.py` strips combining characters
+  and drops marks through a word-character filter, and
+  `fichero-server/src/fichero_server/knowledge/language_tables.py` strips combining characters on its own; both move
+  to the one fold (`historical-text-normalization.md`), whose strip list is per script and data, and which returns a
+  map back to raw offsets. Canonical stored text is never changed; only the matching key is. Acceptance: Devanagari
+  pairs that differ only by a vowel sign, by a nukta, by a virama, by a conjunct written with and without a joiner,
+  each give two keys, not one; a pair that differs only by a Latin accent still meets. *Test:*
+  test_indic_marks_are_kept.py.
+- `kg.lang.language-tag-resolved` — **[GAP]** (#8183) a language is resolved from a BCP 47 tag through one lookup in
+  `language_policy.py`: a two-letter or three-letter code (ISO 639-1, 639-3, and historic codes such as `osp`,
+  `frm`, `lzh`) gives the same profile; region and script subtags are kept, and a script subtag picks the script
+  (`mn-Mong` and `mn-Cyrl` stay two profiles of one language); a private-use tag (`qaa` to `qtz`, `x-`) keeps its
+  tag and has an unset profile beyond what its text's script gives; `und` means not yet known and is detected per
+  span; `zxx` means no linguistic content and the knowledge steps skip it; a mixed span carries each run's tag. A
+  language name is never cut to a code: `fichero-server/src/fichero_server/workflows/tools/extractors.py` makes a
+  code from a language name's first two letters today ("German" becomes "ge"), and resolves the name through the
+  language table instead. An unknown script falls back to the Unicode Script property of the text's letters, not
+  to a guess from character names (`script_of_text` reads Unicode names today). Japanese script runs (Han, Hiragana,
+  Katakana) are script facts of one language and never three languages. Acceptance: "German" gives `de`, "Greek"
+  `el`, "Georgian" `ka`; `deu` and `de` give one profile; `mn-Mong` and `mn-Cyrl` keep their scripts; `zxx` is
+  skipped; a Japanese line of kanji and kana is one `ja` span with three script runs. *Test:*
+  test_language_tag_resolved.py.
+- `kg.lang.display-and-segmentation-tested` — **[GAP]** (#8183) logical order is necessary, not sufficient: the
+  paragraph and every web pane isolate inserted words by direction (first-strong isolates), and take their language
+  and direction from their content, not from a constant (the knowledge web pane sets English in
+  `fichero/fichero/Views/Reader/Knowledge/DocumentKGWebPane+Route.swift` today). Offsets never cut a grapheme
+  cluster. An expanded contraction or clitic (es `del`, ar conjunction and preposition) may share one source span
+  among its generated tokens; a generated token's text is marked as generated and is never evidence, and its anchor
+  is the shared span of the word it came from. Acceptance: one fixture set (a right-to-left line with Latin digits
+  and punctuation, a supplementary Han character, a decomposed accent, a contraction) gives the same spans in the
+  engine and the app, renders with isolates in the web pane, and `del` gives two tokens with one shared span.
+  *Test:* test_language_display_and_segmentation.py; LanguageDisplayTests.swift.
+- `kg.lang.matrix-scored` — **[GAP]** (#8183; extended across languages and genres by `graph.measure.cross-language-and-genre` in `kg/generic-graph.md`, #8479) the bench writes one cell per language, step and dataset, with the model,
   the dataset version and the date. Acceptance: a run over two languages and two steps leaves four cells, each with
   those four facts.
 - `kg.lang.tier-computed` — **[GAP]** (#8183) a language's tier per step is computed from the matrix and the floors,
@@ -221,8 +261,8 @@ of about one day.
 ### Stage 1 — The profile, the matrix, the tier (with family a)
 
 #### Step 1.1 — The language profile, resolved from data
-- Behaviours: `kg.lang.profile-resolved`, `kg.lang.no-language-branch`
-- Tests: test_language_profile.py (to write, in the engine's knowledge unit tests)
+- Behaviours: `kg.lang.profile-resolved`, `kg.lang.no-language-branch`, `kg.lang.language-tag-resolved`
+- Tests: test_language_profile.py, test_language_tag_resolved.py (to write, in the engine's knowledge unit tests)
 - Size: S
 
 #### Step 1.2 — The bench writes the matrix (es and en first)
@@ -261,8 +301,8 @@ of about one day.
 ### Stage 3 — Right-to-left abjads
 
 #### Step 3.1 — Offsets in logical order, checked on ar and he
-- Behaviours: `kg.lang.offsets-in-logical-order`
-- Tests: test_language_offsets.py (to write, in the engine's knowledge unit tests)
+- Behaviours: `kg.lang.offsets-in-logical-order`, `kg.lang.display-and-segmentation-tested`
+- Tests: test_language_offsets.py, test_language_display_and_segmentation.py, LanguageDisplayTests.swift (to write: the Python ones in the engine's knowledge unit tests, the Swift one in the app's)
 - Depends on: 1.4
 - Size: S
 
@@ -292,8 +332,8 @@ of about one day.
 ### Stage 5 — Indic abugidas
 
 #### Step 5.1 — Family (e) measured: hi, bn, ta, sa
-- Behaviours: `kg.lang.measured-indic`
-- Tests: test_language_matrix.py (to write, in the engine's knowledge unit tests)
+- Behaviours: `kg.lang.indic-marks-are-kept`, `kg.lang.measured-indic`
+- Tests: test_indic_marks_are_kept.py, test_language_matrix.py (to write, in the engine's knowledge unit tests)
 - Depends on: 1.5
 - Size: M
 

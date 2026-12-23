@@ -41,6 +41,7 @@ import re
 
 import hashlib
 import uuid
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Optional
 
@@ -55,6 +56,7 @@ from fichero_server.api.routes.document.segments import (
     SegmentSpec,
     _build_segment_row,
 )
+from fichero_server.core.timeutil import utc_now
 from fichero_server.db import Database
 from fichero_server.formats import UnknownFormat, format_for, format_named, read_page
 from fichero_server.models.source_declarations import canonical_language
@@ -183,8 +185,9 @@ class FormatImportParams(BaseModel):
     pages: Optional[list[int]] = None
     #: The person says these are CORRECTED transcriptions (#5513, `source.onboard.ground-truth-from-files`):
     #: the pass is marked ground truth, so the bake-off and the evaluation count its lines and its
-    #: readings are not labelled machine. Off by default: a file of unknown origin is often a machine's.
-    ground_truth: bool = False
+    #: readings are not labelled machine. True/False is the person's answer; omitted, the file's own
+    #: description, else its set's metadata, decides, else the import asks (#8394).
+    ground_truth: Optional[bool] = None
 
 
 def _invert_format_import(before, after, ctx: ActionContext):
@@ -269,6 +272,16 @@ def _action_format_import(db: Database, params: FormatImportParams, ctx: ActionC
             page = read_box(data, (int(width), int(height)))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=f"{path.name}: {exc}") from exc
+    elif spec.name == "w3c-annotation":
+        # Annotation shapes are in the target's pixels (#4946): the target's own stated size, else
+        # the page's recorded size, places them; with neither the reader refuses, in words.
+        from fichero_server.formats.w3c_annotation import read_annotations
+
+        width, height = document.width, document.height
+        try:
+            page = read_annotations(data, (int(width), int(height)) if width and height else None)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=f"{path.name}: {exc}") from exc
     elif spec.name == "tei":
         page, pages_in_file, left_out = _tei_pages_taken(data, params.pages, path.name)
     else:
@@ -291,6 +304,7 @@ def _action_format_import(db: Database, params: FormatImportParams, ctx: ActionC
         # Kept only once the file has been READ: an unreadable file leaves nothing behind (#5149).
         original=keep_original(db, path),
         ground_truth=params.ground_truth,
+        set_says=None if params.uploaded else set_says_made(path),
     )
 
     if spec.name == "tei":
@@ -587,11 +601,14 @@ def raw_kind(segment: Any) -> str | None:
     the dataset's class name. None when the file names nothing.
     """
     for tag in segment.foreign.get("alto:tags", []):
-        if tag.get("LABEL"):
+        # A named entity's tag names a person or place, not what the block is (#8318).
+        if tag.get("LABEL") and tag.get("element") != "NamedEntityTag":
             return str(tag["LABEL"])
     match = _PAGE_STRUCTURE_TYPE.search(str(segment.foreign.get("custom") or ""))
     if match:
         return match.group(1).strip()
+    if segment.foreign.get("pagexml:type"):
+        return str(segment.foreign["pagexml:type"])
     name = segment.foreign.get("yolo:class_name")
     return str(name) if name else None
 
@@ -626,6 +643,71 @@ def file_positions(order: list[tuple[str, Any]], reading_order: list[str]) -> di
     return positions
 
 
+IMPORT_QUESTION = "Are these transcriptions checked (ground truth) or machine readings?"
+
+_SET_FILES = ("set.yaml", "set.yml", "manifest.yaml", "manifest.yml", "manifest.json", "set.json")
+_SET_GT_KEY = re.compile(r"ground[\s_-]?truth", re.I)
+_SET_READ_LIMIT = 64 * 1024
+
+
+def _set_names_ground_truth(data: Any) -> bool:
+    """A set's own metadata names ground truth: a top-level key `ground truth` that is true, or a type, kind,
+    category, description or tags value that says so. Parsed, so a comment or a `false` never counts."""
+    if not isinstance(data, dict):
+        return False
+    for key, value in data.items():
+        if _SET_GT_KEY.fullmatch(str(key).strip()):
+            return value is True or str(value).strip().lower() in ("true", "yes")
+    for key in ("type", "kind", "category", "description", "tags", "keywords"):
+        value = data.get(key)
+        text = " ".join(map(str, value)) if isinstance(value, list) else str(value or "")
+        if _SET_GT_KEY.search(text):
+            return True
+    return False
+
+
+def set_says_made(path: Path) -> tuple[str, str] | None:
+    """What the file's SET says (#8394): `("corrected", "set.yaml")` when a set.yaml or manifest beside a
+    person-chosen file (or one folder up) names it ground truth; None otherwise. Never called for an upload:
+    its folder is a fresh temp directory and the one above it is shared."""
+    import json
+
+    import yaml
+
+    for folder in (path.parent, path.parent.parent):
+        for name in _SET_FILES:
+            candidate = folder / name
+            if not candidate.is_file():
+                continue
+            with candidate.open("rb") as fh:
+                raw = fh.read(_SET_READ_LIMIT).decode("utf-8", errors="replace")
+            try:
+                data = json.loads(raw) if name.endswith(".json") else yaml.safe_load(raw)
+            except ValueError:
+                continue
+            except yaml.YAMLError:
+                continue
+            if _set_names_ground_truth(data):
+                return "corrected", name
+    return None
+
+
+def _how_it_was_made(
+    page: SourcePage, answered: bool | None, set_says: tuple[str, str] | None
+) -> tuple[str | None, str | None]:
+    """`(made, description)` for the pass (#8394): a person's answer first, then what the file describes, then
+    its set's metadata. None when nothing says: the import asks, and never takes the pass for a machine's."""
+    description = page.described
+    if answered is not None:
+        return ("corrected" if answered else "machine"), description
+    if page.made:
+        return page.made, description
+    if set_says:
+        made, where = set_says
+        return made, "; ".join(x for x in (description, f"set metadata ({where}) says ground truth") if x)
+    return None, description
+
+
 def write_page_into_library(
     db: Database,
     *,
@@ -637,13 +719,16 @@ def write_page_into_library(
     pass_name: str,
     ctx: ActionContext,
     original: str | None = None,
-    ground_truth: bool = False,
+    ground_truth: bool | None = None,
+    set_says: tuple[str, str] | None = None,
 ) -> dict[str, Any]:
     """One `SourcePage` as a pass, its segments, their readings and its order.
 
     `original` is where the file's own bytes were kept (`keep_original`), package-relative.
     `ground_truth`: the person marked the file's transcriptions as ground truth (#5513); the pass says
-    so (`SegmentPass.ground_truth`) and its provenance still says the file made it.
+    so (`SegmentPass.ground_truth`) and its provenance still says the file made it. None means nobody
+    answered (#8394): the file's own description decides, else `set_says` (`(made, where)` from the set's
+    metadata), else the pass is left undeclared and the result carries the question.
 
 
     In BATCHES, and in this order: the pass, then the segments, then the readings,
@@ -659,6 +744,7 @@ def write_page_into_library(
     # (`SourcePage.producer`: PAGE Creator/Transkribus, ALTO processingSoftware, TEI respStmt).
     # A person's later edits on the pass are theirs as usual.
     imported = ProvenanceKind.external_import
+    made, description = _how_it_was_made(page, ground_truth, set_says)
     pass_row = SegmentPass(
         document_id=document_id,
         name=pass_name,
@@ -670,9 +756,29 @@ def write_page_into_library(
         import_checksum=checksum,
         import_format=format_name,
         import_original=original,
-        ground_truth=ground_truth,
+        ground_truth=made == "corrected",
+        import_made=made,
+        import_description=description,
     )
     db.save(pass_row)
+
+    # The page's own language (ALTO `Page@LANG`, hOCR/TEI root) goes on the document when the document states
+    # none, so its lines inherit it; a language a person or an earlier run set is never overwritten.
+    owner = db.get(Document, document_id)
+    if page.language and owner is not None and not owner.language and not owner.language_meta:
+        from fichero_server.llm.language_policy import LEVEL_DOCUMENT, SOURCE_METADATA, STATUS_KNOWN, build_language_meta
+
+        owner.language = canonical_language(page.language)
+        owner.language_meta = build_language_meta(
+            status=STATUS_KNOWN, source=SOURCE_METADATA, level=LEVEL_DOCUMENT,
+            basis=f"stated by the imported {format_name} file's page",
+        )
+        db.save(owner)
+
+    # The page's declared ALTO styles (what a `STYLEREFS` on a segment means) stay on the document, so an export can write them back (#8318).
+    if page.foreign.get("alto:Styles") and owner is not None:
+        owner.metadata = {**(owner.metadata or {}), "alto_styles": page.foreign["alto:Styles"]}
+        db.save(owner)
 
     # The file's own ids are resolved to OURS here and nowhere else: a format's ref
     # is how the file refers to itself, never an id we store.
@@ -744,6 +850,8 @@ def write_page_into_library(
         row.direction = segment.direction
         if row.kind in ("line", "region"):
             row.orientation = segment.orientation
+        if row.kind == "region":
+            row.line_progression = segment.line_progression
         meta = _from_the_file(format_name)
         if segment.language:
             row.language_meta = dict(meta)
@@ -772,7 +880,12 @@ def write_page_into_library(
 
     readings: list[ContentRepresentation] = []
     for ref, segment in order:
+        # The file's rank 0 reading is the NEWEST, so it is the one a machine-made line counts and the
+        # export writes first; the others follow in the file's rank order (#8318).
+        stamp = utc_now()
         for position, (kind, text) in enumerate(segment.readings):
+            made_at = stamp + timedelta(microseconds=len(segment.readings)) if position == 0 else stamp + timedelta(microseconds=position - 1)
+            confidence = (segment.reading_confidences[position:position + 1] or [segment.reading_confidence if position == 0 else None])[0]
             # A file Fichero wrote says a person made the line's first reading: the import restores
             # that person as its maker (`source.format.round-trip-through-a-library`). Every other
             # reading is the file's.
@@ -783,6 +896,8 @@ def write_page_into_library(
                     segment_id=ids_by_ref[ref],
                     kind=kind,
                     content=text,
+                    created_at=made_at,
+                    machine_confidence=confidence,
                     language=segment.language,
                     script=segment.script,
                     source_anchor=SourceAnchor(
@@ -827,6 +942,8 @@ def write_page_into_library(
     for reading in readings:
         first_reading.setdefault(reading.segment_id, reading)
     facts, not_imported = _editorial_facts(order, ids_by_ref, first_reading, source_name, imported)
+    not_imported.extend(page.not_kept)
+    _page_facts_onto_document(db, document_id, page, format_name)
     if facts:
         db.save_many(facts)
 
@@ -897,6 +1014,9 @@ def write_page_into_library(
         "hand_attributions": hand_attributions,
         "editorial_facts": len(facts),
         "ground_truth": pass_row.ground_truth,
+        "import_made": pass_row.import_made,
+        "import_description": pass_row.import_description,
+        **({"question": IMPORT_QUESTION} if made is None else {}),
         # What the file marked that the library does not hold, and why (#5179): never dropped quietly.
         "not_imported": not_imported,
     }
@@ -1074,6 +1194,26 @@ def _edition_title(page: SourcePage) -> str | None:
     return match.group(1).strip() if match else None
 
 
+def _page_facts_onto_document(db: Database, document_id: str, page: SourcePage, format_name: str) -> None:
+    """The page's own language, script and direction become the document's WHEN the document states none
+    (#8318): the file said so, and a document that said otherwise is not overwritten."""
+    from fichero_server.llm.language_policy import LEVEL_DOCUMENT
+
+    document = db.get(Document, document_id)
+    if document is None:
+        return
+    meta = {**_from_the_file(format_name), "level": LEVEL_DOCUMENT}
+    changed = False
+    for field_name, value in (("language", canonical_language(page.language)), ("script", page.script),
+                              ("direction", page.direction)):
+        if value and not getattr(document, field_name):
+            setattr(document, field_name, value)
+            setattr(document, f"{field_name}_meta", dict(meta))
+            changed = True
+    if changed:
+        db.save(document)
+
+
 def _from_the_file(format_name: str) -> dict[str, Any]:
     """The provenance an imported fact carries.
 
@@ -1157,6 +1297,15 @@ class ImportResponse(BaseModel):
     pages_left_out: list[str] = []
     #: Whether the pass was marked ground truth as it came in (#5513).
     ground_truth: bool = False
+    #: The file brought text and the pass is not ground truth: the app offers "this is ground truth" for the set
+    #: (`ground_truth` on the import, or `PUT /api/segments/passes/{id}/ground-truth`), so the pages count as checked (#8342).
+    ground_truth_offered: bool = False
+    #: What the file or its set said made the text, "machine" or "corrected", and the file's own description (#8394).
+    import_made: Optional[str] = None
+    import_description: Optional[str] = None
+    #: Set when nothing said how the text was made: the app asks this once for the set, and the answer is
+    #: `segments set-pass-ground-truth` (checked) or leaving the pass as it is.
+    question: Optional[str] = None
 
 
 @router.post(
@@ -1196,12 +1345,13 @@ async def import_document_page(
         description="Force a format instead of recognising one from the bytes",
     ),
     name: Optional[str] = Query(None, description="What to call the pass"),
-    ground_truth: bool = Query(
-        False,
+    ground_truth: Optional[bool] = Query(
+        None,
         description=(
-            "The file holds CORRECTED transcriptions: mark the pass as ground truth, so the bake-off and "
-            "the evaluation count its lines (#5513). Off by default, as a file of unknown origin is often "
-            "a machine's."
+            "true: the file holds CORRECTED transcriptions, so the pass is ground truth and the bake-off and "
+            "the evaluation count its lines (#5513). false: they are machine readings. Omitted, the file's own "
+            "description (or its set's metadata) decides, and when neither says the response carries the "
+            "question to ask (#8394)."
         ),
     ),
     dataset: Optional[UploadFile] = File(
@@ -1254,7 +1404,7 @@ async def import_document_page(
                 **({"format": format_name} if format_name else {}),
                 "name": name or file.filename or label_path.name,
                 "uploaded": True,
-                "ground_truth": ground_truth,
+                **({"ground_truth": ground_truth} if ground_truth is not None else {}),
             },
             ctx,
         ).result
@@ -1266,4 +1416,5 @@ async def import_document_page(
         for row in db.query(Segment, pass_id=result["pass_id"])
         if row.metadata.get("geometry_problem")
     )
-    return ImportResponse(**result, geometry_problems=problems)
+    return ImportResponse(**result, geometry_problems=problems,
+                          ground_truth_offered=result["readings"] > 0 and not result["ground_truth"])

@@ -1,5 +1,7 @@
 # Compute — The model-quality loop: agents propose, the engine runs, the bench decides — Technical Spec (#8125)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps the unattended search: the experiment record, the ratchet, the hidden sets, the leaderboard and the findings train.
+
 > Milestone: model-quality-loop
 > Manual: TBD — part of "Making your own model": how Fichero's defaults for a language and a step were chosen, where
 > the scores on a model's card come from, and what an experiment run may and may not send off the Mac.

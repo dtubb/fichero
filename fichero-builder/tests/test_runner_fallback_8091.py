@@ -1,0 +1,68 @@
+"""#8091: the heavy pytest fallback leaves out overloaded runners, a host counts once for the slots, and every pytest run leaves a row."""
+import time
+
+from fichero_builder import check_tool, journal
+
+IMACS = ("imac:~/g1", "imac:~/g2", "imac:~/g3")
+RING = (*IMACS, "pro:~/g", "m4:~/g")
+CFG = check_tool.Config(remotes=RING, parallel=8, slots_per_runner=2, slots_min=1, runner_max_load=8.0)
+
+
+def _row(name, load):
+    return {"runner": name, "host": name.partition(":")[0], "reachable": True, "cores": 10, "load": load, "free_ram_gb": 10.0, "free_gb": 50.0,
+            "free_tmp_gb": 50.0, "swap_mb": 0.0, "pressure": "normal"}
+
+
+def _world(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    check_tool._DOWN.clear(), check_tool._DEAD.clear(), check_tool._ALERTED.clear(), check_tool.RED_STOOD.clear()
+    for n in RING:
+        journal.append("runner", **_row(n, 100.0 if n.startswith("imac") else 1.0))
+
+
+def test_eight_ladders_of_heavy_pytest_never_reach_the_overloaded_imac_even_after_a_failed_first_choice(tmp_path, monkeypatch):
+    _world(tmp_path, monkeypatch)
+    monkeypatch.setattr(check_tool, "HELD", set(range(8)))
+    ran = []
+
+    def fake(name, argv, root, t, cfg, extra, cwd, remote="", workers=None, slot=None):
+        ran.append(remote)
+        if len(ran) % 2 and remote.startswith("pro"):  # the first choice fails (red), so the retry walks the fallback order
+            return {"ok": False, "exit_code": 1, "remote": "pro", "runner": remote, "stdout_tail": "", "stderr_tail": ""}
+        return {"ok": True, "exit_code": 0, "remote": remote.partition(":")[0], "runner": remote}
+    monkeypatch.setattr(check_tool, "_remote_run", fake)
+    for slot in range(8):
+        check_tool.SLOT[0] = slot
+        check_tool._run("pytest", ["python", "-m", "pytest", "tests/"], tmp_path, 5, CFG, remote=True)
+    assert ran and not [r for r in ran if r.startswith("imac")], ran
+    rows = [r for r in journal.read() if r.get("state") == "pytest-run"]
+    assert len(rows) == 8 and {r["host"] for r in rows} <= {"pro", "m4"}
+    assert all(r["backend"] == "ssh" and r["gate"] == "~/g" and r["ok"] for r in rows)
+
+
+def test_a_run_here_leaves_a_local_row(tmp_path, monkeypatch):
+    _world(tmp_path, monkeypatch)
+    monkeypatch.setattr(check_tool, "_local", lambda *a, **k: {"ok": False, "exit_code": 2})
+    monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: None)
+    check_tool._run("pytest", ["python", "-m", "pytest", "tests/"], tmp_path, 5, CFG, remote=True)
+    row = [r for r in journal.read() if r.get("state") == "pytest-run"][-1]
+    assert (row["host"], row["backend"], row["ok"], row["exit_code"]) == ("here", "local", False, 2)
+
+
+def test_a_host_with_three_gate_dirs_counts_its_slots_once():
+    now = time.time()
+    rows = {n: {**_row(n, 1.0), "at": now} for n in RING}
+    n, _ = check_tool.runner_slots(rows, CFG, now, 30.0)
+    assert n == 6, "three hosts, two slots each (not six iMac slots out of eight)"
+    rows.update({n: {**_row(n, 100.0), "at": now} for n in IMACS})
+    assert check_tool.runner_slots(rows, CFG, now, 30.0)[0] == 4
+
+
+def test_a_not_run_rung_names_no_host(tmp_path, monkeypatch):
+    _world(tmp_path, monkeypatch)
+    monkeypatch.setattr(check_tool, "_remote_run", lambda *a, **k: None)
+    monkeypatch.setattr(check_tool.TRAIN_LIMIT, "no_local", True, raising=False)
+    res = check_tool._run("pytest", ["python", "-m", "pytest", "tests/"], tmp_path, 5, CFG, remote=True)
+    assert res["not_run"]
+    row = [r for r in journal.read() if r.get("state") == "pytest-run"][-1]
+    assert (row["host"], row["gate"], row["backend"], row["not_run"]) == ("", "", "none", True)

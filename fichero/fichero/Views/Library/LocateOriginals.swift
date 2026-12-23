@@ -71,14 +71,10 @@ struct LocateOriginalsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Locate Originals").font(.headline)
-            if let missing = store.missing {
-                Text(missing.sentence).font(.callout)
-                if !missing.folders.isEmpty {
-                    Text("They were in: " + missing.folders.prefix(5).joined(separator: ", "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                }
-            } else {
-                Text("All originals were found.").font(.callout)
+            if let sentence = store.sheetSentence { Text(sentence).font(.callout) }
+            if let folders = store.missing?.folders, !folders.isEmpty {
+                Text("They were in: " + folders.prefix(5).joined(separator: ", "))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(3)
             }
             HStack {
                 Button("Choose the folder they're in now…") { choosingFolder = true }

@@ -34,10 +34,12 @@ and any further named order is a declared loss.
 
 from __future__ import annotations
 
+import math
 import unicodedata
 from typing import Any
 
 from fichero_server.formats import register
+from fichero_server.formats.provenance import describe, judge
 from fichero_server.formats.harness import (
     pixel_grid,
     FormatSpec,
@@ -177,6 +179,31 @@ def read_pages(data: bytes) -> list[SourcePage]:
     return [_read_page(root, page_el, unit) for page_el in page_els]
 
 
+def _read_processing(root: Any, page: SourcePage) -> None:
+    """The `<Description>`'s own account of how the text was made (#8394): each `OCRProcessing` / `Processing`
+    step's software and version, step description, category and date. Kept as written on `page.described`;
+    `page.made` only when the steps say a machine or a person made it."""
+    steps = [el for el in root.iter() if _tag(el) in ("Processing", "OCRProcessing")]
+    parts: list[str] = []
+    words: list[str] = []
+    software: list[str] = []
+    for step in steps:
+        fields = {_tag(c): " ".join((c.text or "").split()) for c in step.iter() if len(c) == 0}
+        name = fields.get("softwareName") or fields.get("processingSoftware") or ""
+        version = fields.get("softwareVersion") or ""
+        label = " ".join(x for x in (name, version) if x)
+        if label:
+            software.append(label)
+        for key in ("processingCategory", "processingStepDescription", "processingStepSettings", "processingDateTime"):
+            if fields.get(key):
+                parts.append(f"{key}: {fields[key]}")
+        if label:
+            parts.append(f"software: {label}")
+        words += [fields.get(k, "") for k in ("processingCategory", "processingStepDescription")]
+    page.described = describe(parts)
+    page.made = judge(software=page.producer or (software[0] if software else None), words=" ".join(words))
+
+
 def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
     width = _float(page_el.get("WIDTH")) or 0.0
     height = _float(page_el.get("HEIGHT")) or 0.0
@@ -210,6 +237,7 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
             child = next((c for c in software if (c.text or "").strip()), None)
             name = (child.text or "").strip() if child is not None else ""
         page.producer = name or None
+    _read_processing(root, page)
     # What the file says it is (#4952): Fichero's own file identifiers, read back.
     page.identity = {
         el.get("fileIdentifierLocation"): (el.text or "").strip() for el in root.iter()
@@ -223,6 +251,13 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
         for el in root.iter()
         if isinstance(el.tag, str) and _tag(el).endswith("Tag") and el.get("ID")
     }
+
+    styles = [
+        {"element": _tag(el), **{k: v for k, v in el.attrib.items()}}
+        for el in root.iter() if _tag(el) in ("TextStyle", "ParagraphStyle") and el.get("ID")
+    ]
+    if styles:
+        page.foreign["alto:Styles"] = styles
 
     block_refs: list[str] = []
     for element in page_el.iter():
@@ -244,6 +279,8 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
                     )
                     if owner is not None and not owner.readings:
                         owner.readings.append(("transcription", element.get("CONTENT")))
+                        owner.reading_confidences.append(_float(element.get("WC")))
+                        owner.reading_confidence = owner.reading_confidences[0]
             continue
         segment = PageSegment(kind=kind, ref=element.get("ID"))
         if _tag(element) == "ComposedBlock":
@@ -329,6 +366,25 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
                 segment.foreign["alto:BASELINE"] = element.get("BASELINE")
         if element.get("CONTENT"):
             segment.readings.append(("transcription", element.get("CONTENT")))
+        for name in ("SUBS_TYPE", "SUBS_CONTENT"):
+            if kind == "word" and element.get(name):
+                segment.foreign[f"alto:{name}"] = element.get(name)
+        if kind == "word":
+            alternatives = [
+                {"PURPOSE": c.get("PURPOSE") or "", "text": c.text or ""} for c in element if _tag(c) == "ALTERNATIVE"
+            ]
+            if alternatives:
+                segment.foreign["alto:ALTERNATIVE"] = alternatives
+            following = element.getnext()
+            while following is not None and _tag(following) == "SP":
+                following = following.getnext()
+            if following is not None and _tag(following) == "HYP":
+                segment.foreign["alto:HYP"] = following.get("CONTENT") or ""
+        if element.get("STYLEREFS") and kind != "character":
+            segment.foreign["alto:STYLEREFS"] = element.get("STYLEREFS")
+        wc = _float(element.get("WC")) if kind == "word" else None
+        if wc is not None and math.isfinite(wc) and 0 <= wc <= 1:
+            segment.reading_confidence = wc
         # ALTO's LANG is `xsd:language` -- a BCP 47 TAG, where PAGE XML's
         # primaryLanguage is a closed list of NAMES. The two interchange formats
         # disagree, so whichever the model stores, one export has to map.
@@ -343,6 +399,12 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
         # blocks. Naming it `as-written` is honest -- it is what the file says, and
         # the file has no way to say anything else.
         page.orders.append(PageOrder(name="as-written", refs=block_refs))
+    parts = sum(1 for el in page_el.iter() if _tag(el) == "String" and el.get("SUBS_TYPE"))
+    if parts:
+        page.not_kept.append(f"{parts} hyphenated word parts (SUBS_TYPE): written back, but no word is joined from them")
+    entities = sum(1 for tag in tags.values() if tag["element"] == "NamedEntityTag")
+    if entities:
+        page.not_kept.append(f"{entities} named-entity tags (NamedEntityTag): no entity or mention is made from them")
     return page
 
 
@@ -425,6 +487,15 @@ def write(page: SourcePage, report: LossReport) -> bytes:
         processing = etree.SubElement(description, f"{{{ALTO_NS_V4}}}Processing", ID="fichero-pass")
         software = etree.SubElement(processing, f"{{{ALTO_NS_V4}}}processingSoftware")
         etree.SubElement(software, f"{{{ALTO_NS_V4}}}softwareName").text = page.producer
+
+    # The declared text and paragraph styles (`<Styles>` precedes `<Tags>` in the schema).
+    styles = page.foreign.get("alto:Styles") or []
+    if styles:
+        styles_el = etree.SubElement(root, f"{{{ALTO_NS_V4}}}Styles")
+        for style in styles:
+            etree.SubElement(styles_el, f"{{{ALTO_NS_V4}}}{style['element']}",
+                             **{k: str(v) for k, v in style.items() if k != "element"})
+    declared_styles = {style["ID"] for style in styles}
 
     # The tag declarations the segments carry, once each, in the order first met (#5138).
     declared_tags: dict[str, dict] = {}
@@ -583,6 +654,13 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                     attrs["WC"] = f"{float(cut['confidence']):.2f}"
                 report.note("how a word was cut", 1, "ALTO has no place for a cut's source (recogniser, ink gaps, "
                                                      "a person); PAGE XML keeps it in custom")
+        if segment.kind == "word":
+            for name in ("SUBS_TYPE", "SUBS_CONTENT"):
+                if segment.foreign.get(f"alto:{name}"):
+                    attrs[name] = str(segment.foreign[f"alto:{name}"])
+        style_refs = [r for r in str(segment.foreign.get("alto:STYLEREFS", "")).split() if r in declared_styles]
+        if style_refs and segment.kind != "character":
+            attrs["STYLEREFS"] = " ".join(style_refs)
         if element_name == "ComposedBlock" and segment.foreign.get("alto:TYPE"):
             attrs["TYPE"] = str(segment.foreign["alto:TYPE"])
         refs = [tag["ID"] for tag in _tags_of(segment)]
@@ -606,6 +684,8 @@ def write(page: SourcePage, report: LossReport) -> bytes:
         )
         by_ref[ref] = element
         report.note_marks_not_written(segment, "ALTO")
+        if segment.kind == "word" and "alto:HYP" in segment.foreign:
+            etree.SubElement(parent_el, f"{{{ALTO_NS_V4}}}HYP", CONTENT=str(segment.foreign["alto:HYP"]))
         # `String@WC` carries the confidence of a word's reading and of a line's implicit String; ALTO
         # has no confidence on a block, a line or a shape.
         report.note_confidence_not_written(
@@ -618,6 +698,10 @@ def write(page: SourcePage, report: LossReport) -> bytes:
         if points:
             shape = etree.SubElement(element, f"{{{ALTO_NS_V4}}}Shape")
             etree.SubElement(shape, f"{{{ALTO_NS_V4}}}Polygon", POINTS=points)
+        for alternative in segment.foreign.get("alto:ALTERNATIVE", []) if segment.kind == "word" else []:
+            etree.SubElement(element, f"{{{ALTO_NS_V4}}}ALTERNATIVE",
+                             **({"PURPOSE": alternative["PURPOSE"]} if alternative.get("PURPOSE") else {})
+                             ).text = alternative.get("text", "")
 
         if segment.language:
             # ALTO wants a BCP 47 tag. A language NAME (which is what the engine

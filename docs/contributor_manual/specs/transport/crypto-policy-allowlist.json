@@ -30,6 +30,12 @@
     "reason": "a cache or lock key for builder state, not a secret"
   },
   {
+    "file": "fichero-server/tests/unit/scripts/test_release_signing_and_appcast_deploy_8040.py",
+    "pattern": "ed25519",
+    "count": 1,
+    "reason": "the Keychain account name the test expects sign_update's key lookup to use, not a shipped signature"
+  },
+  {
     "file": "fichero-builder/tests/test_milestone_verb.py",
     "pattern": "ed25519",
     "count": 4,

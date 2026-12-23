@@ -73,10 +73,12 @@ struct AddItemMenu: View {
             }
 
             if featureManager.isWorkflowsEnabled {
-                Button(featureManager.badgedLabel("New Workflow", for: .workflows)) {
-                    createWorkflowAction?()
+                if featureManager.isMainWindowWorkflowsEnabled {
+                    Button(featureManager.badgedLabel("New Workflow", for: .workflows)) {
+                        createWorkflowAction?()
+                    }
+                    .disabled(createWorkflowAction == nil)
                 }
-                .disabled(createWorkflowAction == nil)
                 // One gate for Comparison everywhere (#4121): it rode
                 // isWorkflowsEnabled in the toolbar and a stricter flag in
                 // the Data menu — the shared menu settles on workflows.

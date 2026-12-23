@@ -6,7 +6,11 @@
       "options" : {}
     }
   ],
-  "defaultOptions" : {},
+  "defaultOptions" : {
+    "defaultTestExecutionTimeAllowance" : 60,
+    "maximumTestExecutionTimeAllowance" : 120,
+    "testTimeoutsEnabled" : true
+  },
   "testTargets" : [
     {
       "skippedTests" : [

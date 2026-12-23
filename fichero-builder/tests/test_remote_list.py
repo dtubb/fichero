@@ -233,10 +233,32 @@ def test_a_red_on_the_first_runner_that_names_no_test_and_no_source_error_reruns
 def test_the_committed_harness_gives_the_imac_two_python_slots_and_the_other_runners_theirs():
     """2026-12-07: the iMac, the only Swift runner, reached load 108 with swap full while the M4 sat under 30% busy; its gate3..gate6
     slots left [check].remote. Owner 2026-12-09 (harness.toml, 90c0108cb3): the M4 Air is off the runner list and its slots go to the
-    iMac as gate3, one more Python slot. Owner 2026-12-19: the M4 Air is back for Python only, two slots (Swift stays on the iMac). The router (`where`) takes the least loaded runner that fits, not the first one listed."""
+    iMac as gate3, one more Python slot. Owner 2026-12-19: the M4 Air is back for Python only, two slots (Swift stays on the iMac). Manager 2026-12-21: OWNER moves the Air external disk (FicheroDev, the M4 gate) to the iMac: the M4 Air is off the runner list again. The router (`where`) takes the least loaded runner that fits, not the first one listed."""
     import tomllib
     from pathlib import Path
     remote = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())["check"]["remote"]
     assert [r for r in remote if r.startswith("imac:")] == ["imac:~/fichero-gate", "imac:~/fichero-gate2", "imac:~/fichero-gate3"]
-    assert sorted(r for r in remote if not r.startswith("imac:")) == ["m4:~/fichero-gate", "m4:~/fichero-gate2", "pro-tester:~/fichero-gate"], (
-        "owner 2026-12-19 15:15: the M4 Air is back as a Python-only runner with two slots")
+    assert sorted(r for r in remote if not r.startswith("imac:")) == ["pro-tester:~/fichero-gate"], (
+        "manager 2026-12-21: OWNER moves the Air external disk (FicheroDev, the M4 gate) to the iMac: the M4 Air is off the runner list.")
+
+
+def test_a_clean_red_naming_a_failing_test_on_the_fallback_runner_is_not_rerun_elsewhere(world, tmp_path, monkeypatch):
+    """#8354: the first runner was down, the second ran pytest cleanly and named the failing test: that red is the code's, so no third
+    run. Before, `used != runners[0]` alone sent every such red to another runner."""
+    ran, alerts, state = world
+    monkeypatch.setattr(check_tool, "RED_STOOD", set())
+    check_tool._KEY[0] = "check g..h"
+    check_tool.SLOT[0] = 0
+    state.update(down={"imac:~/g"}, remote_res={"air:~/g": {**RED, "stdout_tail": "FAILED tests/test_a.py::test_x - assert 1 == 2"}})
+    res = check_tool._run("pytest", ["x"], tmp_path, 5, CFG, remote=True)
+    assert res["ok"] is False and ran == ["air:~/g"]
+    assert not [r for r in journal.read() if r["event"] == "runner-retry"]
+    check_tool._KEY[0] = ""
+
+
+def test_a_swift_macro_expansion_error_is_a_source_error_not_runner_trouble():
+    """#8354: `macro expansion #expect:2:3: error: call can throw...` is the code's; it failed a step, never benched the iMac for 7200 s."""
+    tail = "Test.swift:10:5: note: expanded\nmacro expansion #expect:2:3: error: call can throw but is not marked with 'try'\n** TEST FAILED **"
+    assert check_tool.SOURCE_ERROR.search(tail)
+    assert not check_tool.runner_trouble({"stdout_tail": "macro expansion #expect:2:3: error: call can throw but is not marked with 'try'"})
+    assert check_tool.runner_trouble({"stdout_tail": "ld: error: Could not resolve"})

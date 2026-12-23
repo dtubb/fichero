@@ -236,7 +236,7 @@ def test_start_answer_names_what_started(client, db, pages, steps):
     _finished(client, _start(client)["started"]["job_id"])
     write_proposed(Path(db.path).parent, {"layers": ["entities"], "steps": ["names"]})
 
-    answer = _start(client)
+    answer = _start(client, redo=["names"])  # the step is done on every page: Start refuses it unless it is run again (#6811)
     assert answer["started"]["workflows"] == [w["workflow"] for w in answer["workflows"]] == ["Extract Entities"]
     assert [r["steps"] for r in answer["runs"]] == [["names"]]
     run = _finished(client, answer["started"]["job_id"])

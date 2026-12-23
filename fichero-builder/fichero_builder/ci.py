@@ -17,7 +17,7 @@ from typing import Callable
 from fichero_builder import journal
 
 KEYS = {"train", "nightly", "testflight", "required", "wait_min", "start_min", "xcode_workflow", "xcode_cloud_on", "actions_minutes_month",
-        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python", "max_concurrent", "try_share", "try_wait_s", "hosted_whole", "daily_hosted"}
+        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python", "max_concurrent", "try_share", "try_wait_s", "try_local_fallback", "hosted_whole", "daily_hosted", "python_shards", "train_macos_jobs"}
 HOSTED_DAILY = {"ios-sim": "ios-sim", "tests": "compile"}  # a daily build -> swift.yml's mode
 TEST_STEP = re.compile(r"test|pytest|shard|xcodebuild|guard", re.I)  # a job step that runs tests: a failure before one is set-up
 INFRA = ("cancelled", "timed_out", "startup_failure", "stale")  # check conclusions that are the runner's, never the code's
@@ -45,9 +45,12 @@ class Cfg:
     hosted_swift: str = "off"  # off | report | rung (swift-shards.yml) | report-yml (swift.yml, the train's own selection: local.train.swift-rung-also-on-github)
     hosted_python: str = "off"  # off | report | rung: the Python test rungs of a check on hosted Linux (local.throughput.python-rungs-on-hosted-linux)
     hosted_whole: str = "off"  # off | report: a train's whole-tests also on hosted Linux, journalled beside the Macs' (hosted_whole.py, #8091)
+    python_shards: int = 8  # ci.python-sharded-on-linux: the head legs a hosted whole Python run is dealt to, by test count (1 to 12)
     max_concurrent: int = 20  # GitHub's concurrent-job cap for the account (more on a paid plan): a worker's try waits under it (try_run.py)
     try_share: int = 0  # the most of those jobs the workers' tries hold at once; 0 = tries off
-    try_wait_s: float = 600.0  # a try that cannot start on GitHub within this falls back to the worker's own tree, saying so
+    try_wait_s: float = 600.0  # a try that cannot start on GitHub within this (x6 queued) answers "not run"; with try_local_fallback it falls back to the worker's own tree, saying so
+    try_local_fallback: bool = False  # the manager's switch (#8262): a Python try may run in the worker's tree when GitHub cannot
+    train_macos_jobs: int = 3  # local.runner.github-is-a-build-slot: a swift.yml run is a free build runner while fewer than this many of its jobs run
     daily_hosted: tuple = ()  # daily builds (names of [check].daily_builds: ios-sim, tests) built by swift.yml on xcode-27, not on the Macs (#8091)
 
 
@@ -65,14 +68,19 @@ def load(rules: dict) -> Cfg:
               testflight_wait_min=float(c.get("testflight_wait_min", d.testflight_wait_min)), local_guards=tuple(c.get("local_guards", ())),
               remote=str(c.get("remote", d.remote)), repo=str(c.get("repo", "")), workflow=str(c.get("workflow", d.workflow)), hosted_swift=str(c.get("hosted_swift", d.hosted_swift)),
               hosted_python=str(c.get("hosted_python", d.hosted_python)), hosted_whole=str(c.get("hosted_whole", d.hosted_whole)),
-              max_concurrent=int(c.get("max_concurrent", d.max_concurrent)), try_share=int(c.get("try_share", d.try_share)), try_wait_s=float(c.get("try_wait_s", d.try_wait_s)),
-              daily_hosted=tuple(c.get("daily_hosted", ())))
+              python_shards=int(c.get("python_shards", d.python_shards)),
+              max_concurrent=int(c.get("max_concurrent", d.max_concurrent)), try_share=int(c.get("try_share", d.try_share)), try_wait_s=float(c.get("try_wait_s", d.try_wait_s)), try_local_fallback=bool(c.get("try_local_fallback", d.try_local_fallback)),
+              daily_hosted=tuple(c.get("daily_hosted", ())), train_macos_jobs=int(c.get("train_macos_jobs", d.train_macos_jobs)))
+    if cfg.train_macos_jobs < 0:
+        raise ValueError("harness.toml [ci].train_macos_jobs is 0 or more")
     if bad := sorted(set(cfg.daily_hosted) - set(HOSTED_DAILY)):
         raise ValueError(f"harness.toml [ci].daily_hosted names daily builds swift.yml cannot build: {bad} (it builds {sorted(HOSTED_DAILY)})")
     if not 0 <= cfg.try_share <= cfg.max_concurrent:
         raise ValueError("harness.toml [ci].try_share is between 0 and [ci].max_concurrent")
     if cfg.hosted_whole not in ("off", "report"):
         raise ValueError('harness.toml [ci].hosted_whole is "off" or "report"')
+    if not 1 <= cfg.python_shards <= 12:
+        raise ValueError("harness.toml [ci].python_shards is 1 to 12")
     if cfg.hosted_python not in ("off", "report", "rung"):
         raise ValueError("harness.toml [ci].hosted_python is off, report or rung")
     if str(c.get("hosted_red_alerts", "each")) not in ("each", "daily"):
@@ -221,6 +229,10 @@ class Hosted:
                  "steps": [{"name": s["name"], "conclusion": s.get("conclusion") or ""} for s in j.get("steps", [])]}
                 for j in self._api(f"actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])]
 
+    def annotations(self, job_id) -> list[str]:
+        """The failure-level annotation messages of a job's check run (GitHub's own words when a runner never started or ran out of disk)."""
+        return [n.get("message", "") for n in self._api(f"check-runs/{job_id}/annotations?per_page=100") if n.get("annotation_level") == "failure"]
+
     def failed_log(self, run_id: str, job_id) -> str:
         rc, out = self.run(["gh", "run", "view", str(run_id), "--job", str(job_id), "--log-failed"])
         return out if rc == 0 else ""
@@ -252,6 +264,12 @@ class Hosted:
     def delete(self, branch: str) -> str:
         rc, out = self.run(["git", "push", "-q", self.cfg.remote, "--delete", branch])
         return "" if rc == 0 else out.strip()[-300:]
+
+
+def macos_slot_free(h, cfg: Cfg) -> bool:
+    """local.runner.github-is-a-build-slot: fewer than `[ci].train_macos_jobs` jobs of swift.yml's runs are not completed (GitHub is a build runner)."""
+    running = sum(1 for r in h.runs("swift.yml") if r["status"] != "completed" for j in h.jobs(r["id"]) if j.get("status") != "completed")
+    return running < cfg.train_macos_jobs
 
 
 def _secs(a, b) -> float:

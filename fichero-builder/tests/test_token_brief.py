@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import subprocess
 from collections import Counter
+from pathlib import Path
 
 from fichero_builder import journal, run
 
@@ -78,3 +79,66 @@ def test_a_brief_with_where_to_start_gets_no_block_a_dotted_path_counts_and_a_pa
     b.write_text("Fix src/m.py. Also ../outside.py and ../../wt/../outside.py\n")
     text = run.with_done_line(b, wt, "w").read_text()
     assert "- src/m.py: alpha (1)" in text and "secret" not in text and "outside" not in text.split("## Likely code")[1]
+
+
+def test_every_brief_copy_says_how_to_navigate_with_jcodemunch_once(tmp_path):
+    wt = _repo(tmp_path)
+    b = tmp_path / "b.txt"
+    b.write_text("Fix it.\n")
+    text = run.with_done_line(b, wt, "w").read_text()
+    assert text.count("resolve_repo") == 1 and "get_symbol_source" in text
+    assert run.with_done_line(run.with_done_line(b, wt, "w"), wt, "w").read_text().count("resolve_repo") == 1
+    assert run.GREP_RULE in run.without_index_rule(run.with_done_line(b, wt, "w"), wt, "w").read_text()  # the grep fallback replaces this line too
+
+
+def test_three_handoff_generations_and_two_reopens_stay_bounded(tmp_path, monkeypatch):
+    """handoff-slim (#8216): a long handoff is cut with its full text by reference; a reopen brief carries one handoff, never the earlier ones."""
+    from fichero_builder import queue, try_run
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    wt, sizes = tmp_path / "wt", []
+    wt.mkdir()
+    h = wt / "HANDOFF.md"
+    for gen in range(1, 4):  # the worker writes more each time; the run slims it before the successor reads it
+        h.write_text(h.read_text() + "".join(f"note {gen} line {i} " + "x" * 200 + "\n" for i in range(400)) if h.exists() else "head abc\n" * 1000)
+        run.slim_handoff(h, "w", gen)
+        sizes.append(len(h.read_text()) + len(run.successor_brief("w", gen + 1, wt, h)))
+    assert max(sizes) <= try_run.HANDOFF_CHARS + 1000 and len(list(tmp_path.glob("handoff-full-w-*"))) == 2
+    brief = tmp_path / "brief.txt"
+    brief.write_text("the step\n")
+    lane, s = {"id": "L"}, {"step": "1.1", "brief": str(brief)}
+    for n in range(2):
+        keep = tmp_path / f"keep{n}.md"
+        keep.write_text(h.read_text() + f"\nreopen {n}\n" * 3000)
+        s["handoff"] = str(keep)
+        queue._reopen_brief(lane, s)
+        text = Path(s["resume_brief"]).read_text()
+        assert len(text) <= try_run.HANDOFF_CHARS + 1000 and text.count(queue.HANDOFF_NOTE) == 1
+    for n in range(2, 5):  # more reopens reuse the two names: nothing grows
+        keep = tmp_path / f"keep{n}.md"
+        keep.write_text(h.read_text() + f"\nreopen {n}\n" * 3000)
+        s["handoff"] = str(keep)
+        queue._reopen_brief(lane, s)
+    assert len(list(tmp_path.glob("handoff-full-L-1.1-*"))) == 2
+
+
+def test_the_run_slims_the_handoff_before_the_successor_reads_it(tmp_path, monkeypatch):
+    """handoff-slim (#8216): the handoff the successor brief names is cut, its full text kept under one of two names."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setenv("FICHERO_HARNESS_REG", str(tmp_path / "reg"))
+    (tmp_path / "harness.toml").write_text('[spend]\nsession_usd = 1\nday_usd = 5\nwindow = 1000\nprices = { sonnet = [3, 15] }\n')
+    brief, wt = tmp_path / "b.txt", tmp_path / "wt"
+    brief.write_text("step\n")
+    wt.mkdir()
+    (wt / "HANDOFF.md").write_text("head\n" + "x" * 200 + "\n" * 1 + ("line\n" * 5000))
+    heads, t, briefs = iter(range(100)), [0.0], []
+    ready = {**HEALTHY, "idle": True, "last_text": "HANDOFF READY", "turns": 1}
+
+    def read():
+        t[0] += 30
+        return {**ready, "turns": int(t[0]), "tokens": int(t[0])} if len(briefs) < 4 else None
+    procs = run.Procs(start=lambda root, wt_, b, *a, **k: briefs.append(Path(b).read_text()) or "%1", alive=lambda p: len(briefs) < 4, stop=lambda p: None,
+                      read=read, head=lambda: f"c{next(heads)}", sleep=lambda s: None, now=lambda: t[0], tell=lambda pane, words: None)
+    run.run(tmp_path, wt, brief, name="w", procs=procs, out=lambda s: None)
+    assert briefs and len(list((tmp_path / "state").glob("handoff-full-w-*"))) >= 1
+    assert len((wt / "HANDOFF.md").read_text()) <= run.try_run.HANDOFF_CHARS + 1000
+    assert len(list((tmp_path / "state").glob("handoff-full-w-*"))) <= 2

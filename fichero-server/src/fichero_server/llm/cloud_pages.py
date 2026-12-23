@@ -5,7 +5,6 @@ import contextlib
 import contextvars
 import json
 import threading
-from collections import OrderedDict
 
 #: The start of the prompt every page of this step sends unchanged (instructions, glossary, examples). `vision` marks it
 #: cacheable for the providers that take a marker; the page's own context follows it and is never marked.
@@ -15,9 +14,10 @@ shared_prefix: contextvars.ContextVar[str | None] = contextvars.ContextVar("fich
 MARKED_CACHE_PROVIDERS = frozenset({"anthropic", "openrouter"})
 
 
-def text_blocks(prompt: str, provider: str) -> list[dict]:
-    """The prompt as message text blocks: the shared prefix marked cacheable, then the rest of the prompt."""
-    prefix = shared_prefix.get()
+def text_blocks(prompt: str, provider: str, *, prefix: str | None = None) -> list[dict]:
+    """The prompt as message text blocks: the shared prefix marked cacheable, then the rest of the prompt. `prefix`
+    is the one a batch request captured; unset, the running step's."""
+    prefix = shared_prefix.get() if prefix is None else prefix
     if not prefix or provider.lower() not in MARKED_CACHE_PROVIDERS or not prompt.startswith(prefix):
         return [{"type": "text", "text": prompt}]
     blocks = [{"type": "text", "text": prefix, "cache_control": {"type": "ephemeral"}}]
@@ -41,8 +41,9 @@ def reading_together(group: list[dict] | None):
         together.reset(token)
 
 
-_MEMO_MAX = 256
-_MEMO: OrderedDict[tuple, dict[str, str]] = OrderedDict()
+#: The readings of every page this recipe run has asked for, kept until the run ends (`reset_memo`, called by the recipe
+#: runner): a card per target reads the same pages one after another, so no page may be dropped between cards (#8220).
+_MEMO: dict[str, dict[str, str]] = {}
 _MEMO_LOCK = threading.Lock()
 
 
@@ -98,6 +99,4 @@ async def read_together(ask, prompt: str, key_of):
         answers = _parse(str(raw), group)
         with _MEMO_LOCK:
             _MEMO[key] = answers
-            while len(_MEMO) > _MEMO_MAX:
-                _MEMO.popitem(last=False)
     return answers[mine["key"]]

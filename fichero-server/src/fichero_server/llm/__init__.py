@@ -222,12 +222,12 @@ def _vision_cache_key(config: "LLMConfig", prompt: str, images: list[str]) -> st
         "model": config.model,
         "prompt": prompt,
         "images": [_img_digest(img) for img in images],
-        # Sampling params are part of the call's identity: the empty-response
-        # retry raises max_tokens precisely to get a DIFFERENT answer, and
-        # without these in the key it replayed the cached failure in 2ms
-        # (qwen3.6-plus, 2026-08-24).
+        # Part of the call's identity: the empty-response retry raises max_tokens for a DIFFERENT answer (qwen3.6-plus).
         "max_tokens": config.max_tokens,
         "temperature": config.temperature,
+        # So are the reasoning asked for and a seed, where set (#8297): an answer made with one is not the other's.
+        **{k: v for k, v in (("reasoning_effort", getattr(config, "reasoning_effort", None)),
+                             ("seed", (getattr(config, "extra", None) or {}).get("seed"))) if isinstance(v, (str, int)) and v},
     }
     return hashlib.sha256(json.dumps(key_obj, sort_keys=True).encode()).hexdigest()
 
@@ -1408,7 +1408,9 @@ def _langchain_model_cache_key(
 ) -> _ModelCacheKey:
     provider = (config.provider or "").strip().lower()
     base_url = (config.api_base or "").strip()
-    reasoning_effort = (config.reasoning_effort or "").strip().lower()
+    from fichero_server.llm import reasoning_policy
+
+    reasoning_effort = reasoning_policy.cache_identity(config)  # the effort asked and what is sent for it (#8297)
     extra_a, extra_b = _model_cache_extra_identity(config)
     return (
         provider,
@@ -2866,8 +2868,6 @@ async def vision(
     Returns:
         Analysis text
     """
-    from langchain_core.messages import HumanMessage
-
     _enforce_local_only_provider(config, kind="vision")
 
     # Apple Vision recognizes; it does not answer. `_apple_vision_dispatch`
@@ -2951,72 +2951,10 @@ async def vision(
         if mine is not None:
             return mine
 
-    # Get LangChain model
-    await _ensure_managed_local_provider_ready(config, capability="vision")
-    model = get_langchain_model(config)
+    # The call itself, with the least reasoning the model allows and its retries (`llm/vision_call.py`, #8297).
+    from fichero_server.llm.vision_call import call_vision_model
 
-    # Build multimodal message content (LangChain format)
-    from fichero_server.llm.cloud_pages import text_blocks
-
-    content = text_blocks(prompt, config.provider)  # the step's shared instructions first, marked for the providers that cache by marker (#7336)
-    for img in images:
-        content.append({"type": "image_url", "image_url": {"url": img}})
-
-    # Create multimodal message
-    message = HumanMessage(content=content)
-
-    # Hard wall-clock timeout (#2228, mirrors chat() #844 robustness). Some
-    # vision providers ignore the LangChain `timeout` kwarg under keepalive.
-    budget = _call_budget(config)
-    try:
-        async def _once():
-            async with _remote_llm_call_slot(config):
-                answer = await asyncio.wait_for(
-                    model.ainvoke([message]), timeout=budget,
-                )
-                record_call_usage(config, answer, "vision")  # inside the slot: booked at its cost, not its worst case
-                return answer
-
-        response = await _resilient(_once, config)
-    except asyncio.TimeoutError as exc:
-        if budget is None:
-            raise  # no wall clock for a local model: its read timeout, said by the local slot (#5537)
-        raise RuntimeError(
-            f"LangChain {config.provider}/{config.model} vision exceeded "
-            f"{budget}s — provider hang"
-        ) from exc
-    except Exception as exc:
-        _raise_provider_quota_error(config, exc)
-        raise
-    usage = usage_from_message(response)
-    result = _strip_outer_code_fences(response.content)
-    if isinstance(result, str):
-        # The model's own "I ran out of room" rides the answer (#5522), so the read checker can
-        # tell a page the model stopped short on from one it finished. Some servers (a local MLX
-        # one) report no reason; an answer that used exactly its ceiling is the same signal.
-        from fichero_server.llm.read_guard import ModelText
-
-        _meta = getattr(response, "response_metadata", None)
-        finish = _structured_finish_reason(response) or (
-            str(_meta.get("stop_reason") or "") if isinstance(_meta, dict) else ""
-        )
-        _ceiling = config.max_tokens if isinstance(config.max_tokens, int) else 0
-        if not finish and usage and _ceiling > 0 and usage["output_tokens"] >= _ceiling:
-            finish = "length"
-        result = ModelText(result, finish or None)
-
-    # NEVER cache an empty answer: it is a failure shape (reasoning burn,
-    # safety refusal, truncation), and caching it poisons every later retry
-    # AND every later RUN with an instant replay of the failure — Ann's
-    # ensemble re-runs were failing from cache in 1s without a single
-    # provider call (2026-08-24).
-    if isinstance(result, str) and result.strip():
-        with _LLM_RESULT_CACHE_LOCK:
-            if len(_LLM_RESULT_CACHE) >= _LLM_RESULT_CACHE_MAX:
-                oldest = next(iter(_LLM_RESULT_CACHE))
-                del _LLM_RESULT_CACHE[oldest]
-            _LLM_RESULT_CACHE[_cache_key] = result
-    return result
+    return await call_vision_model(config, prompt, images, _cache_key)
 
 
 async def audio_transcription(
@@ -3108,11 +3046,10 @@ async def vision_batch(
 
     await _ensure_managed_local_provider_ready(config, capability="vision")
     model = get_langchain_model(config)
+    from fichero_server.llm.vision_call import image_part
     messages_batch = []
     for images in image_lists:
-        content = [{"type": "text", "text": prompt}]
-        for img in images:
-            content.append({"type": "image_url", "image_url": {"url": img}})
+        content = [{"type": "text", "text": prompt}, *(image_part(img, config.provider) for img in images)]
         messages_batch.append([HumanMessage(content=content)])
 
     results = await _run_abatch_chunks(model, messages_batch, config, kind="vision")
@@ -3526,10 +3463,10 @@ def _structured_finish_reason(raw_message: Any) -> str:
     response_metadata strings with `+`); callers must therefore match by
     SUBSTRING, never equality.
     """
+    from fichero_server.llm.vision_call import one_reason
+
     metadata = getattr(raw_message, "response_metadata", None)
-    if isinstance(metadata, dict):
-        return str(metadata.get("finish_reason") or "")
-    return ""
+    return one_reason(metadata.get("finish_reason")) if isinstance(metadata, dict) else ""
 
 
 def _classify_structured_empty(raw_message: Any) -> str:
@@ -4901,18 +4838,12 @@ def _build_langchain_model(config: LLMConfig) -> Any:
 
         base_url = config.api_base or "https://openrouter.ai/api/v1"
         kwargs = dict(common_params)
-        if reasoning_on:
-            # OpenRouter normalizes reasoning across underlying providers
-            # via the `reasoning` extra_body field — works for Claude
-            # (thinking) and gpt-5/o-series (reasoning_effort) alike.
-            kwargs["extra_body"] = {"reasoning": {"effort": effort}}
-        elif effort == "disabled":
-            # EXPLICIT off, not merely unset: models that reason BY DEFAULT
-            # (qwen3.6-plus, 2026-08-24) burn any max_tokens budget in the
-            # reasoning channel and return empty content — output=8193 against
-            # an 8192 cap. "disabled" is the empty-retry's escape hatch; a
-            # no-op for models that don't reason unprompted.
-            kwargs["extra_body"] = {"reasoning": {"enabled": False}}
+        # What is sent about reasoning is decided in one place (`llm/reasoning_policy.py`, #8297): a named effort as
+        # asked; for a reading call the least the model allows (off, or its lowest effort where it is mandatory).
+        from fichero_server.llm import reasoning_policy
+
+        if (reasoning := reasoning_policy.request_body(config)) is not None:
+            kwargs["extra_body"] = {"reasoning": reasoning}
         # Strip `parallel_tool_calls` / `disable_parallel_tool_use` from the
         # outgoing body so function_calling structured output survives the
         # OpenRouter→Bedrock-Claude route (#1802). See

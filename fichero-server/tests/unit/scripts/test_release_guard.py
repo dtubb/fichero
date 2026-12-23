@@ -188,6 +188,9 @@ def _sleeper(path: Path) -> str:
     """A shell word that runs a process named `path.name` sleeping for the seconds after it. A symlink to this Python, not to
     /bin/sleep: where sleep is a multi-call binary that picks its tool by its own name (uutils coreutils, Ubuntu 26.04), a sleep
     named productbuild runs no sleep at all and exits at once."""
+    if sys.platform == "darwin":  # a venv Python is re-executed under its real name here, so ps never shows `path.name`; sleep is not multi-call
+        os.symlink("/bin/sleep", path)
+        return str(path)
     os.symlink(sys.executable, path)
     return f"{path} -c 'import sys, time; time.sleep(float(sys.argv[1]))'"
 
@@ -915,6 +918,28 @@ def test_publish_is_verified_against_the_live_appcast():
     )
 
 
+def test_the_site_is_verified_against_the_live_page():
+    """#8106: the pushed tubb.ca repo is not the live page; the Site row waits for the version on it."""
+    naps = []
+    answers = iter([False, True])
+    ok, _ = rg.wait_for_site("2026.12.17.2", 10, has=lambda _v: next(answers), sleep=naps.append)
+    assert ok and len(naps) == 1
+    ok, msg = rg.wait_for_site("2026.12.17.2", 1, has=lambda _v: False, sleep=lambda _s: None)
+    assert not ok and "not on the live page" in msg
+    assert rg.site_names_version("2026.12.17.2", page=lambda: "<h1>Fichero 2026.12.17.2</h1>")
+    assert not rg.site_names_version("2026.12.17.2", page=lambda: "<h1>Fichero 2026.12.14</h1>")
+    assert not rg.site_names_version("2026.12.17.2", page=lambda: (_ for _ in ()).throw(OSError("down")))
+    # the front of a longer version is not the version
+    assert not rg.site_names_version("2026.12.17", page=lambda: "<h1>Fichero 2026.12.17.2</h1>")
+    assert rg.site_names_version("2026.12.17", page=lambda: "<h1>Fichero 2026.12.17.</h1>")
+
+
+def test_deploy_site_ends_with_the_netlify_cli_deploy():
+    d = _script("deploy-site.sh")
+    assert d.rindex("git " + "push") < d.index('scripts/deploy-appcast.sh"')
+    assert 'FICHERO_SITE_DIR="$TUBB_SITE"' in d
+
+
 def test_queue_sets_a_worker_count():
     import tomllib
 
@@ -959,9 +984,10 @@ def test_release_all_checks_the_stamp_against_the_requested_version_not_the_stam
     assert 'guard check-stamp "${WANT_VERSION:-$FICHERO_RELEASE_VERSION}"' in r
 
 
-def test_deploy_site_triggers_a_netlify_build():
+def test_deploy_site_no_longer_relies_on_a_netlify_build_hook_or_the_push():
     d = _script("deploy-site.sh")
-    assert "curl" in d and "FICHERO_NETLIFY_BUILD_HOOK" in d
+    assert "FICHERO_NETLIFY_BUILD_HOOK" not in d and "relying on the push" not in d
+    assert "deploy-appcast.sh" in d
 
 
 def test_the_daily_dev_dmg_is_published_on_the_dev_channel_only():
@@ -1125,3 +1151,39 @@ def test_stamp_refuses_when_the_app_or_the_engine_differs(tmp_path):
     assert "engine version is 2026.11.29, not 2026.11.30" in rg.stamp_problem(
         "2026.11.30", x, p
     )
+
+
+def test_a_withdrawn_build_in_the_ledger_is_never_reused_8095(tmp_path):
+    """2026-12-17: build 52 was pulled from the appcast (tops at 51) and its tag subject carried no build."""
+    ledger = tmp_path / "withdrawn-builds.txt"
+    rg.withdraw_build(52, ledger)
+    rg.withdraw_build(52, ledger)  # idempotent
+    assert ledger.read_text() == "52\n"
+    feed = "<sparkle:version>51</sparkle:version>"
+    pub = rg.published(
+        feed=lambda: feed, tags=lambda: ["release: Fichero 2026.12.17"], releases=lambda: [],
+        withdrawn=lambda: rg.withdrawn_builds(ledger),
+    )
+    assert rg.next_build(51, pub) == 53
+
+
+def test_a_draft_release_or_tag_body_build_counts_8095():
+    pub = rg.published(
+        feed=lambda: "<sparkle:version>51</sparkle:version>",
+        tags=lambda: ["Fichero 2026.12.17", "", "Sparkle build number (build 52)"],
+        releases=lambda: ["Fichero 2026.12.18", "draft body (build 54)"],
+        withdrawn=lambda: [],
+    )
+    assert rg.next_build(51, pub) == 55
+
+
+def test_an_unreadable_release_list_is_blind_not_green_8095():
+    def boom():
+        raise RuntimeError("error: cannot list GitHub releases")
+
+    try:
+        rg.published(feed=lambda: "", tags=lambda: [], releases=boom, withdrawn=lambda: [])
+    except RuntimeError as exc:
+        assert "cannot list GitHub releases" in str(exc)
+    else:
+        raise AssertionError("an unreadable release list must refuse")

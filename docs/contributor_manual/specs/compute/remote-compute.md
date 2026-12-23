@@ -1,5 +1,7 @@
 # Remote Compute — where and how work runs — Design Spec (#TBD)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps targets, packages, transfer and Slurm.
+
 > **Consolidating design:** `ai/where-models-run.md` (#5582) owns choosing a model together with where it runs (this Mac, an endpoint, Hugging Face Jobs, a cluster) under one job model; this set keeps targets, packages, transfer and Slurm.
 
 > Milestone: remote-compute

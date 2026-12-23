@@ -519,6 +519,16 @@ extension WorkflowBar {
         .buttonStyle(.plain)
         .help(helpText(for: family))
         .accessibilityLabel(helpText(for: family))
+        .contextMenu {
+            // One item per variant, opening the Recipes window on its step (`recipes-window.way-in.bar-context-menu`).
+            if let onInspectWorkflow {
+                ForEach(family.workflows) { workflow in
+                    Button(family.workflows.count == 1 ? "Edit Instructions…" : "Edit Instructions for \(workflow.displayName)…") {
+                        onInspectWorkflow(workflow)
+                    }
+                }
+            }
+        }
         .popover(
             isPresented: Binding(
                 get: { openFamily == family.id },

@@ -58,6 +58,12 @@ final class FolderImportTracker {
     enum RowMark: Equatable {
         case spinner
         case errorMark(reason: String)
+
+        /// The symbol the row's icon carries for this mark; the spinner replaces the icon and has none.
+        var badgeSymbol: String? {
+            if case .errorMark = self { return "exclamationmark.triangle.fill" }
+            return nil
+        }
     }
 
     func rowMark(for folderId: String) -> RowMark? {

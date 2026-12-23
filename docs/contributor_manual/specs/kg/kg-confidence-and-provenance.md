@@ -418,6 +418,47 @@ paid model was used).
   `label`, `numbering` on `EvidentialDateRange`. Not built: EDTF, the calendar, any uncertainty
   but a "circa" found by a pattern, a date written out in words (the usual form in notarial
   text). `_range_from_date_text` reads only four digits with optional month and day.
+- `kg.qualifier.date-value-bounds` — **[GAP]** (#8183) the one date value (review step E1) holds two endpoints,
+  earliest and latest, each a Julian Day Number as `fichero-server/src/fichero_server/histdate.py` stores them, and
+  both **inclusive**: "March 1748" is the first to the last day of March. Each endpoint is one of: known (a day
+  number), **open** (no bound: "before 1748" has an open start, kept as `open_start`, never a sentinel year), or
+  **uncertain** (a day number with the EDTF `?` or `~` on that endpoint alone, so "1740?/1748" is uncertain at the
+  start only). Precision is per value (day, month, year, decade, century, range, unknown) and mixed precision is
+  allowed across the two endpoints ("1740/March 1748"). Acceptance: "between 1740 and March 1748" stores
+  JDN(1740-01-01) and JDN(1748-03-31) inclusive with year and month precision; "before 1748" stores an open start
+  and JDN(1747-12-31). *Test:* test_one_date_value.py.
+- `kg.qualifier.date-value-year-numbering` — **[GAP]** (#8183) a year before 1 is stored with its numbering, as
+  `numbering` on `EvidentialDateRange` already does: historical (no year zero; 1 BCE is followed by 1 CE) or
+  astronomical (year 0 is 1 BCE). Day numbers are computed from the numbering, so the same day compares equal in
+  both. The claim date gate (`check_claim_date` in `histdate.py`) accepts `0000` today, keeps it and clamps it to
+  year 1 for comparison; until the gate is replaced, a year zero with no numbering is refused with its reason
+  instead, and a regression test pins it. Acceptance: "330 BC" with historical numbering and "-329" with astronomical
+  give the same day numbers; `0000-01-01` with no numbering is refused. *Test:* test_date_year_numbering.py.
+- `kg.qualifier.date-value-conversions` — **[GAP]** (#8183) the words as written and the calendar they are in are
+  kept; a conversion is a reading beside them with its rule. Where two conversions compete (a place between the
+  first and last adoption of the Gregorian calendar, a year that began on 25 March or 1 January), each is kept as a
+  proposal with its rule, and the value's endpoints span both until a person or a place rule chooses. A calendar
+  with no conversion table (or a date the table does not reach) keeps the words and the calendar and has open
+  endpoints or a proposed range with its basis; it is never converted by a guess. How a conversion is shown waits
+  for the review's Q6. Acceptance: "11 February 1731" in England gives two proposals, 1731 and 1732 for the year's
+  start, and a span covering both; a Chinese era date with no table gives no endpoints and keeps its words. *Test:*
+  test_calendar_change_by_place.py.
+- `kg.qualifier.document-date-is-not-event-date` — **[GAP]** (#8183) the date a document was written
+  (`claim_recorded_at` and the document's own date) and the date of what a statement says happened are two values,
+  each the one date value; neither is filled from the other, and the paragraph never prints the document's date as
+  the event's. Acceptance: a will of 1748 that mentions a sale of 1730 stores 1748 as recorded and 1730 as the
+  sale's date. *Test:* test_one_date_value.py.
+- `kg.qualifier.date-value-precedence-and-migration` — **[GAP]** (#8183) the date value replaces the earlier forms,
+  which are migrated once and then only read through it: a claim's `time_start`, `time_end` and `time_precision`;
+  its `date_values`; the `date_text` and `date_normalized` metadata that
+  `fichero-server/src/fichero_server/workflows/tools/extractors.py` writes for date claims; a catalogue row's EDTF;
+  and the dates in the RDF. Precedence when they disagree: a person's value, then the words with their span read by
+  the date reader, then `date_values`, then `time_start`/`time_end`, then the metadata strings; the losers are kept
+  as proposals, never discarded. `fichero-server/src/fichero_server/knowledge/readable.py`, which today picks a
+  string date by its own rules, reads the value. Acceptance: a claim with `time_start` 1748, a `date_text` "en el
+  año de 1747" and no person's value migrates to 1747 from the words, with 1748 kept as a proposal; mixed
+  precision and a Julian-to-Gregorian transition fixture round-trip through storage, the readable form and RDF.
+  *Test:* test_date_value_migration.py.
 - `kg.qualifier.month-ends-are-real-dates` — **[OK]** (#4364, → #6767)
   `_entity_writer._range_from_date_text` ends every month on day 31 (a February or a 30-day
   month gets a date that does not exist), which a strict date parser downstream refuses.
@@ -714,7 +755,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   boundary habit is told from a miss. The spread of F1 over three held-out splits is the names noise band, as the
   readers' is (`training.regression.noise-band-one-number`). *Test (to write):* test_names_scorer.py (a perfect, a
   boundary-off-by-one, a wrong-kind and an empty prediction each give their known figures; a kind with five
-  mentions reads too few). Built: tested by fichero-server/tests/unit/knowledge/test_names_scorer.py: `knowledge/names_scorer.score_names` and `noise_band`; `ranking_f1` is the strict F1 over the judged kinds only.
+  mentions reads too few). Built: tested by fichero-server/tests/unit/knowledge/test_names_scorer.py: `knowledge/names_scorer.score_names` and `noise_band`; `ranking_f1` is the strict F1 over the judged kinds only. The spaCy names trainer's card scores the landed tagger with it (`training/spacy_names_local._held_out`), tested by fichero-server/tests/unit/training/test_names_landing_score.py.
 - `kg.teach.names-error-table` — **[OK]** (#5545) engine. With every names score comes a table of what went wrong,
   each row with its count and three examples a person can open on the page: the wrong kind (the right stretch, named a
   place when it is a person); the wrong boundary (a title or an office taken into the name, a surname cut); invented

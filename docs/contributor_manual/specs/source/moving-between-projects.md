@@ -757,7 +757,7 @@ Nothing in the project changes.
   (`OriginalsStore.summary`); "is the original there" is ONE test for the sheet and the thumbnail
   (`relink.original_is_there`: the recorded path first, then `resolve_source`; a file outside the roots the engine
   may read counts as missing, #6733); a refused folder grant says Fichero could not get access and that nothing was
-  looked for (`OriginalsStore.choose`); the sheet says "All originals were found." when none is missing;
+  looked for (`OriginalsStore.choose`); the sheet says the engine's "All N originals were found." when none is missing;
   `relink.follow_bookmark` repoints a page to where its bookmark finds it and saves a fresh bookmark. *Not built:*
   calling `follow_bookmark` (from a route or the app; it writes directly, not through `document.relink_originals`),
   the app resolving bookmarks the engine cannot, Retry offering the other missing originals (#6733); carrying trained models with a moved project. *Test:* engine matching
@@ -802,7 +802,7 @@ Nothing in the project changes.
   folder row and a project's row start the transfer (`ProjectTransferStore.beginIfAcrossProjects`, called first by
   `handleDropIntoFolder` and `handleLibraryHeaderItemDrop`; a project's row lands in its Sources folder);
   `ProjectTransferStoreTests`, `ProjectTransferDropGrammarTests`. *Not built: the cursor badge across projects (the
-  hover cannot read which project the drag came from, so ⌘⌥ still shows the alias badge until the drop refuses it).*
+  hover cannot read which project the drag came from, so ⌘⌥ still shows the alias badge until the drop refuses it).* *Not built:* (2026-12-20) the owner's #8203 ruling makes a plain drag between projects a copy, not a move: `dnd.between-projects-copies` in `ui/drag-and-drop.md`.
 - `transfer.app.drag-items-and-canvas` — **[PARTIAL]** (#5657) dragging from Items (every mode, the canvas
   included) onto another project's row behaves the same, through the one drop grammar
   (`sidebarDropOperation`) extended with the project check. Built (build order 5): Items' rows drag onto another

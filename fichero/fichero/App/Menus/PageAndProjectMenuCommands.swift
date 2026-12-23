@@ -54,6 +54,7 @@ struct PageAndProjectMenuCommands: Commands {
         // and Workflows ▸ / Chat ▸ follow the stages.
         CommandMenu("Project") {
             FocusedSetUpButton()
+            FocusedEditRecipeButton()
             FocusedStartRecipeButton()
             FocusedCloudSwitchButton()
             // The key window's project's document types: its row's own item (#5652).
@@ -117,7 +118,7 @@ struct PageAndProjectMenuCommands: Commands {
             || featureManager.isAutomationEnabled
             || featureManager.isWorkflowRunOnSelectionEnabled {
             Menu("Workflows") {
-                if featureManager.isWorkflowsEnabled {
+                if featureManager.showsWorkflowsInMainWindow {
                     FocusedNewWorkflowButton()
                 }
 
@@ -138,6 +139,7 @@ struct PageAndProjectMenuCommands: Commands {
                     FocusedRunWorkflowOnSelectionButton()
                     // The context menus' own Run Workflow ▸ on the focused selection (#5652).
                     FocusedRunWorkflowMenu()
+                    FocusedRunAloneMenu()
                 }
             }
         }

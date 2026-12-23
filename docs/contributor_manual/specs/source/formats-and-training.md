@@ -162,11 +162,14 @@ Rules for every format
   from disk and an unvendored one **raises** rather than being fetched or ignored. Pinned by
   `tests/unit/formats/test_pagexml_read.py::TestTheFileIsParsedSafely::test_an_external_entity_is_not_resolved`
   — an archival tool is exactly the program people aim at files they did not write.
-- `source.format.first-four` — **[PARTIAL]** (#4943) PageXML, ALTO, TEI and YOLO text labels are the
+- `source.format.first-four` — **[OK]** (#4943) PageXML, ALTO, TEI and YOLO text labels are the
   first formats built on it. **PAGE XML, hOCR and YOLO are complete both ways; ALTO reads and its
   writer is complete but its export refuses** until the xlink schema ALTO imports is vendored (#5082);
   TEI is the other lane's (#4945). `first-four` is data rather than a branch: the registry is the
   only thing that knows the list, and it now holds five.
+  **Built** (audit 2026-12-21): the xlink schema is vendored (`formats/schemas/xlink.xsd`, #5082) and all five go both ways:
+  `tests/unit/formats/test_pagexml_round_trip.py`, `test_alto.py::TestTheAltoRoundTrip`,
+  `test_tei.py::TestTheRoundTripHolds` (#4945), `test_hocr_and_yolo.py::TestYoloIsHonestAboutLosingAlmostEverything`.
 - `source.format.package-folder` — **[PARTIAL]** (→ #5132) a folder exported by eScriptorium or
   Transkribus, meaning page images with a PAGE XML, ALTO or hOCR file for each, dropped onto Fichero
   gives **pages carrying their passes**. It does not give a text document of raw XML beside each
@@ -217,7 +220,7 @@ Rules for every format
   (`::test_a_txt_with_no_image_of_its_stem_stays_an_ordinary_file`,
   `::test_yolo_labels_named_after_their_image_are_not_read_as_a_transcription`). One file can be
   forced with `fichero import-page DOC FILE --format plain-text`. Both are read only.
-- `source.format.import-is-pass` — **[PARTIAL]** (→ #4943) an import arrives as a new pass with its provenance and
+- `source.format.import-is-pass` — **[OK]** (→ #4943) an import arrives as a new pass with its provenance and
   overwrites nothing. `format.import` writes a pass, its segments, their readings and the file's
   order in four batches; the pass records `import_file` and `import_checksum` (fields slice 1 had
   already put there). Pinned by
@@ -312,14 +315,17 @@ Rules for every format
   It was `[PARTIAL]` until 2026-09-27 because the library-page builder mapped columns and not
   `metadata["foreign"]`: the write-back half was true format-to-format and **false
   library-to-format**, which is how it passed every round trip — a round trip never puts a library in
-  the middle. Not yet: (#8185, source model review 2026-12-19) pinned for PAGE XML's `custom` and hOCR's `x_wconf` and baseline only. ALTO keeps `TYPE` on a `ComposedBlock` alone (`formats/alto.py`), so a `TextBlock`'s unfamiliar attribute is lost, and `segment-metadata.md` lists six attributes PAGE and ALTO import drops (`source.metadata.import-keeps-what-the-file-said`). The general contract is `source.format.every-construct-is-classified`.
+  the middle. Not yet: (#8185, source model review 2026-12-19) pinned for PAGE XML's `custom` and hOCR's `x_wconf` and baseline only. ALTO keeps `TYPE` on a `ComposedBlock`, a word's `SUBS_TYPE`/`SUBS_CONTENT`, its following `HYP`, its `ALTERNATIVE` children, the declared `Styles` with `STYLEREFS`, and `WC` as the word's confidence (also stored on the imported reading; a value outside 0-1 is skipped), and the import puts a page's language on a document that states none (`formats/alto.py`), so a `TextBlock`'s unfamiliar attribute is lost, and `segment-metadata.md` lists six attributes PAGE and ALTO import drops (`source.metadata.import-keeps-what-the-file-said`). The general contract is `source.format.every-construct-is-classified`.
 - `source.format.every-construct-is-classified` — **[GAP]** (#8185, #4943, #6551; source model review 2026-12-19) every element and attribute an
   importer meets is in one of four classes, written in the importer's own table: kept (on the segment, with its element's
   identity, and written back), turned into a field, reported lost (named in the import's loss report), or refused.
   Kept means the same structured content comes back, not the same bytes. A `TextBlock`, a `TextLine` and a `String`
-  keep their unfamiliar attributes as a `ComposedBlock` does. Acceptance: the six attributes of
-  `source.metadata.import-keeps-what-the-file-said` go through import into a library and export, and each is in the
-  exported file or named in the loss report. *Test (to write):*
+  keep their unfamiliar attributes as a `ComposedBlock` does. The six attributes of
+  `source.metadata.import-keeps-what-the-file-said` are in the kept class and may not be reported lost; "reported
+  lost" is only for a construct the importer's table names as unsupported. Acceptance: the six go through import into a
+  library and export, and each is in the exported file; an import that drops one of them fails the test even when its
+  loss report names it. A construct the table marks unsupported is named in the loss report and absent from the
+  export. *Test (to write):*
   `test_every_construct_is_classified_8185.py`.
 - `source.format.export-validated` — **[OK]** (→ #4943) an export is validated against its schema; an invalid
   one is a reported failure — **and no file**, because a file that exists and does not validate is
@@ -405,7 +411,14 @@ what the loss report named), one for each format that goes both ways:
   `tests/unit/formats/test_alto.py::TestTheAltoRoundTrip` (5 tests). Outlines held since #6799
   (measured 2026-11-20, before it: a Kraken line whose outline has a median of 71 points came back as
   a 4-point box, with nothing named); see `source.format.alto-out-outlines`. Not yet: (#8185, source model review 2026-12-19) malformed geometry is not refused: a polygon on a page of width zero raises `ZeroDivisionError`, and seven coordinate numbers become three points with the seventh dropped (`formats/alto.py`). Built with `source.format.alto-refuses-malformed-geometry`.
-- `source.format.round-trip-tei` — **[GAP]** (#4945) the TEI round trip holds.
+- `source.format.rich-pagexml-alto-round-trip` — **[OK]** (#8318) a rich PAGE or ALTO file keeps its ranked, scored and typed content through a library: PAGE TextEquiv in `index` order with `conf` (rank 0 is the newest `created` on import), PlainText as the regularised reading, region `@type`, table cell roles and region `textLineOrder` (`Segment.line_progression`); page language, script and direction land on a document that has none; ALTO keeps `String@WC`, `SUBS_*`, `HYP`, `ALTERNATIVE` and `STYLEREFS` with the Styles. What the library has no place for (page `textLineOrder`, entity customs, nested or unordered reading-order groups, Comments, ALTO hyphenation, `NamedEntityTag`) is named in the import result's `not_imported`; export does not list them, because the library does not retain them. *Test:* `tests/unit/formats/test_rich_probe_round_trip_8318.py` (12 tests).
+- `source.format.round-trip-tei` — **[OK]** (#4945) the TEI round trip holds. *Built:* segments with their granularity
+  and nesting, language, script and direction, the text byte for byte, shapes and baselines to the pixel, the reading
+  order and words inside their line come back, each compared with the model page and not with the writer's output
+  (`tests/unit/formats/test_tei.py::TestTheRoundTripHolds`); a TEI file another project wrote is written back, validates
+  and keeps its lines and shapes
+  (`::TestARealFileAnotherProjectWrote::test_written_back_it_validates_and_the_lines_and_shapes_survive`). MEI is
+  `source.format.mei-in` and `source.format.mei-out`, not this line.
 - `source.format.round-trip-hocr` — **[OK]** (→ #4944) the HOCR round trip holds, to a pixel of the
   page's own declared `bbox`, with hOCR's own properties written back rather than declared lost.
   Pinned by `tests/unit/formats/test_hocr_and_yolo.py::TestHocrRoundTrip` (3 tests: the words and
@@ -572,7 +585,7 @@ Each format (one import and one export behaviour each)
   Acceptance: three malformed fixtures beside `tests/unit/formats/test_alto.py`, each refused with its own message,
   and the import route answers each as a refused import. *Test (to write):*
   `test_alto_malformed_geometry_8185.py`.
-- `source.format.alto-out` — **[PARTIAL]** (#4943, #6799, → #6800, → #6801, → #6802): the writer emits and validates against **ALTO 4.4**,
+- `source.format.alto-out` — **[OK]** (#4943, #6799, → #6800, → #6801, → #6802): the writer emits and validates against **ALTO 4.4**,
   the latest release (ruled 2026-09-27), declaring it (`SCHEMAVERSION` and the schema file, since
   4.x shares one namespace), and names what it cannot carry. (Measured 2026-11-20: valid against
   the published 4.4 schema on all 17 library pages; it did not write outlines, `Processing`, or
@@ -591,7 +604,7 @@ Each format (one import and one export behaviour each)
   and re-imports gets their word back rather than a block nobody drew. Pinned by
   `test_alto.py::TestTheImplicitParentIsWrittenAndMarked` (5 tests, including that a real page with
   proper parents invents nothing).
-  **Built:** (#6802; `tests/unit/core/test_who_made_it_round_trips_6802.py`) `Processing/processingSoftware` is written, naming the producer. **Not built:** the segment types (`source.format.kind-raw-out`).
+  **Built:** (#6802; `tests/unit/core/test_who_made_it_round_trips_6802.py`) `Processing/processingSoftware` is written, naming the producer. The segment types are written as `fichero-kind-` tags (#6801; `tests/unit/formats/test_type_and_confidence_reach_the_writers_6801.py::test_alto_declares_the_type_as_a_tag_the_element_references`).
 - `source.format.tei-in` · `source.format.tei-out` — **[OK]** (→ #4945), pinned by
   `tests/unit/formats/test_tei.py::TestTheRoundTripHolds` — granularity and nesting, language,
   script and direction both ways, right-to-left text byte for byte, shapes and baselines to the
@@ -604,7 +617,23 @@ Each format (one import and one export behaviour each)
   declares an entity is reported as not written, never expanded and never a crash. *Test:*
   `tests/unit/formats/test_tei.py::TestDialectsAHandWrittenFileStandsInFor::test_a_stored_header_with_an_external_entity_does_not_read_the_file`.
 - `source.format.mei-in` · `source.format.mei-out` **[GAP]** (#4945)
-- `source.format.w3c-in` · `source.format.w3c-out` **[GAP]** (#4946)
+- `source.format.w3c-in` · `source.format.w3c-out` **[PARTIAL]** (#4946)
+  *Built:* 2026-12-20, reading (`w3c-in`): the `w3c-annotation` reader (`formats/w3c_annotation.py`). An annotation whose target
+  states a shape becomes a segment: a Media Fragments box in pixels or percent, or an SvgSelector polygon,
+  rect or straight path. Pixels are placed by the target's stated size, else the page's recorded size; with
+  neither the import answers 422. A `supplementing` TextualBody is the reading, with its language and maker;
+  another body is kept verbatim on the segment and is not a reading. `textGranularity` gives the level.
+  *Tests:* `fichero-server/tests/unit/formats/test_w3c_in_4946.py::TestShapes::test_a_pixel_box_is_placed_on_the_page_whose_size_is_given`,
+  `::TestShapes::test_an_annotation_on_the_whole_canvas_is_kept_and_given_no_shape`,
+  `::TestText::test_a_line_the_engine_wrote_comes_back_with_its_reading_maker_and_baseline`,
+  `::TestText::test_a_comment_is_kept_as_the_annotation_said_it_and_is_not_a_reading`,
+  `::TestItImportsAsAPass::test_the_lines_land_on_the_page_at_its_recorded_size`.
+  **Not built:** writing through the harness (`w3c-out`: the IIIF routes write annotations, no format
+  writer does); for reading, the import's answer does not count the annotations left without a segment (they stay in the
+  kept file); a comment or tag as a person's mark on its segment (`source.mark.any-level`); notes on notes; an
+  annotation matched to the segment it was exported from by its id (`iiif.round-trip`); a curved outline. No
+  file from another tool is in the tests: the cases are written in the shapes IIIF Cookbook recipes 0261 and
+  0306 publish, and the cookbook states no licence to vendor under.
 - `source.format.hocr-in` · `source.format.hocr-out` — **[OK]** (→ #4944), pinned by
   `tests/unit/formats/test_hocr_and_yolo.py::TestReadingHocr` and `::TestHocrRoundTrip`.
   **hOCR is the honest `schema=None` case**: HTML with an agreed microformat, so there is nothing to
@@ -614,6 +643,8 @@ Each format (one import and one export behaviour each)
   written back, rather than converted into points that would claim a precision the file lacks.
   **Residue**: the fixture is ours, not a real engine's — `tesseract` is not installed here and the
   Apache-2.0 third-party corpus has no bounding boxes (see `fixtures/PROVENANCE.md`).
+  Built: `x_wconf` is also read as the word's 0-1 confidence when it is a number from 0 to 100 (a malformed one is skipped,
+  not fatal); the file is decoded by its declared charset, else UTF-8; `lang` and `dir` are read and written (#8318).
 - `source.format.foreign-package-in` · `source.format.foreign-package-out` — **[GAP]** (#4946) a Transkribus or
   eScriptorium project as a whole.
 - `source.format.yolo-in` · `source.format.yolo-out` — **[OK]** (→ #4944), pinned by

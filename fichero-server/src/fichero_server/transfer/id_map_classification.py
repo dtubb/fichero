@@ -342,6 +342,7 @@ CLASSIFICATION: dict[str, tuple[str, str]] = {
     "table:actionaudits.run_id": (NOT_DOCUMENT_SCOPED, _AUDIT),
     "table:actionaudits.target_ids": (NOT_DOCUMENT_SCOPED, _AUDIT),
     "table:jobs.parent_id": (NOT_DOCUMENT_SCOPED, _HISTORY),
+    "table:recipe_page_done.job_id": (NOT_DOCUMENT_SCOPED, _HISTORY),
     "table:activities.batch_id": (NOT_DOCUMENT_SCOPED, _HISTORY),
     "table:activities.node_id": (NOT_DOCUMENT_SCOPED, _HISTORY),
     "table:activities.thread_id": (NOT_DOCUMENT_SCOPED, _HISTORY),

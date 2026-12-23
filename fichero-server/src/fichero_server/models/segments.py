@@ -224,9 +224,7 @@ class PassRead(BaseModel):
     document_id: str
     name: str
     provenance_kind: ProvenanceKind
-    #: The ARTIFACT's provider (slice 1b, #4919) -- the app's
-    #: `OCRGeometry.provider` is filled from this, never from ``name``
-    #: (which holds the artifact's TYPE, a display name, not a provider).
+    #: The ARTIFACT's provider (#4919): the app's `OCRGeometry.provider` is filled from this, never from ``name``.
     provider: str | None = None
     model: str | None = None
     run_id: str | None = None
@@ -236,8 +234,7 @@ class PassRead(BaseModel):
     #: rebuild it by joining box texts, which is not the same string when a
     #: box was skipped, reordered, or the source had inter-box whitespace.
     text: str | None = None
-    #: The app ranks passes by these without looking the artifact up
-    #: (additive; slice 3's ``SegmentPass`` already has ``source_artifact_id``).
+    #: The app ranks passes by these without looking the artifact up.
     source_artifact_id: str | None = None
     artifact_type: str | None = None
     #: How an IMPORTED pass was made (#5149, the Inspector's Making section): the file's name, its
@@ -249,9 +246,10 @@ class PassRead(BaseModel):
     has_original: bool = False
     #: A georeferencing pass's transformation type (#5122); None for any other pass.
     transformation: str | None = None
-    #: Marked ground truth by a person (#5513, `SegmentPass.ground_truth`): the app shows it and offers
-    #: Mark as Ground Truth / Unmark (`PUT /api/segments/passes/{pass_id}/ground-truth`).
+    #: Marked ground truth (#5513): the app offers Mark / Unmark (`PUT /api/segments/passes/{pass_id}/ground-truth`).
     ground_truth: bool = False
+    import_made: str | None = None  # #8394 "machine" or "corrected"; None: nothing said, the import asks
+    import_description: str | None = None  # the file's own account of how it was made
     #: Whether this is the page's WORKING pass -- the one its text and edits come from -- and why
     #: (#5156; `PassBasis`: "chosen" when a person chose it, else the rule that picked it). The app
     #: shows it, draws the working pass first (#5443), and offers the choice. Only the working pass has a
@@ -655,12 +653,12 @@ class SegmentPass(BaseModel):
     #: (the SACRED signals, #5222). None while the result is there: it is read from the result.
     source_artifact_type: str | None = None
     source_holds_a_persons_work: bool | None = None
-    #: MARKED GROUND TRUTH by a person (#5513, `source.onboard.ground-truth-from-files`): its lines are
-    #: trusted to test or teach a model. Set when a person imports corrected transcriptions saying so
-    #: (`format.import`'s `ground_truth`), or later by `segment.pass_ground_truth`. Who MADE the pass
-    #: stays `provenance_kind` (an import is `external_import`, #5150); this is who VOUCHES for it, and
-    #: every rule that asks "did a person make it?" reads both through `made_by_a_person`.
+    #: MARKED GROUND TRUTH (#5513): set at import (`format.import`) or by `segment.pass_ground_truth`. Who
+    #: MADE the pass stays `provenance_kind`; this is who VOUCHES, read with it through `made_by_a_person`.
     ground_truth: bool = False
+    #: What the file or its set said made the text (#8394): "machine", "corrected" or None (never read as machine).
+    import_made: str | None = None
+    import_description: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
     #: Soft delete -- a pass is never removed (`segment.pass_delete`'s
     #: inverse, `segment.pass_restore`, clears this).
@@ -1590,6 +1588,8 @@ def pass_read_from_row(
         has_original=row.import_original is not None,
         transformation=row.transformation,
         ground_truth=row.ground_truth,
+        import_made=row.import_made,
+        import_description=row.import_description,
         # Readings of their own arrive in slice 8; until then a converted
         # pass's text is the block's own (`source_block`).
         text=(source_block.text or None) if source_block is not None else None,

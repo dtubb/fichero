@@ -133,3 +133,53 @@ def test_the_one_retry_stays_on_the_one_listed_build_runner():
                   remote=("imac:~/fichero-gate", "pro-tester:~/fichero-gate"))
     assert check_tool.other_runner(cfg) == "imac:~/fichero-gate"
     assert check_tool.other_runner(cfg, skip={"imac:~/fichero-gate"}) == ""
+
+
+CRASHED = {"ok": False, "skipped": False, "results": [{"name": "test", "ok": False, "exit_code": 65, "stdout_tail": "Executed 0 tests\n** TEST EXECUTE FAILED **\nthe test host did not run a case", "stderr_tail": ""}]}
+UNFIT = {"fit": False, "why": "the test host crashed before connecting", "at": 1.0, "cases": 0}
+
+
+def _by_host(monkeypatch, rows: dict, tried: list):
+    """`rows`: runner -> the row of its build-for-testing (every command there), or its (build, test) pair; a missing runner is unreachable."""
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, **kw):
+        tried.append((cfg.build_remote, cmd[-1]))
+        row = rows.get(cfg.build_remote)
+        return row[cmd[-1] == "test-without-building"] if isinstance(row, tuple) else row
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+
+
+def test_a_canary_unfit_runner_is_left_out_and_the_fit_one_runs_the_tests_in_fact(state, monkeypatch):
+    """#8422 (train-20261222-124730): an unfit iMac and a fit Pro: the Pro executes the tests, the result is not NOT RUN."""
+    check_tool._state_json_write(check_tool.SWIFT_CANARY, {"imac:~/g": UNFIT})
+    tried = []
+    _by_host(monkeypatch, {"m4:~/g": GREEN}, tried)
+    r = check_tool.swift_tests(state, CFG)
+    assert r["ok"] and not r.get("not_run") and {h for h, _ in tried} == {"m4:~/g"}, "the unfit runner is never asked"
+
+
+def test_a_test_host_that_never_ran_a_case_goes_to_the_other_runner_in_the_same_call_and_never_back(state, monkeypatch):
+    tried = []
+    _by_host(monkeypatch, {"imac:~/g": (GREEN, CRASHED), "m4:~/g": GREEN}, tried)
+    r = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g", "m4:~/g")))
+    assert r["ok"] and not r.get("not_run"), "the Pro ran the tests after the iMac's host crashed"
+    assert [h for h, c in tried if c == "test-without-building"] == ["imac:~/g", "m4:~/g"], "one try on each, the iMac not asked again"
+
+
+def test_an_unfit_runner_and_an_unreachable_one_hold_with_both_reasons(state, monkeypatch):
+    check_tool._state_json_write(check_tool.SWIFT_CANARY, {"imac:~/g": UNFIT})
+    tried = []
+    _by_host(monkeypatch, {}, tried)
+    r = check_tool.swift_tests(state, CFG)
+    assert r["not_run"] and not r["ok"] and r.get("held") and {h for h, _ in tried} == {"m4:~/g"}
+    assert "imac:~/g" in r["held"] and "crashed before connecting" in r["held"] and "m4:~/g" in r["held"], r["held"]
+
+
+
+def test_a_probe_that_fails_over_to_the_other_runner_credits_no_green(state, monkeypatch):
+    """local.check.swift-probe-uses-smoke: credit_green=False survives the hand-off to another runner, so the probe never counts toward SWIFT_UP_GREENS."""
+    check_tool._swift_down_write({"down": True, "runner": "imac:~/g", "since": "t", "reason": "x"})
+    tried = []
+    _by_host(monkeypatch, {"imac:~/g": (GREEN, CRASHED), "m4:~/g": GREEN}, tried)
+    r = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g", "m4:~/g")), ("S/t",), bypass_bench=True, credit_green=False)
+    assert r["ok"] and [h for h, c in tried if c == "test-without-building"] == ["imac:~/g", "m4:~/g"], "it did fail over"
+    assert (check_tool.swift_down() or {}).get("greens", 0) == 0, "the probe's green on the second runner is not credited"

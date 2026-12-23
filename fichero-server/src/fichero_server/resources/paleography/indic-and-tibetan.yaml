@@ -1,0 +1,85 @@
+# Directions for reading Brahmi-derived scripts in manuscripts: Devanagari, Newa (Nepal Lipi), Malayalam, Tibetan.
+id: indic-and-tibetan
+title: Devanagari, Newa, Malayalam and Tibetan
+scripts: [Deva, Newa, Mlym, Tibt]
+languages: [Sanskrit, Prakrit, Hindi, Marathi, Nepali, Newar (Nepal Bhasa), Malayalam, "Sanskrit in Malayalam script (manipravalam)", Classical Tibetan, Dzongkha]
+periods_and_styles:
+  - name: Devanagari (and earlier Nagari)
+    period: 10th century to the present
+    region: northern and western India, Nepal
+    features: "Head stroke (shirorekha) joining letters of a word; earlier manuscripts use the prishthamatra (vowel e/o/ai/au written as a stroke BEFORE the consonant, in front of the line); palm-leaf and paper pothi format."
+  - name: Newa (Nepal Lipi, Ranjana / Lantsa, Bhujimol)
+    period: 10th to 20th century
+    region: Kathmandu Valley
+    features: "Hooked head marks on each letter rather than a continuous line (Bhujimol has round 'fly-head' tops); Ranjana is ornate, used for Buddhist Sanskrit."
+  - name: Malayalam (and Grantha, Vatteluttu)
+    period: 13th century to the present
+    region: Kerala
+    features: "Rounded letters, no head stroke; palm leaves inscribed with a stylus and blackened; old orthography with full conjuncts (before 1971 reform); the chillu (pure consonant) forms; Grantha letters for Sanskrit."
+  - name: Tibetan uchen (headed) and ume (headless), cursive drutsa, khyuk
+    period: 7th century to the present
+    region: Tibet, Himalaya, Mongolia
+    features: "Syllables separated by the tsheg (་) dot; shad (།) ends clauses; stacked letters (prefix, superscript, root, subscript, vowel, suffix) in each syllable; ume cursive used for letters and drafts with many contractions (bsdus yig)."
+direction_and_layout: "Left to right, top to bottom. Palm-leaf and pothi folios are long and narrow, written across with string holes left blank; folio numbers in the margin (letter-numerals or digits) on the verso; Tibetan loose-leaf pecha with folio numbers in words on the left margin. Keep line breaks and the blank string-hole spaces as layout."
+look_for:
+  - "Conjunct consonants (samyuktakshara): stacked or joined clusters (ksha क्ष, jña ज्ञ, tra त्र), half-forms, and the virama (्) where a cluster is not ligated."
+  - "Vowel signs (matras) on every side of the consonant; the old prishthamatra; anusvara (ं), visarga (ः), chandrabindu (ँ), avagraha (ऽ)."
+  - "Head stroke: in Devanagari it shows word grouping (often whole phrases run together in manuscripts)."
+  - "Danda (।) and double danda (॥) punctuation and verse numbers; the om / siddham sign at the start."
+  - "Tibetan: tsheg after every syllable, shad, the yig mgo head mark (༄༅) at the start, stacked letters, and contractions (bsdus yig) in cursive."
+  - "Corrections: kakapada (a caret-like mark) with the omitted text in the margin; erased letters covered with yellow pigment (haritala)."
+  - "Numerals: Devanagari ०१२३…, Malayalam numerals (with special signs for 10, 100, 1000), Tibetan digits ༠༡༢, letter-numerals for folios."
+keep_exactly:
+  - "Every conjunct as written, ligated or with virama; do not respell clusters."
+  - "Old orthography (prishthamatra as its modern equivalent only if {editorial_policy} says, noting it), sandhi as written, words run together as on the page."
+  - "Malayalam old script conjuncts and chillu forms as written; no conversion to reformed script."
+  - "Tibetan tsheg and shad; each stack in its order; contractions kept as written unless policy expands them."
+  - "Never transliterate into Latin unless asked (then IAST or Wylie, named in a note)."
+may_expand:
+  - what: "Tibetan contractions (bsdus yig) in cursive"
+    how_marked: "keep the contraction; expansion in square brackets if policy asks"
+  - what: "Marginal insertions marked by kakapada"
+    how_marked: "place in the text where the mark points, noted as an insertion"
+abbreviations_ligatures_diacritics:
+  - "Reph (र्) as a hook above the following letter; the r-subscript as a slant stroke below."
+  - "Anusvara vs a nasal conjunct written out: keep which is written."
+  - "Tibetan superscript r, l, s and subscript y, r, l, w; the a-chung (འ) subscript."
+  - "Malayalam: vowel sign u/ū written as loops at the foot; the samvruthokaram (half-u) as written."
+common_misreadings:
+  - seen: "Devanagari ब / व, घ / ध, भ / म, ख / रव"
+    often_misread_as: "each other"
+    how_to_tell: "the diagonal in ब, the closed loop in ध, the break in ख vs र+व"
+  - seen: "prishthamatra stroke before a consonant"
+    often_misread_as: "a separate letter or a danda"
+    how_to_tell: "it hangs to the left of the consonant at the top; read with the following consonant"
+  - seen: "Tibetan ད / ང, པ / བ / ཕ, ས / ཟ"
+    often_misread_as: "each other"
+    how_to_tell: "the angle of the hook and the tail; check the stack against valid Tibetan syllable structure"
+  - seen: "Malayalam palm-leaf letters (ര / റ, ന / ണ)"
+    often_misread_as: "each other"
+    how_to_tell: "the loop count and the closure, in the uninked stylus groove too"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading] in the script; [ILLEGIBLE: about n aksharas or syllables]; [deleted: ...] for haritala-covered or struck letters."
+  - "Palm leaf: broken edges and insect damage; count aksharas by the line length; never restore a verse from a printed text as if read."
+review_checklist:
+  - "Conjuncts and vowel signs exactly as written."
+  - "Old orthography and run-together words kept."
+  - "Tibetan tsheg, shad and stacks correct."
+  - "Insertions placed, folio numbers and numerals kept."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Richard Salomon
+    title: "Indian Epigraphy: A Guide to the Study of Inscriptions in Sanskrit, Prakrit, and the Other Indo-Aryan Languages"
+    year: 1998
+    publisher_or_series: "Oxford University Press, New York"
+    note: "The development of Brahmi-derived scripts, dating and numerals."
+  - author: Georg Bühler
+    title: "Indische Palaeographie"
+    year: 1896
+    publisher_or_series: "Trübner, Strassburg (Grundriss der indo-arischen Philologie und Altertumskunde)"
+    note: "Classic tables of Indian scripts and their letter forms."
+  - author: The Unicode Consortium
+    title: "The Unicode Standard (chapters on South Asian scripts and Tibetan)"
+    publisher_or_series: "The Unicode Consortium (online)"
+    note: "Encoding of conjuncts, vowel signs, chillu forms, tsheg and stacks; what to type for each."
+measured: null

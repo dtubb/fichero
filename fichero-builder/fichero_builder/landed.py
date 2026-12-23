@@ -121,7 +121,11 @@ def pin(repo, sha: str, pinned_dir: Path, keep_others: bool = False, keep: set |
     held = {name} if keep_others else {name, *(pins_in_use() if keep is None else keep), *_newest_pins(repo, KEEP_NEWEST_PINS)}
     for b, path in ({} if keep_others else pinned_worktrees(repo)).items():
         if b not in held:
-            _remove_worktree(repo, path)
+            try:
+                _remove_worktree(repo, path)
+            except Red as e:  # #8212: the push already reached origin; a stale pinned copy is a warning, never a refusal
+                print(f"warning: older pinned copy {b} not removed: {e}", file=sys.stderr)
+                held.add(b)  # its branch stays with its worktree
     for b in ([] if keep_others else _git(repo, "branch", "--list", "pinned-*", "--format=%(refname:short)").stdout.split()):
         if b not in held:
             _ok(_git(repo, "branch", "-D", b), f"branch -D {b}")
@@ -399,6 +403,18 @@ def unfolded_proposals(root, rows: list[dict]) -> list[dict]:
             out.append(r)
     return out
 
+def bullet_spans(lines: list[str]) -> list[tuple[str, range]]:
+    """[(id, the 0-based line indexes of its bullet)] of a spec's behaviour bullets: a `- `id` ` line and the lines after it indented two spaces."""
+    out = []
+    for k, ln in enumerate(lines):
+        if m := re.match(r"^- `([^`]+)` ", ln):
+            end = k + 1
+            while end < len(lines) and lines[end].startswith("  "):
+                end += 1
+            out.append((m.group(1), range(k, end)))
+    return out
+
+
 def mark_specs_ok(root, commits: list[dict], write: bool = True) -> list[dict]:
     """A behaviour id on a landed commit's `Behaviour: <id>` trailer line: its spec line's open tag becomes [OK], and the commit's test
     files are named on the line when it names none. [{file, id, tests}] of the lines changed (`write=False`: would change)."""
@@ -412,13 +428,12 @@ def mark_specs_ok(root, commits: list[dict], write: bool = True) -> list[dict]:
     for p in sorted((Path(root) / SPECS).rglob("*.md")):
         lines = p.read_text().split("\n")
         hit = False
-        for k, ln in enumerate(lines):
+        for bid, span in bullet_spans(lines):
+            k, end = span.start, span.stop
+            ln = lines[k]
             m = re.match(r"^- `([^`]+)` (\[[A-Z]+\])", ln)
-            if not m or m.group(1) not in wanted or m.group(2) not in OPEN_TAGS:
+            if not m or bid not in wanted or m.group(2) not in OPEN_TAGS:
                 continue
-            end = k + 1
-            while end < len(lines) and lines[end].startswith("  "):
-                end += 1
             tests = wanted[m.group(1)]
             ln = ln.replace(m.group(2), "[OK]", 1)
             if tests and not re.search(r"\bTests?\b|test_", "\n".join(lines[k:end])):

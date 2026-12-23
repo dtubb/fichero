@@ -153,7 +153,7 @@ class BakeoffRow(BaseModel):
         "cloud reader; ruled 2026-10-11, no fixed ranking), or the print baseline. 'rule rank' only in a bake-off "
         "kept from before"))
     rule_rank: Optional[int] = Field(default=None, description="its place by the rules before measurement")
-    reader: Optional[Literal["kraken", "vision", "tesseract"]] = None
+    reader: Optional[Literal["kraken", "vision", "tesseract", "trocr"]] = None
     model: Optional[str] = Field(default=None, description="the model id the evaluation reads with")
     runs_on: str
     local: bool

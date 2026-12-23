@@ -244,8 +244,9 @@ one) and `producer_tool` from `tool`, else from the workflow step now running (i
 
     # A reading this result already wrote on the line is not written again (#5707: one stored twice, 40 ms apart).
     have = {(r.segment_id, r.kind, r.content, r.derived_from_artifact_id, r.level)
-            for r in db.query(ContentRepresentation, document_id=document_id)
-            if artifact_id and r.derived_from_artifact_id == artifact_id and not r.retracted_at}
+            for r in (db.query(ContentRepresentation, document_id=document_id, derived_from_artifact_id=artifact_id)
+                      if artifact_id else [])
+            if not r.retracted_at}
     if tool is None:  # a workflow step's readings record the step's job id (`NodeContext.tool`), never its artifact type
         from fichero_server.workflows.node_context import get_current_node
 
@@ -253,7 +254,7 @@ one) and `producer_tool` from `tool`, else from the workflow step now running (i
         tool = (node.tool or None) if node else None
     maker = db.get(Artifact, artifact_id) if artifact_id else None
     model = (f"{maker.provider}/{maker.model}" if maker.provider else maker.model) if maker and maker.model else None
-    made = []
+    payloads = []
     for segment_id, text, *certainty in readings:
         if not (text or "").strip():
             continue
@@ -264,12 +265,17 @@ one) and `producer_tool` from `tool`, else from the workflow step now running (i
         given = dict(certainty[1]) if len(certainty) > 1 and certainty[1] else {}
         lead, kept = len(text) - len(text.lstrip()), len(text.strip())
         facts = {key: list(value)[lead:lead + kept] for key, value in given.items() if len(value) == len(text)}
-        made.append(registry.invoke(db, "representation.create", {
+        payloads.append({
             "document_id": document_id, "segment_id": segment_id, "kind": kind, "content": text.strip(),
             "derived_from_artifact_id": artifact_id, "level": level,
             "machine_confidence": certainty[0] if certainty else None, "producer_model": model, "producer_tool": tool,
-            "derived_from_representation_id": (derived_from or {}).get(segment_id), **facts}, ctx).result["id"])
-    return made
+            "derived_from_representation_id": (derived_from or {}).get(segment_id), **facts})
+    if not payloads:
+        return []
+    # The page's readings are one action (`representation.create_many`): one transaction and one derived refresh,
+    # every reading checked and recorded as `representation.create` records it; a failure writes none of them.
+    made = registry.invoke(db, "representation.create_many", {"readings": payloads}, ctx).result["representations"]
+    return [row["id"] for row in made]
 
 
 def cut_words_after_read(db: Any, document_id: str, segment_ids: list[str], *, run_id: str | None = None,
@@ -281,7 +287,8 @@ def cut_words_after_read(db: Any, document_id: str, segment_ids: list[str], *, r
     from fichero_server.actions.registry import ActionContext, registry
     from fichero_server.models.segments import Segment
 
-    rows = [row for row in (db.get(Segment, segment_id) for segment_id in segment_ids) if row and row.deleted_at is None]
+    found = {row.id: row for row in db.query_in(Segment, "id", segment_ids)}  # one query, not one per line
+    rows = [found[i] for i in dict.fromkeys(segment_ids) if i in found and found[i].deleted_at is None]
     if not rows:
         return []
     ctx = ActionContext(actor="system", run_id=run_id, library_path=library_path, is_bootstrap=True)

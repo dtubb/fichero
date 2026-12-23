@@ -1,0 +1,60 @@
+"""local.train.conflict-holders-only, local.train.live-order-only, local.train.disjoint-steps-board (#8421): which `train_after` edges are real.
+An edge is real when the two steps' changed files overlap outside the `[check].generated` files (the train re-bakes those); a diff that cannot be read keeps it."""
+from __future__ import annotations
+
+
+def _shares(procs, by_key: dict, a: str, b: str, files: dict) -> bool:
+    """False only when both steps' files were read and share none; unread (no procs, no head, an empty list) or an unknown key is True.
+    `files` caches each step's changed files by key for the caller's one pass, so a step's diff is read once."""
+    if procs is None or a not in by_key or b not in by_key:
+        return True
+    for k in (a, b):
+        if k not in files:
+            files[k] = set(procs.step_files(*by_key[k])) if by_key[k][1].get("head") else set()
+    gen = set(getattr(procs, "generated", ()))  # the train re-bakes these: a step that shares only them shares nothing
+    return not files[a] or not files[b] or bool((files[a] & files[b]) - gen)
+
+
+def real_conflicts(names: list, generated: tuple) -> list:
+    """`names` (the paths a test-merge conflicts in), or [] when every one is a `[check].generated` file the train re-bakes."""
+    return [] if set(names) <= set(generated) else list(names)
+
+
+def _load() -> list:
+    from fichero_builder import queue
+    return queue.load()
+
+
+def _index(lanes) -> dict:
+    return {f"{x['id']}/{s['step']}": (x, s) for x, s in lanes}
+
+
+def read_files(procs, lanes: list, keys) -> dict:
+    """The changed files of the steps `keys`, read now (git diffs), for `holders` to use under a lock without reading any."""
+    by_key, files = _index((x, s) for x in lanes for s in x["steps"]), {}
+    for k in keys:
+        _shares(procs, by_key, k, k, files)
+    return files
+
+
+def holders(procs, lanes: list, key: str, earlier: list, files: dict | None = None) -> list:
+    """The earlier steps of a train that a conflict of `key` leans on: those sharing a file with it. Every one when none does.
+    `files` (from `read_files`) holds what was read already."""
+    by_key, files = _index((x, s) for x in lanes for s in x["steps"]), {} if files is None else files
+    return sorted(k for k in earlier if _shares(procs, by_key, k, key, files)) or sorted(earlier)
+
+
+def live(procs, lane: dict, s: dict, pending: list, lanes: list | None = None) -> list:
+    """The `pending` predecessors a held step still waits for: one running or cleared in its train, or a movable one sharing a file."""
+    if not pending:
+        return []
+    me = f"{lane['id']}/{s['step']}"
+    by_key, files = _index((x, st) for x in (lanes if lanes is not None else _load()) for st in x["steps"]), {}
+    by_key[me] = (lane, s)
+    return [k for k in pending if k not in by_key or by_key[k][1].get("train_id") or by_key[k][1].get("train_cleared") or _shares(procs, by_key, k, me, files)]
+
+
+def drop_disjoint(after: dict, waiting: list, procs) -> dict:
+    """`after` ({key: keys it rides after}) without the edges between steps whose files are disjoint."""
+    by_key, files = _index(waiting), {}
+    return {k: {a for a in v if _shares(procs, by_key, a, k, files)} for k, v in after.items()}

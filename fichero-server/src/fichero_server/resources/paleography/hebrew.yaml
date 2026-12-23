@@ -1,0 +1,81 @@
+# Directions for reading Hebrew-script manuscripts and documents: Hebrew, Aramaic, Judeo-Arabic, Yiddish, Ladino.
+id: hebrew
+title: Hebrew script, square, semi-cursive and cursive
+scripts: [Hebr]
+languages: [Hebrew, Aramaic (Jewish), Judeo-Arabic, Yiddish, Judeo-Spanish (Ladino), Judeo-Persian, Judeo-Italian]
+periods_and_styles:
+  - name: Square (ketav meruba) book script
+    period: antiquity to the present
+    region: all Jewish communities (Ashkenazi, Sephardi, Italian, Yemenite, Oriental types)
+    features: "Upright, separate letters hanging from a ruled line; Torah-scroll forms with crowns (tagin); regional types differ in the roof of the letters and the treatment of lamed and aleph."
+  - name: Semi-cursive (rabbinic, mashait)
+    period: 10th century onward
+    region: Sephardi, Ashkenazi, Italian, Byzantine, Oriental
+    features: "Commentary and scholarly hand; simplified strokes, some ligatures (aleph-lamed); the 'Rashi script' of print descends from Sephardi semi-cursive."
+  - name: Cursive (documentary)
+    period: Cairo Genizah onward to 20th century
+    region: Oriental, Maghrebi, Sephardi (solitreo), Ashkenazi (Yiddish and Hebrew letters)
+    features: "Joined, rounded, heavily reduced forms; letters run together; solitreo for Ladino; Ashkenazi cursive is the model of modern Hebrew handwriting."
+direction_and_layout: "Right to left, top to bottom; pages bound on the right. Masoretic notes (masora parva, magna) in margins and between columns; commentaries surround the text. Line-filling: scribes stretch broad letters (dilatabiles) or write a letter fragment at line end that is repeated on the next line; keep these but do not read them as words."
+look_for:
+  - "Final forms: ך ם ן ף ץ at word end (and their absence in some old or cursive hands)."
+  - "Points (niqqud): vowel signs below, above and inside letters; dagesh/mappiq dot inside; shin/sin dot; Babylonian (supralinear) and Palestinian vocalisation in early manuscripts."
+  - "Cantillation accents (te'amim) in biblical texts, above and below the letters."
+  - "Abbreviations marked by a gershayim (״) before the last letter or a geresh (׳) after a truncated word: ז״ל, ר׳, הקב״ה, ית׳."
+  - "Numerals as letters (gematria), usually with geresh/gershayim; the year by the creation era (with or without the thousands, לפ״ק)."
+  - "Dots or strokes above a letter marking abbreviation, doubtful or deleted letters."
+keep_exactly:
+  - "Plene (מלא) and defective (חסר) spellings exactly as written."
+  - "Niqqud and accents if present; never add them where absent unless {editorial_policy} asks for a vocalised text."
+  - "Final and non-final forms as the scribe wrote them (even a non-final form at word end)."
+  - "Line-fillers and dilated letters noted as layout, not as text."
+  - "The language: Yiddish, Ladino and Judeo-Arabic stay in Hebrew letters; never transliterate."
+may_expand:
+  - what: "Abbreviations with gershayim or geresh of fixed meaning (ז״ל, הקב״ה, ר׳)"
+    how_marked: "keep the abbreviation as written; expand only if policy asks, supplied letters in square brackets: ר[בי]"
+  - what: "Euphemistic divine names (ה׳, ד׳, ייי, three yods)"
+    how_marked: "keep exactly; never expand"
+abbreviations_ligatures_diacritics:
+  - "Aleph-lamed ligature in semi-cursive and cursive; read as two letters."
+  - "Divine name written as three yods or two yods with a sign; keep it."
+  - "Supralinear abbreviation stroke over the last letter or over the whole group."
+  - "Dagesh, mappiq, rafe (a stroke above), sin/shin dots."
+common_misreadings:
+  - seen: "ב / כ, ד / ר, ה / ח / ת, ו / ז / י / ן"
+    often_misread_as: "each other"
+    how_to_tell: "the corner or curve at the base (ב has a base stroke projecting right); ד's corner vs ר's curve; ה's gap at the upper left; ו longer than י; ן descends below the line"
+  - seen: "ס / ם, ע / צ, ט / מ"
+    often_misread_as: "each other"
+    how_to_tell: "ם is square-cornered and final; ס rounded; check word position"
+  - seen: "cursive letters (Genizah, solitreo, Ashkenazi)"
+    often_misread_as: "square-script letters they resemble"
+    how_to_tell: "build an alphabet of the hand from clear words before reading the hard ones"
+  - seen: "geresh / gershayim"
+    often_misread_as: "yod or a stain"
+    how_to_tell: "it sits high between letters and is thinner"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading] in Hebrew letters; [ILLEGIBLE: about n letters]; [deleted: ...] for crossed-out or dotted-over letters (scribal deletion dots above letters)."
+  - "Genizah fragments: describe torn edges; never complete a biblical or liturgical text from memory as if read."
+review_checklist:
+  - "Direction and final forms correct; plene/defective spellings untouched."
+  - "Niqqud and accents kept only where present."
+  - "Abbreviations and divine-name forms kept exactly."
+  - "Language not transliterated or modernised; numerals and dates checked."
+placeholders: ["{language}", "{period}", "{region}", "{hand}", "{editorial_policy}"]
+sources:
+  - author: Ada Yardeni
+    title: "The Book of Hebrew Script: History, Palaeography, Script Styles, Calligraphy and Design"
+    year: 1997
+    publisher_or_series: "Carta, Jerusalem (English ed. British Library, 2002)"
+    note: "Letter-by-letter development of square, semi-cursive and cursive scripts with charts."
+  - author: Malachi Beit-Arié
+    title: "Hebrew Codicology: Tentative Typology of Technical Practices Employed in Hebrew Dated Medieval Manuscripts"
+    year: 1976
+    publisher_or_series: "CNRS, Paris (expanded open-access edition 2021)"
+    note: "Regional types of Hebrew book production, the basis of script-type classification."
+  - author: Solomon A. Birnbaum
+    title: "The Hebrew Scripts"
+    year: 1971
+    publisher_or_series: "Brill, Leiden"
+    note: "Plates and tables of Hebrew scripts from antiquity onward."
+measured: null

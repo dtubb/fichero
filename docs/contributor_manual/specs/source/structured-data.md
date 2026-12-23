@@ -752,6 +752,18 @@ over the same rows and events (`../explore/tables-and-counts.md`, `place.md`, `t
   key and saved recipes keep working. Code today: `resources/default_workflows/extract_table.json`,
   `workflows/tools/table_extract.py`. *Test (to write):* test_transcribe_a_table_name.py.
 
+- `structured.entry.prototypes-for-sale-accounts-inventory-letter` — **[GAP]** (#8364, #5636) the shipped prototypes
+  include four folder kinds: an auction record (lot, item, appraised value, buyer, price paid, date, notary,
+  witnesses), an accounts entry (date, payer or payee, concept, amount, currency, folio), an inventory line (item,
+  quantity, weight or measure, condition, place) and a letter (sender, recipient, date, place); the engine's
+  `document_prototype` list gains the sale, the ledger and the inventory. The kind of each folder is proposed
+  (find-documents does proposals) and a person accepts; a model fills the fields one row per record, read across
+  pages, every cell citing its words; the person reviews a column at a time; rows link to entities. A prototype and
+  record command group exists in the CLI. Found: all 543 nodes with `prototype_key` null, one node with any attribute,
+  no prototype command group, so amounts, buyers and prices on the sale and accounts pages are held nowhere. *Test (to
+  write):* test_folder_kind_prototypes.py (a sale folder of two pages proposes the auction kind; accepting it fills
+  one row per lot with cited cells and entity links; the CLI lists the four prototypes).
+
 ### Setup from a description (`structured.setup.*`; ruled by the owner, 2026-11-30)
 
 - `structured.setup.described-makes-a-full-plan` — **[GAP]** (#5636 → #NEW-15) one route takes a description in the
@@ -849,6 +861,12 @@ places this spec's earlier behaviours (sections 1 to 10), one step per group of 
 - Behaviours: `kg.card.enslavement-is-an-event-the-source-asserts`, `kg.card.person-first-wording-in-every-view-and-export`, `people.care.a-person-held-in-slavery-keeps-their-own-life`, `people.card.label-is-the-sources-or-the-researchers`
 - Tests: test_enslavement_is_an_event.py, test_person_first_wording.py, test_person_keeps_their_life.py, test_label_says_whose.py (to write)
 - Depends on: 2.2, 2.3
+- Size: M
+
+#### Step 2.8 — Prototypes for the sale, accounts, inventory and letter folders (#8364)
+- Behaviours: `structured.entry.prototypes-for-sale-accounts-inventory-letter`
+- Tests: test_folder_kind_prototypes.py (to write)
+- Depends on: 2.1
 - Size: M
 
 ### Stage 3 — Tables, counts and the spreadsheet (engine)

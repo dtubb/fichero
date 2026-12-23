@@ -216,3 +216,16 @@ def setup_commands(cfg: Cfg, host: str) -> list[str]:
             "# on the Pro, as the jail user that runs `builder run`:",
             f"ssh-copy-id {u}@{host}  # key-based ssh with BatchMode must work",
             f"# then in harness.toml: [loop] host = \"{host}\", remote_user = \"{u}\", remote_lanes = 1"]
+
+
+WINDOWS: dict = {}  # a tick sets "on" and the listings fill in; outside a tick it is empty and nothing is cached
+
+
+def cached_listing(user: str, read) -> str:
+    """One `tmux list-windows` for every sent lane of a tick (#8256); outside a tick every call reads."""
+    if user in WINDOWS:
+        return WINDOWS[user]
+    out = read()
+    if WINDOWS.get("on"):
+        WINDOWS[user] = out
+    return out

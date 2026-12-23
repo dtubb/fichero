@@ -57,6 +57,7 @@ from fichero_server.formats.harness import (
     maker_from,
     maker_id,
 )
+from fichero_server.formats.provenance import describe, judge
 from fichero_server.formats.validation import parse
 
 TEI_NS = "http://www.tei-c.org/ns/1.0"
@@ -346,6 +347,7 @@ def read_pages(data: bytes) -> list[SourcePage]:
 
         header_xml = etree.tostring(header, encoding="unicode")
     stated_makers = _responsibilities(header)
+    made_made, made_described = _making_described(header)
     makers = _reading_makers(header)
     text_el = next((c for c in root if _tag(c) == "text"), None)
 
@@ -432,7 +434,8 @@ def read_pages(data: bytes) -> list[SourcePage]:
                 word.readings.append(("transcription", text))
             _tail(element)
             return
-        if tag in NON_TRANSCRIPTION or not isinstance(element.tag, str):
+        marginal = tag == "note" and bool(element.get("place")) and (element.get("facs") or "").startswith("#")
+        if (tag in NON_TRANSCRIPTION and not marginal) or not isinstance(element.tag, str):
             return
         if tag == "pb":
             flush_line()
@@ -447,13 +450,17 @@ def read_pages(data: bytes) -> list[SourcePage]:
         # A poem INSIDE a printed line (the Digital Genji's waka: `<lb/><seg>　　<lg><l>..</l>
         # ..</lg>いとか</seg>`) is verse divisions of that line, not regions of the page. Read as
         # regions, the line was split into five and the text after the poem was DROPPED (#5143).
-        if tag in REGION_TAGS and element.get("type") != "anonymous" and not verse_inside_a_line:
+        if (tag in REGION_TAGS or marginal) and element.get("type") != "anonymous" and not verse_inside_a_line:
             # A `<lb/>` written just BEFORE its block still owns the block's first text (real
             # files do this): an open line with nothing in it is adopted, not flushed.
             adopt = state["line"] if (state["line"] is not None and not "".join(state["buffer"]).strip()) else None
             if adopt is None:
                 flush_line()
             seg = add_segment("region", element, None, page)
+            if marginal:
+                # A note set in the margin and drawn on its own zone is text on the page, not an
+                # annotation: it was dropped with every other `<note>` (#8318).
+                seg.kind_raw = element.get("place")
             page["regions"].append(seg.ref)
             state["region"] = seg
             if adopt is not None:
@@ -639,7 +646,9 @@ def read_pages(data: bytes) -> list[SourcePage]:
     out: list[SourcePage] = []
     for index, raw_page in enumerate(pages):
         page = SourcePage()
+        page.language = _lang_in(root.get(_XML_LANG))[0]
         page.producer = stated_makers
+        page.made, page.described = made_made, made_described
         page.signs = [dict(sign) for sign in declared_signs]
         pb = raw_page["pb"]
         surface: _Surface | None = None
@@ -774,6 +783,22 @@ def _responsibilities(header: Any) -> str | None:
     return "; ".join(f"{role}: {', '.join(names)}" for role, names in by_resp.items()) or None
 
 
+def _making_described(header: Any) -> tuple[str | None, str | None]:
+    """`(made, described)` from the header's revisionDesc and appInfo (#8394): an `application` names the
+    software that made the text; a `change` saying it was checked says a person did."""
+    if header is None:
+        return None, None
+
+    def words(el: Any) -> str:
+        return " ".join("".join(el.itertext()).split())
+
+    apps = [f"{a.get('ident') or ''} {a.get('version') or ''} {words(a)}".strip()
+            for a in header.iter(f"{{{TEI_NS}}}application")]
+    changes = [words(c) for c in header.iter(f"{{{TEI_NS}}}change")]
+    described = describe([f"application: {a}" for a in apps] + [f"change: {c}" for c in changes if c])
+    return judge(software=apps[0] if apps else None, words=" ".join(changes)), described
+
+
 def describe_page(page: SourcePage, number: int) -> str:
     """How a person finds one page of a TEI file: `page 6 (#zone_0006)` -- its `<pb n>` and what
     its `<pb>` points at -- or `page 2 of the file` when the page break says nothing (#5143)."""
@@ -814,6 +839,9 @@ def write(page: SourcePage, report: LossReport) -> bytes:
     width, height = pixel_grid(page, report, "TEI")
 
     root = etree.Element(q("TEI"), nsmap={None: TEI_NS})
+    page_lang = _lang_out(page.language, None, report)
+    if page_lang:
+        root.set(_XML_LANG, page_lang)
     header = _header(page, report, root)
     facsimile = etree.SubElement(root, q("facsimile"))
     surface = etree.SubElement(

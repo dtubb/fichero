@@ -52,3 +52,11 @@ def words(failure: dict[str, Any], run_id: str, paused: bool = False) -> str:
         lines.append("Ways on:")
         lines += [f"  - {line}" for line in ways]
     return "\n".join(lines)
+
+
+def paused_hint(status_word: str, thread_id: str) -> str:
+    """The way out of a paused run, for a `--wait` that timed out (#8377): the generated commands that resume it."""
+    if status_word != "paused":
+        return ""
+    return (f". Paused: `fichero workflow threads resume {thread_id}` resumes it, "
+            "`fichero activity-api continue-all` lets every held run go")

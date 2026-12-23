@@ -44,9 +44,12 @@ READ_PROMPT = (
 )
 
 
-def prompt_for(mode: str, n: int, language: str | None = None, template: str | None = None) -> str:
+def prompt_for(mode: str, n: int, language: str | None = None, template: str | None = None, script: str | None = None,
+               direction: str | None = None, hand: str | None = None) -> str:
     """The instruction for n line pictures: the recipe's prompt file when it gives one, else the default."""
-    hint = f" (in {language})" if language and language not in ("und", "unknown") else ""
+    from fichero_server.llm.reading_prompt import source_hint
+
+    hint = source_hint(language, script, direction, hand)
     return (template or READ_PROMPT).format(n=n, language=hint)
 
 

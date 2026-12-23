@@ -1428,6 +1428,14 @@ def queue_knowledge_backfill(db: "Database", what: str) -> bool:
     return True
 
 
+def keep_failed_embeds(db: "Database", labels: list[str], exc: Exception) -> None:
+    """A refused or failed embed batch is never dropped (#8473): the lane job that embeds what has no vector is queued,
+    so the records are embedded when the model frees (a busy model defers the job) and a failure ends that job with its reason."""
+    for label in labels:
+        logger.warning("Embed of %s records failed (%s); queued to embed again", label, exc)
+        queue_knowledge_backfill(db, "entities" if label == "entity" else "claims")
+
+
 _kinds_registered = False
 
 

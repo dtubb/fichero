@@ -26,6 +26,7 @@ struct WorkflowListView: View {
     @State var workflowToRename: WorkflowSidebarItem?
     @State var renameDraft: String = ""
     let featureManager = FeatureManager.shared
+    @FocusedValue(\.itemVerbs) private var itemVerbs
     /// Canonical "a run changed things" staleness tick — drives auto-refresh
     /// in place of the removed manual Refresh button (#1022).
     @Environment(WorkflowExecutionObserver.self) private var executionObserver
@@ -49,7 +50,18 @@ struct WorkflowListView: View {
             }
             .task { await loadToolCategories() }
             .sheet(item: $shownTool) { tool in
-                RecipeToolPageView(tool: tool)
+                RecipeToolPageView(
+                    tool: tool, documents: itemVerbs?.documents ?? [],
+                    runAlone: { toolName in
+                        let ids = (itemVerbs?.documents ?? []).map(\.id)
+                        Task {
+                            do {
+                                _ = try await workflowStore.executionService.runToolAlone(toolName: toolName, documentIds: ids)
+                            } catch {
+                                ErrorService.shared.reportError(error)
+                            }
+                        }
+                    })
             }
             .onChange(of: executionObserver.workflowCompletedCount) { _, _ in
                 Task { await loadWorkflows() }

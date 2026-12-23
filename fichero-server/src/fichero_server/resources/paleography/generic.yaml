@@ -1,0 +1,71 @@
+# Directions for a writing tradition with no guide of its own. The model describes before it reads, transcribes
+# against the person's sign list, marks every doubt, and never assumes a language.
+id: generic
+title: A writing tradition with no guide
+scripts: [Zzzz]
+languages: ["the language the person names, and no other", "unknown"]
+periods_and_styles:
+  - name: Any script, hand or period
+    period: "{period}, if the person gives one"
+    region: "{region}, if the person gives one"
+    features: "Unknown in advance: the first pass establishes the script, direction, sign inventory and state of the page before any reading."
+direction_and_layout: "Before transcribing, describe: (1) the script, if recognisable, and how sure you are; (2) the direction of writing and of lines or columns, with the evidence (line starts, margins, asymmetrical signs, page order); (3) the layout: columns, margins, glosses, images, seals, numbering; (4) the material and its damage. Then transcribe in that reading order, keeping line breaks."
+look_for:
+  - "The sign inventory: how many distinct signs, whether they look alphabetic (20–40 signs), syllabic (40–100), or logographic (hundreds); repeated groups and spaces or dividers."
+  - "Marks that are not base signs: dots, strokes, overlines, small raised signs (diacritics, vowels, abbreviation marks)."
+  - "Numerals and their system."
+  - "Corrections, insertions, deletions and other hands."
+  - "Where the person's {sign_list} gives names or values, which signs match it and which do not."
+keep_exactly:
+  - "Every sign and mark as written, in the script's own characters if Unicode has them; otherwise by {sign_list} number or by description."
+  - "Spelling, word division, punctuation and layout as on the page."
+  - "Diacritics and marks only where present; never add them."
+  - "No transliteration, translation or modernisation unless the person asks."
+  - "Never assume a language: if {language} is empty, do not name one; segment by visible spaces and dividers only."
+may_expand:
+  - what: "Abbreviations, only where {editorial_policy} or the person's notes define them"
+    how_marked: "supplied letters in square brackets; otherwise keep the abbreviated form"
+  - what: "Anything else"
+    how_marked: "not expanded; describe it"
+abbreviations_ligatures_diacritics:
+  - "Report any mark that seems to abbreviate (a stroke over or through a sign, a raised sign, a sign repeated small) without expanding it."
+  - "Treat joined signs as possible ligatures: give their parts if visible."
+  - "A sign not in Unicode or in {sign_list}: [sign: description] and a provisional label (X1, X2...) used consistently."
+common_misreadings:
+  - seen: "a sign resembling one in a familiar script"
+    often_misread_as: "that familiar letter, with its value"
+    how_to_tell: "do not borrow values; use {sign_list} or describe"
+  - seen: "damage, show-through from the other side, or ruling lines"
+    often_misread_as: "strokes"
+    how_to_tell: "show-through is mirrored and fainter; ruling is straight and continuous; damage is irregular"
+  - seen: "diacritics, punctuation and dirt"
+    often_misread_as: "each other"
+    how_to_tell: "regular placement relative to signs suggests a mark; isolated irregular specks are dirt"
+damage_gaps_uncertainty:
+  - "[UNCERTAIN: reading] for every sign or word not certain; give alternatives when two readings fit: [UNCERTAIN: A or B]."
+  - "[ILLEGIBLE: about n signs] where traces remain; say lost where the surface is gone."
+  - "[deleted: ...] for crossed-out or erased signs."
+  - "If the person asks for Leiden, use it (see inscriptions-and-undeciphered)."
+review_checklist:
+  - "Description (script, direction, inventory, damage) given before the transcription."
+  - "Every sign either transcribed, numbered against {sign_list} or described."
+  - "Every doubt marked; nothing filled in from expectation."
+  - "No language, value or meaning assumed beyond what the person gave."
+  - "Layout and reading order stated and followed."
+placeholders: ["{language}", "{period}", "{region}", "{sign_list}", "{editorial_policy}"]
+sources:
+  - author: Peter T. Daniels and William Bright (eds.)
+    title: "The World's Writing Systems"
+    year: 1996
+    publisher_or_series: "Oxford University Press"
+    note: "Survey of the world's scripts; how to recognise a script type and its direction."
+  - author: Sterling Dow
+    title: "Conventions in Editing: A Suggested Reformulation of the Leiden System"
+    year: 1969
+    publisher_or_series: "Duke University (Greek, Roman and Byzantine Scholarly Aids 2)"
+    note: "Marks for lost, uncertain, added and deleted text usable for any script."
+  - author: The Unicode Consortium
+    title: "The Unicode Standard"
+    publisher_or_series: "The Unicode Consortium (online)"
+    note: "Whether a script and its signs can be typed as characters."
+measured: unmeasured

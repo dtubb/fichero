@@ -498,7 +498,7 @@ def _probe_world(monkeypatch, result):
     """swift_tests is replaced: it records its calls and, like the real one on a run that executed cases, calls swift_down_ran."""
     calls = []
 
-    def fake(root, cfg, only=(), timeout_s=None):
+    def fake(root, cfg, only=(), timeout_s=None, **kw):
         calls.append(root)
         if not result.get("not_run"):
             check_tool.swift_down_ran(bool(result["ok"]), "m4:~/g")
@@ -936,3 +936,169 @@ def test_a_canary_whose_test_host_ran_no_case_marks_the_runner_stale_for_the_nex
     _canary_run(monkeypatch, "Could not launch FicheroTests", code=65)
     assert check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")["fit"] is False
     assert check_tool.STALE_TEST_HOSTS == {"m4"}
+
+
+def test_a_runner_fault_bench_starts_a_recovery_canary_at_cooldown_without_a_down_fact(state, monkeypatch):
+    """#8259: a runner-fault NOT RUN benches the machine for 2 h unless a fit canary newer than the fault lifts it; the loop tick runs that
+    canary (one thread, the due runners only) while the bench holds, not only while a swift-down fact stands."""
+    journal.append("check", state="not-run", rung="swift-tests", reason="the test host never connected", runner="imac:~/g", runner_fault=True)
+    assert "imac" in check_tool.swift_benched() and check_tool.swift_down() is None
+    ran = []
+    monkeypatch.setattr(check_tool, "swift_canaries", lambda root, cfg, force=False, cold=False: ran.append((root, cold)) or {})
+    monkeypatch.setattr(check_tool, "swift_probe_tick", lambda *a: None)
+    check_tool._CANARY_TICK[0] = None
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    check_tool._CANARY_TICK[0].join(5)
+    assert ran == [(state, True)], "the recovery tick builds cold (#8420)"
+    ran.clear()
+    journal.append("check", state="swift-tests", rung="swift-tests", ok=True, runner="imac:~/g")  # a real run there lifts the bench
+    assert not check_tool.swift_benched()
+    check_tool._CANARY_TICK[0] = None
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    assert check_tool._CANARY_TICK[0] is None
+    assert not ran, "no bench, no down fact: no tick canary"
+
+
+def test_the_probe_runs_where_a_runner_fault_benched_the_machine_and_a_run_there_lifts_the_bench(state, monkeypatch):
+    """#8354: a bench with no kept products had no canary to lift it (fit None forever) and the probe refused to run while benched: a
+    healthy iMac stayed out 7200 s. The probe is the one Swift run that goes to a benched machine."""
+    runs = []
+    _fake(monkeypatch, _denied(11) + "Executed 11 tests, with 11 failures (0 unexpected)\n** TEST FAILED **\n", False, runs)
+    assert check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))["not_run"]
+    assert set(check_tool.swift_benched()) == {"imac"}
+    runs.clear()
+    assert check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",))).get("held") and runs == []
+    _fake(monkeypatch, "Executed 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
+    rec = check_tool.swift_probe(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert rec["ran"] and runs and runs[0][0] == "imac:~/g"
+    assert check_tool.swift_benched() == {}, "the run there is newer than the fault row"
+
+
+def test_a_bench_without_a_down_fact_still_starts_the_probe(state, monkeypatch):
+    calls = _probe_world(monkeypatch, {"ok": True})
+    monkeypatch.setattr(check_tool, "swift_benched", lambda now=None: {"imac": "imac:~/g: fault"})
+    _probe_tick(now=time.time() + check_tool.SWIFT_PROBE_S)
+    assert calls == ["/base"]
+
+
+def test_cold_recovery_probe_escapes_false_bench(state, monkeypatch):
+    """local.check.swift-recovery-needs-no-kept-products (#8420): a failed build dropped the kept products, the canary said "unknown" for
+    ever and the bench held the iMac 2 h. A cold canary builds the base for testing first, runs the canary on it, and the executed
+    case lifts the bench."""
+    journal.append("check", state="not-run", rung="swift-tests", reason="the runner could not build", runner="imac:~/g", runner_fault=True)
+    assert "imac" in check_tool.swift_benched() and not check_tool._built_read().get("imac:~/g")
+    assert check_tool.swift_canary(state, CANARY_CFG, "imac:~/g")["fit"] is None, "warm canary: no kept products, unknown"
+    calls = []
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, lock_wait_s=None):
+        calls.append(cmd[-1])
+        if cmd[-1] == "build-for-testing":
+            check_tool._built_set(cfg.build_remote, {"sha": "s", "xctestrun": "/d/x.xctestrun"})
+            return BUILT
+        return {"ok": True, "skipped": False, "results": [{"name": "test", "ok": True, "exit_code": 0, "stdout_tail": "Executed 3 tests, with 0 failures (0 unexpected)", "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess([], 255, b"", b"no runner in a test"))
+    calls.clear()
+    out = check_tool.swift_canary(state, CANARY_CFG, "imac:~/g", cold=True)
+    assert out["fit"] is True and calls == ["build-for-testing", "test-without-building"]
+    assert check_tool.swift_benched() == {}, "a fit canary newer than the fault lifts the bench"
+
+
+def test_swift_canary_tick_does_not_launch_base_probe_and_probe_train_in_the_same_tick(state, monkeypatch):
+    """local.train.swift-down-probe-train (#8420; 22:39 a 9 min base probe ran beside the canary and a probe train, holding the build lock 552 s):
+    the base probe does not start while the canary thread is alive or a train is live; once it starts it has written its record, so
+    `swift_probe_train_due` boards no probe train in the same tick."""
+    import threading
+    from fichero_builder import queue
+    check_tool.swift_down_set("imac:~/g", "hung", "train-0")
+    d = check_tool.swift_down()
+    check_tool._swift_down_write({**d, "since": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - 25 * 60))})
+    monkeypatch.setattr(check_tool, "build_lock_free", lambda cfg: True)
+    gate, probes = threading.Event(), []
+    monkeypatch.setattr(check_tool, "swift_canaries", lambda root, cfg, force=False, cold=False: gate.wait(10) and {})
+    monkeypatch.setattr(check_tool, "swift_probe", lambda root, cfg: probes.append(1) or gate.wait(10))
+    monkeypatch.setattr(queue, "train_running", lambda: False)
+    check_tool._CANARY_TICK[0] = check_tool._PROBE_TICK[0] = None
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    assert check_tool._CANARY_TICK[0].is_alive() and not probes and check_tool._PROBE_TICK[0] is None, "the canary runs: no base probe beside it"
+    gate.set()
+    check_tool._CANARY_TICK[0].join(5)
+    gate.clear()
+    monkeypatch.setattr(queue, "train_running", lambda: True)
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    check_tool._CANARY_TICK[0].join(0.1)
+    assert check_tool._PROBE_TICK[0] is None, "a train is live: no base probe"
+    gate.set()
+    check_tool._CANARY_TICK[0].join(5)
+    gate.clear()
+    monkeypatch.setattr(queue, "train_running", lambda: False)
+    assert check_tool.swift_probe_train_due(20, 0, 1) == "nothing else can board", "the control: a probe train is due before the base probe starts"
+    monkeypatch.setattr(check_tool, "swift_canaries", lambda root, cfg, force=False, cold=False: {})
+    check_tool.swift_canary_tick(state, CANARY_CFG)
+    check_tool._CANARY_TICK[0].join(5)
+    check_tool.swift_probe_tick(state, CANARY_CFG)
+    assert probes and check_tool._PROBE_TICK[0].is_alive()
+    assert check_tool.swift_probe_train_due(20, 0, 1) == "", "the base probe wrote its record at its start: no probe train in the same tick"
+    gate.set()
+    check_tool._PROBE_TICK[0].join(5)
+
+
+def _hold(reason):
+    journal.append("check", state="not-run", rung="swift-tests", runner="", reason=reason)
+
+
+def test_a_fit_canary_clears_swift_down_after_a_canary_hold(state):
+    """local.train.swift-down-probe-train (#8422, #8420): 04:21 a canary hold, 04:25 a fit canary (9 cases), and Swift stayed down 26 minutes."""
+    _hold("no Swift runner passed its canary: imac: the test host did not connect")
+    assert check_tool.swift_held_lately().startswith("no Swift runner passed its canary")
+    check_tool.swift_down_set("", "no Swift runner passed its canary", "t-1")
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    assert check_tool.swift_held_lately() == "", "a fit canary after the hold ends the hold: the probe may run now"
+    assert check_tool.swift_down()["down"] is False, "and the down fact ends at once"
+
+
+def test_a_fit_canary_before_a_canary_hold_and_an_unfit_one_after_it_leave_the_hold(state):
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    _hold("no Swift runner passed its canary: imac: x")
+    assert check_tool.swift_held_lately()
+    check_tool._swift_canary_record("imac:~/g", {"fit": False, "why": "unfit", "cases": 0, "at": time.time()})
+    assert check_tool.swift_held_lately()
+
+
+def test_a_fit_canary_does_not_end_a_no_build_runner_fits_hold(state):
+    _hold("no build runner fits the Swift tests (no runner row with a usable GUI session); never this Mac")
+    check_tool.swift_down_set("", "no build runner fits the Swift tests", "t-1")
+    check_tool._swift_canary_record("imac:~/g", {"fit": True, "why": "", "cases": 9, "at": time.time()})
+    assert check_tool.swift_held_lately().startswith("no build runner fits")
+    assert check_tool.swift_down()["down"] is True
+
+
+def test_swift_probe_passes_swift_smoke_not_empty_whole_plan(state, monkeypatch):
+    """local.check.swift-probe-uses-smoke (#8422): the 02:42 recovery probe ran the whole plan (5210 tests, 1398 s). It runs the smoke
+    suites, falls back to the canary suite, and a run that executed cases turns down into recovering without a green toward SWIFT_UP_GREENS."""
+    check_tool._swift_down_write({"down": True, "since": "2026-12-22T02:00:00", "runner": "m4:~/g", "reason": "x", "train": "t", "greens": 0})
+    runs = []
+    _fake_seq(monkeypatch, ["Executed 3 tests, with 0 failures (0 unexpected)\n"] * 2, runs)
+    cfg = replace(CFG, swift_test_target="FicheroTests", swift_smoke=("FicheroTests/SmokeTests",), swift_canary=("CanaryTests",))
+    rec = check_tool.swift_probe(state, cfg)
+    assert rec["ran"] and runs == [["-only-testing:FicheroTests/SmokeTests"]]
+    assert check_tool.swift_down() == {"down": False, "since": "2026-12-22T02:00:00", "runner": "m4:~/g", "reason": "x", "train": "t", "greens": 0}, \
+        "recovering, no green credited"
+    runs.clear()
+    check_tool.swift_probe(state, replace(cfg, swift_smoke=()))
+    assert runs == [["-only-testing:FicheroTests/CanaryTests"]], "no smoke set: the canary suite"
+
+def test_a_newer_row_that_ran_nothing_does_not_erase_a_machines_earlier_runner_fault_but_a_real_run_does(state):
+    """Codex 2026-12-19: the latest runner row per machine decided the bench, so a later NOT RUN with no runner fault (another slot,
+    a missing result) lifted a genuine fault. Only a real run or a fit canary newer than the fault lifts it."""
+    row = dict(rung="swift-tests", runner="imac:~/g", state="not-run")
+    journal.append("check", **row, runner_fault=True, reason="TCC deny")
+    journal.append("check", **{**row, "runner": "imac:~/g2"}, reason="no result")
+    assert set(check_tool.swift_benched()) == {"imac"}, "a newer non-executing row leaves the fault standing"
+    journal.append("check", **{**row, "runner": "imac:~/g3", "state": "red"})
+    assert check_tool.swift_benched() == {}, "a real run there lifts it"
+
+
+def test_a_runner_fault_row_with_a_malformed_timestamp_benches_nothing_and_raises_nothing(state):
+    journal.append("check", rung="swift-tests", runner="imac:~/g", state="not-run", runner_fault=True, reason="x", ts="not a time")
+    assert check_tool.swift_benched() == {}

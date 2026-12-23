@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A test corpus set (set.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "suits", "layout", "ground_truth", "licence", "use", "split", "added"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "title": {"type": "string", "minLength": 1},
+    "suits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["languages", "scripts", "material"],
+      "properties": {
+        "languages": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-z]{2,3}$"}},
+        "scripts": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[A-Z][a-z]{3}$"}},
+        "material": {"type": "array", "minItems": 1, "items": {"enum": ["handwriting", "print", "typescript", "text"]}},
+        "period": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer"}},
+        "hands": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["direction"],
+      "properties": {
+        "direction": {"type": "array", "minItems": 1, "items": {"enum": ["ltr", "rtl", "ttb", "btt", "mixed"]}},
+        "line_order": {"type": "array", "items": {"enum": ["ttb", "btt", "ltr", "rtl"]}},
+        "features": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "kind": {"type": "array", "items": {"type": "string"}},
+    "ground_truth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "formats", "checked"],
+      "properties": {
+        "level": {"enum": ["page", "region", "line", "word", "glyph", "layout-only", "none"]},
+        "formats": {"type": "array", "items": {"enum": ["pagexml", "alto2", "alto4", "hocr", "tei", "gt-txt", "tesseract-box", "yolo", "iiif"]}},
+        "tool": {"type": "string"},
+        "checked": {"type": "boolean"},
+        "transcription": {"enum": ["diplomatic", "normalised", "expanded", "mixed"]}
+      }
+    },
+    "pages": {"type": "integer", "minimum": 0},
+    "lines": {"type": "integer", "minimum": 0},
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"name": {"type": "string"}, "url": {"type": "string"}, "citation": {"type": "string"}}
+    },
+    "licence": {"type": "string", "minLength": 1},
+    "use": {"type": "array", "minItems": 1, "items": {"enum": ["test", "train", "publish"]}},
+    "split": {"enum": ["test", "train", "dev", "none"]},
+    "added": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+    "findings": {"type": "array", "items": {"type": "string"}}
+  }
+}

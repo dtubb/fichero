@@ -5879,7 +5879,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         doc_id: str = typer.Argument(..., help='Doc Id'),
         format: Optional[str] = typer.Option(None, '--format', help='Force a format instead of recognising one from the bytes.'),
-        ground_truth: Optional[bool] = typer.Option(None, '--ground-truth/--no-ground-truth', help="The file holds CORRECTED transcriptions: mark the pass as ground truth, so the bake-off and the evaluation count its lines (#5513). Off by default, as a file of unknown origin is often a machine's."),
+        ground_truth: Optional[bool] = typer.Option(None, '--ground-truth/--no-ground-truth', help="true: the file holds CORRECTED transcriptions, so the pass is ground truth and the bake-off and the evaluation count its lines (#5513). false: they are machine readings. Omitted, the file's own description (or its set's metadata) decides, and when neither says the response carries the question to ask (#8394)."),
         name: Optional[str] = typer.Option(None, '--name', help='What to call the pass.'),
         field: Optional[list[str]] = typer.Option(None, "--field", help="Repeatable multipart field as key=value."),
         upload: Optional[list[str]] = typer.Option(None, "--upload", help="Repeatable multipart upload as field=/path/to/file."),
@@ -12090,6 +12090,17 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("take-migrated-secrets")
+    def mcp_servers_take_migrated_secrets_post(
+        ctx: typer.Context,
+    ) -> None:
+        """Take Migrated Mcp Secrets (POST /api/mcp-servers/secrets/take-migrated)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/mcp-servers/secrets/take-migrated"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("get-all-tools")
     def mcp_servers_get_all_tools_get(
         ctx: typer.Context,
@@ -12211,6 +12222,27 @@ def register_generated_openapi_commands(
                 "force_reload": force_reload,
             }
             return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("supply-secrets")
+    def mcp_servers_supply_secrets_put(
+        ctx: typer.Context,
+        server_id: str = typer.Argument(..., help='Server Id'),
+        env: Optional[str] = typer.Option(None, '--env', help='Env. Default: {}. JSON.'),
+        headers: Optional[str] = typer.Option(None, '--headers', help='Headers. Default: {}. JSON.'),
+    ) -> None:
+        """Supply Mcp Server Secrets (PUT /api/mcp-servers/{server_id}/secrets)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/mcp-servers/{server_id}/secrets"
+            params = None
+            payload = _build_json_payload({
+                "env": env,
+                "headers": headers,
+            }, {
+                "env": {'additionalProperties': {'type': 'string'}, 'type': 'object', 'title': 'Env', 'default': {}, 'x-cli-required': False},
+                "headers": {'additionalProperties': {'type': 'string'}, 'type': 'object', 'title': 'Headers', 'default': {}, 'x-cli-required': False},
+            }, required=True)
+            return client.request("PUT", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
     target_app = existing_apps.get('migrations')
@@ -20555,6 +20587,29 @@ def register_generated_openapi_commands(
                 "skip_cache": {'type': 'boolean', 'title': 'Skip Cache', 'default': False, 'x-cli-required': False},
                 "thread_id": {'type': 'string', 'nullable': True, 'title': 'Thread Id', 'description': "Continue this run's thread; made up when not given.", 'x-cli-required': False},
                 "workflow_id": {'type': 'string', 'title': 'Workflow Id', 'description': 'The workflow to run.', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("run-tool-alone")
+    def workflow_execution_run_tool_alone_post(
+        ctx: typer.Context,
+        config: Optional[str] = typer.Option(None, '--config', help="The tool's settings; its defaults where not given. JSON."),
+        selection: str = typer.Option(..., '--selection', help='The declared scope of a run. Validation is the whole point: this is the first place in the system that can say "that request does not describe a coherent selection" and refuse, rather than running and discovering the scope was wrong from its effects on real archival data. JSON.'),
+        tool_name: str = typer.Option(..., '--tool-name', help="The tool's registry name, as `GET /api/workflows/tools` lists it."),
+    ) -> None:
+        """Run Tool Alone (POST /api/workflow-execution/run-tool)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/workflow-execution/run-tool"
+            params = None
+            payload = _build_json_payload({
+                "config": config,
+                "selection": selection,
+                "tool_name": tool_name,
+            }, {
+                "config": {'additionalProperties': True, 'type': 'object', 'maxProperties': 64, 'title': 'Config', 'description': "The tool's settings; its defaults where not given.", 'x-cli-required': False},
+                "selection": {'properties': {'kind': {'$ref': '#/components/schemas/SelectionKind'}, 'ids': {'items': {'type': 'string'}, 'type': 'array', 'title': 'Ids'}, 'input_reading': {'type': 'string', 'maxLength': 200, 'nullable': True, 'title': 'Input Reading'}}, 'type': 'object', 'required': ['kind'], 'title': 'WorkflowSelection', 'description': 'The declared scope of a run.\n\nValidation is the whole point: this is the first place in the system that\ncan say "that request does not describe a coherent selection" and refuse,\nrather than running and discovering the scope was wrong from its effects\non real archival data.', 'x-cli-required': True},
+                "tool_name": {'type': 'string', 'maxLength': 100, 'pattern': '^[a-z0-9_-]+$', 'title': 'Tool Name', 'description': "The tool's registry name, as `GET /api/workflows/tools` lists it.", 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)

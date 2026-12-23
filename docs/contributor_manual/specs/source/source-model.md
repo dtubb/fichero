@@ -7,7 +7,8 @@
 > Design-led (Testing Constitution). The creative director owns this intent; tests enforce it;
 > code makes them pass. **Status: APPROVED 2026-10-26 by the maintainer.**
 > This approves the FOUNDATION only: the intent, the rulings, the words, the map of the other files and its own three
-> behaviours (under "Behaviors"). The slice files hold the rest of the behaviour ids, each tagged [GAP] with its issue
+> behaviours of that day (under "Behaviors"; the source model review, #8185, added the three store contracts, so the
+> foundation now has six). The slice files hold the rest of the behaviour ids, each tagged [GAP] with its issue
 > on milestone 322, and are approved one at a time.
 > Tags (when behaviours arrive): **[OK]** built and tested · **[PARTIAL]** built, partly proven
 > · **[GAP]** intended, never built · **[BROKEN]** code contradicts the rule.
@@ -807,6 +808,8 @@ app  >  project  >  folder  >  document (a group of pages)  >  page  >  region  
      >  word  >  character
 ```
 
+Language, script, direction, and hand inherit down app > project > folder > document > page > region > line > word > glyph > stroke, allowing multiple expected scripts per node on multilingual items.
+
 ## How the existing specs fit under this one
 
 This spec is the one home for the shared ideas. The others keep their own work and point
@@ -820,6 +823,9 @@ are unchanged.)
 - `processing-model.md` — how a source is processed: recipe, step and tool, what each step makes
   (kind, level, language, script), how that meets names and statements, how each is named, and
   what a source holds when its recipe is done (its section E, "The finished source").
+- `../reading/hallucination-trust.md` — text a model wrote that is not on the page: the trust record beside a
+  model-written reading, the checks that fill it, and what the app, statements, search and exports do with a
+  flagged line (DRAFT, #8305). It adds a record beside the reading defined here and changes no reading.
 - `historical-text-normalization.md` — the text side: normalisation, dates, name variants
   across scripts, language detection, translation, transliteration.
 - `ui/reader-overlay-frame-identity.md` and `ui/preview-surface.md` — already own "a box is
@@ -1022,15 +1028,21 @@ identity and storage* (slices 1 to 6); *source-model: shapes and readings* (7 to
 
 ## Behaviors
 
-The foundation has two of its own. Everything else is in the slices.
+The foundation has six of its own: the one store and its three store contracts, the anchor, and the one line
+pass. Everything else is in the slices.
 
 - `source.one-store` — **[PARTIAL]** (#4919; engine half pinned by `tests/unit/api/test_segments_route.py::TestReadEitherStore::test_one_provisional_segment_per_box_rect_for_rect`, app half by `fichero/Tests/Unit/general/Models/SegmentMappingTests.swift` (52 passing)) only one engine call returns a segment's shape, and only one returns
   its picture; the Source view, Reader, Inspector, agents, training and export all use them,
-  and the app keeps no second store of segments. Not yet: (#8185, source model review 2026-12-19) the cited tests prove that provisional boxes map to segments and that the app's mapping keeps their values; neither shows that every consumer reads the one store, and `segment-editor.md` still keeps an artifact fallback. The two halves are `source.store.authoritative-record` (where a segment is kept) and `source.store.read-through-one-resolver` (how every consumer reaches it).
+  and the app keeps no second store of segments. Not yet: (#8185, source model review 2026-12-19) the cited tests prove that provisional boxes map to segments and that the app's mapping keeps their values; neither shows that every consumer reads the one store, and `segment-editor.md` still keeps an artifact fallback. Its parts are `source.store.authoritative-record` (where a segment is kept), `source.store.one-resolver` (the engine's one way to reach it) and `source.store.read-through-one-resolver` (every consumer, the app's included, reaching it that way and no other).
 - `source.builds-on-the-anchor` — **[PARTIAL]** (#4925 closed; `test_readings_across_split_and_merge.py::TestTheAnchorCanNameWhatItPointsAt`) a segment's place is a `SourceAnchor`, and the other three
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
   migration, the largest in the programme, and each slice that retires one says so. Not yet: (#8185, source model review 2026-12-19) the cited test builds an anchor that names a reading; the type exists. It does not show `OCRGeometryBox`'s own box or `AgentNoteSourceAnchor` retired, and the migration is that retirement.
+  Acceptance of the migration (#8185, source-ready edits 2026-12-20): a library holding a box addressed by
+  `OCRGeometryBox`'s own box and an agent note addressed by `AgentNoteSourceAnchor` is migrated; afterwards each is
+  addressed by a `SourceAnchor` naming the same segment and the same span, no record keeps the old address, the
+  migration run a second time changes nothing, and a reopened library answers the same. *Test (to write):*
+  `test_anchor_migration_8185.py`.
 - `source.store.authoritative-record` — **[GAP]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
   two lines) a segment's shape, kind, parent, order and readings are kept in the engine's segment records and nowhere
   else. A reader's page artifact is an input: converting the page turns its boxes into segments, and once a page is
@@ -1038,13 +1050,24 @@ The foundation has two of its own. Everything else is in the slices.
   why, and writes no part of it. Acceptance: a page whose conversion is made to fail has no segment records and its
   artifact unchanged; the same page converted has segment records and nothing reads the artifact's boxes for it.
   *Test (to write):* `test_one_store_authoritative_record_8185.py`.
-- `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer (the Source view, the
-  Reader, the Inspector, agents, export and training) gets a page's segments from the one engine resolver, a page not
-  yet converted included (the resolver serves its provisional segments); no consumer keeps a fallback of its own, and
-  the artifact fallback `segment-editor.md` describes is removed. Acceptance: open an imported page, edit a shape,
-  change the working pass, undo and reopen; the segment ids, the geometry and the chosen readings are the same in the
-  Inspector's answer, the Reader's, the page export and the training set, and stay the same for a page whose
-  conversion failed and a page whose artifact is older than its segments. *Test (to write):*
+- `source.store.one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19; split from
+  `source.store.read-through-one-resolver` by the source-ready edits 2026-12-20) the engine has one resolver that
+  returns a page's segments: their ids, geometry, kinds, parents, order and chosen readings. A page not yet converted
+  is served its provisional segments, a page whose conversion failed its provisional segments and the reason, and a
+  page whose artifact is older than its segments its segment records. The engine's own consumers (the routes the
+  Inspector and the Reader call, agents, the page export and the training set) read through it and nowhere else.
+  Acceptance: on a truth-eligible fixture page (one whose every line has a human-chosen reading, so the training set
+  admits it), edit a shape, change the working pass, undo and reopen the library; every segment record that the
+  segments route, the page export and the training set each return is matched by id, and for each id the geometry and
+  the chosen reading are the same in every one of them. The training set may hold fewer records, never other values.
+  The same holds for a page whose conversion was made to fail and a page whose artifact is older than its segments.
+  *Test (to write):* `test_one_resolver_engine_8185.py`.
+- `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
+  the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
+  and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the
+  fixture of `source.store.one-resolver`, after the same edit, pass change, undo and reopen, the records the app's
+  Source view draws, the Reader lists and the Inspector shows are matched by id to the engine's export, and for each id
+  the geometry and the chosen reading are the same; no app code path reads an artifact's boxes. *Test (to write):*
   `test_one_resolver_every_consumer_8185.py`.
 
 - `source.model.one-line-pass` — **[PARTIAL]** (#5487, #5444; ruled 2026-10-05, #5467) *Built
@@ -1076,6 +1099,178 @@ each behaviour. Four of them are marked BLOCKED on the maintainer.
 
 ## Build order
 
+### The lane's plan (sm-ready, #5906, 2026-12-21)
+
+The order the long-context source-model lane builds in, one day a line. It is the Stages below read top to bottom,
+with each step's open behaviours (every id not yet [OK]) dealt one a day for Stage 0 and the steps the source model
+review (#8185) added, two a day elsewhere, and the slice files' own steps that carry that review's fixes placed where
+they unblock the next ones: human-only ground truth after Stage 0 (`ground-truth.md` Steps 1.1 and 1.2: a model can
+still mark a whole pass, `segment.pass_ground_truth` lacks the region action's check), one left-out predicate after
+the anchors (`segment-metadata.md` Step 1.2), and the input reading and the execution history after tools on segments
+(`segment-actions.md` Steps 1.3 and 1.8). Engine paths are under `fichero-server/src/fichero_server/`, app paths under
+`fichero/fichero/`; a test with no path is one the day writes first. Audited against integration on 2026-12-21: Step
+0.1 is built (both lines [OK]) and is not in the list; the [OK] lines a step still names are left out of its days.
+The source model review's defects were re-read in the code that day and are still there: `models/anchors.py` accepts
+a span with no reading or one end (Step 3.2), `models/readings.py::replace_stretch` counts with `str.count` and no
+action calls it (Step 4.3), `formats/alto.py` divides by a zero page width and drops an odd last coordinate (Step 6.2).
+
+1. Step 0.2: `source.store.duckdb-spill-survives-a-query` · `core/duckdb_session.py`, `api/routes/document/documents.py` · test: test_duckdb_spill_survives_a_query_6272.py · #6272
+2. Step 0.3: `source.words.packed-per-line` · `models/segments.py`, `workflows/tools/apple_vision_worker.py`, `media/ocr_geometry.py` · test: test_words_packed_per_line_5395.py · #5395
+3. Step 0.4: `engine.silent.originals-access-restored-after-update` · `api/routes/auth/sandbox_access.py`, `export_service.py`; app `Services/FolderAccessManager.swift` · test: LaunchLoadOrderTests.swift, test_display_404_names_why_unreachable_original.py, test_export_service.py, test_export_unreadable_image_5966.py · #6307, #6308, #6306, #5966
+4. Step 0.4: `engine.silent.originals-reason-is-one-of-three` · `api/routes/auth/sandbox_access.py`, `export_service.py`; app `Services/FolderAccessManager.swift` · test: LaunchLoadOrderTests.swift, test_display_404_names_why_unreachable_original.py, test_export_service.py, test_export_unreadable_image_5966.py · #6307, #6308, #6306, #5966
+5. Step 0.4: `engine.silent.originals-unreachable-shows-thumbnail` · `api/routes/auth/sandbox_access.py`, `export_service.py`; app `Services/FolderAccessManager.swift` · test: LaunchLoadOrderTests.swift, test_display_404_names_why_unreachable_original.py, test_export_service.py, test_export_unreadable_image_5966.py · #6307, #6308, #6306, #5966
+6. Step 0.4: `source.export.unreadable-image-fails-only-its-page` · `api/routes/auth/sandbox_access.py`, `export_service.py`; app `Services/FolderAccessManager.swift` · test: LaunchLoadOrderTests.swift, test_display_404_names_why_unreachable_original.py, test_export_service.py, test_export_unreadable_image_5966.py · #6307, #6308, #6306, #5966
+7. Step 0.4: `engine.silent.originals-one-press-reconnect` · `api/routes/auth/sandbox_access.py`, `export_service.py`; app `Services/FolderAccessManager.swift` · test: LaunchLoadOrderTests.swift, test_display_404_names_why_unreachable_original.py, test_export_service.py, test_export_unreadable_image_5966.py · #6307, #6308, #6306, #5966
+8. `ground-truth.md` Step 1.1: its Behaviours line · `api/routes/document/segments.py`, `api/routes/document/segment_readings.py` · test: its Tests line · #4947
+9. `ground-truth.md` Step 1.2: its Behaviours line · `api/routes/document/segments.py` (`segment.pass_ground_truth` gets the region action's person check) · test: its Tests line · #4947, #5404
+10. Step 1.1: `source.one-store` · `models/segments.py`, `api/routes/document/segments.py` · test: SegmentMappingTests.swift, test_one_resolver_engine_8185.py, test_one_store_authoritative_record_8185.py, test_segments_route.py · needs an issue (#8185 tracks it)
+11. Step 1.1: `source.store.authoritative-record` · `models/segments.py`, `api/routes/document/segments.py` · test: SegmentMappingTests.swift, test_one_resolver_engine_8185.py, test_one_store_authoritative_record_8185.py, test_segments_route.py · needs an issue (#8185 tracks it)
+12. Step 1.1: `source.store.one-resolver` · `models/segments.py`, `api/routes/document/segments.py` · test: SegmentMappingTests.swift, test_one_resolver_engine_8185.py, test_one_store_authoritative_record_8185.py, test_segments_route.py · needs an issue (#8185 tracks it)
+13. Step 1.2: `source.builds-on-the-anchor` · `models/anchors.py`, a migration in `db/` · test: test_anchor_migration_8185.py, test_readings_across_split_and_merge.py · needs an issue (#8185 tracks it)
+14. Step 1.3: `source.model.one-line-pass`, `source.extract.statements-on-segments` · `llm/working_lines.py`, `workflows/tool_outputs.py`, `models/segments.py` · test: test_names_as_mentions.py, test_one_line_pass_read_many.py · #5489, #5488, #4932, #5490
+15. Step 1.3: `source.statement.on-segment`, `source.extract.account-lines-are-rows` · `llm/working_lines.py`, `workflows/tool_outputs.py`, `models/segments.py` · test: test_names_as_mentions.py, test_one_line_pass_read_many.py · #5489, #5488, #4932, #5490
+16. Step 1.3: `kg.prov.every-row-rests-on-a-stretch` · `llm/working_lines.py`, `workflows/tool_outputs.py`, `models/segments.py` · test: test_names_as_mentions.py, test_one_line_pass_read_many.py · #5489, #5488, #4932, #5490
+17. Step 1.4: `source.extract.every-output-declares-its-anchor`, `source.extract.one-fact-one-home` · `workflows/tool_outputs.py` · test: test_check_tool_outputs_declared.py · #5596, #5597
+18. Step 1.4: `source.extract.date-run-artifacts-taken-back`, `source.extract.places-one-home` · `workflows/tool_outputs.py` · test: test_check_tool_outputs_declared.py · #5596, #5597
+19. `segment-metadata.md` Step 1.2: its Behaviours line · `api/routes/document/segments.py`, `api/routes/document/content_representations.py` · test: its Tests line · needs an issue
+20. Step 1.5: `source.extract.corrected-in-place` · app `Services/StatementService.swift`, `Views/Inspector/Source/Sections/InspectorStatementsSection.swift` · test: test_corrected_in_place.py · #5602
+21. Step 1.6: `proto.entity.values-and-sources-as-on-a-node`, `source.format.names-in-every-tei` · `workflows/attribute_sources.py`, `export_service.py`, `formats/tei.py` · test: test_attributes_cite.py, test_dataset_query_views.py, test_entity_card_values_and_sources.py, test_export_reads_the_record.py · #5600, #5603, #5743
+22. Step 1.6: `structured.view.saved-views-on-folders`, `source.extract.attributes-cite` · `workflows/attribute_sources.py`, `export_service.py`, `formats/tei.py` · test: test_attributes_cite.py, test_dataset_query_views.py, test_entity_card_values_and_sources.py, test_export_reads_the_record.py · #5600, #5603, #5743
+23. Step 1.6: `source.extract.exported` · `workflows/attribute_sources.py`, `export_service.py`, `formats/tei.py` · test: test_attributes_cite.py, test_dataset_query_views.py, test_entity_card_values_and_sources.py, test_export_reads_the_record.py · #5600, #5603, #5743
+24. Step 1.7: `source.extract.run-on-any-level`, `source.tool.run-on-selection` · `tool_context.py`, `media/segment_pictures.py` · test: test_a_tool_is_given_the_pages_reading.py, test_run_on_any_level_5604.py · #5604, #5230, #5026
+25. Step 1.7: `source.tool.scope-is-a-segment-selection`, `source.extract.outputs-attach-at-their-level` · `tool_context.py`, `media/segment_pictures.py` · test: test_a_tool_is_given_the_pages_reading.py, test_run_on_any_level_5604.py · #5604, #5230, #5026
+26. Step 1.7: `source.tool.picture-is-optional-and-separate` · `tool_context.py`, `media/segment_pictures.py` · test: test_a_tool_is_given_the_pages_reading.py, test_run_on_any_level_5604.py · #5604, #5230, #5026
+27. `segment-actions.md` Step 1.3: its Behaviours line · `api/routes/system/recipes.py` · test: its Tests line · #7112
+28. `segment-actions.md` Step 1.8: its Behaviours line · `api/routes/system/recipes.py` (`_project_setup_view`) · test: its Tests line · #8116, #7327
+29. Step 1.8: `source.read.a-failed-page-says-why-in-words`, `source.read.line-with-no-writing-is-read` · `recipes/start.py`, `api/routes/document/renditions.py`, `media/image_chain.py` · test: test_a_failed_page_says_why_in_words.py, test_candidates_fallback_chain.py, test_next_reader_for_a_hand_5758.py, test_unread_lines_not_read_5758.py · #5745, #5758, #5696, #6303
+30. Step 1.8: `prep.a-mirrored-page-is-not-clear`, `prep.page.passed-over-renditions-are-shown` · `recipes/start.py`, `api/routes/document/renditions.py`, `media/image_chain.py` · test: test_a_failed_page_says_why_in_words.py, test_candidates_fallback_chain.py, test_next_reader_for_a_hand_5758.py, test_unread_lines_not_read_5758.py · #5745, #5758, #5696, #6303
+31. Step 1.8: `source.recipe.candidates-fallback-chain` · `recipes/start.py`, `api/routes/document/renditions.py`, `media/image_chain.py` · test: test_a_failed_page_says_why_in_words.py, test_candidates_fallback_chain.py, test_next_reader_for_a_hand_5758.py, test_unread_lines_not_read_5758.py · #5745, #5758, #5696, #6303
+32. Step 1.9: `source.read.vision-tools-reuse-a-saved-result`, `source.read.vision-empty-line-says-so` · `core/cores.py`, `workflows/circuit_breaker.py` · test: test_kraken_batch_bounded_5758.py, test_kraken_two_pages_at_once.py, test_threads_fit_the_machine_5953.py, test_vision_empty_line_says_so_5901.py · #6330, #5901, #5854, #5931, #6127
+33. Step 1.9: `source.read.threads-fit-the-machine`, `source.recipe.hosted-read-failure-fails-the-page` · `core/cores.py`, `workflows/circuit_breaker.py` · test: test_kraken_batch_bounded_5758.py, test_kraken_two_pages_at_once.py, test_threads_fit_the_machine_5953.py, test_vision_empty_line_says_so_5901.py · #6330, #5901, #5854, #5931, #6127
+34. Step 2.1: `source.pass.nothing-drawable-never-covers`, `source.store.dense-page-reads-whole-in-bound` · `api/routes/document/segments.py`, `api/routes/document/segment_conversion.py` · test: test_dense_page_whole_read_perf.py, test_pass_nothing_drawable_never_covers_to_spec.py, test_store_edit_converts_its_page_first_to_spec.py, test_the_engine_serves_the_drawn_pass.py · #4955, #4956, #4924
+35. Step 2.1: `source.store.edit-converts-its-page-first` · `api/routes/document/segments.py`, `api/routes/document/segment_conversion.py` · test: test_dense_page_whole_read_perf.py, test_pass_nothing_drawable_never_covers_to_spec.py, test_store_edit_converts_its_page_first_to_spec.py, test_the_engine_serves_the_drawn_pass.py · #4955, #4956, #4924
+36. Step 2.2: `source.convert.words-move-with-the-boxes`, `source.convert.a-converted-result-can-be-deleted` · `maintenance/project_conversion.py`, `api/routes/document/segment_conversion.py` · test: CarriedFactsTests.swift, test_a_new_result_is_a_pass_at_once.py, test_conversion_undo_and_refusals.py, test_converted_box_origins.py · #4998, #5066, #5165
+37. Step 2.2: `source.segment.carried-facts-say-where-from`, `source.segment.carry-from-the-review` · `maintenance/project_conversion.py`, `api/routes/document/segment_conversion.py` · test: CarriedFactsTests.swift, test_a_new_result_is_a_pass_at_once.py, test_conversion_undo_and_refusals.py, test_converted_box_origins.py · #4998, #5066, #5165
+38. Step 2.3: `source.pass.working`, `ui.preview.draws-a-pass-with-shapes` · `api/routes/document/segment_readings.py`, `models/reading_orders.py`; app `Models/SegmentStore.swift` · test: WorkingPassRankingTests.swift, test_an_import_has_no_rank_of_its_own.py, test_counting_and_working_pass.py, test_one_working_pass.py · #5077, #5425, #5450, #5232
+39. Step 2.3: `source.editor.orders.say-where-they-came-from`, `source.pass.compose-from-layers` · `api/routes/document/segment_readings.py`, `models/reading_orders.py`; app `Models/SegmentStore.swift` · test: WorkingPassRankingTests.swift, test_an_import_has_no_rank_of_its_own.py, test_counting_and_working_pass.py, test_one_working_pass.py · #5077, #5425, #5450, #5232
+40. Step 2.3: `reader.content-always-present` · `api/routes/document/segment_readings.py`, `models/reading_orders.py`; app `Models/SegmentStore.swift` · test: WorkingPassRankingTests.swift, test_an_import_has_no_rank_of_its_own.py, test_counting_and_working_pass.py, test_one_working_pass.py · #5077, #5425, #5450, #5232
+41. Step 3.1: `source.segment.no-guessing-across-images`, `source.segment.physical-and-logical` · `models/segments.py`, `api/routes/document/georeference.py`, `formats/pagexml.py` · test: SegmentCheckMarkTests.swift, test_gcps_on_another_image.py, test_transkribus_real_files.py · #4926, #4927, #4928, #5168, #4615
+42. Step 3.1: `source.metadata.check-mark-is-shown-or-retired`, `source.table.is-a-segment` · `models/segments.py`, `api/routes/document/georeference.py`, `formats/pagexml.py` · test: SegmentCheckMarkTests.swift, test_gcps_on_another_image.py, test_transkribus_real_files.py · #4926, #4927, #4928, #5168, #4615
+43. Step 3.1: `geometry.review-word-boxes-on-ink` · `models/segments.py`, `api/routes/document/georeference.py`, `formats/pagexml.py` · test: SegmentCheckMarkTests.swift, test_gcps_on_another_image.py, test_transkribus_real_files.py · #4926, #4927, #4928, #5168, #4615
+44. Step 3.2: `source.point.by-id-or-span` · `models/anchors.py`, `core/utf16_offsets.py` · test: TextOffsetUnitTests.swift, test_offsets_are_utf16_8185.py, test_reading_span_is_checked_8185.py, test_readings_across_split_and_merge.py · needs an issue (#8185 tracks it)
+45. Step 3.2: `source.point.anchor-names-its-segment` · `models/anchors.py`, `core/utf16_offsets.py` · test: TextOffsetUnitTests.swift, test_offsets_are_utf16_8185.py, test_reading_span_is_checked_8185.py, test_readings_across_split_and_merge.py · needs an issue (#8185 tracks it)
+46. Step 3.2: `source.point.span-is-checked` · `models/anchors.py`, `core/utf16_offsets.py` · test: TextOffsetUnitTests.swift, test_offsets_are_utf16_8185.py, test_reading_span_is_checked_8185.py, test_readings_across_split_and_merge.py · needs an issue (#8185 tracks it)
+47. Step 3.2: `source.point.offsets-are-utf16` · `models/anchors.py`, `core/utf16_offsets.py` · test: TextOffsetUnitTests.swift, test_offsets_are_utf16_8185.py, test_reading_span_is_checked_8185.py, test_readings_across_split_and_merge.py · needs an issue (#8185 tracks it)
+48. Step 3.3: `source.link.typed` · `models/typed_links.py`, `api/routes/document/typed_links.py` · test: test_typed_links.py · #4931, #5091
+49. Step 3.4: `source.segment.flow`, `source.segment.reference-opens-on-every-device` · `api/routes/document/reading_orders.py`; app `Services/LinkService.swift`, `Models/SegmentReference.swift` · test: test_document_derived_text.py, test_flows_that_could_continue_onto_a_page.py, test_reading_orders.py · #4930, #5090, #5164
+50. Step 3.4: `source.editor.draw-shapes` · `api/routes/document/reading_orders.py`; app `Services/LinkService.swift`, `Models/SegmentReference.swift` · test: test_document_derived_text.py, test_flows_that_could_continue_onto_a_page.py, test_reading_orders.py · #4930, #5090, #5164
+51. Step 4.1: `source.hand.attributed`, `source.date.on-segment` · `models/hands.py`, `api/routes/document/hands.py`, `api/routes/document/annotations.py`, `models/editorial.py` · test: test_hands.py · #4935, #4936, #4937, #5097
+52. Step 4.1: `source.certainty.damage-and-certainty-model`, `source.hand.not-provenance` · `models/hands.py`, `api/routes/document/hands.py`, `api/routes/document/annotations.py`, `models/editorial.py` · test: test_hands.py · #4935, #4936, #4937, #5097
+53. Step 4.2: `source.hand.assign-from-every-surface`, `source.reading.chains-and-runs-are-links` · `api/routes/document/hands.py`; app Inspector sections · test: HandAssignmentTests.swift, test_hands.py, test_inspector_batch_actions_6082.py · #5161, #6492
+54. Step 4.2: `source.hand.mixed-selection-shows-mixed`, `source.metadata.other-readings-are-counted` · `api/routes/document/hands.py`; app Inspector sections · test: HandAssignmentTests.swift, test_hands.py, test_inspector_batch_actions_6082.py · #5161, #6492
+55. Step 4.3: `source.reading.stretch-names-its-reading` · `models/readings.py`, `api/routes/document/segment_readings.py` · test: test_correction_moves_its_stretches_8185.py, test_document_derived_text.py · needs an issue (#8185 tracks it)
+56. Step 4.3: `source.reading.correction-moves-its-stretches` · `models/readings.py`, `api/routes/document/segment_readings.py` · test: test_correction_moves_its_stretches_8185.py, test_document_derived_text.py · needs an issue (#8185 tracks it)
+57. Step 5.1: `source.lang.cascade` · `llm/language_policy.py` · test: test_language_cascade_levels.py, test_project_declared_scripts.py, test_unknown_stops_its_own_fact_8185.py · #4938, #5517
+58. Step 5.1: `source.lang.cascade-walks-the-parent-segments` · `llm/language_policy.py` · test: test_language_cascade_levels.py, test_project_declared_scripts.py, test_unknown_stops_its_own_fact_8185.py · #4938, #5517
+59. Step 5.1: `source.lang.unknown-stops-its-own-fact` · `llm/language_policy.py` · test: test_language_cascade_levels.py, test_project_declared_scripts.py, test_unknown_stops_its_own_fact_8185.py · #4938, #5517
+60. Step 5.1: `proto.value.one-resolver-with-language` · `llm/language_policy.py` · test: test_language_cascade_levels.py, test_project_declared_scripts.py, test_unknown_stops_its_own_fact_8185.py · #4938, #5517
+60b. Step 5.1b: `source.lang.one-chooser-everywhere`, `source.lang.one-route-resolves-and-puts`, `source.lang.a-persons-value-beats-detection` · `api/routes/document/source_settings.py` · test: test_source_settings_put_inherits_8401.py, test_a_persons_value_beats_detection_8401.py · #8401, #8352, #8392
+61. Step 5.2: `source.dir.per-segment`, `source.dir.ttb-lr` · `llm/language_policy.py` · test: test_a_line_without_letters_takes_its_pages_direction.py, test_direction_cascade.py, test_direction_ttb_lr_5173.py, test_many_languages_per_page.py, test_pagexml_read.py · #5087, #5173, #5006
+62. Step 5.2: `source.dir.above-the-line`, `source.dir.logical-order-stored` · `llm/language_policy.py` · test: test_a_line_without_letters_takes_its_pages_direction.py, test_direction_cascade.py, test_direction_ttb_lr_5173.py, test_many_languages_per_page.py, test_pagexml_read.py · #5087, #5173, #5006
+63. Step 5.3: `source.dir.order-follows-the-resolved-direction` · `api/routes/document/segment_readings.py`, `llm/language_policy.py` · test: test_a_line_reads_from_its_words.py, test_composed_keeps_the_separators_8185.py, test_order_follows_the_resolved_direction_8185.py · #5433
+64. Step 5.3: `source.reading.line-from-its-words` · `api/routes/document/segment_readings.py`, `llm/language_policy.py` · test: test_a_line_reads_from_its_words.py, test_composed_keeps_the_separators_8185.py, test_order_follows_the_resolved_direction_8185.py · #5433
+65. Step 5.3: `source.reading.composed-keeps-the-separators` · `api/routes/document/segment_readings.py`, `llm/language_policy.py` · test: test_a_line_reads_from_its_words.py, test_composed_keeps_the_separators_8185.py, test_order_follows_the_resolved_direction_8185.py · #5433
+66. Step 5.4: `source.lang.registries` · `llm/language_policy.py`, the importers in `formats/` · test: test_language_cascade_levels.py · #4938
+67. Step 5.5: `source.sign.declared`, `source.sign.list-authority` · `models/signs.py`, `api/routes/document/signs.py` · test: test_declared_signs.py · #4939
+68. Step 5.5: `source.sign.project-list` · `models/signs.py`, `api/routes/document/signs.py` · test: test_declared_signs.py · #4939
+69. Step 5.6: `source.lang.project-language-first`, `storage.mojibake-surface-only` · `recipes/names.py`, `llm/language_policy.py` · test: test_names_read_in_the_projects_language_5708.py · #5708, #3077
+70. Step 5.7: `source.fonts.per-script`, `source.fonts.chosen-at-three-levels` · `api/routes/system/fonts.py`; app `Models/TranscriptionFontStore.swift` · test: test_font_resolves_source_recipe_project.py, test_transcription_font_from_script_and_period.py · #5210
+71. Step 5.7: `source.fonts.every-script-of-the-project` · `api/routes/system/fonts.py`; app `Models/TranscriptionFontStore.swift` · test: test_font_resolves_source_recipe_project.py, test_transcription_font_from_script_and_period.py · #5210
+72. Step 5.8: `source.fonts.set-in-set-up-recipe-and-inspector`, `source.fonts.pane-keeps-size-only` · app `Models/TranscriptionFontStore.swift`, `Views/Shell/PaneHead/PaneChromeMenu.swift`, `Views/Inspector/Source/InspectorReadingEditor.swift` · test: FontChoiceSurfacesTests, PaneMenuOrderTests.swift, ReadingFontEverywhereTests, TranscriptionFontWiringShapeTests.swift · #5210
+73. Step 5.8: `source.fonts.drawn-the-same-everywhere` · app `Models/TranscriptionFontStore.swift`, `Views/Shell/PaneHead/PaneChromeMenu.swift`, `Views/Inspector/Source/InspectorReadingEditor.swift` · test: FontChoiceSurfacesTests, PaneMenuOrderTests.swift, ReadingFontEverywhereTests, TranscriptionFontWiringShapeTests.swift · #5210
+74. Step 6.1: `source.format.reuses-the-one-stream`, `source.format.corpus-fills-the-missing-shapes` · `export_service.py`, `api/routes/ingest/export.py` · test: test_formats_reuse_the_one_stream_4943.py · #4943, #5248, #4498
+75. Step 6.1: `survey.box-libraries-commentary` · `export_service.py`, `api/routes/ingest/export.py` · test: test_formats_reuse_the_one_stream_4943.py · #4943, #5248, #4498
+76. Step 6.2: `source.format.alto-in` · `formats/alto.py`, `api/routes/document/format_import.py` · test: test_alto.py, test_alto_malformed_geometry_8185.py · #4944
+77. Step 6.2: `source.format.round-trip-alto` · `formats/alto.py`, `api/routes/document/format_import.py` · test: test_alto.py, test_alto_malformed_geometry_8185.py · #4944
+78. Step 6.2: `source.format.alto-refuses-malformed-geometry` · `formats/alto.py`, `api/routes/document/format_import.py` · test: test_alto.py, test_alto_malformed_geometry_8185.py · #4944
+79. Step 6.3: `source.format.keeps-unrecognised` · `formats/alto.py`, `formats/pagexml.py`, `formats/hocr.py`, `formats/harness.py` · test: test_escriptorium.py, test_every_construct_is_classified_8185.py, test_hocr_and_yolo.py, test_import_into_library.py · needs an issue (#8185 tracks it)
+80. Step 6.3: `source.format.every-construct-is-classified` · `formats/alto.py`, `formats/pagexml.py`, `formats/hocr.py`, `formats/harness.py` · test: test_escriptorium.py, test_every_construct_is_classified_8185.py, test_hocr_and_yolo.py, test_import_into_library.py · needs an issue (#8185 tracks it)
+81. Step 6.5: `source.format.package-folder` · `importers/ingest.py`, `importers/interchange_pairing.py` · test: test_folder_of_images_and_layout.py, test_loose_files_dropped_together_pair.py, test_pairing_ignores_case.py · #5132
+82. Step 6.6: `source.format.round-trip-columnar` · `export_service.py`, `api/routes/ingest/export.py` · test: test_round_trip_columnar_4946.py · #4946
+83. Step 6.7: `source.format.w3c-in` · `formats/w3c_annotation.py` · test: test_w3c_in_4946.py · #4946
+84. Step 6.8: `source.format.geo-in`, `source.geo.iiif-georef-in` · `formats/iiif_georef.py`, `api/routes/document/georeference.py` · test: test_a_georeferencing_file_imports_as_a_pass.py, test_iiif_georef.py · #5125, #5126
+85. Step 6.9: `source.format.export-page-as-offers-every-choice` · `api/routes/ingest/export.py`; app the File menu's export command · test: test_export_page_as_offers_every_choice_5162.py · #5162
+86. Step 7.1: `source.editor.smooth-when-dense` · app `Views/Preview/ImageViewer/OCRGeometryOverlay.swift`, `Models/SegmentStore.swift`, `Services/SegmentService.swift` · test: DocumentBoxMappingTests.swift, test_one_resolver_every_consumer_8185.py, test_segment_redo_of_delete_translate_simplify.py, test_segment_undo_refuses_after_others_edit.py · #4940, #5142, #4954, #4957
+87. Step 7.1: `source.editor.overlay-moves-with-the-image` · app `Views/Preview/ImageViewer/OCRGeometryOverlay.swift`, `Models/SegmentStore.swift`, `Services/SegmentService.swift` · test: DocumentBoxMappingTests.swift, test_one_resolver_every_consumer_8185.py, test_segment_redo_of_delete_translate_simplify.py, test_segment_undo_refuses_after_others_edit.py · #4940, #5142, #4954, #4957
+88. Step 7.1: `source.app.overlays-draw-from-the-seam` · app `Views/Preview/ImageViewer/OCRGeometryOverlay.swift`, `Models/SegmentStore.swift`, `Services/SegmentService.swift` · test: DocumentBoxMappingTests.swift, test_one_resolver_every_consumer_8185.py, test_segment_redo_of_delete_translate_simplify.py, test_segment_undo_refuses_after_others_edit.py · #4940, #5142, #4954, #4957
+89. Step 7.1: `source.editor.redo-works` · app `Views/Preview/ImageViewer/OCRGeometryOverlay.swift`, `Models/SegmentStore.swift`, `Services/SegmentService.swift` · test: DocumentBoxMappingTests.swift, test_one_resolver_every_consumer_8185.py, test_segment_redo_of_delete_translate_simplify.py, test_segment_undo_refuses_after_others_edit.py · #4940, #5142, #4954, #4957
+90. Step 7.1: `source.store.read-through-one-resolver` · app `Views/Preview/ImageViewer/OCRGeometryOverlay.swift`, `Models/SegmentStore.swift`, `Services/SegmentService.swift` · test: DocumentBoxMappingTests.swift, test_one_resolver_every_consumer_8185.py, test_segment_redo_of_delete_translate_simplify.py, test_segment_undo_refuses_after_others_edit.py · #4940, #5142, #4954, #4957
+91. Step 7.2: `source.editor.library-lists-segments`, `source.editor.selection-like-preview` · app `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift` · test: test_scoped_segment_listing.py · #4941, #5215, #5207, #5236, #5288
+92. Step 7.2: `source.editor.thin-by-default`, `source.editor.multi-selection-moves-together` · app `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift` · test: test_scoped_segment_listing.py · #4941, #5215, #5207, #5236, #5288
+93. Step 7.2: `layers.boxes.visible-with-order-numbers` · app `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift` · test: test_scoped_segment_listing.py · #4941, #5215, #5207, #5236, #5288
+94. Step 7.3: `source.editor.join-group`, `source.editor.rotate-a-segment-as-one-action` · app `Models/SegmentEditRunner.swift`; `api/routes/document/segments.py` · test: PaintToolTests.swift, test_paint_fits_a_shape.py, test_segment_name.py · #5159, #6494, #5200, #6512, #6513
+95. Step 7.3: `source.editor.regions-in-colours`, `source.metadata.a-segment-has-a-name` · app `Models/SegmentEditRunner.swift`; `api/routes/document/segments.py` · test: PaintToolTests.swift, test_paint_fits_a_shape.py, test_segment_name.py · #5159, #6494, #5200, #6512, #6513
+96. Step 7.3: `source.editor.paint-fits-a-shape` · app `Models/SegmentEditRunner.swift`; `api/routes/document/segments.py` · test: PaintToolTests.swift, test_paint_fits_a_shape.py, test_segment_name.py · #5159, #6494, #5200, #6512, #6513
+97. Step 7.4: `source.editor.orders.a-secondary-order-can-be-deleted`, `source.compare.pick` · app `Views/Segments/SegmentsPaneView.swift`; `models/reading_orders.py` · test: ReadingOrderStoreTests.swift, SegmentsPaneHostingTests.swift, SegmentsPaneTests.swift, test_reading_orders.py · #4942, #5160, #5900
+98. Step 7.4: `source.compare.segments-mode` · app `Views/Segments/SegmentsPaneView.swift`; `models/reading_orders.py` · test: ReadingOrderStoreTests.swift, SegmentsPaneHostingTests.swift, SegmentsPaneTests.swift, test_reading_orders.py · #4942, #5160, #5900
+99. Step 7.5: `source.display.bounding-box-switch-works-on-a-pdf-page`, `source.select.one-selection-at-every-level` · app `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift`, `Models/SegmentHierarchy.swift`, `Views/Components/ReadingOrder/SegmentOutlineRow.swift` · test: BoxKeyIdentityTests.swift, RegionSelectionPerPaneTests.swift, SegmentKindIconTests.swift, SegmentKindSymbolTests.swift · #6520, #6516, #6510, #6519, #5020
+100. Step 7.5: `source.display.preview-path-ends-with-the-artefact`, `source.editor.kind-has-its-own-icon` · app `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift`, `Models/SegmentHierarchy.swift`, `Views/Components/ReadingOrder/SegmentOutlineRow.swift` · test: BoxKeyIdentityTests.swift, RegionSelectionPerPaneTests.swift, SegmentKindIconTests.swift, SegmentKindSymbolTests.swift · #6520, #6516, #6510, #6519, #5020
+101. Step 7.5: `source.editor.highlight-on-its-box` · app `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift`, `Models/SegmentHierarchy.swift`, `Views/Components/ReadingOrder/SegmentOutlineRow.swift` · test: BoxKeyIdentityTests.swift, RegionSelectionPerPaneTests.swift, SegmentKindIconTests.swift, SegmentKindSymbolTests.swift · #6520, #6516, #6510, #6519, #5020
+102. Step 7.6: `source.bar.every-verb-shown-grey-when-it-cannot-apply`, `source.display.the-pair-reads-alike` · app the Segments bar and `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift` · test: PreviewBoxesOnRenditionTests.swift, PreviewWorkModeToolsTests.swift, ReadingTreeTests.swift, SegmentPartOfTextMenuTests.swift · #6511, #6522, #6514, #6523, #6509
+103. Step 7.6: `source.bar.new-buttons-and-switches-have-unique-shortcuts`, `source.display.withdrawn-readings-are-shown-on-request` · app the Segments bar and `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift` · test: PreviewBoxesOnRenditionTests.swift, PreviewWorkModeToolsTests.swift, ReadingTreeTests.swift, SegmentPartOfTextMenuTests.swift · #6511, #6522, #6514, #6523, #6509
+104. Step 7.6: `prep.preview-draws-segments-on-the-selected-rendition` · app the Segments bar and `Views/Preview/ImageViewer/Regions/DocumentOverlay.swift` · test: PreviewBoxesOnRenditionTests.swift, PreviewWorkModeToolsTests.swift, ReadingTreeTests.swift, SegmentPartOfTextMenuTests.swift · #6511, #6522, #6514, #6523, #6509
+105. Step 7.7: `reader.edit.content-is-editable-by-line`, `segment-editor.char-positions-on-the-reading-model` · app `Models/SegmentEditRunner.swift`, `Views/Reader/Knowledge/ReaderTextEditRunner.swift` · test: test_a_line_without_letters_takes_its_pages_direction.py, test_reader_directions.py, test_vertical_pages_read_top_to_bottom.py · #5001, #5154, #5190, #5212, #5147
+106. Step 7.7: `reader.edit.an-unchanged-word-keeps-its-box`, `reader.edit.an-added-word-is-estimated` · app `Models/SegmentEditRunner.swift`, `Views/Reader/Knowledge/ReaderTextEditRunner.swift` · test: test_a_line_without_letters_takes_its_pages_direction.py, test_reader_directions.py, test_vertical_pages_read_top_to_bottom.py · #5001, #5154, #5190, #5212, #5147
+107. Step 7.7: `source.textedit.every-direction` · app `Models/SegmentEditRunner.swift`, `Views/Reader/Knowledge/ReaderTextEditRunner.swift` · test: test_a_line_without_letters_takes_its_pages_direction.py, test_reader_directions.py, test_vertical_pages_read_top_to_bottom.py · #5001, #5154, #5190, #5212, #5147
+108. Step 7.8: `source.lineeditor.one-path`, `source.lineeditor.on-the-image` · app `Views/Reader/Knowledge/ReaderTextEditRunner.swift`, `Views/Segments/CorrectThisLine.swift` · test: to write first · #5209, #5211, #5210
+109. Step 7.8: `source.fonts.bundled`, `source.lineeditor.strip` · app `Views/Reader/Knowledge/ReaderTextEditRunner.swift`, `Views/Segments/CorrectThisLine.swift` · test: to write first · #5209, #5211, #5210
+110. Step 8.1: `source.geo.gcp-is-a-segment`, `source.geo.crs-stored-as-wgs84` · `api/routes/document/georeference.py`, `formats/iiif_georef.py`, `formats/qgis_points.py` · test: test_a_control_point_has_a_place_on_the_earth.py, test_a_georeference_exports_from_the_library.py, test_a_georeferencing_file_imports_as_a_pass.py, test_iiif_georef.py · #4933, #5124, #5122, #5123
+111. Step 8.1: `source.geo.iiif-georef-out`, `source.geo.names-a-place` · `api/routes/document/georeference.py`, `formats/iiif_georef.py`, `formats/qgis_points.py` · test: test_a_control_point_has_a_place_on_the_earth.py, test_a_georeference_exports_from_the_library.py, test_a_georeferencing_file_imports_as_a_pass.py, test_iiif_georef.py · #4933, #5124, #5122, #5123
+112. Step 8.1: `source.geo.gcp-corrected-alone` · `api/routes/document/georeference.py`, `formats/iiif_georef.py`, `formats/qgis_points.py` · test: test_a_control_point_has_a_place_on_the_earth.py, test_a_georeference_exports_from_the_library.py, test_a_georeferencing_file_imports_as_a_pass.py, test_iiif_georef.py · #4933, #5124, #5122, #5123
+113. Step 8.2: `source.geo.names-over-time`, `source.geo.gazetteer-candidates` · `api/routes/document/georeference.py`; app `Views/Library/ViewModes/Dataset/Map/DatasetMapView.swift` · test: MapOverlayTests.swift, test_external_authority_reconciliation.py, test_gazetteer_candidates.py, test_places_over_time.py · #5120, #5127, #5169, #1755
+114. Step 8.2: `source.geo.overlay-drawn-over-the-contemporary-map`, `source.geo.geometry-over-time` · `api/routes/document/georeference.py`; app `Views/Library/ViewModes/Dataset/Map/DatasetMapView.swift` · test: MapOverlayTests.swift, test_external_authority_reconciliation.py, test_gazetteer_candidates.py, test_places_over_time.py · #5120, #5127, #5169, #1755
+115. Step 8.2: `source.geo.map-view-georeference-overlay` · `api/routes/document/georeference.py`; app `Views/Library/ViewModes/Dataset/Map/DatasetMapView.swift` · test: MapOverlayTests.swift, test_external_authority_reconciliation.py, test_gazetteer_candidates.py, test_places_over_time.py · #5120, #5127, #5169, #1755
+116. Step 9.1: `source.rights.one-check`, `source.rights.every-id-in-a-request-is-checked` · `models/rights.py`, `api/routes/document/rights.py` · test: test_holds_close_6320.py, test_rights_enforcement.py, test_rights_records.py · #4953, #4958, #5182
+117. Step 9.1: `source.rights.claims-with-only-denied-evidence-are-hidden`, `source.rights.who-acts` · `models/rights.py`, `api/routes/document/rights.py` · test: test_holds_close_6320.py, test_rights_enforcement.py, test_rights_records.py · #4953, #4958, #5182
+118. Step 10.1: `source.train.cost-before-training`, `source.model.partial-download-is-not-installed` · `recipes/discovery.py`, `recipes/assemble.py` · test: DecodeErrorWordsTests.swift, test_partial_download_is_not_installed_5857.py, test_saved_recipe_decodes_as_the_app_does_2026_10_19.py, test_start_offers_a_partial_reader_5857.py · #5692, #5857, #5838, #5830, #5885
+119. Step 10.1: `source.find.step-names-who-can-do-it`, `source.onboard.reader-machine` · `recipes/discovery.py`, `recipes/assemble.py` · test: DecodeErrorWordsTests.swift, test_partial_download_is_not_installed_5857.py, test_saved_recipe_decodes_as_the_app_does_2026_10_19.py, test_start_offers_a_partial_reader_5857.py · #5692, #5857, #5838, #5830, #5885
+120. Step 10.1: `source.project.setup-reads-back-whole` · `recipes/discovery.py`, `recipes/assemble.py` · test: DecodeErrorWordsTests.swift, test_partial_download_is_not_installed_5857.py, test_saved_recipe_decodes_as_the_app_does_2026_10_19.py, test_start_offers_a_partial_reader_5857.py · #5692, #5857, #5838, #5830, #5885
+121. Step 10.2: `source.onboard.stages.mixed-writing-per-region`, `source.onboard.stages.layout-forms` · `recipes/sorting.py`, `recipes/start.py` · test: IntoWhatRunsTests.swift, test_a_chosen_reader_replaces_the_reader_set_6121.py, test_layout_forms_mixed_writing_model_links_5802.py, test_reader_per_material_to_spec.py · #5802, #5829, #6121
+122. Step 10.2: `source.onboard.stages.step-names-its-model`, `source.onboard.auto.reader-per-material` · `recipes/sorting.py`, `recipes/start.py` · test: IntoWhatRunsTests.swift, test_a_chosen_reader_replaces_the_reader_set_6121.py, test_layout_forms_mixed_writing_model_links_5802.py, test_reader_per_material_to_spec.py · #5802, #5829, #6121
+123. Step 10.3: `source.try.compare-in-setup-works`, `source.onboard.stages.try-waiting-says-why` · `recipes/discovery.py`, `recipes/start.py` · test: StageTryProgressTests.swift, test_compare_in_setup_works_5727.py, test_step_choices_on_the_plan.py, test_try_progress_in_place_5855.py · #5727, #5837, #5855, #5856, #5808
+124. Step 10.3: `source.onboard.stages.try-progress-in-place`, `source.onboard.stages.compare-results-per-model` · `recipes/discovery.py`, `recipes/start.py` · test: StageTryProgressTests.swift, test_compare_in_setup_works_5727.py, test_step_choices_on_the_plan.py, test_try_progress_in_place_5855.py · #5727, #5837, #5855, #5856, #5808
+125. Step 10.4: `source.onboard.stages.kinds-are-open-ended`, `source.onboard.your-material-waits` · `recipes/names.py`, `recipes/hands.py`, `recipes/assemble.py` · test: test_hands_are_hands_5836.py, test_no_material_refused_5813.py, test_open_ended_stage_questions_5805.py, test_setup_samples_5668.py · #5805, #5813, #5834, #5836, #5887
+126. Step 10.4: `source.onboard.list-sources-shown`, `source.onboard.material.which-hand` · `recipes/names.py`, `recipes/hands.py`, `recipes/assemble.py` · test: test_hands_are_hands_5836.py, test_no_material_refused_5813.py, test_open_ended_stage_questions_5805.py, test_setup_samples_5668.py · #5805, #5813, #5834, #5836, #5887
+127. Step 10.4: `source.onboard.stages.shapes-overlap-needs-shapes` · `recipes/names.py`, `recipes/hands.py`, `recipes/assemble.py` · test: test_hands_are_hands_5836.py, test_no_material_refused_5813.py, test_open_ended_stage_questions_5805.py, test_setup_samples_5668.py · #5805, #5813, #5834, #5836, #5887
+128. Step 10.5: `source.onboard.first-launch-three-screens`, `source.onboard.ready-speaks-plainly` · `recipes/assemble.py`; app `Views/Onboarding/RecipeReadyFields.swift` · test: FirstRunStepSelectionTests.swift, SetUpSheetEnvironmentTests.swift, test_ready_speaks_plainly_5801.py · #5828, #5801, #5840, #5886, #6260
+129. Step 10.5: `source.onboard.ready.grouped-sections`, `source.onboard.setup-sheet-has-the-projects-services` · `recipes/assemble.py`; app `Views/Onboarding/RecipeReadyFields.swift` · test: FirstRunStepSelectionTests.swift, SetUpSheetEnvironmentTests.swift, test_ready_speaks_plainly_5801.py · #5828, #5801, #5840, #5886, #6260
+130. Step 10.5: `source.onboard.estimate-rows-are-per-step` · `recipes/assemble.py`; app `Views/Onboarding/RecipeReadyFields.swift` · test: FirstRunStepSelectionTests.swift, SetUpSheetEnvironmentTests.swift, test_ready_speaks_plainly_5801.py · #5828, #5801, #5840, #5886, #6260
+131. Step 10.6: `source.onboard.credits.link-source-and-licence`, `source.recipe.train-offered-once-ready` · `recipes/examples.py`; app `Views/Onboarding/` · test: ModelRowWordsTests.swift, StageShowcaseTests.swift, test_credits_and_examples_5803.py, test_model_row_words_5812.py · #5803, #5804, #5812, #6095
+132. Step 10.6: `source.find.model-row-words`, `source.items.icon-filmstrip-holds-through-a-pinch` · `recipes/examples.py`; app `Views/Onboarding/` · test: ModelRowWordsTests.swift, StageShowcaseTests.swift, test_credits_and_examples_5803.py, test_model_row_words_5812.py · #5803, #5804, #5812, #6095
+133. Step 11.1: `catalogue.model-entry-is-concise`, `catalogue.folder-description-fields` · `llm/catalogue_lint.py`, `recipes/catalogue_step.py` · test: test_catalogue_counts_its_folders_when_it_starts_6275.py, test_catalogue_lint_5968.py, test_catalogue_stage_6087.py, test_folder_description_marker_language.py · #5968, #6169, #6277, #6275
+134. Step 11.1: `catalogue.no-ai-analysis` · `llm/catalogue_lint.py`, `recipes/catalogue_step.py` · test: test_catalogue_counts_its_folders_when_it_starts_6275.py, test_catalogue_lint_5968.py, test_catalogue_stage_6087.py, test_folder_description_marker_language.py · #5968, #6169, #6277, #6275
+135. Step 11.2: `catalogue.export.access-points-typed-by-the-graph`, `catalogue.fields-parse-risk` · `api/routes/document/documents.py` (`promote_catalogue`), `api/routes/ingest/export.py` · test: CatalogueExportCommandTests.swift, test_catalogue_access_points_typed.py, test_catalogue_date_edit_group.py, test_catalogue_stage_optional_fields.py · #6282, #6267, #6270
+136. Step 11.2: `catalogue.table.date-edit-keeps-the-group`, `catalogue.export.new-optional-fields` · `api/routes/document/documents.py` (`promote_catalogue`), `api/routes/ingest/export.py` · test: CatalogueExportCommandTests.swift, test_catalogue_access_points_typed.py, test_catalogue_date_edit_group.py, test_catalogue_stage_optional_fields.py · #6282, #6267, #6270
+137. Step 11.2: `catalogue.export.app-doors` · `api/routes/document/documents.py` (`promote_catalogue`), `api/routes/ingest/export.py` · test: CatalogueExportCommandTests.swift, test_catalogue_access_points_typed.py, test_catalogue_date_edit_group.py, test_catalogue_stage_optional_fields.py · #6282, #6267, #6270
+138. Step 12.1: `decipher.mark.before-sign`, `decipher.list.several` · `models/signs.py`, `api/routes/document/signs.py` · test: to write first · #5329, #5330, #5331
+139. Step 12.1: `decipher.parts.distribution-test`, `decipher.ident.is-a-judgement` · `models/signs.py`, `api/routes/document/signs.py` · test: to write first · #5329, #5330, #5331
+140. Step 12.1: `decipher.list.versioned` · `models/signs.py`, `api/routes/document/signs.py` · test: to write first · #5329, #5330, #5331
+141. Step 12.2: `decipher.model.detect`, `decipher.seq.counts` · `models/signs.py`, a new analysis module beside it · test: to write first · #5332, #5333, #5334
+142. Step 12.2: `decipher.known.values`, `decipher.model.classify` · `models/signs.py`, a new analysis module beside it · test: to write first · #5332, #5333, #5334
+143. Step 12.2: `decipher.seq.ngrams` · `models/signs.py`, a new analysis module beside it · test: to write first · #5332, #5333, #5334
+144. Step 12.3: `decipher.see.correct-in-any-view`, `decipher.share.package` · `models/signs.py`; app a sign view · test: to write first · #5339, #5335, #5366
+145. Step 12.3: `decipher.source.3d-and-rti`, `decipher.see.instance-sheet` · `models/signs.py`; app a sign view · test: to write first · #5339, #5335, #5366
+146. Step 12.3: `decipher.share.publish` · `models/signs.py`; app a sign view · test: to write first · #5339, #5335, #5366
+
+Needs an issue (the manager files these; each step's own behaviour ids are its scope, and #8185 only tracks the review):
+
+- Step 1.1, the authoritative record and its one resolver (`source.store.authoritative-record`, `source.store.one-resolver`, `source.one-store`).
+- Step 1.2, the anchor migration (`source.builds-on-the-anchor`).
+- Step 3.2, the span checked and offsets in UTF-16 (`source.point.span-is-checked`, `source.point.offsets-are-utf16`, with `source.point.by-id-or-span` and `source.point.anchor-names-its-segment`).
+- Step 4.3, a correction moves its stretches (`source.reading.correction-moves-its-stretches`, `source.reading.stretch-names-its-reading`).
+- Step 6.3, every construct classified (`source.format.every-construct-is-classified`, `source.format.keeps-unrecognised`).
+- `segment-metadata.md` Step 1.2, left out as one predicate following the parent (`source.metadata.left-out-one-predicate`, `source.metadata.left-out-follows-the-parent`).
+
 Every open issue of the milestone has its step here, so `builder milestone source-model` places it (written out
 2026-12-05 from the Slice plan above, the slice files' behaviour lines and the list of the milestone's open issues of
 that day). How to read it:
@@ -1087,6 +1282,9 @@ that day). How to read it:
   behaviour line those issues are cited on. Its `Behaviours` line names at most five of them (the build-order guard's
   cap), the first line of each issue first; `Lines in` names the files that hold the rest. No step adds a behaviour:
   each id is a line of the file named.
+- **#8185 is a tracking reference, not a scope.** It is the source model review, cited on Steps 1.1, 1.2, 3.2, 4.3,
+  5.1, 5.3, 6.2, 6.3 and 7.1. For those steps the behaviour ids on the `Behaviours` line are the step: a step citing
+  #8185 builds those ids and nothing else that cites #8185, and it is complete when they are.
 - **`Tests`** are the files those lines name; where they name none the step writes the test first.
 - **Size** is M throughout: the steps were not sized one by one. The steps split or added on 2026-12-19 from the
   source model review (#8185) are Size S, one day each.
@@ -1104,7 +1302,7 @@ that day). How to read it:
 
 #### Step 0.2 — The store survives a spilled query (#6272)
 - Behaviours: `source.store.duckdb-spill-survives-a-query`
-- Tests: test_duckdb_spill_survives_a_query_6272.py (to write)
+- Tests: fichero-server/tests/unit/db/test_duckdb_spill_survives_a_query_6272.py
 - Lines in: `source-model.md`
 - Size: S
 
@@ -1123,14 +1321,14 @@ that day). How to read it:
 ### Stage 1 — The foundation
 
 #### Step 1.1 — One store: the authoritative record, read through one resolver (#8185)
-- Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.read-through-one-resolver`
-- Tests: test_one_store_authoritative_record_8185.py (to write), test_one_resolver_every_consumer_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
-- Lines in: `source-model.md` (the engine's store; Step 7.1 is only the app reading through it)
+- Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.one-resolver`
+- Tests: test_one_store_authoritative_record_8185.py (to write), test_one_resolver_engine_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
+- Lines in: `source-model.md` (the engine's persistence and its one resolver; the app's fallback removal and the cross-surface acceptance are Step 7.1)
 - Size: S
 
 #### Step 1.2 — The anchor migration: every reading and fact anchored to its segment (#8185)
 - Behaviours: `source.builds-on-the-anchor`
-- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py
+- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, test_anchor_migration_8185.py (to write)
 - Lines in: `source-model.md`
 - Depends on: 1.1
 - Size: S
@@ -1254,6 +1452,12 @@ that day). How to read it:
 - Lines in: `languages-scripts-signs.md`, `attributes-and-prototypes.md`
 - Size: S
 
+#### Step 5.1b — One language-and-script chooser, one route, a person's value beats detection (#8401, #8352, #8392)
+- Behaviours: `source.lang.one-chooser-everywhere`, `source.lang.one-route-resolves-and-puts`, `source.lang.a-persons-value-beats-detection`
+- Tests: test_source_settings_put_inherits_8401.py (to write), test_a_persons_value_beats_detection_8401.py (to write), LanguageScriptChooserUsageTests.swift (to write), LanguageScriptChooserTests.swift (to write)
+- Lines in: `languages-scripts-signs.md`
+- Size: M
+
 #### Step 5.2 — Direction: per segment, top-to-bottom, above the line, logical order stored (#5087, #5173, #5006)
 - Behaviours: `source.dir.per-segment`, `source.dir.ttb-lr`, `source.dir.above-the-line`, `source.dir.logical-order-stored`
 - Tests: tests/unit/llm/test_direction_cascade.py, tests/unit/api/test_many_languages_per_page.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, fichero-server/tests/unit/llm/test_direction_ttb_lr_5173.py, tests/unit/formats/test_pagexml_read.py
@@ -1364,10 +1568,10 @@ that day). How to read it:
 
 ### Stage 7 — The segment editor (slices 12, 13 and 13b)
 
-#### Step 7.1 — The speed trial (a hard gate), the app's one store of segments, redo (#4940, #5142, #4954, #4957, #5020)
-- Behaviours: `source.editor.smooth-when-dense`, `source.editor.overlay-moves-with-the-image`, `source.app.overlays-draw-from-the-seam`, `source.editor.redo-works`, `source.editor.highlight-on-its-box`
-- Tests: fichero/Tests/Unit/general/Views/Preview/DocumentBoxMappingTests.swift, fichero-server/tests/unit/api/test_segment_undo_refuses_after_others_edit.py, fichero-server/tests/unit/api/test_segment_redo_of_delete_translate_simplify.py, fichero/Tests/Unit/general/Models/RegionSelectionPerPaneTests.swift
-- Lines in: `segment-editor.md`
+#### Step 7.1 — The speed trial (a hard gate), the app's one store of segments, redo (#4940, #5142, #4954, #4957, #8185)
+- Behaviours: `source.editor.smooth-when-dense`, `source.editor.overlay-moves-with-the-image`, `source.app.overlays-draw-from-the-seam`, `source.editor.redo-works`, `source.store.read-through-one-resolver`
+- Tests: fichero/Tests/Unit/general/Views/Preview/DocumentBoxMappingTests.swift, fichero-server/tests/unit/api/test_segment_undo_refuses_after_others_edit.py, fichero-server/tests/unit/api/test_segment_redo_of_delete_translate_simplify.py, test_one_resolver_every_consumer_8185.py (to write)
+- Lines in: `segment-editor.md`, `source-model.md` (the app's fallback removal and the cross-surface acceptance; `source.editor.highlight-on-its-box` moved to Step 7.5 to keep five)
 - Size: M
 
 #### Step 7.2 — The editor in the Source view: one overlay, selection and handles, what is drawn at rest (#4941, #5215, #5207, #5236, #5288)
@@ -1388,10 +1592,10 @@ that day). How to read it:
 - Lines in: `segment-editor.md`, `segment-editor-crud.md`
 - Size: M
 
-#### Step 7.5 — What the Preview shows: the PDF page, one selection at every level, the path, kind icons (#6520, #6516, #6510, #6519)
-- Behaviours: `source.display.bounding-box-switch-works-on-a-pdf-page`, `source.select.one-selection-at-every-level`, `source.display.preview-path-ends-with-the-artefact`, `source.editor.kind-has-its-own-icon`
-- Tests: fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift, fichero/Tests/Unit/general/Models/SegmentKindSymbolTests.swift, SegmentKindIconTests.swift
-- Lines in: `segments-bar-and-display.md`, `segment-editor-crud.md`
+#### Step 7.5 — What the Preview shows: the PDF page, one selection at every level, the path, kind icons, the highlight on its box (#6520, #6516, #6510, #6519, #5020)
+- Behaviours: `source.display.bounding-box-switch-works-on-a-pdf-page`, `source.select.one-selection-at-every-level`, `source.display.preview-path-ends-with-the-artefact`, `source.editor.kind-has-its-own-icon`, `source.editor.highlight-on-its-box`
+- Tests: fichero/Tests/Unit/general/Models/RegionSelectionPerPaneTests.swift, fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift, fichero/Tests/Unit/general/Models/SegmentKindSymbolTests.swift, SegmentKindIconTests.swift
+- Lines in: `segments-bar-and-display.md`, `segment-editor-crud.md`, `segment-editor.md`
 - Size: M
 
 #### Step 7.6 — The Segments bar: every verb shown, the pair, the shortcuts, regions on another rendition (#6511, #6522, #6514, #6523, #6509)
@@ -1513,16 +1717,22 @@ that day). How to read it:
 | `source.one-store` | fichero-server/tests/unit/api/test_segments_route.py (engine); fichero/Tests/Unit/general/Models/SegmentMappingTests.swift (app) |
 | `source.builds-on-the-anchor` | fichero-server/tests/unit/api/test_readings_across_split_and_merge.py |
 | `source.model.one-line-pass` | fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py |
+| `source.store.authoritative-record` | test_one_store_authoritative_record_8185.py (to write) |
+| `source.store.one-resolver` | test_one_resolver_engine_8185.py (to write) |
+| `source.store.read-through-one-resolver` | test_one_resolver_every_consumer_8185.py (to write) |
 
 ## Test matrix
 
-The foundation's own three behaviours; the legs of every other behaviour are in its slice file's matrix.
+The foundation's own six behaviours; the legs of every other behaviour are in its slice file's matrix.
 
 | Behaviour | Unit | Click-around | Notes |
 | --- | --- | --- | --- |
 | `source.one-store` | `test_segments_route.py` (engine), `SegmentMappingTests.swift` (app) | not needed | A second store is a source-level fact, not a screen one. |
 | `source.builds-on-the-anchor` | `test_readings_across_split_and_merge.py` | not needed | The anchor is an engine fact; screens only draw from it. |
 | `source.model.one-line-pass` | `test_one_line_pass_read_many.py` | needed | Only a page shows that a second reader adds readings to the same lines and never a second line pass. |
+| `source.store.authoritative-record` | `test_one_store_authoritative_record_8185.py` (to write) | not needed | Where a segment is kept is an engine fact. |
+| `source.store.one-resolver` | `test_one_resolver_engine_8185.py` (to write) | not needed | The engine's consumers compared by segment id on a truth-eligible fixture. |
+| `source.store.read-through-one-resolver` | `test_one_resolver_every_consumer_8185.py` (to write) | needed | The Source view, the Reader and the Inspector are screens; only they show the app keeps no fallback. |
 
 ## Plain-word glossary
 
@@ -1752,8 +1962,13 @@ action record holding a researcher's words is ruled out.
   the manager. An embed that carries on after the close fails cleanly on its next statement. Closing twice is
   harmless. `db_manager.close_database` takes the library out under its lock and closes it outside. *Test:*
   `fichero-server/tests/unit/db/test_close_closes_the_embed_worker_6238.py::test_closing_a_library_closes_the_embed_worker_it_opened`, `::test_a_close_while_the_library_is_mid_statement_waits_for_it`.
-- `source.store.duckdb-spill-survives-a-query` — **[GAP]** (#6272) a query that spills to DuckDB's temp directory keeps its spill
+- `source.store.duckdb-spill-survives-a-query` — **[OK]** (#6272) a query that spills to DuckDB's temp directory keeps its spill
   file until the query ends: GET children of a large folder must not return 500 "Could not read enough bytes". Not reproduced or built.
+  Built: reproduced; every instance spilled into the one `fichero-duckdb-spill` folder, and DuckDB names its spill files the
+  same in each (`duckdb_temp_storage_DEFAULT-0.tmp`), so a second library that spilled and closed overwrote and then
+  deleted the first one's files mid-query. Each instance now spills into a folder of its own under it
+  (`duckdb_session.instance_spill_directory`: the process id, a hash of the file and the folder's name), which DuckDB
+  makes and removes at close. *Test:* `fichero-server/tests/unit/db/test_duckdb_spill_survives_a_query_6272.py::test_a_spilled_query_reads_to_the_end_while_another_library_spills_and_closes`.
 - `source.store.a-closed-database-stays-closed` — **[OK]** (#6238) a `Database` that was closed refuses every later
   statement with DuckDB's closed-connection error and never reopens: DuckDB reads "closed" as "invalidated", and the
   reconnect that answers an invalidated connection refuses one the library closed. A store outlives a close and reopen
@@ -1781,7 +1996,7 @@ Each line: the question, the options, the pick. Lines 1 to 5 of the same kind, f
 3. **Seven UX-gap issues look built.** `build-notes-ux-wiring.md` records commits and a test for #5149, #5152, #5153, #5156, #5157, #5158 and #5163, and each is item 2 to 8 or 21 of its own checklist for the running app. Options: (a) close each once its checklist item is seen in the running app; (b) close now on the recorded tests; (c) keep open. Pick: (a).
 4. **#5201 looks built.** `line-editor.md` says the Inspector's Edit… on the reading that counts is built (`InspectorReadingEdit`, with `InspectorEditReadingTests`). Options: (a) close after one look in the running app; (b) keep open. Pick: (a).
 5. **Issues whose titles still ask for a ruling.** #5067, #5078, #5090, #5097 and #5115 ask for a ruling, #4942 and #4953 say they are blocked on the maintainer, #3077 is held for confirmation, and #5232 opens with "Rule on". A spec line names each; this audit did not read whether each has since been answered. Options: (a) the manager brings them four at a time; (b) leave them until their slice is reached. Pick: (a) for #5078, #5067 and #5115, which other open issues build on; (b) for the rest.
-6. **Risk to data, already specified.** #5906 (copy into a project repoints the source pages; `source.copy.source-is-read-only`, PARTIAL), #5181 and #5182 (stores and knowledge-graph reads a page deny does not reach; `rights-and-access.md`) and #4498 (four cloud-backed libraries never surveyed for commentary; `survey.box-libraries-commentary`) each have a line and no build step ahead of feature work. Options: (a) move them ahead of the milestone's feature issues; (b) leave the order as it is. Pick: (a) for #5906, (b) for the others until the claims question of #4953 is answered.
+6. **Risk to data, already specified.** #5906 (copy into a project repoints the source pages; `source.copy.source-is-read-only`, [OK] since its test ran, Step 0.1), #5181 and #5182 (stores and knowledge-graph reads a page deny does not reach; `rights-and-access.md`) and #4498 (four cloud-backed libraries never surveyed for commentary; `survey.box-libraries-commentary`) each have a line and no build step ahead of feature work. Options: (a) move them ahead of the milestone's feature issues; (b) leave the order as it is. Pick: (a) for #5906, (b) for the others until the claims question of #4953 is answered.
 
 ### For the owner, from the Build order of 2026-12-05
 

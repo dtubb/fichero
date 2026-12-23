@@ -172,12 +172,12 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
 
 ### A. The contract
 
-- `stepcontract.every-step-declares-six` — **[GAP]** (#5941, #5337) every model-capable job in the job registry
+- `stepcontract.every-step-declares-six` — **[GAP]** (#5941, #5337, #8125) every model-capable job in the job registry
   carries one typed contract with six parts: its output unit; its correction gestures, each naming the audited action
   and the surface; where its ground truth is kept; its held-out unit (page or decision); its error measure and the
   scorer that computes it; and whether it can be distilled, trained, both, or neither with the reason in words. One
   read returns every step's contract. *Test (to write):* test_step_contract.py (each of the six flagship steps reads
-  back with six filled parts; "neither" without a reason is refused).
+  back with six filled parts; "neither" without a reason is refused). **Built** (#8125): the two pilot steps, Names and Modernize, declare theirs in `recipes/jobs.py` with the missing pieces named. **Not built**: the other steps.
 - `stepcontract.recipe-refuses-a-step-without-one` — **[GAP]** (#5941) a model-capable job with no contract, or with a
   part left empty, cannot be registered or added to a recipe: the engine refuses in words that name the job and the
   missing part, and a test walks the registry and fails for any such job. *Test (to write):*
@@ -218,6 +218,9 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   name. Owed: the same function for readings, names, statements, concept marks and spelling groupings, the cut by
   hand, and the guard. *Test (to write):*
   test_step_ground_truth_reader.py (six steps, one function; a builder that reads another path fails a guard).
+  Built also for modernizing: `training/modernization_set.py` `build_modernization_set` pairs a page's source reading with
+  the reading a person marked ground truth, for one target (fichero-server/tests/unit/training/test_modernization_set.py);
+  it reads `ground_truth_at` and `retracted_at` off the rows itself, a second path until the one function exists.
 - `correct.truth.unsure-teaches-nothing` — **[GAP]** (#5545, #4692) for every step, "cannot tell" and "unsure" are
   kept and counted, are in no training set and no fit, and are scored as neither right nor wrong. *Test (to write):*
   test_unsure_teaches_nothing.py.
@@ -260,12 +263,17 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   fichero-server/tests/unit/knowledge/test_check_set_held_out.py. Owed: the unit read from each step's contract (none exists,
   `stepcontract.every-step-declares-six`), and the whole-page draw for names. *Test (to write):*
   test_held_out_unit_per_step.py (each step draws over its declared unit; the same unit draws the same way twice).
+  Built also: the modernization set splits by page from the kept draws (`held_out.drawn`)
+  (fichero-server/tests/unit/training/test_modernization_set.py).
 - `measure.error.per-step-hand-project` — **[GAP]** (#5441, #5545) one engine answer gives, for a step, its error by
   the contract's scorer on the report half: for the project, and per hand where the step has hands, each with its
   range, the number of held-out units behind it, the reference's kind (a person's, or a model's and then called
   agreement, `hands.truth.every-figure-says-its-reference`) and the date. Under the minimum the answer is "too few to
   say" with the count. *Test (to write):* test_step_error_answer.py (two hands, one under the minimum: one figure
   with a range, one "too few").
+  Built also for modernizing: `training/modernization_score.py` `score_candidates` gives each candidate's pooled CER on
+  the same held-out pairs of the modernization set under a named policy (fichero-server/tests/unit/training/test_modernization_score.py);
+  no range, hand split or minimum yet.
 - `measure.error.range-is-stated` — **[GAP]** (#5441, #6763) every error figure carries a range at the app's one
   level: Wilson's interval for a share, a bootstrap over held-out pages for CER and WER. A figure is never shown
   without it. *Test (to write):* test_error_range.py (known counts give the known interval; a single page gives "too

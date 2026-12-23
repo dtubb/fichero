@@ -1,0 +1,32 @@
+"""`[train.<area>]` tables: the boarding settings of one area (local.train.settings-per-area)."""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+AREAS = ("docs", "app", "other")
+AREA_KEYS = ("min_steps", "max_wait_min", "gather_min", "lone_wait_min", "max_steps")  # what an area table may set; the rest of [train] is shared
+
+
+def parse(t: dict) -> dict:
+    """{area: {key: number}} from the area tables of `[train]`; a table with a key outside AREA_KEYS refuses."""
+    for a in AREAS:
+        if not isinstance(t.get(a, {}), dict) or (bad := sorted(set(t.get(a, {})) - set(AREA_KEYS))):
+            raise ValueError(f"harness.toml [train.{a}]: a table of {', '.join(AREA_KEYS)} only" + (f" (unknown keys {bad})" if isinstance(t.get(a, {}), dict) else ""))
+    return {a: {k: (int if k in ("min_steps", "max_steps") else float)(v) for k, v in t[a].items()} for a in AREAS if a in t}
+
+
+def overlay(cfg, area: str):
+    """`cfg` with the area table's keys laid over it ("" or an area with no table: unchanged)."""
+    return replace(cfg, areas={}, **cfg.areas[area]) if cfg.areas.get(area) else cfg
+
+
+def apply(cfg, t: dict):
+    """`cfg` with the area tables of `t` set, after checking the wait and step limits of the shared config and of each area's."""
+    cfg = replace(cfg, areas=parse(t))
+    for name, c in (("", cfg), *((f".{a}", overlay(cfg, a)) for a in cfg.areas)):
+        if not (0 <= c.gather_min <= c.max_wait_min and 0 <= c.lone_wait_min <= c.max_wait_min):
+            raise ValueError(f"harness.toml [train{name}]: gather_min and lone_wait_min are 0 (off) to max_wait_min minutes")
+        if c.min_steps < 1 or c.max_steps < 1 or c.max_wait_min <= 0:
+            raise ValueError(f"harness.toml [train{name}]: min_steps and max_steps are at least 1 and max_wait_min above 0")
+    return cfg

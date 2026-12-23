@@ -533,6 +533,19 @@ extension LibraryView {
                 }
             }
         }
+        if featureManager.isWorkflowRunOnSelectionEnabled, !runAloneTools.isEmpty,
+           let service = activeLibraryReference?.workflowStore.executionService {
+            let ids = selectedDocuments.map(\.id)
+            target.runAlone = RunToolAloneVerbs(tools: runAloneTools, documents: selectedDocuments) { toolName in
+                Task { @MainActor in
+                    do {
+                        _ = try await service.runToolAlone(toolName: toolName, documentIds: ids)
+                    } catch {
+                        ErrorService.shared.reportError(error)
+                    }
+                }
+            }
+        }
         if let onAddToChat, selectedDocuments.contains(where: { $0.docType != .folder }) {
             target.addToChat = { onAddToChat() }
         }

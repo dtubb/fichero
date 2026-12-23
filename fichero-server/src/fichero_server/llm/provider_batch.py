@@ -13,9 +13,12 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import json
+import os
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterable, Iterator
+
+from fichero_server.llm.cloud_pages import shared_prefix, text_blocks
 
 #: Pages of one step on one cloud model in one run from which the step goes as a batch (ruling 4, 2026-10-28):
 #: below it, plain calls finish sooner and the saving is cents. ponytail: re-set from step 2's real runs.
@@ -33,6 +36,8 @@ class BatchRequest:
     key: str
     prompt: str
     images: tuple[str, ...] = ()
+    #: The start of `prompt` every page of the step sends unchanged (`cloud_pages.shared_prefix`); empty when none.
+    prefix: str = ""
 
 
 @dataclass(frozen=True)
@@ -57,21 +62,23 @@ def request_bytes(request: BatchRequest) -> int:
     return len(request.prompt.encode()) + sum(len(image) for image in request.images) + len(request.key)
 
 
-def cut_to_cap(requests: list[BatchRequest], *, cap_bytes: int, max_requests: int | None = None) -> list[list[BatchRequest]]:
-    """The requests in order, cut into as many batches as the provider's byte cap (and request count) allow."""
-    out: list[list[BatchRequest]] = []
+def chunks(requests: Iterable[BatchRequest], *, cap_bytes: int, max_requests: int | None = None) -> Iterator[list[BatchRequest]]:
+    """The requests in order, cut into as many batches as the provider's byte cap (and request count) allow, one batch
+    at a time: a batch is built only when the caller asks for it."""
+    batch: list[BatchRequest] = []
     size = 0
     for request in requests:
         n = request_bytes(request)
         if n > cap_bytes:  # the provider would refuse the whole batch for it
             raise ValueError(f"one page's request is {n:,} bytes, larger than the provider's {cap_bytes:,}-byte batch cap: "
                              "send it as a plain call or make its picture smaller")
-        if not out or size + n > cap_bytes or (max_requests and len(out[-1]) >= max_requests):
-            out.append([])
-            size = 0
-        out[-1].append(request)
+        if batch and (size + n > cap_bytes or (max_requests and len(batch) >= max_requests)):
+            yield batch
+            batch, size = [], 0
+        batch.append(request)
         size += n
-    return out
+    if batch:
+        yield batch
 
 
 def _is_gone(exc: Exception) -> bool:
@@ -91,6 +98,7 @@ class AnthropicBatches:
 
     name = "Anthropic"
     cap_bytes = ANTHROPIC_CAP_BYTES
+    max_requests = ANTHROPIC_MAX_REQUESTS
 
     def __init__(self, client: Any):
         self.client = client
@@ -101,9 +109,11 @@ class AnthropicBatches:
             raise ValueError(f"Anthropic refuses a custom_id that is not 1-64 letters, digits, _ or -: {bad[0]!r}")
         made = self.client.messages.batches.create(requests=[
             {"custom_id": r.key, "params": {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": [
+                # The shared instructions first and cache-marked, then the page's own text, then its pictures: the
+                # order and marker a plain call sends (`llm.vision`), so every page of the batch reads the same prefix.
+                *text_blocks(r.prompt, "anthropic", prefix=r.prefix),
                 *({"type": "image", "source": {"type": "base64", "media_type": media, "data": data}}
-                  for media, data in map(_split_data_uri, r.images)),
-                {"type": "text", "text": r.prompt}]}]}}
+                  for media, data in map(_split_data_uri, r.images))]}]}}
             for r in requests])
         return {"batch_id": made.id}
 
@@ -162,9 +172,11 @@ class OpenAIBatches:
 
     def submit(self, model: str, requests: list[BatchRequest], *, max_tokens: int) -> dict[str, str]:
 
+        from fichero_server.llm.vision_call import image_part
+
         lines = [json.dumps({"custom_id": r.key, "method": "POST", "url": self.endpoint, "body": {
             "model": model, "max_completion_tokens": max_tokens, "messages": [{"role": "user", "content": [
-                {"type": "text", "text": r.prompt}, *({"type": "image_url", "image_url": {"url": i}} for i in r.images)]}]}})
+                {"type": "text", "text": r.prompt}, *(image_part(i, "openai") for i in r.images)]}]}})
             for r in requests]
         uploaded = self.client.files.create(file=("fichero-batch.jsonl", "\n".join(lines).encode()), purpose="batch")
         made = self.client.batches.create(input_file_id=uploaded.id, endpoint=self.endpoint, completion_window="24h")
@@ -323,14 +335,38 @@ def answering(book: dict[str, BatchLine]) -> Iterator[None]:
         _SEAM.reset(token)
 
 
+#: A recorded `AnswerBook` file: every vision call is answered from it, offline, and a call whose key it lacks raises
+#: `ReplayMiss` (a prompt, image or setting that drifted) instead of reaching a provider. Set by the benchmark.
+REPLAY_BOOK_ENV = "FICHERO_BENCH_REPLAY_BOOK"
+
+
+class ReplayMiss(RuntimeError):
+    """A vision call under the strict replay book has no recorded answer."""
+
+
+_replay_books: dict[str, tuple[int, dict[str, BatchLine]]] = {}
+
+
+def _strict_line(path: str, key: str) -> BatchLine:
+    mtime = os.stat(path).st_mtime_ns  # a missing book raises: a replay run never goes quietly live
+    cached = _replay_books.get(path)
+    if cached is None or cached[0] != mtime:
+        cached = _replay_books[path] = (mtime, AnswerBook(path).answers())
+    line = cached[1].get(key)
+    if line is None:
+        raise ReplayMiss(f"no recorded answer for vision call {key[:16]} in {path} ({len(cached[1])} recorded)")
+    return line
+
+
 def through_the_seam(key: str, prompt: str, images: list[str]) -> str | BatchLine | None:
     """`llm.vision`'s hook, at its cache lookup: a capture's stand-in text, the batch's line for this call, or None to go
     on as a plain call."""
     seam = _SEAM.get()
     if seam is None:
-        return None
+        path = os.environ.get(REPLAY_BOOK_ENV)
+        return _strict_line(path, key) if path else None
     if seam[0] == "capture":
-        seam[1].append(BatchRequest(key=key, prompt=prompt, images=tuple(images)))
+        seam[1].append(BatchRequest(key=key, prompt=prompt, images=tuple(images), prefix=shared_prefix.get() or ""))
         return seam[2](prompt, list(images))
     return seam[1].get(key)
 

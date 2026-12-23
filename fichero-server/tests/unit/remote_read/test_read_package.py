@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -181,3 +182,29 @@ def test_local_pages_travel_downscaled_in_one_tar_per_shard_and_are_read_from_it
                                get=lambda url, timeout: (200, {}, _jpeg((100, 100))))
     assert [o["ok"] for s, o in outcome["sources"].items() if o.get("size") == [2000, 1200]] == [True]
     assert list(node.iterdir()) == []
+
+
+def test_a_file_that_is_not_an_image_is_skipped_and_named_not_read(db, tmp_path, archive, monkeypatch):
+    """WHY (#8391): a README in a folder is not a page; packaging goes on with the images and lists it as not read."""
+    monkeypatch.setattr("fichero_server.db.storage.resolve_source", lambda doc, library_root=None: Path(doc.path) if Path(doc.path).exists() else None)
+    folder, step = archive
+    readme = tmp_path / "README.md"
+    readme.write_text("# notes\n", encoding="utf-8")
+    db.save(Document(name="README.md", doc_type=DocType.file, file_type=FileType.text, path=str(readme),
+                     parent_id=folder.id, sequence=7))
+    made = build_read_package(db, job_id="job-1", scope_ids=[folder.id], step=step, out_dir=tmp_path / "pkg")
+    assert len(made.sources) == 5
+    skipped = [s for s in made.skipped if s["why"] == "not read: no image"]
+    assert [s["name"] for s in skipped] == ["README.md"]
+
+
+def test_a_folder_of_only_non_images_names_them_in_the_refusal(db, tmp_path, archive, monkeypatch):
+    folder = Document(name="notes", doc_type=DocType.folder)
+    monkeypatch.setattr("fichero_server.db.storage.resolve_source", lambda doc, library_root=None: Path(doc.path) if Path(doc.path).exists() else None)
+    db.save(folder)
+    readme = tmp_path / "README.md"
+    readme.write_text("# notes\n", encoding="utf-8")
+    db.save(Document(name="README.md", doc_type=DocType.file, file_type=FileType.text, path=str(readme),
+                     parent_id=folder.id, sequence=1))
+    with pytest.raises(NotSendable, match="README.md"):
+        build_read_package(db, job_id="job-1", scope_ids=[folder.id], step=archive[1], out_dir=tmp_path / "pkg")

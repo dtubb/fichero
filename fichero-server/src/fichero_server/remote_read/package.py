@@ -164,6 +164,8 @@ def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: Read
                        library_root: Path | None = None, stage: tuple[str, ...] = ("read",)) -> ReadPackage:
     """Write the package under `out_dir` (job.json, manifest.json, images/, models/, _fichero/). `stage`: the steps each
     page goes through where the job runs, in order: the read alone, or the lines then the read (`compute.recipe.fuse-same-place-steps`)."""
+    from PIL import UnidentifiedImageError
+
     from fichero_server.db.storage import resolve_source
     from fichero_server.workflows.library_sync import SyncManifest, SyncObject
 
@@ -192,7 +194,11 @@ def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: Read
         if local is None:
             skipped.append({"id": page.id, "why": "its image is not on this Mac"})
             continue
-        scaled = _downscaled(local, longest, out / "images")
+        try:
+            scaled = _downscaled(local, longest, out / "images")
+        except (UnidentifiedImageError, OSError):  # a README or a PDF in the folder is not a page (#8391)
+            skipped.append({"id": page.id, "name": page.name, "why": "not read: no image"})
+            continue
         sha = _sha256(scaled)
         rel = f"images/{sha}.jpg"
         if rel in objects:
@@ -202,7 +208,9 @@ def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: Read
             objects[rel] = SyncObject(rel=rel, sha256=sha, size=(out / rel).stat().st_size)
         sources.append({"id": page.id, "image": rel})
     if not sources:
-        raise NotSendable("nothing in scope has an image here or a IIIF service to fetch from")
+        named = ", ".join(s["name"] for s in skipped if s.get("name"))
+        raise NotSendable("nothing in scope has an image here or a IIIF service to fetch from"
+                          + (f" (not read: no image: {named})" if named else ""))
     if step.reader == "kraken":
         (out / "models").mkdir()
         model_rel = step.describe()["model_file"]

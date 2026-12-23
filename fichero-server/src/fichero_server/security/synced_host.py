@@ -20,6 +20,15 @@ FILE_NAME = "sharing-host.json"
 MAX_BYTES = 2048
 
 
+class VolumeReport(BaseModel):
+    """The two fields a library handle carries about its volume."""
+
+    # "local", "network", "synced" or "unknown". A warning, never a refusal.
+    volume_kind: str = "unknown"
+    # In words, when the volume is a network one or a synced folder; None otherwise.
+    volume_warning: str | None = None
+
+
 class SyncedHost(BaseModel):
     """Where a synced project's host is, and which person to ask for a pairing link. Never a secret."""
 

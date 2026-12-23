@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import check_tool, ci, journal, queue, train
+from fichero_builder import area_trains, check_tool, ci, journal, queue, queue_after, train, train_areas, work
 from test_queue_verb import Fake
 
 
@@ -33,8 +33,9 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "MEMORY_READ", [False])
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
     monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
+    monkeypatch.setattr(area_trains, "RESTARTED", {})
     monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
-    for name, empty in (("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
+    for name, empty in (("GATHER_DUE", {}), ("GATHER_TOLD", [0.0]), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
 
@@ -306,7 +307,7 @@ def test_a_red_train_that_named_its_culprit_and_landed_the_rest_keeps_the_size(w
     assert rows[0]["size"] == 4 and rows[0]["result"] == "red" and rows[1]["size"] == 4
 
 
-def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gate=None, between=None):
+def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gate=None, between=None, build_free=None, at_once=False):
     """Two lanes waiting for a train; the first train blocks until released; then two more lanes wait (the second train)."""
     import threading
     tmp, _clock = world
@@ -317,7 +318,7 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gat
     monkeypatch.setattr(queue, "RECENT", list(recent) if recent else ["green"] * greens)
     monkeypatch.setattr(queue, "GATE", {"app": list(gate)} if gate else {}, raising=False)
     monkeypatch.setattr(train, "CAND", {})
-    queue.TRAIN[0] = train.Cfg(overlap=2, min_steps=2)
+    queue.TRAIN[0] = train.Cfg(overlap=2, min_steps=2, by_area=at_once, areas_at_once=at_once)
 
     def wait(names):
         for n in names:
@@ -330,7 +331,7 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gat
         queue.save(lanes)
     release, calls = threading.Event(), []
 
-    def train_run(spec, tid, base=""):
+    def train_run(spec, tid, base="", **_kw):
         calls.append((tid, base, [x["key"] for x in spec]))
         keys = [x["key"] for x in spec]
         if not base:
@@ -341,6 +342,9 @@ def _two_trains(world, monkeypatch, first_back=False, greens=4, recent=None, gat
         return train.Result(id=tid, steps=keys, landed=keys, result="green")
     fake = Fake()
     fake.procs.train_run = train_run
+    if build_free:
+        fake.procs.build_free = build_free
+    fake.procs.area_of = lambda head: "app"
     fake.procs.touches_app = lambda lane, step: False  # no app path: only the gate can stop the second train
     wait(["1", "2"])
     queue.train_when_due(fake.procs, {})
@@ -363,6 +367,27 @@ def test_a_second_train_runs_on_the_firsts_candidate_and_lands_after_it(world, m
     st = {x["id"]: x["steps"][0] for x in queue.load()}
     assert st["l3"]["state"] == "done" and st["l3"]["train_base"] == calls[0][0]
     assert queue.train_waits(next(x for x in queue.load() if x["id"] == "l3"), st["l3"]), "it waits for the first train's steps to land"
+
+
+def test_with_two_build_remotes_and_one_locked_a_second_train_starts_on_the_firsts_candidate(world, monkeypatch, tmp_path):
+    """local.train.second-train-on-the-first (#8425): build_lock_free answers per build remote, so the second train starts on CAND[A]."""
+    import fcntl
+    from fichero_builder import check_tool
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"), build_lock_per_runner=True, build_tree=str(tmp_path / "tree"), build_remotes=("m1:~/g", "m2:~/g"))
+    held = open(check_tool._build_lock_path(check_tool.replace(cfg, build_remote="m1:~/g")), "a")
+    fcntl.flock(held, fcntl.LOCK_EX)
+    try:
+        assert check_tool.build_lock_free(cfg), "m2 is free"
+        calls = _two_trains(world, monkeypatch, build_free=lambda: check_tool.build_lock_free(cfg))
+    finally:
+        held.close()
+    assert [(c[1], c[2]) for c in calls] == [("", ["l1/1", "l2/2"]), ("cand1", ["l3/3", "l4/4"])]
+
+
+def test_with_areas_at_once_on_and_no_other_area_waiting_the_second_train_still_runs_on_the_first(world, monkeypatch):
+    """local.train.areas-run-at-once: the key takes the beside path only when a step of another area waits; steps of one area keep overlap = 2."""
+    calls = _two_trains(world, monkeypatch, at_once=True)
+    assert [(c[1], c[2]) for c in calls] == [("", ["l1/1", "l2/2"]), ("cand1", ["l3/3", "l4/4"])]
 
 
 def test_when_the_first_train_sends_a_step_back_the_second_is_cancelled_and_its_steps_wait_again(world, monkeypatch):
@@ -761,7 +786,7 @@ def test_a_rules_error_the_followed_code_clears_raises_no_alert(world, monkeypat
     assert len(starts) == 2 and not [r for r in journal.read() if r["event"] == "alert"]
 
 
-def _cut_off_train(t, tid, candidate="cand1", passed=("build",)):
+def _cut_off_train(t, tid, candidate="cand1", passed=("build",), extra=None):
     """Two steps holding `tid` as a restart leaves them, with the record the train kept."""
     hs: dict = {}
     for _ in range(3):
@@ -771,7 +796,7 @@ def _cut_off_train(t, tid, candidate="cand1", passed=("build",)):
         x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_id=tid, train_pos=i)
     queue.save(lanes)
     spec = [{"key": f"{x['id']}/{x['steps'][0]['step']}", "head": x["steps"][0]["head"]} for x in lanes]
-    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": {n: {"name": n, "ok": True, **({"dirs": ["pkg/tests"]} if n == "whole-tests" else {})} for n in passed}}))
+    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": {n: {"name": n, "ok": True, **({"dirs": ["pkg/tests"]} if n == "whole-tests" else {})} for n in passed}, **(extra or {})}))
     return spec
 
 
@@ -856,6 +881,20 @@ def _app_world(world, names, app, cfg):
     return t
 
 
+def test_generated_contract_steps_board_during_swift_down(world):
+    """local.train.generated-contract-only-is-other (#8420): a diff whose only app paths are the two generated client contract outputs is
+    area other, boards while Swift is down, and keeps a build rung without Swift tests."""
+    bp = ("fichero/",)
+    files = {"1": list(work.CONTRACT_OUTPUTS), "2": ["fichero/fichero/A.swift", work.CONTRACT_OUTPUTS[0]], "3": ["x.py"]}
+    assert train.area_of(files["1"], bp, {}) == "other" and train.area_of(files["2"], bp, {}) == "app"
+    assert train.names_for(files["1"], bp, lambda f: False) == ["build", "guards", "unit"], "the contract verification build stays, no Swift tests"
+    t = _app_world(world, ["1", "2", "3"], set(), train.Cfg(min_steps=2))
+    t.fake.procs.touches_app = lambda lane, step: work.app_changed(files[step["step"]], bp)
+    check_tool.swift_down_set("m4:~/g", "the test runner hung before establishing connection", "train-0")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1", "l3/3"]], "the contract-only step boards beside the Python step; the app step l2/2 waits"
+
+
 def test_while_swift_is_down_a_train_takes_only_the_steps_with_no_app_path_and_the_app_steps_keep_their_place(world):
     """local.train.swift-down-holds-app-steps (2026-12-04 09:39-12:19: six trains in a row carried an app step and were cancelled on a
     Swift NOT RUN; the two trains with no app step landed in 5-6 min)."""
@@ -880,6 +919,18 @@ def test_while_swift_is_down_a_train_takes_only_the_steps_with_no_app_path_and_t
     assert len(t.trains) == n + 1, "a new train started while the fact is down"
     assert len([r for r in journal.read() if r["event"] == "swift-probe"]) == probes, "the opt-out boards it as before: no probe row"
     assert t.trains[-1] == ["l6/6"], "[train].swift_down_holds_app_only = false: the pick is as before"
+
+
+def test_swift_held_step_boards_first_during_recovering(world):
+    """local.reliable.swift-held-is-its-own-result (2026-12-22, #8422): after swift-up a swift-held step boarded nothing for a train and
+    blocked a never-held step by conflict. Recovering (down false, greens 0): the held step is the one app step picked, ahead of older never-held ones."""
+    t = _app_world(world, ["1", "2"], {"1", "2"}, train.Cfg(min_steps=1))
+    lanes = queue.load()
+    lanes[1]["steps"][0].update(waits_for="swift-runner", waits_why="no build runner fits", train_since=500)
+    queue.save(lanes)
+    check_tool._swift_down_write({"down": False, "since": "2026-12-22T06:00:00", "runner": "imac:~/g", "reason": "x", "train": "t", "greens": 0})
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l2/2"]]
 
 
 def test_a_step_waiting_behind_an_app_step_boards_while_swift_is_down(world):
@@ -1109,7 +1160,7 @@ def test_a_docs_step_alone_starts_a_train_at_once_and_its_rungs_hold_no_build_un
     assert names == ["guards", "whole-tests", "security"], "the scanners still read a token in a .md"
     assert train.names_for(["docs/a.md"], ("fichero/",), lambda f: True, scans=True, area="docs") == ["guards", "security"]
     assert "build" in train.names_for(["fichero/a.swift"], ("fichero/",), lambda f: False, scans=True, area="app")
-    assert train.names_for(["scripts/x.py"], ("fichero/",), lambda f: False, scans=True, area="other") == ["guards", "unit", "security", "perf"]
+    assert train.names_for(["scripts/x.py"], ("fichero/",), lambda f: False, scans=True, area="other") == ["guards", "unit", "security"]  # #8256: perf left the train on purpose (was ... "security", "perf"])
 
 
 def test_a_red_app_train_leaves_the_other_and_docs_size_and_recent_list_unchanged(world):
@@ -1148,13 +1199,68 @@ def _wait(n, head, since):
 
 
 def test_with_app_steps_arriving_every_turn_an_other_step_still_boards_within_three_trains(world):
+    """#8279 (change 5): the step still boards, bounded by the three-skips rule: it is passed over three app trains (it no longer boards first), then boards on the fourth."""
     queue.TRAIN[0] = train.Cfg(**AREAS_ON)
     procs = types.SimpleNamespace(area_of=lambda h: "other" if h == "o" else "app")
     boarded = []
     for i in range(6):
         got = queue._choose_area([_wait(i, f"a{i}", 100 + i) for i in range(3)] + [_wait(9, "o", 100)], "", procs)
         boarded.append(got[0])
-    assert "other" in boarded[:3]
+    assert boarded[:4] == ["app", "app", "app", "other"]
+
+
+def test_a_lone_other_step_after_an_app_train_waits_as_due_says_and_boards_when_it_is_due(world):
+    """#8279 (change 5): after an app train a lone `other` step no longer boards at once; it obeys min_steps and max_wait_min."""
+    tmp, clock = world
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON, max_wait_min=15)
+    queue.LAST_AREA[0] = "app"
+    procs = types.SimpleNamespace(area_of=lambda h: "other")
+    waiting = [_wait(1, "o", clock.t)]
+    assert queue._choose_area(waiting, "", procs) is None, "one step, min_steps 3, not waited max_wait_min"
+    clock.t += 15 * 60
+    assert queue._choose_area(waiting, "", procs)[0] == "other", "max_wait_min is up: it boards"
+
+
+def test_gather_min_counts_from_when_the_train_is_due_not_from_the_oldest_steps_arrival(world):
+    """#8279 (change 5): a train due by max_wait_min waits gather_min for the steps in their checks, however old its oldest step is."""
+    tmp, clock = world
+    for n in ("1", "2"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t)
+    lanes[1]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    waiting = [(queue.load()[0], queue.load()[0]["steps"][0])]
+    queue.TRAIN[0] = train.Cfg(min_steps=3, max_wait_min=15, max_steps=4, gather_min=5)
+    clock.t += 14 * 60
+    assert not queue._is_due(waiting, [], ""), "not due yet: 14 min of 15"
+    clock.t += 60
+    assert not queue._is_due(waiting, [], ""), "due by max_wait_min, but a step is in its check: the gather wait starts now"
+    clock.t += 4 * 60
+    assert not queue._is_due(waiting, [], ""), "4 of 5 gather minutes since it was due"
+    clock.t += 60
+    assert queue._is_due(waiting, [], ""), "gather_min since due is up: it starts with what it has"
+
+
+def test_the_gather_wait_of_two_due_areas_is_kept_per_area_and_each_expires(world):
+    """#8279: `_choose_area` asks `_is_due` for every area each pass; one area's ask must not restart another's gather wait."""
+    tmp, clock = world
+    for n in ("1", "2", "3"):
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t)
+    lanes[1]["steps"][0].update(state="train", head="h2", train_since=clock.t + 1)
+    lanes[2]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    lanes = queue.load()
+    app, other = [(lanes[0], lanes[0]["steps"][0])], [(lanes[1], lanes[1]["steps"][0])]
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=15, max_steps=4, gather_min=5)
+    assert not queue._is_due(app, [], "", 0, "app") and not queue._is_due(other, [], "", 0, "other"), "both due and gathering"
+    clock.t += 5 * 60
+    assert queue._is_due(app, [], "", 0, "app"), "app's gather_min since it was due is up"
+    assert queue._is_due(other, [], "", 0, "other"), "other's gather wait was not restarted by app's ask"
 
 
 def test_an_area_passed_over_by_three_trains_boards_next(world):
@@ -1429,7 +1535,7 @@ def test_a_train_with_no_green_verdict_writes_its_reason_in_detail(world, result
 def test_a_step_whose_train_was_swift_held_does_not_board_again_until_a_runner_fits(world):
     """local.reliable.swift-held-is-its-own-result (#7304; 2026-12-05 16:50 to 12-06 12:49 three steps rode about 60 trains, each
     thrown away at a held Swift rung): the train ends `swift-held`; its steps wait (`waits_for: swift-runner`) while the down fact
-    stands, recovering or not, and board again when it is gone. The probe on its timer is the other way back (a test of its own)."""
+    is down, and board again once it is recovering or gone. The probe on its timer is the other way back (a test of its own)."""
     t = Trained(*world, ["1"], cfg=train.Cfg(min_steps=1))
     t.fake.procs.touches_app = lambda lane, step: True
     lanes = queue.load()
@@ -1457,12 +1563,14 @@ def test_a_step_whose_train_was_swift_held_does_not_board_again_until_a_runner_f
     assert st["state"] == "train" and st.get("waits_for") == "swift-runner" and not st.get("train_due"), st
     d = check_tool.swift_down()
     check_tool._swift_down_write({**d, "down": False})  # a canary said fit: recovering, yet no train has run a case
+    turn()
+    assert len(rode) == 2, "recovering (down false): the swift-held step boards (local.reliable.swift-held-is-its-own-result, 2026-12-22)"
+    check_tool._swift_down_write({**check_tool.swift_down(), "down": True})
+    st = queue.load()[0]["steps"][0]
+    assert st["state"] == "train"
     for _ in range(3):
         turn()
-    assert len(rode) == 1, "no train while the down fact stands"
-    (journal.STATE / "swift-down.json").unlink()
-    turn()
-    assert len(rode) == 2, "a runner fits: it boards again"
+    assert len(rode) == 2, "no train while the fact says down"
 
 
 
@@ -2045,3 +2153,501 @@ def test_restored_capacity_of_one_is_lifted_to_size_min_and_gathering_ignores_in
     queue._gathering(waiting)
     row = [r for r in journal.read() if r.get("state") == "train-gathering"][-1]
     assert row["near"] == ["l4/4"]
+
+
+def _lone_world(world, area="other", n=2, state=None):
+    tmp, clock = world
+    for i in range(1, n + 1):
+        (tmp / f"b{i}").write_text("brief")
+        queue.add(f"l{i}", f"/w/l{i}", str(i), str(tmp / f"b{i}"), [i])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=clock.t, train_area=area, train_area_head="h1")
+    if state:
+        lanes[1]["steps"][0].update(state=state, train_area=area)
+    queue.save(lanes)
+    queue.TRAIN[0] = train.Cfg(min_steps=3, max_wait_min=15, max_steps=8, by_area=True, gather_min=1, lone_wait_min=3)
+    lane = queue.load()[0]
+    return clock, [(lane, lane["steps"][0])]
+
+
+def test_a_lone_non_swift_step_leaves_after_lone_wait_min_not_max_wait_min(world):
+    """local.train.lone-step-leaves-early (#8217)."""
+    clock, waiting = _lone_world(world)
+    assert not queue._is_due(waiting, [], ""), "just arrived: waits"
+    clock.t += 3 * 60
+    assert queue._is_due(waiting, [], ""), "alone for 3 min: it leaves"
+    queue.TRAIN[0] = train.Cfg(min_steps=3, max_wait_min=15, max_steps=8, by_area=True, gather_min=1)
+    assert not queue._is_due(waiting, [], ""), "lone_wait_min unset: waits for min_steps or max_wait_min"
+
+
+def test_a_lone_step_waits_for_an_imminent_same_area_companion_but_not_another_area(world):
+    clock, waiting = _lone_world(world, state="checking")
+    clock.t += 4 * 60
+    assert not queue._is_due(waiting, [], ""), "a same-area step is in its check: it rides along"
+    clock, waiting = _lone_world(world, state="checking")
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_area"] = "app"
+    queue.save(lanes)
+    clock.t += 4 * 60
+    assert queue._is_due(waiting, [], ""), "the one in its check is an app step: not within reach, the lone step leaves"
+
+
+def test_a_lone_swift_step_and_a_busy_runner_keep_batching(world):
+    clock, waiting = _lone_world(world, area="app")
+    clock.t += 4 * 60
+    assert not queue._is_due(waiting, [], ""), "an app step keeps batching"
+    clock, waiting = _lone_world(world)
+    clock.t += 4 * 60
+    assert not queue._is_due(waiting, [], "t1"), "a train runs: the second train needs min_steps"
+    assert queue._is_due(waiting, [], "") and train.load({"train": {"lone_wait_min": 3}}).lone_wait_min == 3
+    with pytest.raises(ValueError, match="lone_wait_min"):
+        train.load({"train": {"lone_wait_min": 99}})
+
+
+def test_an_area_table_overrides_boarding_for_that_area_only(world):
+    """local.train.settings-per-area: [train.other] max_wait_min boards an "other" step early; an app step keeps [train]'s."""
+    clock, waiting = _lone_world(world, n=1)
+    queue.TRAIN[0] = train.load({"train": {"by_area": True, "min_steps": 3, "max_wait_min": 15, "other": {"max_wait_min": 2, "min_steps": 1}}})
+    clock.t += 3 * 60
+    assert queue._is_due(waiting, [], "", 0, "other") and not queue._is_due(waiting, [], "", 0, "app")
+
+
+def test_area_tables_are_validated():
+    cfg = train.load({"train": {"min_steps": 3, "max_wait_min": 15, "app": {"min_steps": 2, "gather_min": 3}}})
+    assert (train_areas.overlay(cfg, "app").min_steps, train_areas.overlay(cfg, "app").gather_min, train_areas.overlay(cfg, "other").min_steps, cfg.areas["app"]) == (2, 3.0, 3, {"min_steps": 2, "gather_min": 3.0})
+    for bad in ({"app": {"overlap": 2}}, {"app": {"gather_min": 99}}, {"docs": 3}, {"lone_wait_min": 3, "other": {"lone_wait_min": 99}}):
+        with pytest.raises(ValueError, match=r"\[train"):
+            train.load({"train": {"max_wait_min": 15, **bad}})
+
+
+def _files_world(world, names, files, cfg=None):
+    """Single-step lanes l<n> waiting in `train` with heads h<n>; `files` maps a step to the paths its commits touch (a step not in it is unread)."""
+    t = Trained(*world, names, cfg=cfg or train.Cfg(min_steps=1))
+    t.fake.procs.step_files = lambda lane, step: files.get(step["step"], [])
+    lanes = queue.load()
+    for i, x in enumerate(lanes):
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=100 + i)
+    queue.save(lanes)
+    return t
+
+
+def test_a_candidate_conflict_holds_only_the_earlier_steps_that_share_a_file(world):
+    """local.train.conflict-holders-only (#8421): l3 conflicted in the train of l1, l2, l3; only l1 touches l3's file, so l2 holds nothing."""
+    t = _files_world(world, ["1", "2", "3"], {"1": ["a.py"], "2": ["b.py"], "3": ["a.py", "c.py"]})
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(train_id="train-x")
+    lanes[2]["steps"][0]["train_after"] = ["l2/2", "l1/1", "l9/9"]  # an old hold: replaced, not added to
+    queue.save(lanes)
+    spec = [{"key": f"l{n}/{n}", "head": f"h{n}"} for n in "123"]
+    res = train.Result(id="train-x", steps=[x["key"] for x in spec], landed=["l1/1", "l2/2"], back={"l3/3": {"kind": "conflict", "why": "x"}}, result="conflict")
+    queue.apply_train(res, spec, t.fake.procs)
+    s = queue.load()[2]["steps"][0]
+    assert s["train_after"] == ["l1/1"] and s["train_wait_land"] == "train-x"
+    row = [r for r in journal.read() if r.get("state") == "train-conflict-held"]
+    assert len(row) == 1 and row[0]["other"] == "l1/1"
+
+
+def test_a_candidate_conflict_with_unreadable_diffs_keeps_every_earlier_step(world):
+    """local.train.conflict-holders-only: a diff that cannot be read keeps the edge."""
+    t = _files_world(world, ["1", "2", "3"], {"1": ["a.py"], "3": ["a.py"]})  # l2 is unread
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(train_id="train-x")
+    queue.save(lanes)
+    spec = [{"key": f"l{n}/{n}", "head": f"h{n}"} for n in "123"]
+    res = train.Result(id="train-x", steps=[x["key"] for x in spec], landed=["l1/1", "l2/2"], back={"l3/3": {"kind": "conflict", "why": "x"}}, result="conflict")
+    queue.apply_train(res, spec, t.fake.procs)
+    assert queue.load()[2]["steps"][0]["train_after"] == ["l1/1", "l2/2"]
+
+
+@pytest.mark.parametrize("l1,files,released", [({}, {"1": ["a.py"], "2": ["b.py"]}, True),  # waits for a train, shares nothing: not a holder
+                                               ({}, {"1": ["a.py"], "2": ["a.py"]}, False),  # a movable predecessor sharing a file holds
+                                               ({"train_cleared": "train-y"}, {"1": ["a.py"], "2": ["b.py"]}, False),  # cleared: live order
+                                               ({}, {"2": ["b.py"]}, False)])  # l1's diff cannot be read: the edge stays
+def test_a_held_step_waits_only_for_a_live_predecessor_or_one_sharing_files(world, l1, files, released):
+    """local.train.live-order-only (#8421)."""
+    t = _files_world(world, ["1", "2"], files, train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(l1)
+    lanes[1]["steps"][0].update(train_wait_land="train-x", train_after=["l1/1"], train_wait_since=world[1]())
+    queue.save(lanes)
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None)
+    b = queue.load()[1]["steps"][0]
+    assert ("train_wait_land" not in b) is released, b
+
+
+def test_a_stale_train_after_between_disjoint_steps_does_not_keep_either_from_boarding(world):
+    """local.train.disjoint-steps-board (#8421): l2 rides after l1 by an old edge, but their heads share no file: one train takes both."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py"], "2": ["b.py"]})
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1", "l2/2"]]
+
+
+@pytest.mark.parametrize("files", [{"1": ["a.py"], "2": ["a.py"]}, {"1": ["a.py"]}])
+def test_a_train_after_between_steps_sharing_a_file_or_unread_still_holds_the_later_one_back(world, files):
+    """local.train.disjoint-steps-board: the edge stays when the files overlap, and when a diff cannot be read."""
+    t = _files_world(world, ["1", "2"], files)
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]]
+
+
+GEN = ["fichero-server/src/fichero_server/api/contract_identity_generated.py", "fichero/fichero-api-client/Sources/FicheroAPIClient/ContractIdentity.generated.swift"]
+
+
+def test_steps_sharing_only_generated_files_board_one_train_despite_a_train_after_edge(world):
+    """local.train.disjoint-steps-board (#8421): l2 rides after l1, but the only files they share are the contract-identity generated files
+    the train re-bakes: one train takes both."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py", *GEN], "2": ["b.py", *GEN]})
+    t.fake.procs.generated = tuple(GEN)
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1", "l2/2"]]
+
+
+def test_a_shared_real_source_file_still_holds_the_later_step_when_generated_files_are_shared_too(world):
+    """local.train.disjoint-steps-board: a shared file that is not generated keeps the edge."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py", *GEN], "2": ["a.py", *GEN]})
+    t.fake.procs.generated = tuple(GEN)
+    lanes = queue.load()
+    lanes[1]["steps"][0]["train_after"] = ["l1/1"]
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]]
+
+
+@pytest.mark.parametrize("names,real", [(GEN, []), ([*GEN, "a.py"], [*GEN, "a.py"]), (["a.py"], ["a.py"])])
+def test_a_premerge_conflict_in_only_generated_files_is_no_conflict(names, real):
+    """local.train.disjoint-steps-board: a DONE whose test-merge conflicts only in generated files is not held out of the other's train."""
+    assert queue_after.real_conflicts(names, tuple(GEN)) == real
+
+
+def test_a_predecessor_running_in_its_train_holds_a_disjoint_step(world):
+    """local.train.live-order-only: a step on a train that runs is live order whatever its files."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py"], "2": ["b.py"]})
+    lanes = queue.load()
+    lanes[0]["steps"][0]["train_id"] = "train-y"
+    queue.save(lanes)
+    lanes = queue.load()
+    assert queue_after.live(t.fake.procs, lanes[1], lanes[1]["steps"][0], ["l1/1"]) == ["l1/1"]
+
+
+def test_no_probe_train_boards_while_every_swift_machine_is_benched_until_a_newer_fit_canary(world):
+    """local.reliable.runner-fit-is-one-answer (#8420; 23:30 train 232957 ran every rung for 11 min, then swift_tests refused: every runner benched):
+    a probe train boards only when a Swift runner is eligible now, so a fresh runner fault on every Swift machine holds it, and a fit canary
+    newer than the fault lets it board."""
+    t = _app_world(world, ["1", "2", "3"], {"1", "2", "3"}, train.Cfg(min_steps=1))
+    check_tool.swift_down_set("imac:~/g", "hung", "train-0")
+    _down_since(25)
+    for m in ("imac:~/g", "m4:~/g"):
+        journal.append("check", state="not-run", rung="swift-tests", reason="the test host never connected", runner=m, runner_fault=True)
+    assert set(check_tool.swift_benched()) == {"imac", "m4"}
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [] and not [r for r in journal.read() if r["event"] == "swift-probe"], "every Swift machine is benched: no probe train"
+    time.sleep(1.1)  # the fault row's second
+    check_tool._state_json_write(check_tool.SWIFT_CANARY, {"imac:~/g": {"fit": True, "why": "", "at": time.time(), "cases": 8}})
+    assert set(check_tool.swift_benched()) == {"m4"}
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1"]], "a fit canary newer than the fault: the probe boards"
+
+# local.train.areas-run-at-once ([train].areas_at_once)
+AT_ONCE = dict(by_area=True, areas_at_once=True, min_steps=1, max_run_min=100000)  # the fake clock jumps ten minutes a tick while a real thread runs
+
+
+def go_threaded(t):
+    """The loop with lanes_n above 1, as it runs live: a train runs on its own thread, so the tick goes on while it runs."""
+    return queue.run(t.fake.procs, workers_n=2, push=True, lanes_n=2, out=lambda s: None)
+
+
+class Overlap:
+    """Wraps a Trained's train run: every train waits (up to `wait` s) until `target` trains have started, and the peak of trains running at once is kept."""
+
+    def __init__(self, t, target, wait=30.0, hold=None):
+        import threading
+        self.t, self.target, self.wait, self.hold = t, target, wait, hold or {}
+        self.lock, self.active, self.peak, self.started = threading.Lock(), 0, 0, []
+        self.seen = threading.Event()
+        self.inner = t.fake.procs.train_run
+        t.fake.procs.train_run = self.run
+
+    def run(self, spec, tid, **kw):
+        with self.lock:
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+            self.started.append(kw.get("area"))
+            if len(self.started) >= self.target:
+                self.seen.set()
+        try:
+            self.seen.wait(self.wait)
+            if (until := self.hold.get(kw.get("area"))) and not until[1]:  # held once, until the cancel flag of this train is set
+                until[1].append(1)
+                deadline = time.time() + self.wait
+                while not train.CANCEL.get(tid) and time.time() < deadline:
+                    time.sleep(0.01)
+            return self.inner(spec, tid, **kw)
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+def test_two_areas_waiting_start_two_trains_at_once(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "app", "h2": "docs"})
+    o = Overlap(t, 2)
+    go_threaded(t)
+    assert o.peak == 2 and sorted(o.started) == ["app", "docs"], "the docs train did not wait for the app train"
+    assert set(states().values()) == {"landed"}
+
+
+def test_two_app_steps_make_one_train_at_a_time(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "app", "h2": "app"})
+    o = Overlap(t, 2, wait=1.0)
+    go_threaded(t)
+    assert o.peak == 1 and len(t.trains) >= 1 and set(states().values()) == {"landed"}, "never two trains of one area"
+
+
+def test_with_the_key_off_an_app_and_a_docs_step_do_not_run_trains_together(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(by_area=True, min_steps=1, max_run_min=100000))
+    by_area(t, {"h1": "app", "h2": "docs"})
+    o = Overlap(t, 2, wait=1.0)
+    go_threaded(t)
+    assert o.peak == 1 and set(states().values()) == {"landed"}
+
+
+def test_a_landing_in_the_app_area_restarts_the_other_area_train_on_the_new_tip_once(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "app", "h2": "other"})
+    Overlap(t, 2, hold={"other": ("cancel", [])})
+    go_threaded(t)
+    rows = [r for r in journal.read() if r["event"] == "train"]
+    assert any(r.get("state") == "train-rebase" and "app area" in r["detail"] for r in rows), "the landing named the train it restarts"
+    assert [r["result"] for r in rows if r.get("result") == "cancelled"] == ["cancelled"], "the other area's train stopped once"
+    assert "tip moved" in [r for r in rows if r.get("result") == "cancelled"][0]["detail"]
+    assert t.trains.count(["l2/2"]) == 2 and set(states().values()) == {"landed"}, "its step boarded again and landed"
+
+
+def test_a_landing_in_the_docs_area_leaves_the_other_area_train_running(world):
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "docs", "h2": "app"})
+    Overlap(t, 2)
+    go_threaded(t)
+    assert not [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-rebase"] and t.trains.count(["l2/2"]) == 1
+
+
+def test_areas_at_once_is_a_live_key_off_by_default_and_idle_without_by_area():
+    assert train.load({"train": {"by_area": True, "areas_at_once": True}}).areas_at_once
+    assert not train.load({}).areas_at_once
+    assert area_trains.busy(train.Cfg(areas_at_once=True), {"t"}, {"t": (0, [], "app")}) == frozenset()
+    assert area_trains.busy(train.Cfg(areas_at_once=True, by_area=True), {"t"}, {"t": (0, [], "app")}) == {"app"}
+
+
+@pytest.mark.parametrize("area, boards", [("app", 3), ("docs", 8)])
+def test_a_size_memory_above_the_areas_cap_boards_the_cap_and_another_area_keeps_its_size(world, area, boards):
+    """local.train.size-follows-the-last-result: with [train.app] max_steps = 3 a memory of 8 on app boards 3; docs boards its 8."""
+    tmp, clock = world
+    _waiting_n(tmp, 8)
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_steps=8, by_area=True, areas={"app": {"max_steps": 3}})
+    queue.TRAIN_SIZE[0] = 8
+    queue.AREA_MEM["docs"] = ([8], [])
+    lanes = queue.load()
+    for lane in lanes:
+        for s in lane["steps"]:
+            s.update(train_area=area, train_area_head=s.get("head"))
+    queue.save(lanes)
+    assert queue._pick_train("")[2] == boards
+
+
+def test_a_paused_lanes_waiting_step_never_boards_a_train(world):
+    """local.train.paused-lane-never-boards (#8420; the paused research/3.3 kept boarding and took the one recovering app slot): a train-state
+    step on a paused lane with no train_cleared is not waiting for a train, so only the newer active step boards, also while Swift recovers."""
+    for recovering in (False, True):
+        t = _app_world(world, ["1", "2"], {"1", "2"}, train.Cfg(min_steps=1))
+        if recovering:
+            check_tool.swift_down_set("imac:~/g", "hung", "train-0")
+            check_tool.swift_down_ran(True, "imac:~/g")
+            assert check_tool.swift_down()["down"] is False
+        lanes = queue.load()
+        lanes[0]["paused"] = True
+        queue.save(lanes)
+        assert [st["step"] for _x, st in queue._waiting_for_train()] == ["2"]
+        queue.train_when_due(t.fake.procs, None)
+        assert t.trains == [["l2/2"]], f"only the active lane boards (recovering={recovering})"
+        for k in ("FIRST_TID", "PROBE_TID", "TRAIN_THREAD"):
+            queue.__dict__[k][0:] = [None] if k == "TRAIN_THREAD" else [""]
+
+
+def _flaky_whole_tests_run(spec, tid, dirs, fail_first):
+    """The real `train.run_train` over a whole-tests rung that is red once on the full candidate (one timing case) and green for that case alone;
+    the full run records its dirs in the rung's facts, the rerun of the one case records none (as the real rung does)."""
+    import threading
+    state = {"full": 0}
+
+    def rung(name, cand, only=()):
+        rung.facts.last = {} if only else {"dirs": list(dirs)}
+        if name == "whole-tests" and "+" in cand:
+            state["full"] += 1
+            if state["full"] <= fail_first:
+                return False, "RED: 1 case(s)\nfailing: tests/test_x.py::test_quick\n"
+        return True, "ok"
+    rung.facts = threading.local()
+    return train.run_train(spec, merge=lambda hs: ("+".join(hs), {}), rung=rung, rungs_for=lambda hs: ["whole-tests"], tid=tid,
+                           touches_swift=lambda h: False, touches=lambda n, h, new: True)
+
+
+def test_a_whole_tests_run_whose_only_red_was_confirmed_flaky_on_the_same_candidate_credits_its_dirs_and_the_step_lands(world):
+    """local.train.flaky-cases + local.train.whole-tests-against-base (#8422; train-20261222-162313 ran fichero-builder/tests, one case failed and passed on
+    its rerun, the train was green and landed nothing): the confirmed flake credits the dirs the failed run covered."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
+    t.chain = lambda lane, step, stage: {"ok": True, "head": "h" + step["step"], "why": "", "findings": "", **({"owed": ["pkg/tests"]} if step["step"] == "1" else {})}
+    t.fake.procs.chain = t.chain
+    t.fake.procs.train_run = lambda spec, tid: _flaky_whole_tests_run(spec, tid, ["pkg/tests"], 1)
+    queue.TRAIN_SIZE[0] = 0
+    hs: dict = {}
+    for _ in range(8):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    assert states()["l1"] == "landed" and states()["l2"] == "landed"
+    assert not any(r.get("state") == "owed-not-run" for r in journal.read())
+
+
+def test_a_whole_tests_red_that_is_not_confirmed_credits_no_dirs():
+    res = _flaky_whole_tests_run([{"key": "l1/1", "head": "a"}, {"key": "l2/2", "head": "b"}], "t9", ["pkg/tests"], 2)
+    assert not any(r.get("ok") and r.get("dirs") for r in res.rungs if r["name"] == "whole-tests" and r.get("phase") == "flaky"), res.rungs
+
+@pytest.mark.parametrize("area", ["docs", "other", "app"])
+@pytest.mark.parametrize("passed", [(), ("build",), ("build", "whole-tests")])
+def test_a_resumed_train_keeps_its_area_and_sizing_after_any_rung(world, area, passed):
+    """Codex 2026-12-19: a resumed docs or engine train lost its area and used the boarded step count as its size, so its verdict
+    updated the app history. The record keeps the area, the size and the left count the train started with."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9, by_area=True))
+    _cut_off_train(t, "train-20261201-230000", passed=passed, extra={"area": area, "size": 5, "left": 2})
+    app_before = list(queue.TRAIN_SIZE)
+    asked = []
+
+    def run_train(spec_, tid, **kw):
+        asked.append(kw)
+        keys = [x["key"] for x in spec_]
+        return train.Result(id=tid, candidate="cand1", steps=keys, landed=keys, result="green")
+    t.fake.procs.train_run = run_train
+    queue.requeue_lost_trains()
+    queue.train_when_due(t.fake.procs, None)
+    row = [r for r in journal.read() if r["event"] == "train" and r.get("result") == "green"][-1]
+    assert (row.get("area", ""), row["size"], row["left"]) == (area, 5, 2)
+    if area != "app":
+        assert queue.AREA_MEM[area][0][0] != 0 and queue.TRAIN_SIZE == app_before, "the area's memory moved, the app's did not"
+
+
+def test_a_fresh_train_hands_its_size_and_left_count_to_train_run_for_its_record(world):
+    tmp, _clock = world
+    _held_train(tmp)
+    fake, asked = Fake(), []
+    fake.procs.root = str(tmp)
+
+    def run_train(spec_, tid, **kw):
+        asked.append(queue.TRAIN_STARTED[tid][3:])
+        keys = [x["key"] for x in spec_]
+        return train.Result(id=tid, steps=keys, landed=keys, result="green")
+    fake.procs.train_run = run_train
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    for th in list(queue.BUILDS):
+        th.join(5)
+    assert asked and asked[0][0] > 0, "the size and left count train_run writes into its record"
+
+
+def test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step(world, monkeypatch):
+    """Codex 2026-12-19: the hosted track bypassed the tip-watch hold the local picker obeys: a held engine step and its stacked child
+    boarded; the docs step beside them still does."""
+    tmp, _clock = world
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=1, hosted_min_steps=1))
+    lanes = queue.load()
+    for x, h in zip(lanes, ("h1", "h2", "h3")):
+        x["steps"][0].update(state="train", head=h, train_since=1.0)
+    lanes[0]["steps"].append({"step": "1b", "state": "train", "head": "h1b", "train_since": 2.0, "stacked_on": "1", "stack_base": "h1"})
+    queue.save(lanes)
+    t.fake.procs.touches_app = lambda lane, step: False
+    t.fake.procs.area_of = lambda head: "docs" if head == "h3" else "other"
+    monkeypatch.setattr(queue.tip_watch, "held_areas", lambda st=None: {"other"})
+    got = queue._pick_train("train-first", t.fake.procs, True)
+    assert got and [x["key"] for x in got[1]] == ["l3/3"], "only the docs step boards; the held engine step and its stacked child stay"
+
+
+def test_a_wait_on_a_first_train_ends_with_that_train_not_with_the_next_first_train(world):
+    """Codex 2026-12-19: the waits read the mutable TRAIN_THREAD[0]: with a second first train running, the report of the earlier one
+    (and a second train's base wait) waited on the unrelated thread."""
+    import threading
+    import time as _time
+    from fichero_builder import hosted_track
+    stop = threading.Event()
+    first, later = threading.Thread(target=lambda: None), threading.Thread(target=stop.wait, daemon=True)
+    first.start(), first.join(), later.start()
+    hosted_track.FIRST_THREADS.update({"t1": first, "t2": later})
+    queue.TRAIN_THREAD[0] = later
+    try:
+        t0 = _time.time()
+        hosted_track.await_first("t1", set())
+        assert _time.time() - t0 < 2, "t1 ended: no wait on t2's thread"
+        hosted_track.await_first("t2", {"t2"})  # an abandoned train is not waited for
+    finally:
+        stop.set(), later.join(5)
+        hosted_track.FIRST_THREADS.clear()
+
+
+def test_a_first_train_leaves_no_thread_entry_behind_when_it_ends(world):
+    from fichero_builder import hosted_track
+    tmp, _clock = world
+    _held_train(tmp)
+    fake = Fake()
+    fake.procs.root = str(tmp)
+    fake.procs.train_run = lambda spec_, tid, **kw: train.Result(id=tid, steps=[x["key"] for x in spec_], landed=[x["key"] for x in spec_], result="green")
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, {})
+    for th in list(queue.BUILDS) + [queue.TRAIN_THREAD[0]]:
+        th.join(5)
+    assert not hosted_track.FIRST_THREADS
+
+
+def test_a_docs_step_with_a_docs_table_waits_its_short_wait_then_boards_first(world):
+    """#8279 (change 5): `[train.docs]` gives docs a short wait; with none docs still boards at once."""
+    tmp, clock = world
+    procs = types.SimpleNamespace(area_of=lambda h: "docs")
+    waiting = [_wait(1, "d", clock.t)]
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON)
+    assert queue._choose_area(waiting, "", procs)[0] == "docs", "no table: at once"
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON, areas={"docs": {"max_wait_min": 2.0}})
+    assert queue._choose_area(waiting, "", procs) is None, "table: a lone docs step waits"
+    clock.t += 2 * 60
+    assert queue._choose_area(waiting, "", procs)[0] == "docs"
+
+
+def test_steps_arriving_at_0_6_8_minutes_with_one_in_its_check_board_together_after_gather_min(world):
+    """#8279 (change 5): a fake clock; the train is due by max_wait_min, waits gather_min for the step in its check, then takes all four."""
+    tmp, clock = world
+    for n in "12345":
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    queue.TRAIN[0] = train.Cfg(min_steps=5, max_wait_min=10, max_steps=8, gather_min=2)
+    lanes = queue.load()
+    t0 = clock.t
+    for i, at in enumerate((0, 6, 8, 9)):
+        lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=t0 + at * 60)
+    lanes[4]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    def waiting():
+        return [(x, x["steps"][0]) for x in queue.load() if x["steps"][0]["state"] == "train"]
+    clock.t = t0 + 9 * 60
+    assert not queue._is_due(waiting(), [], ""), "4 of 5 steps, the oldest has waited 9 of 10 min"
+    clock.t = t0 + 10 * 60
+    assert not queue._is_due(waiting(), [], ""), "due by max_wait_min: it waits gather_min for the step in its check"
+    clock.t = t0 + 11 * 60 + 59
+    assert not queue._is_due(waiting(), [], "")
+    clock.t = t0 + 12 * 60
+    assert queue._is_due(waiting(), [], "") and len(waiting()) == 4, "gather_min since due is up: all four board"

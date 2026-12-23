@@ -285,14 +285,16 @@ statement that used it is still there.
   the engine (person, place, organisation, event, document), read by every route and view; a name's kind is set by a
   person or proposed by a labelled method and can be corrected like any reading. No project and no model adds a
   kind. *Test (to write):* test_ontology_kinds.py. **Not built:** the list reaches things, nature and the spiritual, and an entity carries a set of kinds (see the beyond-people bullets below).
-- `ontology.events.kinds-are-the-sections` — **[GAP]** (#1678 → #7002) kinds of event are a list the project owns,
+- `ontology.events.kinds-are-the-sections` — **[GAP]** (#1678 → #7002; the seed list is data, not a closed list, and kinds grow from the sources: `graph.types.*` in `kg/generic-graph.md`, #8479) kinds of event are a list the project owns,
   seeded with a short default (birth or baptism, marriage, death or burial, sale, loan, lawsuit, appointment,
   movement), which the person can add to, rename and retire; the sections of a biography page are this list
   (`people.bio.sections-by-life-event-and-relation`). Retiring a kind hides it and changes no statement.
   *Test (to write):* test_ontology_kinds.py.
 - `ontology.model-proposes-no-kind` — **[GAP]** (#1678 → #7002) no route lets a model's account create, rename or
   retire a kind of thing, a kind of event or a type of relation, and no view shows a class, type or grouping that a
-  model named. *Test (to write):* test_no_model_writes_a_kind.py. Ruled by the owner on 2026-11-30: one stated
+  model named. *Test (to write):* test_no_model_writes_a_kind.py. **Narrowed 2026-12-22 (owner; #8479) by `graph.types.model-may-propose-types` in
+  `kg/generic-graph.md`: a model may propose a kind of event, a type of relation and a role, after trying to reuse an
+  existing id, and a person accepts; this line now holds for kinds of thing only (the closed list).** Ruled by the owner on 2026-11-30: one stated
   exception, the setup plan of the Recipe Designer's "Describe what you want" step, which may propose a category
   tree for a person to accept or edit before anything runs (`structured.setup.described-makes-a-full-plan`); a
   proposed MEMBERSHIP in a category a person made is not a proposed class and is allowed, labelled
@@ -314,7 +316,9 @@ statement that used it is still there.
 - `ontology.sources.mapping-is-a-persons-link` — **[GAP]** (#1678 → #7015) treating a source's category as one of
   the historian's types is a link the person makes, with its scope (which writers, which years) and the passages it
   rests on; it is stored as theirs, shown wherever it changes a count, and can be turned off in any view. Fichero
-  never proposes one. *Test (to write):* test_category_mapping_is_owned.py.
+  never proposes one. **Superseded 2026-12-22 (#8479) by `graph.types.mappings-are-proposed-and-decided` in
+  `kg/generic-graph.md`: a model may propose a mapping, labelled as its own, and a person decides; the link stays the
+  person's once made.** *Test (to write):* test_category_mapping_is_owned.py.
 - `ontology.role.is-a-position-in-a-statement` — **[GAP]** (#1678, #4842 → #7015) a role is recorded on a person's
   place in one statement or act (party, witness, spoken about, writer, and the source's own word where given), read
   from the formula's slot by a stated rule or set by a person; it is never a property of the person as a whole.

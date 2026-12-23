@@ -82,10 +82,11 @@ from fichero_server.db.embeddings import (
 )
 from fichero_server.db.manager import DatabaseManager, db_manager  # noqa: F401
 from fichero_server.db.busy_evidence import watch_statement
+from fichero_server.db.page_text_change import passages_dropped_on_text_change
 from fichero_server.db import volume_dropped
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
-from fichero_server.core.duckdb_session import fetch_one
+from fichero_server.core.duckdb_session import CLOSE_GATE_WAIT_SECONDS, alter_table, fetch_one, gate_then_lock
 
 logger = logging.getLogger(__name__)
 
@@ -2529,12 +2530,11 @@ class Database(DatabaseEmbeddingMixin):
         # ON CONFLICT statement inserts inside an open transaction, until commit: 1.35 MB per
         # Document, so an atomic action saving ~1,000 new rows (duplicating a 1,000-page folder)
         # hit the memory cap. Updating an existing row through ON CONFLICT costs nothing extra.
-        # Upstream: duckdb/duckdb#26830. Gate then lock, as save_many takes them, so the lookup
-        # and the write are one step.
+        # Upstream: duckdb/duckdb#26830. Gate then lock, as save_many takes them: lookup and write are one step.
         is_claim = type(obj).__name__ == "KnowledgeClaim"
         with self.transaction() if is_claim else nullcontext():
             self._ensure_transaction_started()
-            with self._transaction_gate, self._lock:
+            with self._transaction_gate, self._lock, passages_dropped_on_text_change(self, [obj]):
                 exists = self._execute(f"SELECT 1 FROM {sql_table} WHERE id = $id", {"id": data["id"]}, fetch="one")
                 sql = (
                     self._upsert_sql(sql_table, cols, placeholders)
@@ -2661,7 +2661,7 @@ class Database(DatabaseEmbeddingMixin):
                 with self.transaction():
                     self._ensure_transaction_started()
                     with self._transaction_gate:
-                        with self._lock:
+                        with self._lock, passages_dropped_on_text_change(self, [] if new else objs):
                             # DuckDB's Python executemany still dispatches one
                             # UPSERT per row. Native multi-row VALUES is ~20x
                             # faster here. ponytail: 500 bounds SQL/parameter
@@ -6323,7 +6323,7 @@ class Database(DatabaseEmbeddingMixin):
             raise RuntimeError(f"counting {path} returned no row")
         return int(row[0] or 0)
 
-    def checkpoint(self) -> None:
+    def checkpoint(self, wait: float = 10.0) -> None:
         """Flush this connection's pending writes to the library file (#5070).
 
         A FLUSH, not a close: the connection stays usable afterwards.
@@ -6338,7 +6338,7 @@ class Database(DatabaseEmbeddingMixin):
         TABLES, copying after one produced the full schema. That failure was
         silent — the copy was a valid, non-empty, entirely empty database.
         """
-        with self._lock, self._volume_guard():
+        with gate_then_lock(self, wait, "checkpoint"), self._volume_guard():
             self.conn.execute("CHECKPOINT")
 
     def count(self, model: Type[T], **filters) -> int:
@@ -8924,10 +8924,10 @@ class Database(DatabaseEmbeddingMixin):
             if table in self._tables_created:
                 return
 
-            def _execute_locked(sql: str):
+            def _execute_locked(sql: str, params: Any | None = None):
                 for attempt in range(_DUCKDB_WRITE_CONFLICT_RETRIES + 1):
                     try:
-                        return self.conn.execute(sql)
+                        return self.conn.execute(sql, params)
                     except duckdb.Error as exc:
                         if (down := volume_dropped.classify(self.path, exc)) is not None:
                             raise down from exc
@@ -9006,7 +9006,7 @@ class Database(DatabaseEmbeddingMixin):
                 if name in transient or name in existing:
                     continue
                 col_type = self._python_to_duckdb_type(field_info.annotation)
-                _execute_locked(f"ALTER TABLE {sql_table} ADD COLUMN {name} {col_type}")
+                alter_table(_execute_locked, sql_table, f"ADD COLUMN {name} {col_type}", checkpoint=self._checkpoint_after_migrations)
                 self._columns_added.add((table, name))
                 added = True
 
@@ -9125,7 +9125,7 @@ class Database(DatabaseEmbeddingMixin):
             if f"{sql_table.strip(chr(34))}.{name}" in self.JUDGED_NARROW_INT_COLUMNS:
                 continue  # judged bounded; see JUDGED_NARROW_INT_COLUMNS (#5191)
             try:
-                execute(f"ALTER TABLE {sql_table} ALTER COLUMN {name} TYPE BIGINT")
+                alter_table(execute, sql_table, f"ALTER COLUMN {name} TYPE BIGINT", checkpoint=self._checkpoint_after_migrations)
                 logger.info("widened %s.%s from %s to BIGINT (#5059)", table, name, current[name])
             except (duckdb.CatalogException, duckdb.DependencyException) as exc:
                 blocked.append((name, current.get(name), exc))
@@ -9202,7 +9202,7 @@ class Database(DatabaseEmbeddingMixin):
                 execute(f'DROP INDEX "{index_name}"')
             for column in columns:
                 try:
-                    execute(f"ALTER TABLE {sql_table} ALTER COLUMN {column} TYPE BIGINT")
+                    alter_table(execute, sql_table, f"ALTER COLUMN {column} TYPE BIGINT", checkpoint=self._checkpoint_after_migrations)
                 except duckdb.Error as exc:
                     logger.debug("widening %s.%s behind its indexes failed: %s", bare, column, exc)
                     widened = False
@@ -9273,7 +9273,7 @@ class Database(DatabaseEmbeddingMixin):
                 worker.close()
         # The library's own connection likewise (#6247): a Set Up cancelled mid-import closed it under a running
         # statement, a native crash in the app's engine.
-        with self._transaction_gate, self._lock:
+        with gate_then_lock(self, CLOSE_GATE_WAIT_SECONDS, "close"):
             self._closed_for_good = True
             self._lance_db = None
             self.conn.close()

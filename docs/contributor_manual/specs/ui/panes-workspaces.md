@@ -1564,6 +1564,33 @@ questions are closed and folded into the entries):**
 - `panes.choosers.second-doors-read-one-state` — **[GAP]** (#6741, #5435; proposed 2026-11-28) app. The same choices are reachable from two more doors, each reading and writing the one page view and never a state of its own: the pane menu's Pane Options ▸ (one submenu per chip the pane has) and the menu bar's View › Page Shows ▸ for the focused pane (Image ▸, Layout ▸, Order ▸, Level ▸, Translation ▸, Show Separately), where ⌥⌘↑ and ⌥⌘↓ step the level if the menus' uniqueness test allows them. An entry the focused pane lacks is disabled, never hidden. Acceptance: choosing Modernised from View › Page Shows ▸ Level changes the Reader's Level chip, and the pane menu's Level ▸ ticks Modernised. *Not built (2026-11-28):* no menu-bar command chooses an image, layout, order, level or translation. *Tests:* `ViewChooserPlacesTests` (to write: the three doors bind one value).
 - `panes.choosers.one-place-guard` — **[GAP]** (#6741, #4880; proposed 2026-11-28) guard. Each choice is made in exactly one place per pane, held by construction and by a check. By construction: one table (`ViewChooser.places`: choice by pane kind) is the only thing the bottom bar, the pane menu and the View menu read to build their entries, so a chooser cannot be added to one door alone. By a check: a script to write beside the other guards, `check_view_choosers_one_place.py`, fails when a chooser's view type (the image, layout, order, level and translation menus) is constructed in a Swift file other than the one chip component; it is an absence scan with a shrink-only baseline listing today's mounts, so each move in the review's plan removes a baseline entry. Acceptance: adding a second Pass menu to a head fails the check with the file and line; removing the head's Renditions menu and leaving its baseline entry fails it too. *Tests:* `test_check_view_choosers_one_place.py` (to write: a planted second mount fails; a stale baseline entry fails).
 
+### J. The main window's toolbar: where Activity sits, one toolbar per window, the sidebar toggle (owner 2026-12-21; DRAFT for review)
+
+The owner's rulings of 2026-12-21, paraphrased; each line is DRAFT until reviewed. No line above is edited. The
+first line supersedes one sentence of `panes.status-island.separates-connection-and-activity`, its "Placement
+(#7090)", which put the Activity item at the far right beside the Inspector toggle; the rest of that line stands.
+
+- `panes.toolbar.activity-sits-with-the-engine-item` — **[GAP]** (#8343; app; owner 2026-12-21; DRAFT; supersedes the
+  "Placement (#7090)" sentence of `panes.status-island.separates-connection-and-activity`) in the main window's
+  toolbar the Activity item sits beside the engine item, the two side by side as one group; it is not in the group
+  that holds Search, and no other item stands between the engine item and the Activity item. The two stay separate
+  items, each with its own popover. A saved toolbar layout from before this rule takes the declared place. *Test (to
+  write):* ToolbarGroupingTests, activitySitsBesideTheEngineItem and activityIsNotInSearchsGroup.
+- `panes.toolbar.one-customizable-toolbar-per-window` — **[GAP]** (#8345; app; owner 2026-12-21; DRAFT; extends
+  `panes.toolbar.owns-identity-namespace`, #3203) a window has one customizable toolbar, and each item identifier is
+  declared in it exactly once, so opening a new window never throws: a second main window, and every other window
+  the app opens, comes up with its toolbar and no exception for a duplicate item identifier. *Test (to write):*
+  CustomizableToolbarTests, everyWindowDeclaresOneCustomizableToolbar and noToolbarItemIdentifierIsDeclaredTwice;
+  NewWindowToolbarUITests, openingASecondWindowDoesNotThrow.
+- `panes.toolbar.sidebar-toggle-always-reopens` — **[GAP]** (#8344; app; owner 2026-12-21; DRAFT) the sidebar toggle
+  always reopens a hidden sidebar, by every route: the toolbar's sidebar button, View › Show Sidebar and its key
+  (`menus-and-commands.md`), and whichever way the sidebar was hidden (the button, the menu, its key, a drag of its
+  edge, a workspace or a restored window). After any of them the sidebar is shown at a usable width and the button
+  is back in its place (`panes.toolbar.sidebar-pair-once`); no state leaves the sidebar hidden with no control that
+  brings it back. *Test (to write):*
+  SidebarColumnStateTests, everyRouteReopensAHiddenSidebar; SidebarToggleUITests,
+  theSidebarComesBackAfterEachWayOfHidingIt.
+
 ## Build order (owner 2026-11-13, Mac first; each slice one reviewable commit with its tests)
 
 ### Stage 1 — the bars
@@ -1765,6 +1792,26 @@ The line is marked DESIGN: the owner rules on the gesture before this step is br
 - Tests: ViewChooserFreshWindowTests.swift (not yet written), ViewChooserSecondDoorsTests.swift (not yet written)
 - Depends on: 11.2
 - Size: M
+
+### Stage 12 — the main window's toolbar (section J; owner 2026-12-21; DRAFT for review)
+
+Bug fixes, so they may run first.
+
+#### Step 12.1 — one customizable toolbar per window, each item identifier once; a new window never throws (#8345)
+- Behaviours: `panes.toolbar.one-customizable-toolbar-per-window`
+- Tests: CustomizableToolbarTests.swift, NewWindowToolbarUITests (not yet written)
+- Size: M
+
+#### Step 12.2 — the sidebar toggle reopens the sidebar by every route (#8344)
+- Behaviours: `panes.toolbar.sidebar-toggle-always-reopens`
+- Tests: SidebarColumnStateTests.swift, SidebarToggleUITests (not yet written)
+- Size: S
+
+#### Step 12.3 — Activity sits beside the engine item, not with Search (#8343)
+- Behaviours: `panes.toolbar.activity-sits-with-the-engine-item`
+- Tests: ToolbarGroupingTests.swift
+- Depends on: 12.1
+- Size: S
 
 ## Known bugs to fix (already observed by the creative director)
 
@@ -2352,7 +2399,7 @@ is the source for the manuals' workspace screenshots. (As of 2026-09-16 the buil
 - `panes.selection.one-vocabulary-across-surfaces` — **[GAP]** (#4563) the toolbar island, sidebar and bottom bar agree on the selection (no singular 'Page 1' for a multi-selection) and the Library shows a sidebar multi-selection as selected; the sidebar platter half is built.
 - `shell.accessibility-labels` — **[GAP]** (#3691) every control and custom view has a meaningful accessibilityLabel, correct traits and grouping; icon-only buttons are labelled.
 - `shell.dynamic-type` — **[GAP]** (#3694) text scales with the system Larger Text setting using semantic styles, composing with the reader font-size override, without breaking layouts.
-- `shell.system-accessibility-settings` — **[GAP]** (#3695) Reduce Motion and Increase Contrast are honoured (only ImmersiveReaderView and SkeletonPlaceholder read reduce-motion today).
+- `shell.system-accessibility-settings` — **[GAP]** (#3695) Reduce Motion and Increase Contrast are honoured (only ImmersiveReaderView and SkeletonPlaceholder read reduce-motion today). *Not built:* (2026-12-20) that count is stale, five files read Reduce Motion now and none reads Increase Contrast; `ui/accessibility.md` holds the sites (`accessibility.reduce-motion`, `accessibility.increase-contrast`).
 - `panes.empty-state.blank` — **[OK]** (#5273) *Built 2026-10-17 (app), not yet seen:* an empty pane draws nothing a person reads (ruled 2026-10-11: empty panes blank, no text, no icon). `PaneEmptyStateView` and `PaneEmptyState.view` are clear views whose accessibility label says which pane it is and what would fill it, so VoiceOver still knows. *Test:* `PaneEmptyStateTests` (neither view draws a `Text`, `Label` or `ContentUnavailableView`). Supersedes `panes.empty-state.names-itself-first`. *Test:* `fichero/Tests/Unit/general/Views/Shell/PaneEmptyStateTests.swift::emptyPanesAreBlank`.
 - `panes.island.path-of-icons-last-is-the-proxy` — **[GAP]** (#5274) the document island is a path of icon-plus-name segments with chevrons that collapses to an ellipsis and expands like Xcode's jump bar, and its last icon is the selection's draggable proxy (a count badge for several).
 - `panes.split-stack-scene-key-changes-only-with-the-pane-list` — **[OK]** (#4994) WorkspaceSplitStack's SceneStorage key changes only when the pane list changes, so SwiftUI's 'may not change its key' warning does not flood the console. *Built:* the key is the stack's position in the tree alone and the stored value is keyed by pane id (`WorkspaceSplitStack.storageKey`). *Test:* `fichero/Tests/Unit/general/Models/WorkspaceSplitStackSizingTests.swift::storageKeyIsThePositionAlone`, `::storageKeyStableForOneList`, `::storedSizeDoesNotLeakAcrossWorkspaces`.

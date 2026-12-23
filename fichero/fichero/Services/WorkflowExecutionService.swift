@@ -16,7 +16,7 @@ private let logger = Logger(subsystem: "app.fichero.fichero", category: "Workflo
 @MainActor
 @Observable
 class WorkflowExecutionService {
-    private let client: FicheroClient
+    let client: FicheroClient
 
     var isExecuting: Bool = false
     var threads: [ExecutionThread] = []
@@ -174,34 +174,16 @@ class WorkflowExecutionService {
             body: .json(request)
         )
 
+        let answer: RunStartAnswer
         switch response {
-        case .accepted(let accepted):
-            let payload = try accepted.body.json
-            logger.info("Executed workflow \(workflowId), thread: \(payload.threadId)")
-            return ExecuteAcceptedResponse(
-                threadId: payload.threadId,
-                workflowId: payload.workflowId,
-                workflowName: payload.workflowName,
-                status: (payload.status ?? .accepted).rawValue,
-                streamUrl: payload.streamUrl
-            )
-        case .badRequest(let refused):
-            // A run refused at the door: for a cloud refusal the engine's words (`detail.message`) and the typed
-            // refusal with its fixes (`detail.refusal`); `CloudRefusalAlert` offers them.
-            logger.error("Execute workflow refused: 400")
-            let body = (try? refused.body.json).flatMap { try? JSONEncoder().encode($0) }
-            let parsed = body.flatMap { try? JSONDecoder().decode(CloudRefusedBody.self, from: $0) }?.detail
-            if let refusal = parsed?.refusal { throw WorkflowExecutionError.cloudRefused(refusal) }
-            let message = parsed?.message ?? EngineErrorDetail.message(from: body)
-            throw WorkflowExecutionError.serverError(400, message ?? "Execute workflow was refused")
-        case .unprocessableContent:
-            logger.error("Execute workflow failed: validation error")
-            throw WorkflowExecutionError.serverError(422, "Validation error")
-        case .undocumented(let statusCode, let payload):
-            let detail = await EngineErrorDetail.message(from: payload)
-            logger.error("Execute workflow failed: \(statusCode)")
-            throw WorkflowExecutionError.serverError(statusCode, detail ?? "Execute workflow failed")
+        case .accepted(let accepted): answer = .accepted(try accepted.body.json)
+        case .badRequest(let refused): answer = .refused(try? refused.body.json)
+        case .unprocessableContent: answer = .invalid
+        case .undocumented(let statusCode, let payload): answer = .undocumented(statusCode, payload)
         }
+        let accepted = try await acceptedRun(answer, what: "Execute workflow")
+        logger.info("Executed workflow \(workflowId), thread: \(accepted.threadId)")
+        return accepted
     }
 
     func executeWorkflow(
@@ -455,6 +437,70 @@ class WorkflowExecutionService {
         default:
             throw WorkflowExecutionError.unrecognizedControlStatus(raw)
         }
+    }
+}
+
+extension WorkflowExecutionService {
+    /// Run one tool alone on the picked documents (`POST /api/workflow-execution/run-tool`): the engine builds a
+    /// one-tool recipe and starts it, so the run shows in Activity like any other.
+    func runToolAlone(toolName: String, documentIds: [String]) async throws -> ExecuteAcceptedResponse {
+        guard let selection = WorkflowRunScope.documents(documentIds) else {
+            throw WorkflowExecutionError.serverError(400, "Select a page")
+        }
+        let request = Components.Schemas.RunToolAloneRequest(toolName: toolName, selection: selection)
+        let response = try await client.longRunningAPI.runToolAloneApiWorkflowExecutionRunToolPost(body: .json(request))
+        let answer: RunStartAnswer
+        switch response {
+        case .accepted(let accepted): answer = .accepted(try accepted.body.json)
+        case .badRequest(let refused): answer = .refused(try? refused.body.json)
+        case .unprocessableContent: answer = .invalid
+        case .undocumented(let statusCode, let payload): answer = .undocumented(statusCode, payload)
+        }
+        return try await acceptedRun(answer, what: "Run alone")
+    }
+
+    /// The answer to a request that starts a run, read the same way for `/execute` and `/run-tool` (both declare the
+    /// same bodies): 202 is the accepted run, 400 a refusal at the door (`WorkflowExecutionError.refusedAtTheDoor`).
+    private func acceptedRun(_ answer: RunStartAnswer, what: String) async throws -> ExecuteAcceptedResponse {
+        switch answer {
+        case .accepted(let payload):
+            return ExecuteAcceptedResponse(
+                threadId: payload.threadId,
+                workflowId: payload.workflowId,
+                workflowName: payload.workflowName,
+                status: (payload.status ?? .accepted).rawValue,
+                streamUrl: payload.streamUrl
+            )
+        case .refused(let body):
+            logger.error("\(what) refused: 400")
+            throw WorkflowExecutionError.refusedAtTheDoor(body, fallback: "\(what) was refused")
+        case .invalid:
+            logger.error("\(what) failed: validation error")
+            throw WorkflowExecutionError.serverError(422, "Validation error")
+        case .undocumented(let statusCode, let payload):
+            let detail = await EngineErrorDetail.message(from: payload)
+            logger.error("\(what) failed: \(statusCode)")
+            throw WorkflowExecutionError.serverError(statusCode, detail ?? "\(what) failed")
+        }
+    }
+}
+
+/// How the engine answered a request that starts a run; `/execute` and `/run-tool` each map their generated output onto it.
+private enum RunStartAnswer {
+    case accepted(Components.Schemas.ExecuteAcceptedResponse)
+    case refused(Components.Schemas.ErrorDetail?)
+    case invalid
+    case undocumented(Int, UndocumentedPayload)
+}
+
+extension WorkflowExecutionError {
+    /// A run refused at the door (a 400): for a cloud refusal the typed refusal with its fixes (`detail.refusal`), which
+    /// `CloudRefusalAlert` offers; otherwise the engine's words (`detail.message`, or `detail` as a sentence), else `fallback`.
+    static func refusedAtTheDoor(_ body: Components.Schemas.ErrorDetail?, fallback: String) -> WorkflowExecutionError {
+        let data = body.flatMap { try? JSONEncoder().encode($0) }
+        let parsed = data.flatMap { try? JSONDecoder().decode(CloudRefusedBody.self, from: $0) }?.detail
+        if let refusal = parsed?.refusal { return .cloudRefused(refusal) }
+        return .serverError(400, parsed?.message ?? EngineErrorDetail.message(from: data) ?? fallback)
     }
 }
 

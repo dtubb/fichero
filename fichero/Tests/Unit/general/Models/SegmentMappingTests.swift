@@ -144,6 +144,8 @@ struct SegmentMappingTests {
             "transformation",
             // Marked ground truth (#5513): what the bake-off and evaluation score against.
             "ground_truth",
+            // What the import file said made the text (#8394): on the wire, not yet carried on SegmentPassValue.
+            "import_made", "import_description",
             // The working pass has no shape and another is drawn in its stead (#4955): carried on the value.
             "shapeless"
         ]

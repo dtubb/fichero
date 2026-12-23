@@ -60,6 +60,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Iterator, NoReturn
 
+from fichero_server.core.duckdb_session import alter_table
 from fichero_server.core.background_compute import set_background_qos, set_utility_qos
 from fichero_server.core.timeutil import ensure_utc, utc_now
 
@@ -89,7 +90,7 @@ _KIND_MODULES = (
     "fichero_server.workflows.task_workers",
     "fichero_server.remote_read.job",
     "fichero_server.remote_read.cloud_batch",  # a cloud batch left waiting by a restart needs its runner (#6320)
-    "fichero_server.training.reasons_job",
+    "fichero_server.training.reasons_job", "fichero_server.training.experiment_job",  # an experiment left waiting (#8125)
     "fichero_server.training.local",
     "fichero_server.training.yolo_local",
     "fichero_server.training.spacy_names_local",
@@ -188,39 +189,38 @@ _SCHEMA = """
 """
 #: What a job sent away adds to its row (`compute.job.one-state-machine`): where it runs, and its
 #: detail as JSON (the request, the far side's id, the phase and its history). Added to existing
-#: libraries in place.
+#: libraries in place: each is the clause of an `alter_table` on `jobs`.
 _ADDED_COLUMNS = (
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS target TEXT",
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS detail TEXT",
+    "ADD COLUMN IF NOT EXISTS target TEXT",
+    "ADD COLUMN IF NOT EXISTS detail TEXT",
     # A job's parent (#5353, `activity.jobs-are-a-tree`): a step's run, a page's step.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS parent_id TEXT",
+    "ADD COLUMN IF NOT EXISTS parent_id TEXT",
     # Not before this time: a quiet period after a change (a synced folder's rewrite, #4952).
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS run_after TIMESTAMP",
+    "ADD COLUMN IF NOT EXISTS run_after TIMESTAMP",
     # A person waits on it (`activity.throttle.watched-first`): first in its lane, at utility QoS.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS watched BOOLEAN DEFAULT FALSE",
+    "ADD COLUMN IF NOT EXISTS watched BOOLEAN DEFAULT FALSE",
     # A failed job the person cleared (`activity.window.clear-failed`, #5634): kept, no longer listed. Since 2026-11-13 the
     # ARCHIVE mark (`activity.pane.archive-old-runs`): hidden from the table, listed under Show Archived, Put Back lifts it.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS cleared_at TIMESTAMP",
+    "ADD COLUMN IF NOT EXISTS cleared_at TIMESTAMP",
     # A row the person DELETED (`activity.pane.archive-old-runs`, #6583): in no list, not even the archive or a Retry; the
     # record kept for the audit; Undo lifts it.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP",
+    "ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP",
     # What a running job is waiting for right now (a page for the lane, Kraken, memory): set when the wait starts,
     # cleared when it ends. Activity lists the row as waiting by this, never by the words of its reason (#5839).
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS waiting_on TEXT",
+    "ADD COLUMN IF NOT EXISTS waiting_on TEXT",
     # What blocks a waiting row (`activity.pane.blocked-under-its-blocker`, #6593): another job's id (the download of a model)
     # or a typed need ("model:embeddings:<id>") when no job supplies it. The lane never picks a row with it set; the
     # blocker's end (done) clears it.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS blocked_by TEXT",
+    "ADD COLUMN IF NOT EXISTS blocked_by TEXT",
     # Held by the window's Pause All (`activity.window.run-controls`, #6588): Play (Continue All) resumes exactly these rows,
     # never one a person paused by hand.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS held_by TEXT",
+    "ADD COLUMN IF NOT EXISTS held_by TEXT",
     # The page in view first (`activity.foreground.rank-on-the-row-and-the-pick`, #6442): above 0 a waiting row of the page
     # the person has open, higher first, in the pipeline's step order; the lane picks by it. Back to 0 when they move on.
-    "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS foreground_rank INTEGER DEFAULT 0",
-    # The view that set a rank lives in the engine's memory and ends with it: a rank left on a row by an engine that closed
-    # or restarted is stale, so every connection's first read puts them all back to 0.
-    "UPDATE jobs SET foreground_rank = 0 WHERE foreground_rank <> 0",
+    "ADD COLUMN IF NOT EXISTS foreground_rank INTEGER DEFAULT 0",
 )
+#: A rank left by an engine that closed or restarted is stale (its view lived in memory): every first read resets them.
+_RESET_FOREGROUND_RANK = "UPDATE jobs SET foreground_rank = 0 WHERE foreground_rank <> 0"
 
 
 class JobCancelled(Exception):
@@ -1534,9 +1534,9 @@ def apply_added_columns(execute: Callable[..., Any], path: str) -> bool:
     read-only file, a lock) is not hidden by a list that degrades (#5814, review 204, review 237). Returns whether every
     statement applied."""
     done = True
-    for statement in _ADDED_COLUMNS:
+    for statement in (*_ADDED_COLUMNS, _RESET_FOREGROUND_RANK):
         try:
-            execute(statement)
+            execute(statement) if statement is _RESET_FOREGROUND_RANK else alter_table(execute, "jobs", statement)
         except Exception as exc:
             done = False
             if f"{path}|{statement}" not in _ALTER_FAILURES_LOGGED:
@@ -3359,104 +3359,6 @@ def stop_everything(db: "Database") -> int:
         except KeyError:
             pass  # ended between the list and the stop
     return len(ids)
-
-
-#: The mark Pause All leaves on each row it holds (`activity.window.run-controls`).
-HELD_BY_PAUSE_ALL = "pause-all"
-
-
-def _top_level_live(db: "Database", states: tuple[str, ...]) -> list[tuple[str, str, str]]:
-    """The rows a person sees as work (no page or step under a run), not deleted, in these states: (id, kind, state)."""
-    marks = ", ".join("?" for _ in states)
-    hidden = " AND deleted_at IS NULL" if _has_deleted_at(db) else ""
-    return [
-        (r[0], r[1], r[2])
-        for r in db.execute_fetchall(
-            f"SELECT id, kind, state FROM jobs WHERE parent_id IS NULL AND state IN ({marks}){hidden} ORDER BY created_at",
-            list(states),
-        )
-    ]
-
-
-def pause_all(db: "Database") -> list[str]:
-    """Pause All (`activity.window.run-controls`, #6588): every running and waiting piece of work of this project, a
-    person's runs too, is paused as its own Pause does (a run settles after the pages it is reading; a waiting job is held;
-    a job running here finishes its item), and each row it holds is marked, so Continue All resumes exactly those. The
-    caller sets the background pause, so nothing new starts. Returns the ids it held."""
-    _ensure(db)
-    held = []
-    for job_id, kind, state in _top_level_live(db, ("running", "waiting")):
-        if _is_attached(kind):
-            continue  # a page a run handed in is paused with its run
-        registered = KINDS.get(kind)
-        try:
-            after = pause_job(db, job_id, True)
-        except (KeyError, ValueError):
-            continue
-        # Held when it is paused now, or a run asked to pause that settles after its pages.
-        if after == "paused" or (state == "running" and registered is not None and registered.pause is not None):
-            held.append(job_id)
-    if held:
-        db.execute(
-            f"UPDATE jobs SET held_by = ? WHERE id IN ({', '.join('?' for _ in held)})",
-            [HELD_BY_PAUSE_ALL, *held],
-        )
-    return held
-
-
-def continue_all(db: "Database") -> tuple[list[str], list[str]]:
-    """Continue All (Play, `activity.window.run-controls`): the rows Pause All held are let go, and only those; a row paused
-    by hand before or after stays paused. Returns (the jobs let go, the paused workflow runs the caller resumes from their
-    checkpoints). A held run still settling keeps its mark, so the next Play takes it."""
-    _ensure(db)
-    let_go, runs, done = [], [], []
-    for job_id, kind, state in [
-        (r[0], r[1], r[2])
-        for r in db.execute_fetchall(
-            "SELECT id, kind, state FROM jobs WHERE held_by = ? ORDER BY created_at", [HELD_BY_PAUSE_ALL]
-        )
-    ]:
-        if state == "running":
-            continue
-        done.append(job_id)
-        if state != "paused":
-            continue  # ended since (stopped, deleted): nothing to let go
-        if kind == "workflow":
-            runs.append(job_id)
-            continue
-        try:
-            pause_job(db, job_id, False)
-            let_go.append(job_id)
-        except (KeyError, ValueError):
-            pass
-    if done:
-        db.execute(f"UPDATE jobs SET held_by = NULL WHERE id IN ({', '.join('?' for _ in done)})", done)
-    return let_go, runs
-
-
-def held_count(db: "Database") -> int:
-    """How many rows Pause All holds now."""
-    _ensure(db)
-    return int(db.execute_fetchone("SELECT count(*) FROM jobs WHERE held_by = ?", [HELD_BY_PAUSE_ALL], committed=True)[0])
-
-
-def stop_all(db: "Database", actor: str | None = None, client: str | None = None) -> list[str]:
-    """Stop All (`activity.window.run-controls`): every running, waiting and paused piece of work of this project is stopped
-    as its own Stop does (a run at its next step, a job running here after its item); what it did is kept and Retry runs
-    it again. Pause All's marks go with them. Returns the ids asked to stop."""
-    _ensure(db)
-    asked = []
-    for job_id, kind, _state in _top_level_live(db, ("running", "waiting", "paused")):
-        if _is_attached(kind):
-            continue  # stopped with its run
-        note_stopper(job_id, actor, client)
-        try:
-            cancel_job(db, job_id)
-            asked.append(job_id)
-        except (KeyError, ValueError):
-            pass
-    db.execute("UPDATE jobs SET held_by = NULL WHERE held_by = ?", [HELD_BY_PAUSE_ALL])
-    return asked
 
 
 def row_state(db: "Database", job_id: str) -> str:
@@ -5815,9 +5717,9 @@ class _Scheduler:
         first_clause = ""
         if first_kinds and not is_paused():
             marks = ", ".join("?" for _ in first_kinds)
-            first_clause = (
-                f"EXISTS (SELECT 1 FROM jobs AS f WHERE f.kind IN ({marks}) "
-                f"AND f.state IN ('waiting', 'running') AND f.created_at <= jobs.created_at)"
+            first_clause = (  # a job a person started or watches is never held; a run's page row ('workflow') is (#8220)
+                f"(NOT (COALESCE(watched, FALSE) OR COALESCE(started_by, 'automatic') IN ('person', 'owner', 'correction', 'ui')) AND EXISTS (SELECT 1 FROM jobs AS f WHERE f.kind IN ({marks}) "
+                f"AND f.state IN ('waiting', 'running') AND f.created_at <= jobs.created_at))"
             )
             waiting_on_first = (f"{where} AND {first_clause}", [*params, *first_kinds])
             where += f" AND NOT {first_clause}"

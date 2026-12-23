@@ -191,6 +191,30 @@ Jobs or on a cluster, the bench scores them, and a result is kept only if it bea
 other language or script gets worse. The draft spec, with its proposal for the orchestration and its questions for
 the owner, is `specs/compute/model-quality-loop.md`.
 
+**A stress corpus, so the app is improved by using it (owner 2026-12-20, #8300).** Small public sets with checked
+truth, 3 to 5 pages each, for every script, combination of scripts, hand, document type and source-model case the app
+claims to handle; fetched into a scratch library and run every night through the CLI and MCP; what breaks becomes a
+bug that lands through the builder with a repro test, and each score is evidence for the reading card (#8293) and the
+app's measure views (#8298). The draft spec is `specs/harness/stress-corpus.md`; it builds on the test and benchmark
+system (`specs/harness/test-and-benchmark-system.md`, #8272) and on the ground-truth catalogue
+(`testing/ground-truth-catalogue.yaml`), and adds no second scorer, judge or catalogue.
+
+**A harness for using Fichero (owner 2026-12-20, #8302).** "Like the builder, but for using Fichero, so it is improved
+by being used" (paraphrased). A scratch Fichero with its own home and library is used every night by simulated users
+(an archivist, a historian, a student, a newcomer), each with a goal drawn from the stress corpus and only the CLI and
+MCP to reach it. The harness watches the engine log, memory, time and cost per step, every pass's score against
+truth, and the user's experience; each finding is filed with its exact repro commands and fixed through the builder
+with that repro as its test. The request choices per script and document type are searched by the model-quality loop
+and the winners become the cards' measured defaults (#8293). Every run has a cloud cap, public pages only, and the
+owner's keys only. The draft spec is `specs/harness/usage-harness.md`.
+
+**Text that is not on the page (owner 2026-12-20, #8305).** Models sometimes write text that is not on the page;
+Fichero must detect that, record it in the source model and warn the person everywhere a reading is used
+(paraphrased). Every model-written reading carries a trust record (the signals checked, a level, who cleared it);
+flagged lines are marked, counted and listed in the app; names, statements and search treat them as uncertain;
+exports carry the flag; and the flags are scored against truth every night by the usage harness. The draft spec is
+`specs/reading/hallucination-trust.md`.
+
 ### 0.3 The owner's rulings of 2026-12-19
 
 As they were given to the step that wrote this section, paraphrased; only row 4 carries the owner's own words (in
@@ -207,6 +231,75 @@ As they were given to the step that wrote this section, paraphrased; only row 4 
 | 7 | **Two long-context Opus lanes**, one for the source model and one for statements, each step reviewed by Codex | 8 (the lane count), 9.3; `roadmap.yaml`, the phases `phase-1` and `knowledge` |
 | 8 | **Releases are made on the iMac** with `release-all.sh`, on the owner's go | 1.0a, 2.1 (which still describe other release paths) |
 | 9 | **Codex is a builder provider** | 8.1 |
+
+### 0.4 The owner's directions of 2026-12-20
+
+As they were given to the step that wrote this section, paraphrased, as 0.2's later paragraphs and 0.3 are. Each row
+names the issues that carry it and the milestone of 9.3's table they are placed in; the same placements are 9.3's
+"Placed 2026-12-20". The stress corpus (#8300), the usage harness (#8302) and text that is not on the page (#8305)
+are the same day's and are in 0.2.
+
+| # | The direction | Issues | Milestone in 9.3 |
+|---|---|---|---|
+| 1 | **Recipes build on the source model and speak to it; nothing is hardcoded.** A recipe's steps read the source's languages, scripts and signs from the source model: any language, any Glottolog languoid, any script, any sign list. Each writing tradition has a reading guide. "Look at the material" detects them, and a source may hold several languages | #8276 | 2 Source model, and 7 Recipes |
+| 2 | **Every step is audited, and pages are split properly.** A step audit, and the page splitter | #8273, #8267 | 3 Runner |
+| 3 | **The PDF refusal and the setup and Start bugs are fixed** | #8268, #8269, #8270 | 3 Runner |
+| 4 | **A test and benchmark system that costs no tokens**, with 45 public ground-truth sets, measured engine profiling, and ground truth for under-served languages | #8272, #8275, #8277, #8263 | 0 Builder and quality, beside every phase |
+| 5 | **Model choice, A/B testing and runtimes**, with provider batch APIs and Hugging Face Jobs: Fichero ranks a model and its place for each step from measurements, and the person need not choose | #8278 (`specs/ai/choosing-and-running-models.md`) | 8 Training; Phase 3, "Choose and compare" |
+| 6 | **The Recipes window's Stages 1, 2, 3.1 and 5 are approved to build**, with the A/B and the Fine-tune and Distil screens | #7702 to #7717 | 7 Recipes, and 8 Training |
+| 7 | **The entity taxonomy is built from `specs/kg/ontological-layer.md`** | #7929, #7973, #7936 | 5 Structured data and entity cards |
+| 8 | **The statements Opus lane is resumed** (0.3, row 7) | none new | 6 Knowledge graph and languages |
+| 9 | **PyMuPDF is removed, for licensing** | #4609 | 1 Foundations |
+| 10 | **A disk sweep** | #8274 | 0 Builder and quality |
+
+Directions given the same day that have their own specs and are placed by them: Fichero runs on CPU as well as GPU on
+Hugging Face Jobs and clusters (#8292; `specs/source/recipes-run.md`, section 17, and
+`specs/ui/models-and-compute-window.md`), in 3 Runner; and reading cards, the shipped default chain for each language
+and script with its measured result (#8293; `specs/source/reading-cards.md`), in 7 Recipes.
+
+### 0.5 Read any hand: the owner's direction and the evidence of 2026-12-21
+
+Paraphrased, as 0.3 and 0.4 are (owner 2026-12-20 and 2026-12-21; #8302, #8316, #8317, #8318). It replaces "Phase 3,
+measurement only" for `read-any-hand` in section 8 and widens item 5 of 4.7 ("beat Kraken").
+
+**The direction.**
+
+1. Fichero reads any hand in any language and script, as data and not code: one shared base, and an adapter for each
+   script and hand.
+2. The order: Latin first, private Jesuit material included and kept private; then under-resourced languages and
+   scripts, Chinese in vertical lines among them.
+3. The loop for one hand: candidates read the page's existing lines; their agreement is computed; the person checks
+   the disputed lines; a checked line is ground truth, with its origin (an open or a closed model) recorded on the
+   line; the candidates are scored; Kraken and an open vision-model adapter are fine-tuned; the step switches only if
+   the student wins.
+4. For testing, an unchecked reading by a closed model may be the reference where no ground truth exists. Such a score
+   is labelled "against closed, unchecked", and the reading is never trained on until a person has checked it.
+5. Testing happens inside Fichero: the CLI, MCP and the app's own AppleScript (open a node, take a screenshot) on
+   scratch libraries. Every finding is an issue and a builder step with a test (the usage harness, #8302).
+6. The screens come later: each item is built engine and CLI first, with its app half queued behind it.
+
+**The evidence (2026-12-21; 387 ground-truth lines in 8 scripts; CER capped at 100 per cent).**
+
+| What was measured | Result |
+|---|---|
+| Closed models | best everywhere measured: 12 to 23 per cent on Arabic, Ottoman, Persian, Latin and Hebrew |
+| Open models, zero-shot | CHURRO-3B is the best open model on 6 of 8: Arabic 30, Ottoman 29, Persian 44, Hebrew 60, Old French 19.5, Malayalam 49 per cent. Nanonets-OCR2 is best on medieval Latin, 38. Syriac fails with every model. Qwen3-VL-32B, DeepSeek-OCR-2 and InternVL3.5 are not competitive. The 7 open models cost under $3 to run |
+| Kraken | reads well when the lines are right: Hebrew 1.7 to 5.7 per cent on given lines against about 57 end to end. Line finding is Hebrew's bottleneck |
+| Public leaderboards | none covers handwritten historical text (FineBooks is printed books). Fichero's comparison by script could fill that gap; publishing it is the owner's call |
+
+**The work, each item with a target.** The quality rule applies to every item (reliability, efficiency, performance,
+cost, memory, speed, accuracy). The targets are proposals from the figures above; an item with no baseline yet says so.
+
+| Issue | What | Target |
+|---|---|---|
+| #8317 | The reader bake-off. Engine: the sample, the candidates, agreement, the check queue, scores written to cards. Teach: Kraken and a vision-model LoRA, held-out pages, switch with Undo. Screen: later | a student replaces a reader only when it is better on held-out pages by more than the noise band (1 point); the first adapters beat the best open zero-shot figure for their script (Arabic under 30, medieval Latin under 38 per cent); a bake-off of 7 open candidates on one hand costs under $5 |
+| #8318 | The source model. Script, language, direction and line progression inherited and stored; the origin of each line (machine text is no longer `read_by` the owner; checked is its own state); one governing reading order; an audit command; lossless PAGE, ALTO, hOCR and TEI round trips; import of tagged names as entities | each probe finding is a test that passes: hOCR mojibake, ALTO word order reversed, the wrong PAGE alternative chosen, TEI marginal notes lost and `del` with `add` merged, confidence, direction, types, table cells, expansions and styles dropped, tagged names never becoming entities. The audit reports 0 lines without an origin |
+| #8316 | Views. Direction per line, a wrong-script flag, the ground-truth pass shown first, a warning for uncovered lines; the view harness (a walk, screenshots and engine-side checks, nightly on the Air) | direction is right on every line of the 8-script set; the nightly walk opens every view with 0 engine-side check failures |
+| #8290 | Remote reading uses the page's existing lines | Hebrew end to end falls from about 57 per cent to under 10 on the same pages |
+| #8314 | Reading-path speed | no baseline yet: the first step measures pages a minute per reader, and the target is set from it |
+| #8315 | Priority lanes | no baseline yet: the first step measures how long a hand run waits behind a batch run, and the target is set from it |
+
+`roadmap.yaml` lists these under `phase-3` as `read_any_hand:`, with each issue's status.
 
 ---
 
@@ -860,7 +953,9 @@ Find Regions.
 5. **Beat Kraken.** A scoreboard of every reader on the project's corrected pages; vision-language readers as
    students; a fine-tune per collection; and an ensemble whose low-confidence lines are routed to a person. The
    exit is a measured one: on a collection's held-out corrected lines, the best local reader's error is below the
-   stock Kraken reader's by more than the gate's noise band.
+   stock Kraken reader's by more than the gate's noise band. Widened on 2026-12-21 (0.5, #8317): the students are
+   Kraken and an open vision-model adapter for each script and hand, the scoreboard is the reader bake-off, and a
+   student replaces a reader only when it wins on held-out pages.
 
 #### 4.7.1 Every step's model, in order (owner 2026-12-19)
 
@@ -913,6 +1008,11 @@ but Read a Line and Find Regions. The trainer is a file under `fichero-server/sr
 Regions, and Names, whose trainer nothing starts). A teacher wired: 1. Rows 7, 10 and 11 are the steps `DISTIL` says
 have nothing to distil; they are in the list because they run a model, and whether each gets a student is still
 question 57.
+
+**Every language (#8183).** Rows 1 and 2 are scored per language, not once: the draft
+`specs/knowledge/kg-all-languages.md` gives each language a profile, a cell per step in a coverage matrix scored by
+the knowledge bench, a tier (Supported, Measured, Unknown), a multilingual base model for every language and a
+specialist per language where its scores call for one, brought in by script family.
 
 ### 4.8 Segment editor — the tools work; the owner's list has not landed
 
@@ -1096,7 +1196,7 @@ six slots rotates through the paused areas, section 8):
 |---|---|---|
 | 1 | `seg-draw` (#7111 then Find Words prep), `seg-finish` (#7108, #7115, #7034, #7080), `seg-inspector` (#7109); `runner-reliability` (#7112, finish 2 and 3, #6584, #6595, #5933); `activity` (#7118 with the engine tool level, #7119, finish 3); `channels` (new: section 2.1) and `triage` (new: section 11) share the sixth slot; `launch` finishes launch-2 then stops | `source-model` (segment issues), `segment-representations`, `recipes-run`, `activity`, `release-channels`, `engine-startup-lifecycle` |
 | 2 | `vocabulary` (new: labels, specs, Find Words as a step, step and tool tiers), `recipes-window` (new), `models-window` (resume), `lane-ie` (image enhancement finish), `owner-bugs` (was `app-bugs`), `owner-polish` (the shell); `sharing` starts; the floor's steps ride in the `channels` lane | `workflows`, `workflow-node-config`, `ai-settings`, `image-enhancement`, new `recipes-window`, new `platform-floor-and-ci` |
-| 3 | `set-up` (recipe-designer), `compare`, `models-finder` (every model-running step), `cloud-caps`, `owner-bugs`, `training` (engine: the loop, and the trainers question 5 names), `sharing` | `recipe-designer`, `readers-measured`, `cloud-permission-and-spend`, `read-any-hand` (measurement only) |
+| 3 | `set-up` (recipe-designer), `compare`, `models-finder` (every model-running step), `cloud-caps`, `owner-bugs`, `training` (engine: the loop, and the trainers question 5 names), `sharing` | `recipe-designer`, `readers-measured`, `cloud-permission-and-spend`, `read-any-hand` (measurement only until 2026-12-21; since 0.5 the bake-off and teach loop of #8317, engine and CLI first) |
 | 4 | `training-window`, `training` (Hugging Face Jobs, a cluster), `sharing`, `search`, `export`, `shell`, `owner-bugs`; `research` starts | `training-window`, `remote-compute`, `Sharing & Pairing — Dead-Simple UX`, `search`, `search-correct-and-fast`, `export-pipeline`, `export-roundtrip`, `library-view-modes`, `sidebar-crud`, `menus-and-commands`, `importer`, `undo-trash-rollback` |
 | 5 | `release` (whole-app test, the lane, promotion), `research`, `docs` (manual builder), `owner-bugs`, `perf`, `quality` | `research`, new `research-agent`, `release-and-versioning`, the `Bugs - *` and `Performance - *` buckets, `test-environment-contract`, `ui-test-harness` |
 
@@ -1132,7 +1232,7 @@ All six Fable spec lanes ran, so the two "hold" rows below are moot, and `spec-r
 | Lane | Why pause | Resumes |
 |---|---|---|
 | `kg-readable-representation`, `kg-store-and-query` (and parked `kg-store`, `kg-render`, `kg-teach`) | not in 1.0; five landings a day of paragraph work | after 1.0 (one KG lane may run in Phase 5 if slots are free) |
-| `read-any-hand` | product code for the flagship before the reader's basics are polished; keep only its measurement steps | Phase 3, measurement only |
+| `read-any-hand` | product code for the flagship before the reader's basics are polished; keep only its measurement steps | Phase 3, measurement only; since 2026-12-21 (0.5) the bake-off and teach loop of #8317 resume, engine and CLI first |
 | `canvas-organize` | not in 1.0; its spec's questions are unanswered | after 1.0 |
 | `code-audit` (17 areas left) | touches every product file | each area runs after the phase that owns it lands |
 | `training` (1b) | let 1b land (it is in a train), then stop | Phase 3 |
@@ -1323,7 +1423,7 @@ since 2026-12-15 Alpha 1 has none, and 1.0a makes the landing rate the thing to 
 | The loop as a recipe step (item 3) | `compute/distillation.md`, 49 lines not `[OK]`; part was already in Phase 3's "training engine 70" | 40 (30 to 50) |
 | Three new student families: a detector beyond regions, a small MLX LLM or seq2seq model, speech (item 4) | a trainer, a set builder, a landing and a card each, as Kraken and YOLO have | 75 (60 to 100) |
 | 15 steps on those families: teacher run, corrections reader, held-out set, sheet words, tests (item 4) | about 10 a step | 150 (100 to 200) |
-| Beat Kraken: scoreboard, per-collection fine-tunes, ensemble, routing to a person (item 5) | `source/read-any-hand.md` holds part; the ensemble and routing have no spec | 50 (30 to 70) |
+| Beat Kraken: scoreboard, per-collection fine-tunes, ensemble, routing to a person (item 5) | `source/read-any-hand.md` holds part; the ensemble and routing have no spec; 0.5 (2026-12-21) adds an open vision-model adapter per script and hand beside Kraken (#8317) | 50 (30 to 70) |
 | **All** | | **about 385 (270 to 510)** |
 
 | | Work | At 12.5 / 21 / 33 a day |
@@ -1386,6 +1486,23 @@ row 7), which go at their own pace: about 4 steps a day each is a guess, and not
 | 9 Search, export, sharing, the shell and the rest of tier 7 (sharing is 138 lines, 130 of them `[PARTIAL]`) | 1,009 | 504 to 1,009 | 2.4 to 4.8 | 0.8 to 1.7 |
 | 10 Research | 134 | 67 to 134 | 0.3 to 0.6 | 0.1 to 0.2 |
 | **All** | **about 4,390** | **about 2,190 to 4,390** | **10.4 to 20.9** | **3.6 to 7.3** |
+
+**Placed 2026-12-20 (0.4).** The issues of the owner's directions of 2026-12-20, by the milestone of the table above
+they are worked in. The table's line counts are still those of 2026-12-19: these issues' spec lines are not in them.
+
+| Milestone | Placed here on 2026-12-20 |
+|---|---|
+| 0 Builder speed and quality, beside every phase | the token-free test and benchmark system with 45 public ground-truth sets (#8272, which folds the engine benchmark #8263), measured engine profiling (#8275), ground truth for under-served languages (#8277), the disk sweep (#8274) |
+| 1 Foundations | PyMuPDF removed for licensing (#4609) |
+| 2 Source model | recipes read the source model: languages, Glottolog languoids, scripts and sign lists, several languages per source, "Look at the material" (#8276, its source-model half) |
+| 3 Runner and Activity | the step audit (#8273), the page splitter (#8267), the PDF refusal and the setup and Start bugs (#8268, #8269, #8270), CPU as well as GPU for remote runs (#8292) |
+| 5 Structured data and entity cards | the entity taxonomy built from `specs/kg/ontological-layer.md` (#7929, #7973, #7936) |
+| 6 Knowledge graph and languages | the statements Opus lane, resumed |
+| 7 Recipes and the Recipes window | recipes speak to the source model and reading guides per writing tradition (#8276, its recipes half); the Recipes window's Stages 1, 2, 3.1 and 5, approved to build (#7702 to #7717, the part that is not training); reading cards (#8293) |
+| 8 Training, step by step | model choice, A/B and runtimes including provider batch and Hugging Face Jobs (#8278; also Phase 3, "Choose and compare"); the A/B and the Fine-tune and Distil screens (#7702 to #7717, the training part) |
+
+**2026-12-20 and the next re-measure.** 2026-12-20 lost about 6 hours to a restart of the iMac and had 9 landings, so
+it is not a day to read the pace from. The next weekly re-measure of this section is due 2026-12-26.
 
 **Not counted, because no spec holds the lines yet.** The knowledge-graph scope of 0.3, row 6: the three layers,
 every language from the source model's language registry, RDF and RDF-star with SPARQL, the Wikibase export

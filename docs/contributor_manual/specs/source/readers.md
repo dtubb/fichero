@@ -197,6 +197,20 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   Arabic on this Mac"; `tests/unit/workflows/test_refusal_for_every_page_fails_the_node_at_once_2026_10_19.py`). Not built: its card still lists
   Arabic, Thai, Han and Hangul for every Mac, and its measured error on a hand (24 to 76%) and on Fraktur (33%) is on
   no card, so it is still a contender there.
+- `readers.kinds.reading-asks-the-least-reasoning` — **[OK]** (#8297) a call that reads a picture asks the model for the
+  least reasoning it allows and still gets an answer. Acceptance: (1) a model whose OpenRouter catalogue row says
+  reasoning is optional is asked with reasoning off, and one that says it is mandatory with its lowest effort and a
+  raised output ceiling; the catalogue is one bodyless GET, read at most once in six hours and again no sooner than five
+  minutes after a failure, and a catalogue that cannot be read leaves the model's facts `unknown` (never a failed read);
+  (2) a 400 that says reasoning is mandatory is retried once with the least effort, and the lesson is kept for that
+  model; a second such 400 raises `ReasoningMandatoryError`; (3) an empty answer that stopped at the ceiling is retried
+  once with a larger ceiling; (4) a provider's refusal raises `ModelRefusedError` with the provider's words and is a
+  model error, as is the mandatory-reasoning 400; (5) a 404 names the model; (6) an Anthropic model is not sent the
+  thinking preamble; (7) `reasoning_effort` and `seed` are part of the vision cache key; (8) a line read that answers for
+  some lines reports "model read N of M lines", and a reader that answers for no line fails the page. Built: all eight,
+  by `llm/reasoning_policy.py` and `llm/vision_call.py`; tests `tests/unit/llm/test_reading_reasoning_8297.py` and
+  `tests/unit/workflows/test_line_read_reports_partial_8297.py`. Not built: the policy's catalogue and learned facts are
+  module state, not the runtime's holder.
 
 ### The reader a script starts with
 

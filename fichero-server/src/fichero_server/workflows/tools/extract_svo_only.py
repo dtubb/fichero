@@ -146,6 +146,27 @@ def _spacy_page_claims(text: str, model: str) -> list[dict[str, Any]]:
              "epistemic_status": "", "claim_type": "", "date": "", "place": ""} for t in kept]
 
 
+def ground_date_items(date_items: list[dict], page_text: str | None) -> list[dict]:
+    """The dates-pass rows whose date is WRITTEN on the page (#8456, `kg.dates.date-rows-grounded`): its year is among
+    the page's four-digit numbers, or its words as written are on the page (a yearless heading whose year the volume
+    note placed). A date only the prompt's note held is never kept."""
+    if not (page_text or "").strip():
+        return list(date_items)
+    page = fold(page_text)
+    kept = []
+    for item in date_items:
+        if not isinstance(item, dict):
+            kept.append(item)
+            continue
+        written = fold(item.get("date") or "").strip()
+        on_page = _date_is_on_the_page(item.get("date_normalized") or item.get("date") or "", page_text)
+        if on_page and re.search(r"\d{4}", item.get("date_normalized") or ""):
+            kept.append(item)
+        elif written and written in page:
+            kept.append(item)
+    return kept
+
+
 def _attach_date_subjects(
     date_items: list[dict], entity_by_norm: dict[str, tuple[str, _EntityOnly]],
 ) -> tuple[list[dict], list[dict]]:
@@ -373,10 +394,10 @@ async def extract_svo_only(
                         include_schema_in_prompt=False,
                         permissive_guardrails=True,
                     )
-                return [
-                    item.model_dump()
-                    for item in (getattr(dates_result, "items", None) or [])
-                ]
+                return ground_date_items(
+                    [item.model_dump() for item in (getattr(dates_result, "items", None) or [])],
+                    record["text"],
+                )
             except ProviderQuotaError:
                 raise
             except Exception as exc:

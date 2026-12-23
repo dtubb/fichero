@@ -174,9 +174,9 @@ def test_ladder_slots_are_the_sum_of_runners_under_the_load_and_memory_limits_an
     from fichero_builder import check_tool
     cfg = check_tool.Config(remotes=("air:~/g", "imac:~/g", "imac:~/g2"), parallel=4, slots_per_runner=1)
     rows = {n: _fit(n) for n in cfg.remotes}
-    assert check_tool.runner_slots(rows, cfg, 1010.0, 30)[0] == 3
+    assert check_tool.runner_slots(rows, cfg, 1010.0, 30)[0] == 2  # air and the iMac (two gate dirs, one CPU): two hosts (#8091)
     assert check_tool.runner_slots(rows, check_tool.Config(remotes=cfg.remotes, parallel=2), 1010.0, 30)[0] == 2, "parallel is a ceiling"
-    assert check_tool.runner_slots(rows, check_tool.Config(remotes=cfg.remotes, parallel=9, slots_per_runner=2), 1010.0, 30)[0] == 6
+    assert check_tool.runner_slots(rows, check_tool.Config(remotes=cfg.remotes, parallel=9, slots_per_runner=2), 1010.0, 30)[0] == 4  # two hosts, the iMac counted once (#8091)
     rows["imac:~/g"] = _fit("imac:~/g", free_ram_gb=1.0)
     n, why = check_tool.runner_slots(rows, cfg, 1010.0, 30)
     assert n == 2 and "free memory" in why["imac:~/g"]
@@ -205,6 +205,29 @@ def test_a_runner_over_its_load_or_with_a_stale_row_gives_no_slot_and_one_slots_
     assert n == 1 and "no row in three ticks" in [r for r in journal.read() if r["event"] == "slots"][-1]["runners"]["imac:~/g"]
     (tmp_path / "harness.toml").write_text('[check]\nparallel = 4\n')
     assert queue.count_slots(tmp_path) == 0 and work.SLOTS[0] == 0, "off: [check].parallel, as before"
+
+
+def test_each_gate_dir_of_a_host_keeps_its_own_python_ok(tmp_path, monkeypatch):
+    """#8288: the host's one probe answers each gate dir's interpreter; the first dir's python_ok is never copied to the second."""
+    from fichero_builder import queue, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(queue, "RUNNERS", {})
+    monkeypatch.setattr(queue, "PROBING", [None])
+    monkeypatch.setattr(queue, "PROBED_AT", [0.0])
+    monkeypatch.setattr(queue, "SLOT_WHY", [None])
+    monkeypatch.setattr(work, "SLOTS", [0])
+    (tmp_path / "harness.toml").write_text('[check]\nslots_from_runners = true\nparallel = 4\nremote = ["m4:~/g1", "m4:~/g2"]\n')
+    probed = []
+
+    def probe(n):
+        probed.append(n)
+        r = _fit(n, python_ok=True, python_ok_of={"m4:~/g1": True, "m4:~/g2": False})
+        r.pop("at")
+        return r
+    queue.count_slots(tmp_path, probe=probe)
+    assert probed == ["m4:~/g1"], "one probe a host"
+    assert queue.RUNNERS["m4:~/g1"]["python_ok"] is True and queue.RUNNERS["m4:~/g2"]["python_ok"] is False
+    assert "python_ok_of" not in queue.RUNNERS["m4:~/g2"]
 
 
 def test_a_runner_over_the_swap_bound_gives_no_slot_and_the_slots_row_says_swap(tmp_path, monkeypatch):
@@ -293,6 +316,31 @@ def test_a_second_train_sees_the_build_runner_busy_while_a_build_holds_the_lock(
     assert check_tool.build_lock_free(check_tool.Config()), "no build lock: always free"
 
 
+def test_a_hosted_macos_slot_is_free_while_fewer_than_train_macos_jobs_run(state):
+    """local.runner.github-is-a-build-slot: a hosted swift.yml run is a free build runner while fewer than [ci].train_macos_jobs of its jobs run."""
+    from fichero_builder import ci
+
+    class Runs:
+        def __init__(self, running):
+            self.running = running
+
+        def runs(self, workflow):
+            assert workflow == "swift.yml"
+            return [{"id": "1", "status": "in_progress"}, {"id": "2", "status": "completed"}]
+
+        def jobs(self, run_id):
+            return [{"status": "in_progress"}] * self.running + [{"status": "completed"}] if run_id == "1" else [{"status": "in_progress"}]
+    assert ci.Cfg().train_macos_jobs == 3 == ci.load({}).train_macos_jobs
+    assert ci.load({"ci": {"train_macos_jobs": 5}}).train_macos_jobs == 5
+    assert ci.macos_slot_free(Runs(2), ci.Cfg()) and not ci.macos_slot_free(Runs(3), ci.Cfg()), "completed runs and jobs count for nothing"
+
+
+def test_a_held_imac_lock_is_not_build_free_until_a_build_routes_to_github(state, tmp_path):
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    with check_tool.build_lock(cfg, train=False):
+        assert not check_tool.build_lock_free(cfg), "the queue reads only the iMac lock: no second train starts on a GitHub slot until a build is routed there"
+
+
 def test_the_slot_count_reads_the_pinned_check_and_probes_a_host_with_two_gate_dirs_once(tmp_path, monkeypatch):
     from fichero_builder import land_tool, queue, work
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
@@ -309,7 +357,7 @@ def test_the_slot_count_reads_the_pinned_check_and_probes_a_host_with_two_gate_d
     seen = []
     n = queue.count_slots(live, probe=lambda name: seen.append(name) or {k: v for k, v in _fit(name).items() if k != "at"})
     assert seen == ["imac:~/g1", "air:~/g"], "one probe a host"
-    assert n == 3 and set(queue.RUNNERS) == {"imac:~/g1", "imac:~/g2", "air:~/g"}, "the pinned [check]: on, parallel 4; each dir counts"
+    assert n == 2 and set(queue.RUNNERS) == {"imac:~/g1", "imac:~/g2", "air:~/g"}, "the pinned [check]: on, parallel 4; each host counts once (#8091)"
 
 
 def test_an_unreadable_rules_file_keeps_the_last_slot_count_with_one_row_and_never_raises(tmp_path, monkeypatch):
@@ -366,13 +414,47 @@ def test_build_hosts_and_fallback_runners_go_idlest_first_and_a_down_or_short_of
     assert check_tool._build_hosts(cfg) == ("imac:~/g", "local", "m1:~/g", "m4:~/g"), "no rows: the configured order"
 
 
-def test_a_ladder_keeps_its_own_runner_first_and_tries_the_idlest_next(monkeypatch):
+def test_a_ladder_keeps_its_own_runner_first_while_it_is_idle_and_tries_the_idlest_next(monkeypatch):
     from fichero_builder import check_tool
-    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(6.0), "m1:~/g": _row_of(7.9), "m4:~/g": _row_of(1.0)})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(1.0), "m1:~/g": _row_of(7.9), "m4:~/g": _row_of(0.5)})
     cfg = check_tool.Config(remotes=("imac:~/g", "m1:~/g", "m4:~/g"))
     monkeypatch.setattr(check_tool.SLOT, "v", [0])
     monkeypatch.setattr(check_tool, "_DEAD", {})
     assert check_tool._runners_for_slot(cfg) == ("imac:~/g", "m4:~/g", "m1:~/g")
+
+
+# local.runners.spread-by-load (#8426)
+def test_the_next_rung_goes_to_the_idle_pro_while_the_imac_is_busy(monkeypatch):
+    cfg = check_tool.Config(remotes=("imac:~/g", "pro:~/g"))
+    monkeypatch.setattr(check_tool.SLOT, "v", [0])
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(6.0), "pro:~/g": _row_of(0.4)})
+    assert check_tool._runners_for_slot(cfg) == ("pro:~/g", "imac:~/g")
+
+
+def test_with_both_runners_idle_the_order_is_the_slots_own(monkeypatch):
+    cfg = check_tool.Config(remotes=("imac:~/g", "pro:~/g"))
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _row_of(0.8), "pro:~/g": _row_of(0.1)})
+    for slot, want in ((0, ("imac:~/g", "pro:~/g")), (1, ("pro:~/g", "imac:~/g"))):
+        monkeypatch.setattr(check_tool.SLOT, "v", [slot])
+        assert check_tool._runners_for_slot(cfg) == want
+
+
+def test_a_runner_with_no_fresh_row_is_not_picked_before_one_with_a_row(tmp_path, monkeypatch):
+    """The Pro's last row is older than ROUTE_ROW_S (the freshness limit): it is read as no row, and the imac, busy but known, goes first."""
+    import json
+    cfg = check_tool.Config(remotes=("pro:~/g", "imac:~/g"))
+    monkeypatch.setattr(check_tool.SLOT, "v", [0])
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    now = time.time()
+    f = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t))  # noqa: E731
+    row = lambda r, age, load: {"event": "runner", "runner": r, "ts": f(now - age), "reachable": True, "load": load, "cores": 8, "free_ram_gb": 8.0}  # noqa: E731
+    journal.path().write_text("".join(json.dumps(r) + "\n" for r in (row("pro:~/g", check_tool.ROUTE_ROW_S + 60, 0.0), row("imac:~/g", 10, 6.0))))
+    assert check_tool._runners_for_slot(cfg) == ("imac:~/g", "pro:~/g")
+    journal.path().write_text("".join(json.dumps(r) + "\n" for r in (row("pro:~/g", 10, 0.0), row("imac:~/g", 10, 6.0))))
+    assert check_tool._runners_for_slot(cfg) == ("pro:~/g", "imac:~/g")
 
 
 def test_runner_rows_reads_only_the_journals_tail_and_only_fresh_rows(tmp_path, monkeypatch):
@@ -592,3 +674,27 @@ def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_
     assert order == ["daily sim", "train", "daily tests"]
     rows = [r for r in journal.read() if r.get("event") == "daily-builds"]
     assert [r["state"] for r in rows] == ["start", "end"] and rows[0]["builds"] == ["sim", "tests"] and rows[1]["took_s"] >= 0 and rows[1]["freed_mb"] == 2
+
+
+def test_a_trains_linger_holds_the_build_lock_for_15_s_by_default(tmp_path):
+    """#8279: the linger was 180 s and made every check wait 100-220 s between a train's rungs; its default is 15 s (the file's age is set, no sleep)."""
+    import os
+    import time
+    assert check_tool.TRAIN_LINGER_S == 15.0
+    lp = tmp_path / "build.lock"
+    linger = tmp_path / f"build.lock.train-{os.getpid()}-linger"
+    linger.touch()
+    assert check_tool._train_waiting(lp), "a fresh linger holds the next build"
+    old = time.time() - 16
+    os.utime(linger, (old, old))
+    assert not check_tool._train_waiting(lp), "a linger older than 15 s holds nothing"
+
+
+def test_a_runner_row_without_load_an_unreachable_probe_or_a_sweep_row_sorts_last_and_does_not_raise(monkeypatch):
+    """A failed probe writes {"reachable": False} and a gate sweep writes a runner row with no load or cores: neither may break the pick."""
+    cfg = check_tool.Config(remotes=("imac:~/g", "pro:~/g", "m1:~/g"))
+    monkeypatch.setattr(check_tool.SLOT, "v", [0])
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": {"reachable": False, "detail": "ssh"}, "pro:~/g": {"event": "runner"}, "m1:~/g": _row_of(0.4)})
+    assert check_tool._runners_for_slot(cfg)[0] == "m1:~/g"
+    assert check_tool.by_idleness(cfg.remotes, cfg)[0] == "m1:~/g"

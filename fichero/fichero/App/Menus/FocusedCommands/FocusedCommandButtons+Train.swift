@@ -2,8 +2,8 @@ import SwiftUI
 
 // MARK: - Project › Train (#5652 slice 1, `menus.context-matches-bar`)
 
-// Train a Model… opens the project's Set Up on Ready (training is not a step, #5804; the Start plan's train offers,
-// `RecipeTrainOffersFields`); no new flow. A trained model's verb, Make Available in Every Project, is ONE item that
+// Train a Model… opens the Recipes window on the project's recipe (#7708); Set Up's train offers stay and open the step
+// there. A trained model's verb, Make Available in Every Project, is ONE item that
 // Project › Train, the Models node's row menu and the model's Inspector all render, on the one target `make(…)`
 // builds over `TrainedModelsStore.makeAvailableEverywhere`. Fine-tune… (`FineTuneModelMenuItem`, #5440) is the same
 // target's second verb: it opens the start sheet for the selected model.
@@ -42,14 +42,16 @@ struct TrainedModelMenuTarget: Equatable {
     }
 }
 
-/// Train a Model…, as ONE item: Project › Train and the Models node's row menu. Opens Set Up on its Train page for
-/// the project.
+/// Train a Model…, as ONE item: Project › Train and the Models node's row menu. Opens the Recipes window on the project's
+/// recipe, where each step's Teach tab trains (`recipes-window.teach.train-a-model-opens-here`).
 struct TrainModelMenuItem: View {
     let projectId: UUID?
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Button {
-            Self.run(projectId: projectId, requestSetUp: LibraryManager.shared.requestSetUp(for:stage:))
+            Self.run(projectId: projectId, show: { RecipesWindowRequest.shared.show($0) })
+            if projectId != nil { openWindow(id: RecipesWindowModel.windowID) }
         } label: {
             Label(Self.title, systemImage: "graduationcap")
         }
@@ -58,10 +60,10 @@ struct TrainModelMenuItem: View {
 
     static let title = "Train a Model…"
 
-    /// The press: ask Set Up for the project's Train page; nothing without a project.
-    static func run(projectId: UUID?, requestSetUp: (UUID, String?) -> Void) {
+    /// The press: ask for the project's recipe in the Recipes window; nothing without a project.
+    static func run(projectId: UUID?, show: (RecipesWindowRow) -> Void) {
         guard let projectId else { return }
-        requestSetUp(projectId, SetupStep.trainStage)
+        show(RecipesWindowModel.recipeRow(libraryId: projectId))
     }
 }
 

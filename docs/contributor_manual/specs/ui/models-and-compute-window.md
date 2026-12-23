@@ -821,6 +821,87 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   MainWindowHasNoModelsPaneTests (fichero/Tests/Unit/general/Views/Shell/, to write);
   `ModelsWindowSceneTests.swift` and `ModelsWindowLayoutTests.swift` changed to say the kind is not offered.
 
+### I. CPU and GPU side by side (owner 2026-12-20, #8292; DRAFT until the owner rules)
+
+The engine's side is `source/recipes-run.md`, section 17: the runner uses the device it finds, each place is measured
+on a pilot, and the place is picked inside the person's cap and deadline. This section is what the window shows of
+it. Empty: a place never measured says "not measured" with Measure…. Loading: while a pilot runs, its row says
+"measuring, 12 of 20 pages". Error: a place that cannot be reached keeps its last figures with their date and says
+why. No figure here is computed by the window; each is the engine's answer.
+
+- `models.place.hf-jobs-cpu-and-gpu-side-by-side` — **[GAP]** (#8292; app) the Hugging Face Jobs page of the window
+  lists its CPU flavours and its GPU flavours in one table, a row each: the flavour, its price an hour, and for each
+  step measured there the pages an hour and the cost per 1,000 pages, with the date of the measurement. A flavour with
+  no measurement says "not measured" and offers Measure…, which runs the pilot of
+  `recipes-run.remote.pilot-measures-each-place`. Acceptance: with one CPU and one GPU measurement served, both rows
+  show speed and cost; a third flavour shows "not measured". *Test:* HuggingFaceJobsPlacesTests
+  (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
+- `models.place.cluster-cpu-and-gpu-partitions` — **[GAP]** (#8292; app) a cluster's page lists its CPU partitions and
+  its GPU partitions side by side with the same columns, the cores and memory a shard asks for, and the allocation's
+  remaining core-hours and GPU-hours as the scheduler reported them, with the time they were read. Acceptance: a
+  cluster with one CPU and one GPU partition shows two rows and the remaining core-hours; a cluster whose scheduler
+  did not answer shows the last figures and their time. *Test:* ClusterPartitionsTests
+  (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
+- `models.place.step-where-it-runs-offers-both` — **[GAP]** (#8292, #7630; app) a step's "Where it runs" offers the CPU
+  and the GPU places the step declares (`recipes-run.remote.step-declares-its-devices`), the engine's pick first with
+  its one line ("CPU cluster: free under your allocation, about 3 h for 2,000 pages; GPU: $1.20, 25 min"), Change…
+  for the others and Undo back to the pick. A place the step does not declare is not offered. Acceptance: for a
+  Kraken read with a CPU and a GPU place measured, both are offered and the line names both; choosing the other and
+  Undo restores the pick. *Test:* StepWhereItRunsTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
+- `models.place.job-row-says-the-device` — **[GAP]** (#8292; app) a remote job's row in the window and in Activity says
+  the device the runner used, in the engine's words ("on CPU, 8 cores"; "on GPU, T4"), and a run on CPU carries no
+  warning. Acceptance: a finished CPU run's row says CPU and shows no failure mark. *Test:* RemoteJobRowDeviceTests
+  (fichero/Tests/Unit/general/Views/ModelsWindow/, to write).
+
+### J. A trained model's project, cards written by runs, and a provider the engine has a key for (owner 2026-12-21; DRAFT for review)
+
+The owner's rulings of 2026-12-21, paraphrased; each line is DRAFT until reviewed. The issues are #5439, #8330 and
+#8342; the brief that carried the rulings names the three together, so each line cites the three. These lines add
+to `models.trained.are-rows`, `models.row.shows-what-was-measured` and `models.cards.say-who-and-what` and change
+none of them. The project's side of the first line is `training-window.trained-model.shows-in-its-project-only` in
+`training-window.md`.
+
+- `models.trained.listed-with-its-project` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
+  2026-12-21; DRAFT) a model trained or changed in a project is listed in Models & Providers whichever project is
+  open, and its row and card name the project it was made in. Models & Providers is the one place that lists the
+  trained models of every project. *Test (to write):* test_trained_models_carry_their_project.py
+  (fichero-server/tests/unit/training/), test_a_trained_model_is_listed_with_the_project_it_was_made_in;
+  TrainedModelRowsTests, aTrainedModelIsListedWhicheverProjectIsOpenAndNamesItsProject.
+- `models.cards.every-measured-run-updates-the-card` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
+  2026-12-21; DRAFT) every measured run updates the model's card. The card has a "Measured here" table with one row
+  per language × script × material the model was measured on, and each row says: the character and word error rates
+  (CER, WER), the lines and pages it rests on, the cost per page, the speed, the set it was measured on and the
+  truth level of that set. A run that measured nothing adds no row. How a figure is worded stays rule 2 and rule 4
+  of "How a score is shown" (`models.row.shows-what-was-measured`). *Test (to write):*
+  test_model_card_measured_here.py (fichero-server/tests/unit/training/),
+  test_a_measured_run_adds_or_updates_the_row_for_its_language_script_and_material; ModelCardMeasuredHereTests,
+  theCardShowsOneRowPerLanguageScriptAndMaterial.
+  Built so far (#8342, engine): an evaluation's per-reader result carries the project's `scope` (scripts, languages,
+  hands), `seconds` and `cost_usd` per page with the cost in total and a page (null when any page could not be priced,
+  0 for a reader on this Mac), and `leakage` warnings when the pages' name or dataset note names a dataset in the
+  reader's training data (`training/evaluation.py` `TRAINING_DATA`, `leakage_warnings`; CATMuS and CREMMA for the
+  Kraken CATMuS models). Not built: writing these into the card's table and the app's display. *Test:*
+  `fichero-server/tests/unit/evaluation/test_evaluation_writes_the_card_8342.py`.
+- `models.cards.script-and-language-cards` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
+  2026-12-21; DRAFT) beside the model cards there is a card for each script and a card for each language. Each
+  says: the best readers measured here, the open models for it, the tokenizer coverage, the corpus sets, the checked
+  lines ready for training, the models trained for it, and the gaps (what has no reader, no set or no measurement).
+  *Test (to write):* test_script_and_language_cards.py (fichero-server/tests/unit/training/),
+  test_a_script_card_lists_its_best_readers_sets_and_gaps; ScriptAndLanguageCardTests,
+  aLanguageCardShowsItsSectionsAndSaysItsGaps.
+- `models.cards.figures-are-written-by-runs` — **[GAP]** (#5439, #8330, #8342; Fichero Server; owner 2026-12-21;
+  DRAFT) every figure on a model, script or language card is written by a run, with the run it came from; no route,
+  form or file lets a figure be typed in, and the app has no field to edit one. *Test (to write):*
+  test_model_card_measured_here.py, test_a_card_figure_names_the_run_that_wrote_it and
+  test_no_route_accepts_a_typed_figure.
+- `models.providers.engine-key-shows-connected` — **[GAP]** (#5439, #8330, #8342; Fichero Server and app; owner
+  2026-12-21; DRAFT) a provider whose key Fichero Server already has is shown as connected, never "Not added": the
+  provider's row and its card read the same answer a call would use (the place's `account`, built under
+  `models.place.every-place-listed`), whether the key was typed in the window or came to the engine another way.
+  *Test (to write):* test_a_provider_with_an_engine_key_is_connected
+  (fichero-server/tests/unit/api/test_activity_models_6588.py); ProviderRowStateTests,
+  aProviderTheEngineHasAKeyForReadsConnected.
+
 ## Build order
 
 ### Stage 1 — The window over the one list
@@ -980,6 +1061,40 @@ Engine first. The comparison itself is built by `source/readers.md` Stage 0; Ste
 - Behaviours: `models.search-and-compare.works-end-to-end`
 - Tests: test_model_search_add_compare_e2e.py, ModelsWindowUITests (fichero/Tests/UI/mac/) (to write)
 - Depends on: 7.3, 7.4
+- Size: M
+
+### Stage 8 — CPU and GPU side by side (owner 2026-12-20, #8292; DRAFT until the owner rules)
+
+After Stage 9 of `source/recipes-run.md` (the runner, the pilot and the chooser), which serves every figure shown.
+
+#### Step 8.1 — Hugging Face Jobs and a cluster: CPU and GPU rows with measured speed and cost (#8292)
+- Behaviours: `models.place.hf-jobs-cpu-and-gpu-side-by-side`, `models.place.cluster-cpu-and-gpu-partitions`
+- Tests: HuggingFaceJobsPlacesTests, ClusterPartitionsTests (to write)
+- Size: M
+
+#### Step 8.2 — A step's "Where it runs" offers both; the job's row says the device (#8292, #7630)
+- Behaviours: `models.place.step-where-it-runs-offers-both`, `models.place.job-row-says-the-device`
+- Tests: StepWhereItRunsTests, RemoteJobRowDeviceTests (to write)
+- Size: M
+
+### Stage 9 — A trained model's project, cards written by runs, a provider with a key (owner 2026-12-21; DRAFT for review)
+
+Section J. Fichero Server first in each step, then the app.
+
+#### Step 9.1 — A trained model is listed with its project; a provider the engine has a key for reads connected (#5439, #8330, #8342)
+- Behaviours: `models.trained.listed-with-its-project`, `models.providers.engine-key-shows-connected`
+- Tests: test_trained_models_carry_their_project.py (to write), test_activity_models_6588.py, TrainedModelRowsTests (to write), ProviderRowStateTests (to write)
+- Size: M
+
+#### Step 9.2 — Every measured run updates the model card; no figure is typed (#5439, #8330, #8342)
+- Behaviours: `models.cards.every-measured-run-updates-the-card`, `models.cards.figures-are-written-by-runs`
+- Tests: test_model_card_measured_here.py (to write), ModelCardMeasuredHereTests (to write)
+- Size: M
+
+#### Step 9.3 — Script cards and language cards (#5439, #8330, #8342)
+- Behaviours: `models.cards.script-and-language-cards`
+- Tests: test_script_and_language_cards.py (to write), ScriptAndLanguageCardTests (to write)
+- Depends on: 9.2
 - Size: M
 
 ## Test matrix

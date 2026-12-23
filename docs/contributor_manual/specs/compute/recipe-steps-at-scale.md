@@ -1,5 +1,7 @@
 # A recipe's steps at scale: cloud batch, Hugging Face, ACEnet — batched, resumable — APPROVED (#5642, #5940, #6233)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps a recipe's steps on a provider's batch API, Hugging Face Jobs and a cluster.
+
 > Milestone: remote-compute
 > Manual: docs/contributor_manual/guide/08-workflows-activity-and-curation.md (the user manual's "Running on a
 > university cluster" page grows a "Sending a big run to a cloud provider's batch" section as this is built)
@@ -39,7 +41,7 @@ cloud model is called one page at a time (`llm/__init__.py:1636-1646`, the netwo
   `training/hf_jobs.py` `HfJobsTarget` (send, submit, statuses, fetch_part, cancel).
 - `remote_read/sizing.size_run`; `api/routes/ai/hpc.py` (clusters, keys, second factor, dry run).
 - A recipe run's checkpoint: `recipes/runner.py` `detail["batches_done"]`, `detail["batch_states"]` (a step ended on
-  a batch is not run again; `BATCH_PAGE_LIMIT = 500`, `runner.py:965`); per-page step state in `recipes/done.py`
+  a batch is not run again; `BATCH_PAGE_LIMIT = 50`, `runner.py:1137`); per-page step state in `recipes/done.py`
   (`pages_with_readings`, `lines_states`).
 - Cloud calls today: one request per page through `llm/__init__.py` (the OpenAI SDK imported lazily, `:1527`;
   `aiohttp` for the rest, `:2130`; one shared `httpx.AsyncClient`, `:4641`), held in `model_call_slot` (`:1461`) under
@@ -54,7 +56,7 @@ cloud model is called one page at a time (`llm/__init__.py:1636-1646`, the netwo
 
 ### Units: a batch × a run of steps at one place
 
-A recipe run is already cut into batches (a folder, or up to about 500 pages; `source.recipe.batch-checkpoint`).
+A recipe run is already cut into batches (a folder, or up to about 50 pages; `source.recipe.batch-checkpoint`).
 Each step has a place (`activity.run.cloud-batch`: local, a cloud model, Hugging Face Jobs, a cluster). Consecutive
 steps of a batch that share a remote place are FUSED into one remote stage: the images go once, the task runs those
 steps one after another on each of its pages, and returns every step's result files together. A step whose place is
@@ -223,7 +225,7 @@ twelve hours or costs more than its estimate.
   its own test); owed here: a remote stage's landed tasks counted as they land.
 - `compute.recipe.task-compute-record-landed` — **[GAP]** (#5642, PROPOSED) each task's per-page compute record lands with
   its results and feeds the run's slow-path lines. *Test (to write):* the same file. Not built: needs a decision on the record's shape and the slow-path lines it feeds; no per-task record exists in `remote_read/runner.py` beyond each shard's seconds.
-- `compute.recipe.cloud-batch-above-threshold` — **[PARTIAL]** (#5940; built: `llm/provider_batch.py` `goes_as_batch`, `cut_to_cap`, one client per API shape over the provider's own SDK, each against a fake of that SDK: Anthropic inline, OpenAI by file, Gemini by file (its inline answers come back by position, not key), `tests/unit/llm/test_provider_batches.py`; the plan places a cloud read of 100 pages or more as `batch` (`start.place_runs`), `cloud_batch.run_step` queues one row, waits and replays the step from the answers, the capture runs below the run machinery (`remote_read/capture.py`, `tests/unit/remote_read/test_capture_run.py`), and a batch-only model passes the preflight inside a batch; the recipe runner's `_run_card` sends a `batch` step there, pinned end to end through the scheduler and the replay (`test_capture_run.py`); not yet: a real run on a provider) a step on a cloud model with at least the
+- `compute.recipe.cloud-batch-above-threshold` — **[PARTIAL]** (#5940; built: `llm/provider_batch.py` `goes_as_batch`, `chunks` (built one batch at a time, cut by byte cap and request count), the Anthropic batch writes the step's shared instructions first and cache-marked, then the page's text, then its pictures, one client per API shape over the provider's own SDK, each against a fake of that SDK: Anthropic inline, OpenAI by file, Gemini by file (its inline answers come back by position, not key), `tests/unit/llm/test_provider_batches.py`; the plan places a cloud read of 100 pages or more as `batch` (`start.place_runs`), `cloud_batch.run_step` queues one row, waits and replays the step from the answers, the capture runs below the run machinery (`remote_read/capture.py`, `tests/unit/remote_read/test_capture_run.py`), and a batch-only model passes the preflight inside a batch; the recipe runner's `_run_card` sends a `batch` step there, pinned end to end through the scheduler and the replay (`test_capture_run.py`); not yet: a real run on a provider) a step on a cloud model with at least the
   threshold of pages in a run nobody is waiting for goes as one provider batch per recipe batch (cut to the provider's
   byte cap; Gemini by file when images are in it); below the threshold, or for a press a person waits on, plain calls
   as today; a page whose cache key is already answered is left out. *Test (to write):* the same file, with a fake

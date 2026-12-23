@@ -252,3 +252,4 @@ def test_the_reading_row_counts_index_calls_before_the_first_commit(tmp_path, mo
     _, rows = _run(tmp_path, monkeypatch, True, [{**HEALTHY, "turns": 4, "tokens": 90, "tool_calls": calls, "moved": True}, HEALTHY])
     reading = [r for r in rows if r["event"] == "reading"]
     assert [(r["tokens_before_first_commit"], r["index_calls_before_first_commit"]) for r in reading] == [(90, 3)]
+

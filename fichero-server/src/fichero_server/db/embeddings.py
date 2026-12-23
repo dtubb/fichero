@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Literal
 
+from fichero_server.db.search_model_lease import leased_search_model
 from fichero_server.errors import ErrorCategory, handle_error
 # Imported from the submodule directly, not via `fichero_server.models`:
 # anchors.py depends on nothing in the project, so this cannot reintroduce
@@ -1378,9 +1379,8 @@ class DatabaseEmbeddingMixin:
                 raise ImportError(
                     "fastembed is missing from this build: it ships with the app, so this is a packaging problem"
                 ) from exc
-        # Process-global: loaded once and shared across every Database instance / worker thread
-        # (see _get_shared_embedder), and released when idle.
-        with leased_embedder(*self._embedder):
+        # Process-global, loaded here and released when idle; each embed leases it (`_embed_text_now`).
+        with leased_search_model(self):
             pass
 
     def _embed_text(self, text: str, *, role: EmbeddingRole = "query") -> list[float]:
@@ -1414,7 +1414,7 @@ class DatabaseEmbeddingMixin:
         self._ensure_embedder()
         model_name = getattr(self, "_embedding_model_name", None) or self._get_embedding_model_name()
         formatted = format_for_model(model_name, text, role)
-        with leased_embedder(*self._embedder) as embedder:
+        with leased_search_model(self) as embedder:
             embeddings = list(embedder.embed([formatted]))
         return _l2_normalize(_vector_to_list(embeddings[0]))
 
@@ -1448,7 +1448,7 @@ class DatabaseEmbeddingMixin:
         # order; only the peak is capped.)
         embeddings: list = []
         started = time.monotonic()
-        with leased_embedder(*self._embedder) as embedder:
+        with leased_search_model(self) as embedder:
             for start in range(0, len(formatted), _EMBED_SLICE):
                 embeddings.extend(embedder.embed(formatted[start : start + _EMBED_SLICE]))
         if role == "passage":
@@ -2007,6 +2007,7 @@ class DatabaseEmbeddingMixin:
     def flush_deferred_embeddings(self) -> None:
         """Embed everything collected under ``defer_embeddings`` off-thread."""
         import threading
+        from fichero_server.importers.derivatives import keep_failed_embeds
 
         waiting = dict(_PENDING_EMBED_FLUSH.get() or {})
         pending = waiting.pop(id(self), None)
@@ -2022,8 +2023,8 @@ class DatabaseEmbeddingMixin:
                     worker.embed_entities(list({e.id: e for e in pending["entity"]}.values()))
                 if pending["claim"]:
                     worker.embed_claims(list({c.id: c for c in pending["claim"]}.values()))
-            except Exception as exc:  # embeds are best-effort; reindex recovers
-                logger.warning("Deferred embed flush failed: %s", exc)
+            except Exception as exc:
+                keep_failed_embeds(self, [k for k in ("entity", "claim") if pending[k]], exc)
 
         threading.Thread(target=_flush, name="fichero-embed-flush", daemon=True).start()
 
@@ -2033,10 +2034,9 @@ class DatabaseEmbeddingMixin:
         if deferred is not None:
             deferred[label if label in deferred else "claim"].extend(records)
             return
+        from fichero_server.importers.derivatives import keep_failed_embeds
         def _run() -> None:
-            # The cached worker connection: off the shared request lock (a
-            # batch holding it deadlocked the API, 2026-08-18), without the
-            # old throwaway-Database-per-job boot cost.
+            # The cached worker connection: off the shared request lock (a batch deadlocked the API, 2026-08-18), no per-job boot.
             worker = self._embed_worker()
             if label == "entity":
                 worker.embed_entities(records)
@@ -2056,7 +2056,7 @@ class DatabaseEmbeddingMixin:
             try:
                 _run()
             except Exception as exc:
-                logger.warning("Failed to auto-embed %s synchronously: %s", label, exc)
+                keep_failed_embeds(self, [label], exc)
             return
 
         # Lazily initialise a task-tracking set (prevents GC of in-flight tasks)
@@ -2077,7 +2077,7 @@ class DatabaseEmbeddingMixin:
                 try:
                     await asyncio.to_thread(_run)
                 except Exception as exc:
-                    logger.warning("Failed to auto-embed %s in background: %s", label, exc)
+                    keep_failed_embeds(self, [label], exc)
 
         from fichero_server.core.no_model_in_get import spawn_free
 

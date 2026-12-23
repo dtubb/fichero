@@ -39,6 +39,12 @@ def test_a_one_issue_brief_joins_the_next_unstarted_step_as_a_part(state):
     assert text.index("## PART 1 (#7)") < text.index("brief a") < text.index("## PART 2 (#9)") < text.index("brief b")
 
 
+def test_a_queued_brief_with_no_issues_is_never_joined_and_the_add_does_not_crash(state):
+    queue.add("m1", "/w/m1", "s1", str(state / "ba"), [], batch=True)
+    add(state, "s2", "b", 9)
+    assert [s["step"] for s in steps()] == ["s1", "s2"]
+
+
 def test_alone_and_a_full_batch_and_a_started_step_each_make_a_new_step(state):
     queue.CFG["batch_max"] = 2
     add(state, "s1", "a", 7)
@@ -76,7 +82,7 @@ def test_queue_add_batches_by_default_and_alone_keeps_one_step(state, monkeypatc
 def test_batch_max_and_session_come_from_the_queue_table(state):
     (state / "harness.toml").write_text('[queue]\nbatch_max = 2\nsession = "step"\nsession_max_context = 0.5\nsession_max_steps = 3\n')
     queue.load_cfg(state)
-    assert queue.CFG == {"batch_max": 2, "session": "step", "session_max_context": 0.5, "session_max_steps": 3}
+    assert queue.CFG == {"batch_max": 2, "session": "step", "session_max_context": 0.5, "session_max_steps": 3, "small_builder": False}
     (state / "harness.toml").write_text('[queue]\nsession_max_step = 3\n')
     with pytest.raises(ValueError, match="session_max_step"):
         queue.load_cfg(state)
@@ -244,3 +250,18 @@ def test_a_session_on_builder_code_the_land_branch_moved_past_ends_with_its_step
     queue.save([])
     fake = run_two(state)  # builder_moved says "" (an engine-only landing): the session is kept
     assert [k for _, k, _ in session_rows()] == ["session-kept"]
+
+
+def test_a_step_sums_usd_seconds_and_turns_over_its_attempts_and_keeps_the_first_tokens_first(state):
+    """local.report.cost-per-landing-by-step: a send-back's second DONE adds to the first one's cost; tokens_first stays the first attempt's."""
+    queue.add("m1", "/w/m1", "s1", str(state / "ba"), [7])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(usd=1.0, seconds=60, turns=4, tokens_first=111)
+    queue.save(lanes)
+    run_two_row = {"usd": 0.5, "seconds": 30, "turns": 2, "tokens_first": 999}
+    fake = Fake()
+    fake.row = lambda lane: {"moved": True, **run_two_row} if lane["seq"] in fake.seqs else None
+    fake.procs.row = fake.row
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    (s,) = steps()
+    assert (s["usd"], s["seconds"], s["turns"], s["tokens_first"]) == (1.5, 90, 6, 111)

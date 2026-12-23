@@ -24,7 +24,119 @@ Legend (as the panes spec): **[OK]** matches today · **[BROKEN]** code contradi
 
 ---
 
+## The menu bar (current, 2026-12-20, #8203)
+
+> **This section is the menu bar.** It replaces the bar of the 2026-09-16 changelog and the 2026-09-15 proposal below
+> (both kept as history, each with a note pointing here). Chords are the "Decided" column of `ui/keyboard-shortcuts.md`,
+> which owns them; icons are `ui/icons.md`, which owns them. **Status: DRAFT.** The parts carry their rulings: the Page
+> and Project menus (owner, 2026-10-10, "RULED 2026-10-10" below; Read and Knowledge retired, owner #8203); the chords
+> (owner, 2026-11-08 audit, section 4 below); Find, keyboard focus, one icon per command, Show / Hide titles (owner,
+> #8203). Format straight after Edit is HIG's order, from the 2026-12-19 reviews, not yet ruled. Rows marked [GAP] are
+> decided and not built; [PROPOSED] rows wait on a ruling.
+
+Bar: **Fichero · File · Edit · Format · View · Go · Page · Project · Window · Help**. Today the code declares View, Go,
+Page, Project, Format in that order (`FicheroApp.swift`, after `CommandGroup(after: .toolbar)`), and the comment above
+`PageAndProjectMenuCommands()` still names Read and Knowledge (stale).
+
+Rules for every menu (owner, #8203, unless noted):
+
+1. A pane or a bar is shown by a **Show X / Hide X** title that changes with its state; a checkmark marks a **mode** only
+   (a `Picker` or a `Toggle`: as List, Source at the Side, Word Confidence), never a pane.
+2. **Metadata** is what is displayed (columns, captions, the fields a row shows); restricting what is listed is
+   **Filter**. The two never share a menu: Metadata sits under View, restrictions under Filter (the pane bar's Filter
+   Options and Edit › Find).
+3. One title, one icon and one chord per command, in the bar, the context menu and the pane menu alike
+   (`menus.context-matches-bar`); a group is all icons or none (`icons.group-never-mixed`).
+4. A title ends in "…" only when the command asks for more before it acts.
+
+### Fichero
+
+About Fichero · Check for Updates… — Settings… ⌘, · Set Up Fichero… · Install Command-Line & MCP Tools… — Services ▸,
+Hide Fichero ⌘H, Hide Others ⌥⌘H, Show All — Log Out <name> · Quit Fichero ⌘Q.
+
+### File
+
+| Group | Items, in order |
+|---|---|
+| New | New Window ⌘N · New Tab ⌘T · New Project… · New Folder ⇧⌘N |
+| Open | Open… ⌘O · Open Recent ▸ · Connect to Project… · Open in New Tab ⌥⌘O · Open in New Window ⌥⇧⌘O · Quick Look · Show Original in Finder |
+| Close and save | Close Window / Close Tab ⌘W · Close Project ⌃⌘W · Save Project As… ⇧⌘S · Duplicate Window (no chord, [GAP]) |
+| In and out | Import ▸ (Link Files…, Copy Files…, Move Files…, no chords, [GAP]; Import Page From…; From IIIF…) · Locate Originals… · Export ▸ (Export a Copy… ⇧⌘E [GAP]; Export Page As ▸; Markdown…; Word…; BibTeX…; Static Site…) · Share ▸ ([GAP], the system share menu for the selection) |
+| The project | Rename Project… · Share Project… · Show Project in Finder · Grant Folder Access… |
+| Last, alone | Delete Project… |
+
+### Edit
+
+| Group | Items, in order |
+|---|---|
+| Undo | Undo <name> ⌘Z · Redo <name> ⇧⌘Z |
+| Clipboard | Cut ⌘X · Copy ⌘C · Paste ⌘V · Paste and Match Style ⌥⇧⌘V (where text is edited) · Duplicate ⌘D (items and segments, routed by focus) · Make Alias ⌃⌘A ([GAP]) · Select All ⌘A |
+| The selection | Rename (↩) · Move to Trash ⌘⌫ (minted once, [BROKEN] today) · Put Back · Empty Trash… |
+| Place | Move To ▸ · Copy To ▸ · Group as Stack / Ungroup Stack · Bookmark… · Add to Workspace… · Exclude ▸ · Direction ▸ · Proposed Document ▸ |
+| Segments ▸ | Select All Segments ⌥⌘A · Select Same Kind · Edit Shape · Add Line / Add Word · Split… ⌥⌘S · Join ⌥⌘J · Join Lines in the Same Row ⌥⇧⌘J · Group ⌥⌘G / Ungroup ⌥⇧⌘G · Change Kind ▸ · Convert to Box ⌥⌘B · Cut Words · Hand ▸ · Tool ▸ · Delete |
+| Find ▸ | Find… ⌘F (the focused pane's find or filter) · Find Next ⌘G · Find Previous ⇧⌘G · Use Selection for Find ⌘E · Search the Project ⌥⌘F ([GAP], `shortcuts.find-submenu`) |
+| System | Start Dictation… · Emoji & Symbols |
+
+### Format
+
+SwiftUI's `TextFormattingCommands` (Font ▸, Text ▸), then Show Ruler, as `FormatMenuCommands` builds today.
+
+### View
+
+| Group | Items, in order |
+|---|---|
+| How the list looks (checkmarks) | as Icons ⌘1 · as List ⌘2 · as Table ⌘3 · as Columns ⌘4 · as Canvas ⌘5 · as Space ⌘6 (the order and numbers of today; Columns third is [PROPOSED]) · Sort By ▸ · Metadata ▸ (what each row shows) |
+| Bars (Show / Hide) | Show / Hide Sidebar ⌃⌘S ([GAP]) · Show / Hide Inspector ⌥⌘I ([GAP]) · Show / Hide Toolbar ⌥⌘T · Customize Toolbar… · Show / Hide Workflow Bar (no chord, [GAP]) · Show / Hide Markup Bar ([GAP]) |
+| Sidebar shows (checkmarks) | Items · Chat · Workflows · Automation (⌃⌘1 to ⌃⌘4, [PROPOSED]) |
+| Panes (Show / Hide) | Show / Hide Items (no chord, [GAP]) · Show / Hide Source · Show / Hide Reader · Source Position ▸ (at the Side ⌃⌘J, at the Bottom ⌃⌘B, Hidden ⌃⌘H; checkmarks) |
+| Pane ▸ (the focused pane) | Show As ▸ · View As ▸ · Add View ▸ (⌃⌥⌘1 to 8) · Split Right ▸ · Split Below ▸ · Focus on Pane / Leave Focus ⌃⌘R (Esc leaves) · Pin Pane · Next Pane ⌥⌘` / Previous Pane ⌥⇧⌘` ([GAP], `shortcuts.pane-navigation-keys`) · Close Pane |
+| Workspaces ▸ | the five built-ins ⌥⌘1 to ⌥⌘5 · the saved ones · Save Workspace… · Delete Workspace ▸ |
+| What the page shows (checkmarks) | Withdrawn Readings · Word Confidence · Activity ▸ (Group By ▸, Archived) |
+| Last | Enter / Exit Full Screen ⌃⌘F |
+
+The pane-head menu is View › Pane ▸ drawn for the pane it sits on, with the same titles and icons. Canvas › Zoom to Fit
+and Canvas › Jump Back / Forward leave View (Page's Zoom to Fit and Go's Back / Forward serve the canvas; 2026-11-08).
+
+### Go
+
+Back ⌘[ · Forward ⌘] (one history, [GAP]) · Enclosing Folder ⌘↑ ([GAP], today "Go Up") · Reveal in Sidebar — Previous
+Page / Next Page ([PROPOSED]).
+
+### Page
+
+| Group | Items, in order |
+|---|---|
+| What is shown | Reader Lens ▸ · Rendition ▸ · Pass Shown ▸ |
+| Zoom | Zoom ▸ (Actual Size ⌘0, Zoom to Fit ⌘9, Zoom In ⌘+, Zoom Out ⌘−) · Magnifier ▸ (Show / Hide Magnifier ⇧⌘M, Lock Magnifier, Zoom In ⌥⌘], Zoom Out ⌥⌘[) · Loupe ▸ (Show / Hide Loupe ⌥⌘L, Lock Loupe ⇧⌘L, Zoom In ⌃⌘], Zoom Out ⌃⌘[) · Show / Hide Zoom Controls ⌥⌘E ([PROPOSED]) |
+| The page | Rotate Left ⌥⌘← · Rotate Right ⌥⌘→ ([GAP]) · Next / Previous Doubtful Word ⌃⌘G / ⌃⇧⌘G · Names Checked (checkmark) · Orders ▸ |
+| Run | Run Step… ⌥⌘P |
+
+### Project
+
+| Group | Items, in order |
+|---|---|
+| The project | Set Up… · Start ⇧⌘↩ · Run the Recipe on This Item ⌥⌘R · Run Again ⌥⇧⌘R ([GAP]) · Allow Cloud AI Services (checkmark) · Edit Document Types… |
+| By stage | Reading ▸ · Find the Documents (no chord, [GAP]) · SPARQL Console… · Train a Model… · Make Available in Every Project · Fine-Tune… |
+| Runs | Stop · Read Again · Pause / Resume Automatic Work |
+| Workflows ▸ | New Workflow ⌃⇧⌘N · New Comparison · New Chain · New Schedule · Run Workflow on Selection… (no chord, [GAP]) · Run Workflow ▸ |
+| Chat ▸ | New Chat ⌃⌘N · Add to Chat |
+
+### Window
+
+Minimize ⌘M · Zoom · the tab items (system) — Activity ⌥⌘0 · Models & Providers ⌥⌘9 (the system lists single-instance
+`Window` scenes) — the open windows.
+
+### Help
+
+Fichero Help (opens the user manual; replaces the system item) · Keyboard Shortcuts (the table in
+`ui/keyboard-shortcuts.md`) · Send Logs… · Save Logs for Support….
+
+---
+
 ## Changelog 2026-09-16 (dfa937946) — the first structural cut shipped
+
+> **Superseded 2026-12-20:** the bar below (with Read and Knowledge) is history; the current bar is "The menu bar"
+> above (#8203).
 
 A slice of this spec's proposed structure landed in the CD live-testing pass. **The spec Status stays
 DRAFT** — these are behavior markers, not a ratification:
@@ -449,6 +561,9 @@ of "the app's commands" that both surfaces consume, so consistency is manual and
 
 ## Menu bar STRUCTURE — proposed 2026-09-15 (workflow-grounded, Apple HIG) — FOR CD REVIEW
 
+> **Superseded 2026-12-20:** this proposal (Read and Knowledge menus) is history; the current bar is "The menu bar"
+> near the top of this file (#8203).
+
 > CD: "The top-level menus don't seem enough — how it is now isn't clear. A user might be browsing,
 > reading, transcribing, updating data, exporting… Review the app and think through what should be
 > there." Reviewed against Apple's Menus & Actions HIG and the guide's workflow (Parts I–IX).
@@ -797,6 +912,10 @@ The owner's feedback on Activity (too many clocks, too much text) is a rule for 
 ### 4. Chord audit (the owner's rule 2026-11-08: standard Mac chords; never repurpose a standard one; new chords follow the pattern)
 
 **DECIDED 2026-11-08 15:45 (owner): the audit is accepted in full** — Import loses ⌘I; Rotate Left/Right become ⌥⌘← / ⌥⌘→; Inspector becomes ⌥⌘I; Back/Forward become ⌘[ / ⌘]; Join is ⌥⌘J; Duplicate Window, Find Documents, Workflow Bar and Run Workflow lose their chords. Step 2.3 builds exactly this table; nothing in it is provisional any more.
+
+> **Moved 2026-12-20 (#8203):** the full chord table, the families, the reserved standard chords and every chord's
+> state against the code now live in `ui/keyboard-shortcuts.md`. This section stays as the record of the 2026-11-08
+> audit; a chord question is answered there.
 
 | Chord | Today | Standard meaning | Verdict |
 |---|---|---|---|

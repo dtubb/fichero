@@ -19,7 +19,7 @@ struct FirstRunWindow: View {
 
     @Environment(AppState.self) var appState
     @Environment(\.dismiss) var dismiss
-    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openWindow) var openWindow
     private let featureManager = FeatureManager.shared
     @State private var libraryManager = LibraryManager.shared
 

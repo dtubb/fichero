@@ -37,3 +37,11 @@
 **Semantic search.** Search by meaning: results can match your query's sense even when the exact words differ.
 
 **Engine.** The backend server inside Fichero that stores, searches, and processes your library.
+
+**Pass.** One reading of a page's lines, kept with what made it: a model, an imported file, or a person. A page can hold several passes.
+
+**Ground truth.** Lines a person wrote, corrected or marked as right. Readers are scored against them, and only they are used to teach a reader.
+
+**Character error rate (CER).** The share of characters a reader got wrong against ground truth. Lower is better.
+
+**Loss report.** The list an export gives of what the page holds that the chosen format could not carry.

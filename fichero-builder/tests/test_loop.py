@@ -1933,6 +1933,53 @@ def test_a_worker_that_ends_with_blocked_is_set_aside_with_no_alert_and_its_lane
     assert row["step"] == "1.1"
 
 
+def _kind_row(state, text):
+    lane(state)
+    fake = Fake()
+    fake.procs.row = lambda ln: ({"moved": False, "waiting": text} if ln["seq"] in fake.seqs else None)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    return fake
+
+
+def test_a_waiting_of_kind_dependency_is_set_aside_like_blocked_with_no_alert(state):
+    """#8259: `WAITING: dependency: <what>` is work that has not landed: parked, no ask alert."""
+    _kind_row(state, "dependency: m0/0.9: the route has not landed")
+    assert _alerts() == []
+    assert steps()["1.1"]["state"] == "parked" and steps()["1.1"]["why"].startswith("BLOCKED: m0/0.9")
+    assert [r for r in journal.read() if r.get("rule") == "blocked-parks"]
+
+
+def test_a_waiting_of_kind_tool_is_one_quiet_retry_then_an_ask(state):
+    """#8259: a transient tool failure is blocked with no alert and due for the blocked watchdog's one fresh-session retry."""
+    fake = _kind_row(state, "tool: the test runner crashed")
+    assert [r for r in journal.read() if r.get("rule") == "waiting-tool-retries"]
+    assert len(fake.seqs) == 2, "one fresh session"
+    assert len(_alerts()) == 1, "the same line again is asked, once"
+
+
+def test_a_waiting_of_kind_tool_after_the_block_retry_is_spent_is_asked_and_leaves_no_due_flag():
+    """#8259: the one retry is the blocked watchdog's block retry; when it is spent a tool line is asked at once and sets no `tool_due`."""
+    s = {"step": "1.1"}
+    from fichero_builder import waiting
+    assert waiting.tool_retry({"waiting": "tool: x"}, {**s, "block_retries": 1}, "m1") is False
+    live = dict(s)
+    assert waiting.tool_retry({"waiting": "tool: x"}, live, "m1") is True and live["tool_due"]
+
+
+def test_a_kind_word_followed_by_a_hyphen_is_a_question_not_a_kind():
+    """#8259: only `kind:` names a kind; `dependency-injection or a protocol?` stays an ask."""
+    from fichero_builder import waiting
+    for text in ("dependency-injection or a protocol here?", "tool-use budget: raise it?"):
+        assert waiting.split(text) == ("", text)
+        assert waiting.is_blocked({"waiting": text}) is False
+
+
+@pytest.mark.parametrize("text", ["owner: which cap stays?", "brief: the step contradicts its spec", "which cap stays?"])
+def test_a_waiting_of_kind_owner_or_brief_or_none_is_asked(state, text):
+    _kind_row(state, text)
+    assert len(_alerts()) == 1
+
+
 def test_a_send_back_of_a_question_with_no_answer_is_refused_and_with_one_the_answer_reaches_the_session(state):
     _waiting(state)
     (a,) = _alerts()
@@ -2293,13 +2340,13 @@ def test_a_fix_round_and_a_send_back_name_the_interpreter_that_has_pytest(state,
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\npython = "/Users/Shared/w/venv/bin/python"\n[land]\nbranch = "integration"\n')
     monkeypatch.setattr(queue, "TEST_PYTHON", [""])
     queue.load_cfg(state)
-    assert "Run tests with `/Users/Shared/w/venv/bin/python -m pytest <files> -q`" in queue.fix_text("1.1", "red", "t1 failed")
+    assert "Check with `builder-try --tests <files>`, not local pytest" in queue.fix_text("1.1", "red", "t1 failed") and "`/Users/Shared/w/venv/bin/python -m pytest <node ids> --maxfail=1 -q`" in queue.fix_text("1.1", "red", "t1 failed")
     lane(state)
     fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": "pytest red", "findings": "t1 failed"}]})
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert any("/Users/Shared/w/venv/bin/python -m pytest" in t for t in fake.sent)
     monkeypatch.setattr(queue, "TEST_PYTHON", [""])
-    assert "Run tests with" not in queue.fix_text("1.1", "red", "x"), "no [check].python: nothing is said"
+    assert "builder-try" not in queue.fix_text("1.1", "red", "x"), "no [check].python: nothing is said"
 
 
 def _quiet_sent(state, session_live, monkeypatch=None):
@@ -3289,3 +3336,65 @@ def test_a_train_send_back_that_only_an_autofix_class_explains_is_one_commit_and
     s = steps()["1.1"]
     assert s["state"] == "done" and not s.get("fix_rounds"), "back to its check, no round counted"
     assert not [r for r in journal.read() if r.get("event") == "queue" and r.get("state") == "sent"], "nothing sent to the worker"
+
+
+def test_a_queued_lane_that_cannot_start_snaps_no_trees_and_a_lane_with_nothing_to_clean_runs_no_clean_up(state, monkeypatch):
+    """#8256: the git storm: the snapshot of every quiet tree came before the slot gate; clean_up ran git for every lane."""
+    lane(state)
+    fake = Fake()
+    snapped, cleaned = [], []
+    fake.procs.jail_root, fake.procs.trees = "/jr", lambda paths: snapped.append(paths) or {}
+    fake.procs.cleanup_ref = "origin/integration"
+    monkeypatch.setattr(queue, "clean_up", lambda *a, **k: cleaned.append(a))
+    handles = {"x": object(), "y": object()}  # two live workers: the slot gate holds
+    monkeypatch.setattr(queue, "_working", lambda h: 2)
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert snapped == [] and steps()["1.1"]["state"] == "queued", "no slot: no git call"
+    assert cleaned == [], "a lane with no landed step and no finished tree is not cleaned"
+
+
+def test_the_tmux_window_list_is_read_once_for_every_sent_lane_of_a_tick(monkeypatch):
+    import types
+    calls = []
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: calls.append(a) or "@1\tm1\tnode\n@2\tm2\tnode\n")
+    j = types.SimpleNamespace(user="w", sudo="sudo")
+    queue.remote_lane.WINDOWS.clear()
+    queue.remote_lane.WINDOWS["on"] = True
+    assert queue.session_live(j, {"id": "m1"}) and queue.session_live(j, {"id": "m2"}) and queue.session_live(j, {"id": "zz"}) is False
+    assert len(calls) == 1
+    queue.remote_lane.WINDOWS.clear()
+    queue.session_live(j, {"id": "m1"})
+    queue.session_live(j, {"id": "m1"})
+    assert len(calls) == 3, "outside a tick nothing is cached"
+
+
+def test_the_worker_journal_is_parsed_once_and_only_its_new_rows_after(tmp_path, monkeypatch):
+    import types
+    from fichero_builder import work
+    monkeypatch.setattr(work, "shared_state", lambda a: tmp_path)
+    (tmp_path / "journal.jsonl").write_text('{"event": "step", "n": 1}\nnot json\n')
+    assert [r["n"] for r in work._shared_rows(types.SimpleNamespace())] == [1]
+    with (tmp_path / "journal.jsonl").open("a") as f:
+        f.write('{"event": "step", "n": 2}\n')
+    assert [r["n"] for r in work._shared_rows(types.SimpleNamespace())] == [1, 2]
+
+
+def _ticks_every(gap_s, n=6):
+    """n tick rows `gap_s` apart written straight to the journal; returns the last one's epoch seconds."""
+    import time
+    base = int(time.time()) - n * gap_s
+    p = journal.path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a") as f:
+        for k in range(n):
+            ts = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(base + k * gap_s))
+            f.write(json.dumps({"ts": ts, "event": "loop", "state": "tick", "lanes": [], "busy": False}) + "\n")
+    return base + (n - 1) * gap_s
+
+
+@pytest.mark.parametrize("gap, limit", [(10, 90), (120, 360), (500, 600)])
+def test_the_heartbeat_limit_is_three_measured_ticks_between_90_s_and_10_min(state, gap, limit):
+    """#8259: a loop whose tick is work + sleep = `gap` s is silent only past max(3 x gap, 90 s), never past 10 min."""
+    last = _ticks_every(gap)
+    assert queue.heartbeat_check(30, 3, now=last + limit) is None
+    assert queue.heartbeat_check(30, 3, now=last + limit + 1) is not None

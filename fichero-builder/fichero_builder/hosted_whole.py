@@ -79,6 +79,19 @@ def _hosted(repo, pinned, tid: str, base: str, cand: str, paths: list[str], cfg)
         return {"hosted": "not-run", "why": "not pushed: " + (blocked or "no clean gitleaks scan of the candidate: " + (scan.get("stdout_tail") or ""))[:200]}
     ccfg = ci.load(tomllib.loads((Path(pinned) / "harness.toml").read_text()))
     pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
-    res = actions.fetch_python(repo, cand, f"train-{tid}", pin, base, paths, [], ccfg.start_min, ccfg.wait_min)
+    res = actions.fetch_python(repo, cand, f"train-{tid}", pin, base, paths, [], ccfg.start_min, ccfg.wait_min, shards=ccfg.python_shards)
     hosted = {"green": "green", "red": "red"}.get(res["state"], "not-run")
     return {"hosted": hosted, "run": res.get("run", ""), **({"why": res["why"]} if hosted == "not-run" and res.get("why") else {})}
+
+
+def shard_verdict(of: int, jobs: list[dict]) -> str:
+    """ci.python-sharded-on-linux: the verdict of a run split into `of` head shards from its jobs ({name: "python (head i/of)", conclusion}).
+    "green" only when every shard reports success; "red" when a shard failed; "not-run" when a shard is missing or ended any other way
+    (cancelled, timed out, skipped): that proves nothing, so it is never a green or a red."""
+    if of < 1:
+        return "not-run"  # no shard was planned or none reported: nothing to be green about
+    by = {j.get("name"): j.get("conclusion") for j in jobs}
+    got = [by.get(f"python (head {i}/{of})") for i in range(1, of + 1)]
+    if "failure" in got:
+        return "red"
+    return "green" if all(c == "success" for c in got) else "not-run"

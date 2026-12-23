@@ -1,5 +1,7 @@
 # Where Models Run — the model and the place it runs — Design Spec (#5582)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps the model and place as a pair, the list of places, the egress gate, lanes and fallbacks at Start.
+
 > Milestone: ai-settings
 > Manual: TBD — a "Where your models run" section in the Settings part: that choosing a model is
 > choosing where it runs too; the places Fichero knows (this Mac, a provider with your key, a model

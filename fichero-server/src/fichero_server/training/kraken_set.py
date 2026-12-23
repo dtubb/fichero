@@ -71,6 +71,8 @@ class TrainingSet:
     #: The person's set: kept lines a person typed and kept lines a person chose, counted apart.
     lines_typed: int = 0
     lines_chosen: int = 0
+    #: The person's set: kept lines of a transcription a person brought in from a file that names no engine (`import-page`).
+    lines_imported: int = 0
     #: `training.line_key` of every kept line of the person's set, so a bake-off's staging can drop the same lines.
     line_keys: set[str] = field(default_factory=set)
 
@@ -117,6 +119,7 @@ class TrainingSet:
             "lines_checked_by_a_person": self.lines if self.teacher == PERSON else 0,
             "lines_typed_by_a_person": self.lines_typed,
             "lines_chosen_by_a_person": self.lines_chosen,
+            "lines_imported": self.lines_imported,
             "lines_left_out": len(self.left_out_lines),
             "left_out": self.left_out(),
             "left_out_lines": self.left_out_lines,
@@ -163,7 +166,9 @@ def teacher_pass(db: Any, document_id: str, teacher: str) -> Any | None:
     from fichero_server.models.segments import SegmentPass
 
     passes = {p.id: p for p in db.query(SegmentPass, document_id=document_id) if not p.deleted_at}
-    chosen = {pid for pid, p in passes.items() if p.model == teacher}
+    # An imported pass (`import-page`) was made by what its file names (`SegmentPass.provider`, PAGE Metadata/Creator, ALTO
+    # processingSoftware): it counts under that engine as a teacher (#8289).
+    chosen = {pid for pid, p in passes.items() if p.model == teacher or (_imported(p) and p.provider == teacher)}
     by_teacher = {a.id for a in db.query(Artifact, document_id=document_id) if a.model == teacher}
     if by_teacher:
         for reading in db.query(ContentRepresentation, document_id=document_id):
@@ -174,10 +179,18 @@ def teacher_pass(db: Any, document_id: str, teacher: str) -> Any | None:
     return max((passes[pid] for pid in chosen), key=lambda p: p.created_at, default=None)
 
 
+def _imported(pass_row: Any) -> bool:
+    """A pass a file made (`import-page`), whoever brought the file in."""
+    from fichero_server.models.knowledge import ProvenanceKind
+
+    return getattr(pass_row.provenance_kind, "value", pass_row.provenance_kind) == ProvenanceKind.external_import.value
+
+
 def line_makers(db: Any, pass_row: Any) -> dict[str, str | None]:
     """For each line of the pass, by its PAGE id, who made the reading that counts: "typed" (a person made it, a
     correction), "chosen" (a person chose it among machine readings, `reading.choose`), or None (no person: a model's
-    reading nobody picked). A pass a person made or vouched for (`made_by_a_person`) is all typed. One batched lookup
+    reading nobody picked), or "imported" (a person brought in the file the reading came from, and the file names no
+    engine: the person's own transcription, #8289; a file that names one belongs to that engine). A pass a person made or vouched for (`made_by_a_person`) is all typed. One batched lookup
     for the whole pass, not a query per line."""
     from fichero_server.api.routes.document.segment_readings import counting_readings
     from fichero_server.formats.harness import xml_id
@@ -194,6 +207,7 @@ def line_makers(db: Any, pass_row: Any) -> dict[str, str | None]:
     machine = [r.id for r in counted.values() if r.provenance_kind.value != "human"]
     marked = {r.id for r in db.query_in(ContentRepresentation, "id", machine)
               if r.ground_truth_at is not None} if machine else set()
+    brought_in = _imported(pass_row) and not pass_row.provider
     makers: dict[str, str | None] = {}
     for line in lines:
         reading = counted.get(line.id)
@@ -205,7 +219,8 @@ def line_makers(db: Any, pass_row: Any) -> dict[str, str | None]:
             # A person marked the counting reading ground truth (`reading.ground_truth`, #4947).
             makers[xml_id(line.id)] = "marked"
         else:
-            makers[xml_id(line.id)] = "chosen" if reading.id in chosen else None
+            imported = brought_in and reading.provenance_kind.value == "external_import"
+            makers[xml_id(line.id)] = "chosen" if reading.id in chosen else "imported" if imported else None
     return makers
 
 
@@ -394,6 +409,8 @@ def build_training_set(db: Any, *, scope_ids: list[str], teacher: str, held_out_
             for line_id, polygon, _text in lines_with_ids(content):
                 if makers.get(line_id) == "chosen":
                     result.lines_chosen += 1
+                elif makers.get(line_id) == "imported":
+                    result.lines_imported += 1
                 else:
                     result.lines_typed += 1
                 result.line_keys.add(line_key(digest, polygon))

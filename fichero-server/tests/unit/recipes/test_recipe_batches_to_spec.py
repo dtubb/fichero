@@ -295,6 +295,7 @@ def test_a_resumed_run_redoes_nothing(client, db, archive, steps, monkeypatch):
     assert steps.ran == [("lines", [b1]), ("names", [b1]), ("lines", [b2])]
 
     jobs.resume(db)  # the project opens again
+    jobs.continue_after_quit(db, [job_id])  # a resume pauses the run (#6584): Continue on the launch alert
     run = _finished(client, job_id)
 
     assert run["state"] == "done", run
@@ -378,6 +379,7 @@ def test_a_resumed_run_after_a_failed_batch_redoes_nothing(client, db, archive, 
     assert before[0] == ("lines", [b1]) and ("lines", [b2]) not in before, before
 
     jobs.resume(db)
+    jobs.continue_after_quit(db, [job_id])  # a resume pauses the run (#6584): Continue on the launch alert
     run = _finished(client, job_id)
 
     assert steps.ran[:len(before)] == before and steps.ran[len(before):] == [("lines", [b2]), ("names", [b2])], (

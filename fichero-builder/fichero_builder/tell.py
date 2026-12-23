@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from pathlib import Path
 import time
 from collections.abc import Callable
 
@@ -61,14 +62,15 @@ def deliver(tmux: Callable[..., str], target: str, text: str, sleep: Callable[[f
     return False
 
 
-def send(pane: str, msg: str, sleep=time.sleep) -> tuple[int, str]:
+def send(pane: str, msg: str, sleep=time.sleep, feed: str | None = None) -> tuple[int, str]:
     if pane not in _tmux("list-panes", "-a", "-F", "#{pane_id}").stdout.split():
         return 1, f"ERROR: no pane {pane}"
     if len(msg) > LONG:
-        d = journal.STATE / "tells"
+        d = Path(feed) if feed and Path(feed).is_dir() else journal.STATE / "tells"  # #8105: a jailed worker reads only its inbox
         d.mkdir(parents=True, exist_ok=True)
         f = d / f"tell-{time.strftime('%Y%m%d-%H%M%S')}-{abs(hash(msg)) % 10 ** 6}.txt"
         f.write_text(msg + "\n")
+        f.chmod(0o644)
         msg = f"Read {f}"
     def tmux(*a: str) -> str:
         return _tmux(*a).stdout
@@ -79,7 +81,9 @@ def send(pane: str, msg: str, sleep=time.sleep) -> tuple[int, str]:
         sleep(5)
     if deliver(tmux, pane, msg, sleep, settle=1, wait=3):
         return 0, f"submitted to {pane}"
-    return 0, f"WARNING: {pane} may not have submitted"
+    why = "the text still sat in the input line after three Enters"
+    journal.append("tell", pane=pane, state="undelivered", detail=why)  # local.flow.tell-fails-loudly: one row naming the pane and the reason
+    return 1, f"ERROR: {pane} did not submit: {why}"
 
 
 def main(a) -> int:

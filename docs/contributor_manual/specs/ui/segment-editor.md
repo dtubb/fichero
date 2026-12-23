@@ -1,5 +1,8 @@
 # Segment Editor Tools — the Source pane and segment lines — Design Spec (#TBD)
 
+> **A slice, not the owner (2026-12-20, #8203).** The segment editor has one owner spec, `source/segment-editor.md`; this file is its tools slice (what each correction does under the hand).
+> Read the owner first; the chords are `ui/keyboard-shortcuts.md` and the menu bar is `ui/menus-and-commands.md`.
+
 > Milestone: source-model
 > Manual: TBD — the "Editing the layout of a page" section tracked by `../source/segment-editor.md`
 > must also tell a researcher how to merge, split, reassign and redraw lines, how to cut words,
@@ -605,6 +608,9 @@ See section 7.2 below for what exists. The design:
   drawn). *Built 2026-11-21:* the full-page read's writer: `recognize_to_geometry` keeps each line's positions on
   its box (trimmed with the text), and converting the result into a pass puts them on the line's reading when there
   is one per character (`fichero-server/tests/unit/llm/test_full_page_read_keeps_char_positions.py`).
+  *Built 2026-12-19 (#8218):* `write_readings` now sends a page's readings to `representation.create_many` (not one
+  `representation.create` per line): one transaction, one derived refresh, one audit row and one undo step for the page, each
+  reading checked and stored as `representation.create` stores it; a failure halfway writes none of the page.
   *Left:* `segment-editor.char-positions-on-the-reading-model`. *Tests:* `fichero-server/tests/unit/llm/test_kraken_char_positions.py`.
 - `segment-editor.char-positions-on-the-reading-model` — **[GAP]** (→ #5154; app) split from `segment-editor.char-positions-kept`
   (manager 2026-11-27 retag); what that line left: the app's `Reading` model. Not built: no Swift file names `char_positions`.

@@ -292,9 +292,10 @@ def parse_historical_date(
     # --- Old Style double year: "10 Feb 1723/4" or "10 February 1723/24"
     m = re.match(r"^(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})/(\d{1,2})$", low)
     if m and year_start_march:
-        day, mon_name, year_os, _year_ns = m.groups()
+        day, mon_name, year_os, year_ns = m.groups()
         month = _MONTHS.get(mon_name)
-        if month:
+        # The suffix must be the following year's last digits, and only 1 Jan to 24 Mar carry a double year (#8184).
+        if month and (month < 3 or (month == 3 and int(day) <= 24)) and int(year_ns) == (int(year_os) + 1) % 10 ** len(year_ns):
             # The double year appears only for Jan–Mar 24 dates, where the
             # historical (New Style) year is OS year + 1. Julian calendar.
             year = int(year_os) + 1
@@ -606,18 +607,21 @@ def day_first_for_languages(document_language: str | None,
     return orders.pop() if len(orders) == 1 else None
 
 
-def years_from_name(name: str | None) -> list[int]:
+def years_from_name(name: str | None, before_year: int | None = None) -> list[int]:
     """The years a volume or folder name covers: "NCM_Diary_19150108-19180628" -> 1915..1918.
 
     WHY every year of the span: the staging script took the FIRST year of a
     multi-year folder for every yearless heading (#5514: a 1915-18 volume dated
     entirely 1915). The candidates go to the weekday, which picks among them.
-    A span over 50 years is not a volume and gives nothing.
+    A span over 50 years is not a volume and gives nothing. A year at or after ``before_year`` (the year the
+    folder was imported) was written by the import, not the volume (`histnorm.dates.volume-name-is-declared`).
     """
+    # A download, export or scan stamp (20261222T132325Z, 20261222132325) is a clock reading, not a volume's year (#8456).
+    named = re.sub(r"(?<!\d)\d{8}[T_-]?\d{4,6}Z?(?!\d)", " ", name or "")
     found = [
         int(m.group(1))
-        for m in re.finditer(r"(?<!\d)(\d{4})(?:\d{4})?(?!\d)", name or "")
-        if YEAR_MIN <= int(m.group(1)) <= YEAR_MAX
+        for m in re.finditer(r"(?<!\d)(\d{4})(?:\d{4})?(?!\d)", named)
+        if YEAR_MIN <= int(m.group(1)) <= YEAR_MAX and (before_year is None or int(m.group(1)) < before_year)
     ]
     if not found:
         return []

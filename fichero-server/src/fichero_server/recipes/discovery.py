@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from fichero_server.recipes.assemble import Answers, Card
+from fichero_server.recipes.names import TAG_ALIASES as _TAG_ALIASES, hub_tags as _hub_tags
 from fichero_server.llm.local_model_facts import GIB, gib
 
 logger = logging.getLogger(__name__)
@@ -974,11 +975,6 @@ _SCRIPT_WORDS = {"fraktur": "Latf", "kuzushiji": "Jpan"}
 _NOT_SCRIPT_WORDS = frozenset({"Latn", "Goth", "Zyyy", "Zinh", "Zzzz", "Zsym", "Zmth", "Zxxx", "Zsye"})
 
 
-#: Tags models are published under that differ from the project's language tag: Ottoman Turkish is `ota` in the registry and
-#: `ott` on the Hub, Church Slavonic `cu` and `chu`, Syriac and Aramaic each other's, classical Chinese `lzh` and `zh`
-#: (the search audit, 2026-10-20, #5970: nobody tags models `ota`).
-_TAG_ALIASES = {"ota": ("ott",), "cu": ("chu",), "chu": ("cu",), "arc": ("syc", "syr"), "syc": ("arc", "syr"), "syr": ("syc", "arc"),
-                "lzh": ("zh",), "grc": ("el",), "fro": ("fr",), "pro": ("oc",), "ang": ("en",)}
 #: A script's name as models are named for it when its ISO 15924 name is not one word the listings use.
 _SCRIPT_SEARCH_WORDS = {"Hant": "chinese", "Hans": "chinese", "Hani": "chinese", "Jpan": "japanese", "Hang": "korean",
                         "Cans": "syllabics", "Syrc": "syriac", "Deva": "devanagari"}
@@ -1189,10 +1185,6 @@ def _hub_material(words: frozenset[str]) -> frozenset[str]:
     if words & {"print", "printed", "newspaper", "newspapers"}:
         found.add("print")
     return frozenset(found)
-
-
-def _hub_tags(model: dict[str, Any]) -> frozenset[str] | None:
-    return _tags([t for t in model.get("tags") or [] if re.fullmatch(r"[a-z]{2,3}", str(t))])
 
 
 def _hf_card(model: dict[str, Any], what: str, how: str, wanted: frozenset[str],

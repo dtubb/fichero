@@ -1,5 +1,7 @@
 # Compute — Training, evaluating and choosing models — Design Spec (#5440)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps the scorers, the A/B table and the evaluation job.
+
 > Milestone: remote-compute
 > Manual: TBD — "Training your own model, and knowing whether it helped": Train a Model… on a
 > folder; what is proposed from what you corrected; where it trains and what it costs; watching
@@ -648,9 +650,11 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   holds and what scores it; a step with no row there cannot be distilled and says so.
 - `training.distil.corrections-outrank-teacher` — **[GAP]** (#5337) where a person corrected a line the
   teacher read, the person's reading is the lesson and the teacher's is dropped from the set, counted.
-- `training.distil.checked-against-both` — **[GAP]** (#5337) a student is scored against the person-checked
+- `training.distil.checked-against-both` — **[PARTIAL]** (#5337, #8125) a student is scored against the person-checked
   pages and against the teacher on the same pages, both figures on the card; only the first is called
-  accuracy (`distill.measure.against-people`).
+  accuracy (`distill.measure.against-people`). Built: the text-student package and trainer interface, scored against
+  the checked reading only (`fichero-server/src/fichero_server/training/modernization_student.py`; tested in
+  `fichero-server/tests/unit/training/test_modernization_student.py`); the teacher figure and a real trainer are not built.
 - `training.fit.by-memory-before-start` — **[PARTIAL]** (#5641) where a model can run is decided by its
   resident size against the machine's memory before it starts; built for this Mac
   (`compute.memory.too-big-refused-up-front`); naming where it does fit (another Mac, Hugging Face, a
@@ -736,11 +740,12 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   person's corrected lines: precision and recall of lines at a stated overlap of their outlines, and the CER of reading
   the lines it found with the step's reader against the checked text, so a finder that splits or merges lines shows in
   both. *Test (to write):* test_lines_found_score.py (a finder that merges two lines loses recall and CER).
-- `training.eval.names-precision-recall` — **[GAP]** (#5545, #5536) a names model is scored by precision,
+- `training.eval.names-precision-recall` — **[PARTIAL]** (#5545, #5536) a names model is scored by precision,
   recall and F1 per kind of name against confirmed mentions on held-out pages. The scorer is ONE function, defined in
   `kg.teach.names-scorer` (start, end and kind all match; the overlap figures beside; a kind with fewer than 20 checked
   mentions is not judged), with its error table (`kg.teach.names-error-table`); statements and links are scored by
   `kg.teach.statements-set-and-scorer` and `kg.teach.linking-set-and-scorer`.
+  Built: the spaCy names trainer's held-out score on landing is `knowledge/names_scorer.score_names` (`spacy_names_local._held_out`), tested by fichero-server/tests/unit/training/test_names_landing_score.py. Not built: the same score at the bake-off and for any other names candidate.
 - `training.eval.fields-exact-and-cer` — **[GAP]** (#5545) a structured-fields model is scored by exact
   match per field and the CER of each field's text.
 - `training.eval.boundaries` — **[GAP]** (#5550) a document-finding model is scored by boundary precision

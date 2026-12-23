@@ -230,3 +230,49 @@ def test_one_trains_swift_yml_run_at_a_time(yml):
 
 def test_the_hosted_swift_key_takes_report_yml():
     assert ci.load({"ci": {"hosted_swift": "report-yml"}}).hosted_swift == "report-yml"
+
+
+class _CacheFault:
+    """A host whose swift.yml runs end `failure`, each with the given failed step name."""
+    def __init__(self, steps_by_run):
+        self.steps_by_run, self.n, self.reruns, self.pushed = list(steps_by_run), 0, [], []
+
+    def push(self, head, ref):
+        return ""
+
+    def dispatch(self, ref, inputs, workflow=None):
+        self.key = inputs["key"]
+
+    def runs(self, workflow):
+        return [{"id": 5, "title": f"swift {self.key}", "status": "completed", "conclusion": "failure" if self.steps_by_run[min(self.n, len(self.steps_by_run) - 1)] else "success"}]
+
+    def jobs(self, run_id):
+        bad = self.steps_by_run[min(self.n, len(self.steps_by_run) - 1)]
+        names = ["Select Xcode", "DerivedData and SwiftPM cache", "Build (scheme Dev Local, macOS)"]
+        return [{"id": 1, "name": "swift", "conclusion": "failure", "steps": [{"name": n, "conclusion": "failure" if n == bad else "success"} for n in names]}]
+
+    def annotations(self, job_id):
+        return []
+
+    def rerun_failed(self, run_id):
+        self.reruns.append(run_id)
+        self.n += 1
+
+
+def _fetch(h):
+    from fichero_builder import actions
+    return actions.fetch_swift(".", "a" * 40, "lane", "integration", "compile", [], 600, h=h, clock=lambda: 0.0, sleep=lambda s: None)
+
+
+def test_a_swift_run_that_fails_before_its_build_step_is_rerun_once_and_then_infra_never_a_red():
+    """#8309: the cache step failing means no compiler ran: one rerun, and a second failure there is state none, not red."""
+    h = _CacheFault(["DerivedData and SwiftPM cache", "DerivedData and SwiftPM cache"])
+    got = _fetch(h)
+    assert got["state"] == "none" and got["why"].startswith("infra:") and h.reruns == [5]
+
+
+def test_a_swift_run_whose_rerun_after_a_cache_fault_goes_green_is_green_and_a_build_failure_is_still_red():
+    h = _CacheFault(["DerivedData and SwiftPM cache", ""])
+    assert _fetch(h)["state"] == "green" and h.reruns == [5]
+    h = _CacheFault(["Build (scheme Dev Local, macOS)"])
+    assert _fetch(h)["state"] == "red" and h.reruns == []

@@ -19,7 +19,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, codemap, jail, journal, land_tool, landed, models
+from fichero_builder import check_tool, client, codemap, git_locks, jail, journal, land_tool, landed, models
 
 SCRIPTS = client.scripts_dir()  # the checkout's scripts; do_review takes [harness].scripts_dir from the pinned rules
 
@@ -68,16 +68,7 @@ def as_worker(a, script: str) -> subprocess.CompletedProcess:
 
 
 def _shared_rows(a) -> list[dict]:
-    p = shared_state(a) / "journal.jsonl"
-    rows = []
-    for x in p.read_text().splitlines() if p.exists() else []:  # the worker writes this file: skip what is not a row
-        try:
-            r = json.loads(x)
-        except ValueError:
-            continue
-        if isinstance(r, dict):
-            rows.append(r)
-    return rows
+    return journal.read_cached(shared_state(a) / "journal.jsonl")  # the worker writes this file: only the bytes added since the last read are parsed
 
 
 def pinned_package(pinned) -> Path:
@@ -226,6 +217,7 @@ def do_rebase(a, branch: str) -> str:
     rebase the identity is re-baked once more at HEAD and, if that changed it, committed citing `[check].rebake_issue` with the
     lane's own trailers. One `rebake` journal row each."""
     q, g, wt = shlex.quote, shlex.quote(jail_git()), shlex.quote(str(a.worktree))
+    git_locks.clear(lambda s: as_worker(a, s), str(a.worktree), a.name, git=jail_git())  # #8308: a killed git's lock must not stall this rebase
     before = as_worker(a, f"{g} -C {wt} rev-parse HEAD").stdout.strip()
     stashes = as_worker(a, f"{g} -C {wt} stash list").stdout.count("\n")
     # 2026-11-26 (app-bugs files-batch, builder-batch ci-actions-1): a worker told to rebase MERGED origin instead and resolved the
@@ -439,6 +431,7 @@ def do_fetch(a, repo: str, branch: str) -> str:
     state = shared_state(a)
     bundle = state / f"work-{a.name}.bundle"
     q = shlex.quote
+    git_locks.clear(lambda s: as_worker(a, s), str(a.worktree), a.name, git=jail_git())  # #8308
     r = as_worker(a, f"mkdir -p {q(str(state))} && rm -f {q(str(bundle))} && {q(jail_git())} -C {q(str(a.worktree))} bundle create "
                      f"{q(str(bundle))} origin/{q(branch)}..HEAD && chmod a+r {q(str(bundle))}")
     ref = f"refs/heads/work-{a.name}"
@@ -654,8 +647,38 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     return r
 
 
+def spec_untouched(repo: str, head: str) -> list[str]:
+    """local.review.pre-review-spec-check (#8481): the `Behaviour: <id>` trailer ids of the range whose spec bullet the range does not
+    change (its tag, a Built note or a test path counts). The review checklist makes that a finding, so it never reaches a paid review."""
+    base = _git(repo, "merge-base", head, f"origin/{client.land_branch()}").stdout.strip()
+    if not base:
+        return []
+    ids = landed.BEHAVIOUR_ID.findall(_git(repo, "log", "--format=%B", f"{base}..{head}").stdout)
+    out = _git(repo, "diff", "-U0", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, head, "--", str(landed.SPECS)).stdout
+    added: dict[str, set[int]] = {}  # spec file -> the line numbers (in head) the range added
+    cur = ""
+    for ln in out.splitlines():
+        if ln.startswith("+++ "):
+            cur = ln[6:] if ln.startswith("+++ b/") else ""
+        elif m := re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", ln):
+            first, n = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
+            added.setdefault(cur, set()).update(range(first, first + n) if n else (first,))  # a pure deletion marks the line it follows
+    touched = set()  # a bullet is what `landed.bullet_spans` says (the landing's rule), so a note on an indented continuation line counts
+    for f, nums in added.items():
+        if not f:  # a deleted spec file
+            continue
+        for bid, span in landed.bullet_spans(_git(repo, "show", f"{head}:{f}").stdout.splitlines()):
+            if any(n in nums for n in range(span.start + 1, span.stop + 1)):
+                touched.add(bid)
+    return sorted(set(ids) - touched)
+
+
 def do_review(a, repo: str, head: str, ladder: str, verdicts: str, model: str, holder: dict | None = None) -> tuple[bool, str]:
-    """The review script; with `holder`, its process is kept there so a later red rung can kill it (speed 2)."""
+    """The review script; with `holder`, its process is kept there so a later red rung can kill it (speed 2). A `Behaviour:` trailer whose
+    spec bullet is unchanged is refused first, with no reviewer call (#8481)."""
+    if missing := spec_untouched(repo, head):
+        return False, ("NOT READY: the spec bullet of " + ", ".join(f"`{i}`" for i in missing) + " is unchanged in this step. Edit it before DONE: set its tag "
+                       "to [OK] (or [PARTIAL] if not all built) and add a Built note; or drop the `Behaviour:` trailer if the commit builds no behaviour.")
     key = f"review {head[:9]}"
     journal.append("activity", kind="review", key=key, state="start", lane=a.name, model=model)  # which reviewer (6a)
     argv = [sys.executable, "-B", str(client.script(a.pinned, "harness_review.py", SCRIPTS / "harness_review.py")), repo, head, "--pinned", a.pinned, "--verdicts", verdicts, "--ladder", ladder, "--model", model]
@@ -841,6 +864,12 @@ GENERATED_CLASH_FREE = frozenset({
     "fichero-server/src/fichero_server/api/contract_identity_generated.py",
     "fichero/fichero.xcodeproj/xcshareddata/FicheroEngineEmbedInputs.xcfilelist",
 })
+CONTRACT_OUTPUTS = ("fichero/fichero-api-client/Sources/FicheroAPIClient/openapi.json", "fichero/fichero-api-client/Sources/FicheroAPIClient/ContractIdentity.generated.swift")
+
+
+def app_changed(files: list[str], build_paths: tuple) -> bool:
+    """local.train.generated-contract-only-is-other: a path under `build_paths` other than the two generated client contract outputs."""
+    return bool(build_paths) and any(f.startswith(tuple(build_paths)) and f not in CONTRACT_OUTPUTS for f in files)
 
 
 def train_enabled(root) -> bool:
@@ -936,6 +965,12 @@ def pick_reviewer(a, repo: str, branch: str, head: str, full: str) -> str:
         return full
     names = lane_diff(repo, r_since(repo, branch), head, "--name-only").split()
     return full if any(n.startswith(tuple(getattr(a, "opus_paths", OPUS_PATHS))) for n in names) else fast
+
+
+def milestone_end(lane: dict, step: dict | None) -> bool:
+    """#8219: the full reviewer reads only the last step of a multi-step milestone, never a `burn-N` step or a one-step lane."""
+    steps = lane.get("steps") or ()
+    return bool(step) and lane.get("kind") != "external" and len(steps) > 1 and step is steps[-1] and not str(step.get("step", "")).startswith("burn-")
 
 
 EARLY_AFTER = "since-guards"  # the rung after which the review starts: the last before the build (check_tool.RUNGS)

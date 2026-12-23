@@ -1,5 +1,7 @@
 # Remote Compute — Jobs, engines, fine-tuning and publishing — Design Spec (#TBD)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps the training job, the one trainer and a model's card.
+
 > Milestone: remote-compute
 > Manual: TBD — "Sending work away, and training your own model": choosing where a run
 > happens; what queued, running and finished mean on a cluster; cancelling; training Kraken on
@@ -320,7 +322,7 @@ so every model it loads is held on purpose, counted, and let go. One rule set fo
 
 9. **Order of operations at archive scale (#5540).** A run over a few hundred pages runs step by step across
    all its pages (one model load per step). A run over an archive — e.g. 800 folders of 100–500
-   images, 80,000–400,000 pages — runs in **batches**: a batch is a folder (or about 500 pages, whichever
+   images, 80,000–400,000 pages — runs in **batches**: a batch is a folder (or about 50 pages, whichever
    is smaller); within a batch the steps run one after another, each model loaded once for the batch;
    batches run one after another, so finished folders appear early and can be read, checked and
    corrected while the rest runs. Batches go in the order the person is likely to need them: the
@@ -335,7 +337,7 @@ so every model it loads is held on purpose, counted, and let go. One rule set fo
    apply between pages and between batches. A cheap step that every later step needs (finding lines,
    splitting pages) may run a batch ahead, so the next batch never waits for it.
    Behaviours (`source/models-chains-and-projects.md`): `source.recipe.folder-scoped-start` (Start on one
-   folder), `source.recipe.batch-at-archive-scale` (a folder or 500 pages a batch, every step on a batch
+   folder), `source.recipe.batch-at-archive-scale` (a folder or 50 pages a batch, every step on a batch
    before the next), `source.recipe.batch-checkpoint` (each batch a checkpoint; resume redoes nothing) and
    `activity.run.progress-per-folder` ("N of M folders"). Not built from this rule: the person's folder
    first and moving a folder to the front, the plan's per-batch time, disk and batch count, and a cheap
@@ -697,7 +699,7 @@ needs them.
   estimate or unknown (`activity.run.where-and-estimate`, `activity.ghg.estimate-with-its-basis`),
   and the base the recipe picked (`source.recipe.picks-the-tuning-base`). Today the training routes
   have no caller in the app; the notebook corpus's runs are made by API and CLI. The estimate covers the whole
-  archive before anything starts (`recipe.distil.whole-archive-estimate-first`). Built: `training/start_sheet.py` `build` lists this Mac, Hugging Face and the cluster with cost, time and the set's size and says, in words, why a place the app does not allow is refused; `measured_figures` gives each place the minutes and cost of the project's newest finished training job there (Hugging Face and a cluster whose id is `acenet`), null where it never trained there; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. `GET /api/training/start-sheet` serves it as `StartSheet`; tested in `test_trained_model_cycle_section.py`. In the app, Fine-tune… on a trained model (Project › Train, the Models node's row menu, the model Inspector) opens the sheet (`TrainingStartSheet`); tested in `fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift`. Not built: the sheet opened from the recipe or onboarding; a figure for this Mac or for a place the project never trained at (an estimate); a button on the sheet that starts the run; measured or estimate marks; greenhouse gas; a cloud service as a place.
+  archive before anything starts (`recipe.distil.whole-archive-estimate-first`). Built: `training/start_sheet.py` `build` lists this Mac, Hugging Face and the cluster with cost, time and the set's size and says, in words, why a place the app does not allow is refused; `measured_figures` gives each place the minutes and cost of the project's newest finished training job there (Hugging Face and a cluster whose id is `acenet`), null where it never trained there; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. `GET /api/training/start-sheet` serves it as `StartSheet`; tested in `test_trained_model_cycle_section.py`. In the app, Fine-tune… on a trained model (Project › Train, the Models node's row menu, the model Inspector) opens the sheet (`TrainingStartSheet`); tested in `fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift`. Not built: the sheet opened from the recipe or onboarding; a figure for this Mac or for a place the project never trained at (an estimate); measured or estimate marks; greenhouse gas; a cloud service as a place.
 - `compute.tune.local-mlx-shown-never-default` — **[GAP]** (#5440, #5240) fine-tuning a vision or
   language model with MLX on this Mac is offered with its estimated time, because it is slow, and is
   never the default route; only the person chooses it. Ruled 2026-10-04: nothing trains on this Mac by
@@ -916,7 +918,7 @@ needs them.
 - `compute.run.where` — **[GAP]** (#5240) the target chooser where a workflow is run; `compute.run.where.<id>`
 - `compute.jobs.list` — **[GAP]** (#5240) `compute.job.row.<id>`, `compute.job.<id>.state`
 - `compute.job.<id>.cancel`, `.resend-failed`, `.show-output`, `.undo`
-- `compute.tune.start` — **[PARTIAL]** (#5240) `compute.tune.recipe`, `compute.tune.base-model` Built: `start_sheet.start` takes the recipe, base model and place; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. Not built: a route that starts the run from the sheet's three choices; `start_sheet.start` has no caller yet.
+- `compute.tune.start` — **[OK]** (#5240) `compute.tune.recipe`, `compute.tune.base-model` Built: `start_sheet.start` takes the recipe, base model and place; tested in `fichero-server/tests/unit/training/test_training_start_sheet.py`. Built: on the dev tier the Fine-tune… sheet's Start button posts the engine's training action (`training.start`, `training.start_here`, `training.start_vision_lora`) with the model card's taught and held-out pages; Activity shows the job, Stop cancels it, and the Held-Out Score is read from the new model's card; tested by `fichero/Tests/Unit/general/Models/TrainingRunFromTheSheetTests.swift` and `fichero-server/tests/unit/training/test_teach_from_the_start_sheet.py` (#5941).
 - `compute.publish.start` — **[GAP]** (#5240) `compute.publish.visibility.<private|gated|public>`
 
 ## Build order (written 2026-11-07 for milestone 5, HF: the fine-tune half; Jobs, Engines and Publishing are placed in later stages when their milestone is cut)
@@ -985,7 +987,7 @@ Built: `training/bakeoff_lines.py` `push_private_dataset` (the staged lines to a
 
 - **Where it opens.** Fine-tune… (`training-window.action.fine-tune`; help: "Train this stage's model on your corrections") in Project › Train for the model selected in the Models node, in a model row's context menu, and in the model Inspector's Model Cycle section. It opens a sheet over the project's window.
 - **What it shows.** Recipe, Base Model and Training Set (pages and lines) from the model's node, then Where It Can Train: this Mac, Hugging Face and the cluster, each with Time and Cost from one answer (`GET /api/training/start-sheet`), and, for a place the app's places do not allow, a lock and the engine's reason.
-- **Controls.** Done closes it. Nothing on the sheet starts a run (not built).
+- **Controls.** Done closes it. On the dev tier each allowed place that has an engine action (this Mac and Hugging Face for a Kraken reader, Hugging Face for a vision model) has a Start button: it posts that action with the pages the model's card names as taught and as kept back, its teacher and its base; Hugging Face asks "Send these pages to Hugging Face?" first. A Training section then shows the engine's words for the run (the same job is in Activity), a Stop button while it goes, and, once it is done, the Held-Out Score read from the new model's card ("Not measured yet" until the engine's evaluation lands). Tested by `TrainingRunFromTheSheetTests.swift` and, for the engine's side, `test_teach_from_the_start_sheet.py`.
 - **Empty.** A place the project never trained at reads "Not measured yet" for Time and Cost, never a figure. Fine-tune… is disabled, with the reason under it in the menu, when no model is selected or the model's card names no base.
 - **Loading.** A spinner until the one answer arrives.
 - **Error.** The engine's words (or the HTTP status) at the top of the sheet, over the last answer when there is one.

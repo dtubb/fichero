@@ -892,10 +892,12 @@ Passes, orders, links
   `SpatialConnection`, `PredictionLink` and `KnowledgeClaimLink` all still exist —
   `::TestTheOtherFourRecordsAreNotMoved` asserts it deliberately — so there are FIVE link records
   where this says one, and this record is for now the further kind it says it must not be (#5091).
-- `source.link.end-is-entity` — **[GAP]** (#4931, → #5123) a link end can be a knowledge-graph
+- `source.link.end-is-entity` — **[OK]** (#4931, → #5123) a link end can be a knowledge-graph
   **entity**, so a segment that names a place can name the place entity itself. Asked by
   `maps-and-georeference.md`. `LinkEndKind` today is `segment`, `note`, `document`, `claim` and
-  `canvas_item`, with no `entity`.
+  `canvas_item`, with no `entity`. *Built:* `LinkEndKind.entity` is an end kind since the place links (#5123), so
+  that last sentence no longer holds; a link to no entity, to a merged one, or to an end of no known kind is refused.
+  *Test:* `fichero-server/tests/unit/api/test_a_place_segment_names_its_entity.py`.
 - `source.link.any-depth` — **[GAP]** (#4931) links chain (a comment on a comment), and can cross sources.
   **The tag is right, and checked 2026-09-27 rather than assumed**: rule (i) flagged it because
   `test_typed_links.py` mentioned the id, and reading the test showed the citation was wrong, not the
@@ -961,13 +963,19 @@ Pointing and statements
   letters, NFC beside NFD, Arabic with digits, Chinese, Devanagari conjuncts with vowel signs) round trips a stretch
   between engine and app with the same characters selected. *Test (to write):*
   `test_offsets_are_utf16_8185.py`, `TextOffsetUnitTests.swift`.
-- `source.point.unpointed-anchor-follows-its-box` — **[GAP]** (#4932) an anchor with no segment id, whose
+- `source.point.unpointed-anchor-follows-its-box` — **[PARTIAL]** (#4932) an anchor with no segment id, whose
   rectangle equals a box of a converted result, is resolved through that box's segment at
   read time, storing nothing, so a mark drawn before conversion follows its box when it moves.
   The match is made against the result's kept block, whose boxes never move, so it can still
   be found after the box has moved. The read carries the resolved shape beside the stored
   one, and the app's one accessor for a mark's rectangle uses it (today every mark is drawn
   from its stored rectangle and stays behind when its box moves, before or after conversion).
+  **Built** (audit 2026-12-21): the resolution, the read and the app's accessor
+  (`fichero-server/tests/unit/api/test_anchor_resolution.py::TestAMarkFollowsItsLine::test_the_read_carries_the_resolved_place_beside_the_stored_one`,
+  `fichero-server/tests/unit/maintenance/test_converted_box_origins.py::test_a_mark_drawn_before_conversion_follows_its_box_without_the_block`,
+  `fichero/Tests/Unit/general/Services/AnnotationWireMappingTests.swift::theDrawnMarkCarriesTheNewPlace`); the "today" sentence
+  above is the code before them. **Not built** as written: the match is made against the result's `ConvertedBoxOrigin`
+  records, which replaced the kept block; the text above still names the kept block, so the line stays partial until it is ruled on.
 - `source.statement.old-segment-field-left-alone` — **[OK]** (→ #4932) the claim field
   `source_segment_id`, which predates this model and names an entry in a segmentation artifact,
   keeps its meaning and its data, is described as such in the contract, and is never given a
@@ -1341,4 +1349,6 @@ picture to the shape.
 - `source.segment.reference-opens-on-every-device` **[GAP]** (#5164): a fichero:segment link opens its page with the segment selected on iOS as on the Mac, and a link that cannot be resolved says why instead of only beeping. (Links section 13494cbb7 and the macOS handler e041b2882 landed; `source.link.any-depth` and `source.form.label-and-answer` stay owed.)
 - `source.segment.carry-from-the-review` **[GAP]** (#5165): after accepting a proposed match in the Segments pane, the person can carry its readings and marks across from the same list, and the head's count updates as soon as a match is reviewed. (Review itself landed in fca401334.)
 - `source.tool.run-on-selection` **[GAP]** (#5230): one Run on Selection… (Segment menu, right-click, the Inspector for one segment) runs a segment-scoped tool on just the selected lines, words or regions: transcribe (VLM, Kraken, Apple Vision) writes a machine reading on each, word segmentation and line detection write child segments under each. One ⌘Z per run, a pre-run estimate for the selection, and never over a person's reading.
+  **Not built** here (#6069): the engine call a selection runs through, its doors and its Activity row are specified once,
+  in `segment-actions.run-step-on-selection` (`segment-actions.md`); this line does not specify them a second time.
 - `source.words.packed-per-line` **[GAP]** (#5395): Apple Vision's word boxes are kept and the word pass keeps running, but a line's words are stored as one packed row per line with integer coordinates, not one row per word, so a photo's words no longer cost about 2 MB; the words still read back with their boxes for showing later. (Ruled 2026-10-04.)

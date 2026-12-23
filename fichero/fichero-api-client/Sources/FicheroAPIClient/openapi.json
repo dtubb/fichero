@@ -11437,6 +11437,16 @@
               }
             }
           },
+          "404": {
+            "description": "No training job with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -11587,6 +11597,16 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No training job with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -14434,6 +14454,16 @@
               }
             }
           },
+          "404": {
+            "description": "The folder is not a live document of this project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -14566,6 +14596,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConcordanceResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The folder is not a live document of this project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
                 }
               }
             }
@@ -17235,11 +17275,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "The file holds CORRECTED transcriptions: mark the pass as ground truth, so the bake-off and the evaluation count its lines (#5513). Off by default, as a file of unknown origin is often a machine's.",
-              "default": false,
+              "nullable": true,
+              "description": "true: the file holds CORRECTED transcriptions, so the pass is ground truth and the bake-off and the evaluation count its lines (#5513). false: they are machine readings. Omitted, the file's own description (or its set's metadata) decides, and when neither says the response carries the question to ask (#8394).",
               "title": "Ground Truth"
             },
-            "description": "The file holds CORRECTED transcriptions: mark the pass as ground truth, so the bake-off and the evaluation count its lines (#5513). Off by default, as a file of unknown origin is often a machine's."
+            "description": "true: the file holds CORRECTED transcriptions, so the pass is ground truth and the bake-off and the evaluation count its lines (#5513). false: they are machine readings. Omitted, the file's own description (or its set's metadata) decides, and when neither says the response carries the question to ask (#8394)."
           },
           {
             "name": "X-Fichero-Origin-Window",
@@ -45481,6 +45521,72 @@
         }
       }
     },
+    "/api/workflow-execution/run-tool": {
+      "post": {
+        "tags": [
+          "workflow-execution"
+        ],
+        "summary": "Run Tool Alone",
+        "description": "Run ONE tool alone on the selected pages: a one-step run named for the tool, so the Activity window shows one row\n(`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`). It starts through `start_run`, as `/execute` does; the\ntool's recipe is made here and kept nowhere. Refused (400), in words, for a tool whose kind of model is not installed.",
+        "operationId": "run_tool_alone_api_workflow_execution_run_tool_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunToolAloneRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecuteAcceptedResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "the tool cannot run on this selection: its kind of model is not installed, or its settings are refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/workflow-execution/threads/{thread_id}/resume": {
       "post": {
         "tags": [
@@ -60254,6 +60360,109 @@
         }
       }
     },
+    "/api/mcp-servers/secrets/take-migrated": {
+      "post": {
+        "tags": [
+          "mcp-servers"
+        ],
+        "summary": "Take Migrated Mcp Secrets",
+        "description": "The values of rows saved before #8070, for the app to keep in the Keychain. Read-only: a row keeps its values\nuntil the app supplies them (`PUT .../secrets`), which is what moves them out (#8070).",
+        "operationId": "take_migrated_mcp_secrets_api_mcp_servers_secrets_take_migrated_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MCPMigratedSecretsResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mcp-servers/{server_id}/secrets": {
+      "put": {
+        "tags": [
+          "mcp-servers"
+        ],
+        "summary": "Supply Mcp Server Secrets",
+        "description": "The app supplies a server's env and header values at connect (#8070); held in memory, like provider keys.",
+        "operationId": "supply_mcp_server_secrets_api_mcp_servers__server_id__secrets_put",
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Server Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MCPSecretsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MCPServerResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/mcp-servers/{server_id}": {
       "get": {
         "tags": [
@@ -68278,7 +68487,8 @@
             "enum": [
               "kraken",
               "vision",
-              "tesseract"
+              "tesseract",
+              "trocr"
             ],
             "nullable": true,
             "title": "Reader"
@@ -93689,6 +93899,52 @@
         "title": "MCPCheckVerdictRequest",
         "description": "An agent's verdict on one proposal (`source.check.*`). No trust and no checker: the server's."
       },
+      "MCPMigratedSecretsResponse": {
+        "properties": {
+          "servers": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Servers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "servers"
+        ],
+        "title": "MCPMigratedSecretsResponse",
+        "description": "Values still held by rows saved before #8070: server id -> {\"env\", \"headers\"}."
+      },
+      "MCPSecretsRequest": {
+        "properties": {
+          "env": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Env",
+            "default": {}
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Headers",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "MCPSecretsRequest",
+        "description": "The values the app supplies at connect for one server (#8070): held in memory, never stored."
+      },
       "MCPServerDeletedResponse": {
         "properties": {
           "message": {
@@ -98028,6 +98284,16 @@
       },
       "OpenLibraryHandle": {
         "properties": {
+          "volume_kind": {
+            "type": "string",
+            "title": "Volume Kind",
+            "default": "unknown"
+          },
+          "volume_warning": {
+            "type": "string",
+            "nullable": true,
+            "title": "Volume Warning"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -99183,6 +99449,16 @@
             "type": "boolean",
             "title": "Ground Truth",
             "default": false
+          },
+          "import_made": {
+            "type": "string",
+            "nullable": true,
+            "title": "Import Made"
+          },
+          "import_description": {
+            "type": "string",
+            "nullable": true,
+            "title": "Import Description"
           },
           "working": {
             "type": "boolean",
@@ -108643,6 +108919,35 @@
         "title": "RunStatus",
         "description": "Canonical lifecycle states of a workflow run (#4316)."
       },
+      "RunToolAloneRequest": {
+        "properties": {
+          "tool_name": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[a-z0-9_-]+$",
+            "title": "Tool Name",
+            "description": "The tool's registry name, as `GET /api/workflows/tools` lists it."
+          },
+          "selection": {
+            "$ref": "#/components/schemas/WorkflowSelection",
+            "description": "What the tool reads: the documents pointed at."
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "maxProperties": 64,
+            "title": "Config",
+            "description": "The tool's settings; its defaults where not given."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tool_name",
+          "selection"
+        ],
+        "title": "RunToolAloneRequest",
+        "description": "Run one tool alone on the pages pointed at (`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`)."
+      },
       "RunUsageResponse": {
         "properties": {
           "model_calls": {
@@ -111685,6 +111990,16 @@
             "type": "boolean",
             "title": "Ground Truth",
             "default": false
+          },
+          "import_made": {
+            "type": "string",
+            "nullable": true,
+            "title": "Import Made"
+          },
+          "import_description": {
+            "type": "string",
+            "nullable": true,
+            "title": "Import Description"
           },
           "created_at": {
             "type": "string",
@@ -119812,6 +120127,13 @@
             "type": "object",
             "nullable": true,
             "title": "Measured"
+          },
+          "held_out_score": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Held Out Score",
+            "description": "The landed reader's score on the held-out pages: `state` scoring (with the evaluation job's id) or not measured (with why); the score itself lands on the model's card."
           }
         },
         "type": "object",
@@ -125216,6 +125538,26 @@
             "type": "boolean",
             "title": "Ground Truth",
             "default": false
+          },
+          "ground_truth_offered": {
+            "type": "boolean",
+            "title": "Ground Truth Offered",
+            "default": false
+          },
+          "import_made": {
+            "type": "string",
+            "nullable": true,
+            "title": "Import Made"
+          },
+          "import_description": {
+            "type": "string",
+            "nullable": true,
+            "title": "Import Description"
+          },
+          "question": {
+            "type": "string",
+            "nullable": true,
+            "title": "Question"
           }
         },
         "type": "object",

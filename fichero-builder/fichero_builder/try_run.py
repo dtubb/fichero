@@ -6,7 +6,8 @@ into `refs/heads/try-<lane>`, refuses it unless the public-boundary check and a 
 closed), pushes it to `builder/try-<lane>` (a ref no push trigger names) and dispatches python-check.yml (`--tests`) or guards.yml
 (`--guards`) from the pinned land-branch commit: only workflows in ALLOWED, none of which reads a secret or deploys (a test checks).
 Its tries hold at most `[ci].try_share` of GitHub's `[ci].max_concurrent` jobs; when the share or the cap stays full for
-`[ci].try_wait_s` the result says `fell_back: "local"` and the verb runs the same tests or guards in the worker's own tree.
+`[ci].try_wait_s` x QUEUE_X the result says `none` and the worker tries again; only the manager's switch `[ci].try_local_fallback` makes it say
+`fell_back: "local"` after `try_wait_s`, and the verb then runs the same tests or guards in the worker's own tree.
 The result is `try-<lane>.result.json` beside the request: {ok, state, kind, head, run_url, why, seconds, fell_back}."""
 from __future__ import annotations
 
@@ -29,7 +30,10 @@ LANE = re.compile(r"^[A-Za-z0-9][\w.-]{0,63}$")
 TEST_PATH = re.compile(r"^fichero-(server|builder)/[\w./-]+$")
 GUARD = re.compile(r"^check_\w+$")
 POLL_S = 15.0
+WAIT_MAX_MIN = 9  # #8256: a worker's shell ends a command at 10 min; `builder try` returns before that and the result is collected with --collect
 RUNNING: dict[str, threading.Thread] = {}  # lane -> its try's thread; one try per lane
+INFRA_SWITCH_N, INFRA_WINDOW_S = 3, 3600.0  # #8422: this many infra results within the window send the default Swift dispatch to the builder's runners
+INFRA_AT: list[float] = []  # when each recent GitHub infra result came; a GitHub run that ends green or red empties it (ponytail: the window's end is the probe back to GitHub)
 LEGS: dict[str, int] = {}  # lane -> the jobs its running try may hold on GitHub (the share counts these)
 SWIFT_LANES: set[str] = set()  # lanes whose running try is a Swift one (a macOS job)
 _LOCK = threading.Lock()
@@ -104,6 +108,30 @@ def run_local(worktree: Path, kind: str, args: list[str], python: str) -> int:
     return max([subprocess.run([python, f"scripts/{g}.py"], cwd=str(worktree)).returncode for g in args] or [0])
 
 
+def worker_swift_test(worktree: Path, state: Path, lane: str, suites: list[str], land: str, wait_min: float, local, local_only: bool = False) -> tuple[int, str]:
+    """local.worker.swift-on-github (#8426): `builder worker-swift-test` sends the step's Swift suites to swift.yml through the loop (the free
+    macOS runner), waits and maps the verdict: (0, green) (1, red with its reds) (2, no verdict). `local()` is the old iMac tester path, run for
+    `local_only` (--local), for a suite outside FicheroTests, and when GitHub is unavailable (the request is refused, or the loop answers
+    fell-back or `none`)."""
+    if not suites or not all(re.match(r"^[\w.+-]+/[\w.+-]+$", x) for x in suites):
+        return 2, "REFUSED: --suite Target/Suite (one or more), e.g. --suite FicheroTests/AppSourceTests"
+    if local_only or not all(SWIFT_ID.match(x) for x in suites):
+        return local()
+    if request(worktree, state, lane, "swift-tests", suites, land):
+        return local()
+    head = subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    res = wait_result(state, lane, head, wait_min * 60)
+    if res is None:
+        return 2, f"NO RESULT within {wait_min:g} min: the loop has not answered (--local runs it on the iMac)"
+    if res.get("state") == "none" and res.get("infra"):  # #8422: GitHub's fault, not a red: the builder's runner path, said so
+        rc, msg = local()
+        return rc, f"GitHub infra, rerun on the builder's runner ({res['why']})\n{msg}"
+    if res.get("fell_back") or res.get("state") == "none":
+        return local()
+    msg = report(res, str(paths(state, lane)[1]))
+    return (0, f"GREEN on GitHub: {', '.join(suites)}\n{msg}") if res.get("ok") is True else (1 if res.get("ok") is False else 2, msg)
+
+
 # ---- the loop's side ------------------------------------------------------------------------------------------------------------
 
 def share_free(h, ccfg, lane: str) -> str:
@@ -125,14 +153,28 @@ def share_free(h, ccfg, lane: str) -> str:
     return ""
 
 
-def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "", gate: bool = True) -> dict:
+QUEUE_CAP_S = 55 * 60  # #8262: a queued try answers within this of its ask: before `builder try`'s 60 min --wait-min, whenever the loop picked it up
+QUEUE_X = 6  # #8262: with no local fallback a try queues this many times [ci].try_wait_s (at most QUEUE_CAP_S from its ask) before it answers "not run"
+
+
+def unrun(ccfg, kind: str, why: str) -> dict:
+    """The result fields of a try that GitHub did not run. Swift never runs locally; a Python try falls back to the worker's tree only
+    when the manager's switch `[ci].try_local_fallback` is on (#8262: the fallback grew the Mac's swap); otherwise it says so and the worker tries again."""
+    if kind in SWIFT:
+        return dict(state="none", why=f"not run: {why} (a worker never runs xcodebuild itself)")
+    if ccfg.try_local_fallback:
+        return dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why}")
+    return dict(state="none", why=f"not run on GitHub: {why}; no local fallback ([ci].try_local_fallback is off), run `builder-try` again")
+
+
+def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "", gate: bool = True, wall=time.time) -> dict:
     """One try, start to result (the result file written; also returned). `pin(base)` is the pinned copy of the land-branch commit the
     head stands on: its harness.toml gives the check settings, its scripts judge; [ci] comes from pin(<the land tip>). Never raises."""
     import tomllib
     from fichero_builder import actions, ci, check_tool, journal, push_gate
     lane, kind, args, t0 = req.get("lane", ""), req.get("kind", ""), list(req.get("args") or []), clock()
     _r, res_path, bundle = paths(state, lane)
-    out = {"lane": lane, "kind": kind, "head": req.get("head", ""), "ok": None, "state": "refused", "run_url": "", "fell_back": "", "why": ""}
+    out = {"lane": lane, "kind": kind, "args": args, "head": req.get("head", ""), "ok": None, "state": "refused", "run_url": "", "fell_back": "", "why": ""}
     try:
         if why := refusal(lane, kind, args):
             raise ValueError(why)
@@ -167,35 +209,44 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
                 SWIFT_LANES.add(lane)
         # hosted.swift-try's order, manager ruling 2026-12-18 on velocity: (b) GitHub's xcode-27 first; (a) a free iMac/Pro gate only while
         # the GitHub share is full or GitHub cannot run it (the iMac's slots are the bottleneck); (c) Xcode Cloud off at 0 hours
-        got, gated = None, not (kind in SWIFT and gate)
+        got, gated, infra_why = None, not (kind in SWIFT and gate), ""
         while why := share_free(h, ccfg, lane):
             if not gated:
                 gated = True
                 got, out["where"] = gate_route(repo, head, pinned, kind, args, cfg)
                 if got is not None:
                     break
-            if clock() - t0 >= ccfg.try_wait_s:
-                out.update(**(dict(state="none", why=f"not run: {why} for {ccfg.try_wait_s:g} s (a worker never runs xcodebuild itself)") if kind in SWIFT
-                              else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why} for {ccfg.try_wait_s:g} s")))
+            if clock() - t0 >= (ccfg.try_wait_s if ccfg.try_local_fallback or kind in SWIFT else min(ccfg.try_wait_s * QUEUE_X, QUEUE_CAP_S - max(0.0, wall() - req.get("asked_at", wall())))):  # #8262: queued on GitHub's capacity, not spilled into the worker's tree
+                out.update(unrun(ccfg, kind, f"{why} for {clock() - t0:g} s"))
                 return out
             sleep(POLL_S)
         pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
         if got is not None:
             pass  # a gate built it while GitHub's share was full
+        elif kind in SWIFT and (not gated and len([t for t in INFRA_AT if clock() - t < INFRA_WINDOW_S]) >= INFRA_SWITCH_N) and \
+                (g := gate_route(repo, head, pinned, kind, args, cfg))[0] is not None:
+            got, out["where"] = g  # #8422: GitHub's infra keeps failing: the builder's runners until a GitHub run succeeds
+            n = len([t for t in INFRA_AT if clock() - t < INFRA_WINDOW_S])
+            journal.append("try-switch", lane=lane, to=out["where"], infra=n, detail=f"{n} GitHub infra results in the last hour: the Swift try goes to {out['where']} (report-only)")
         elif kind in SWIFT:
             got, out["where"] = actions.fetch_swift(repo, head, f"try-{lane}", land, SWIFT[kind], args, max(ccfg.wait_min, 90) * 60, h=h), "github"
+            if got.get("infra"):
+                INFRA_AT.append(clock())
+            elif got["state"] in ("green", "red"):
+                INFRA_AT.clear()
             if got["state"] not in ("green", "red") and not gated and (g := gate_route(repo, head, pinned, kind, args, cfg))[0] is not None:
+                infra_why = "GitHub infra, rerun on " + g[1] if got.get("infra") else ""
                 got, out["where"] = g  # GitHub could not run it
         elif kind == "tests":
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
             got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h)
         repo_name = ccfg.repo or "dtubb/fichero"
-        out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=got.get("why", ""),
+        out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=infra_why or got.get("why", ""),
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
         if got["state"] not in ("green", "red"):
-            out.update(**(dict(state="none", why=f"not run: {got.get('why', '')}") if kind in SWIFT
-                          else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {got.get('why', '')}")))
+            out["infra"] = bool(got.get("infra"))
+            out.update(unrun(ccfg, kind, got.get("why", "")))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
             out["failed"] = got["failed"] if "failed" in got else details(h, got["run"], kind)
             if kind == "guards" and (names := [f["guard"] for f in out["failed"]]):
@@ -329,16 +380,60 @@ def base_red_guards(repo: str, tip: str, pin: str, names: list[str], lane: str, 
     return {n for n in names if have.get(n) is False}
 
 
-def report(res: dict) -> str:
-    """The worker's printout of a result: the verdict and URL, then each red guard (its tail) or failing test (its error)."""
+OUTPUT_CHARS = 6000  # the one character budget for what a worker is shown of a try or of review findings (output-budget, #8216)
+LINE_CHARS = 500  # no line of it is longer than this
+HANDOFF_CHARS = 3000  # a HANDOFF.md as a successor or a reopened session reads it (handoff-slim, #8216)
+MAX_NAMES = 50  # failing names listed before a count
+
+
+def bound(text: str, log: str = "", limit: int = OUTPUT_CHARS) -> str:
+    """`text` within `limit` characters: each line cut to LINE_CHARS, whole lines kept from the top (ids and first errors come first),
+    then one line saying how many were left out and where the full text is (`log`)."""
+    lines = [ln if len(ln) <= LINE_CHARS else f"{ln[:LINE_CHARS]} ... [{len(ln)} characters]" for ln in text.splitlines()]
+    kept, used = [], 0
+    for i, ln in enumerate(lines):
+        left = f"[{len(lines) - i} more lines left out; full text: {log or 'not kept'}]"
+        if used + len(ln) + 1 + len(left) > limit and (i < len(lines) - 1 or used + len(ln) + 1 > limit):
+            return "\n".join([*kept, left])
+        kept.append(ln)
+        used += len(ln) + 1
+    return "\n".join(kept)
+
+
+def bound_kept(text: str, keep_dir: Path, name: str, limit: int = OUTPUT_CHARS) -> str:
+    """`text` as is when it fits the budget; else the bounded text, with the full text written under `keep_dir` and named in it."""
+    if len(text) <= limit and all(len(ln) <= LINE_CHARS for ln in text.splitlines()):
+        return text
+    full = keep_dir / f"{name}.txt"  # one file per name, overwritten each time
+    full.write_text(text)
+    return bound(text, str(full), limit)
+
+
+def reopen_text(brief: str, handoff: str, note: str, keep_dir: Path, name: str) -> str:
+    """A reopened step's brief: its own text (any earlier handoff note cut), then `note` and the one handoff, bounded. The full text goes
+    under one of two names: the one not written yet, else the older; the newer stays for a session that points at it."""
+    pick = min((f"{name}-{i}" for i in (0, 1)), key=lambda n: (p := keep_dir / f"{n}.txt").exists() and p.stat().st_mtime_ns)
+    return brief.split(note)[0].rstrip("\n") + "\n\n" + note + "\n\n" + bound_kept(handoff, keep_dir, pick, HANDOFF_CHARS)
+
+
+def report(res: dict, log: str = "") -> str:
+    """The worker's printout of a result: the verdict and URL, then each red guard (its tail) or failing test (its error), within
+    OUTPUT_CHARS. Past it the failing test ids come first, one per line with no error, and `log` (the full result file) is named."""
     lines = [f"{res.get('state', '?').upper()}: {res.get('run_url') or ''} {res.get('why') or ''}".rstrip()]
-    for f in res.get("failed") or []:
+    failed = res.get("failed") or []
+    for f in failed:
         if "guard" in f:
             also = " (red on integration too: not yours)" if f.get("red_on_integration") else ""
             lines += [f"--- GUARD {f['guard']} red{also}", f.get("tail", "")]
         else:
             lines.append(f"FAILED {f['test']}" + (f" - {f['error']}" if f.get("error") else ""))
-    return "\n".join(lines)
+    full = "\n".join(lines)
+    if len(full) <= OUTPUT_CHARS:
+        return full
+    ids = [ln for ln in lines if ln.startswith(("FAILED ", "--- GUARD "))]
+    ids = [ln.split(" - ", 1)[0] for ln in ids]
+    ids = [*ids[:MAX_NAMES], *([f"... and {len(ids) - MAX_NAMES} more failing"] if len(ids) > MAX_NAMES else [])]
+    return bound("\n".join([lines[0], *ids, *(ln for ln in lines[1:] if ln not in ids)]), log)
 
 
 SWIFT_RUNGS = {"build", "build-ios", "swift-core", "test", "ui"}  # a check row's `failed` that is a Swift build or test rung

@@ -85,6 +85,12 @@ def _model_id_fields() -> dict[str, str]:
 
 _CREATE = re.compile(r"CREATE TABLE IF NOT EXISTS\s+\"?(\w+)\"?\s*\(")
 _ALTER = re.compile(r"ALTER TABLE\s+\"?(\w+)\"?\s+ADD COLUMN\s+(?:IF NOT EXISTS\s+)?\"?(\w+)\"?")
+# ALTERs go through `alter_table(execute, "<table>", "ADD COLUMN ...")` (#8050): a call, a `("<table>", "ADD COLUMN ...")`
+# pair in a list of them, or (jobs.py only) a bare clause of the `jobs` table.
+_ADD = r"\"ADD COLUMN\s+(?:IF NOT EXISTS\s+)?(\w+)"
+_ALTER_CALL = re.compile(r"alter_table\(\s*[\w.]+,\s*\"(\w+)\",\s*" + _ADD)
+_ALTER_PAIR = re.compile(r"\(\"(\w+)\",\s*" + _ADD)
+_ALTER_JOBS_CLAUSE = re.compile(r"^\s*" + _ADD, re.MULTILINE)
 
 
 def _paren_body(text: str, open_at: int) -> str:
@@ -110,6 +116,12 @@ def _raw_sql_columns() -> dict[str, set[str]]:
             tables.setdefault(match.group(1), set()).update(cols)
         for match in _ALTER.finditer(text):
             tables.setdefault(match.group(1), set()).add(match.group(2))
+        for pattern in (_ALTER_CALL, _ALTER_PAIR):
+            for match in pattern.finditer(text):
+                tables.setdefault(match.group(1), set()).add(match.group(2))
+        if path.name == "jobs.py":
+            for match in _ALTER_JOBS_CLAUSE.finditer(text):
+                tables.setdefault("jobs", set()).add(match.group(1))
     return tables
 
 

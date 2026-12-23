@@ -95,6 +95,7 @@ def test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_packa
     assert gated and all(s["if"] == "steps.xcode.outputs.available == 'true'" for s in gated), "no Xcode: the rest is skipped, not red"
     cache = steps["DerivedData and SwiftPM cache"]
     assert cache["uses"].startswith("actions/cache@") and "swiftpm/Package.resolved" in cache["with"]["key"]
+    assert cache["continue-on-error"] is True and cache["timeout-minutes"] <= 10, "a cache fault is a cold build, not a red (#8309)"
     assert {".ci/DerivedData", ".ci/SourcePackages"} <= set(cache["with"]["path"].split())
     build, test = steps["Build (scheme Dev Local, macOS)"]["run"], steps["Swift unit tests"]["run"]
     assert '-scheme "Fichero (Dev Local)"' in build and "-testPlan fichero " in build
@@ -407,7 +408,8 @@ def test_python_check_plans_with_its_own_script_and_runs_one_job_per_planned_leg
     assert "ref" not in own.get("with", {}) and "/scripts/" in own["with"]["sparse-checkout"], "the workflow's commit"
     assert head["with"]["ref"] == "${{ inputs.sha }}" and head["with"]["path"] == "head"
     assert all(s["with"].get("persist-credentials") is False for s in (own, head))
-    assert "ci_shard_tests.py --plan head \"$PATHS\" \"$OWED\"" in _steps(plan)["Deal the paths to head legs by test count"]["run"]
+    assert "ci_shard_tests.py --plan head \"$PATHS\" \"$OWED\" \"$SHARDS\"" in _steps(plan)["Deal the paths to head legs by test count"]["run"]
+    assert plan["env"]["SHARDS"] == "${{ inputs.shards }}" and doc["on"]["workflow_dispatch"]["inputs"]["shards"]["default"] == "0"
     assert "Check the inputs" in _steps(plan), "the inputs are checked before any path is listed"
     assert py["needs"] == "plan" and py["strategy"]["matrix"] == "${{ fromJSON(needs.plan.outputs.matrix) }}" and py["strategy"]["fail-fast"] is False
     assert py["env"]["LEG"] == "${{ matrix.files }}" and doc["permissions"] == {"contents": "read"}

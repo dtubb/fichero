@@ -29,6 +29,30 @@ final class CompareReadersStore {
         self.pageId = pageId
     }
 
+    private var loading: Task<Void, Never>?
+
+    /// Starts the engine's answer in a task the person can stop (rule 7 of "How a score is shown": a wait has a Stop).
+    func start() {
+        guard loading == nil else { return }
+        failure = nil
+        loading = Task { await answerOnce() }
+    }
+
+    private func answerOnce() async {
+        await load()
+        loading = nil
+    }
+
+    /// Stops the wait: said in words, with Try Again, never a spinner that just goes.
+    func stop() {
+        loading?.cancel()
+        loading = nil
+        failure = "Stopped before the readers answered."
+    }
+
+    /// True while the first answer is awaited.
+    var isWaiting: Bool { model == nil && failure == nil }
+
     func load() async {
         do {
             switch try await client.api.getCompareReadersApiDocumentsPageIdCompareReadersGet(

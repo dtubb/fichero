@@ -59,7 +59,7 @@ view is whose, what is in the app today, and the few lines the new shape adds. N
 
 ### Behaviours: views
 
-- `etp.view.every-view-is-derived-from-statements-by-a-query` — **[GAP]** (#7819; R44) a view is a query over
+- `etp.view.every-view-is-derived-from-statements-by-a-query` — **[PARTIAL]** (#7819; R44) a view is a query over
   statements and a way of drawing its answer; no model is called to make, summarise, label or lay out one, and
   the same data and question give the same view (a stable order; a fixed seed where a layout needs one).
   Every row, cell, bar, point, node, edge and pin carries the ids of the statements it rests on and opens them
@@ -68,7 +68,7 @@ view is whose, what is in the app today, and the few lines the new shape adds. N
   person can bring in. Labels (kinds of event, roles, categories, units, months) are in the reader's language
   from the project's lists, and the source's words stay as written. A view passes the same rights gate as any
   read. *Use:* a chart in a thesis can be traced to its pages by a reader who doubts it. *RDF:* a view writes
-  no data; its query is SPARQL and can be exported. *Test:* test_view_marks_have_evidence.py.
+  no data; its query is SPARQL and can be exported. *Built:* (audit 2026-12-20, #8183) a graph edge carries its claim id and its span (`api/routes/kg/graph.py`; `fichero-server/tests/unit/knowledge/test_neighborhood_edge_carries_time_and_place.py`), and clustering has a fixed seed. *Not built:* the "left out" line and one rule for every view. *Test:* test_view_marks_have_evidence.py.
 - `etp.view.a-table-for-each-kind-of-event` — **[GAP]** (#7819) for any kind of event the project has (a
   valuation, a sale, a baptism, a find, an interview answer) there is a table with one row an event and its
   columns from that kind's roles, with the date (normalised and as written), the place, amounts (the total in
@@ -98,7 +98,7 @@ view is whose, what is in the app today, and the few lines the new shape adds. N
   what a table is showing, drawn in the app; units are on every axis and total, nothing is told by colour
   alone, the same numbers are a table beneath for a screen reader, and a bar, a point or a cell opens its
   statements. *Test:* KGChartsAndPivotTests.swift.
-- `etp.view.network-timeline-and-map-read-the-shape` — **[GAP]** (#7819; #5551, #5037) the three views that
+- `etp.view.network-timeline-and-map-read-the-shape` — **[PARTIAL]** (#7819; #5551, #5037) the three views that
   exist read what the shape holds. **Network:** people, groups, places and things are nodes; two are joined
   when they share an event; the edge says the kind of event, weighs the number of statements, and opens them;
   it is filtered by period, by kind of event and by who says so; no edge is inferred. **Timeline:** an event is
@@ -106,23 +106,23 @@ view is whose, what is in the app today, and the few lines the new shape adds. N
   label, rival dates side by side, the undated counted. **Map:** a place is drawn at the level the source
   gives it within the places it lies in, an event only as precisely as it is placed, with its uncertainty as
   an area, the unplaced counted. The lines of `../explore/networks.md`, `../explore/time.md` and
-  `../explore/place.md` are theirs and unchanged. *Test:* test_view_network_timeline_map.py.
-- `etp.screen.network-timeline-and-map-open-their-statements` — **[GAP]** (#7819, #7820) in the app the graph,
+  `../explore/place.md` are theirs and unchanged. *Built:* (audit 2026-12-20, #8183) the neighbourhood, the timeline and the map over subject-verb-object claims (`api/routes/kg/graph.py`, `KGTimelineView.swift`, `KGMapView.swift`; `fichero/Tests/Unit/general/Views/Library/KGTimelineMarkOpensItsStatementTests.swift`, `fichero/Tests/Unit/general/Views/Library/KGMapPlacesTests.swift`). *Not built:* events with roles as edges, a filter by kind of event, the undated and unplaced counts. *Test:* test_view_network_timeline_map.py.
+- `etp.screen.network-timeline-and-map-open-their-statements` — **[PARTIAL]** (#7819, #7820) in the app the graph,
   the timeline and the map draw the above, each also as a table, and every node, edge, bar and pin opens its
-  statements. *Test:* KGViewsOpenStatementsTests.swift.
-- `etp.view.disagreements-side-by-side` — **[GAP]** (#7819) one view lists where the sources disagree: statements
+  statements. *Built:* (audit 2026-12-20, #8183) graph nodes and edges open their statement and have a table form; timeline marks open theirs (`fichero/Tests/Unit/general/Views/Library/GraphAccessibleListTests.swift`, `fichero/Tests/Unit/general/Views/Library/KGTimelineMarkOpensItsStatementTests.swift`). *Not built:* what the shape adds. *Test:* KGViewsOpenStatementsTests.swift.
+- `etp.view.disagreements-side-by-side` — **[PARTIAL]** (#7819) one view lists where the sources disagree: statements
   joined by a `contradicts` link (accepted, or proposed and marked so), and statements a check flagged (the
   words and the figure of a sum; lines that do not add up to their total), each disagreement a row with its
   rival statements side by side, their sources, their words and their pages. A proposed disagreement is
   accepted or dismissed there. Fichero never picks one. *Use:* a historian works through every place the
-  record contradicts itself. *RDF:* the row "Two statements that disagree"; `fichero:crossCheck`. *Test:*
+  record contradicts itself. *RDF:* the row "Two statements that disagree"; `fichero:crossCheck`. *Built:* (audit 2026-12-20, #8183) the contradictions of one claim (`api/routes/kg/claim_analysis.py`; `fichero-server/tests/unit/api/test_routes_kg_claim_analysis.py::test_contradictions_collects_both_directions_and_filters_quality`), a contradiction graph with no route (`knowledge/graph.py`; `fichero-server/tests/unit/kg/test_kg_untested_symbols.py::test_contradiction_subgraph_only_includes_contradictions`), and triage per entity in the app. *Not built:* the one view, and the failed checks of a sum. *Test:*
   test_disagreement_view.py, DisagreementViewTests.swift.
-- `etp.view.views-are-saved-placed-on-the-canvas-and-exported-with-their-query` — **[GAP]** (#7819; #5063) a view
+- `etp.view.views-are-saved-placed-on-the-canvas-and-exported-with-their-query` — **[PARTIAL]** (#7819; #5063) a view
   is saved as its question, its form and its settings, and runs again when opened, saying if its data has
   changed; it can be placed on the canvas as an item that redraws from its question; and it is exported as an
   image (PNG and PDF) with a caption of what it left out, as CSV with the statements' ids, and as the SPARQL
   that made it, with Fichero's own functions marked (R21). Every export passes the gate for what leaves and
-  is one audit row. *Use:* a figure in a publication comes with the query that reproduces it. *Test:*
+  is one audit row. *Use:* a figure in a publication comes with the query that reproduces it. *Built:* (audit 2026-12-20, #8183) the SPARQL query and the RDF export (`api/routes/kg/sparql.py`), saved searches and the canvas. *Not built:* a saved view, an image with its caption, a CSV with statement ids. *Test:*
   test_view_export_carries_its_query.py, KGViewSaveAndCanvasTests.swift.
 
 ### Two built-in sets of views, for any graph
@@ -195,7 +195,7 @@ certainty 17, an ethical fault 4) are the baseline for the lines below and for "
 twenty-three proposed fixes used seven of the eight operations, and one invented a kind, which the checks now
 set to none.
 
-- `etp.out.a-biography-is-made-from-the-graph` — **[GAP]** (#4750; R50) a **biography** is composed for any
+- `etp.out.a-biography-is-made-from-the-graph` — **[PARTIAL]** (#4750; R50) a **biography** is composed for any
   entity, of any kind (a person, a group, a place, a thing, a building, land, an image, a spiritual being), from
   its statements; biography is the word for all of them, in the entity's page, the export and the engine's route,
   and for an object it is what museums call its provenance. It is composed in this order: a head (the name, the
@@ -228,7 +228,7 @@ set to none.
   total, marked as computed. A biography opens with a sentence of its document's context where the facts make
   sense only inside it, and where accounts repeat over years it links to the table by year. *Use:* a page a
   historian can read, check line by line and cite. *RDF:* the biography writes no data; each sentence carries the
-  ids of its statements. *Test:* test_biography_renderer.py.
+  ids of its statements. *Built:* (audit 2026-12-20, #8183) the deterministic entry of `kg/kg-readable-representation.md` (`knowledge/readable.py`, route in `api/routes/kg/render.py`; `fichero-server/tests/unit/knowledge/test_readable_representation.py`), with attribution, disputes and short names. *Not built:* the biography's order (head, the forms of the name, by document with numbered sources), and its name. *Test:* test_biography_renderer.py.
 - `etp.out.a-category-summary-for-a-class-of-things` — **[GAP]** (#4750; R50) a class of things is not an entity
   and has no biography: for a headword or a category ("chasubles") there is a category summary, made from the
   graph with no model: how many things, in how many documents, the colours, materials and conditions as the
@@ -236,7 +236,7 @@ set to none.
   opening its things. Seven chasubles are seven things with seven biographies and one summary. *Use:* "7
   chasubles in 2 inventories" is read as a class, and each chasuble still has its own line of custody. *Test:*
   test_category_summary.py.
-- `etp.screen.the-biography-heads-the-entity-page` — **[GAP]** (#8019, #7820; R50) the biography is at the top of
+- `etp.screen.the-biography-heads-the-entity-page` — **[PARTIAL]** (#8019, #7820; R50) the biography is at the top of
   every entity's page, under the name Biography for every kind of entity, each sentence and each source number
   opening its statement and the words on the page, a doubtful reading marked; with a switch of language, Copy
   (the text with its numbered notes), and Export as Markdown, as DOCX through the export that exists, and as TEI
@@ -245,7 +245,7 @@ set to none.
   `kg.biography.sentence.<id>`, `kg.biography.copy`, `kg.biography.export`. At its foot, "Possibly the same as"
   lists the undecided proposals with their evidence, each with Merge and Not the Same, audited and undoable;
   after either the biography is drawn again. A category's page has its summary in the same place. *Use:* Alpha 1:
-  open a person and read their life as the documents tell it. *Test:* KGBiographyEntityPageTests.swift.
+  open a person and read their life as the documents tell it. *Built:* (audit 2026-12-20, #8183) the readable entry in the Inspector's entity digest (`EntityDigestContent+Readable.swift`; `fichero/Tests/Unit/general/Models/ReadableEntryTests.swift`). *Not built:* the head of the entity's page, the language switch, Copy and export. *Test:* KGBiographyEntityPageTests.swift.
 
 ### Deterministic outputs
 
@@ -271,12 +271,12 @@ written above.
 | Catalogue records | `etp.ld.linked-art-profile` (Step 4.12) | `etp.out.catalogue-records` |
 | A data package | `profile.bundle.is-an-ro-crate` (`../export/open-standards-profile.md`, #4946) | `etp.out.data-package` |
 
-- `etp.out.indexes` — **[GAP]** (#7985) an index of persons, of places, of things and of subjects (categories):
+- `etp.out.indexes` — **[PARTIAL]** (#7985) an index of persons, of places, of things and of subjects (categories):
   one entry for each entity under its preferred form, a thing under its headword, the forms as written grouped
   beneath, a "see" entry from each variant, and the references by document and folio, each opening its mention or
   statement. People the sources do not name are entered under the source's words for them. Two entries joined
   only by a proposal are never merged: they refer to each other as "perhaps the same as". Sorting follows the
-  reader's locale, for any script. *Use:* the index a historian would have made on cards. *Test:*
+  reader's locale, for any script. *Use:* the index a historian would have made on cards. *Built:* (audit 2026-12-20, #8183) the entity list with aliases, and the documents of an entity (`api/routes/entity/entities.py`). *Not built:* the index form, "see" entries, folio references. *Test:*
   test_out_indexes.py.
 - `etp.out.calendar-of-documents` — **[GAP]** (#7986) a calendar of documents: for each document, in order of
   date, its date as written and normalised, its place, its kind of writing by the project's label in the reader's
@@ -284,13 +284,13 @@ written above.
   composed from the event's roles by the paragraph's own phrases, every clause opening its statements. A document
   not yet read for events has its own facts and says so; an undated one comes last and is counted. No model
   writes a summary. *Use:* the regesta of a volume the day it is read. *Test:* test_out_calendar_of_documents.py.
-- `etp.out.concordance-and-glossary` — **[GAP]** (#7987) every term the sources use for a thing, a status, an
+- `etp.out.concordance-and-glossary` — **[PARTIAL]** (#7987) every term the sources use for a thing, a status, an
   occupation, a condition, a unit or a kind of writing: grouped by headword with its variants as written (a
   grouping by spelling is a proposal a person may split), each occurrence with a line of context, its document,
   folio and date, the first and last date it is seen, its count, and the category a person accepted for things so
   called, or none. A status word is quoted and never becomes a category of people by this route. A definition is
   never generated; a person may write one, kept as theirs. *Use:* what "almirez" meant in these papers, from
-  every place it stands. *Test:* test_out_glossary.py.
+  every place it stands. *Built:* (audit 2026-12-20, #8183) the corpus's terms and a concordance with first and last dates (`search/terms.py`; `fichero-server/tests/unit/search/test_concordance_rows.py::test_one_row_per_occurrence_with_the_term_centred`, `fichero-server/tests/unit/search/test_vocabulary_table.py`). *Not built:* grouping by headword, the accepted category, a definition. *Test:* test_out_glossary.py.
 - `etp.out.what-needs-your-eye` — **[GAP]** (#7988) one report of what a person should look at, by reason and by
   document: lines that do not add up to the document's stated total; words and figure that differ; a priced
   list's item with no price; an event of a dated kind with no date; a thing with only the sources' word; a person
@@ -331,35 +331,35 @@ written above.
   parts with the proposed matches apart; the price series is a line of medians with its range as a band and its
   outliers as marked points; the flows are a flow diagram with its table form. Nothing is told by colour alone.
   Identifiers `kg.out.compare`, `kg.out.prices`, `kg.out.flows`. *Test:* KGCompareSeriesFlowsTests.swift.
-- `etp.out.tei-tagged-from-statements` — **[GAP]** (#8000) the transcription is exported as TEI in which the
+- `etp.out.tei-tagged-from-statements` — **[PARTIAL]** (#8000) the transcription is exported as TEI in which the
   spans of accepted statements are tagged `persName`, `placeName`, `objectName`, `date` (with its normalised
   value and calendar) and `measure` (with quantity and unit), each pointing to its entity's address and its
   statement; a true overlap of spans is written stand-off. Proposals are tagged only when asked, and marked.
   Outside the tags the transcription's characters are unchanged, in any script and direction; the file is valid
   TEI and passes the gate for what leaves. *Use:* an edition's markup comes from the reading already done.
-  *Test:* test_out_tei_from_statements.py.
+  *Built:* (audit 2026-12-20, #8183) TEI with `persName`, `placeName`, `orgName` and `date` at their spans, the text unchanged, from mentions (`page_export.py`, `formats/tei.py`; `fichero-server/tests/unit/core/test_export_reads_the_record.py::test_tei_writes_names_and_dates_inline_at_their_spans_and_leaves_the_text_alone`). *Not built:* tags from accepted statements, `objectName`, `measure`, stand-off for overlaps. *Test:* test_out_tei_from_statements.py.
 - `etp.out.lists-of-people-by-role` — **[GAP]** (#7992) for a role and a kind of event: the people who fill it,
   with their first and last dates, places, the count of events, the status words used of them and the documents;
   people the sources do not name are listed apart; two people of one name stay two rows unless a person merged
   them; a person sold is under "person held". *Use:* every witness of a notary's register, counted. *Test:*
   test_out_people_by_role.py.
-- `etp.out.a-citation-for-each-statement` — **[GAP]** (#8001) every statement has a citation of its source
+- `etp.out.a-citation-for-each-statement` — **[PARTIAL]** (#8001) every statement has a citation of its source
   (archive, series, signature, folio or page, date; the time on a recording; the point on a model) in the
   project's style, Chicago unless the project chose another, through the citation renderer that exists, and as
   CSL data; it travels with every export of statements and is on Copy Citation. *Use:* a footnote from any fact.
-  *Test:* test_out_statement_citations.py.
+  *Built:* (audit 2026-12-20, #8183) citations of a document in four styles (`citations/renderer.py`). *Not built:* a citation per statement, CSL output, Copy Citation. *Test:* test_out_statement_citations.py.
 - `etp.out.catalogue-records` — **[GAP]** (#8002) a thing has a catalogue record made from the graph, as one
   Linked Art document (its names, its types from accepted categories with their vocabulary addresses, its
   materials and measurements, the provenance events that are stated, and the sources' words about it), checked by
   machine against the published shapes; a person has a record of names as written, the events they have roles in
   and their ties. What the profile cannot say is left out and counted; proposals are not in a record. *Use:* a
   museum or a repository can take the record as it is. *Test:* test_out_catalogue_records.py.
-- `etp.out.data-package` — **[GAP]** (#8006) a data package for deposit: the table of each saved view as CSV and
+- `etp.out.data-package` — **[PARTIAL]** (#8006) a data package for deposit: the table of each saved view as CSV and
   XLSX with statement ids, the graph as Turtle and JSON-LD, the query that made each table, and a README of
   provenance: the sources cited, the models and prompt versions that proposed and reviewed, what people
   confirmed, what was withheld and why, the licence, the mapping's version. It is a layer of the open bundle,
   described as an RO-Crate by the bundle's own writer, and the same project state gives the same files byte for
-  byte. *Use:* the data behind a publication, citable and re-runnable. *Test:* test_out_data_package.py.
+  byte. *Use:* the data behind a publication, citable and re-runnable. *Built:* (audit 2026-12-20, #8183) the graph as Turtle and JSON-LD (`api/routes/kg/sparql.py`). *Not built:* the tables, the README, the package. *Test:* test_out_data_package.py.
 - `etp.screen.the-exports-are-in-the-export-menu` — **[GAP]** (#8007, #7820) File › Export has TEI with Names and
   Dates, Citations, Catalogue Records and Data Package, each through the export sheet that exists, with the
   report of what is withheld first; a statement has Copy Citation. Identifiers `export.tei`, `export.citations`,
@@ -373,29 +373,29 @@ opens its statements and sources, and assumes no language. The network, its meas
 what follows reads the event shape and adds the forms that are missing. Flows are above. They come after the
 first wave of views; the clusters, the sequences and the small multiples are after Alpha.
 
-- `etp.view.a-graph-is-explored-from-one-entity` — **[GAP]** (#7996) starting from one entity, its neighbours
+- `etp.view.a-graph-is-explored-from-one-entity` — **[PARTIAL]** (#7996) starting from one entity, its neighbours
   through events and ties are shown and each can be expanded in turn, filtered by kind of entity, kind of event,
   role and period; every edge names the rule that made it (`explore.network.edge-rule-is-named`) and opens its
-  statements; what was placed stays where it is as more is added. *Test:*
+  statements; what was placed stays where it is as more is added. *Built:* (audit 2026-12-20, #8183) a bounded neighbourhood of up to three hops, ranked, with a truncated flag (`api/routes/kg/graph.py`; `fichero-server/tests/unit/api/test_traverse_is_bounded.py`). *Not built:* the filters by kind, role and period, and the named edge rule. *Test:*
   test_graph_explore_paths_cooccurrence.py.
-- `etp.view.paths-between-two-entities` — **[GAP]** (#7996) "how are these connected" gives the shortest path
+- `etp.view.paths-between-two-entities` — **[PARTIAL]** (#7996) "how are these connected" gives the shortest path
   between two entities and then a stated number more, each step an edge with its statements, over accepted
   statements by default and over proposals too when asked, marked. When there is none it says "no path within
-  these sources", with the length and the edges it searched; it never draws a guessed link. *Test:*
+  these sources", with the length and the edges it searched; it never draws a guessed link. *Built:* (audit 2026-12-20, #8183) one shortest path (`knowledge/graph.py`; `fichero-server/tests/unit/kg/test_graph.py`, `TestShortestPath`; `fichero-server/tests/unit/api/test_routes_kg_graph.py::test_shortest_path_reports_edge_length`). *Not built:* the further paths, the statements of each step, the switch to proposals, the "no path" sentence. *Test:*
   test_graph_explore_paths_cooccurrence.py.
-- `etp.view.co-occurrence-in-a-document-or-an-event` — **[GAP]** (#7996) the pairs of entities named in the same
+- `etp.view.co-occurrence-in-a-document-or-an-event` — **[PARTIAL]** (#7996) the pairs of entities named in the same
   document, or holding roles in the same event, with their counts and the documents; a co-occurrence is kept
-  apart from a stated tie and is never drawn as one. *Test:* test_graph_explore_paths_cooccurrence.py.
-- `etp.screen.the-graph-is-explored-in-the-app` — **[GAP]** (#7997, #7820) the graph view has Explore from Here,
+  apart from a stated tie and is never drawn as one. *Built:* (audit 2026-12-20, #8183) pairs named in one document, weighted (`api/routes/kg/graph.py`, `api/routes/entity/entities.py`; `fichero-server/tests/unit/kg/test_graph.py`, `TestCooccurrence`). *Not built:* pairs in one event, and the documents of each pair. *Test:* test_graph_explore_paths_cooccurrence.py.
+- `etp.screen.the-graph-is-explored-in-the-app` — **[PARTIAL]** (#7997, #7820) the graph view has Explore from Here,
   expansion of a node, the filters, How Are These Connected on two selected entities (the paths listed and
   drawn), and Appears With (a table marked as not a stated tie); every node and edge is also in a table.
-  Identifiers `kg.graph.explore`, `kg.graph.expand.<id>`, `kg.graph.paths`, `kg.graph.cooccurrence`. *Test:*
+  Identifiers `kg.graph.explore`, `kg.graph.expand.<id>`, `kg.graph.paths`, `kg.graph.cooccurrence`. *Built:* (audit 2026-12-20, #8183) the find bar with Back and Forward, and a path between two names (`KGGraphFindBar.swift`, `KGPathChain.swift`; `fichero/Tests/Unit/general/Views/Library/GraphPathBetweenTwoNamesTests.swift`). *Not built:* expand, the filters, Appears With. *Test:*
   KGGraphExplorerTests.swift.
-- `etp.view.clusters-and-centrality-are-named-methods` — **[GAP]** (#8008) clusters and measures of centrality
+- `etp.view.clusters-and-centrality-are-named-methods` — **[PARTIAL]** (#8008) clusters and measures of centrality
   are computed by named, deterministic methods on a stated set of edges, with the method, its parameters, the
   edges used and the nodes left out shown beside the result (`explore.network.measures-are-named`); the same
   graph gives the same answer. A measure is a count of the record and is never worded as a finding about a
-  person. *Test:* test_graph_measures_named.py.
+  person. *Built:* (audit 2026-12-20, #8183) centrality, PageRank, Louvain and label propagation with the method as a parameter (`api/routes/kg/graph.py`; `fichero-server/tests/unit/kg/test_graph.py`, `TestCentrality`). *Not built:* the edges used and the nodes left out in the answer, and any screen. *Test:* test_graph_measures_named.py.
 - `etp.view.family-trees-and-hierarchies` — **[GAP]** (#7998) a family tree is drawn from kinship as the sources
   state it, by the project's own list of relations, each link opening its statements, a reported or disputed link
   drawn as such, two candidate parents both shown and no kin inferred; the same form shows a place within a place
@@ -409,13 +409,13 @@ first wave of views; the clusters, the sequences and the small multiples are aft
   folder, document, folio): what is transcribed, extracted, reviewed by a model and decided by a person, as
   counts and shares at each level. *Use:* "folios 14 to 58 are read; 31 were reviewed by a person". *Test:*
   test_coverage_provenance_gaps.py.
-- `etp.view.who-proposed-changed-and-confirmed` — **[GAP]** (#7993) how many statements each model and prompt
+- `etp.view.who-proposed-changed-and-confirmed` — **[PARTIAL]** (#7993) how many statements each model and prompt
   version proposed, how many a review kept, fixed or rejected and for which reasons, and how many a person
-  confirmed, changed or rejected, by folder and by period; copied as a table for a methods section. *Test:*
+  confirmed, changed or rejected, by folder and by period; copied as a table for a methods section. *Built:* (audit 2026-12-20, #8183) precision per maker from people's decisions (`knowledge/review_precision.py`; `fichero-server/tests/unit/knowledge/test_precision_from_review_decisions.py::test_two_makers_one_reviewed_one_not`). *Not built:* the review stage's counts, by folder and period. *Test:*
   test_coverage_provenance_gaps.py.
-- `etp.view.uncertainty-and-gaps` — **[GAP]** (#7993) lists of statements with no date, place or amount where
+- `etp.view.uncertainty-and-gaps` — **[PARTIAL]** (#7993) lists of statements with no date, place or amount where
   their kind expects one; resting on one source; on a span a check flagged or a passage the transcription marks
-  unclear; only reported; or disputed. None of it is a score of a source's truth. *Test:*
+  unclear; only reported; or disputed. None of it is a score of a source's truth. *Built:* (audit 2026-12-20, #8183) one source against several per triple (`api/routes/kg/triangulation.py`; `fichero-server/tests/unit/kg/test_triangulation.py`) and gaps in a series of numbers (`knowledge/implied_gaps.py`). *Not built:* the lists this line names. *Test:*
   test_coverage_provenance_gaps.py.
 - `etp.view.the-projects-vocabulary-in-use` — **[GAP]** (#7994) the project's kinds, categories, kinds of event,
   roles, relation types, units and genres, each with how many entities or statements use it, how many of those
@@ -443,7 +443,7 @@ sources and, without designing anything, finds them read, extracted, reviewed an
 where they already look and one list of what needs them. The Recipe Designer stays the place to see and change
 the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to open it.
 
-- `etp.auto.adding-sources-runs-the-knowledge-recipe` — **[GAP]** (#7974; R48) adding sources queues the
+- `etp.auto.adding-sources-runs-the-knowledge-recipe` — **[PARTIAL]** (#7974; R48) adding sources queues the
   project's default knowledge recipe for them in the background: transcribe where needed, extract, review, the
   generic checks, write. A new project has a default recipe, so nothing must be designed first. It runs on a
   local model unless the project chose a cloud model, and then only under the cap (`ai.where.cloud-spend-cap`);
@@ -451,21 +451,21 @@ the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to ope
   or put on Waiting for You. The run is an ordinary run: it can be paused, resumed and cancelled, and what it
   finished stays. A project setting says: **run everything automatically** (the default), **extraction only**, or
   **ask first** (nothing is queued; the person is offered the run with its estimate). *Use:* a tester drops in a
-  folder and comes back to statements. *Test:* test_auto_run_on_added_sources.py.
-- `etp.auto.a-rerun-does-only-what-changed-and-keeps-what-was-decided` — **[GAP]** (#7980; R48) a run works only
+  folder and comes back to statements. *Built:* (audit 2026-12-20, #8183) new material runs the project's recipe after Start, unless the project says nothing runs by itself (`recipes/runner.py`; `fichero-server/tests/unit/recipes/test_step_rerun_on_folder.py::test_new_material_runs_the_steps_by_itself_only_when_the_project_runs_automatically`). *Not built:* the knowledge recipe as the default, "extraction only" and "ask first". *Test:* test_auto_run_on_added_sources.py.
+- `etp.auto.a-rerun-does-only-what-changed-and-keeps-what-was-decided` — **[PARTIAL]** (#7980; R48) a run works only
   on what changed: a new page, a corrected transcription, or a model the person chose to run again with. An
   unchanged page costs nothing. On a corrected page the evidence is re-anchored first
   (`etp.statement.evidence-is-re-anchored-when-the-transcription-changes`) and only the changed passages are read
   again; what a person decided is kept and compared, never replaced, and every replaced proposal is a revision.
-  *Use:* fixing one line does not undo an afternoon's confirming. *Test:* test_auto_rerun_is_incremental.py.
-- `etp.screen.the-run-is-seen-set-and-announced` — **[GAP]** (#7975, #7820; R48) a folder being worked shows its
+  *Use:* fixing one line does not undo an afternoon's confirming. *Built:* (audit 2026-12-20, #8183) only new, changed or missed material is read again (`fichero-server/tests/unit/recipes/test_step_rerun_on_folder.py::test_unchanged_material_imported_again_is_not_read_again`, `::test_a_run_says_what_it_missed_and_running_again_reads_only_that`). *Not built:* re-anchoring, and decisions kept as revisions. *Test:* test_auto_rerun_is_incremental.py.
+- `etp.screen.the-run-is-seen-set-and-announced` — **[PARTIAL]** (#7975, #7820; R48) a folder being worked shows its
   progress, and the Activity window shows the stage, the pages done, the time left, where it runs and what it has
   cost (`activity.run.where-and-estimate`), with Pause, Resume and Cancel. The setting "Knowledge runs:
   Automatically / Extraction only / Ask first" is in the project's settings. When a folder's run finishes, a
   notification, if the person allows them (`settings.general.notify-recipe-finished`), and a line in the Activity
   window give its counts and how many items need their eye, and open the folder's Overview or the review queue.
   Identifiers `kg.run.progress.<folder>`, `kg.run.pause`, `kg.run.cancel`, `settings.project.knowledge-runs`,
-  `kg.run.finished.<folder>`. *Test:* KGAutoRunTests.swift.
+  `kg.run.finished.<folder>`. *Built:* (audit 2026-12-20, #8183) the run strip with pause and cancel (`ProjectRunStrip.swift`; `fichero/Tests/Unit/general/Models/ProjectRunStripTests.swift`) and a workflow notification. *Not built:* the Knowledge runs setting and the folder's counts. *Test:* KGAutoRunTests.swift.
 - `etp.auto.every-folder-has-an-overview` — **[GAP]** (#7976; R48) every folder, and the project, has an overview
   made from the graph with no model: its counts (documents; pages read, extracted and reviewed; statements by
   state), its calendar of documents, index, glossary, valuations as a table and a chart, what needs your eye,
@@ -478,13 +478,13 @@ the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to ope
   nothing has been extracted. Search finds everything the Overview shows. Identifiers `kg.overview`,
   `kg.overview.section.<name>`, `kg.overview.section.<name>.see-all`. *Use:* Alpha 1's first sight of the graph.
   *Test:* KGFolderOverviewTests.swift.
-- `etp.screen.results-are-where-the-document-is` — **[GAP]** (#7990, #7820; R48) a document's Inspector has a
+- `etp.screen.results-are-where-the-document-is` — **[PARTIAL]** (#7990, #7820; R48) a document's Inspector has a
   Knowledge section: its calendar entry as a summary line, its paragraph, its statements, and a badge with the
   number of items that need a person's eye, which opens them; a document not yet read says so, with Run. An
   entity's page shows its life, its paragraph, its history and its links (`kg/people-and-lives.md`; Alpha rows 23
-  to 26). Identifiers `inspector.knowledge`, `inspector.knowledge.regest`, `inspector.knowledge.badge`. *Test:*
+  to 26). Identifiers `inspector.knowledge`, `inspector.knowledge.regest`, `inspector.knowledge.badge`. *Built:* (audit 2026-12-20, #8183) the Inspector's Knowledge tab with the document's entities and statements (`DocumentInspectorEntitiesTab.swift`). *Not built:* the calendar entry, the paragraph, the badge, Run. *Test:*
   KGInspectorResultsTests.swift.
-- `etp.review.one-queue-for-what-needs-a-person` — **[GAP]** (#7978; R48) everything that waits for a person is
+- `etp.review.one-queue-for-what-needs-a-person` — **[PARTIAL]** (#7978; R48) everything that waits for a person is
   in one queue: failed checks, proposed categories and memberships, proposals that two mentions are one entity,
   disagreements, statements whose evidence changed, predictions, and what is held on Waiting for You. Each item
   has a kind and a reason as codes, what proposed it, and the statements it concerns. A person decides many at
@@ -492,12 +492,12 @@ the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to ope
   revision. An item leaves when it is decided or its cause is gone. The statement review queue that is built
   (`kg.claim.review-queue`, #372) is part of it. Proposals that already exist and were never decided, in a graph
   of any age, are in it from the first day, oldest first. *Use:* twenty minutes in one list leave a folder
-  better. *Test:* test_review_queue.py.
-- `etp.screen.the-review-queue` — **[GAP]** (#7979, #7820; R48) Knowledge › Needs Your Eye, with its count:
+  better. *Built:* (audit 2026-12-20, #8183) separate queues: same-entity pairs (`api/routes/kg/review.py`; `fichero-server/tests/unit/kg/test_review_queue.py::test_accept_reassigns_claims_and_folds_aliases`) and unreviewed statements (`api/routes/claim/curation.py`). *Not built:* the one queue, its kinds and reasons, decisions in bulk with one undo. *Test:* test_review_queue.py.
+- `etp.screen.the-review-queue` — **[PARTIAL]** (#7979, #7820; R48) Knowledge › Needs Your Eye, with its count:
   filtered by kind of item and by folder, each row showing what is proposed, why (in the reader's language), by
   what, and the words on the page beside it; Accept, Refuse and Fix on one or many, by keyboard too; Undo undoes
   the batch. Identifiers `kg.queue`, `kg.queue.filter.kind`, `kg.queue.row.<id>`, `kg.queue.accept`,
-  `kg.queue.refuse`, `kg.queue.fix`. *Test:* KGReviewQueueTests.swift.
+  `kg.queue.refuse`, `kg.queue.fix`. *Built:* (audit 2026-12-20, #8183) separate sheets for statements and same-person pairs (`fichero/Tests/Unit/general/Models/StatementReviewQueueModelTests.swift`, `fichero/Tests/Unit/general/Models/SamePersonPairsModelTests.swift`). *Not built:* Knowledge › Needs Your Eye. *Test:* KGReviewQueueTests.swift.
 
 ### The Statements recipe, in plain words
 
@@ -511,7 +511,7 @@ the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to ope
 | 3. Check the write-ups | render, review, repair (`etp.recipe.outputs-are-reviewed-and-findings-become-graph-fixes`) |
 | 4. Ask me | the one review queue (`etp.review.one-queue-for-what-needs-a-person`) |
 
-- `etp.recipe.the-statements-recipe-in-plain-words` — **[GAP]** (#8024; R52) the knowledge recipe is named
+- `etp.recipe.the-statements-recipe-in-plain-words` — **[PARTIAL]** (#8024; R52) the knowledge recipe is named
   Statements wherever a person reads it, and its stages are Find statements, Check statements (second opinion),
   Check the write-ups, and Ask me. Its options, with their defaults: **what to look for** (people, places,
   things, money, dates; all); **second opinion** (off, a local model, a cloud model under the cap; local);
@@ -521,7 +521,7 @@ the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to ope
   mine, both; both); **when to run** (every import, or when I ask; every import). Each option is the setting the
   engine already has under R47, R48 and R51, not a second one; "extraction only" is second opinion off with the
   write-ups off. No string a person reads says "SVO". *Use:* a historian sets up the reading of a box of papers
-  by answering seven plain questions, or none. *Test:* test_no_svo_in_user_facing_strings.py.
+  by answering seven plain questions, or none. *Built:* (audit 2026-12-20, #8183) a Statements stage with a "Find statements" step (`recipes/stages.py`, `recipes/assemble.py`). *Not built:* the other stages and the seven options; "SVO" is still read in `resources/default_workflows/catalogue_stage_3_extract_svo.json` and the app's `InspectorTab.swift` and `WorkflowSuggestionPolicy.swift`. *Test:* test_no_svo_in_user_facing_strings.py.
 - `etp.screen.the-statements-recipe-and-its-options` — **[GAP]** (#8024, #7820; R52) the Recipe Designer shows
   the Statements recipe as its four stages with the seven options, each with help text and its default; and every
   folder being read has a progress line, in the Activity window and on the folder, of the form "<folder>: 9 pages
@@ -617,7 +617,7 @@ and what was left undecided comes to the person.
   compared with the new one and restored. *Use:* a library extracted last year is read again with a better recipe
   and loses nothing. *RDF:* `prov:wasRevisionOf` from the new statement to the old; the earlier layer is exported
   only when asked. *Test:* test_rerun_keeps_the_earlier_layer.py.
-- `etp.view.graph-health-of-an-existing-graph` — **[GAP]** (#8012) the deterministic checks run over any stored
+- `etp.view.graph-health-of-an-existing-graph` — **[PARTIAL]** (#8012) the deterministic checks run over any stored
   graph, whatever made it, and report its health as a view: counts of entities, statements and pages covered;
   statements whose words are not a slice of their page or that have none, whose subject is a date, a number or a
   clause, whose verb is a slug, whose object is a clause, that lack a speaker, a reviewer or an amount their
@@ -628,7 +628,7 @@ and what was left undecided comes to the person.
   generic rules and, where one is set up, by the review model's reading with its reason, the two kept apart. Once
   a library has been run again, the earlier layer and the new run are compared side by side: the same counts and
   flags for each, with what was superseded, carried and left. It is the second built-in set of views (R49).
-  *Use:* before re-running a library, its owner sees what state it is in, in numbers. *Test:*
+  *Use:* before re-running a library, its owner sees what state it is in, in numbers. *Built:* (audit 2026-12-20, #8183) the project's counts (`api/routes/kg/graph.py`, `/metrics`; `fichero-server/tests/unit/api/test_routes_kg_graph.py::test_metrics_counts_rows_and_claim_entity_links`); the checks run on the write path only. *Not built:* the checks over a stored graph and the flag table. *Test:*
   test_graph_health_of_existing_graph.py.
 - `etp.screen.the-graph-health-page` — **[GAP]** (#8013, #7820) Knowledge › Graph Health shows the counts, each
   flag as a row with its reason in the reader's language and its number, opening its statements or entities; the
@@ -644,7 +644,7 @@ cannot. They feed the Suggested section (`etp.screen.suggested-shows-what-is-bui
 The learned predictor (`kg/kg-predictions.md`; link prediction with the models that are built; Alpha rows 89
 and 90) keeps its lines and feeds the same two places once a graph is large enough to train on.
 
-- `etp.predict.structural-predictions-are-deterministic-and-reasoned` — **[GAP]** (#7999) three predictions are
+- `etp.predict.structural-predictions-are-deterministic-and-reasoned` — **[PARTIAL]** (#7999) three predictions are
   made by stated rules, with no model: that two entities on different pages are the same (the same kind and
   similar names, with the words they share and the words that differ); what an unreadable unit is, from the other
   prices for each on the same page when they agree; and who a missing official is, from those who sign the same
@@ -652,7 +652,7 @@ and 90) keeps its lines and feeds the same two places once a graph is large enou
   queue and in Suggested, and counts for nothing in any view, total or export until a person accepts it; a
   refusal is remembered. *Use:* "perhaps the same estate: five of six words shared, both places" is offered, and
   the historian says yes. *RDF:* a prediction is the row "Proposed, reviewed, confirmed" with its method and score; nothing is
-  exported as stated. *Test:* test_structural_predictions.py.
+  exported as stated. *Built:* (audit 2026-12-20, #8183) the first of the three, the same entity across pages, with its method and reason (`knowledge/graph.py`, `api/routes/kg/review.py`; `fichero-server/tests/unit/kg/test_variant_spellings_to_spec.py::test_kg_entity_variant_spellings_proposed__the_same_name_written_differently_is_found`, `fichero-server/tests/unit/kg/test_graph.py`, `TestGraphContextMergeCandidates`). *Not built:* the unit and the missing official. *Test:* test_structural_predictions.py.
 - `etp.predict.meaning-is-never-predicted-from-spelling-alone` — **[GAP]** (#7999) what an unidentified term is,
   or which category it belongs to, is never proposed from the likeness of its spelling to another word (a run
   proposed a hut for a kind of wood, and an axe for "another of the same"). A proposal of meaning comes from the

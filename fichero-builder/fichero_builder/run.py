@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import client, codemap, journal, milestone, models, session, watcher
+from fichero_builder import brief_tool, cli_worker, client, codemap, journal, milestone, models, session, try_run, watcher
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -45,7 +46,7 @@ class Procs:
     stop: Callable[[str], None]               # pane id -> gone
     read: Callable[[], dict | None]           # the newest session file parsed, or None before the first turn
     head: Callable[[], str] = lambda: ""      # the worktree's HEAD sha; a DONE line must name it and it must have moved
-    tell: Callable[[str, str], None] = lambda pane, words: None  # a word to the worker (Pi: steer; Claude: the hook tells)
+    tell: Callable[[str, str], bool | None] = lambda pane, words: None  # a word to the worker (Pi: steer; Claude: the hook tells); #8259: True/False = the input line was clear after Enter, None = not known
     redeliver: Callable[[str, str], None] | None = None  # a message that started no turn: Enter if its words sit in the input box, else typed again; None = tell
     index_ready: Callable[[object], bool] = lambda root: True  # the code index answers with its tools listed (local.speed.worker-starts-with-the-code-index-loaded)
     predict: Callable[[str], str] = lambda head: ""  # a DONE's head -> what the ladder's cheap rungs would find red there ("" = green); local.speed.worker-predicts-red-before-done
@@ -88,11 +89,11 @@ def _unsent(pane: str, words: str) -> bool:
     return bool(words) and tell.awaiting_enter(_tmux("capture-pane", "-e", "-p", "-t", pane), words)
 
 
-def _tell(pane: str, words: str) -> None:
+def _tell(pane: str, words: str) -> bool:
     """Into a Claude pane: tell.deliver (the words, Enter as its own call, Enter again up to 3 times while the line holds an unsent message;
     #6589 2026-11-19: a long message is taken as a paste and the first Enter swallowed; #8014: a collapsed paste counts as unsent)."""
     from fichero_builder import tell
-    tell.deliver(_tmux, pane, words)
+    return tell.deliver(_tmux, pane, words)
 
 
 def _redeliver(pane: str, words: str) -> None:
@@ -194,7 +195,7 @@ def _on_current_base(worktree, head: str, pinned, cfg, names: list[str], changed
 def real_procs(home, worktree, root=None, pinned=None) -> Procs:
     def read():
         f = newest_session(home, worktree)
-        return session.parse_session(f) if f else None
+        return {**session.parse_session(f), "file": f.name} if f else None  # #8415: the file names the session; a successor never reads its predecessor's
     return Procs(start=_start, alive=_alive, stop=_stop, read=read, head=lambda: _head(worktree), tell=_tell, redeliver=_redeliver, index_ready=codemap.answers,
                  **({"predict": lambda head: predict_red(root, worktree, head, pinned)} if root and pinned else {}))
 
@@ -280,6 +281,8 @@ def without_index_rule(brief, worktree, name: str) -> Path:
 
 DONE_INSTRUCTION = "When every item is committed, end your turn with the exact line DONE <short sha of the branch head>."
 
+NAV_INSTRUCTION = (INDEX_RULE + ": your first navigation call is resolve_repo, then plan_turn, search_symbols and get_symbol_source; "
+                   "Read a file only just before you edit it.")
 
 LIKELY = "## Likely code"
 WHERE = "## Where to start"  # a cluster brief already lists its files with their symbols
@@ -302,6 +305,13 @@ def likely_block(text: str, worktree, binary: str = "") -> str:
                       *(f"- {f}: {', '.join(found.get(f) or []) or '(no symbols)'}" for f in files)])
 
 
+def stage_comments(brief, worktree) -> None:
+    """The brief's older-comments folder (brief_tool.REFS_DIR, beside the brief file) copied into the worktree, where the jailed worker can read it."""
+    src = Path(brief).parent / brief_tool.REFS_DIR
+    if src.is_dir():
+        shutil.copytree(src, Path(worktree) / brief_tool.REFS_DIR, dirs_exist_ok=True)
+
+
 def with_done_line(brief, worktree, name: str, binary: str = ""):
     """A brief that does not say how to end (a hand brief; cluster and successor briefs do) or carries no `## Likely code` block is copied into the
     worktree as `.builder-brief-<name>-1.txt` with the DONE instruction and the block appended, and the worker is started on the copy."""
@@ -312,6 +322,7 @@ def with_done_line(brief, worktree, name: str, binary: str = ""):
     add = ([] if "DONE <" in text else [DONE_INSTRUCTION]) + ([b] if LIKELY not in text and WHERE not in text and (b := likely_block(text, worktree, binary)) else [])
     if not add:
         return p
+    add += [] if INDEX_RULE in text or GREP_RULE in text else [NAV_INSTRUCTION]  # a copy made anyway says how to navigate (#8296); a brief with its own index rule keeps it
     copy = Path(worktree) / f".builder-brief-{name}-1.txt"
     copy.write_text(text.rstrip("\n") + "\n\n" + "\n\n".join(add) + "\n")
     return copy
@@ -337,15 +348,16 @@ def rules_of(root, rules, role: str) -> watcher.Spend:
     return spend
 
 
-def _live(name: str, usd: float | None) -> Path:
-    """This run's running cost for the other runs' day cap (#6871), rewritten whole each tick; None removes it."""
+def _live(name: str, usd: float | None, progress: float | None = None) -> Path:
+    """This run's running cost for the other runs' day cap (#6871), rewritten whole each tick; None removes it. `progress` (#8259) is when its
+    session log last grew: the queue's watchdog reads it as the session's last real output."""
     f = journal.STATE / "live" / f"{name}.json"
     if usd is None:
         f.unlink(missing_ok=True)
         return f
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps({"usd": round(usd, 4), "day": time.strftime("%Y-%m-%d")}))
+    tmp.write_text(json.dumps({"usd": round(usd, 4), "day": time.strftime("%Y-%m-%d"), **({"progress": progress} if progress else {})}))
     tmp.replace(f)
     return f
 
@@ -367,6 +379,15 @@ def _spent_today(name: str) -> float:
     """Today's journal cost rows plus every other live session's running cost (#6871)."""
     today = time.strftime("%Y-%m-%d")  # the journal stamps rows with the wall clock
     return watcher.spent_today(journal.read(), today) + watcher.live_spend(journal.STATE / "live", today, name, time.time())
+
+
+HANDOFF_BURST, HANDOFF_WINDOW_S = 3, 600  # #8415: this many handoffs inside this many seconds park the lane with one alert
+
+
+def slim_handoff(handoff: Path, name: str, gen: int) -> None:
+    """The handoff is a fixed short shape; a longer one is cut and its full text kept by reference (#8216)."""
+    if handoff.is_file():
+        handoff.write_text(try_run.bound_kept(handoff.read_text(), journal.STATE, f"handoff-full-{name}-{gen % 2}", try_run.HANDOFF_CHARS))  # two names alternate: the newest full text stays
 
 
 def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = "claude", tmux_session: str = "harness",
@@ -419,6 +440,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         journal.append("watch", task=name, what="lane-done: the feed was stopped before the session started")
         out(f"{name}: lane-done before the start")
         return "lane-done"
+    stage_comments(brief, worktree)  # before the brief may be replaced by a copy in the worktree
     if not attach and not procs.index_ready(root):  # no answer from the index server in 60 s: the brief says to grep
         out(f"{name}: the code index did not answer, the brief tells it to grep")
         journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")
@@ -442,17 +464,27 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     # file's `prompts`; a state without the count falls back to the turn count) and the last text is not the one on screen when it went out
     sent = {"prompts": -1, "text": "", "at": started, "words": "", "again": 0}
 
+    mark = {"usd": 0.0, "at": started, "n": 0, "turns": 0, "c_usd": 0.0, "c_turns": 0, "c_tokens": 0, "c_first": None}  # the session's cost, turns and time when the current step went out (#8216); c_*: what earlier generations spent on it
+
     def step_done(sha: str, moved: bool, **more) -> None:
         nonlocal outstanding, base, unsaid, nudged, ended_ticks, running_nudged
+        cost = watcher.cost_of(state, spend, model)
         journal.append("step", task=name, seq=seq, sha=sha, moved=moved, context=state.get("context", 0), window=spend.window, model=model,
+                       usd=round(max(cost - mark["usd"], 0.0) + mark["c_usd"], 4), seconds=int(procs.now() - mark["at"]),
+                       turns=max(state.get("turns", 0) - mark["turns"], 0) + mark["c_turns"],
+                       **({"tokens_first": mark["c_first"]} if mark["c_first"] is not None and not mark["n"] else {"tokens_first": first_commit["tokens_before_first_commit"] + mark["c_tokens"]} if first_commit and not mark["n"] else {}),
                        **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
+        mark.update(usd=cost, at=procs.now(), n=mark["n"] + 1, turns=state.get("turns", 0), c_usd=0.0, c_turns=0, c_tokens=0, c_first=None)  # the next step's cost and time count from here
+    retired, handoff_at = set(), []  # #8415: session files of ended sessions (never read again as a successor's, one cost row each); when each handoff happened
     stale, idle_handoffs = None, 0  # stale: the last session's (turns, tokens) until the successor's own file reads differently; idle_handoffs: in a row, no new commit
     while True:
         procs.sleep(tick_s)
         now = procs.now()
         st = procs.read()
+        if st is not None and st.get("file") in retired:
+            st = None
         if st is not None and stale is not None and (st.get("turns"), st.get("tokens")) == stale:
             st = None  # the ended session's file read again: its figures are not the successor's (a cost row once per real session)
         elif st is not None:
@@ -483,7 +515,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 out(f"{name}: rules unreadable, keeping the last caps: {e}")
             rules_bad = True
         try:
-            _live(name, watcher.cost_of(state, spend, model))
+            _live(name, watcher.cost_of(state, spend, model), last_change)
         except OSError as e:  # the other runs miss this run's figure for a tick; the watch goes on
             journal.append("watch", task=name, what=f"alert: live spend not written: {e}"[:300])
         decisions = watcher.assess(state, spend, model, spent_today=_spent_today(name), silent_for_s=now - last_change, provider=provider,
@@ -498,6 +530,8 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                     procs.tell(pane, f"Hand off now ({d.split(': ', 1)[1]}). Finish this step, commit, update {handoff.name} so a successor "
                                      f"can continue without asking, and end your turn with the exact line {HANDOFF_READY}.")
         if any(d.startswith("park") for d in decisions):
+            if state.get("rate_limited"):
+                cli_worker.note_quota(journal.STATE, provider)  # #8216: the [cli_workers] overflow reads this
             procs.stop(pane)
             end = "parked"
             break
@@ -510,10 +544,13 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             if not outstanding and nxt.exists():
                 seq, base, sent_turn, outstanding = seq + 1, procs.head(), state.get("turns", 0), True
                 words = f"Read {nxt} and do what it says; end your turn with the DONE line it names."
-                sent = {"prompts": state.get("prompts", -1), "text": state.get("last_text", ""), "at": now, "words": words, "again": 0}
-                journal.append("watch", task=name, what=f"sent: message {seq}")
-                procs.tell(pane, words)
+                sent = {"prompts": state.get("prompts", -1), "text": state.get("last_text", ""), "at": now, "words": words, "again": 0, "id": f"{name}:msg-{seq}", "acked": False}
+                ok = procs.tell(pane, words)
+                journal.append("watch", task=name, what=f"sent: message {seq}", message=sent["id"], submitted=ok)
         delivered = state.get("prompts", 0) > sent["prompts"] if "prompts" in state else state.get("turns", 0) > sent_turn
+        if delivered and outstanding and sent["words"] and not sent.get("acked"):
+            sent["acked"] = True  # #8259: the session log's prompt count rose: the worker received this message
+            journal.append("watch", task=name, what=f"ack: message {seq} reached the session after {int(now - sent['at'])} s", message=sent["id"], again=sent["again"])
         if outstanding and sent["words"] and not delivered and now - sent["at"] >= REDELIVER_S * (sent["again"] + 1) and sent["again"] < REDELIVERIES:
             sent["again"] += 1  # the Enter was swallowed or the paste lost: the loop delivers again, for any session
             journal.append("watch", task=name, what=f"redeliver: message {seq} started no turn in {int(now - sent['at'])} s (attempt {sent['again']})")
@@ -600,7 +637,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 journal.append("watch", task=name, what=f"false done: the branch head is {head[:9] or 'unknown'}, the DONE line says {m.group(1)}")
                 out(f"{name}: false done ({m.group(1)} vs {head[:9]})")
                 told.add("false-done")
-        if state.get("idle") and HANDOFF_READY in state.get("last_text", ""):
+        if state.get("idle") and state.get("turns", 0) >= 1 and HANDOFF_READY in state.get("last_text", ""):  # #8415: never before a turn of its own
             if gen >= max_generations:
                 procs.stop(pane)
                 end = "parked"
@@ -612,12 +649,24 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 end = "parked"  # the cost row after the loop records this session once, ending parked
                 journal.append("watch", task=name, what=f"park: {idle_handoffs} handoffs in a row with no new commit; another generation would only repeat the same context")
                 break
-            journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
+            handoff_at = [x for x in handoff_at if now - x < HANDOFF_WINDOW_S] + [now]
+            if len(handoff_at) >= HANDOFF_BURST:  # #8415: a loop of quick handoffs spends the budget and advances nothing
+                end = "parked"
+                journal.append("watch", task=name, what=f"alert: {len(handoff_at)} handoffs in {HANDOFF_WINDOW_S // 60} min: the lane stops; read the handoff and the last session before another starts")
+                break
+            spent_now = watcher.cost_of(state, spend, model)
+            journal.append("cost", task=name, model=model, provider=provider, usd=round(spent_now, 4),
                            tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(now - started), end="handoff",
                            generation=gen, **label, **reading_of(first_commit))
+            if state.get("file"):
+                retired.add(state["file"])
             stale = (state.get("turns"), state.get("tokens"))
+            mark.update(c_usd=mark["c_usd"] + max(spent_now - mark["usd"], 0.0), c_turns=mark["c_turns"] + max(state.get("turns", 0) - mark["turns"], 0),
+                        c_tokens=mark["c_tokens"] + (0 if first_commit or mark["c_first"] is not None else state.get("tokens", 0)),
+                        c_first=mark["c_first"] if mark["c_first"] is not None else first_commit["tokens_before_first_commit"] + mark["c_tokens"] if first_commit else None, usd=0.0, turns=0)  # local.report.cost-per-landing-by-step: the step keeps what this generation spent
             _live(name, 0.0)  # the cost row now holds it; the successor starts from nothing
             gen += 1
+            slim_handoff(handoff, name, gen - 1)
             b = Path(worktree) / f".builder-brief-{name}-{gen}.txt"
             b.write_text(successor_brief(name, gen, worktree, handoff))
             pane = procs.start(root, worktree, b, name, model, tmux_session, **xs)
@@ -628,9 +677,10 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             sent = {"prompts": -1, "text": "", "at": procs.now(), "words": "", "again": 0}
             base0, first_commit = procs.head(), None
             continue
-    journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
-                   tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(procs.now() - started), end=end,
-                   generation=gen, **label, **reading_of(first_commit))
+    if state.get("file") not in retired:  # #8415: a session's own tokens are recorded once
+        journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
+                       tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(procs.now() - started), end=end,
+                       generation=gen, **label, **reading_of(first_commit))
     _live(name, None)
     out(f"{name}: {end}")
     return end

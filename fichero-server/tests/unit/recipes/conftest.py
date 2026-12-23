@@ -53,3 +53,12 @@ def cloud_keys_are_there(request, monkeypatch):
     from fichero_server.recipes import start
 
     monkeypatch.setattr(start, "provider_without_key", lambda step: None)
+
+
+@pytest.fixture(autouse=True)
+def no_database_means_no_noted_pages(monkeypatch):
+    """A test that drives `_run_batch` with no database (`db=None`) has no `recipe_page_done` rows to fold into a step (#8214)."""
+    from fichero_server.recipes import done
+
+    real = done.fold_noted
+    monkeypatch.setattr(done, "fold_noted", lambda db, *a: None if db is None else real(db, *a))

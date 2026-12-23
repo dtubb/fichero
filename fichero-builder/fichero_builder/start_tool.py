@@ -127,6 +127,7 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     servers, missing = mcp_servers.delivered(root, role=role, stack=stack, project=project)
     for name in missing:
         journal.append("mcp-missing", server=name, role=role, stack=stack, project=project)
+    journal.append("mcp-delivered", servers=sorted(servers), role=role)  # whether this session had jcodemunch (#8296)
     (scratch / "mcp.json").write_text(json.dumps({"mcpServers": servers}))  # with --strict-mcp-config: this file is all the worker gets
     # a linked worktree's .git is a file: ask git where hooks live (the clone's shared hooks dir)
     hooks = subprocess.run(["git", "-C", str(worktree), "rev-parse", "--path-format=absolute", "--git-path", "hooks"],

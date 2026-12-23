@@ -96,6 +96,11 @@ final class SegmentStore {
         return store
     }
 
+    /// Drops a closed library's store (and the service it retains) from the registry (#8261).
+    @MainActor static func forget(service: SegmentService) {
+        registry.removeValue(forKey: ObjectIdentifier(service))
+    }
+
     /// Load one document's segments and passes. Idempotent against an
     /// already-loaded document unless `force` — the same shape
     /// `EntityStore.loadEntities(forDocument:)` uses. Replaces ONLY this

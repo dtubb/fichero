@@ -54,7 +54,7 @@ from fichero_server.llm.language_policy import (
     STATUS_UNKNOWN,
     first_strong_direction,
     resolve_direction,
-    stated_direction_source,
+    stated_source,
 )
 from fichero_server.models import Artifact, ContentRepresentation, Document
 from fichero_server.models.source_declarations import project_facts
@@ -1739,9 +1739,9 @@ def _line_readings_for(db: Database, pairs: list[tuple[str, str]]) -> list[Conte
             document = db.get(Document, line.document_id)
             documents[line.document_id] = (document, direction_rungs(db, document))
         document, rungs = documents[line.document_id]
-        direction, _level = _direction_of(line, document, " ".join(texts[row.id].content for row in words), None, rungs)
+        direction, level = _direction_of(line, document, joined := " ".join(texts[row.id].content for row in words), None, rungs)
         centres = [_x_centre(row) for row in words]
-        if direction == "rtl" and None not in centres:
+        if direction == "rtl" and (level in ("segment", "reading") or first_strong_direction(joined) != "ltr") and None not in centres:
             words = [row for _centre, row in sorted(zip(centres, words), key=lambda pair: -pair[0])]
         made_by = {texts[row.id].provenance_kind for row in words}
         # The words' maker when they agree, and never a person's: nobody typed this line.
@@ -1864,7 +1864,7 @@ def direction_rungs(db: Database, document: Any) -> dict[str, Any]:
     cascade gets them (the derivation, the Reader's line map, the resolve route, the split cut), so
     no two of them walk a different order (#5172: region, page, source, project)."""
     return {
-        "source": stated_direction_source(lambda i: db.get(Document, i), document),
+        "source": stated_source(lambda i: db.get(Document, i), document, "direction"),
         "project": project_facts(db),
     }
 

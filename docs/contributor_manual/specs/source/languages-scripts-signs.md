@@ -186,6 +186,43 @@ Because language, script, signs and letterforms sit on segments, two sources can
 by character: a Japanese page beside a Chinese one; the same sign in two hands; every
 instance of one abbreviation in a codex.
 
+### Paleography guides
+
+A model reads an unfamiliar hand well only when it is told what that hand looks like. The directions a read or review
+prompt gives are reviewed data, one guide per writing tradition, in
+`fichero-server/src/fichero_server/resources/paleography/`: a YAML file the prompt reads and a short .md beside it for a
+person. Fifteen ship (#8276): Latin, Old English, Old French and Occitan, Spanish, Greek, Hebrew, Syriac, Arabic script
+(with Persian, Ottoman, Urdu, Jawi, Ajami and Aljamiado as languages on it), Japanese, classical Chinese, Devanagari with
+Newa, Malayalam and Tibetan, Cherokee and Cree syllabics, Nahuatl, ancient or damaged inscriptions and undeciphered signs,
+and a generic guide for a tradition with none. Every guide has the same sixteen keys: id, title, scripts (ISO 15924),
+languages, periods and styles, direction and layout, what to look for, what to keep exactly, what may be expanded and how
+it is marked, the abbreviation, ligature and diacritic system, common misreadings, how to mark damage, gaps and
+uncertainty, a review checklist, the placeholders it uses, two to four published sources, and whether it is measured.
+Marks follow the review profiles (`[UNCERTAIN: ...]`, `[ILLEGIBLE: about n ...]`); Leiden brackets are the default only
+in the inscriptions guide, which also numbers signs against the person's sign list and never names a language the
+person has not given. The generic guide asks the model to describe the script, direction, sign inventory and damage
+before it transcribes anything.
+
+How a guide reaches a prompt reuses what chooses a review profile (`recipes/review_profiles.py`), not a second
+chooser:
+
+1. **Chosen.** The project's setup answers pick the guide by the reader-card rules (`review_profiles._fits`): the
+   script first (each guide lists its ISO 15924 codes), then the language when several guides share a script (Latin
+   letters carry Latin, Old English, Old French and Occitan, Spanish and Nahuatl). No guide fits: the generic one,
+   said in words, never a guide made for another tradition. A page whose lines state different scripts gets each
+   line's guide (`review_profiles.line_scripts`).
+2. **Filled.** The guide's placeholders (`{language}`, `{period}`, `{region}`, `{hand}`, `{editorial_policy}`, and
+   `{sign_list}` and `{object_description}` where a guide uses them) are filled from the resolved context: the cascade's
+   language, script and direction, and setup's period, place, hand and editorial answers. A placeholder with nothing
+   behind it is filled with the words "not stated", never left in braces and never guessed.
+3. **Shown and edited.** The filled guide is shown in the step's settings in the recipe, beside the review lenses,
+   with the sentence saying which guide was chosen and why. A person's edit is kept for that project and sent instead
+   of the shipped text, as an edited lens is (`review_profiles.with_instructions`); a reset returns the shipped guide.
+4. **Measured.** A guide with a public ground-truth set under the gate's kraken-exp/gt/sets folder gets a token-free
+   test: recorded answers replay through `llm/provider_batch.py` `answering(book)`, and
+   `workflows/transcription_accuracy.py` `character_error_rate` scores them against the set, giving a CER baseline that
+   the guide's `measured` key records with the set's name. A guide with no set says `measured: unmeasured`.
+
 ## Behaviors (each cites its issue on milestone `source-model`, 322)
 
 How a recipe's names, prompts and helpers take the language and script from these facts and assume none of their own
@@ -293,6 +330,9 @@ Language and script
   region's script and direction, else further up. Acceptance: a region with language unknown, script `Arab` and nothing
   stated for direction gives its line language unknown, script `Arab` and the direction derived from the script.
   *Test (to write):* `test_unknown_stops_its_own_fact_8185.py`.
+- `source.lang.one-chooser-everywhere` — **[GAP]** (#8401, with #8352 and #8392; owner 2026-12-21: "all points where we choose language and script should use the same code path, and the Indigenous Glottolog thing, the script chooser etc., like in the recipe designer") every place that asks for a language or a script uses ONE chooser component: the recipe designer's (ISO 639-3 joined with Glottolog, so Indigenous languages and dialects are found, BCP 47 tags accepted; scripts by ISO 15924 with a sample of each; direction taken from the script, with an override). The places: the page and folder Inspector, the import sheet, the Read… sheet (#8392), the recipe designer, evaluation, an entity's or a claim's language, and export. The older pickers (`DocumentLanguagePicker`, the Read… sheet's own list and any other) are deleted, not kept beside it. *Acceptance:* a lint test lists every SwiftUI view that offers a language or script choice and fails for any that does not use the shared chooser; the chooser shows a Glottolog dialect, an ISO 639-3 code, a BCP 47 tag and a script sample from one fixture. *Test (to write):* `LanguageScriptChooserUsageTests` (Swift, a source lint) and `LanguageScriptChooserTests` (Swift, the pure rule for its rows).
+- `source.lang.one-route-resolves-and-puts` — **[GAP]** (#8401, #8352; owner 2026-12-21) the chooser calls one engine route pair (`/api/source-settings` resolve and put, which exist for the command line's `source-settings put`) at page, folder and library level; a value put on a folder is inherited by every page below it that states none (`source.lang.cascade`), and the Inspector of a page shows it as inherited with its level (`regions.reading.inherited-is-shown-as-inherited`). The chooser has no other write path and no per-door copy of the rules. *Acceptance:* put `kaw`, `Bali`, `ltr` on a folder through the route the chooser uses: a page below resolves all three from the folder and says "folder"; put on the page, the page's own value wins and its sibling still inherits. *Test (to write):* `test_source_settings_put_inherits_8401.py` (engine, unit, api).
+- `source.lang.a-persons-value-beats-detection` — **[GAP]** (#8401, #8352; owner 2026-12-21) a language or script a person set, at the page or any folder above it, wins over a value detected from a machine reading, and a detection never overwrites it nor is stored as the page's own fact: a Balinese page in a folder set to `kaw` and `Bali` never resolves to Latin "from the letters of its text". A detected value shows as a suggestion with its source, to accept or ignore, and is used only where nothing above states the fact. *Acceptance:* a page whose reading is Latin letters, in a folder set to `Bali`, resolves `Bali` with level "folder"; with nothing set it resolves the detected script marked "detected" and the Inspector offers it as a suggestion. *Test (to write):* `test_a_persons_value_beats_detection_8401.py` (engine, unit, llm).
 - `source.lang.reading-overrides` — **[OK]** (→ #4938) a reading's own language and script win for
   that reading — a transliterated reading of a Latin-script line is in Arabic script and the line is
   not. Tested by
@@ -520,6 +560,38 @@ Signs
   `fichero-server/tests/unit/api/test_bundled_fonts.py`.
 - `source.input.palette` — **[GAP]** (#4939) a searchable palette of a script's characters and the project's
   signs inserts into a reading.
+
+Paleography guides
+- `source.paleography.guides-are-data` — **[OK]** (#8276) fifteen guides ship as YAML with a .md beside each, every one
+  with the same sixteen keys in order, its id equal to its file name, two to four sources with author and title, and
+  every placeholder it uses listed. *Test:* `fichero-server/tests/unit/recipes/test_paleography_guides_8276.py`.
+- `source.paleography.chosen-from-script-and-language` — **[GAP]** (#8276; engine) the guide is chosen from setup's
+  script, then language, by the review profiles' card rules; no fit gives the generic guide and says so; a page of
+  mixed scripts gets each line's guide. The guides state languages as names; the step that builds the choice adds
+  language tags beside them, as the review profiles' `suits` carry. *Test (to write):*
+  test_a_guide_is_chosen_from_the_projects_script_8276 (a Syriac project gets syriac, an Old English one old-english,
+  a Linear A one inscriptions-and-undeciphered, a Georgian one generic and is told so).
+- `source.paleography.filled-from-the-resolved-context` — **[GAP]** (#8276; engine) every placeholder is filled from
+  the cascade and setup's answers; one with nothing behind it reads "not stated"; no prompt sent carries a brace.
+  *Test (to write):* test_a_guide_prompt_has_no_unfilled_placeholder_8276.
+- `source.paleography.shown-and-edited-in-the-recipe` — **[GAP]** (#8276; engine and app) the read and review steps
+  show the filled guide and why it was chosen; a person's edit is kept for the project and sent instead of the shipped
+  text; a reset returns it. *Test (to write):* test_an_edited_guide_is_sent_instead_of_the_shipped_one_8276.
+- `source.paleography.measured` — **[PARTIAL]** (#8276) built: each guide says whether it is measured; generic and
+  inscriptions-and-undeciphered have no ground-truth set and say `unmeasured` (the guides test pins it). *Not built:*
+  the other thirteen have sets but no recorded answers, so their `measured` is null and they have no CER baseline yet:
+  latin (medieval-latin-clm-13027, latin-canon-law-burchard-s-decretum-11), old-english
+  (latin-and-old-english-bilingual-rule-o), old-french-occitan (old-french-bnf-fr-412, old-occitan-roman-de-flamenca),
+  spanish (medieval-spanish-bnf-espagnol-33, spanish-early-modern-notarial-register), greek
+  (greek-papyri-zenon-archive-3rd-century, greek-polytonic-vienna-phil-gr-130), hebrew (hebrew-biblia-medieval-bibles),
+  syriac (syriac-vienna-cod-syr-1), arabic-script (arabic-maghrebi-manuscripts, persian-nastaliq-manuscripts,
+  ottoman-turkish, urdu, malay-in-jawi-script, aljamiado-spanish-in-arabic-script,
+  fulfulde-in-arabic-script-west-african), japanese (japanese-tale-of-genji-1942-variorum-v), classical-chinese
+  (chinese-classical-vertical-columns), indic-and-tibetan (hindi-devanagari-print,
+  newa-pracalit-script-sanskrit-and-newa), syllabics (cherokee-and-english-cherokee-phoenix, cree-handwritten-syllabics),
+  nahuatl (nahuatl-florentine-codex-book-12). Recording needs one paid run per set with the guide in the prompt, which
+  needs the chooser above first. *Test (to write):* test_each_measured_guide_replays_its_recorded_answers_8276 (the
+  recorded book and the set's ground truth as fixtures; the CER is no worse than the guide's recorded baseline).
 
 Comparison
 - `source.compare.side-by-side` — **[GAP]** (#4939) two sources can be shown side by side with matching

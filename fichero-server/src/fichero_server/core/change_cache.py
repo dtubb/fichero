@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
-from fichero_server.api.change_stream import library_generation
+from fichero_server.api.change_stream import emit_change, library_generation
 
 MAX_AGE_S = 15.0
 _CAP = 256
@@ -35,3 +36,10 @@ def put(library_path: str, key: Any, generation: int, value: Any) -> None:
     if len(_held) >= _CAP:
         _held.pop(next(iter(_held)))
     _held[(library_path, key)] = (generation, time.monotonic(), value)
+
+
+def announce(library_db_path: Any, document_ids: list[str], *, actor: str) -> None:
+    """Announce that these documents arrived, so the plans cached on the library's generation are recomputed (#8268).
+    A db with no path announces nothing."""
+    if library_db_path is not None and document_ids:
+        emit_change(str(Path(library_db_path).parent), type="document.updated", document_ids=document_ids, actor=actor)

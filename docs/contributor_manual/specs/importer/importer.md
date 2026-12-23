@@ -164,7 +164,9 @@ the other deleted; Stage 1 does that before anything else is built on the import
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
   (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`); File ▸ Import… on a spreadsheet reads it first and
   the person picks a document per record or one for the file (`ImportService+Spreadsheet.swift`). *Not built:* a
-  column-mapping panel; only that per-record / one-document choice exists.
+  column-mapping panel; only that per-record / one-document choice exists. The engine names a row's document from
+  a `name` or `title` key and keeps every other mapped key as metadata (`import_xlsx_impl`); it gives a `date` or a
+  `text` key no meaning, so what the panel's date and text choices do is not yet said here.
 
 ### PDFs
 
@@ -223,8 +225,11 @@ the other deleted; Stage 1 does that before anything else is built on the import
   is in the sidebar with a spinner on its row; pages fill in as they arrive; a failed import leaves the row with
   its reason, never a vanished row. *Built:* the engine makes and announces the folder before it answers
   (`fichero-server/tests/unit/importers/test_folder_shows_at_once.py`); the client marks and clears the row
-  (`fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`). *Not built:* the row's drawing (spinner,
-  error mark, reveal) is untested, and a corpus import answers no folder id. Tracked with the Dock drop, the
+  (`fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`); the row's label, rendered, draws the
+  spinner while the import runs, the error mark once it failed and the plain icon after
+  (`fichero/Tests/Unit/general/Views/FolderRowDrawsItsImportMarkTests.swift`, which reads the label's test-only
+  probe). *Not built:* the reveal of the row is untested, and a corpus import answers no folder id: a manifest can
+  make several top folders and which one the start answer names is not said here. Tracked with the Dock drop, the
   same step.
 - `import.dock-drop-folder-reliable` — **[PARTIAL]** (#4182) a folder dropped on the Dock icon imports like one
   dropped on the window and the sidebar updates live. *Built:* the app takes the URL and imports it through the same batches as a window drop
@@ -411,9 +416,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
   (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`); when none is missing the engine's answer
   has `pages` 0 and the sentence "All N originals were found.", N the linked pages it asked about, which the sheet
-  prints as it prints the missing sentence (same test file; a project that links no original answers null).
-  *Not built:* no Swift test shows the sheet printing that sentence, and with no answer the sheet still says a
-  fixed "All originals were found."; Retry using the one test is Step 6.1.
+  prints as it prints the missing sentence (same test file; a project that links no original answers null). The
+  sheet's first line is the engine's sentence and nothing of its own: before the answer is read it prints no
+  sentence (`theSheetPrintsTheEnginesSentence` in
+  `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`). *Not built:* no test shows what the sheet
+  prints after a null answer (if the client refuses a null body, the store keeps the answer before it); Retry
+  using the one test is Step 6.1.
 - `importer.originals.missing-check-is-bounded` — **[OK]** (#6828) asking which originals are missing costs
   one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the
@@ -442,7 +450,12 @@ the other deleted; Stage 1 does that before anything else is built on the import
   (`fichero-server/tests/unit/importers/test_manifest_folder_drop.py`). A folder tree with one manifest per
   subfolder is not scanned; only the dropped folder's own `manifest.jsonl` is read.
 - `importer.merge-portable-library-output` — **[GAP]** (#1651) the output a cluster run brings back merges into
-  the project it came from, with no page twice. Still wanted for work done off the machine. Same wait.
+  the project it came from, with no page twice. Still wanted for work done off the machine. Same wait. *Built:* `fichero
+  import-project <dir-or-duckdb> --library <lib>` tells a DuckDB output from an IIIF folder; a DuckDB's documents,
+  entities and claims go through the manifest importer's routes by their ids, a second run adds nothing, each row
+  carries `source_project` and `source_model` in its metadata (`fichero-server/tests/unit/importers/test_project_merge_1651.py`).
+  *Left:* the IIIF folder is read by the IIIF importer without that stamp, and its annotations as boxes wait for
+  the W3C annotation importer (#1646).
 
 ## What the person sees
 

@@ -2720,7 +2720,7 @@ def fichero_formats_import_document_page(
     *,
     doc_id: Annotated[str, Field(description='Doc Id')],
     format: Annotated[Optional[str], Field(description='Force a format instead of recognising one from the bytes')] = None,
-    ground_truth: Annotated[Optional[bool], Field(description="The file holds CORRECTED transcriptions: mark the pass as ground truth, so the bake-off and the evaluation count its lines (#5513). Off by default, as a file of unknown origin is often a machine's.")] = None,
+    ground_truth: Annotated[Optional[bool], Field(description="true: the file holds CORRECTED transcriptions, so the pass is ground truth and the bake-off and the evaluation count its lines (#5513). false: they are machine readings. Omitted, the file's own description (or its set's metadata) decides, and when neither says the response carries the question to ask (#8394).")] = None,
     name: Annotated[Optional[str], Field(description='What to call the pass')] = None,
     fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
     uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,
@@ -5720,6 +5720,12 @@ def fichero_mcp_servers_create(
     return _rt.call("POST", "/api/mcp-servers", json=_rt.body({"args": args, "available_to_chat": available_to_chat, "command": command, "description": description, "enabled": enabled, "env": env, "headers": headers, "name": name, "tool_name_prefix": tool_name_prefix, "transport": transport, "url": url}))
 
 
+def fichero_mcp_servers_take_migrated_secrets(
+) -> Any:
+    'Take Migrated Mcp Secrets\n\nThe values of rows saved before #8070, for the app to keep in the Keychain. Read-only: a row keeps its values\nuntil the app supplies them (`PUT .../secrets`), which is what moves them out (#8070).\n\nRoute: POST /api/mcp-servers/secrets/take-migrated (toolset `mcp-servers`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/mcp-servers/secrets/take-migrated")
+
+
 def fichero_mcp_servers_get_all_tools(
 ) -> Any:
     'Get All Mcp Tools\n\nGet all tools from all enabled MCP servers.\n\nRoute: GET /api/mcp-servers/tools/all (toolset `mcp-servers`; reads).'
@@ -5780,6 +5786,16 @@ def fichero_mcp_servers_load_tools(
 ) -> Any:
     'Load Server Tools\n\nLoad tools from a specific MCP server.\n\nArgs:\n    server_id: Server ID\n    force_reload: Force reload tools even if cached\n\nRoute: POST /api/mcp-servers/{server_id}/load-tools (toolset `mcp-servers`; changes data, as the agent account when one exists).'
     return _rt.call("POST", f"/api/mcp-servers/{server_id}/load-tools", params={"force_reload": force_reload})
+
+
+def fichero_mcp_servers_supply_secrets(
+    *,
+    server_id: Annotated[str, Field(description='Server Id')],
+    env: Annotated[Optional[dict[str, Any]], Field(description='Env. Default: {}.')] = None,
+    headers: Annotated[Optional[dict[str, Any]], Field(description='Headers. Default: {}.')] = None,
+) -> Any:
+    "Supply Mcp Server Secrets\n\nThe app supplies a server's env and header values at connect (#8070); held in memory, like provider keys.\n\nRoute: PUT /api/mcp-servers/{server_id}/secrets (toolset `mcp-servers`; changes data, as the agent account when one exists)."
+    return _rt.call("PUT", f"/api/mcp-servers/{server_id}/secrets", json=_rt.body({"env": env, "headers": headers}))
 
 
 def fichero_mcp_check_verdict(
@@ -9672,6 +9688,16 @@ def fichero_workflow_execution_execute(
     return _rt.call("POST", "/api/workflow-execution/execute", json=_rt.body({"allow_cloud_once": allow_cloud_once, "checkpoint_ns": checkpoint_ns, "force_new": force_new, "force_recompute": force_recompute, "inputs": inputs, "interrupt_after": interrupt_after, "interrupt_before": interrupt_before, "model_override": model_override, "over_cap_once": over_cap_once, "provider_override": provider_override, "selection": selection, "skip_cache": skip_cache, "thread_id": thread_id, "workflow_id": workflow_id}))
 
 
+def fichero_workflow_execution_run_tool_alone(
+    *,
+    config: Annotated[Optional[dict[str, Any]], Field(description="The tool's settings; its defaults where not given.")] = None,
+    selection: Annotated[dict[str, Any], Field(description='The declared scope of a run. Validation is the whole point: this is the first place in the system that can say "that request does not describe a coherent selection" and refuse, rather than running and discovering the scope was wrong from its effects on real archival data.')],
+    tool_name: Annotated[str, Field(description="The tool's registry name, as `GET /api/workflows/tools` lists it.")],
+) -> Any:
+    "Run Tool Alone\n\nRun ONE tool alone on the selected pages: a one-step run named for the tool, so the Activity window shows one row\n(`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`). It starts through `start_run`, as `/execute` does; the\ntool's recipe is made here and kept nowhere. Refused (400), in words, for a tool whose kind of model is not installed.\n\nRoute: POST /api/workflow-execution/run-tool (toolset `workflow-execution`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/workflow-execution/run-tool", json=_rt.body({"config": config, "selection": selection, "tool_name": tool_name}))
+
+
 def fichero_workflow_execution_list_runs_route(
     *,
     archived: Annotated[Optional[bool], Field(description='the ARCHIVED runs instead (Show Archived, `activity.pane.archive-old-runs`)')] = None,
@@ -10639,6 +10665,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_machines_forget", "machines", "DELETE", "/api/machines/{machine_id}", fichero_machines_forget),
     GeneratedTool("fichero_mcp_servers_list", "mcp-servers", "GET", "/api/mcp-servers", fichero_mcp_servers_list),
     GeneratedTool("fichero_mcp_servers_create", "mcp-servers", "POST", "/api/mcp-servers", fichero_mcp_servers_create),
+    GeneratedTool("fichero_mcp_servers_take_migrated_secrets", "mcp-servers", "POST", "/api/mcp-servers/secrets/take-migrated", fichero_mcp_servers_take_migrated_secrets),
     GeneratedTool("fichero_mcp_servers_get_all_tools", "mcp-servers", "GET", "/api/mcp-servers/tools/all", fichero_mcp_servers_get_all_tools),
     GeneratedTool("fichero_mcp_servers_load_tools_into_workflow_registry", "mcp-servers", "POST", "/api/mcp-servers/tools/load-into-workflow-registry", fichero_mcp_servers_load_tools_into_workflow_registry),
     GeneratedTool("fichero_mcp_servers_reload_tools_in_workflow_registry", "mcp-servers", "POST", "/api/mcp-servers/tools/reload-workflow-registry", fichero_mcp_servers_reload_tools_in_workflow_registry),
@@ -10646,6 +10673,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_mcp_servers_get", "mcp-servers", "GET", "/api/mcp-servers/{server_id}", fichero_mcp_servers_get),
     GeneratedTool("fichero_mcp_servers_update", "mcp-servers", "PUT", "/api/mcp-servers/{server_id}", fichero_mcp_servers_update),
     GeneratedTool("fichero_mcp_servers_load_tools", "mcp-servers", "POST", "/api/mcp-servers/{server_id}/load-tools", fichero_mcp_servers_load_tools),
+    GeneratedTool("fichero_mcp_servers_supply_secrets", "mcp-servers", "PUT", "/api/mcp-servers/{server_id}/secrets", fichero_mcp_servers_supply_secrets),
     GeneratedTool("fichero_mcp_check_verdict", "mcp", "POST", "/api/mcp/tools/check/verdicts", fichero_mcp_check_verdict),
     GeneratedTool("fichero_migrations_list", "migrations", "GET", "/api/migrations", fichero_migrations_list),
     GeneratedTool("fichero_migrations_data_integrity_check", "migrations", "GET", "/api/migrations/integrity-check", fichero_migrations_data_integrity_check),
@@ -11044,6 +11072,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_workflow_execution_compare_runs", "workflow-execution", "GET", "/api/workflow-execution/comparisons", fichero_workflow_execution_compare_runs),
     GeneratedTool("fichero_workflow_execution_dry_run", "workflow-execution", "POST", "/api/workflow-execution/dry-run", fichero_workflow_execution_dry_run),
     GeneratedTool("fichero_workflow_execution_execute", "workflow-execution", "POST", "/api/workflow-execution/execute", fichero_workflow_execution_execute),
+    GeneratedTool("fichero_workflow_execution_run_tool_alone", "workflow-execution", "POST", "/api/workflow-execution/run-tool", fichero_workflow_execution_run_tool_alone),
     GeneratedTool("fichero_workflow_execution_list_runs_route", "workflow-execution", "GET", "/api/workflow-execution/runs", fichero_workflow_execution_list_runs_route),
     GeneratedTool("fichero_workflow_execution_archive_runs_route", "workflow-execution", "POST", "/api/workflow-execution/runs/archive", fichero_workflow_execution_archive_runs_route),
     GeneratedTool("fichero_workflow_execution_delete_runs_route", "workflow-execution", "POST", "/api/workflow-execution/runs/delete", fichero_workflow_execution_delete_runs_route),

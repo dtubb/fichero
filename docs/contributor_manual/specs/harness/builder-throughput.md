@@ -140,7 +140,7 @@ manager flips them by the rollout rule, one at a time, and the report shows what
 |---|---|---|---|---|
 | `[train].infra_is_not_red` | unset (false) | unset | true, with Phase 1 | `local.train.runner-trouble-is-not-red` |
 | `[train].python_at_once` | unset | true | commit true | `local.train.python-rungs-at-once` |
-| `[train].min_steps` / `max_wait_min` | 4 / 45 | 1 / 15 | commit 2 / 15 once Phase 1 is on (replaces `gather_min`) | `local.train.start` |
+| `[train].min_steps` / `max_wait_min` | 4 / 45 | 1 / 15 | live 3 / 15; `gather_min` live 1, `lone_wait_min` live 3 (#8217) | `local.train.start`, `local.train.lone-step-leaves-early` |
 | `[train].max_steps` | unset (6) | 8 | commit 8 | `local.train.size-follows-the-last-result` |
 | `[train].size_min` | unset (1: no floor) | unset | 4, by a config commit of its own | `local.train.size-has-a-floor` (below) |
 | `[tip].every_min` | no `[tip]` table: the tip watch is off | off | 60, with Phase 2 | `local.tip.watch-runs-everything` |
@@ -168,7 +168,7 @@ that had nothing wrong. Separately the loop sat "draining for a re-exec" with no
 always in their checks the chains never all end. Tests: owed, new cases in `fichero-builder/tests/test_follow_landed.py`
 and a new file for the rollback. Serves: reliable.
 
-- `local.safe.follow-before-refuse` [GAP] (#7762) — when the pinned rules do not load on the running code and the
+- `local.safe.follow-before-refuse` [OK] (#7762) — when the pinned rules do not load on the running code and the
   landed builder code knows the keys (`check_tool.newer_code_knows` says so), the loop follows first and refuses
   nothing: no `lane-error` row, no blocked step, no alert, no change to the slot count (the last good count stands, no
   `slots-cfg-refused` row); the follow ignores `[loop].follow_min_s` for this one case, one `loop` row `followed` with
@@ -176,14 +176,14 @@ and a new file for the rollback. Serves: reliable.
   state it had and is checked by the new process. Rules that the landed code does not know either are a real error and
   refuse as today. Behind `[loop].follow_before_refuse` (unset = today). Test: owed, in the builder's follow tests (a
   pinned `[check]` with a key only the landed code knows: one `followed` row, a re-exec, no `lane-error`, no blocked
-  step, the slot count unchanged; a key no code knows still refuses).
-- `local.safe.drain-has-a-short-clock` [GAP] (#7762) — a drain (new code on disk, `DRAIN`) ends by a re-exec at the
+  step, the slot count unchanged; a key no code knows still refuses). *Tests:* `fichero-builder/tests/test_follow_landed.py`, `fichero-builder/tests/test_loop_survives.py`.
+- `local.safe.drain-has-a-short-clock` [OK] (#7762) — a drain (new code on disk, `DRAIN`) ends by a re-exec at the
   first of: no chain is running, or `[loop].drain_grace_s` seconds have passed (unset = 900, today's `DRAIN_MAX_S`
   behaviour; the manager sets 120). A check cut by that re-exec goes again from `queue.json` with its remembered rung
   verdicts; a running train is awaited as today and resumes from its `run-<train id>.json` if cut. While a drain lasts
   under the grace, checks that are already queued still start: only a new train does not. Test: owed, in the builder's
   follow tests (chains that never all end: the re-exec comes at the grace, one `loop` row `restarted` naming the cut
-  checks, each goes again once; with the key unset the wait is 900 s).
+  checks, each goes again once; with the key unset the wait is 900 s). *Tests:* `fichero-builder/tests/test_loop_survives.py`.
 - `local.safe.rules-only-edit-no-drain` [GAP] (#7762) — a change to `harness.toml` alone (no `fichero_builder` source
   changed) starts no drain and no re-exec: the loop reads the rules again in place at the next tick (the `[check]`,
   `[jail]`, `[train]`, `[models]`, `[loop].tell` ... it read once at its start), one `loop` row `rules-reread`; a file
@@ -210,6 +210,9 @@ and a new file for the rollback. Serves: reliable.
   of a rung names the ladder key of its own thread; the build lock file names its holder, and a train that waits for it
   writes one `build-lock-wait` check row naming the holder (the daily builds when they hold it). Tests
   `fichero-builder/tests/test_heavy_lock.py`, `test_train_queue.py`.
+- `local.tests.core-first` [GAP] (#8426, #8425) — the train's Swift selection runs `swift test` on a local Swift package (the
+  `swift-core` rung: no app host, so it may run on a hosted macOS runner) for any change under it, and the app-hosted rungs
+  (`swift-tests`, `ui`, `ui-smoke`) only when a changed file lies outside the packages. Test: `test_swift_batches.py::test_a_core_only_change_runs_swift_test_and_no_app_host_batch`.
 - `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as
   `local.train.size-follows-the-last-result` has it). With it set, the size the memory keeps after a train's result is never
   under min(`size_min`, `max_steps`): a red, unresolved, timed-out or error train halves the size only down to the floor, and
@@ -229,7 +232,7 @@ and a new file for the rollback. Serves: reliable.
   cites, before any rung or train, and fails naming the numbers that resolve to no issue; a `gh` failure that is not a
   missing number judges nothing. The landing's issues step reports such a number as a warning and goes on: a pushed step is
   never refused for it. Test `fichero-builder/tests/test_cited_issues.py`.
-- `local.safe.known-good-sha` [GAP] (#7762) — the state dir's `builder-good.json` holds the last builder code sha that
+- `local.safe.known-good-sha` [OK] (#7762) — the state dir's `builder-good.json` holds the last builder code sha that
   ran `[loop].good_after_min` minutes (unset = 60) with at least one landing and no canary condition
   (`local.safe.canary-reverts`), with the time and the landings counted. `builder rollback` (no argument: that sha;
   `--to <sha>`: another) writes the state dir's `follow.pin`; the loop's follow moves its checkout to the pinned sha
@@ -238,8 +241,8 @@ and a new file for the rollback. Serves: reliable.
   `ignored-while-rolled-back` naming it (the only case an unknown key does not refuse). `builder rollback --release`
   removes the pin and the next follow goes to the tip. Test: owed, in a new builder test file (a good sha is recorded
   only after the minutes and a landing; `rollback` moves the checkout and holds it; an unknown key is one row, not a
-  refusal; `--release` follows the tip).
-- `local.safe.canary-reverts` [GAP] (#7762) — for `[loop].canary_min` minutes (unset = 30) after a re-exec onto a code
+  refusal; `--release` follows the tip). *Tests:* `fichero-builder/tests/test_safety.py`.
+- `local.safe.canary-reverts` [PARTIAL] (#7762) — for `[loop].canary_min` minutes (unset = 30) after a re-exec onto a code
   sha that is not the known-good one, the loop watches four conditions: a `loop` row `lane-error`; a `slots` row
   `slots-cfg-refused`; three ticks in a row whose `took` is over 60 s; no landing for 90 min while a step waited in
   `done` or `train` the whole time (this one is watched at any time). `[loop].canary` decides what a trip does: unset
@@ -257,7 +260,7 @@ that run does not happen the train proves nothing. This phase makes `base-reds.j
 base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_train.py` and
 `fichero-builder/tests/test_red_on_base_cases.py`. Serves: reliable, fast.
 
-- `local.reds.one-list` [GAP] (#7762) — with `[train].reds_list = true` (unset = today's four files) `base-reds.json`
+- `local.reds.one-list` [PARTIAL] (#7762) — with `[train].reds_list = true` (unset = today's four files) `base-reds.json`
   holds every known red of the land branch, of any rung. An entry is keyed by the case's full id (a pytest node id
   with its path from the repo root, a Swift case as the test log names it, `guard:<script name>` for a guard) and
   carries what it has today (`first_seen`, `line`, `base`, `plan`) plus `kind` (`pytest`, `swift`, `guard`), `state`
@@ -269,7 +272,7 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   One writer: every change goes through `train.base_reds_seen` and one new function beside it, under the existing
   `base-reds` lock. Test: owed, in the builder's train tests (the three old files become entries with their kind and
   state; a second load copies nothing; the key off writes the old files).
-- `local.reds.only-new-reds-fail-a-train` [GAP] (#7762) — a train's red rung is judged in this order, in
+- `local.reds.only-new-reds-fail-a-train` [PARTIAL] (#7762) — a train's red rung is judged in this order, in
   `train.against_base`, `train.guards_against_base` and the whole-tests judge: (1) failing cases that are entries of
   the list are not the train's; (2) for the rest, a `_bases` record of this rung on the candidate's base sha that
   covered the case answers it with no run: red there is a new entry, green there is the train's new red; (3) only
@@ -279,7 +282,7 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   send-back for a new red are unchanged. Test: owed, in the builder's train tests (two trains on one base with the
   same failing case: one base run, not two; a candidate whose only reds are entries lands with `base_runs` 0; a new
   red beside an entry is searched and sent back, and the entry is not named in the finding).
-- `local.reds.case-ids-are-placed` [GAP] (#7762) — a failing pytest case is recorded with its path from the repo root,
+- `local.reds.case-ids-are-placed` [PARTIAL] (#7762) — a failing pytest case is recorded with its path from the repo root,
   and the base rerun of named cases finds its file in any dir of the candidate's tree, not only under the configured
   whole-tests dirs. 22 trains in five days were cancelled as "no whole-tests dir or tree path holds
   test_security_rung.py": the file was a builder test and its id had lost its dir. A case whose file is in no tree is
@@ -292,7 +295,7 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   tests dir, the security guards and the migration tests, listed in the committed rules) is never added as `flaky`,
   and as `base-red` only from a run on the land branch itself. Test: owed, in the builder's train tests (an entry that
   passes in a landing train is gone; a `reds_never` case green on a rerun is still the train's red).
-- `local.reds.each-entry-has-a-fix-step-a-cap-and-an-end` [GAP] (#7762) — an entry older than
+- `local.reds.each-entry-has-a-fix-step-a-cap-and-an-end` [PARTIAL] (#7762) — an entry older than
   `[train].reds_fix_after_min` (unset = 120) with no `fix` gets one fix step at the front of the lane that last
   landed a change to the case's file (`queue.front_step`, as the tip watch files one), or of the lane `base-reds-now`
   when none did; the brief is the entry's case, file and last failure line. This replaces the one manager alert and
@@ -409,17 +412,17 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
 
 ### Measuring
 
-- `local.throughput.before-after-report` [GAP] (#7762) — `builder throughput --since <date> --until <date>` prints,
+- `local.throughput.before-after-report` [OK] (#7762) — `builder throughput --since <date> --until <date>` prints,
   a day and for the window, the fourteen numbers of "Baseline and the numbers to compare" from the journal files and
   `gh` alone, each computed as that table says, then the trains by result and the table of "The arithmetic";
   `--json` gives the same as one object; `--against <since> <until>` prints two windows side by side with the change.
   The loop writes one `throughput` journal row at local midnight with the day's numbers. A fixture journal cut from
   2026-12-10 to 12-14 pins the baseline column. This carries `local.throughput.velocity-is-reported`. Test: owed, in a
-  new builder test file (the fixture prints 26.8 landings a day, 44% green, 1.37 steps a train, 3.4 sends).
-- `local.throughput.a-train-row-says-why` [GAP] (#7762) — every `train` row with `result` carries `cause`, one of
+  new builder test file (the fixture prints 26.8 landings a day, 44% green, 1.37 steps a train, 3.4 sends). *Tests:* `fichero-builder/tests/test_throughput.py`.
+- `local.throughput.a-train-row-says-why` [OK] (#7762) — every `train` row with `result` carries `cause`, one of
   `green`, `new-red`, `base-red` (the base could not answer), `flaky`, `infra`, `conflict`, `timeout`, `restart`, set
   where the result is made, so the report counts causes without reading `detail`. Test: owed, in the builder's train
-  tests (one train of each cause).
+  tests (one train of each cause). *Tests:* `fichero-builder/tests/test_throughput.py`.
 
 - `local.throughput.hosted-swift-beside-the-macs` [PARTIAL] (#7762) — hosted macOS runners are capacity beside the iMac and the Pro, never a
   replacement. `.github/workflows/swift-shards.yml` (dispatch inputs `sha`, the candidate, and `ref`, the train or branch the cache is keyed
@@ -454,7 +457,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   (dispatch arguments, no run started, queued run, infrastructure end, a hosted red is the Mac's to judge, no changed test, report agreement).
 
 - `local.throughput.hosted-train-track` [PARTIAL] (#7762) — `[train].hosted_track` = `off` (default) | `report` | `on`, and
-  `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no second train does, `on` boards that many waiting steps
+  `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no hosted train does (a running second train does not shut it out), `on` boards that many waiting steps
   that touch no app file (`touches_app`) as a train of their own, id suffix `-h`, merged onto the local train's candidate so the two never
   conflict on merge order (`_pick_train(..., hosted=True)`; the local train's `train_base` rule makes it land only after the train ahead
   lands, and rebuilds it onto the new base when that one goes red). `hosted_track.run` pushes the candidate to
@@ -466,8 +469,40 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   landings per hour with the track `on` against `off` (`builder throughput`), and the share of `hosted-track-report` rows that agree.
   Test: fichero-builder/tests/test_hosted_track.py (a faked gh: the dispatch and branch order, a run that never starts, an API that is
   down, known-red subtraction, conflicts, report agreement, the queue boarding on the local candidate and landing after it).
+  A step whose area an open tip-watch escape holds (`tip_watch.held_areas()`, read once per pick) does not board the hosted track, and
+  neither does a step stacked on one that was left out. Test: `fichero-builder/tests/test_train_queue.py::test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step`.
   Open: tests.yml's Swift job is report-only and the hosted track runs no Swift build or shards, so steps that touch the app stay on the
   local train; no test drives `real_procs`'s `hosted_report` and `train_run(hosted=True)` wiring.
+- `local.throughput.hosted-track-has-its-own-slot` [OK] (#8426, #8425) — the hosted train runs in its own slot (`queue.HOSTED`), beside the
+  second train's (`queue.SECOND`): a running second train does not shut the hosted track out, and a running hosted train does not stop the second train on the first one's candidate (`local.train.second-train-on-the-first`). The
+  hosted track boards while no hosted train runs. Test: fichero-builder/tests/test_hosted_track.py::test_a_hosted_train_boards_while_a_second_train_runs and, the other way, fichero-builder/tests/test_hosted_track.py::test_a_second_train_boards_while_a_hosted_train_runs.
+
+- `local.throughput.preboard-affected` [OK] (#6589; review 2026-12-19: the builder lands about 2 steps an hour against 5-6, and a
+  whole-test red found only on the combined train costs the whole train) — `[check].preboard_affected` (default false). On, the unit
+  rung runs at the step's own check with no `[check].always_tests`: the tests `affected.select` picks for the step's diff (the importers
+  of every changed source file, through dynamic loaders), minus changed tests that already ran in red-on-base. A change reachability
+  cannot place (a conftest, a fixture, a schema, a root file) runs the narrowest area suites instead of every suite
+  (`affected.area_suites`): the `[check.whole_tests]` dirs its prefixes map to, else the touched package's `tests` dir; if any changed
+  path maps to neither, the whole suite runs. A red that is also red on the base is left out as a known red; any other red fails the
+  step before it boards a train. The train's own obligations are unchanged. Off, the rung is skipped without `always_tests`, as before.
+  Metric: steps sent back by a train for a whole-test red, per week. Test: fichero-builder/tests/test_preboard_affected.py (the key off
+  by default, a shared change fails before boarding and an unrelated area stays unexecuted, an unplaceable change runs only its area,
+  a mixed change with an unplaceable path runs the whole suite, a red on base too is left out).
+
+- `local.throughput.hosted-path-equivalence` [GAP] (#6589; review 2026-12-19: `python-check.yml` accepts ASCII paths only,
+  `tests.yml` deselects only `macos_only` while the roadmap reserves `requires_apple_intelligence` for Macs too, and no landing test
+  covers non-ASCII file names) — before a hosted run may take a rung from the Mac, one check proves the hosted run covers what the
+  Mac's rung covers. (1) Shards: the hosted shards together select exactly the tests the Mac's rung selects for the same paths;
+  a test in no shard, or in two, fails the check. (2) Markers: every marker that keeps a test off hosted Linux (`macos_only`,
+  `requires_apple_intelligence`) is deselected on the hosted run and still run by the Mac's rung; a test with a Mac-only marker
+  that no Mac rung runs fails the check. (3) Paths: a changed path that is not plain ASCII (decomposed or precomposed Latin with
+  combining marks, MUFI private-use characters, Arabic and Hebrew, Chinese and Thai without spaces, Japanese vertical-writing
+  sources, Devanagari and Bengali, names with spaces, and Git's quoted form of each) is classified, guard-selected and
+  failing-case-identified identically on both sides and round-trips the journal; where `python-check.yml` cannot take such a path
+  the Mac runs that rung and the journal names the path as the reason, so the test is not lost. A result the check cannot
+  establish is "no equivalence", never agreement. Vertical layout itself is outside this pipeline. Serves: reliable. Test (to
+  write): fichero-builder/tests/test_hosted_track.py (a test in no shard, a test in two shards, a Mac-only marker
+  with no Mac run, one specimen per script family through classification and the local fallback).
 
 ## Later, if the metrics say so
 
@@ -504,6 +539,22 @@ without-patch run for every red, fix-forward with minimal gates, Xcode Cloud as 
 5. Nothing in this plan changes what a pinned check, a review or a security rung accepts.
 6. After Phase 3 has run 48 hours, `builder throughput --against` decides what in "Later" starts, and Phase 4's
    removals.
+7. One order for the hosted and overlap work (#6589; review 2026-12-19). Each stage starts only when the one before it has met
+   its promotion criterion for the minimum observations and elapsed time below; a train or report with no verdict counts as no
+   observation, never as agreement.
+   a. Candidate publication guarded and verdicts trustworthy (`local.throughput.hosted-train-track`'s scan gate, genuine executed
+      failures, `local.throughput.hosted-path-equivalence`). Promotion: the check passes on the last 20 hosted candidates.
+   b. `report` mode: the hosted run of the local candidate, journaled per rung. Promotion: at least 10 reports with a verdict on both
+      sides over at least 7 days, every one in agreement, with the same selection, a current base and complete shard artifacts.
+   c. `on` for steps that touch no app file, one hosted train beside the local first train. Promotion: 7 days with no hosted train
+      landing a step the local rung would have refused.
+   d. Overlap (a second train on the first one's candidate): only with restart-safe area memory, parent cancellation and held-area
+      exclusion tested, and measured agreement kept apart from train greenness.
+   e. Depth three: only after d has held for 7 days, with the limit stated per area, per runner and globally, probe and hosted
+      trains counted.
+8. Rollback prerequisites, checked before a stage's key is flipped: `builder rollback` restores the last known-good sha; the key's
+   flip commit reverts alone; a hosted train in flight is cancelled by the revert, its branch ref is deleted, and its steps return
+   to the local queue; a canary after the revert shows the local path as before. A stage with no tested rollback does not start.
 
 ## What this changes in other specs
 
@@ -566,6 +617,11 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 
 #### Step 0.5 — a second train on hosted runners (#7762)
 - Behaviours: `local.throughput.hosted-train-track`
+- Tests: fichero-builder/tests/test_hosted_track.py
+- Size: M
+
+#### Step 0.6 — hosted shards, markers and non-ASCII paths are proven equivalent before a rung moves (#6589)
+- Behaviours: `local.throughput.hosted-path-equivalence`
 - Tests: fichero-builder/tests/test_hosted_track.py
 - Size: M
 

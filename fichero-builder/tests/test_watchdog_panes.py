@@ -9,12 +9,12 @@ BUSY = "✻ Thinking… (esc to interrupt)\n❯ \n"
 LANE = {"id": "lane-x", "cursor": 0, "steps": [{"step": "s1", "state": "sent"}]}
 
 
-def run(tmp_path, monkeypatch, cap, now, log, rows=()):
+def run(tmp_path, monkeypatch, cap, now, log, rows=(), try_running=lambda lane: False):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     return watchdog.check([LANE], list(rows), now, last_output=lambda ln: None, rung_timeout=lambda r: 0.0, nudge=lambda ln, t: "",
                           stop_retry=lambda *a: "", cancel=lambda h: None, alert=lambda ln, s, why: log.append(("alert", why)) or "1",
                           state=tmp_path / "wd.json", median=lambda rows, lane: None,
-                          pane_text=lambda ln: cap, enter=lambda ln: log.append(("enter",)), redeliver=lambda ln, s: log.append(("redeliver",)) or "")
+                          pane_text=lambda ln: cap, enter=lambda ln: log.append(("enter",)), redeliver=lambda ln, s: log.append(("redeliver",)) or "", try_running=try_running)
 
 
 def test_a_collapsed_paste_held_over_five_minutes_gets_an_enter(tmp_path, monkeypatch):
@@ -83,10 +83,10 @@ def test_messages_typed_after_a_turn_ended_and_never_submitted_get_an_enter_then
     run(tmp_path, monkeypatch, STACKED, t, log)
     run(tmp_path, monkeypatch, STACKED, t + 6 * 60, log)
     assert log == [("enter",)]
-    run(tmp_path, monkeypatch, STACKED, t + 12 * 60, log)  # the fake pane swallowed the first Enter: Enter once more, then the pane in an alert
-    assert [x[0] for x in log] == ["enter", "alert", "enter"] and "Read /x/msg-5.txt" in log[1][1]
+    run(tmp_path, monkeypatch, STACKED, t + 12 * 60, log)  # #8259: the fake pane swallowed the Enter: no second Enter, the pane goes in an alert
+    assert [x[0] for x in log] == ["enter", "alert"] and "Read /x/msg-5.txt" in log[1][1]
     run(tmp_path, monkeypatch, STACKED, t + 20 * 60, log)
-    assert [x[0] for x in log].count("alert") == 1
+    assert [x[0] for x in log] == ["enter", "alert"]
 
 
 def test_queued_input_while_a_turn_runs_and_a_choice_menu_never_get_an_enter(tmp_path, monkeypatch):
@@ -95,3 +95,26 @@ def test_queued_input_while_a_turn_runs_and_a_choice_menu_never_get_an_enter(tmp
         run(tmp_path, monkeypatch, cap, 1000, log)
         run(tmp_path, monkeypatch, cap, 1000 + 20 * 60, log)
         assert log == [], cap
+
+
+def test_session_progress_is_what_the_run_wrote_to_its_live_file_not_a_tmux_repaint(tmp_path, monkeypatch):
+    """#8259: the silent-session and 'sent N h ago' clocks read the session log's growth (state live/<lane>.json `progress`)."""
+    import json
+
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    assert journal.session_progress("lane-x") is None
+    (tmp_path / "s" / "live").mkdir(parents=True)
+    (tmp_path / "s" / "live" / "lane-x.json").write_text(json.dumps({"usd": 1.0, "progress": 1234.0}))
+    assert journal.session_progress("lane-x") == 1234.0
+
+
+def test_an_idle_prompt_is_not_told_again_while_the_lanes_try_runs(tmp_path, monkeypatch):
+    """#8256: a session at an empty prompt waiting for its try is not idle; the clock starts when the try ends."""
+    log, t = [], 1000
+    for dt in (0, 11 * 60, 30 * 60, 60 * 60):
+        run(tmp_path, monkeypatch, IDLE, t + dt, log, try_running=lambda lane: True)
+    assert log == []
+    run(tmp_path, monkeypatch, IDLE, t + 61 * 60, log)
+    assert log == []
+    run(tmp_path, monkeypatch, IDLE, t + 72 * 60, log)
+    assert log == [("redeliver",)]

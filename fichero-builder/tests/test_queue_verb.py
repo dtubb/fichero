@@ -965,3 +965,63 @@ def test_redeliver_text_names_the_inbox_copy_of_a_sendback_never_the_state_path(
     text = jail.redelivery_text(str(feed), queue.brief_of({"brief": str(brief), "resume_brief": str(fix)}))
     assert str(feed / "ref-sendback-3.txt") in text and str(state) not in text
     assert (feed / "ref-sendback-3.txt").read_text() == fix.read_text()
+
+
+def test_close_alerts_and_dismiss_all_skip_an_alert_row_without_an_id(state):
+    """#8147: an old id-less alert row must not raise KeyError in the readers that collect alert ids."""
+    journal.path().parent.mkdir(parents=True, exist_ok=True)
+    with journal.path().open("a") as f:
+        f.write('{"event": "alert", "ts": "2026-11-15T00:00:00", "lane": "x", "step": "1.1", "what": "old"}\n')
+    journal.append("alert", id="a-1", lane="x", step="1.1", what="boom")
+    assert queue.close_alerts("x", "1.1", "new head") == ["a-1"]
+    journal.append("alert", id="a-2", lane="y", step="1.1", what="other")
+    assert queue.answer("all", "dismiss")[0] == 0
+
+
+def test_manager_withdraws_waiting_head_atomically(state, capsys, monkeypatch):
+    """local.queue.waiting-step-can-go-back: a train step that has not boarded is sent back or parked from the CLI with its reason; the
+    change and its row are one locked save; a boarded step is refused."""
+    for n in ("1.1", "1.2", "1.3"):
+        queue.add("m1", "/w/m1", n, str(state / f"b{n}"), [])
+    lanes = queue.load()
+    for s in lanes[0]["steps"]:
+        s.update(state="train", head="abc123", train_since=1.0, train_wait_land="t0")
+    lanes[0]["steps"][2]["train_id"] = "train-1"  # boarded
+    queue.save(lanes)
+    st = ["--state", str(journal.STATE)]
+    assert cli.main(["queue", "send-back", "--lane", "m1", "--step", "1.1", *st]) == 1 and "needs --text" in capsys.readouterr().out
+    assert cli.main(["queue", "send-back", "--lane", "m1", "--step", "1.1", "--text", "the test target does not compile", *st]) == 0
+    s1 = queue.load()[0]["steps"][0]
+    assert s1["state"] == "train" and s1["train_back"]["kind"] == "red" and "does not compile" in s1["train_back"]["findings"]
+    assert "train_wait_land" not in s1 and "train_since" not in s1
+    assert cli.main(["queue", "park", "--lane", "m1", "--step", "1.2", "--text", "waits for the runner", *st]) == 0
+    s2 = next(s for s in queue.load()[0]["steps"] if s["step"] == "1.2")
+    assert s2["state"] == "parked" and "waits for the runner" in s2["why"] and not any(k.startswith("train_") for k in s2)
+    for action in ("send-back", "park"):
+        assert cli.main(["queue", action, "--lane", "m1", "--step", "1.3", "--text", "x", *st]) == 1 and "boarded" in capsys.readouterr().out
+    rows = [r for r in journal.read() if r.get("state") in ("train-withdrawn", "parked") and r.get("step") in ("1.1", "1.2")]
+    assert len(rows) == 2
+    # a save that fails leaves no row and no change
+    queue.save([{**queue.load()[0], "steps": [{**s, "state": "train", "train_id": None, "head": "h"} if s["step"] == "1.1" else s
+                                              for s in queue.load()[0]["steps"]]}])
+    before, n_rows = queue.load(), len(journal.read())
+    with monkeypatch.context() as m, pytest.raises(OSError):
+        m.setattr(queue, "save", lambda *_a, **_k: (_ for _ in ()).throw(OSError("disk")))
+        queue.reorder("m1", "1.1", "send-back", why="again")
+    assert queue.load() == before and len(journal.read()) == n_rows
+
+
+def test_a_ticked_cluster_with_a_long_thread_keeps_the_older_comments_in_a_file_beside_the_brief_and_cites_it_relative_to_the_worktree(state, monkeypatch):
+    """#8216: the brief never names a path in the builder's home: the jailed worker reads `.builder-brief-comments/…` in its worktree."""
+    from fichero_builder import brief_tool, land_tool
+    (state / "harness.toml").write_text(state.joinpath("harness.toml").read_text() + f'[jail]\nworkroot = "{state / "wr"}"\n')
+    comments = [{"body": f"note {i}", "createdAt": f"2026-12-0{i}", "authorAssociation": "OWNER", "author": {"login": "m"}} for i in range(1, 6)]
+    monkeypatch.setattr(brief_tool, "fetch_issue", lambda n, gh="gh": {"number": n, "title": "t", "body": "Test: fichero-builder/tests/test_a.py::test_b", "authorAssociation": "OWNER", "comments": comments})
+    monkeypatch.setattr(land_tool, "resolve_branch", lambda repo, b: "abc")
+    rc, out = queue.lane_from_issues(state, "ux", [11])
+    assert rc == 0, out
+    (ln,) = [x for x in queue.load() if x["id"] == "ux"]
+    brief = Path(ln["steps"][0]["brief"])
+    text = brief.read_text()
+    assert f"{brief_tool.REFS_DIR}/issue-11-comments.md in the worktree" in text and str(journal.STATE) not in text
+    assert "note 1" in (brief.parent / brief_tool.REFS_DIR / "issue-11-comments.md").read_text() and "note 5\n" in text

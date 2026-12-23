@@ -1,5 +1,7 @@
 # Cloud permission and spend (cluster A)
 
+> **Choosing and running models (#8278):** `ai/choosing-and-running-models.md` owns the ranked choice of a model and its place for each step, comparing two of them, the router, and what a model call does under failure, load and a budget; this spec keeps the caps and the typed refusal for money and images.
+
 > Milestone: cloud-permission-and-spend
 >
 > Status: approved 2026-11-04 (manager, delegated by the owner; owner's request of 2026-11-03, for this release). Extends

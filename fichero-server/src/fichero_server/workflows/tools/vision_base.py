@@ -50,10 +50,11 @@ from fichero_server.media.ocr_geometry import (
     lines_only,
     parse_vlm_geometry,
 )
+from fichero_server.llm.script_guard import WRONG_SCRIPT, check_script, expected_script, failure_of
 from fichero_server.llm.read_guard import (
     READ_FLAG_KEY,
     check_read,
-    finish_reason_of,
+    diagnostics_of, diagnostics_words, failed_pages, finish_reason_of,
     page_line_count,
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
@@ -97,6 +98,7 @@ except ImportError:
 # Import from llm_base - the parent layer
 from fichero_server.llm import cloud_pages  # noqa: E402
 from fichero_server.llm.failure import kind_of  # noqa: E402
+from fichero_server.workflows.tools.page_source import page_direction, page_finder_kw, page_reading_source, with_source_note  # noqa: E402,F401
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
     # Port and config definitions
     BASE_INPUT_PORTS,
@@ -1134,6 +1136,49 @@ def _vision_geometry_from_results(
 # =============================================================================
 
 
+def _draw_pdf_page(page, dpi: int):
+    """Draw one CGPDFPage at ``dpi`` on white and return the CGImage.
+
+    The page is drawn as a viewer shows it: its CropBox, turned by its own /Rotate. The bitmap is the displayed
+    size (width and height swapped for a quarter turn), and the drawing transform Quartz returns for the CropBox
+    carries the offset and the rotation; a bare scale clipped or shifted an offset CropBox and left a rotated page
+    unrotated (#8268). Returns None when the bitmap cannot be made."""
+    from Quartz import (  # noqa: PLC0415
+        CGBitmapContextCreate,
+        CGBitmapContextCreateImage,
+        CGColorSpaceCreateWithName,
+        CGContextConcatCTM,
+        CGContextDrawPDFPage,
+        CGContextFillRect,
+        CGContextSetRGBFillColor,
+        CGPDFPageGetBoxRect,
+        CGPDFPageGetDrawingTransform,
+        CGPDFPageGetRotationAngle,
+        CGRectMake,
+        kCGColorSpaceGenericRGB,
+        kCGImageAlphaPremultipliedLast,
+        kCGPDFCropBox,
+    )
+
+    box = CGPDFPageGetBoxRect(page, kCGPDFCropBox)
+    scale = dpi / 72.0
+    turned = CGPDFPageGetRotationAngle(page) % 180 == 90
+    width = max(1, int((box.size.height if turned else box.size.width) * scale))
+    height = max(1, int((box.size.width if turned else box.size.height) * scale))
+    ctx = CGBitmapContextCreate(
+        None, width, height, 8, width * 4, CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB),
+        kCGImageAlphaPremultipliedLast,
+    )
+    if not ctx:
+        return None
+    CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0)
+    rect = CGRectMake(0, 0, width, height)
+    CGContextFillRect(ctx, rect)
+    CGContextConcatCTM(ctx, CGPDFPageGetDrawingTransform(page, kCGPDFCropBox, rect, 0, False))
+    CGContextDrawPDFPage(ctx, page)
+    return CGBitmapContextCreateImage(ctx)
+
+
 def _render_pdf_page_to_cgimage(pdf_path: str, page_index: int = 0, dpi: int = 300):
     """Render a PDF page to a CGImage at the given DPI.
 
@@ -1144,15 +1189,6 @@ def _render_pdf_page_to_cgimage(pdf_path: str, page_index: int = 0, dpi: int = 3
         CGPDFDocumentCreateWithURL,
         CGPDFDocumentGetPage,
         CGPDFDocumentGetNumberOfPages,
-        CGPDFPageGetBoxRect,
-        kCGPDFMediaBox,
-        CGBitmapContextCreate,
-        CGBitmapContextCreateImage,
-        CGContextDrawPDFPage,
-        CGContextScaleCTM,
-        kCGColorSpaceGenericRGB,
-        CGColorSpaceCreateWithName,
-        kCGImageAlphaPremultipliedLast,
     )
     from Foundation import NSURL
 
@@ -1166,36 +1202,7 @@ def _render_pdf_page_to_cgimage(pdf_path: str, page_index: int = 0, dpi: int = 3
     if not page:
         raise ValueError(f"PDF page {page_index + 1} not found in: {pdf_path}")
 
-    # Get page dimensions at 72 DPI (PDF default) and scale to target DPI
-    media_box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox)
-    scale = dpi / 72.0
-    width = int(media_box.size.width * scale)
-    height = int(media_box.size.height * scale)
-
-    color_space = CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB)
-    ctx = CGBitmapContextCreate(
-        None,
-        width,
-        height,
-        8,
-        width * 4,
-        color_space,
-        kCGImageAlphaPremultipliedLast,
-    )
-    if not ctx:
-        raise ValueError(f"Failed to create bitmap context for PDF: {pdf_path}")
-
-    # White background
-    from Quartz import CGContextSetRGBFillColor, CGContextFillRect, CGRectMake
-
-    CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0)
-    CGContextFillRect(ctx, CGRectMake(0, 0, width, height))
-
-    # Scale and draw the PDF page
-    CGContextScaleCTM(ctx, scale, scale)
-    CGContextDrawPDFPage(ctx, page)
-
-    cg_image = CGBitmapContextCreateImage(ctx)
+    cg_image = _draw_pdf_page(page, dpi)
     if not cg_image:
         raise ValueError(f"Failed to render PDF page to image: {pdf_path}")
 
@@ -2223,23 +2230,7 @@ def _batch_render_pdf_pages_to_cgimages(pdf_path: str, dpi: int = 300):
     Compared to calling _render_pdf_page_to_cgimage per page, this avoids
     O(N) CGPDFDocumentCreateWithURL calls for an N-page document.
     """
-    from Quartz import (  # noqa: PLC0415
-        CGPDFDocumentCreateWithURL,
-        CGPDFDocumentGetPage,
-        CGPDFDocumentGetNumberOfPages,
-        CGPDFPageGetBoxRect,
-        kCGPDFMediaBox,
-        CGBitmapContextCreate,
-        CGBitmapContextCreateImage,
-        CGContextDrawPDFPage,
-        CGContextScaleCTM,
-        kCGColorSpaceGenericRGB,
-        CGColorSpaceCreateWithName,
-        kCGImageAlphaPremultipliedLast,
-        CGContextSetRGBFillColor,
-        CGContextFillRect,
-        CGRectMake,
-    )
+    from Quartz import CGPDFDocumentCreateWithURL, CGPDFDocumentGetNumberOfPages, CGPDFDocumentGetPage  # noqa: PLC0415
     from Foundation import NSURL  # noqa: PLC0415
 
     url = NSURL.fileURLWithPath_(pdf_path)
@@ -2249,30 +2240,13 @@ def _batch_render_pdf_pages_to_cgimages(pdf_path: str, dpi: int = 300):
 
     num_pages = CGPDFDocumentGetNumberOfPages(pdf_doc)
     cg_images = []
-    scale = dpi / 72.0
 
     for page_index in range(num_pages):
         page = CGPDFDocumentGetPage(pdf_doc, page_index + 1)
         if not page:
             cg_images.append(None)
             continue
-        media_box = CGPDFPageGetBoxRect(page, kCGPDFMediaBox)
-        width = int(media_box.size.width * scale)
-        height = int(media_box.size.height * scale)
-        color_space = CGColorSpaceCreateWithName(kCGColorSpaceGenericRGB)
-        ctx = CGBitmapContextCreate(
-            None, width, height, 8, width * 4, color_space,
-            kCGImageAlphaPremultipliedLast,
-        )
-        if not ctx:
-            cg_images.append(None)
-            continue
-        CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0)
-        CGContextFillRect(ctx, CGRectMake(0, 0, width, height))
-        CGContextScaleCTM(ctx, scale, scale)
-        CGContextDrawPDFPage(ctx, page)
-        cg_image = CGBitmapContextCreateImage(ctx)
-        cg_images.append(cg_image if cg_image else None)
+        cg_images.append(_draw_pdf_page(page, dpi) or None)
 
     # ponytail: small LRU for same-PDF fan-out; explicit render cache if
     # cross-run PDF reuse ever matters.
@@ -3362,11 +3336,11 @@ def file_to_data_uri(file_path: str, max_dimension: int = 2048) -> str:
 
 
 def _pdf_page_to_data_uri(file_path: str, page_index: int = 0, max_dimension: int = 2048) -> str:
-    """Render a single PDF page to a PNG and return a base64 data URI.
+    """Render a single PDF page and return a base64 data URI.
 
-    Reuses the cached Quartz batch render so the LLM vision path receives a
+    Rasterises only that page through Quartz, so the LLM vision path receives a
     proper raster image instead of raw PDF bytes.
-    Falls back to a simple PIL open attempt on non-macOS hosts (CI / Linux).
+    Falls back to pdfium drawing the same page at the same dpi and size cap when Quartz is missing or fails.
 
     Args:
         file_path: Path to the PDF file.
@@ -3382,54 +3356,30 @@ def _pdf_page_to_data_uri(file_path: str, page_index: int = 0, max_dimension: in
     assert_source_readable(file_path)
 
     try:
-        # Primary path: reuse the cached batch render for the source PDF.
-        #
-        # The lock is load-bearing, and only became so when this function
-        # started running on worker threads. `lru_cache` does not serialize
-        # computation of a missing key: N page tasks that all miss together
-        # each rasterize the WHOLE document, so a 7-page PDF renders 7 times
-        # over instead of once. While this ran inline on the event loop, the
-        # blocking call was an accidental mutex — the first task populated the
-        # cache before any other could look. Moving the work off the loop
-        # removes that accident, so the mutual exclusion has to be said out
-        # loud.
-        #
-        # ponytail: one global lock, not one per path — two DIFFERENT PDFs
-        # rendering at once is exactly what happened before (the event loop
-        # serialized them anyway), so this loses nothing that existed. Go
-        # per-path if multi-document render throughput ever matters.
-        with _PDF_RENDER_LOCK:
-            cg_images, _ = _batch_render_pdf_pages_to_cgimages(file_path)
-        cg_image = cg_images[page_index]
-        if cg_image is None:
-            raise ValueError(f"PDF page {page_index + 1} not found in: {file_path}")
+        # Primary path: Quartz draws only the requested page (300 dpi, ~25 MB for an A4 page), never the whole document: a
+        # 153-page PDF held every page at once in the old batch render (~5 GB, #8268).
+        cg_image, _ = _render_pdf_page_to_cgimage(file_path, page_index)
         return _cgimage_to_data_uri(cg_image, max_dimension=max_dimension)
 
     except Exception as quartz_err:
-        # Non-macOS host (CI / Linux): Quartz not available.
-        # Attempt a PIL fallback — not visually identical but better than
-        # sending raw PDF bytes to the LLM.
+        # Quartz is missing (CI / Linux) or failed on this page.
         logger.warning(
-            "Quartz PDF renderer unavailable (%s); falling back to PIL for page %d of %s",
+            "Quartz PDF renderer unavailable (%s); falling back to pdfium for page %d of %s",
             quartz_err,
             page_index,
             Path(file_path).name,
         )
         try:
-            from PIL import Image
-            img = Image.open(file_path)
-            buf = io.BytesIO()
-            # JPEG here too: this fallback feeds the same provider call as the
-            # Quartz path, so it must not quietly be the one that still sends a
-            # multi-megabyte PNG on a host without Quartz.
-            flatten_for_opaque_format(img).save(buf, format="JPEG", quality=95)
-            data = base64.b64encode(buf.getvalue()).decode("utf-8")
-            return f"data:image/jpeg;base64,{data}"
-        except Exception as pil_err:
+            from fichero_server.media.pdf_render import PdfPages  # noqa: PLC0415
+
+            with PdfPages(file_path) as pdf:
+                img = pdf.render(page_index, scale=300 / 72.0)
+            return _pil_image_to_data_uri(img, max_dimension)
+        except Exception as pdfium_err:
             raise ValueError(
                 f"Cannot render PDF page {page_index} to image: "
-                f"Quartz error: {quartz_err}; PIL error: {pil_err}"
-            ) from pil_err
+                f"Quartz error: {quartz_err}; pdfium error: {pdfium_err}"
+            ) from pdfium_err
 
 
 async def _pdf_page_to_data_uri_async(
@@ -3437,17 +3387,15 @@ async def _pdf_page_to_data_uri_async(
 ) -> str:
     """Render a PDF page to a data URI WITHOUT blocking the event loop.
 
-    The sync version is CPU-bound twice over: on a cache miss it rasterizes
-    every page of the document at 300 dpi through Quartz, and it then
-    PNG-encodes the requested page through PIL. Called inline from the per-file
+    The sync version is CPU-bound twice over: it rasterizes the requested page
+    at 300 dpi through Quartz, and it then encodes it through PIL. Called inline from the per-file
     fan-out (`asyncio.gather`, concurrency `VISION_FAN_OUT_CONCURRENCY`), that
     work runs ON the event loop — so the first page of a PDF to arrive stops
     every other task in the process until the whole document has been
     rasterized, and nothing anywhere reports the stall.
 
-    The render itself is not made cheaper here and is not meant to be: the
-    `lru_cache` still means one rasterization per document. This only stops it
-    happening on the thread that is supposed to be handing out work.
+    The render itself is not made cheaper here: this only stops it happening on
+    the thread that is supposed to be handing out work.
     """
     # Keyword args preserved deliberately: the shipped tests pin this call's
     # SHAPE, and a thread hop is not a licence to change a contract.
@@ -3530,9 +3478,13 @@ def _cgimage_to_data_uri(cg_image, max_dimension: int = 2048) -> str:
     without compositing puts the page on a BLACK ground. The renderer fills
     white before drawing the page, so flattening is faithful to what was drawn.
     """
-    from PIL import Image
+    return _pil_image_to_data_uri(_cgimage_to_pil_image(cg_image), max_dimension)
 
-    img = _cgimage_to_pil_image(cg_image)
+
+def _pil_image_to_data_uri(img, max_dimension: int = 2048) -> str:
+    """Bound ``img`` to ``max_dimension`` on its long side, flatten it and return it as a JPEG data URI.
+    Both PDF renderers (Quartz and the pdfium fallback) size and encode through this one function."""
+    from PIL import Image
 
     if max_dimension > 0 and (img.width > max_dimension or img.height > max_dimension):
         img.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
@@ -3559,15 +3511,14 @@ def _flag_for_read(
     geometry: OCRGeometryResult | None,
     line_count: int | None,
     model: str | None,
+    expected_script: str | None = None,
 ) -> dict | None:
-    """The read checker's verdict on one page's read, as the flag a saved reading carries (#5522).
-
-    The line reader checks each line itself and puts the page's flag on the geometry it returns;
-    that flag is the answer when present. Otherwise the page's text is checked whole."""
+    """The read checker's verdict on one page's read, as the flag a saved reading carries (#5522). The line
+    reader's own flag on the geometry is the answer when present; else the whole text is checked, then its script."""
     carried = geometry.metadata.get(READ_FLAG_KEY) if geometry is not None else None
     if isinstance(carried, dict):
         return carried
-    flag = check_read(text or "", finish_reason=finish_reason, line_count=line_count, model=model)
+    flag = check_read(text or "", finish_reason=finish_reason, line_count=line_count, model=model) or check_script(text or "", expected_script, model=model)
     return flag.as_data() if flag is not None else None
 
 
@@ -3838,31 +3789,6 @@ def _current_page_image_of(library_path: str, doc_id: str) -> Any:
     except Exception as exc:  # noqa: BLE001 -- the page is read on its photograph, and the log says why
         logger.warning("page image: the current image of %s could not be worked out (%s): the original is read", doc_id, exc)
         return None
-
-
-def page_direction(library_path: str | None, doc_id: str | None) -> dict[str, str]:
-    """The page's direction as the keyword Kraken's line finding takes (`source.onboard.direction-chosen`, #5728):
-    stated on the page, its source or the project (setup's `directions`), else worked out from its script, by the
-    one cascade every caller reads (`direction_rungs`). Nothing for left to right, an unknown page or none known,
-    so a stand-in segmenter that takes no direction still stands in."""
-    if not library_path or not doc_id:
-        return {}
-    try:
-        from fichero_server.api.routes.document.segment_readings import direction_rungs
-        from fichero_server.db import db_manager
-        from fichero_server.llm.language_policy import STATUS_UNKNOWN, resolve_direction
-        from fichero_server.models import Document
-
-        db = db_manager.get_database(library_path)
-        document = db.get(Document, doc_id)
-        if document is None:
-            return {}
-        resolved = resolve_direction(document=document, **direction_rungs(db, document))
-    except Exception as exc:  # noqa: BLE001 -- the lines are still found, left to right, and the log says why
-        logger.warning("page_direction: no direction for %s: %s", doc_id, exc)
-        return {}
-    said = resolved.language if resolved.status != STATUS_UNKNOWN else None
-    return {"direction": said} if said and said != "ltr" else {}
 
 
 class _KrakenPageGate:
@@ -4309,8 +4235,8 @@ async def process_vision(
     # Build output constraint
     output_constraint = build_output_constraint(output_format, output_options)
 
-    # Build thinking preamble
-    thinking_preamble = build_thinking_preamble(thinking_mode)
+    from fichero_server.llm.reasoning_policy import written_reasoning_mode  # the preamble, not where the maker refuses it (#8297)
+    thinking_preamble = build_thinking_preamble(written_reasoning_mode(effective_config, thinking_mode))
 
     results = []
     texts = []
@@ -4378,6 +4304,7 @@ async def process_vision(
                 "output_files": output_files,
                 "page_records": page_records,
                 "notes": notes,
+                "reading_prompt": final_prompt,
             }
 
         # #2543: route every vision/LLM call for this file through the shared
@@ -4473,6 +4400,7 @@ async def process_vision(
                 values.append(None)
                 return _outcome()
             doc_id_for_file = _page_doc_id or resolve_path_to_doc(path_to_doc, file_path)
+            shared, final_prompt = with_source_note(shared, page_context, library_path, doc_id_for_file)  # #8408
             # A segment's own picture (#5604) is read as it is: the page's edited image never
             # replaces it, and the page's cached read never answers for it.
             _segment_target = segment_target_of(
@@ -4675,8 +4603,9 @@ async def process_vision(
             per_page_thinking: list[str | None] | None = None
             page_thinking_single: str | None = None
             # The model's own finish reason for this read (#5522): "length" means it stopped short.
-            _finish_reason: str | None = None
+            _finish_reason, _diagnostics = None, None  # finish reason (#5522) and sanitized provider facts (#8268) of the last answer
             per_page_finish: list[str | None] | None = None
+            per_page_failures: list[dict] = []  # a whole-PDF read's declined or failed pages, kept beside its other pages (#8268)
 
             # PDF text-layer short-circuit (#957, #1033, #1064). A born-digital
             # PDF (InDesign export, LaTeX, Word→PDF) already carries a
@@ -4931,7 +4860,7 @@ async def process_vision(
                             image_path,
                             _wl.as_geometry(found, _w, _h, provider=effective_config.provider,
                                             model=effective_config.model),
-                            effective_config, language=language,
+                            effective_config, language=language, **page_reading_source(library_path, doc_id_for_file),
                             **({"apple": True} if lines_read_by == "apple" else {}),
                             granularity=read_granularity, page_image=_lines_on, fragments=fragment_text,
                             working_image=_working_rendition_of(library_path, doc_id_for_file),
@@ -5050,20 +4979,20 @@ async def process_vision(
                         # before — baselines/polygons, and an empty
                         # transcript is the truthful value (the geometry
                         # rides on the result).
-                        from fichero_server.llm.kraken_runtime import segment_to_geometry
+                        from fichero_server.llm.region_lines import segment_to_geometry
                         result = await run_on_lane(
                             library_path, "find-lines", _page_subject, model="kraken:blla",
                             run_id=task_id,
                             fn=lambda: segment_to_geometry(
                                 image_path, rendition_id=None,
-                                **page_direction(library_path, doc_id_for_file),
+                                **page_finder_kw(library_path, doc_id_for_file, with_regions=onto_page),
                             ),
                         )
                         if lines_read_by in ("model", "apple"):
                             from fichero_server.llm.line_reader import read_lines
 
                             result = await read_lines(
-                                image_path, result, effective_config, language=language,
+                                image_path, result, effective_config, language=language, **page_reading_source(library_path, doc_id_for_file),
                                 **({"apple": True} if lines_read_by == "apple" else {}),
                                 granularity=read_granularity, fragments=fragment_text,
                                 working_image=_working_rendition_of(library_path, doc_id_for_file),
@@ -5187,6 +5116,7 @@ async def process_vision(
                     _llm_page_geometries: list[OCRGeometryResult | None] = []
                     _llm_page_thinking: list[str | None] = []
                     _llm_page_finish: list[str | None] = []
+                    _llm_page_errors: dict[int, BaseException] = {}
                     for _page_idx in range(_llm_num_pages):
                         _page_finish_now: str | None = None
                         try:
@@ -5213,10 +5143,7 @@ async def process_vision(
                                 _llm_page_texts.append(str(_ans or ""))
                                 _llm_page_thinking.append(_thk or None)
                                 _llm_page_finish.append(_page_finish_now)
-                                # Keep geometries index-aligned with texts:
-                                # this branch never captured any (latent
-                                # misalignment before thinking capture forced
-                                # per-branch appends).
+                                # Geometries stay index-aligned with texts: this branch captures none.
                                 _llm_page_geometries.append(
                                     _llm_geometry_unavailable(
                                         effective_config,
@@ -5275,6 +5202,7 @@ async def process_vision(
                                 "LLM Vision: page %d of %s failed: %s",
                                 _page_idx, Path(file_path).name, _pe,
                             )
+                            _llm_page_errors[_page_idx] = _pe
                             _llm_page_texts.append("")
                             _llm_page_thinking.append(None)
                             _llm_page_finish.append(_page_finish_now)
@@ -5301,6 +5229,11 @@ async def process_vision(
                     per_page_thinking = _llm_page_thinking
                     # Index-aligned with the pages, like the thinking: a page that failed has no reason.
                     per_page_finish = _llm_page_finish
+                    for _fi, _fe in failed_pages(_llm_page_texts, _llm_page_finish, _llm_page_errors).items():
+                        _fk = classify_vision_failure(_fe) if _fe else VISION_ERROR_REFUSAL
+                        per_page_failures.append({"page": _fi + 1, "error_kind": _fk, "error": f"page {_fi + 1} of {Path(file_path).name} [{_fk}]: {describe_vision_failure(_fk)}; the other pages are kept"})
+                        notes.append(per_page_failures[-1]["error"])
+                        _log_vision_warning(notes[-1], file_path)
                     _parts: list[str] = []
                     for _i, _t in enumerate(per_page_texts):
                         if _t:
@@ -5381,7 +5314,7 @@ async def process_vision(
                                 ),
                             )
                         )
-                        _finish_reason = finish_reason_of(text)
+                        _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                         # Parse output according to format
                         parsed = parse_output(text, output_format, output_options)
                     if _boxes_requested:
@@ -5407,25 +5340,16 @@ async def process_vision(
             if reference_values:
                 parsed = apply_reference_matching(parsed, reference_values)
 
-            # Empty-response retry. Vision LLMs occasionally return ""
-            # under provider load (rate-limit hiccup), safety-filter
-            # refusal, or timeout; one quick retry recovers most of
-            # them. If still empty after retry, fail this file rather
-            # than save a useless empty Transcription artifact and
-            # cascade into downstream tools (#837 follow-up).
-            # `[sin texto]` is the prompt's explicit no-text token and
-            # is a real result — don't retry that one.
-            # Skip for _llm_multipage: per-page failures were logged individually;
-            # re-sending only page 0 would not help a multi-page failure.
-            # Carries WHY the call failed, if it failed, across the retry
-            # ladder and onto the step's error payload as `error_kind`.
-            _empty_failure_kind: str | None = None
+            # Empty-response retry: one quick retry recovers most empties from provider load; still empty, fail the file rather
+            # than save an empty Transcription (#837). `[sin texto]` is the prompt's no-text token, a real result.
+            # Not for _llm_multipage (its pages failed individually). Carries WHY it failed onto the error payload as `error_kind`.
+            _empty_failure_kind: str | None = VISION_ERROR_REFUSAL if re.search("content_filter|refus", finish_reason_of(text) or "", re.I) else None
             _empty_failure_detail: str | None = None
             # An empty transcript is a FAILURE only for the LLM path. Apple OCR
             # and Kraken segmentation both legitimately produce empty text (a
             # blank page; a segmenter that reads nothing), so neither triggers
             # the LLM retry.
-            if not (text or "").strip() and vision_mode not in ("apple", "kraken") and not _llm_multipage and image_uri is not None:
+            if not (text or "").strip() and vision_mode not in ("apple", "kraken") and not _llm_multipage and image_uri is not None and not _empty_failure_kind:
                 logger.warning(
                     f"Vision LLM returned empty for {Path(file_path).name}; "
                     f"retrying once before declaring failure"
@@ -5438,16 +5362,10 @@ async def process_vision(
                     reasoning_effort="disabled",
                 )
                 try:
-                    # A NATIVE-reasoning model (qwen3.6-plus, 2026-08-24) can
-                    # burn the entire max_tokens budget in its reasoning
-                    # channel and hand back EMPTY content — the log signature
-                    # is output ≈ max_tokens exactly. Retrying with the same
-                    # cap fails identically, so the retry raises the ceiling;
-                    # a genuinely empty page still comes back empty and fails
-                    # loudly below. A default-reasoning model can drown ANY
-                    # cap (run 3: the 8192 retry burned 8193), so reasoning is
-                    # disabled outright above — the answer channel is what
-                    # we're here for.
+                    # A reasoning model can burn its whole ceiling in the reasoning channel and hand back EMPTY content
+                    # (qwen3.6-plus, 2026-08-24: output = max_tokens exactly), so the retry raises the ceiling and asks for
+                    # the least reasoning the model allows (`llm/reasoning_policy.py`: off, or its lowest effort where
+                    # reasoning is mandatory, #8297). A genuinely empty page still comes back empty and fails below.
                     text = await _vision_resilient(
                         lambda: vision(
                             images=[image_uri],
@@ -5459,7 +5377,7 @@ async def process_vision(
                             ),
                         )
                     )
-                    _finish_reason = finish_reason_of(text)
+                    _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                     parsed = parse_output(text, output_format, output_options)
                     if reference_values:
                         parsed = apply_reference_matching(parsed, reference_values)
@@ -5500,7 +5418,7 @@ async def process_vision(
                                     ),
                                 )
                             )
-                            _finish_reason = finish_reason_of(text)
+                            _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                             parsed = parse_output(
                                 text, output_format, output_options
                             )
@@ -5562,7 +5480,7 @@ async def process_vision(
                             ),
                         )
                     )
-                    _finish_reason = finish_reason_of(text)
+                    _finish_reason, _diagnostics = finish_reason_of(text), diagnostics_of(text)
                     text = postprocess_text(text)
                 parsed = parse_output(text, output_format, output_options)
                 if reference_values:
@@ -5585,7 +5503,10 @@ async def process_vision(
                 values.append(None)
                 return _outcome()
 
-            if not (text or "").strip() and vision_mode != "kraken" and not _lines_found_without_text:
+            # A model asked to read Kraken's lines that answered for none of them wrote nothing: a failure too (#8297).
+            _no_line_answered = (page_geometry.metadata.get("partial_read") if vision_mode == "kraken" and page_geometry is not None
+                                 and page_geometry.metadata.get("lines_read") == 0 else None)
+            if not (text or "").strip() and (vision_mode != "kraken" or _no_line_answered) and not _lines_found_without_text:
                 # Kraken is a SEGMENTER: it reads nothing, so empty text is the
                 # expected result, not a failed transcription — its baseline/
                 # polygon geometry (page_geometry) is what this run produces and
@@ -5598,9 +5519,9 @@ async def process_vision(
                 error_kind = _empty_failure_kind or classify_vision_failure(None)
                 msg = (
                     f"Vision LLM returned no transcription for "
-                    f"{Path(file_path).name} after retries [{error_kind}]: "
+                    f"{Path(file_path).name} after retries [{error_kind}]: {f'{_no_line_answered}; ' if _no_line_answered else ''}"
                     f"{describe_vision_failure(error_kind, detail=_empty_failure_detail)}"
-                    f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. "
+                    f"{f' (finish reason: {_finish_reason})' if _finish_reason else ''}. " f"{diagnostics_words(_diagnostics, file_path, requested_page_index, image_uri)}"
                     f"Model {effective_config.model}, provider {effective_config.provider}. No transcription artifact saved."
                 )
                 logger.warning(msg)
@@ -5611,7 +5532,7 @@ async def process_vision(
                         "text": "",
                         "value": "",
                         "error": msg,
-                        "error_kind": error_kind,
+                        "error_kind": error_kind, **({"lines_read": 0} if _no_line_answered else {}),
                     }
                 )
                 texts.append("")
@@ -5666,17 +5587,15 @@ async def process_vision(
                     values.append(None)
                     return _outcome()
 
-            # A model's read is checked before it lands (#5522): a loop, more text than the page's
-            # lines hold, or the model's own "ran out of room" flags it. A flagged read is still
-            # saved, marked, so a person can look at it and choose it -- but it never becomes the
-            # page's text and never displaces a better reading. Only a MODEL's read is checked: a
-            # text layer or Apple/Kraken recognition does not loop or run out of tokens.
+            # A model's read is checked before it lands (#5522); a flagged read lands marked, never as the page's text.
+            # Only a MODEL's read is checked: a text layer or Apple/Kraken recognition does not loop.
             _model_read = not pdf_layer_used and (
                 vision_mode == "llm"
                 or (vision_mode == "kraken" and lines_read_by == "model" and not kraken_recognition_model)
             )
             _read_flag: dict | None = None
             _page_flags: list[dict | None] | None = None
+            _expected = await asyncio.to_thread(expected_script, library_path, doc_id_for_file, reading_kind=tool_config.reading_kind, target_language=tool_config.target_language) if _model_read and (tool_config.reading_kind or tool_config.artifact_type == "transcription") else None
             if _model_read:
                 _reader = _reader_label(vision_mode, effective_config, kraken_recognition_model, lines_read_by)[1]
                 if per_page_texts and requested_page_index is None:
@@ -5686,7 +5605,7 @@ async def process_vision(
                             finish_reason=per_page_finish[_pi] if per_page_finish and _pi < len(per_page_finish) else None,
                             geometry=per_page_geometries[_pi] if per_page_geometries and _pi < len(per_page_geometries) else None,
                             line_count=None,
-                            model=_reader,
+                            model=_reader, expected_script=_expected,
                         )
                         for _pi, _pt_text in enumerate(per_page_texts)
                     ]
@@ -5700,13 +5619,16 @@ async def process_vision(
                 else:
                     if vision_mode == "kraken" and page_geometry is not None:
                         _lines = page_geometry.metadata.get("lines_found")
+                        if _partial := page_geometry.metadata.get("partial_read"):  # lines read of lines found (#8297)
+                            notes.append(f"{_partial} on {_page_label(_preloaded_doc, file_path)}")
+                            _log_vision_warning(notes[-1], file_path)
                     elif save_to_db and library_path and doc_id_for_file:
                         _lines = await asyncio.to_thread(_page_lines, library_path, doc_id_for_file)
                     else:
                         _lines = None
                     _read_flag = _flag_for_read(
                         text, finish_reason=_finish_reason, geometry=page_geometry,
-                        line_count=_lines if isinstance(_lines, int) else None, model=_reader,
+                        line_count=_lines if isinstance(_lines, int) else None, model=_reader, expected_script=_expected,
                     )
                     if _read_flag is not None:
                         _kept = (
@@ -5721,8 +5643,14 @@ async def process_vision(
             if _read_flag is not None:
                 result[READ_FLAG_KEY] = _read_flag
                 result["warning"] = notes[-1]
+                if failure_of(_read_flag):  # a confident wrong script fails the page; every other flag stays a warning
+                    result.update(error=_read_flag["reason"], error_kind=WRONG_SCRIPT)
             if _page_flags is not None:
                 result["page_read_flags"] = _page_flags
+            if per_page_failures:
+                result["page_failures"] = per_page_failures
+                # the warning is the first failed page, never a later unrelated note
+                result.setdefault("warning", per_page_failures[0]["error"])
 
             # Episode ledger (2026-08-12, episode-capture program): one
             # training-grade record per model exchange — per page on the
@@ -6179,11 +6107,8 @@ async def process_vision(
     # to `files`. Files are scheduled in bounded windows so a huge `files` list
     # never materialises an unbounded number of coroutines at once (peak overlap
     # is still the semaphore cap, not the window size).
-    from fichero_server.workflows.builder import (
-        VISION_FAN_OUT_CONCURRENCY,
-        _get_vision_semaphore,
-        vision_slot,
-    )
+    from fichero_server.workflows.builder import VISION_FAN_OUT_CONCURRENCY, _get_vision_semaphore, _is_remote_model
+    from fichero_server.workflows.builder import vision_slot
 
     # `_vision_sem` is still the raw semaphore, handed to call_with_breaker so
     # a backed-off file frees its slot during the sleep. The *acquisition*
@@ -6227,6 +6152,8 @@ async def process_vision(
     # Kraken reads one page at a time (its own lock already serialises the reading; this stops four pages at once
     # loading and decoding images beside it, #5846).
     _page_gate = one_page_at_a_time(vision_mode)
+    # A hosted model's page takes a remote slot and never waits on Kraken's memory gate (`vision_slot(remote=)`).
+    _remote = vision_mode != "kraken" and _is_remote_model(llm_config)
     if vision_mode == "kraken":
         note_who_started_the_run(task_id, library_path)
 
@@ -6234,7 +6161,7 @@ async def process_vision(
         activity_scope = _vision_activity_db_path.set(activity_db_path)
         try:
             # The page gate first, so a page waiting for Kraken does not hold a vision slot others could use.
-            async with _page_gate(), vision_slot(neural=vision_mode == "apple"):
+            async with _page_gate(), vision_slot(remote=_remote, neural=vision_mode == "apple"):
                 return await _process_file(file_index, file_path)
         except TypeError as exc:
             # The inner handler deliberately re-raises a malformed CALL (#4504).
@@ -6304,23 +6231,26 @@ async def process_vision(
     # ordinary page path is untouched.
     files = _substitute_region_crops(files, documents, library_path)
 
-    _schedule_window = max(VISION_FAN_OUT_CONCURRENCY * 8, 32)
-    for _start in range(0, len(files), _schedule_window):
-        _chunk = files[_start : _start + _schedule_window]
-        _outcomes = await asyncio.gather(
-            *(
-                _run_one(_start + _offset, _file_path)
-                for _offset, _file_path in enumerate(_chunk)
-            )
-        )
-        for _outcome in _outcomes:
-            results.extend(_outcome["results"])
-            texts.extend(_outcome["texts"])
-            values.extend(_outcome["values"])
-            artifact_ids.extend(_outcome["artifact_ids"])
-            output_files.extend(_outcome["output_files"])
-            page_records.extend(_outcome["page_records"])
-            notes.extend(_outcome.get("notes") or [])
+    # A bounded pool, not waves: a worker takes the next page as soon as it finishes one (`vision_slot` bounds calls).
+    _workers = max(VISION_FAN_OUT_CONCURRENCY * 8, 32)
+    _reading_prompts: list[str] = []
+    _outcomes: list[dict | None] = [None] * len(files)
+    _next = iter(range(len(files)))
+
+    async def _worker() -> None:
+        for _i in _next:
+            _outcomes[_i] = await _run_one(_i, files[_i])
+
+    await asyncio.gather(*(_worker() for _ in range(min(_workers, len(files)))))
+    for _outcome in _outcomes:
+        results.extend(_outcome["results"])
+        texts.extend(_outcome["texts"])
+        values.extend(_outcome["values"])
+        artifact_ids.extend(_outcome["artifact_ids"])
+        output_files.extend(_outcome["output_files"])
+        page_records.extend(_outcome["page_records"])
+        notes.extend(_outcome.get("notes") or [])
+        _reading_prompts.extend(p for p in [_outcome.get("reading_prompt")] if p and p not in _reading_prompts)  # #8408
 
     # The deferred page-content write for fan-in documents — see the note where
     # `_fan_in_indices_by_doc` is built. One write per document, joining its
@@ -6396,5 +6326,6 @@ async def process_vision(
         # What the read checker caught, one sentence each (#5522): the step reports them.
         "notes": notes,
         "prompt_fragments": fragment_records,
+        "reading_prompts": _reading_prompts,
         "error": error_msg,
     }

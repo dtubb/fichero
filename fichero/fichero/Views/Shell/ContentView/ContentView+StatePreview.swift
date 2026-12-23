@@ -288,6 +288,14 @@ extension ContentView {
     func handleViewModeChange(old oldMode: AppViewMode, new newMode: AppViewMode) {
         guard !isRestoringNavigationHistory else { return }
 
+        // The main window has no workflow canvas: the Recipes window opens on that row, and this window stays in Library.
+        if let row = RecipesWindowModel.row(for: newMode), !FeatureManager.shared.isMainWindowWorkflowsEnabled {
+            RecipesWindowRequest.shared.show(row)
+            openWindow(id: RecipesWindowModel.windowID)
+            viewMode = RecipesWindowModel.mainWindowMode(for: newMode, mainWindowWorkflows: false)
+            return
+        }
+
         // Persist view mode to @SceneStorage
         let (type, id) = Self.serializeViewMode(newMode)
         storedViewModeType = type

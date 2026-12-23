@@ -52,10 +52,10 @@ def shards(items: list[tuple[str, float]], total: int) -> list[list[str]]:
 PER_SHARD, MAX_SHARDS = 600, 12  # python-check.yml: about 600 tests a job keeps a head leg near 5 minutes; never more than 12 jobs
 
 
-def plan(root: Path, paths: list[str], owed: list[str], per_shard: int = PER_SHARD, max_shards: int = MAX_SHARDS) -> dict:
+def plan(root: Path, paths: list[str], owed: list[str], per_shard: int = PER_SHARD, max_shards: int = MAX_SHARDS, legs: int = 0) -> dict:
     """python-check.yml's matrix (#8091): the head's `paths` (files, or dirs taken file by file) dealt by test count to as few head
     legs as keep each near `per_shard` tests, at most `max_shards`; one base leg when `owed` is not empty. `root` is a checkout of the
-    head. A path that is not there stays as given, alone in its leg's list, so pytest names it rather than the plan dropping it."""
+    head. `legs` (`[ci].python_shards`, ci.python-sharded-on-linux): exactly that many head legs (fewer only when there are fewer files). A path that is not there stays as given, alone in its leg's list, so pytest names it rather than the plan dropping it."""
     items: list[tuple[str, float]] = []
     for rel in paths:
         p = root / rel
@@ -63,15 +63,15 @@ def plan(root: Path, paths: list[str], owed: list[str], per_shard: int = PER_SHA
         for f in found:
             text = f.read_text(encoding="utf-8", errors="replace") if f.is_file() else ""
             items.append((f.relative_to(root).as_posix() if f.is_file() else rel, float(max(1, len(_TEST.findall(text))))))
-    total = max(1, min(max_shards, -(-int(sum(n for _, n in items)) // per_shard)))
-    legs = [{"mode": "head", "shard": i + 1, "of": total, "files": " ".join(s)} for i, s in enumerate(shards(items, total)) if s]
+    total = max(1, min(legs, max_shards, len(items))) if legs else max(1, min(max_shards, -(-int(sum(n for _, n in items)) // per_shard)))
+    heads = [{"mode": "head", "shard": i + 1, "of": total, "files": " ".join(s)} for i, s in enumerate(shards(items, total)) if s]
     base = [{"mode": "base", "shard": 0, "of": 0, "files": " ".join(owed)}] if owed else []
-    return {"include": base + (legs or [{"mode": "head", "shard": 1, "of": 1, "files": ""}])}
+    return {"include": base + (heads or [{"mode": "head", "shard": 1, "of": 1, "files": ""}])}
 
 
 def main(argv: list[str]) -> int:
-    if argv[:1] == ["--plan"]:  # --plan HEAD_ROOT "PATHS" "OWED": python-check.yml's matrix, one JSON line
-        print(json.dumps(plan(Path(argv[1]), argv[2].split(), argv[3].split() if len(argv) > 3 else [])))
+    if argv[:1] == ["--plan"]:  # --plan HEAD_ROOT "PATHS" "OWED" [LEGS]: python-check.yml's matrix, one JSON line
+        print(json.dumps(plan(Path(argv[1]), argv[2].split(), argv[3].split() if len(argv) > 3 else [], legs=int(argv[4]) if len(argv) > 4 else 0)))
         return 0
     by_count = argv[3:] == ["--by-count"]
     if len(argv) != 3 + by_count:

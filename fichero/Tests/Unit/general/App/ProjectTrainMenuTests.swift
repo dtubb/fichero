@@ -18,50 +18,13 @@ struct ProjectTrainMenuTests {
         )
     }
 
-    @Test("Train a Model… asks Set Up, which opens Ready (where the plan offers training); none, the first page")
-    func setUpOpensOnTrain() {
-        #expect(SetupStep.opening(requestedStage: SetupStep.trainStage) == .ready)
-        #expect(SetupStep.opening(requestedStage: "statements") == .ready)
-        #expect(SetupStep.opening(requestedStage: nil) == nil)
-        // Training is not a Set Up step (#5804): Set Up never lists a Train page.
-        #expect(!SetupStep.projectSteps(chosenStages: [], isNewProject: false).map { $0.title() }.contains("Train"))
-    }
-
-    @Test("with no project, Train a Model… is off and says why")
-    func trainNeedsAProject() {
-        #expect(FocusedTrainButtons.trainDisabledReason(hasProject: false) == "Open a project to train a model")
-        #expect(FocusedTrainButtons.trainDisabledReason(hasProject: true) == nil)
-    }
-
-    @Test("Make Available in Every Project says why it cannot act")
-    func makeGlobalReasons() {
-        #expect(FocusedTrainButtons.makeGlobalDisabledReason(nil) == "Select a model in the Models node")
-        #expect(FocusedTrainButtons.makeGlobalDisabledReason(model(livesOnlyHere: true)) == nil)
-        #expect(
-            FocusedTrainButtons.makeGlobalDisabledReason(model(livesOnlyHere: false))
-                == "It is already available in every project"
-        )
-        #expect(
-            FocusedTrainButtons.makeGlobalDisabledReason(model(livesOnlyHere: true, making: true))
-                == "Making it available in every project…"
-        )
-    }
-
-    @Test("the sidebar node reads Models")
-    func nodeIsModels() {
-        #expect(SidebarModelsNode.name == "Models")
-    }
-
-    @Test("Train a Model… asks Set Up for the project's Train page, and does nothing without a project")
-    func trainAsksSetUpForTrain() {
-        var asked: [(UUID, String?)] = []
+    @Test("Train a Model… opens the Recipes window on the project's recipe, and does nothing without a project")
+    func trainAModelOpensTheRecipesWindowOnTheProjectsRecipe() {
+        var asked: [RecipesWindowRow] = []
         let project = UUID()
-        TrainModelMenuItem.run(projectId: project) { asked.append(($0, $1)) }
-        TrainModelMenuItem.run(projectId: nil) { asked.append(($0, $1)) }
-        #expect(asked.count == 1)
-        #expect(asked.first?.0 == project)
-        #expect(asked.first?.1 == SetupStep.trainStage)
-        #expect(SetupStep.opening(requestedStage: asked.first?.1) == .ready)
+        TrainModelMenuItem.run(projectId: project) { asked.append($0) }
+        TrainModelMenuItem.run(projectId: nil) { asked.append($0) }
+        #expect(asked == [.recipe(project.uuidString)])
         #expect(TrainModelMenuItem.title == "Train a Model…")
         #expect(MakeModelGlobalMenuItem.title == "Make Available in Every Project")
     }

@@ -388,13 +388,27 @@ def test_a_message_that_started_no_turn_within_sixty_seconds_is_delivered_again(
     assert [r for r in journal.read() if r["event"] == "watch" and r["what"].startswith("redeliver")]
 
 
-def test_a_delivered_message_is_not_delivered_again(root):
+def test_a_delivered_message_is_not_delivered_again(root, monkeypatch):
     done1 = {**HEALTHY, "idle": True, "moved": True, "turns": 2, "prompts": 1, "last_text": "DONE bbbb222"}
     working = {**HEALTHY, "idle": False, "turns": 3, "prompts": 2, "last_text": "working"}
     states = [HEALTHY, done1, done1, working, working, working, working, working]
+    seen = []
+    real_live = run._live
+
+    def live(name, usd, progress=None):
+        if usd is not None:
+            seen.append(progress)
+        return real_live(name, usd, progress)
+
+    monkeypatch.setattr(run, "_live", live)
     told, again, rows = _feed_run(root, states, ("aaaa111", "bbbb222"),
                                   {3: lambda feed: (feed / "msg-1.txt").write_text("next"), 9: lambda feed: (feed / "stop").write_text("")})
     assert len(told) == 1 and again == []
+    watch = [r for r in journal.read() if r["event"] == "watch"]
+    sent = next(r for r in watch if r["what"].startswith("sent: message"))
+    assert sent["message"] == "w:msg-1" and "submitted" in sent, "#8259: the message has an id and the delivery result is kept"
+    assert [r["message"] for r in watch if r["what"].startswith("ack:")] == ["w:msg-1"], "one ack row, read from the session log's prompt count"
+    assert any(seen), "the session log's growth is recorded for the watchdog"
 
 
 def test_the_real_redeliver_presses_enter_when_the_words_sit_in_the_box_and_types_them_again_when_a_turn_never_started(tmp_path, monkeypatch):
@@ -933,6 +947,31 @@ def test_the_ended_session_s_figures_are_not_recorded_again_for_its_successor(ro
     assert costs == [(1, "handoff", 160), (2, "done", 1)], "one cost row per real session: the old file read again is skipped"
 
 
+def test_a_successor_never_reads_its_predecessor_s_session_file_as_its_own(root):
+    """#8415, the 2026-12-19 sequence: the ended session's file read again with figures that moved a little was taken as the successor's: it handed off again about 30 s later and wrote the same cost row."""
+    ready = {**HEALTHY, "file": "a.jsonl", "idle": True, "turns": 160, "tokens": 9000, "last_text": "HANDOFF READY"}
+    end, rows = _handoff_run(root, [ready, {**ready, "tokens": 9030}, {**ready, "tokens": 9100}, {**HEALTHY, "file": "b.jsonl", "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    assert end == "done"
+    assert [(e["generation"], e["end"], e["turns"]) for e in rows if e["event"] == "cost"] == [(1, "handoff", 160), (2, "done", 1)], "one cost row per session file, none repeated"
+
+
+def test_a_successor_does_not_hand_off_before_it_has_done_a_turn(root):
+    ready = {**HEALTHY, "file": "a.jsonl", "idle": True, "turns": 160, "last_text": "HANDOFF READY"}
+    end, rows = _handoff_run(root, [ready, {**HEALTHY, "file": "b.jsonl", "idle": True, "turns": 0, "last_text": "HANDOFF READY"}, {**HEALTHY, "file": "b.jsonl", "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    assert end == "done" and [e["generation"] for e in rows if e["event"] == "cost"] == [1, 2], "no second handoff off a session that did no turn"
+
+
+def test_a_lane_that_hands_off_three_times_in_ten_minutes_parks_with_one_alert(root):
+    (root / "wt").mkdir(exist_ok=True)
+    states = [{**HEALTHY, "file": f"{n}.jsonl", "idle": True, "moved": True, "turns": 5, "tokens": 1000 + n, "last_text": "HANDOFF READY"} for n in range(6)]
+    fake = Fake(states, heads=("h0", "h1", "h2", "h3", "h4", "h5", "h6"))
+    end = run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None)
+    rows = journal.read()
+    assert end == "parked"
+    assert len([e for e in rows if e["event"] == "cost" and e["end"] == "handoff"]) == 2, "the third handoff in the window is the one refused"
+    assert len([e for e in rows if e["event"] == "watch" and e["what"].startswith("alert: ") and "handoffs in" in e["what"]]) == 1
+
+
 def test_two_handoffs_in_a_row_with_no_new_commit_park_the_lane_in_plain_words(root):
     end, rows = _handoff_run(root, [{**HEALTHY, "idle": True, "turns": 5, "last_text": "HANDOFF READY"},
                                     {**HEALTHY, "idle": True, "turns": 3, "tokens": 500, "last_text": "HANDOFF READY"}, HEALTHY])
@@ -947,3 +986,60 @@ def test_a_step_up_keeps_the_role_s_context_window():
     assert models.up_model("claude-fable-5-2[1m]", "claude-opus-5-5") == "claude-opus-5-5[1m]"
     assert models.up_model("sonnet", "opus") == "opus" and models.up_model("sonnet", "") == "sonnet"
     assert models.up_model("opus[1m]", "opus[200k]") == "opus[200k]"  # a window the step names itself is its own
+
+
+def test_the_older_comments_folder_beside_a_brief_is_copied_into_the_worktree_before_the_session_starts(root):
+    from fichero_builder import brief_tool
+    (root / "wt").mkdir()
+    (root / "briefs" / brief_tool.REFS_DIR).mkdir(parents=True)
+    (root / "briefs" / brief_tool.REFS_DIR / "issue-7-comments.md").write_text("old comment")
+    (root / "briefs" / "b.txt").write_text("Fix #7. When done print on its own line: DONE <short sha of the branch head>.\n")
+    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    assert run.run(root, root / "wt", root / "briefs" / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+    assert (root / "wt" / brief_tool.REFS_DIR / "issue-7-comments.md").read_text() == "old comment"
+
+
+def test_a_step_with_a_handoff_keeps_what_the_first_generation_spent(root):
+    """local.report.cost-per-landing-by-step: the step row's usd and turns hold every generation's, not only the last one's."""
+    (root / "wt").mkdir()
+    feed = root / "inbox"
+    feed.mkdir()
+    first = {**HEALTHY, "idle": True, "context": 900, "tokens": 900, "cost_usd": 1.0, "turns": 4, "last_text": "Committed.\nHANDOFF READY"}
+    done = {**HEALTHY, "idle": True, "moved": True, "cost_usd": 0.25, "turns": 2, "last_text": "DONE bbbb222"}
+    fake = Fake([HEALTHY, first, {**HEALTHY, "cost_usd": 0.1, "turns": 1}, done, done, done, done], heads=("aaaa111", "bbbb222"))
+    reads = []
+    real_read = fake.read
+
+    def read():
+        reads.append(1)
+        if len(reads) == 7:
+            (feed / "stop").write_text("")
+        return real_read()
+    fake.procs.read = read
+    run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed, model="sonnet")
+    (row,) = [r for r in journal.read() if r["event"] == "step"]
+    assert (row["usd"], row["turns"]) == (1.25, 6)
+    assert row["tokens_first"] == 1900, "no commit in the first generation: its 900 tokens count toward the first commit with the successor's 1000"
+
+
+def test_a_step_whose_first_generation_committed_before_its_handoff_keeps_that_generations_tokens_first(root):
+    """local.report.cost-per-landing-by-step: first_commit resets per generation; the step row keeps the first generation's count."""
+    (root / "wt").mkdir()
+    feed = root / "inbox"
+    feed.mkdir()
+    committed = {**HEALTHY, "moved": True, "tokens": 900, "cost_usd": 1.0, "turns": 4}
+    first = {**committed, "idle": True, "context": 900, "last_text": "Committed.\nHANDOFF READY"}
+    done = {**HEALTHY, "idle": True, "moved": True, "tokens": 5000, "cost_usd": 0.25, "turns": 2, "last_text": "DONE cccc333"}
+    fake = Fake([HEALTHY, committed, first, {**HEALTHY, "cost_usd": 0.1, "turns": 1}, done, done, done, done], heads=("aaaa111", "bbbb222", "cccc333"))
+    reads = []
+    real_read = fake.read
+
+    def read():
+        reads.append(1)
+        if len(reads) == 8:
+            (feed / "stop").write_text("")
+        return real_read()
+    fake.procs.read = read
+    run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed, model="sonnet")
+    (row,) = [r for r in journal.read() if r["event"] == "step"]
+    assert row["tokens_first"] == 900, "the first generation committed at 900 tokens: the successor's count must not replace it"

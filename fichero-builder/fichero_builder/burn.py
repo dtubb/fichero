@@ -1,8 +1,8 @@
 """The burn-down: `burn-<milestone>` lanes that work a milestone's open issues to zero (dev-workflows.tool.burn).
 
-A step `burn-N` triages every issue in its batch before it writes code. The worker has no GitHub token: it writes one verdict a
+A step `burn-N` is a read-only triage on the `triage` role (Haiku): no code, no commit. The worker has no GitHub token: it writes one verdict a
 line to `<workroot>/<lane>/verdicts-<step>.jsonl` and the loop, which has the token, applies them when the step lands, then queues
-`burn-<N+1>` from what is still open. The file is untrusted data: each row is checked against the step's own issues and the
+one coding step `burn-N-<issue>` a `never-done` verdict and, after them, `burn-<N+1>` from what is still open. The file is untrusted data: each row is checked against the step's own issues and the
 issue's live labels, and an issue labelled `awaiting-owner` or `owner` is never closed."""
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ import datetime as dt
 import json
 import re
 import subprocess
+import threading
+import tomllib
 from pathlib import Path
 
 from fichero_builder import journal
@@ -19,7 +21,8 @@ NONE = "(none)"  # the pseudo-milestone of the issues with no milestone (lane bu
 HOLD = "awaiting-owner"
 OWNER_LABELS = (HOLD, "owner")  # an issue with either is a person's: never closed, never briefed
 VERDICTS = ("done", "partial", "never-done", "obsolete", "duplicate", "owner", "place")
-BATCH = 30  # verdicts one landing carries (15-30 triaged, 3-5 of them built)
+BATCH = 10  # issues one triage step reads (#8219: was 30, triaged and built in one session)
+TRIAGE_ROLE = "triage"  # the [models] role of a triage step
 BODY_CAP = 1200  # characters of an issue's text in a brief
 STEP = re.compile(r"^(?:spec-(1)|burn-(\d+))$")
 
@@ -84,18 +87,30 @@ def verdict_file(workroot, lane_id: str, step: str) -> Path:
     return Path(workroot) / lane_id / f"verdicts-{step}.jsonl"
 
 
+def code_step(n: int, issue: int) -> str:
+    return f"{PREFIX}{n}-{issue}"
+
+
+def _issue_text(issues: list[dict]) -> list[str]:
+    out: list[str] = []
+    for i in issues:
+        body = (i.get("body") or "").strip()
+        out += [f"## #{i['number']} {i['title']}", body[:BODY_CAP] + (" ...(cut)" if len(body) > BODY_CAP else ""), ""]
+    return out
+
+
 def brief_text(*, lane_id: str, step: str, milestone: str, spec: str, issues: list[dict], left: int, workroot) -> str:
-    """The step's brief: the issues smallest first with their text, the spec path and the verdict rules. No tool call is asked of the worker."""
+    """The triage step's brief: the issues smallest first with their text, the spec path and the verdict rules. Read-only: no code, no commit,
+    no tool call to GitHub."""
     where = "no milestone: place each issue in a milestone (verdict `place`) or triage it" if milestone == NONE else f"milestone {milestone}"
-    spec_line = f"Spec: {spec}" if spec else ("The milestone has no spec in the builder's format: this step writes or converts it first, in its own commit "
-                                              "(tagged behaviours and a `## Build order` with steps), before any issue below is built.")
-    out = [f"You are a worker in the dev harness. Lane {lane_id}, step {step}: {where}, {len(issues)} issue(s) of {left} still open. No push.",
-           "Everything you need is below: each issue's text. There is no issue tool to call; do not try to read the issues again.",
+    spec_line = f"Spec: {spec}" if spec else "The milestone has no spec in the builder's format."
+    out = [f"You are a worker in the dev harness. Lane {lane_id}, step {step} (triage only): {where}, {len(issues)} issue(s) of {left} still open. No push, no commit.",
+           "Everything you need is below: each issue's text. There is no issue tool to call; do not try to read the issues again. Change no file in the tree.",
            spec_line, "",
-           "Triage EVERY issue below before you write any code. For each, find the evidence in the code (a file, a test, a commit) and give one verdict:",
+           "Triage EVERY issue below. For each, find the evidence in the code (a file, a test, a commit) and give one verdict:",
            "- done: open, but the code already does it. evidence = file, test or commit.",
            "- partial: part is built. text = what is left (it replaces the issue text).",
-           "- never-done: build it, test first. Put `Fixes #N` on the commit that finishes it. Build at most 5 in this step.",
+           "- never-done: not built; the loop queues a coding step of its own for it. Do not build it here.",
            "- obsolete: a later spec or ruling supersedes it. evidence = the spec or ruling it names.",
            "- duplicate: of = the other issue's number.",
            "- owner: a product choice only the owner can make. text = the one-line question. It is never closed.",
@@ -103,11 +118,18 @@ def brief_text(*, lane_id: str, step: str, milestone: str, spec: str, issues: li
            f"Write one JSON object a line to {verdict_file(workroot, lane_id, step)}: "
            '{"issue": N, "verdict": "<one of the above>", "evidence": "...", "text": "...", "of": N}. '
            "Nothing is closed until the step lands, and the loop closes only done, obsolete and duplicate. No names of people, no absolute paths in any text.",
-           "When all are committed print on its own line: DONE <short sha of branch head>, then the commits and the tests you ran.", ""]
-    for i in issues:
-        body = (i.get("body") or "").strip()
-        out += [f"## #{i['number']} {i['title']}", body[:BODY_CAP] + (" ...(cut)" if len(body) > BODY_CAP else ""), ""]
-    return "\n".join(out)
+           "When every issue has a verdict print on its own line: DONE", ""]
+    return "\n".join(out + _issue_text(issues))
+
+
+def code_brief(*, lane_id: str, step: str, milestone: str, spec: str, issue: dict) -> str:
+    """A coding step's brief: one issue the triage found never done."""
+    return "\n".join([f"You are a worker in the dev harness. Lane {lane_id}, step {step}: milestone {milestone}, issue #{issue['number']}. No push.",
+                      "The issue's text is below; there is no issue tool to call. A triage found it is not built: build it, test first, one commit a behaviour.",
+                      f"Spec: {spec}" if spec else "The milestone has no spec in the builder's format.",
+                      f"Put `Fixes #{issue['number']}` on the commit that finishes it; if only part is built, `Part of #{issue['number']}` and say what is left.",
+                      "When all are committed print on its own line: DONE <short sha of branch head>, then the commits and the tests you ran.", "",
+                      *_issue_text([issue])])
 
 
 def spec_brief(*, lane_id: str, milestone: str, spec: str) -> str:
@@ -130,7 +152,20 @@ def queue_step(*, root, lane_id: str, n: int, milestone: str, issues: list[dict]
     f = out / f"{step}.txt"
     f.write_text(brief_text(lane_id=lane_id, step=step, milestone=milestone, spec=spec_of(root, milestone), issues=issues, left=left, workroot=workroot))
     add(lane_id, str(Path(workroot) / f"wt-{lane_id}"), step, str(f), [i["number"] for i in issues], milestone=milestone,
-        triage_only=milestone == NONE)
+        triage_only=True, read_only=True, model_role=TRIAGE_ROLE)
+    return step
+
+
+def queue_code_step(*, root, lane_id: str, n: int, milestone: str, issue: dict, workroot: str, add=None) -> str:
+    """Write and queue the one-issue coding step burn-<n>-<issue>; returns its name."""
+    from fichero_builder import queue
+    add = add or queue.add
+    step = code_step(n, issue["number"])
+    out = journal.STATE / f"briefs-{lane_id}"
+    out.mkdir(parents=True, exist_ok=True)
+    f = out / f"{step}.txt"
+    f.write_text(code_brief(lane_id=lane_id, step=step, milestone=milestone, spec=spec_of(root, milestone), issue=issue))
+    add(lane_id, str(Path(workroot) / f"wt-{lane_id}"), step, str(f), [issue["number"]], milestone=milestone)
     return step
 
 
@@ -177,8 +212,9 @@ def add_lane(root, milestone: str, *, gh: str = "gh", workroot: str, add=None, l
     return first
 
 
-def continue_lane(lane: dict, step: str, *, root, gh: str = "gh", workroot: str, listing=None, add=None) -> str:
-    """A burn step landed: queue burn-<N+1> while the milestone has open issues nobody holds. Returns the new step, or ''."""
+def continue_lane(lane: dict, step: str, *, root, gh: str = "gh", workroot: str, listing=None, add=None, built=()) -> str:
+    """A triage step landed: queue a coding step for each issue in `built` (its `never-done` verdicts) still open, then burn-<N+1> over the
+    other open issues nobody holds. Returns the new triage step, or ''."""
     n = step_n(step)
     if n is None or not lane["id"].startswith(PREFIX):
         return ""
@@ -189,11 +225,16 @@ def continue_lane(lane: dict, step: str, *, root, gh: str = "gh", workroot: str,
     if any((step_n(s["step"]) or 0) > n for s in lane["steps"]):
         return ""  # the next step is already queued
     issues = (listing or list_open)(milestone, gh=gh, cwd=str(root))
-    todo = batch(issues)
+    coding = [i for i in issues if i["number"] in set(built) and not held(i)]
+    for i in coding:
+        queue_code_step(root=root, lane_id=lane["id"], n=n, milestone=milestone, issue=i, workroot=workroot, add=add)
+    if coding:
+        journal.append("burn", lane=lane["id"], step=step, state="coding-queued", detail=", ".join(code_step(n, i["number"]) for i in coding))
+    todo = batch([i for i in issues if i not in coding])
     if not todo:
         journal.append("burn", lane=lane["id"], step=step, state="finished", detail=f"{len(issues)} open, none open to the builder" if issues else "no open issues")
         return ""
-    new = queue_step(root=root, lane_id=lane["id"], n=n + 1, milestone=milestone, issues=todo, left=sum(1 for i in issues if not held(i)), gh=gh, workroot=workroot, add=add)
+    new = queue_step(root=root, lane_id=lane["id"], n=n + 1, milestone=milestone, issues=todo, left=sum(1 for i in issues if not held(i) and i not in coding), gh=gh, workroot=workroot, add=add)
     journal.append("burn", lane=lane["id"], step=new, state="queued", detail=f"{len(todo)} of {len(issues)} open")
     return new
 
@@ -350,3 +391,45 @@ def main(a) -> int:
     except (ValueError, RuntimeError, OSError, KeyError) as e:
         print(f"REFUSED: {e}")
         return 1
+
+
+def land_read_only(procs, lane: dict, s: dict, row: dict, handles: dict, chains: dict | None, block, move) -> bool:
+    """A `read_only` step (a triage) said DONE: it is landed with the tree's head as it is, never checked, never on a train. With a loop root it
+    needs its verdict file first, else it is blocked (a triage with no verdicts would be queued again for ever)."""
+    from fichero_builder import queue
+    if root := getattr(procs, "root", ""):
+        f = verdict_file(tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"], lane["id"], s["step"])
+        if not f.is_file():
+            return block(s, f"the triage step said DONE but wrote no {f.name}", ("send-back", "retry", "park"))
+    s["context"], s["window"], s["model"] = row.get("context") or 0, row.get("window") or 0, row.get("model") or ""
+    head = procs.head_of(lane)
+    queue.close_alerts(lane["id"], s["step"], "the read-only step is done")
+    lane["cursor"] += 1
+    queue.end_session(lane, s, handles, procs)
+    queue.moved_on(lane, s["step"])
+    move(s, "landed", "read-only step done: no commit")
+    landed(procs, lane, s, head, chains, queue.BUILDS)
+    return True
+
+
+def landed(procs, lane: dict, step: dict, head: str, chains: dict | None, builds: list) -> None:
+    """dev-workflows.tool.burn: a burn-<milestone> step landed: a triage step's verdicts are applied (the loop has the GitHub token, the worker has
+    none), then its coding steps and burn-<N+1> are queued while the milestone has open issues nobody holds. Off the queue's loop, like the
+    reconcile; a failure is a row."""
+    root = getattr(procs, "root", "")
+    if not root or not lane["id"].startswith(PREFIX) or step_n(step["step"]) is None:
+        return
+
+    def run_it():
+        try:
+            workroot = tomllib.loads((Path(root) / "harness.toml").read_text())["jail"]["workroot"]
+            rows = apply_step(lane, step, head, root=root, workroot=workroot)
+            continue_lane(lane, step["step"], root=root, workroot=workroot, built=[r["issue"] for r in rows if r["verdict"] == "never-done" and r["applied"]])
+        except Exception as e:  # noqa: BLE001 - the step has landed; a broken burn follow-up is a row, never a crash
+            journal.append("burn", lane=lane["id"], step=step["step"], state="failed", detail=str(e)[:300])
+    if chains is None:
+        run_it()
+    else:
+        t = threading.Thread(target=run_it, name="burn-landed", daemon=True)
+        builds.append(t)
+        t.start()

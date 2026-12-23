@@ -11,6 +11,16 @@ from tests.unit.recipes.test_recipe_runs_to_spec import (  # noqa: F401, F811  (
     RECIPE, _finished, _save, _start, pages, steps,
 )
 
+@pytest.fixture(autouse=True)
+def models_on_this_machine(monkeypatch):
+    """These tests are about an error around a step, not about fetching models: a Mac that lacks a reader or the MLX
+    runtime must not turn the run's first stage into a download that waits on the network."""
+    from fichero_server.recipes import start
+
+    for name in ("runtime_to_set_up", "missing_models", "local_models_to_download"):
+        monkeypatch.setattr(start, name, lambda runs: [])
+
+
 BOOM = "'>' not supported between instances of 'str' and 'int'"
 
 
@@ -96,7 +106,8 @@ def test_a_run_that_finished_stays_done_when_only_its_summary_fails(client, db, 
 def test_an_error_in_the_plan_ends_the_run_in_plain_words_with_its_work_kept(client, db, pages, steps, with_material, monkeypatch):  # noqa: F811
     run_ = _run_with(client, monkeypatch, "_tree")
     assert run_["state"] == "failed"
-    assert "stopped on an error in Fichero" in run_["reason"] and "kept" in run_["reason"], run_["reason"]
+    assert run_["reason"] == ("The run stopped on an error in Fichero. What it finished is kept, and Start carries on from there; "
+                              "the log has the detail."), run_["reason"]
     _plain(run_)
 
 
@@ -182,3 +193,39 @@ def test_a_job_that_failed_or_stopped_still_overrides_a_stored_partial_6319(clie
     run_ = _run_with(client, monkeypatch, "_after_the_step")
     db.execute("UPDATE jobs SET state = ? WHERE id = ?", (state, _stored(db, run_)[("correct",)]["child_id"]))
     assert _states(client.get(f"/api/recipes/project/runs/{run_['job_id']}").json())[("correct",)]["state"] == state
+
+
+def test_pages_a_step_worked_stay_available_to_the_step_after_when_its_check_fails():
+    from fichero_server.recipes import runner
+
+    step = {"state": "done", "failed_ids": []}
+    runner._check_failed(step, {"folder": "f"}, "done", None, ["p1", "p2"], "correct", [], "checking its pages")
+    assert step["state"] == "partial" and step["failed_ids"] == ["p1", "p2"] and step["unchecked_ids"] == ["p1", "p2"]
+    cards = [{"steps": ["correct"], "card": "workflow"}, {"steps": ["names"], "card": "workflow"}]
+    assert runner._held_for_inputs(cards, [step, {}], 1, ["p1", "p2"]) == (["p1", "p2"], {})
+    step["unchecked_ids"] = []  # without the mark the pages are held back for the step that failed them
+    assert runner._held_for_inputs(cards, [step, {}], 1, ["p1", "p2"])[0] == []
+
+
+def test_a_failed_step_leaves_no_page_unchecked():
+    from fichero_server.recipes import runner
+
+    step = {"state": "failed", "failed_ids": []}
+    runner._check_failed(step, {"folder": "f"}, "failed", None, ["p1"], "correct", [], "checking its pages")
+    assert step["unchecked_ids"] == [] and step["failed_ids"] == ["p1"]
+
+
+def test_the_catalogue_is_not_told_a_page_the_step_worked_but_could_not_check_is_lost(monkeypatch):
+    """The Catalogue skips the folders of the pages it is told failed (`unread_pages`); a page worked before its step's check
+    raised is passed on and its folder described, a page the step really lost is still told."""
+    from fichero_server.recipes import done, runner
+
+    monkeypatch.setattr(runner, "_card_pages", lambda *a, **k: ["p1", "p2"])
+    monkeypatch.setattr(done, "pages_for", lambda *a, **k: ["p1", "p2"])
+    monkeypatch.setattr(runner, "_readers_unfinished", lambda *a, **k: False)
+    card = {"card": "catalogue", "steps": ["catalogue"]}
+    earlier = {"state": "partial", "failed_ids": ["p1", "p2"], "unchecked_ids": ["p1"]}
+    step = {"state": "waiting"}
+    detail = {"steps": [earlier, step], "runs": [{}, {}], "redo": []}
+    _documents, scratch, _kinds = runner._step_pages(None, card, step, {"units": []}, None, detail)
+    assert scratch["failed_ids"] == ["p2"], scratch

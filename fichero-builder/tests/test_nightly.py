@@ -2,6 +2,7 @@
 runners; nothing builds."""
 from __future__ import annotations
 
+import json
 from datetime import datetime
 
 import pytest
@@ -90,6 +91,51 @@ class Night:
         return run
 
 
+def perf_line(**res):
+    return "pytest exit 0\nPERF-RESULT " + json.dumps({"ok": False, "reds": [], "void": "", **res}) + "\n"
+
+
+@pytest.mark.parametrize("res, want", [
+    ({"ok": True}, "green"),
+    ({"ok": False, "reds": ["bench_x: 8% over"]}, "red"),
+    ({"ok": True, "void": "VOID: the machine was not idle: neither pass nor fail"}, "void"),
+    ({"ok": False, "reds": ["REFUSED: no benchmark ran"]}, "refused"),
+])
+def test_perf_state_is_the_perf_result_verdict_never_the_exit_code(state, res, want):
+    """The script exits 0 whatever it found: a VOID or REFUSED run is journalled as such and is never perf-green."""
+    n = Night()
+    n.runners.perf = lambda sha: (0, perf_line(**res))
+    nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
+    assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == [f"perf-{want}"]
+
+
+def test_a_perf_run_with_no_result_line_is_refused_not_green(state):
+    n = Night()
+    n.runners.perf = lambda sha: (0, "pytest exit 0\n")
+    nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
+    assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == ["perf-refused"]
+
+
+@pytest.mark.parametrize("out", ["PERF-RESULT {bad}\n", 'PERF-RESULT {"ok": tru}\n'])
+def test_a_garbled_perf_result_line_is_refused_and_never_raises_out_of_the_night(state, out):
+    n = Night()
+    n.runners.perf = lambda sha: (0, out)
+    assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
+    assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == ["perf-refused"]
+
+
+def test_perf_runs_after_the_parts_and_a_red_perf_never_blocks_the_night(state):
+    """#8256: perf is the nightly's (idle machine, its own timeout), never a train's or a check's; its red is a row, not a red night."""
+    n = Night()
+    n.runners.perf = lambda sha: n.calls.append(("perf", sha)) or (0, perf_line(ok=True))
+    assert nightly.run_night(CFG, n.runners, "a" * 40, "2026-11-18", n.alerts.append)
+    assert [c[0] for c in n.calls][-1] == "perf" and not n.alerts
+    n2 = Night(perf=1)
+    n2.runners.perf = n2.part("perf")
+    assert nightly.run_night(CFG, n2.runners, "a" * 40, "2026-11-19", n2.alerts.append) and not n2.alerts
+    assert [r["state"] for r in journal.read() if r["event"] == "nightly" and r["state"].startswith("perf-")] == ["perf-green", "perf-red"]
+
+
 def test_at_the_freeze_the_integration_head_is_the_candidate_once_a_night(state):
     n = Night()
     before, at = datetime(2026, 11, 17, 23, 59), datetime(2026, 11, 18, 0, 0, 5)
@@ -131,6 +177,26 @@ def test_the_parts_run_in_clean_trees_at_the_frozen_sha_and_auto_notes_runs_befo
     assert "verify-all --full" in check[1] and str(tmp_path) not in check[1].split("verify-all")[0], "never the loop's checkout"
     assert dmg[0] == "local" and f"checkout -q {'c' * 40}" in dmg[1]
     assert dmg[1].index("release_guard.py auto-notes") < dmg[1].index("release-all.sh --dev --skip-testflight")
+
+
+def test_the_perf_part_runs_in_a_clone_of_its_own_on_the_check_runner_with_its_own_timeout_and_no_build_lock(monkeypatch, tmp_path):
+    """#8256: never the build lock, never the build tree (the DMG's clone), a timeout of its own."""
+    seen = []
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((machine, script, timeout)) or (0, ""))
+    monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    cfg = nightly.Cfg((22, 0), (0, 0), "imac", "local", "local", "dev", 1)
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["imac:~/gate1"]\n')
+    r = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s")
+    r.perf("c" * 40), r.dmg("c" * 40)
+    perf, dmg = seen
+    assert perf[0] == "imac" and "scripts/perf_engine_run.py" in perf[1] and perf[2] == nightly.PERF_S
+    assert "build.lock" not in perf[1]
+    assert '"$HOME"/gate1/venv/bin/python scripts/perf_engine_run.py' in perf[1], "the [check].remote gate of that host"
+    assert "/venv/bin/python scripts/perf_engine_run.py" in perf[1] and "&& python3 scripts/perf_engine_run.py" not in perf[1], "a remote runner uses the gate venv, never a bare python3"
+
+    def tree(script):
+        return script.split("cd ")[1].split(" ")[0]
+    assert tree(perf[1]) != tree(dmg[1]), "a clone of its own, not the build tree"
 
 
 def test_a_remote_check_runner_runs_the_check_over_ssh_as_the_login_user_never_the_jail_user(monkeypatch, tmp_path):
@@ -516,3 +582,20 @@ def test_status_gives_each_nights_alerts_per_landing_without_those_a_rule_answer
     assert "  alerts per landing 0.25 (1 alerts, 4 landings; 1 answered by a rule)" in nightly.status(rows)
     rows = [r for r in rows if r["event"] != "queue"]
     assert "  alerts per landing: none landed" in nightly.status(rows)
+
+
+def test_the_perf_interpreter_is_the_check_remote_gate_of_the_host_never_the_nightly_dir_and_no_gate_is_refused(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append(script) or (0, ""))
+    monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    cfg = nightly.Cfg((22, 0), (0, 0), "imac:~/fichero-nightly", "local", "local", "dev", 1)
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["air:~/ga", "imac:~/gate1", "imac:~/gate2"]\n')
+    nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").perf("c" * 40)
+    assert '"$HOME"/gate1/venv/bin/python scripts/perf_engine_run.py' in seen[0] and "fichero-nightly/venv" not in seen[0]
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["air:~/ga"]\n')
+    seen.clear()
+    rc, out = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").perf("c" * 40)
+    assert seen == [] and nightly.perf_rung.verdict(nightly.perf_rung.read(out)) == "refused", "no gate for the host: nothing is dispatched"
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["imac:~/gate1"]\nremote_python = "/opt/py/bin/python"\n')
+    nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").perf("c" * 40)
+    assert "/opt/py/bin/python scripts/perf_engine_run.py" in seen[0]

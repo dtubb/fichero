@@ -74,6 +74,8 @@ extension ContentView {
             return .chat(conversation)
 
         case "workflow":
+            // A workspace saved with a workflow open restores to Library: the main window has no canvas.
+            if !FeatureManager.shared.isMainWindowWorkflowsEnabled { return .library(nil) }
             guard let id = normalizedStoredItemId(for: type, rawItemId: itemId) else {
                 return .workflow(nil)
             }
@@ -92,7 +94,7 @@ extension ContentView {
         switch type {
         case "search": return .library(nil)
         case "comparison": return .comparison(nil)
-        case "chain": return .chain(nil)
+        case "chain": return FeatureManager.shared.isMainWindowWorkflowsEnabled ? .chain(nil) : .library(nil)
         case "batches", "batch", "activity": return .activity(nil)
         case "automation", "schedule", "trigger": return .automation
         default: return nil
