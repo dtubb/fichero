@@ -89,7 +89,8 @@ def test_a_done_named_step_is_skipped_and_the_others_named_run(client, db, monke
     assert r.status_code == 200, r.text
     body = r.json()
     skipped = [s for s in body["skipped"] if s["step"] == "lines"]
-    assert skipped and skipped[0]["why"] == "skipped: already done on 2 pages (use --redo)", body["skipped"]
+    assert skipped and skipped[0]["why"] == "skipped: already done on 2 pages (use --redo)", (
+        body["skipped"], [(run["steps"], run.get("done"), run.get("of")) for run in body["runs"]])
     assert body["started"] is not None
     assert all("lines" not in run["steps"] for run in body["runs"])
     assert any("read" in run["steps"] for run in body["runs"])
