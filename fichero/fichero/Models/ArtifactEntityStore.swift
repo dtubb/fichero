@@ -107,8 +107,7 @@ final class ArtifactEntityStore: ChangeEventConsumer {
     // ponytail: one store per ArtifactService (i.e. per library),
     // resolved from the service the views already hold in their environment —
     // avoids threading a new @Environment object through the window/scene roots
-    // (a separate lane). The map is never pruned; libraries are few, so the
-    // upgrade path (clear on library close) isn't worth its wiring yet.
+    // (a separate lane). `forget(artifactService:)` prunes it when the library closes.
     private static var registry: [ObjectIdentifier: ArtifactEntityStore] = [:]
 
     static func shared(for artifactService: ArtifactService) -> ArtifactEntityStore {
@@ -117,6 +116,11 @@ final class ArtifactEntityStore: ChangeEventConsumer {
         let store = ArtifactEntityStore(artifactService: artifactService)
         registry[key] = store
         return store
+    }
+
+    /// Drops a closed library's store from the registry (#8261).
+    static func forget(artifactService: ArtifactService) {
+        registry.removeValue(forKey: ObjectIdentifier(artifactService))
     }
 
     // MARK: - Reads (views observe these)
