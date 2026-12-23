@@ -2,9 +2,11 @@
 
 Apple Vision returns every word of a page as a flat box beside its line. Stored one row per word, a photo's words cost
 about 2 MB; packed, they are one list on their line's row, each word an entry of integer coordinates. A packed word is
-still a segment with its lasting id: `unpack_words` gives it back as the row conversion would have written, every
-reader that wants a line's words goes through `words_of_line`, and an action that touches one word first makes it a
-real row with `materialize_word` (materialised on touch).
+still a segment with its lasting id: `unpack_words` gives it back as the row conversion would have written, and the
+`expand_*` functions below are `Segment`'s read expander (`db/read_expanders.py`), so every `Database` read returns
+packed words as if they were rows. A stored row with the same id always wins over the packed entry, so saving an
+unpacked word makes it a real row; `materialize_word` does that before an action touches one, and takes the entry
+off the line.
 
 Only a word that unpacks to exactly the row it was is packed: a word with a shape, a baseline, a label or a note of its
 own, a parent, or a maker other than its line's, stays a row. Coordinates are millionths of the page, the tolerance
@@ -15,11 +17,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from fichero_server.db.read_expanders import plain_reads
 from fichero_server.models.anchors import SourceAnchor
-from fichero_server.models.segments import Segment, SegmentPass, bbox_and_tile_from_anchor, converted_segment_id
+from fichero_server.models.segments import Segment, bbox_and_tile_from_anchor
 
 #: The line row's metadata key holding its words: one entry per word,
-#: ``[box_index, x, y, w, h, char_start, char_end, confidence]``, coordinates in `UNIT`ths of the page.
+#: ``[id, box_index, x, y, w, h, char_start, char_end, confidence]``, coordinates in `UNIT`ths of the page.
 PACKED_WORDS_KEY = "packed_words"
 UNIT = 1_000_000
 #: What a packable word's metadata may hold: the two keys conversion writes on every row.
@@ -28,6 +31,12 @@ _CONVERSION_KEYS = {"box_index", "page_index"}
 _UNSET_FIELDS = ("parent_segment_id", "kind_raw", "baseline", "language", "script", "language_meta", "script_meta",
                  "direction", "direction_meta", "line_progression", "orientation", "ground_truth_by",
                  "ground_truth_at", "deleted_at", "deleted_by")
+#: The lines that pack words, deleted or not: a Vision word never belonged to its line, so it outlives it.
+_PACKING_LINES_SQL = "kind = 'line' AND CAST(metadata AS VARCHAR) LIKE '%\"packed_words\"%'"
+#: The one line packing a given word id (bound as ``%"<id>"%``).
+_LINE_PACKING_ID_SQL = "kind = 'line' AND CAST(metadata AS VARCHAR) LIKE $needle"
+#: Filters that scope the search for packing lines; any other filter is applied to the unpacked words.
+_SCOPES = ("document_id", "pass_id")
 
 
 def _packable(word: Segment, line: Segment) -> bool:
@@ -71,65 +80,107 @@ def pack_line_words(rows: list[Segment]) -> list[Segment]:
             continue
         x, y, w, h = (round(value * UNIT) for value in row.anchor.rect)
         packed.setdefault(line.id, []).append(
-            [row.metadata["box_index"], x, y, w, h, row.anchor.char_start, row.anchor.char_end, row.confidence])
+            [row.id, row.metadata["box_index"], x, y, w, h, row.anchor.char_start, row.anchor.char_end, row.confidence])
     return [row.model_copy(update={"metadata": {**row.metadata, PACKED_WORDS_KEY: packed[row.id]}})
             if row.id in packed else row for row in kept]
 
 
-def unpack_words(line: Segment, artifact_id: str) -> list[Segment]:
+def unpack_words(line: Segment) -> list[Segment]:
     """The line's packed words as the rows conversion would have written for them, in packed order."""
     words = []
-    for box_index, x, y, w, h, start, end, confidence in line.metadata.get(PACKED_WORDS_KEY, []):
+    for word_id, box_index, x, y, w, h, start, end, confidence in line.metadata.get(PACKED_WORDS_KEY, []):
         anchor = _bare_anchor(line.anchor, [x / UNIT, y / UNIT, w / UNIT, h / UNIT], start, end)
         bbox_x, bbox_y, bbox_w, bbox_h, tile = bbox_and_tile_from_anchor(anchor)
         metadata: dict[str, Any] = {"box_index": box_index}
         if "page_index" in line.metadata:
             metadata["page_index"] = line.metadata["page_index"]
         words.append(Segment(
-            id=converted_segment_id(artifact_id, box_index), document_id=line.document_id, pass_id=line.pass_id,
-            kind="word", anchor=anchor, bbox_x=bbox_x, bbox_y=bbox_y, bbox_w=bbox_w, bbox_h=bbox_h, tile=tile,
-            doc_kind=f"{line.document_id}:word", confidence=confidence, provenance_kind=line.provenance_kind,
-            created_by=line.created_by, created_at=line.created_at, updated_at=line.updated_at, metadata=metadata,
+            id=word_id, document_id=line.document_id, pass_id=line.pass_id, kind="word", anchor=anchor,
+            bbox_x=bbox_x, bbox_y=bbox_y, bbox_w=bbox_w, bbox_h=bbox_h, tile=tile, doc_kind=f"{line.document_id}:word",
+            confidence=confidence, provenance_kind=line.provenance_kind, created_by=line.created_by,
+            created_at=line.created_at, updated_at=line.updated_at, metadata=metadata,
         ))
     return words
 
 
-def _artifact_of(db: Any, line: Segment) -> str:
-    pass_row = db.get(SegmentPass, line.pass_id)
-    if pass_row is None or not pass_row.source_artifact_id:
-        raise ValueError(f"line {line.id} packs words but its pass {line.pass_id!r} names no source artifact")
-    return pass_row.source_artifact_id
+def _not_stored(db: Any, words: list[Segment]) -> list[Segment]:
+    """The words no stored row (live or deleted) has taken the id of: a stored row wins."""
+    if not words:
+        return []
+    with plain_reads():
+        stored = {row.id for row in db.query_in(Segment, "id", [word.id for word in words])}
+    return [word for word in words if word.id not in stored]
+
+
+def _matches(word: Segment, filters: dict[str, Any]) -> bool:
+    return all(getattr(word, key) in value if isinstance(value, (set, frozenset)) else getattr(word, key) == value
+               for key, value in filters.items())
+
+
+def _packed_matching(db: Any, filters: dict[str, Any]) -> list[Segment]:
+    """Every packed, not-stored word the filters (scalars, or sets of allowed values) select."""
+    if filters.get("kind", "word") != "word" and not (isinstance(filters.get("kind"), set) and "word" in filters["kind"]):
+        return []
+    scopes: list[dict[str, Any]] = [{}]
+    for key in _SCOPES:
+        value = filters.get(key)
+        values = value if isinstance(value, (set, frozenset)) else ([] if value is None else [value])
+        if values:
+            scopes = [{**scope, key: one} for scope in scopes for one in values]
+    with plain_reads():
+        lines = [line for scope in scopes for line in db._query_where(Segment, _PACKING_LINES_SQL, {}, **scope)]
+    return _not_stored(db, [word for line in lines for word in unpack_words(line) if _matches(word, filters)])
+
+
+def expand_get(db: Any, found: Segment | None, segment_id: str) -> Segment | None:
+    """A miss on `db.get(Segment, id)`: the packed word by that id, if a line holds one."""
+    if found is not None:
+        return found
+    lines = db._query_where(Segment, _LINE_PACKING_ID_SQL, {"needle": f'%"{segment_id}"%'})
+    words = [word for line in lines for word in unpack_words(line) if word.id == segment_id]
+    return words[0] if words else None
+
+
+def expand_query(db: Any, found: list[Segment], filters: dict[str, Any]) -> list[Segment]:
+    return found + _packed_matching(db, filters)
+
+
+def expand_query_where(db: Any, found: list[Segment], filters: dict[str, Any]) -> list[Segment]:
+    return found + _packed_matching(db, filters)
+
+
+def expand_query_in(db: Any, found: list[Segment], asked: tuple[str, list[Any]]) -> list[Segment]:
+    column, values = asked
+    if column != "id":
+        return found + _packed_matching(db, {column: set(values)})
+    have = {row.id for row in found}
+    # ponytail: one search of the line metadata per missing id; a batch search when a caller asks for many.
+    return found + [word for value in values if value not in have and (word := expand_get(db, None, value))]
+
+
+def expand_count(db: Any, found: int, filters: dict[str, Any]) -> int:
+    return found + len(_packed_matching(db, filters))
 
 
 def words_of_line(db: Any, line: Segment) -> list[Segment]:
     """THE read of a line's words: its packed words, then its live word rows, each once."""
     real = [row for row in db.query(Segment, parent_segment_id=line.id) if row.kind == "word" and row.deleted_at is None]
-    if not line.metadata.get(PACKED_WORDS_KEY):
-        return real
-    return unpack_words(line, _artifact_of(db, line)) + real
+    return _not_stored(db, unpack_words(line)) + real
 
 
-def packed_word(db: Any, document_id: str, segment_id: str) -> tuple[Segment, Segment] | None:
-    """``(line, word)`` for a word packed on one of the page's lines, by the word's lasting id; None when no line packs it."""
-    for line in db.query(Segment, document_id=document_id, kind="line"):
-        if line.deleted_at is None and line.metadata.get(PACKED_WORDS_KEY):
-            for word in unpack_words(line, _artifact_of(db, line)):
-                if word.id == segment_id:
-                    return line, word
+def materialize_word(db: Any, segment_id: str) -> Segment | None:
+    """Make a packed word a real row before an action touches it, and take its entry off the line. A word that is
+    already a row is returned as it is; None when there is no segment by that id."""
+    with plain_reads():
+        if (row := db.get(Segment, segment_id)) is not None:
+            return row
+        lines = db._query_where(Segment, _LINE_PACKING_ID_SQL, {"needle": f'%"{segment_id}"%'})
+    for line in lines:
+        for word in unpack_words(line):
+            if word.id == segment_id:
+                db.save(word)
+                left = [entry for entry in line.metadata[PACKED_WORDS_KEY] if entry[0] != segment_id]
+                metadata = {key: value for key, value in line.metadata.items() if key != PACKED_WORDS_KEY}
+                db.save(line.model_copy(update={"metadata": {**metadata, PACKED_WORDS_KEY: left} if left else metadata}))
+                return word
     return None
-
-
-def materialize_word(db: Any, document_id: str, segment_id: str) -> Segment | None:
-    """Make a packed word a real row before an action touches it, and take it off its line's pack. A word that is
-    already a row is returned as it is; None when the page has no segment by that id."""
-    if (row := db.get(Segment, segment_id)) is not None:
-        return row
-    found = packed_word(db, document_id, segment_id)
-    if found is None:
-        return None
-    line, word = found
-    db.save(word)
-    left = [entry for entry in line.metadata[PACKED_WORDS_KEY] if entry[0] != word.metadata["box_index"]]
-    metadata = {key: value for key, value in line.metadata.items() if key != PACKED_WORDS_KEY}
-    db.save(line.model_copy(update={"metadata": {**metadata, PACKED_WORDS_KEY: left} if left else metadata}))
-    return word

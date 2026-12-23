@@ -84,6 +84,7 @@ from fichero_server.db.manager import DatabaseManager, db_manager  # noqa: F401
 from fichero_server.db.busy_evidence import watch_statement
 from fichero_server.db.page_text_change import passages_dropped_on_text_change
 from fichero_server.db import volume_dropped
+from fichero_server.db.read_expanders import expand
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
 from fichero_server.core.duckdb_session import CLOSE_GATE_WAIT_SECONDS, alter_table, fetch_one, gate_then_lock
@@ -1092,6 +1093,14 @@ def query_read(db: Any, model: Any, **filters: Any) -> list[Any]:
     reads = getattr(db, "_reads_committed_now", None)
     return db.query_committed(model, **filters) if reads is not None and reads() else db.query(model, **filters)
 
+
+
+def _filtered(rows: list, filters: dict) -> list:
+    """The folded rows whose fields equal every filter; an unknown field is refused."""
+    for key in filters:
+        if rows and not hasattr(rows[0], key):
+            raise ValueError(f"Invalid column name: {key}")
+    return [row for row in rows if all(getattr(row, key) == value for key, value in filters.items())]
 
 class Database(DatabaseEmbeddingMixin):
     """Simple Pythonic wrapper for DuckDB + LanceDB."""
@@ -3663,11 +3672,7 @@ class Database(DatabaseEmbeddingMixin):
             {"id": id},
             fetch="one",
         )
-
-        if result is None:
-            return None
-
-        return self._hydrate_row(model, columns, result)
+        return expand(self, model, "get", None if result is None else self._hydrate_row(model, columns, result), id)
 
     def get_committed(self, model: Type[T], id: str) -> T | None:
         """Get a single object by ID through the dedicated READ connection.
@@ -3851,52 +3856,13 @@ class Database(DatabaseEmbeddingMixin):
         """Query with simple equality filters."""
         if model.__name__ == "SavedSearch":
             rows = self._all_folded_saved_searches()
-            if not filters:
-                return cast(list[T], rows)
-            out: list[BaseModel] = []
-            for row in rows:
-                matches = True
-                for key, value in filters.items():
-                    if not hasattr(row, key):
-                        raise ValueError(f"Invalid column name: {key}")
-                    if getattr(row, key) != value:
-                        matches = False
-                        break
-                if matches:
-                    out.append(row)
-            return cast(list[T], out)
+            return cast(list[T], _filtered(rows, filters))
         if model.__name__ == "SpatialRoom":
             rows = self._all_folded_spatial_rooms()
-            if not filters:
-                return cast(list[T], rows)
-            out: list[BaseModel] = []
-            for row in rows:
-                matches = True
-                for key, value in filters.items():
-                    if not hasattr(row, key):
-                        raise ValueError(f"Invalid column name: {key}")
-                    if getattr(row, key) != value:
-                        matches = False
-                        break
-                if matches:
-                    out.append(row)
-            return cast(list[T], out)
+            return cast(list[T], _filtered(rows, filters))
         if model.__name__ == "ResearchProject":
             rows = self._all_folded_research_projects()
-            if not filters:
-                return cast(list[T], rows)
-            out: list[BaseModel] = []
-            for row in rows:
-                matches = True
-                for key, value in filters.items():
-                    if not hasattr(row, key):
-                        raise ValueError(f"Invalid column name: {key}")
-                    if getattr(row, key) != value:
-                        matches = False
-                        break
-                if matches:
-                    out.append(row)
-            return cast(list[T], out)
+            return cast(list[T], _filtered(rows, filters))
         if model.__name__ in {"ResearchPlan", "ResearchTask", "ResearchStep"}:
             folded_lookup = {
                 "ResearchPlan": self._all_folded_research_plans,
@@ -3904,26 +3870,13 @@ class Database(DatabaseEmbeddingMixin):
                 "ResearchStep": self._all_folded_research_steps,
             }
             rows = folded_lookup[model.__name__]()
-            if not filters:
-                return cast(list[T], rows)
-            out: list[BaseModel] = []
-            for row in rows:
-                matches = True
-                for key, value in filters.items():
-                    if not hasattr(row, key):
-                        raise ValueError(f"Invalid column name: {key}")
-                    if getattr(row, key) != value:
-                        matches = False
-                        break
-                if matches:
-                    out.append(row)
-            return cast(list[T], out)
+            return cast(list[T], _filtered(rows, filters))
 
         sql_table = self._sql_table_name(model)
         self._ensure_table(model)
 
         if not filters:
-            return self.all(model)
+            return expand(self, model, "query", self.all(model), {})
 
         # Validate column names to prevent SQL injection
         for k in filters.keys():
@@ -3951,15 +3904,7 @@ class Database(DatabaseEmbeddingMixin):
             f"SELECT * FROM {sql_table} WHERE {where}",
             query_filters,
         )
-
-        if not rows:
-            return []
-
-        return [
-            hydrated
-            for row in rows
-            if (hydrated := self._hydrate_row(model, columns, row)) is not None
-        ]
+        return expand(self, model, "query", self._hydrate_rows(model, columns, rows), filters)
 
     def query_fields(self, model: Type[BaseModel], fields: Sequence[str], *, not_null: Sequence[str] = (), **filters) -> list[SimpleNamespace]:
         """Only `fields` of the rows `query(model, **filters)` returns (and, of those, the rows with every `not_null`
@@ -4102,13 +4047,7 @@ class Database(DatabaseEmbeddingMixin):
             f"SELECT * FROM {sql_table} WHERE {where}",
             query_params,
         )
-        if not rows:
-            return []
-        return [
-            hydrated
-            for row in rows
-            if (hydrated := self._hydrate_row(model, columns, row)) is not None
-        ]
+        return expand(self, model, "query_where", self._hydrate_rows(model, columns, rows), filters)
 
     def scope_link_rows(self, folder_id: str, *, limit: int, offset: int, ids_cap: int) -> tuple[list[tuple], int]:
         """A folder scope's links rolled up and paged in ONE statement: ``(rows, total)``.
@@ -4263,9 +4202,6 @@ class Database(DatabaseEmbeddingMixin):
             seen.add(nv)
             normalized.append(nv)
 
-        if not normalized:
-            return []
-
         out: list[T] = []
         # Chunk to stay well under DuckDB's bound-parameter ceiling on huge
         # folder scopes (mirrors _collect_folder_descendants_helper).
@@ -4284,7 +4220,7 @@ class Database(DatabaseEmbeddingMixin):
                 for row in rows
                 if (hydrated := self._hydrate_row(model, columns, row)) is not None
             )
-        return out
+        return expand(self, model, "query_in", out, (column, normalized))
 
     def query_json_list_intersects(self, model: Type[T], column: str, values) -> list[T]:
         """Query JSON-list rows whose ``column`` contains any supplied id."""
@@ -6369,7 +6305,7 @@ class Database(DatabaseEmbeddingMixin):
                 f"SELECT COUNT(*) FROM {sql_table} WHERE {where}", params or None, fetch="one"
             )
 
-        return result[0] if result else 0
+        return expand(self, model, "count", result[0] if result else 0, filters)
 
     # =========================================================================
     # LanceDB (Vector Storage)
@@ -8849,6 +8785,9 @@ class Database(DatabaseEmbeddingMixin):
                 result[name] = ensure_utc(value)
 
         return result
+
+    def _hydrate_rows(self, model: Type[T], columns: Sequence[str], rows: Sequence[Sequence[Any]] | None) -> list[T]:
+        return [hydrated for row in rows or () if (hydrated := self._hydrate_row(model, columns, row)) is not None]
 
     def _hydrate_row(
         self,

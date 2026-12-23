@@ -18,10 +18,10 @@ from fichero_server.models.packed_words import (
     PACKED_WORDS_KEY,
     materialize_word,
     pack_line_words,
-    packed_word,
     unpack_words,
     words_of_line,
 )
+from fichero_server.db.read_expanders import plain_reads
 from fichero_server.models.segments import Segment, converted_segment_id, rows_from_reads, segments_from_result
 
 pytestmark = pytest.mark.source_model
@@ -70,10 +70,12 @@ class TestPackedIntoTheLine:
         kept = pack_line_words(converted_rows())
         first_line = by_kind(kept, "line")[0]
         entries = first_line.metadata[PACKED_WORDS_KEY]
-        assert [entry[0] for entry in entries] == [2, 3], "the first line holds its two words, by box index"
+        assert [entry[:2] for entry in entries] == [[converted_segment_id(ARTIFACT_ID, 2), 2],
+                                                    [converted_segment_id(ARTIFACT_ID, 3), 3]], \
+            "the first line holds its two words, by lasting id and box index"
         for entry in entries:
-            assert all(isinstance(value, int) for value in entry[1:5]), entry
-        assert entries[0][1:5] == [100001, 100000, 250000, 50000]
+            assert all(isinstance(value, int) for value in entry[2:6]), entry
+        assert entries[0][2:6] == [100001, 100000, 250000, 50000]
 
     def test_the_packed_words_are_no_longer_rows(self):
         kept = pack_line_words(converted_rows())
@@ -92,7 +94,7 @@ class TestUnpackedAsTheSameRows:
         rows = converted_rows()
         written = {row.id: row for row in by_kind(rows, "word")}
         kept = pack_line_words(rows)
-        back = [word for line in by_kind(kept, "line") for word in unpack_words(line, ARTIFACT_ID)]
+        back = [word for line in by_kind(kept, "line") for word in unpack_words(line)]
         assert [word.id for word in back] == [converted_segment_id(ARTIFACT_ID, 2), converted_segment_id(ARTIFACT_ID, 3)]
         for word in back:
             assert word.model_dump() == written[word.id].model_dump()
@@ -101,7 +103,7 @@ class TestUnpackedAsTheSameRows:
         block = vision_block()
         block.boxes[2] = block.boxes[2].model_copy(update={"bbox": [0.1234567, 0.1, 0.25, 0.05]})
         kept = pack_line_words(converted_rows(block))
-        word = unpack_words(by_kind(kept, "line")[0], ARTIFACT_ID)[0]
+        word = unpack_words(by_kind(kept, "line")[0])[0]
         assert abs(word.anchor.rect[0] - 0.1234567) <= 5e-7
 
 
@@ -128,30 +130,77 @@ class TestTheOneHelper:
     def test_words_of_line_gives_packed_words_and_real_words_under_the_line(self, db):
         doc, kept = _stored_page(db)
         line = by_kind(kept, "line")[0]
-        drawn = Segment(document_id=doc.id, pass_id=line.pass_id, parent_segment_id=line.id, kind="word",
-                        anchor=line.anchor.model_copy(update={"granularity": "word"}), bbox_x=0.1, bbox_y=0.1,
-                        bbox_w=0.1, bbox_h=0.05, tile="x0y0", doc_kind=f"{doc.id}:word",
-                        provenance_kind=line.provenance_kind)
+        drawn = _drawn_word(doc, line)
         db.save(drawn)
         ids = [word.id for word in words_of_line(db, line)]
         assert ids == [converted_segment_id(ARTIFACT_ID, 2), converted_segment_id(ARTIFACT_ID, 3), drawn.id]
 
-    def test_a_packed_word_is_found_by_its_lasting_id(self, db):
-        doc, _ = _stored_page(db)
-        found = packed_word(db, doc.id, converted_segment_id(ARTIFACT_ID, 3))
-        assert found is not None
-        line, word = found
-        assert word.metadata["box_index"] == 3 and line.metadata["box_index"] == 0
-        assert packed_word(db, doc.id, converted_segment_id(ARTIFACT_ID, 4)) is None, "a real row is not packed"
-
     def test_a_touched_word_becomes_a_real_row_once(self, db):
-        doc, _ = _stored_page(db)
+        _stored_page(db)
         word_id = converted_segment_id(ARTIFACT_ID, 2)
-        assert db.get(Segment, word_id) is None
-        row = materialize_word(db, doc.id, word_id)
-        assert db.get(Segment, word_id) == row
+        with plain_reads():
+            assert db.get(Segment, word_id) is None, "packed, not stored"
+        row = materialize_word(db, word_id)
+        with plain_reads():
+            assert db.get(Segment, word_id) == row
         line = db.get(Segment, converted_segment_id(ARTIFACT_ID, 0))
-        assert [entry[0] for entry in line.metadata[PACKED_WORDS_KEY]] == [3], "the word left the line's pack"
-        assert [word.id for word in words_of_line(db, line)] == [converted_segment_id(ARTIFACT_ID, 3)], \
-            "a flat Vision word has no parent: once real it is a row of the pass, not listed twice under the line"
-        assert materialize_word(db, doc.id, word_id) == row, "a second touch finds the real row"
+        assert [entry[0] for entry in line.metadata[PACKED_WORDS_KEY]] == [converted_segment_id(ARTIFACT_ID, 3)], \
+            "the word left the line's pack"
+        assert materialize_word(db, word_id) == row, "a second touch finds the real row"
+        assert materialize_word(db, "no-such-segment") is None
+
+
+def _drawn_word(doc: Document, line: Segment) -> Segment:
+    return Segment(document_id=doc.id, pass_id=line.pass_id, parent_segment_id=line.id, kind="word",
+                   anchor=line.anchor.model_copy(update={"granularity": "word"}), bbox_x=0.1, bbox_y=0.1, bbox_w=0.1,
+                   bbox_h=0.05, tile="x0y0", doc_kind=f"{doc.id}:word", provenance_kind=line.provenance_kind)
+
+
+PACKED = [converted_segment_id(ARTIFACT_ID, 2), converted_segment_id(ARTIFACT_ID, 3)]
+
+
+class TestEveryReadSeesPackedWords:
+    """`Database`'s read expander for `Segment` (`db/read_expanders.py`): each read path returns packed words."""
+
+    def test_get(self, db):
+        _stored_page(db)
+        word = db.get(Segment, PACKED[1])
+        assert word is not None and word.kind == "word" and word.metadata["box_index"] == 3
+
+    def test_query_by_pass_and_by_page(self, db):
+        doc, kept = _stored_page(db)
+        by_pass = {row.id for row in db.query(Segment, pass_id=kept[0].pass_id)}
+        by_page_words = {row.id for row in db.query(Segment, document_id=doc.id, kind="word")}
+        assert set(PACKED) <= by_pass and set(PACKED) <= by_page_words
+        assert not set(PACKED) & {row.id for row in db.query(Segment, document_id=doc.id, kind="line")}
+        assert not set(PACKED) & {row.id for row in db.query(Segment, parent_segment_id=kept[0].id)}
+
+    def test_query_in_by_id_and_by_pass(self, db):
+        _, kept = _stored_page(db)
+        assert [row.id for row in db.query_in(Segment, "id", [PACKED[0]])] == [PACKED[0]]
+        assert set(PACKED) <= {row.id for row in db.query_in(Segment, "pass_id", [kept[0].pass_id])}
+
+    def test_query_where(self, db):
+        _, kept = _stored_page(db)
+        found = db._query_where(Segment, "bbox_w >= 0", {}, pass_id=kept[0].pass_id, kind="word")
+        assert set(PACKED) <= {row.id for row in found}
+
+    def test_count(self, db):
+        _, kept = _stored_page(db)
+        assert db.count(Segment, pass_id=kept[0].pass_id, kind="word", deleted_at=None) == 3
+        assert db.count(Segment, pass_id=kept[0].pass_id, deleted_at=None) == 5
+
+    def test_a_stored_row_wins_over_the_packed_entry(self, db):
+        _, kept = _stored_page(db)
+        word = db.get(Segment, PACKED[0])
+        db.save(word.model_copy(update={"confidence": 0.1, "version": 2}))
+        rows = [row for row in db.query(Segment, pass_id=kept[0].pass_id) if row.id == PACKED[0]]
+        assert [row.confidence for row in rows] == [0.1], "the stored row, once, never the packed copy beside it"
+        assert db.get(Segment, PACKED[0]).confidence == 0.1
+
+    def test_a_deleted_stored_row_is_not_brought_back_by_its_packed_entry(self, db):
+        _, kept = _stored_page(db)
+        word = db.get(Segment, PACKED[0])
+        db.save(word.model_copy(update={"deleted_at": MADE}))
+        live = {row.id for row in db.query(Segment, pass_id=kept[0].pass_id, deleted_at=None)}
+        assert PACKED[0] not in live and PACKED[1] in live
