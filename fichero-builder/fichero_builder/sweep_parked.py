@@ -14,6 +14,7 @@ A step in any other state (sent, checking, reviewing, train, ...) is never touch
 state under the queue lock. Each act is one `sweep-parked` row."""
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import threading
@@ -30,6 +31,8 @@ OWNER_LIST = "owner-list.md"  # under manager/: rewritten whole each sweep (#849
 SPEC_LANE = "spec-answers"
 MAX_COSTLY = 20  # ponytail: retries, escalations and reviewer sessions one sweep starts; the rest wait an hour. A budget in harness.toml if 20 is wrong
 UP = {"haiku": "sonnet", "sonnet": "opus"}
+ISSUES = "sweep-issues.json"  # issue -> {"open", "at"}: gh's answer for a lost step's issue; a closed one is never asked again (#8491 review)
+OPEN_TTL_S = 6 * 3600  # an open answer is asked again after this long
 THREAD: list = [None]
 # (rule, pattern over the alert's text and the step's why, what the retry is told). ponytail: in code like queue.AUTO_RULES; an
 # [alerts] table in harness.toml when a rule has to change without a landing. "No commits over the land branch" is the landed path.
@@ -90,6 +93,20 @@ def issue_landed(tree: str, branch: str, issues: list, since: float | None) -> s
     shas = [_git(tree, "log", "-1", "--format=%H %ct", f"--since=@{int(since or 0)}", "-E", "-i",
                  f"--grep=^(Fixes|Closes):? #{int(n)}([^0-9]|$)", f"origin/{branch}").stdout.split() for n in issues]
     return max(shas, key=lambda x: int(x[1]))[0] if shas and all(shas) else ""
+
+
+def issue_open(n: int, cache: dict, now: float, may_ask: bool) -> tuple[bool | None, bool]:
+    """(is issue `n` open, None when unknown; did this ask gh). A cached closed answer stands for good, an open one for OPEN_TTL_S;
+    past that gh is asked only when `may_ask` (the sweep's MAX_COSTLY budget has room)."""
+    c = cache.get(str(n))
+    if c and (not c["open"] or now - c["at"] < OPEN_TTL_S):
+        return c["open"], False
+    if not may_ask:
+        return None, False
+    st = issue_reconcile.read_issue(n)
+    if st is not None:
+        cache[str(n)] = {"open": bool(st[0]), "at": now}
+    return (None if st is None else bool(st[0])), True
 
 
 def ruled_since(lane_id: str, s: dict) -> bool:
@@ -327,15 +344,24 @@ def sweep(root, ask=None) -> list[str]:
     queued = {(r.get("lane"), r.get("step")): r for r in rows if r.get("event") == "queue" and r.get("state") == "queued" and r.get("brief")}
     owed = {n for x in queue.load() for s in x["steps"] if s["state"] not in CLOSED + ("dropped", "retired") for n in s.get("issues", [])}
     requeued = lost_closed = lost = 0
+    try:
+        cache = json.loads((journal.STATE / ISSUES).read_text())
+    except (OSError, ValueError):
+        cache = {}
     for key in lost_keys:  # never the owner list: open issues are queued again, closed ones counted
         rec = queued.get(key)
         if not rec or not rec.get("issues") or not Path(rec["brief"]).is_file():
             lost += 1
             continue
-        states = [issue_reconcile.read_issue(int(n)) for n in rec["issues"]]
-        if any(st is None for st in states):
+        states = []
+        for n in rec["issues"]:
+            st, gh = issue_open(int(n), cache, time.time(), costly < MAX_COSTLY)
+            costly, states = costly + gh, [*states, st]
+        if None in states and costly >= MAX_COSTLY:  # no budget left to ask gh: the next sweep asks
+            left += 1
+        elif None in states:
             lost += 1
-        elif not all(st[0] for st in states):
+        elif not all(states):
             lost_closed += 1
         elif set(rec["issues"]) & owed or costly >= MAX_COSTLY:
             left += 1
@@ -344,6 +370,7 @@ def sweep(root, ask=None) -> list[str]:
             owed |= set(rec["issues"])
             costly, requeued = costly + 1, requeued + 1
             row(*key, "requeued", True, f"lost while {last[key]}, its issues {rec['issues']} still open: queued again")
+    (journal.STATE / ISSUES).write_text(json.dumps(cache))
     owner_list = journal.STATE / "manager" / OWNER_LIST
     owner_list.parent.mkdir(parents=True, exist_ok=True)
     owner_list.write_text("# Owner questions: the parked sweep rewrites this hourly; the manager pushes the real ones to the owner in one batch\n\n"

@@ -402,3 +402,23 @@ def test_a_lost_step_is_queued_again_while_its_issue_is_open_and_counted_when_cl
     counts = next(r for r in journal.read() if r["event"] == "sweep-parked-counts")
     assert counts["requeued"] == 1 and counts["lost_closed"] == 1 and counts["lost"] == 0
     assert not (journal.STATE / "manager" / "owner-list.md").exists() or "gone" not in (journal.STATE / "manager" / "owner-list.md").read_text()
+
+
+def test_a_known_closed_issue_is_never_asked_again_and_gh_calls_count_against_the_cap(repo, monkeypatch):
+    """#8491 review: every hourly sweep asked gh once per issue of every lost step, closed ones again each hour, before MAX_COSTLY."""
+    for name, issue in (("9.1", 56), ("9.2", 57), ("9.3", 58)):
+        queue.add("gone", str(repo / "wt-a"), name, str(repo / "brief"), [issue])
+        journal.append("queue", lane="gone", step=name, state="parked", detail="WAITING: owner: which one?")
+    with journal.Lock("queue"):
+        queue.save([x for x in queue.load() if x["id"] != "gone"])
+    asked = []
+    monkeypatch.setattr(issue_reconcile, "read_issue", lambda n: asked.append(n) or (False, False))
+    monkeypatch.setattr(sweep_parked, "MAX_COSTLY", 2)
+    sweep_parked.sweep(repo / "root", ask=no_ask)
+    assert asked == [56, 57], "two gh calls: the cap counts them; the third issue waits for the next sweep"
+    counts = [r for r in journal.read() if r["event"] == "sweep-parked-counts"][-1]
+    assert counts["lost_closed"] == 2 and counts["left"] == 1
+    asked.clear()
+    (journal.STATE / sweep_parked.MARKER).unlink(missing_ok=True)
+    sweep_parked.sweep(repo / "root", ask=no_ask)
+    assert asked == [58], "56 and 57 are known closed: no gh call for them on the second sweep"
