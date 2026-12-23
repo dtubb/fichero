@@ -600,16 +600,15 @@ A move is a move: no behaviour changes in the batch that moves a file.
   file (Stage 5) frees more. The builder's status shows the number beside the Swift rung's wait (#1944; issue to
   file). Test (built): guard `check_swift_hostless_share` with a `--self-test` (a temp tree with three hosted tests
   and one package test prints 25 in 100; a baseline of 30 fails).
-- `code-org.core.cluster-first-leaves` [GAP] — The first cluster proves the path end to end and is chosen to be
+- `code-org.core.cluster-first-leaves` [OK] — The first cluster proves the path end to end and is chosen to be
   boring: thirteen files that name no other app file, each with a same-name test file that needs no app helper, about
-  166 tests. `Selection/SelectionGrammar.swift`, `Models/PaneList.swift`, `Models/SidebarColumnState.swift`,
-  `Models/SegmentSelection.swift`, `Models/SegmentSelectionGestures.swift`, `FicheroCore/RegionEditTarget.swift`,
-  `FicheroCore/CanvasArrangementBounds.swift`, `Models/BoxResize.swift`, `Models/CandidateFit.swift`,
-  `FicheroCore/ReadySections.swift`, `Services/AccessError.swift`, `Services/EngineRestartPolicy.swift`,
-  `Services/StaleEngineSweep.swift`. The app builds, the hosted tests are green without them, and `swift test` is
-  green with them (#1944; issue to file). Test (to write): the thirteen moved test files under
-  fichero/fichero-core/Tests/FicheroCoreTests/ (`SelectionGrammarTests.swift` first).
-  Built: SelectionGrammar and its suite moved to fichero/fichero-core (Sources/FicheroCore/Selection/SelectionGrammar.swift).
+  166 tests: `SelectionGrammar`, `PaneList`, `SidebarColumnState`, `SegmentSelection`, `SegmentSelectionGestures`,
+  `RegionEditTarget`, `CanvasArrangementBounds`, `BoxResize`, `CandidateFit`, `ReadySections`, `AccessError`,
+  `EngineRestartPolicy` and `StaleEngineSweep`. The app builds, the hosted tests are green without them, and `swift test`
+  is green with them (#1944).
+  Built: the thirteen sources are under `fichero/fichero-core/Sources/FicheroCore/` and their thirteen suites under
+  `fichero/fichero-core/Tests/FicheroCoreTests/` (`SelectionGrammarTests.swift` first); `CoreTestTags.swift` holds the
+  tag the hosted tree's `TestTags.swift` also declares, under a name no test file shares (#8260).
 - `code-org.core.cluster-engine-client` [GAP] — The client glue and the small shared rules every other cluster
   names: `Services/APIClient*.swift`, `EngineConfig`, `ChangeStreamTransport`, `LibraryChangeStream`,
   `Models/ObservableDomainStore.swift`, the `*ServiceTypes.swift` wire bundles with no view type in them,
