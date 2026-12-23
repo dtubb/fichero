@@ -81,7 +81,9 @@ def send(pane: str, msg: str, sleep=time.sleep, feed: str | None = None) -> tupl
         sleep(5)
     if deliver(tmux, pane, msg, sleep, settle=1, wait=3):
         return 0, f"submitted to {pane}"
-    return 0, f"WARNING: {pane} may not have submitted"
+    why = "the text still sat in the input line after three Enters"
+    journal.append("tell", pane=pane, state="undelivered", detail=why)  # local.flow.tell-fails-loudly: one row naming the pane and the reason
+    return 1, f"ERROR: {pane} did not submit: {why}"
 
 
 def main(a) -> int:
