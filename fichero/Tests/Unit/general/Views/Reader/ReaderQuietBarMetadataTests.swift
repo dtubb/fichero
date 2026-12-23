@@ -1,44 +1,64 @@
+import AppKit
 @testable import Fichero
+import SwiftUI
 import XCTest
 
 /// The quiet Reader bar (`panes.chrome.one-filter-pattern`, #8334): exactly one Metadata button, and the Filter is the
-/// last item at the far right, as in every pane's bottom bar. Source-surface guard in the style of
-/// `LibraryBottomActionBarSurfaceTests`: it reads the view source, not a rendered tree.
+/// last control at the far right, as in every pane's bottom bar. Driven through the real `ReaderToolbar` in a hosting
+/// view, reading the accessibility tree it draws.
+@MainActor
 final class ReaderQuietBarMetadataTests: XCTestCase {
-    private static func source(_ relativePath: String) throws -> String {
-        try String(contentsOf: AppSource.root().appendingPathComponent(relativePath), encoding: .utf8)
+    private struct Control { let id: String; let frame: CGRect }
+
+    private static func controls(in element: Any, into found: inout [Control]) {
+        if let object = element as? NSObject {
+            let id = (object as? NSAccessibilityProtocol)?.accessibilityIdentifier?() ?? ""
+            if !id.isEmpty {
+                found.append(Control(id: id, frame: (object as? NSAccessibilityProtocol)?.accessibilityFrame?() ?? .zero))
+            }
+        }
+        let children = (element as? NSAccessibilityProtocol)?.accessibilityChildren?() ?? []
+        for child in children { controls(in: child, into: &found) }
     }
 
-    /// The text of `quietBody`: from its declaration to the Metadata helper that follows it.
-    private static func quietBody(in toolbar: String) throws -> Substring {
-        let start = try XCTUnwrap(toolbar.range(of: "private var quietBody: some View {"))
-        let end = try XCTUnwrap(toolbar.range(of: "/// The bar's Metadata", range: start.upperBound..<toolbar.endIndex))
-        return toolbar[start.lowerBound..<end.lowerBound]
+    private func drawnControls(hasSegments: Bool) -> [Control] {
+        var filter = SegmentsFilter()
+        let bar = ReaderToolbar(
+            style: .quiet, pageNav: nil, scalePercent: 100,
+            zoomIn: {}, zoomOut: {}, fitToWindow: {}, actualSize: {},
+            imageEnabled: .constant(true),
+            segmentsFilter: hasSegments ? Binding(get: { filter }, set: { filter = $0 }) : nil,
+            filterText: hasSegments ? nil : .constant("")
+        )
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1100, height: 60),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: bar.frame(width: 1100, height: 60))
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        var found: [Control] = []
+        Self.controls(in: host, into: &found)
+        window.contentView = nil
+        return found
     }
 
-    func testQuietBarHasOneMetadataButtonWhenSegmentsFilterIsOn() throws {
-        let toolbar = try Self.source("Views/Reader/ReaderToolbar.swift")
-        let quiet = try Self.quietBody(in: toolbar)
-        // The page's Metadata is passed into the segments bar as its one button; quietBody adds no second one.
-        XCTAssertTrue(quiet.contains("SegmentsFilterBar(") && quiet.contains("metadataButton: AnyView(whatToShowMenu)"),
-                      "the segments bar must carry the page's Metadata as its one metadata button")
-        XCTAssertFalse(quiet.contains("PaneMetadataButton"),
-                       "quietBody must not add a Metadata button of its own beside the segments bar")
-        // whatToShowMenu appears once for the segments bar and once for the no-segments trailing slot, never twice in one case.
-        XCTAssertEqual(quiet.components(separatedBy: "whatToShowMenu").count - 1, 2)
+    func testQuietBarHasOneMetadataButtonWithAndWithoutSegments() {
+        for hasSegments in [true, false] {
+            let metadata = drawnControls(hasSegments: hasSegments).filter { $0.id == "previewWhatToShow" }
+            XCTAssertEqual(metadata.count, 1, "one Metadata button (segments: \(hasSegments))")
+        }
     }
 
-    func testFilterIsTheLastItemOfTheSegmentsBar() throws {
-        let toolbar = try Self.source("Views/Reader/ReaderToolbar.swift")
-        let quiet = try Self.quietBody(in: toolbar)
-        // The bar follows the spacer, so it is pinned to the far right, and nothing trails it in the content.
-        let spacer = try XCTUnwrap(quiet.range(of: "Spacer(minLength: 0)"))
-        let bar = try XCTUnwrap(quiet.range(of: "SegmentsFilterBar("))
-        XCTAssertLessThan(spacer.lowerBound, bar.lowerBound, "the segments bar must follow the spacer, at the far right")
-        let segments = try Self.source("Views/Segments/SegmentsFilterBar.swift")
-        let metadata = try XCTUnwrap(segments.range(of: "metadataButton ?? AnyView(PaneMetadataButton"))
-        let field = try XCTUnwrap(segments.range(of: "PaneFilterField(text: $filter.query"))
-        XCTAssertLessThan(metadata.lowerBound, field.lowerBound, "Metadata comes before the Filter, which is last")
-        XCTAssertEqual(segments.components(separatedBy: "PaneFilterField(").count - 1, 1, "one Filter field in the segments bar")
+    func testTheFilterIsTheLastControlAtTheFarRight() throws {
+        for hasSegments in [true, false] {
+            let all = drawnControls(hasSegments: hasSegments)
+            let filterID = hasSegments ? "segments.filter.field" : "previewFilterField"
+            let filter = try XCTUnwrap(all.first { $0.id == filterID }, "the Filter is drawn (segments: \(hasSegments))")
+            let metadata = try XCTUnwrap(all.first { $0.id == "previewWhatToShow" })
+            XCTAssertLessThan(metadata.frame.minX, filter.frame.minX, "Metadata comes before the Filter")
+            let others = all.filter { $0.id != filterID && !$0.id.hasPrefix(filterID) && $0.frame.width > 0 }
+            XCTAssertTrue(others.allSatisfy { $0.frame.minX <= filter.frame.minX || $0.frame.maxX <= filter.frame.maxX },
+                          "nothing sits right of the Filter (segments: \(hasSegments))")
+        }
     }
 }
