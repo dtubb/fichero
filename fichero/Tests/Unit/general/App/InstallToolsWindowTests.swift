@@ -1,6 +1,6 @@
 #if os(macOS)
+@testable import Fichero
 import FicheroCore
-@testable import Ficheros
 import Foundation
 import Testing
 
