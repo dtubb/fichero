@@ -243,3 +243,57 @@ def test_a_page_under_a_folder_on_a_gone_drive_is_not_blamed_on_the_drive(client
     r = client.get(f"/api/storage/{route}/{page.id}")
     assert r.status_code == 404
     assert r.json()["reason"] == "no_recorded_file"
+
+
+@pytest.fixture
+def mounted_drive(tmp_path, monkeypatch):
+    """A connected drive named Archive under a stand-in volumes folder, and a sandboxed engine holding no grant."""
+    from fichero_server.media import image_reason
+    from fichero_server.security import security_scoped_access
+
+    volumes = tmp_path / "Volumes"
+    (volumes / "Archive" / "Originals").mkdir(parents=True)
+    monkeypatch.setattr(image_reason, "VOLUMES_ROOT", volumes)
+    monkeypatch.setattr(image_reason, "_engine_is_sandboxed", lambda: True)
+    monkeypatch.setattr(security_scoped_access, "_GRANTED", set())
+    return volumes / "Archive"
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_a_missing_file_on_a_mounted_drive_no_grant_covers_is_access_not_granted(client, db, mounted_drive, route):
+    """A sandboxed engine stats a file outside its grants as not there: on a connected drive that no grant covers,
+    the cause is the missing grant, not a moved file."""
+    doc = _doc(db, str(mounted_drive / "Originals" / "a.jpg"))
+    r = client.get(f"/api/storage/{route}/{doc.id}")
+    assert r.status_code == 404
+    assert r.json()["reason"] == "access_not_granted"
+    assert "grant access" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_a_missing_file_under_a_held_grant_is_moved_or_deleted(client, db, mounted_drive, monkeypatch, route):
+    from fichero_server.security import security_scoped_access
+
+    monkeypatch.setattr(security_scoped_access, "_GRANTED", {str(mounted_drive)})
+    doc = _doc(db, str(mounted_drive / "Originals" / "a.jpg"))
+    r = client.get(f"/api/storage/{route}/{doc.id}")
+    assert r.status_code == 404
+    assert r.json()["reason"] == "moved_or_deleted"
+
+
+def test_a_grant_on_a_sibling_whose_name_is_a_prefix_does_not_cover(mounted_drive, monkeypatch):
+    from fichero_server.media.image_reason import classify_image_unavailable
+    from fichero_server.security import security_scoped_access
+
+    monkeypatch.setattr(security_scoped_access, "_GRANTED", {str(mounted_drive / "Orig")})
+    doc = Document(name="A", file_type=FileType.image, path=str(mounted_drive / "Originals" / "a.jpg"))
+    assert classify_image_unavailable(doc)[0] == "access_not_granted"
+
+
+def test_an_unsandboxed_engine_reads_a_missing_file_on_a_mounted_drive_as_moved(mounted_drive, monkeypatch):
+    """An engine outside the sandbox needs no grant, so a file it cannot find on a connected drive is not there."""
+    from fichero_server.media import image_reason
+
+    monkeypatch.setattr(image_reason, "_engine_is_sandboxed", lambda: False)
+    doc = Document(name="A", file_type=FileType.image, path=str(mounted_drive / "Originals" / "a.jpg"))
+    assert image_reason.classify_image_unavailable(doc)[0] == "moved_or_deleted"
