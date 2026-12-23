@@ -29,10 +29,10 @@ from fichero_server.llm.language_policy import UNKNOWN_LANGUAGE_INSTRUCTION
 from fichero_server.knowledge.mentions import entities_mentioned_in, page_mentions, sync_source_documents
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import EntityType
+from fichero_server.workflows.tools._page_anchor import _exact_places, _fuzzy_anchor
 
 import asyncio
 import dataclasses
-import difflib
 import json
 import logging
 import re as _re
@@ -2154,18 +2154,6 @@ def _temporal_scope(
     return normalized, normalized, t_precision
 
 
-# Fuzzy verbatim anchoring (#4494 follow-up). A model's supporting quote is
-# often a light paraphrase of the page — a dropped "Also", a "Those" the model
-# left out — so an EXACT substring search finds nothing and a genuine statement
-# is orphaned with no page anchor (observed: "believed to be among His Party"
-# vs the page's "Also Believed to be Among Those in His Party"). Rather than
-# reject outright, find the CLOSEST real page span: tokenise both, align with
-# difflib, and if enough of the quote's words land contiguously on the page,
-# anchor to that REAL span. The stored quote is then the page's OWN words (a
-# true substring, so highlight still lands), and the model's version is kept as
-# a labelled `model_paraphrase` signal so nothing pretends it was verbatim.
-_ANCHOR_WORD_RE = _re.compile(r"\S+")
-
 # First-person pronoun subjects, accent-folded. A first-person pronoun subject
 # ("I", "we", "nosotros") in an authored document resolves to the AUTHOR when no
 # nearer antecedent names it — a diary's "I wrote …" is the diarist's statement,
@@ -2190,53 +2178,6 @@ def _is_first_person_subject(subject: str | None) -> bool:
         return False
     folded = _re.sub(r"^(the|el|la|los|las|un|una|a|an)\s+", "", folded)
     return folded in _FIRST_PERSON_PRONOUN_SUBJECTS
-
-
-def _fold_for_anchor(word: str) -> str:
-    """Case-, accent- and edge-punctuation-folded word, for fuzzy alignment."""
-    folded = unicodedata.normalize("NFKD", word)
-    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
-    return folded.casefold().strip(".,;:!?¿¡\"'“”‘’()[]{}")
-
-
-def _fuzzy_anchor(
-    page: str,
-    quote: str,
-    *,
-    min_coverage: float = 0.75,
-    max_span_ratio: float = 3.0,
-) -> tuple[int, int] | None:
-    """Character span of ``page`` best matching ``quote``, or None.
-
-    Word-level difflib alignment on case/accent-folded tokens. Requires at
-    least two quote words (a one-word quote is too weak to anchor without
-    false hits), that ``min_coverage`` of the quote's words align onto the
-    page, and that the matched page window does not balloon past
-    ``max_span_ratio`` × the quote length (which would mean the words matched
-    scattered across unrelated text rather than one contiguous span).
-    """
-    page_words = [(m.start(), m.end()) for m in _ANCHOR_WORD_RE.finditer(page)]
-    page_norm = [_fold_for_anchor(page[s:e]) for s, e in page_words]
-    quote_norm = [
-        folded
-        for folded in (_fold_for_anchor(w) for w in _ANCHOR_WORD_RE.findall(quote))
-        if folded
-    ]
-    if len(quote_norm) < 2 or not page_norm:
-        return None
-    matcher = difflib.SequenceMatcher(a=page_norm, b=quote_norm, autojunk=False)
-    blocks = [b for b in matcher.get_matching_blocks() if b.size]
-    if not blocks:
-        return None
-    matched_words = sum(b.size for b in blocks)
-    if matched_words / len(quote_norm) < min_coverage:
-        return None
-    first_page_word = blocks[0].a
-    last_page_word = blocks[-1].a + blocks[-1].size - 1
-    span_words = last_page_word - first_page_word + 1
-    if span_words > max_span_ratio * len(quote_norm):
-        return None
-    return page_words[first_page_word][0], page_words[last_page_word][1]
 
 
 # A quotation on its own words (`source.extract.quotes-on-their-words`, #5598). The model gives the
@@ -3031,16 +2972,24 @@ def _write_kg_rows(
         model_paraphrase: str | None = None
         fuzzy_paraphrase: str | None = None
         unverified_source_text: str | None = None
+        anchor_state: str | None = None
+        anchor_candidates: list[list[int]] = []
         if raw_source_text:
             # Looked for in the WHOLE page (`page_text`: the grounding text, else the excerpt), never only
             # the stored excerpt, its first 500 characters: a statement later on the page was "not
             # found", so it had no span and could not rest on its line (2026-10-10).
             if page_text:
-                idx = page_text.find(raw_source_text)
-                if idx >= 0:
+                found_at = _exact_places(page_text, raw_source_text)
+                if len(found_at) == 1:
                     verbatim_source_text = raw_source_text
-                    char_start = idx
-                    char_end = idx + len(raw_source_text)
+                    char_start, char_end = found_at[0]
+                    anchor_state = "exact"
+                elif found_at:
+                    # Found more than once: which place the model meant is not known, so no offsets are
+                    # written and every candidate is kept (`etp.statement.quotation-is-checked-exactly`).
+                    verbatim_source_text = raw_source_text
+                    anchor_state = "ambiguous"
+                    anchor_candidates = [list(span) for span in found_at]
                 else:
                     # Exact substring failed. Before refuting the quote, try to
                     # anchor to the CLOSEST real span — a light paraphrase (a
@@ -3057,6 +3006,7 @@ def _write_kg_rows(
                         # We looked, and these words are not on the page. That is
                         # a refuted quote, and the reason #4494 exists.
                         model_paraphrase = raw_source_text
+                        anchor_state = "unplaced"
             else:
                 # We could NOT look — this call has no page text (the
                 # non-paginated extraction path). "Refuted" and "unchecked"
@@ -3076,6 +3026,11 @@ def _write_kg_rows(
         excerpt = verbatim_source_text or predicate or page_excerpt or None
 
         meta: dict[str, Any] = {}
+        if anchor_state:
+            # exact, ambiguous (candidates kept) or unplaced (`etp.statement.ambiguous-and-unplaced-are-outcomes`).
+            meta["anchor_state"] = anchor_state
+        if anchor_candidates:
+            meta["anchor_candidates"] = anchor_candidates
         if verb:
             meta["verb"] = verb
         if obj:
@@ -3132,7 +3087,8 @@ def _write_kg_rows(
             quote_kw = {"quotation_kind": QuotationKind.verbatim, "detect_speaker": False}
         if quote is not None:
             for key in ("source_text", "source_text_anchor", "source_text_anchor_reason",
-                        "model_paraphrase", "source_text_rejected_reason"):
+                        "model_paraphrase", "source_text_rejected_reason", "anchor_state",
+                        "anchor_candidates"):
                 meta.pop(key, None)
             meta.update(quote.meta)
             char_start, char_end = quote.start, quote.end
