@@ -1176,13 +1176,13 @@ def swift_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
 
 
-def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False, area: str = "", core: tuple = ()) -> list[str]:
-    """The rungs a train over `files` runs: the Swift build and tests when Swift changed (`core`: the local Swift packages; a diff under one runs `swift test` there, host-less, and counts as an app change only for the files outside them: local.tests.core-first), the UI pass when the segment editor did, the
+def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False, area: str = "", core: tuple = (), core_run: bool = False) -> list[str]:
+    """The rungs a train over `files` runs: the Swift build and tests when Swift changed (`core`: the local Swift packages; `core_run`, from check_tool.swift_core_required: the diff owes `swift test` there, host-less, and counts as an app change only for the files outside them: local.tests.core-first), the UI pass when the segment editor did, the
     whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners, last. Perf never runs on a train (#8256)."""
     if area == "docs":  # no build, Swift tests, UI, unit tier or perf: the guards its diff touches, the scanners (a token in a .md) and the whole-tests dirs its paths map to
         return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
     swift = work.app_changed([f for f in files if not f.startswith(tuple(p + "/" for p in core))], build_paths)
-    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and swift_changed(files, build_paths)) or (n == "swift-core" and any(f.startswith(tuple(p + "/" for p in core)) for f in files)) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
+    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and swift_changed(files, build_paths)) or (n == "swift-core" and core_run) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
 
 
@@ -1694,7 +1694,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in files_changed(repo, base, h)})
-        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area, tuple(check_tool.swift_packages(repo)))
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area, pk := tuple(check_tool.swift_packages(repo)), check_tool.swift_core_required(files, list(pk)))
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
             canary["t"].start()
