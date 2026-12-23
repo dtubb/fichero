@@ -990,3 +990,29 @@ def annotate(db: Any, plan: dict[str, Any], unfinished: dict[str, dict[str, str]
             card["last_run"], card["last_why"] = outcome["state"], outcome["why"]
             card["note"] = f"{outcome['state']} last time (step {sid}: {outcome['why']}); runs again: {card['note']}"
     return plan
+
+
+def explicit_done_skips(plan: dict[str, Any], steps: Any, redo: set[str] | None = None) -> list[str]:
+    """Start given explicit steps (#8462, `recipes.start-explicit-steps-run-or-say-skipped`): a run card whose every step
+    the person named, and that is done on every one of its pages, is skipped and said as "skipped: already done on N pages
+    (use --redo)" in the plan's `skipped`; the others run, and a step named to redo runs again. Returns the sentences;
+    the cards left out are taken off `runs` and `workflows`."""
+    if not steps:
+        return []
+    named = set(steps)
+    said: list[str] = []
+    kept: list[dict[str, Any]] = []
+    for card in plan.get("runs", []):
+        sids = list(card.get("steps") or [])
+        done, of = card.get("done"), card.get("of")
+        if sids and set(sids) <= named and not (redo and redo.intersection(sids)) and done is not None and of and done >= of:
+            why = f"skipped: already done on {done} {'page' if done == 1 else 'pages'} (use --redo)"
+            plan.setdefault("skipped", []).append({"step": sids[0], "why": why, "fix": None})
+            said.append(why)
+        else:
+            kept.append(card)
+    if said:
+        plan["runs"] = kept
+        plan["workflows"] = [r for r in kept if r.get("card") == "workflow"]
+    return said
+

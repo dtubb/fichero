@@ -2369,12 +2369,13 @@ _PLAN_READS: ContextVar[dict | None] = ContextVar("start_plan_reads", default=No
 def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list[str] | tuple[str, ...] = (),
                 first_pages: Optional[int] = None, memo: Optional[dict] = None,
                 steps: Optional[list[str] | tuple[str, ...]] = None,
-                documents: Optional[list[str]] = None, model: Optional[str] = None) -> dict[str, Any]:
+                documents: Optional[list[str]] = None, model: Optional[str] = None,
+                redo: Optional[list[str]] = None) -> dict[str, Any]:
     """The Start plan, over the whole project, one folder's live pages or the chosen `documents` (#6811) (`source.recipe.folder-scoped-start`).
     LookupError for a folder not in the project. `memo`: another plan's reads of the library in this same request, kept: the
     setup, the jobs, the caps and the spending are read fresh every time."""
     from fichero_server.recipes import runner
-    from fichero_server.recipes.done import annotate, material, pages_for
+    from fichero_server.recipes.done import annotate, explicit_done_skips, material, pages_for
     from fichero_server.recipes.layers import addable_now, explain
     from fichero_server.recipes.project import read_proposed, read_start
     from fichero_server.recipes.answers import spend_cap
@@ -2472,6 +2473,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
         # on nothing and failed each, "not run on 1 of 0 folders").
         plan["refusals"] = [*plan["refusals"], NO_MATERIAL]
     annotate(db, plan, unfinished, within, memo=memo)
+    plan["done_skips"] = explicit_done_skips(plan, steps, redo=set(redo or ()))  # named steps done already say so (#8462)
     return plan
 
 
@@ -2802,7 +2804,7 @@ async def start_project(
     return StartPlan(**await asyncio.to_thread(lambda: _as_started(
         db, _start_plan(db, folder_id, clusters=clusters, memo=reads,
                         **only_if_set(first_pages=first, steps=(request.steps if request else None) or None,
-                                      documents=documents, model=request.model if request else None)), reads)),
+                                      documents=documents, model=request.model if request else None, redo=redo or None)), reads)),
                      from_tries=from_tries[0])
 
 
@@ -3175,7 +3177,7 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
         try:
             plan = _start_plan(db, params.folder_id, clusters=params.clusters, memo=_PLAN_READS.get(),
                                **only_if_set(first_pages=params.first_pages, steps=params.steps or None,
-                                             documents=params.documents, model=params.model))
+                                             documents=params.documents, model=params.model, redo=params.redo or None))
         except LookupError as exc:  # a folder not in the project
             raise ValueError(str(exc)) from exc
         if params.segments:
@@ -3184,6 +3186,8 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
             raise ValueError(NO_MATERIAL)
         if plan["refusals"]:
             raise ValueError("Start is refused: " + "; ".join(plan["refusals"]))
+        if plan.get("done_skips") and not plan["runs"]:  # every named step is done: none runs, and Start says so (#8462)
+            raise ValueError("Start is refused: " + "; ".join(plan["done_skips"]))
         if plan["runs"] and not params.redo and all(r.get("of") and r.get("done") is not None and r["done"] >= r["of"]
                                                     for r in plan["runs"]):  # a redo runs what is done on purpose (#6811)
             raise ValueError("Start is refused: " + plan["runs"][0]["note"])
