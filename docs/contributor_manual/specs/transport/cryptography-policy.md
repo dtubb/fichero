@@ -84,7 +84,7 @@ nothing is switched off before its replacement has shipped and been seen working
 | Passwords | scrypt | `fichero-server/src/fichero_server/security/accounts.py:44-52` | Fichero |
 | Session and device tokens at rest | SHA-256 of the token | `fichero-server/src/fichero_server/security/accounts.py:99-102` | Fichero |
 | Audit chain | HMAC with SHA-256 | `fichero-server/src/fichero_server/actions/audit_chain.py:26-27` | Fichero |
-| SHA-1 and MD5 | 57 `hashlib.sha1(` or `hashlib.md5(` calls in the engine, CLI, MCP, builder and scripts (tests left out), 1 of them passing `usedforsecurity=False`; 1 `Insecure.MD5` call in the app (`fichero/fichero/Models/PaneList.swift:14`) | counted with `git grep` on 2026-12-04 | Fichero |
+| SHA-1 and MD5 | 57 `hashlib.sha1(` or `hashlib.md5(` calls in the engine, CLI, MCP, builder and scripts (tests left out), 1 of them passing `usedforsecurity=False`; 1 `Insecure.MD5` call in the app (`fichero/fichero-core/Sources/FicheroCore/PaneList.swift:14`) | counted with `git grep` on 2026-12-04 | Fichero |
 | Code signing and notarization | the platform's | Apple's tools | the platform |
 
 The table above is written by hand. `crypto.inventory.one-table` replaces it with one that a check keeps true.
