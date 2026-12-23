@@ -199,7 +199,7 @@ of about one day.
 - `kg.lang.unvocalised-forms-meet` — **[GAP]** (#8183) merge compares names with vowel points stripped by the one fold,
   driven by per-script data. Acceptance: a Hebrew name pointed and unpointed are proposed as one entity, and each
   mention keeps its written form.
-- `kg.lang.spans-inside-words` — **[GAP]** (#8183) an entity span may start or end inside a whitespace word, and merge
+- `kg.lang.spans-inside-words` — **[GAP]** (#8183; reconciled with `etp.extract.grounding-is-a-verbatim-slice-with-offsets` by `graph.ground.span-inside-a-word` in `kg/generic-graph.md`, #8479) an entity span may start or end inside a whitespace word, and merge
   compares lemmas. Acceptance: a Quechua fixture with `Cuzcopi` and `Cuzco` gives one place with two mentions.
 - `kg.lang.indic-marks-are-kept` — **[GAP]** (#8183) matching keys for merge and dedupe never strip a mark that
   changes a word in its script: Indic vowel signs, nukta, virama, and the zero-width joiner and non-joiner that
@@ -235,7 +235,7 @@ of about one day.
   and punctuation, a supplementary Han character, a decomposed accent, a contraction) gives the same spans in the
   engine and the app, renders with isolates in the web pane, and `del` gives two tokens with one shared span.
   *Test:* test_language_display_and_segmentation.py; LanguageDisplayTests.swift.
-- `kg.lang.matrix-scored` — **[GAP]** (#8183) the bench writes one cell per language, step and dataset, with the model,
+- `kg.lang.matrix-scored` — **[GAP]** (#8183; extended across languages and genres by `graph.measure.cross-language-and-genre` in `kg/generic-graph.md`, #8479) the bench writes one cell per language, step and dataset, with the model,
   the dataset version and the date. Acceptance: a run over two languages and two steps leaves four cells, each with
   those four facts.
 - `kg.lang.tier-computed` — **[GAP]** (#8183) a language's tier per step is computed from the matrix and the floors,
