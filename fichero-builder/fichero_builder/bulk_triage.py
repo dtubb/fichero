@@ -38,11 +38,11 @@ def _gh(gh, root, *args) -> str:
     return r.stdout
 
 
-def decision(gh, root, d: dict, cls: str, own: dict) -> closure.Decision:
+def decision(gh, root, d: dict, cls: str, own: dict, visible: bool = False) -> closure.Decision:
     """#8414: the one closure decision on labels read now; `fixed` is a claim the work is done, so the owning bullets decide
-    (`own`: closure.owning, read once per pass)."""
+    (`own`: closure.owning, read once per pass); `visible` work is never commented or closed (complete: label-test)."""
     labels = _gh(gh, root, "issue", "view", str(d["issue"]), "--json", "labels", "--jq", ".labels[].name").split()
-    return closure.decide(labels=labels, why="done" if cls == "fixed" else cls, behaviours=own.get(d["issue"], []))
+    return closure.decide(labels=labels, why="done" if cls == "fixed" else cls, behaviours=own.get(d["issue"], []), visible=visible)
 
 
 def norm(title: str) -> str:
@@ -388,11 +388,10 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -
             _gh(gh, root, "issue", "edit", str(d["issue"]), "--title", d["new_title"])
             _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Retitled by the backlog triage (residue): {d['evidence']}.\nIt was: {d['title']}\n\n{undo_line}")
             journal.append("triage-bulk", what="retitled", batch=bid, issue=d["issue"], cls=d["class"], was=d["title"], title=d["new_title"])
-        elif d["class"] == "fixed" and only_class and d["issue"] in seen:
-            _gh(gh, root, "issue", "edit", str(d["issue"]), "--add-label", "landed")
-            _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Done work the person sees ({d['evidence']}): it closes with the release that carries it.\n\n{undo_line}")
-            journal.append("triage-bulk", what="labelled", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"])
-        elif (dec := decision(gh, root, d, d["class"], own)).action != "close":
+        elif (dec := decision(gh, root, d, d["class"], own, visible=d["class"] == "fixed" and d["issue"] in seen)).action == "label-test":
+            _gh(gh, root, "issue", "edit", str(d["issue"]), "--add-label", closure.HOLD_LABEL)  # rule (3): no comment; only the owner closes it
+            journal.append("triage-bulk", what="labelled", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], label=closure.HOLD_LABEL)
+        elif dec.action != "close":
             journal.append("triage-bulk", what="held", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], detail=dec.comment or "labelled needs-your-test")
             held += 1
             continue
@@ -449,8 +448,9 @@ def undo(root, bid: str, gh: str = "gh") -> int:
             _gh(gh, root, "issue", "edit", str(r["issue"]), "--title", r["was"])
             _gh(gh, root, "issue", "comment", str(r["issue"]), "--body", f"Title restored: batch {bid} of the backlog triage was undone.")
         elif r["what"] == "labelled":
-            _gh(gh, root, "issue", "edit", str(r["issue"]), "--remove-label", "landed")
-            _gh(gh, root, "issue", "comment", str(r["issue"]), "--body", f"Label `landed` removed: batch {bid} of the backlog triage was undone.")
+            _gh(gh, root, "issue", "edit", str(r["issue"]), "--remove-label", r.get("label", "landed"))  # older rows labelled `landed`
+            if r.get("label", "landed") == "landed":  # a needs-your-test label went on with no comment, and comes off with none
+                _gh(gh, root, "issue", "comment", str(r["issue"]), "--body", f"Label `landed` removed: batch {bid} of the backlog triage was undone.")
         else:
             _gh(gh, root, "issue", "reopen", str(r["issue"]), "--comment", f"Reopened: batch {bid} of the backlog triage was undone.")
         journal.append("triage-bulk", what="reopened", batch=bid, issue=r["issue"])

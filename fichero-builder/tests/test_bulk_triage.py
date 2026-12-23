@@ -284,7 +284,7 @@ def test_the_sweep_of_part_of_issues_plans_only_the_named_ones_and_applies_only_
     r = bt.apply(tmp_path, ask=lambda p: "AGREE\nok", only_class="fixed")
     assert r["closed"] == 2 and not [a for a in calls if a[:3] == ("issue", "close", "3")], "only the fixed class"
     assert [a for a in calls if a[:2] == ("issue", "close")][0][2] == "1"
-    assert ("issue", "edit", "2", "--add-label", "landed") in calls and not [a for a in calls if a[:3] == ("issue", "close", "2")]
+    assert ("issue", "edit", "2", "--add-label", closure.HOLD_LABEL) in calls and not [a for a in calls if a[:3] == ("issue", "close", "2")]
     assert any(x.get("what") == "labelled" and x["issue"] == 2 for x in journal.read())
 
 
@@ -298,5 +298,23 @@ def test_a_labelled_issue_is_not_taken_again_by_the_next_apply_and_undo_removes_
     monkeypatch.setattr(landed, "visible_issues", lambda gh, numbers, files: {2})
     r = bt.apply(tmp_path, ask=lambda p: "AGREE\nok", only_class="fixed")
     assert bt.apply(tmp_path, ask=lambda p: "AGREE\nok", only_class="fixed")["batch"] == "", "the second apply has nothing left"
-    assert len([a for a in calls if a[:2] == ("issue", "comment")]) == 1
-    assert bt.undo(tmp_path, r["batch"]) == 1 and ("issue", "edit", "2", "--remove-label", "landed") in calls
+    assert len([a for a in calls if a[:2] == ("issue", "comment")]) == 0
+    assert bt.undo(tmp_path, r["batch"]) == 1 and ("issue", "edit", "2", "--remove-label", closure.HOLD_LABEL) in calls
+
+
+def test_visible_fixed_work_goes_through_the_closure_decision_label_test_no_comment_no_close(tmp_path, monkeypatch):
+    """#8414 rule (3): the backlog triage asks closure.decide for work the person sees (--only-class fixed): complete, it gets
+    needs-your-test and no comment; an unfinished owning bullet or a needs-your-test label holds it with nothing written."""
+    from fichero_builder import landed
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / "harness.toml").write_text('[models]\nreviewer_fast = { provider = "claude-code", model = "sonnet" }\n')
+    bt.plan_path().write_text(json.dumps({"decisions": [{"issue": n, "title": f"t{n}", "class": "fixed", "evidence": f"e{n}", "action": "close"} for n in (2, 5, 6)]}))
+    calls = []
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or (("needs-your-test" if a[2] == "6" else "") if "labels" in a else '{"body": "b"}'))
+    monkeypatch.setattr(landed, "visible_issues", lambda gh, numbers, files: {2, 5, 6})
+    monkeypatch.setattr(closure, "owning", lambda root=None, flipped=(): {5: [("a.b", "[GAP]")]})
+    r = bt.apply(tmp_path, ask=lambda p: "AGREE\nok", only_class="fixed")
+    writes = [a for a in calls if a[:2] != ("issue", "view")]
+    assert writes == [("issue", "edit", "2", "--add-label", closure.HOLD_LABEL)], "one label, no comment, no close, nothing on 5 or 6"
+    assert (r["closed"], r["held"]) == (1, 2)
+    assert bt.undo(tmp_path, r["batch"]) == 1 and calls[-1] == ("issue", "edit", "2", "--remove-label", closure.HOLD_LABEL), "undo removes it, no comment"
