@@ -829,7 +829,8 @@ places this spec's earlier behaviours (sections 1 to 10), one step per group of 
 
 #### Step 2.2 — The taxonomy is a tree of kinds; a person is never under a thing
 - Behaviours: `proto.taxonomy.is-the-prototype-tree`, `proto.taxonomy.edits-keep-what-rests-on-them`, `proto.taxonomy.category-is-proposed-and-a-person-accepts`, `ontology.things.categories-are-the-historians`, `kg.card.person-is-never-under-thing`
-- Tests: test_taxonomy_is_the_prototype_tree.py, test_taxonomy_edits.py, test_category_proposals.py, test_person_never_under_thing.py (to write)
+- Tests: test_taxonomy_is_the_prototype_tree.py, test_category_proposals.py, test_person_never_under_thing.py, test_taxonomy_actions.py
+- Built: `models/entity_taxonomy.py` (the closed kinds, the memberships and their counts), `actions/taxonomy.py` (set kinds, propose, decide, restore: audited and undoable). Read and written at `GET /api/taxonomy/kinds`, `GET /api/taxonomy/trees/{tree}` (a tree with its accepted, beneath and proposed counts), `PUT /api/taxonomy/entities/{entity_id}/kinds`, `POST /api/taxonomy/entities/{entity_id}/memberships` and `POST /api/taxonomy/entities/{entity_id}/memberships/decision`; `GET /api/taxonomy/starter-trees` lists the shipped starter trees (`knowledge/starter_trees.py`, offered and copied only when a person asks), `POST /api/taxonomy/starter-trees/{tree_id}/import` copies one through the audited `classification.create`, and `POST /api/taxonomy/category-decision` (body: `category_key`, `accept`) accepts or rejects every proposal in a category and beneath it. Not built: a gate on a model's kinds and categories in extraction (nothing in extraction proposes a membership yet), a merge of two categories as one audited action. The trees are made and edited through `/api/classifications` (dimensions `thing_category`, `person_category`; a run's or the agent's account is refused there). The app reaches them in Step 4.1.
 - Depends on: 2.1
 - Size: M
 
@@ -893,7 +894,8 @@ places this spec's earlier behaviours (sections 1 to 10), one step per group of 
 
 #### Step 4.1 — The card in the Inspector and at the head of the life page; the taxonomy browser
 - Behaviours: `kg.card.shown-and-edited-where-the-entity-is`, `proto.taxonomy.browser-is-a-table-with-counts`
-- Tests: EntityCardSectionTests.swift, TaxonomyBrowserTests.swift (to write)
+- Tests: EntityCardSectionTests.swift, TaxonomyBrowserTests.swift
+- What the person sees: the menu command Page and Project > Categories… opens a sheet over the Library with a table of the project's categories (a switch between things and people), each at its depth with the count in it, the count with those beneath it, and the count only proposed (`Views/Library/Taxonomy/TaxonomyBrowserView.swift`, rows from `TaxonomyTable`); a retired category carries the word "(retired)", not only a muted colour. While the rows load it shows a progress indicator; with no categories it says "No categories yet…"; if the read fails it says the categories could not be read. Not built: choosing a category to see its members, accepting or rejecting from the table, editing the tree there. Not verified: the Swift builds and tests were red on the base here, so the view has not been compiled.
 - Depends on: 2.4, 3.1
 - Size: M
 

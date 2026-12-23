@@ -823,10 +823,12 @@ its line or words. It is built on this spec's two records and adds none. The pat
   thing is created only through a row's `entity_ref` field or by a person, never by the names step; a work is a
   `Reference`, not a new entity type. Code today: `EntityType` (`models/knowledge.py`) is person, location,
   organization, event, concept, citation, other. *Test (to write):* test_entity_kinds_things_and_works.py.
-- `kg.card.person-is-never-under-thing` — **[GAP]** (#1678, #4953 → #NEW-5) an entity of type person cannot be given
+- `kg.card.person-is-never-under-thing` — **[PARTIAL]** (#1678, #4953 → #NEW-5) an entity of type person cannot be given
   a kind beneath `thing`, and a kind beneath `thing` cannot be given a person, by a person, a run or an import; the
   refusal says why; counts and sums of things leave rows whose entity is a person out unless the view asks for them
-  and names them on its face. *Test (to write):* test_person_never_under_thing.py.
+  and names them on its face. *Built:* the refusal, with its reason, by a person, a run or an import (`propose_membership`,
+  `check_parent`, `classifications.py`). *Not built:* leaving person rows out of counts of things.
+  *Test:* test_person_never_under_thing.py.
 - `kg.card.enslavement-is-an-event-the-source-asserts` — **[GAP]** (#1678, #5340 → #NEW-19) (ruled by the owner,
   2026-11-30) that a person was held in slavery, valued, sold, leased, bequeathed or freed is an event of a
   project-owned kind whose statements give the person the role of the person held and, where the source gives

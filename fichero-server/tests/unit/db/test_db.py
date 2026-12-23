@@ -2904,6 +2904,10 @@ class TestEmbeddingsModelLoading:
             lambda _space: None,
         )
         monkeypatch.delenv("FICHERO_EMBED_MODEL", raising=False)
+        # The machine's shared model store may already hold the model's one folder (#6591); then the load
+        # reads fastembed's model list from the fake above. Load through the fake, as on a machine without it.
+        from fichero_server.db import embed_process
+        monkeypatch.setattr(embed_process, "one_folder_ready", lambda *_args: False)
         db_embeddings_module._EMBEDDER_CACHE.clear()
 
         temp_db._embedder = None
