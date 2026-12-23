@@ -607,7 +607,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   `EngineRestartPolicy` and `StaleEngineSweep`. The app builds, the hosted tests are green without them, and `swift test`
   is green with them (#1944).
   Built: the thirteen sources are under `fichero/fichero-core/Sources/FicheroCore/` and their thirteen suites under
-  `fichero/fichero-core/Tests/FicheroCoreTests/` (`SelectionGrammarTests.swift` first); `CoreTestTags.swift` holds the
+  `fichero/fichero-core/Tests/FicheroCoreTests/` (`fichero/fichero-core/Tests/FicheroCoreTests/SelectionGrammarTests.swift` first); `CoreTestTags.swift` holds the
   tag the hosted tree's `TestTags.swift` also declares, under a name no test file shares (#8260).
 - `code-org.core.cluster-engine-client` [GAP] — The client glue and the small shared rules every other cluster
   names: `Services/APIClient*.swift`, `EngineConfig`, `ChangeStreamTransport`, `LibraryChangeStream`,
