@@ -6106,7 +6106,7 @@ def real_procs(root) -> Procs:
         # #6589: its own session, so launchd's kill of the loop job (kickstart -k) never reaches the worker's tmux server
         # #6869: the worker starts in a directory it made (the workroot is world-writable), and its TMPDIR and pytest's basetemp are inside it
         own = shlex.quote(str(Path(j.workroot) / f"work-{lane['id']}"))
-        env = f"export TMPDIR={own}/tmp PYTEST_ADDOPTS=--basetemp={own}/tmp/pytest PYTHONPYCACHEPREFIX={own}/pycache"  # 12-18: no pyc in a pin
+        env = f"export TMPDIR={own}/tmp PYTEST_ADDOPTS=--basetemp={own}/tmp/pytest PYTHONPYCACHEPREFIX={own}/pycache PYTHONDONTWRITEBYTECODE=1"  # 12-18, #8212: no pyc in a pin
         return subprocess.Popen([j.sudo, "-n", "-H", "-u", j.user, "sh", "-c", f"mkdir -p {own}/tmp && [ -d {own} ] && [ ! -L {own} ] && [ -O {own} ] && cd {own} && {env} && {cmd}"],
                                 stdout=log, stderr=log, stdin=subprocess.DEVNULL, start_new_session=True,
                                 cwd=j.workroot)  # the sudo'd shell inherits this directory: the owner's own may be unreadable to the worker (getcwd failed 2026-12-06)

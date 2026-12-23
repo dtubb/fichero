@@ -870,3 +870,22 @@ def test_pinned_script_runs_pass_dash_B():
     scripts_dir = Path(start_tool.__file__).parent / "scripts"
     for name in ("harness_policy_hook.py", "harness_handoff_hook.py", "harness_start.py"):  # the hooks keep their script second in argv, so they set it themselves
         assert "sys.dont_write_bytecode = True" in (scripts_dir / name).read_text()
+
+
+def test_an_older_pinned_copy_that_cannot_be_removed_is_a_warning_not_a_refusal(monkeypatch, tmp_path, capsys):
+    """#8212: the push already reached origin; a __pycache__ the owner cannot delete must not end the landing REFUSED (pinned)."""
+    monkeypatch.setattr(landed, "pinned_worktrees", lambda repo: {"pinned-old": str(tmp_path / "pinned-old")})
+    monkeypatch.setattr(landed, "pins_in_use", lambda: set())
+    monkeypatch.setattr(landed, "_newest_pins", lambda repo, n: [])
+    calls = []
+
+    def fake_git(repo, *a):
+        calls.append(a)
+        if a[:2] == ("worktree", "remove"):
+            return subprocess.CompletedProcess(a, 1, "", "cannot remove: Permission denied")
+        return subprocess.CompletedProcess(a, 0, "pinned-old\n" if a[0] == "branch" and "--list" in a else "", "")
+    monkeypatch.setattr(landed, "_git", fake_git)
+    monkeypatch.setattr(landed, "_remove_worktree", lambda repo, path: landed._ok(fake_git(repo, "worktree", "remove", path), "worktree remove"))
+    landed.pin(tmp_path, "a" * 40, tmp_path / "pins")
+    assert "older pinned copy pinned-old not removed" in capsys.readouterr().err
+    assert not any(a[:2] == ("branch", "-D") for a in calls)
