@@ -39,7 +39,6 @@ private final class RecordingEngine: EngineAccessGranting {
 @MainActor
 @Suite(.serialized)
 struct OriginalsGrantSweepTests {
-    private static let key = "FolderAccessBookmarks"
     private static let missing = """
     {"pages": 1486, "folders": ["/Volumes/Archive/Originals/Series 1/Box 12"], "ids": ["p1"],
      "sentence": "1486 pages' originals are not where this project says."}
@@ -48,28 +47,20 @@ struct OriginalsGrantSweepTests {
     {"pages": 0, "folders": [], "ids": [], "sentence": "All 1,486 originals were found."}
     """
 
-    /// Runs `body` with these bookmarks stored and a recording engine, then puts back what was there.
-    private func withStored(_ paths: [String], _ body: (RecordingEngine) async -> Void) async {
-        let defaults = UserDefaults.standard
-        let saved = defaults.dictionary(forKey: Self.key)
-        let savedEngine = FolderAccessManager.shared.engineAccessService
-        let engine = RecordingEngine()
-        defaults.set(Dictionary(uniqueKeysWithValues: paths.map { ($0, Data($0.utf8)) }), forKey: Self.key)
-        FolderAccessManager.shared.engineAccessService = engine
-        await body(engine)
-        FolderAccessManager.shared.engineAccessService = savedEngine
-        if let saved { defaults.set(saved, forKey: Self.key) } else { defaults.removeObject(forKey: Self.key) }
-    }
-
     @Test("a stored grant holding a missing original's folder is sent; one holding none of them is not")
     func theGrantsHoldingTheFoldersAreSent() async {
-        await withStored(["/Volumes/Archive", "/Volumes/Arch", "/Volumes/Work/Libraries"]) { engine in
-            let granted = await FolderAccessManager.shared.regrantStoredFolders(
-                holding: ["/Volumes/Archive/Originals/Series 1/Box 12"]
-            )
-            #expect(granted == 1)
-            #expect(engine.granted == ["/Volumes/Archive"], "a grant on `Arch` does not hold `Archive`")
+        let saved = FolderAccessManager.shared.engineAccessService
+        defer { FolderAccessManager.shared.engineAccessService = saved }
+        let engine = RecordingEngine()
+        FolderAccessManager.shared.engineAccessService = engine
+        let stored = ["/Volumes/Archive", "/Volumes/Arch", "/Volumes/Work/Libraries"].reduce(into: [String: Data]()) {
+            $0[$1] = Data($1.utf8)
         }
+        let granted = await FolderAccessManager.shared.regrant(
+            stored: stored, holding: ["/Volumes/Archive/Originals/Series 1/Box 12"]
+        )
+        #expect(granted == 1)
+        #expect(engine.granted == ["/Volumes/Archive"], "a grant on `Arch` does not hold `Archive`")
     }
 
     @Test("a project opened with its originals missing sends their folders' grants and asks again")

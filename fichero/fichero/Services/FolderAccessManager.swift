@@ -513,9 +513,14 @@ class FolderAccessManager {
     /// stored bookmark that is one of `folders` or holds one is handed to the running engine; returns how many the
     /// engine took.
     func regrantStoredFolders(holding folders: [String]) async -> Int {
-        let all = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] ?? [:]
+        let stored = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] ?? [:]
+        return await regrant(stored: stored, holding: folders)
+    }
+
+    /// `regrantStoredFolders` over the given stored bookmarks (path: bookmark).
+    func regrant(stored: [String: Data], holding folders: [String]) async -> Int {
         var granted = 0
-        for (path, bookmark) in all where Self.grantCoversALibrary(path, libraryPaths: folders) {
+        for (path, bookmark) in stored where Self.grantCoversALibrary(path, libraryPaths: folders) {
             // A refusal is logged and surfaced by grantEngineAccess; the others are still sent.
             if (try? await grantEngineAccess(path: path, bookmark: bookmark)) != nil { granted += 1 }
         }
