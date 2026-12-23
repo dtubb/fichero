@@ -42,6 +42,12 @@ final class FicheroAppDelegateTests: XCTestCase {
     func testTheTestHostOpensNoWindowAtLaunch() {
         let shown = NSApplication.shared.windows.filter { $0.isVisible && ($0.identifier?.rawValue.hasPrefix("main") ?? false) }
         XCTAssertEqual(shown.map { $0.identifier?.rawValue ?? "" }, [], "the test host launched with its main window open (#8510)")
+        XCTAssertFalse(FicheroAppDelegate().applicationShouldOpenUntitledFile(NSApplication.shared))
+    }
+
+    func testAPersonsLaunchStillOpensTheMainWindow() {
+        XCTAssertTrue(FicheroAppDelegate.opensWindowAtLaunch(underTests: false))
+        XCTAssertFalse(FicheroAppDelegate.opensWindowAtLaunch(underTests: true))
     }
 }
 #endif
