@@ -454,7 +454,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   (dispatch arguments, no run started, queued run, infrastructure end, a hosted red is the Mac's to judge, no changed test, report agreement).
 
 - `local.throughput.hosted-train-track` [PARTIAL] (#7762) — `[train].hosted_track` = `off` (default) | `report` | `on`, and
-  `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no second train does, `on` boards that many waiting steps
+  `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no hosted train does (a running second train does not shut it out), `on` boards that many waiting steps
   that touch no app file (`touches_app`) as a train of their own, id suffix `-h`, merged onto the local train's candidate so the two never
   conflict on merge order (`_pick_train(..., hosted=True)`; the local train's `train_base` rule makes it land only after the train ahead
   lands, and rebuilds it onto the new base when that one goes red). `hosted_track.run` pushes the candidate to

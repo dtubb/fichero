@@ -4144,7 +4144,7 @@ HOSTED_REPORTED: set = set()  # first trains whose candidate the hosted track al
 
 def _hosted_track(procs: Procs):
     """local.throughput.hosted-train-track, while a local train runs: "report" starts the hosted run of the local candidate once per
-    train; "on", with no second train running and at least [train].hosted_min_steps steps waiting, boards them (steps that touch no app
+    train; "on", with no hosted train running and at least [train].hosted_min_steps steps waiting, boards them (steps that touch no app
     file) on the local candidate. (candidate, pick) or None."""
     mode, tid = TRAIN[0].hosted_track, FIRST_TID[0]
     cand = train.CAND.get(tid)
