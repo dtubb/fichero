@@ -418,10 +418,11 @@ class TrainingTree(BaseModel):
 @router.get("/tree", response_model=TrainingTree, summary="The project's training tree: each row's state and the editors' truth")
 async def training_tree(offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=100),
                         db: Database = Depends(get_library_database)) -> TrainingTree:
-    from fichero_server.api.routes.system.recipes import _library
+    from pathlib import Path
+
     from fichero_server.training.tree import training_tree as read_tree
 
-    return TrainingTree(**read_tree(db, _library(db), offset=offset, limit=limit))
+    return TrainingTree(**read_tree(db, Path(db.path).parent, offset=offset, limit=limit))
 
 
 class StepTrend(BaseModel):
