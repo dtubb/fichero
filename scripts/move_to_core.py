@@ -21,7 +21,7 @@ A file is refused (nothing moves, every reason printed) when:
   - a destination exists already.
 `--promote` is the preparatory step: it adds `public` to every declaration that lacks an access word and writes a `public init` (same
 labels, order and defaults as the memberwise one) for each struct that relies on the memberwise init; commit it, and the app's own build
-and tests, before the move. A tag a suite uses (`.tags(.x)`) must be declared in `Tests/FicheroCoreTests/TestTags.swift`.
+and tests, before the move. A tag a suite uses (`.tags(.x)`) must be declared in `Tests/FicheroCoreTests/CoreTestTags.swift`.
 `--check` judges and prints, and moves nothing. Exit 1 is a refusal.
 """
 from __future__ import annotations
@@ -157,10 +157,10 @@ def plan(root: Path, files: list[str]) -> tuple[list[tuple[str, str]], list[str]
             tcode = strip_comments_and_strings((root / found[0]).read_text(encoding="utf-8"))
             why += _imports_problems(tcode, found[0])
             tags = set(re.findall(r"\.tags\(([^)]*)\)", tcode))
-            declared = (root / TESTS / "TestTags.swift")
+            declared = (root / TESTS / "CoreTestTags.swift")
             known = set(re.findall(r"@Tag\s+static\s+var\s+(\w+)", declared.read_text(encoding="utf-8"))) if declared.is_file() else set()
             for tag in sorted({t.strip().lstrip(".") for group in tags for t in group.split(",")} - known):
-                why.append(f"{found[0]}: uses .tags(.{tag}), declared in the hosted target and not in {TESTS}/TestTags.swift")
+                why.append(f"{found[0]}: uses .tags(.{tag}), declared in the hosted target and not in {TESTS}/CoreTestTags.swift")
             pair.append((found[0], f"{TESTS}/{suite}"))
         why += [f"{new}: exists already" for _old, new in pair if (root / new).exists()]
         moves += pair
