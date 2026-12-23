@@ -323,6 +323,7 @@ def reference_page(db: Any, page_id: str, checked: str | None) -> tuple[dict[str
     """(the page's checked lines, photograph and trust; or None with why)."""
     from fichero_server.checking.line_check import page_lines
     from fichero_server.models import Document
+    from fichero_server.formats import InvalidExport
     from fichero_server.page_export import ExportRefused, export_page
     from fichero_server.training.kraken_set import line_flag
 
@@ -341,7 +342,7 @@ def reference_page(db: Any, page_id: str, checked: str | None) -> tuple[dict[str
         return None, "its photograph is not on this Mac"
     try:
         xml = export_page(db, page_id, "pagexml", pass_id=chosen.id, reading_level="as_written").data.decode("utf-8")
-    except ExportRefused as exc:
+    except (ExportRefused, InvalidExport) as exc:  # one page that cannot be exported is left out, never fatal (#8471)
         return None, str(exc)
     lines = [ln for ln in page_lines(xml) if line_flag(ln["text"], False) is None]
     trust = trust_of(chosen)

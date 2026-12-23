@@ -191,11 +191,19 @@ def counted(db: Any) -> dict[str, Any]:
     from fichero_server.recipes.bakeoff import ground_truth, unmarked_import_pages
     from fichero_server.training.yolo_set import REGION_KINDS
 
-    pages, _ = ground_truth(db, None)
+    pages, left_out = ground_truth(db, None)
     regions = {s.document_id for s in db.query_fields(Segment, ("document_id", "kind"), provenance_kind="human", deleted_at=None)
                if s.kind in REGION_KINDS}
-    return {"pages": pages, "unmarked": unmarked_import_pages(db), "region_pages": len(regions),
+    return {"pages": pages, "left_out": left_out, "unmarked": unmarked_import_pages(db), "region_pages": len(regions),
             "teacher": _teacher(db), "scope_ids": _roots(db)}
+
+
+def uncounted_sentence(left_out: list[dict[str, str]]) -> str | None:
+    """"N pages could not be counted: <reason>" for the pages the ground-truth count skipped; None when none."""
+    if not left_out:
+        return None
+    reasons = ", ".join(dict.fromkeys(str(p["why"]) for p in left_out))
+    return f"{_plural(len(left_out), 'page')} could not be counted: {reasons}"
 
 
 def _teacher(db: Any) -> str | None:
