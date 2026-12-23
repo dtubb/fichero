@@ -77,7 +77,7 @@ known, `iso639_3`, `glottocode`, `is_historical`). The project's languages are I
 
 Loove names tokenizers by Hugging Face repo id; the catalogue (`Card`) names readers by card id, with `card.pin["hf"]` for
 the weights' repo (`recipes/assemble.py`). The map is a reviewed table in the repository
-(`recipes/seed/loove-models.yaml`): `card id` to `Loove model id`, one line each, with `same-tokenizer-as` where a
+(a `loove-models` YAML in the recipes seed folder): `card id` to `Loove model id`, one line each, with `same-tokenizer-as` where a
 quantised or fine-tuned copy shares the base's tokenizer (named, not guessed from the name). A card with no line has no
 band ("unknown"). Cloud models use the provider's id as Loove spells it (`normalized_model_id`). A Kraken reader has no
 tokenizer: its fact is the codec against the glyph inventory (Step 2.3 of `recipe-designer.md`), a different source with
@@ -136,7 +136,7 @@ your pages". A recipe re-read later still says which basis it had then.
 ## 5. Evidence: does coverage predict reading quality? — [GAP] `loove.evidence.coverage-vs-cer`
 
 A table, regenerated from data, never a hand-typed claim: for each (reader, script) with a measured CER in the read-any-hand
-bake-off (`Measurement`, `recipes/seed/measured-defaults.yaml`) and a Loove band for that reader's tokenizer and a
+bake-off (`Measurement`, the measured-defaults table) and a Loove band for that reader's tokenizer and a
 language of that script: coverage score, band, fertility, measured CER, pages. Example row the owner named: Nanonets on
 Syriac, 94% CER, set beside its tokenizer tier for Syriac.
 
@@ -149,20 +149,20 @@ Syriac, 94% CER, set beside its tokenizer tier for Syriac.
 
 ## 6. Tests (to write)
 
-- `fichero-server/tests/unit/llm/test_loove_cache_parse.py`: a recorded Loove file parses (`_adapt_andy_entry`: tiers,
+- `test_loove_cache_parse` in fichero-server/tests/unit/llm/: a recorded Loove file parses (`_adapt_andy_entry`: tiers,
   score, fertility); a file with no `main` is skipped; a stale entry is refreshed, a failed refresh keeps the old one with
   its age; offline uses the cached entry; no entry offline is "unknown".
-- `.../test_loove_code_mapping.py`: `iso639_3` match; a language with no row is "no data"; a script variant matches its
+- `test_loove_code_mapping` in fichero-server/tests/unit/llm/: `iso639_3` match; a language with no row is "no data"; a script variant matches its
   parent; a language in two scripts picks the asked script.
-- `.../test_loove_model_map.py`: every card with a line resolves to a model id; a card without one is unknown; a
+- `test_loove_model_map` in fichero-server/tests/unit/llm/: every card with a line resolves to a model id; a card without one is unknown; a
   `same-tokenizer-as` card takes the base's row; the table has no id Loove does not publish (checked against a recorded
   index).
-- `fichero-server/tests/unit/recipes/test_loove_rank_rule.py`: measured on the project's pages beats a better coverage
+- `test_loove_rank_rule` in fichero-server/tests/unit/recipes/: measured on the project's pages beats a better coverage
   band; no measurement ranks by band then fertility; unknown sits between limited and poor; coverage never lifts a reader
   past a script or period filter; the recorded reason names its basis.
-- `.../test_loove_designer_warning.py`: byte-fallback text for Syriac names the script and the source date; unreachable
+- `test_loove_designer_warning` in fichero-server/tests/unit/llm/: byte-fallback text for Syriac names the script and the source date; unreachable
   text lists the letters; the "not how well it reads" line is on every figure; unknown has no band.
-- `.../test_loove_evidence_table.py`: the table is built from `Measurement` rows and the cached Loove rows; under 10 rows
+- `test_loove_evidence_table` in fichero-server/tests/unit/llm/: the table is built from `Measurement` rows and the cached Loove rows; under 10 rows
   no coefficient.
 - Through the real routes (`/language-fit`, the recipe-designer candidates route), not only the helpers.
 
@@ -170,7 +170,7 @@ Syriac, 94% CER, set beside its tokenizer tier for Syriac.
 
 1. **Cache.** Versioned fetch with date and hash, offline fallback, one fetch per model for all the project's languages
    (`loove.cache.*`). Extends `script_coverage.py` and `language_coverage.py`; no second cache.
-2. **Maps.** `recipes/seed/loove-models.yaml`, the language/script mapper (`loove.map.*`), a check that every line names a
+2. **Maps.** a `loove-models` YAML in the recipes seed folder, the language/script mapper (`loove.map.*`), a check that every line names a
    real Loove file.
 3. **`Card.coverage`.** The band set at discovery from the cache and the maps for the project's languages and scripts
    (`designer.filter.coverage-band`, #6052); Kraken codec band beside it.
