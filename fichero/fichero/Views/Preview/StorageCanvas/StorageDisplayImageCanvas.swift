@@ -32,6 +32,12 @@ struct StorageDisplayImageCanvas: View {
         image ?? storageService.cachedThumbnailPixels(for: documentId)
     }
 
+    /// The engine's reason the original cannot be read, said on the stand-in thumbnail (#6306).
+    private var unreachableWords: String? {
+        guard let loadError, case StorageServiceError.originalUnreachable = loadError else { return nil }
+        return loadError.localizedDescription
+    }
+
     private var mounted: DocumentCanvas.SourceFrame {
         DocumentCanvas.sourceFrame(hasFullImage: image != nil, hasThumbnail: shownImage != nil, failed: loadError != nil)
     }
@@ -87,7 +93,8 @@ struct StorageDisplayImageCanvas: View {
                     if sayingUnavailable, let loadError {
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.triangle")
-                            Text(folderAccess?.message ?? String(localized: "Showing thumbnail — original unavailable"))
+                            Text(folderAccess?.message ?? unreachableWords
+                                 ?? String(localized: "Showing thumbnail — original unavailable"))
                                 .font(.caption)
                             failureButtons.controlSize(.small)
                         }
@@ -156,6 +163,8 @@ struct StorageDisplayImageCanvas: View {
     /// A shed 404 from the storage endpoints ("no thumbnail/display image
     /// generated yet") — worth a quiet retry; anything else is not.
     static func isTransientStorageMiss(_ error: Error) -> Bool {
+        // The engine said why the original cannot be read (#6306): asking again changes nothing.
+        if case StorageServiceError.originalUnreachable = error { return false }
         let text = String(describing: error).lowercased()
         return text.contains("404") || text.contains("not found")
             || text.contains("no thumbnail")
