@@ -6160,6 +6160,14 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   console shows them. Gap: the flag is off until the manager turns it on and reads the count. Tests:
   `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
 
+- `local.queue.waiting-keeps-session` [GAP → #8491] (owner 2026-12-23: most urgent, saves tokens; an answer to a WAITING
+  step went to a fresh session that re-read the brief and the code, about 54 min from sent to done) — a step that is
+  blocked or parked on a question (its `waiting` is set) or that has had a fix round keeps its live session for up to
+  `[loop].keep_waiting_hours` (default 6) from the moment it blocked or parked: neither the 30-minute idle close, nor
+  the parked close, nor the watchdog's one retry stops it in that time, and the answer, the retry or the fix brief is
+  typed into that same session. Past the window the session closes as `local.flow.idle-sessions-close` says. Tests:
+  `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
+
 ## Builder self-tests (owner 2026-12-03)
 
 The owner, 2026-12-03: tests on the builder, so we know it is working correctly. Each rule below was a bug seen on
