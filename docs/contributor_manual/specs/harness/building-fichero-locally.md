@@ -1073,6 +1073,11 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   `claude -p`; `omlx` and `openrouter` go over OpenAI-compatible HTTP, endpoint and key from `[models].pi_agent_dir`/models.json.
   Each `answer` journal row records the provider and model. Test:
   `fichero-builder/tests/test_auto_answer.py::test_answer_session_routes_manager_role_by_provider_and_records_model`.
+- `local.models.small-start-role-and-pi-prompt` [GAP] (#8417, #8216) — `models.sized_start` and `queue.real_procs.start` resolve
+  `[models].small_builder` (when declared; openrouter/omlx via Pi with the `profiles.assemble` system prompt and the worktree's git
+  author) for `SMALL_KINDS`, and move the step to `[models].builder` on its first red check or two empty rounds. Undeclared, a
+  small step starts on haiku as before. Test:
+  `fichero-builder/tests/test_model_ladder.py::test_small_step_starts_on_pi_role_and_escalates_to_builder_after_first_red`.
 - `local.small.step-kind-is-recorded` [GAP] (#6116) — every step has a kind, decided by rule from the files and tests its
   brief names and never by a model: `docs` (only docs and specs), `tests` (only test files), `lint` (a lint or warnings
   batch), `mechanical` (only data and generated files, or a rename), `feature` (anything else), and `design` (a spec to
