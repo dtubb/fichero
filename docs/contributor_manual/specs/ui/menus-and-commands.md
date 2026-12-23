@@ -131,6 +131,15 @@ Minimize ⌘M · Zoom · the tab items (system) — Activity ⌥⌘0 · Models &
 Fichero Help (opens the user manual; replaces the system item) · Keyboard Shortcuts (the table in
 `ui/keyboard-shortcuts.md`) · Send Logs… · Save Logs for Support….
 
+
+### File menu: one focused-value read per update
+
+- `menus.file-new-items-no-reentry` **[PARTIAL]** (#8469, #8428) — Building File ▸ New never re-enters the scene update (a launch crash by stack
+  exhaustion in `NewItemCommands.newMenuItems`, #8469, #8428). The window publishes its seven File actions as one
+  `FileMenuActions` focused value and `FileMenuCommands` reads that one value, so the three File command groups make 3 reads
+  per update, not 21. Built (the focused-value bundle, not the launch test): `FileMenuFocusedActionsTests` (the bundle carries each action; nil means absent). A launch UI test (open the app N times, with a project) and a
+  test-log check for "multiple times per frame" are not built yet.
+
 ---
 
 ## Changelog 2026-09-16 (dfa937946) — the first structural cut shipped
