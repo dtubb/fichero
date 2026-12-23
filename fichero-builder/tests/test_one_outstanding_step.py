@@ -49,9 +49,28 @@ def test_after_a_restart_with_b_already_on_the_cursor_b_is_not_claimed_beside_a_
     queue.save(lanes)
     lane = queue.load()[0]
     assert queue.claim(lane, lane["steps"][0]) is False, "the claim refuses while another step is sent"
+    fresh = queue.load()[0]
+    assert [x["step"] for x in fresh["steps"]] == ["A", "B"] and fresh["cursor"] == 0, "the sent step takes the cursor"
+    assert [r for r in journal.read() if r.get("state") == "claim-refused" and r["step"] == "B" and "A" in r["detail"]], "a row names the blocking step"
     fake = Fake()
     _tick(fake, {})
     assert steps()["B"]["state"] == "queued" and not fake.starts
+
+
+def test_a_sent_step_behind_the_cursor_whose_session_ended_is_recovered_and_the_lane_moves_again(state):
+    _lane_with_a_sent(state)
+    lanes = queue.load()
+    lanes[0]["cursor"] = 1  # A is behind the cursor (a fix round sent it again); B queued on the cursor
+    queue.save(lanes)
+    fake = Fake()
+    fake.alive_now = False  # no live session for A
+    _tick(fake, {})
+    assert queue.load()[0]["cursor"] == 0, "the cursor goes back to the sent step"
+    assert [r for r in journal.read() if r.get("state") == "claim-refused"]
+    for _ in range(4):
+        _tick(fake, {})
+    assert steps()["A"]["state"] != "sent" or fake.starts, "A's dead session is restarted or moved, not left sent forever"
+    assert steps()["B"]["state"] == "queued" and all(st[1] != "B" for st in fake.starts), "B waits for A"
 
 
 def test_the_claim_still_takes_a_queued_step_when_no_other_is_sent(state):

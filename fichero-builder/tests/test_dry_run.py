@@ -1047,7 +1047,7 @@ def test_a_step_whose_first_generation_committed_before_its_handoff_keeps_that_g
 
 def test_a_writer_that_commits_and_then_polls_gets_one_nudge_and_then_one_check_of_the_head(root):
     """#8484: time since the last commit is tracked apart from log activity: a polling writer is not idle, yet its head is stale."""
-    polling = [{**HEALTHY, "turns": 2 + i} for i in range(40)]
+    polling = [{**HEALTHY, "turns": 2 + i} for i in range(60)]
     told, steps, _ = _ended_run(root, [HEALTHY, {**HEALTHY, "moved": True}, *polling], heads=("aaaa111", "bbbb222"))
     assert len(told) == 1 and "bbbb222"[:7] in told[0] and "DONE" in told[0], "one nudge, naming the head"
     assert len(steps) == 1 and steps[0]["moved"] is True and steps[0]["sha"].startswith("bbbb222"), "then the head is checked as it stands, once"

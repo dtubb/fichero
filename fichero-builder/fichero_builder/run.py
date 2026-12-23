@@ -480,7 +480,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
         stall.update(head="", nudged=None, edits=0)
         mark.update(usd=cost, at=procs.now(), n=mark["n"] + 1, turns=state.get("turns", 0), c_usd=0.0, c_turns=0, c_tokens=0, c_first=None)  # the next step's cost and time count from here
-    stall = {"head": "", "at": 0.0, "nudged": None, "edits": 0}  # #8484: when the head last changed, and when the one stall nudge went out
+    stall = {"head": "", "at": 0.0, "nudged": None, "edits": 0, "seen": -COMMIT_STALL_S}  # #8484: when the head last changed, and when the one stall nudge went out
     retired, handoff_at = set(), []  # #8415: session files of ended sessions (never read again as a successor's, one cost row each); when each handoff happened
     stale, idle_handoffs = None, 0  # stale: the last session's (turns, tokens) until the successor's own file reads differently; idle_handoffs: in a row, no new commit
     while True:
@@ -561,8 +561,10 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             (procs.redeliver or procs.tell)(pane, sent["words"])
         idle = state.get("idle") and outstanding and state.get("turns", 0) > sent_turn and delivered and state.get("last_text", "") != sent["text"]
         m = done.search(state.get("last_text", "")) if idle else None
-        if outstanding and delivered and not idle and feed is not None and (hn := procs.head()):  # #8484: commit age apart from log activity
-            edits = sum(n for k, n in state.get("tool_calls", {}).items() if k in EDIT_TOOLS)
+        edits = sum(n for k, n in state.get("tool_calls", {}).items() if k in EDIT_TOOLS)
+        # #8484: commit age apart from log activity; the head (a git call) is read on a new Edit/Write and every tenth of the stall
+        if outstanding and delivered and not idle and feed is not None and (edits != stall["edits"] or now - stall["seen"] >= COMMIT_STALL_S / 10) and (hn := procs.head()):
+            stall["seen"] = now
             if hn != stall["head"] or edits != stall["edits"]:  # a new commit or a new Edit/Write: the writer is working, not polling
                 stall.update(head=hn, at=now, nudged=None, edits=edits)
             if hn != base and now - stall["at"] >= COMMIT_STALL_S:

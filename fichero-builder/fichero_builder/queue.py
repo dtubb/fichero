@@ -688,7 +688,7 @@ def claim(lane: dict, s: dict) -> bool:
         lanes = load()
         fresh = next((x for x in lanes if x["id"] == lane["id"]), None)
         f = next((x for x in fresh["steps"] if x["step"] == s["step"]), None) if fresh else None
-        if f is None or f["state"] != "queued" or any(x is not f and x["state"] in ("sent", "fixing") for x in fresh["steps"]):  # #8484: one outstanding step per lane
+        if f is None or f["state"] != "queued" or queue_after.refuse_beside_sent(fresh, f, s, lambda x: state_view(fresh, x)["state"] in ("sent", "fixing"), lambda: save(lanes)):  # #8484
             return False
         f["state"], s["state"], s["issues"] = "sent", "sent", f["issues"]
         save(lanes)
@@ -1952,7 +1952,7 @@ def reorder(lane_id: str, step: str, action: str, to: int | None = None, why: st
             return f"{lane_id} {step} is queued but has started ({', '.join(started)}): park it first"
         if action == "move":
             lane["steps"].remove(s)  # #8484: a step in flight keeps the cursor
-            at = min(max(cur + (i != cur and lane["steps"][cur]["state"] in ("sent", "fixing")), to if to is not None else cur), len(lane["steps"]))
+            at = min(max(cur + (i != cur and state_view(lane, lane["steps"][cur])["state"] in ("sent", "fixing")), to if to is not None else cur), len(lane["steps"]))
             lane["steps"].insert(at, s)
             journal.append("queue", lane=lane_id, step=step, state="moved", detail=f"to index {at} (the cursor is at {cur})")
         elif action == "park":
