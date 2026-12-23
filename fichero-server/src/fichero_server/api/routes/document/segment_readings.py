@@ -1017,7 +1017,7 @@ def text_for_names(db: Database, document_id: str, text: str) -> str:
     return "\n".join(lines) if lines else expanded_text(text)
 
 
-def _say_who_read(db: Database, items: list[ReadingRead]) -> None:
+def say_who_read(db: Database, items: list[ReadingRead]) -> None:
     """Fill each reading's provider and step from the artifact and run it came from (`source.inspector.reading-says-who-read-it`)."""
     artifacts: dict[str, Artifact | None] = {}
     steps: dict[str, str | None] = {}
@@ -1040,7 +1040,7 @@ def _say_who_read(db: Database, items: list[ReadingRead]) -> None:
             item.producer_step = steps[run_id]
 
 
-def _put_bands(items: list[ReadingRead]) -> None:
+def put_bands(items: list[ReadingRead]) -> None:
     """Each Kraken reading with character confidences gets its words' bands from its reader's newest fit. A reading by
     another provider gets none: a card is looked up only for a Kraken reader's name."""
     from fichero_server.training import calibration
@@ -1071,8 +1071,8 @@ async def list_segment_readings(
         items = readings_of_segment(db, segment_id)
     except Exception as exc:
         raise _as_http_error(exc) from exc
-    _say_who_read(db, items)
-    await off_loop(_put_bands)(items)  # one card file read per reader
+    say_who_read(db, items)
+    await off_loop(put_bands)(items)  # one card file read per reader
     counting = counting_by_kind(db, segment_id, items)
     if kind is not None:
         # An older kind (`normalized_text`) is answered as the kind at its level, keyed by the kind

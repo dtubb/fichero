@@ -27,6 +27,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/actions/highlight_reanchor.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/mcp_chat.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/page_mark.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/page_text_cache.py
+$(SRCROOT)/../fichero-server/src/fichero_server/actions/provenance.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/registry.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/undo.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/__init__.py
@@ -818,6 +819,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/retrieval/graph_rag.py
 $(SRCROOT)/../fichero-server/src/fichero_server/retrieval/query_compiler.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/query_parser.py
+$(SRCROOT)/../fichero-server/src/fichero_server/search/term_forms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/search/terms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/accounts.py

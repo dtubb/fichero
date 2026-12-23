@@ -53,7 +53,7 @@ def test_documents_first_last_and_unevenness(db, client, tmp_path):
 def test_every_row_carries_the_query_of_its_lines_and_no_prose(db, client, tmp_path):
     folder_id, _ids = plant(db, tmp_path)
     body = _terms(client, folder_id)
-    assert set(body) == {"kind", "level", "words_read", "lines_read", "term_count", "terms", "waits_for"}
+    assert set(body) == {"kind", "level", "words_read", "lines_read", "too_unsure_to_count", "term_count", "terms", "waits_for"}
     for row in body["terms"]:
         assert set(row) == {"term", "count", "rate_per_thousand", "documents", "first_jdn", "last_jdn", "unevenness",
                             "forms", "lines"}

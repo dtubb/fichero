@@ -47,7 +47,7 @@ struct TermsOperationsTests {
     func vocabularyDecodes() async throws {
         defer { TermsMockURLProtocol.requestHandler = nil }
         let json = """
-        {"kind":"transcription","words_read":10,"lines_read":3,"term_count":1,"waits_for":[],
+        {"kind":"transcription","words_read":10,"lines_read":3,"too_unsure_to_count":0,"term_count":1,"waits_for":[],
          "terms":[{"term":"viuda","count":4,"rate_per_thousand":400.0,"documents":2,
                    "forms":["viuda"],"lines":{"term":"viuda"}}]}
         """
@@ -62,7 +62,7 @@ struct TermsOperationsTests {
     func concordanceDecodes() async throws {
         defer { TermsMockURLProtocol.requestHandler = nil }
         let json = """
-        {"kind":"transcription","term":"viuda","window":6,"count":5,"waits_for":[],
+        {"kind":"transcription","term":"viuda","window":6,"count":5,"too_unsure_to_count":0,"waits_for":[],
          "rows":[{"segment_id":"s1","document_id":"d1","left":["la"],"term":"viuda","right":["dijo"],
                   "position":1,"order":0}]}
         """
@@ -90,5 +90,22 @@ struct TermsOperationsTests {
             #expect(statusCode == 404)
             #expect(message == "nope is not a live document of this project")
         }
+    }
+
+    @Test("loadForms reads GET /api/terms/forms and decodes a proposal with its method")
+    func formsDecodes() async throws {
+        defer { TermsMockURLProtocol.requestHandler = nil }
+        let json = """
+        {"kind":"transcription","too_unsure_to_count":2,
+         "method":{"name":"spelling-fold","version":1,"describes":"spellings that differ in case or accent"},
+         "forms":[{"form":"viuda","count":3,"state":"proposed","term":"viuda","lines":{"term":"viuda"}}],
+         "proposals":[{"term":"viuda","forms":["viuda","biuda"]}],"accepted":[]}
+        """
+        let service = makeService(json: json, expectedPath: "/api/terms/forms")
+        let forms = try await service.loadForms()
+        #expect(forms.tooUnsureToCount == 2)
+        #expect(forms.method.name == "spelling-fold")
+        #expect(forms.proposals.count == 1)
+        #expect(forms.forms[0].state == "proposed")
     }
 }
