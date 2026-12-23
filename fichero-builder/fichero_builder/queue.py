@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -482,6 +482,7 @@ class Procs:
     inline_paths: tuple = ()  # [jail].inline_paths: the owner folders a hand-written brief may inline a file from (brief_tool.for_worker)
     on_branch: Callable[[dict, str], bool] = lambda lane, head: False  # lane, head -> every commit of head is on origin/<branch> by patch (git cherry)
     ahead_of_origin: Callable[[dict], bool] = lambda lane: False  # lane -> its tree has commits past origin/<branch> (#6507: a retried batch's DONE)
+    range_state: Callable[[dict], tuple] = lambda lane: ("", "")  # lane -> (class of an empty DONE range, the land branch), done_range.range_state
     nightly: object = None  # nightly.Cfg from [nightly] (run.nightly-build); None = the project has none
     nightly_runners: object = None  # nightly.Runners; None = no nightly
     nightly_spawn: Callable[[str, str], object] | None = None  # (sha, night) -> start the night detached (local.nightly.detached); None = a thread
@@ -1165,10 +1166,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         age_h = (_now() - s["blocked_at"]) / 3600
         if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
             h = None
-        if age_h < BLOCKED_H[0]:
-            return False
-        if s.get("block_retries", 0) < 1:  # once: a fresh session on the brief plus the question
-            s["block_retries"] = 1
+        due = s.get("why", "").startswith("the worker was parked") and procs.park_cleared(lane)  # #8259: a park whose resume time has come waits for nothing
+        if age_h < BLOCKED_H[0] and not due: return False  # noqa: E701
+        if due or s.get("block_retries", 0) < 1:  # once: a fresh session on the brief plus the question
+            s["block_retries"] = s.get("block_retries", 0) if due else 1  # a cap resume spends no retry
             q = journal.STATE / f"question-{lane['id']}-{s['step']}.txt"
             fix = journal.STATE / f"retry-{lane['id']}-{s['step']}.txt"
             fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + fix_text(s["step"], "last session",
@@ -1180,7 +1181,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 del handles[lane["id"]]
             lane["feed"] = ""
             close_alerts(lane["id"], s["step"], f"retried after {age_h:.0f} h blocked")
-            journal.append("queue", lane=lane["id"], step=s["step"], state="blocked-retry", detail=f"blocked {age_h:.0f} h: retried once in a fresh session")
+            journal.append("queue", lane=lane["id"], step=s["step"], state="park-cleared" if due else "blocked-retry", detail="its park has cleared: a fresh session takes the step" if due else f"blocked {age_h:.0f} h: retried once in a fresh session")
             move(s, "done" if lane.get("kind") == "external" and s.get("head") else "queued", f"blocked {age_h:.0f} h: retried once in a fresh session")
             return True
         _park(lane, s, f"blocked {age_h:.0f} h after its retry: parked at the end of the lane")
@@ -1491,8 +1492,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"), quiet=(q := waiting.tool_retry(row, s, lane["id"]))) or q  # a quiet one is progress: the tick goes on to its retry
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
             return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
-        if not row.get("moved") and not procs.ahead_of_origin(lane):  # #6507: a retried batch's commits predate this session; the tree past origin counts
-            return block(s, "the worker said DONE with no commit on this step")
+        if not row.get("moved") and not procs.ahead_of_origin(lane): return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))  # noqa: E701  #6507: a retried batch's commits predate this session; #8259: told back once
         s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: round(s.get(k, 0) + row[k], 4) for k in ("usd", "seconds", "turns") if row.get(k) is not None}, **({"tokens_first": row["tokens_first"]} if row.get("tokens_first") is not None and "tokens_first" not in s else {}))  # #8216: usd, seconds and turns summed over every attempt, tokens_first the first one: they feed `builder model-report`
         if bad := [x["part"] for x in s["left"] if x["part"] not in parts_of(Path(s["brief"]).read_text())]:  # before any check or push
             s["left"] = []
@@ -5310,13 +5310,13 @@ CAP_PARK = re.compile(r"park: today's spend ([\d.]+) USD reached the cap ([\d.]+
 
 
 def day_cap_park_cleared(rows: list[dict], lane_id: str, day_usd: float, today: str = "") -> bool:
-    """The lane's last park was the day cap, and it no longer holds: another day, or today's cost rows are under the cap now."""
+    """The lane's last park no longer holds: its `resume_at` (#8259: a day or week cap reset, an hour after a quota refusal) has come, or it was the day cap and it is another day or today's cost rows are under the cap now."""
     from fichero_builder import watcher
     today = today or time.strftime("%Y-%m-%d")
     last = next((r for r in reversed(rows) if r.get("event") == "watch" and r.get("task") == lane_id and str(r.get("what", "")).startswith("park")), None)
-    if last is None or not CAP_PARK.match(str(last.get("what", ""))):
-        return False  # a provider refusal, a generation cap, a week cap: still a person's call
-    return not str(last.get("ts", "")).startswith(today) or watcher.spent_today(rows, today) < day_usd
+    if last is None or not (cap := CAP_PARK.match(str(last.get("what", "")))) and not last.get("resume_at"):
+        return False  # a provider error, a generation cap, a handoff loop: no resume time, still a person's call
+    return time.time() >= float(last.get("resume_at") or "inf") or bool(cap) and (not str(last.get("ts", "")).startswith(today) or watcher.spent_today(rows, today) < day_usd)
 
 
 FOLLOW_MIN_S = 1800.0  # [loop].follow_min_s
@@ -6398,7 +6398,7 @@ def real_procs(root) -> Procs:
                  swift_canary=lambda: check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),
                  stack_resume=lambda lane, step, under: work.stack_resume(ns(lane), step["step"], under),
                  on_branch=lambda lane, head: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch, head) == 0,
-                 ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
+                 ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, range_state=lambda lane: (done_range.range_state(lane["worktree"], branch) if Path(lane["worktree"]).is_dir() else "", branch), adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),

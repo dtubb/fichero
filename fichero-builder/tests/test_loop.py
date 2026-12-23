@@ -3398,3 +3398,83 @@ def test_the_heartbeat_limit_is_three_measured_ticks_between_90_s_and_10_min(sta
     last = _ticks_every(gap)
     assert queue.heartbeat_check(30, 3, now=last + limit) is None
     assert queue.heartbeat_check(30, 3, now=last + limit + 1) is not None
+
+
+def test_park_rows_name_a_reason_and_the_earliest_resume_and_only_a_clock_ends_one(monkeypatch):
+    """#8259: a day cap resumes at the next midnight, a week cap the next Monday, a quota refusal an hour on; a provider error, a
+    generation limit or a handoff loop has no resume time and stays a person's call."""
+    import datetime
+    from fichero_builder import watcher
+    now = datetime.datetime(2026, 12, 23, 10, 0).timestamp()  # a Wednesday
+    day = watcher.park_resume("park: today's spend 9.00 USD reached the cap 8.00", now)
+    assert day["reason"] == "day-cap" and datetime.datetime.fromtimestamp(day["resume_at"]) == datetime.datetime(2026, 12, 24)
+    week = watcher.park_resume("park: this week's claude spend 9.00 USD reached the cap 8.00", now)
+    assert week["reason"] == "week-cap" and datetime.datetime.fromtimestamp(week["resume_at"]) == datetime.datetime(2026, 12, 28)
+    assert watcher.park_resume("park: the provider refused for quota or credit", now) == {"reason": "provider-quota", "resume_at": now + 3600}
+    for hard in ("park: provider error: boom", "park: 5 generations, the cap", "alert: 3 handoffs"):
+        assert "resume_at" not in watcher.park_resume(hard, now), hard
+    rows = [{"event": "watch", "task": "c", "what": "park: the provider refused for quota or credit", "reason": "provider-quota", "resume_at": 100.0}]
+    monkeypatch.setattr(queue.time, "time", lambda: 99.0)
+    assert not queue.day_cap_park_cleared(rows, "c", 800.0)
+    monkeypatch.setattr(queue.time, "time", lambda: 100.0)
+    assert queue.day_cap_park_cleared(rows, "c", 800.0) and not queue.day_cap_park_cleared(rows, "other", 800.0)
+    assert not queue.day_cap_park_cleared([{**rows[0], "resume_at": None}], "c", 800.0), "no resume time: a person's call"
+
+
+def test_a_step_blocked_by_a_cap_park_goes_to_a_fresh_session_once_its_reset_has_come_and_spends_no_retry(state, monkeypatch):
+    """#8259: the blocked watchdog waits 4 h; a cap park whose resume time has come waits for nothing and needs no `queue resume`."""
+    lane(state)
+    ls = queue.load()
+    ls[0]["steps"][0].update(state="blocked", why="the worker was parked (a cap or a provider refusal); read the journal, then `builder queue resume`", blocked_at=1_000_000.0)
+    queue.save(ls)
+    monkeypatch.setattr(queue, "_now", lambda: 1_000_060.0)
+    fake = Fake()
+    cleared = [False]
+    fake.procs.park_cleared = lambda ln: cleared[0]
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"]["state"] == "blocked", "the reset has not come: left alone"
+    cleared[0] = True
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert steps()["1.1"].get("block_retries", 0) == 0 and steps()["1.1"]["state"] != "blocked"
+    assert [r["state"] for r in journal.read() if r.get("state") in ("park-cleared", "blocked-retry")] == ["park-cleared"]
+
+
+def test_range_state_names_a_dirty_tree_an_integrated_branch_and_an_empty_one_against_real_git(tmp_path):
+    """#8259 (done-range-check): the origin-range predicate on a real repo."""
+    import subprocess
+    from fichero_builder import done_range
+    def git(cwd, *a):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(cwd), *a], check=True, capture_output=True)
+    origin, wt = tmp_path / "origin", tmp_path / "wt"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    (origin / "a").write_text("1\n")
+    git(origin, "add", "a")
+    git(origin, "commit", "-qm", "a")
+    subprocess.run(["git", "clone", "-q", str(origin), str(wt)], check=True, capture_output=True)
+    assert done_range.range_state(str(wt), "main") == "empty"
+    (wt / "b").write_text("x\n")
+    assert done_range.range_state(str(wt), "main") == "uncommitted"
+    git(wt, "add", "b")
+    git(wt, "commit", "-qm", "b")
+    assert done_range.range_state(str(wt), "main") == "integrated", "commits over origin: not this class's to name, the caller asks missing() first"
+    assert done_range.range_state(str(tmp_path / "nowhere"), "main") == "", "git cannot say"
+
+
+def test_a_done_over_an_empty_origin_range_goes_back_to_the_same_session_once_then_is_the_plain_block(state):
+    """#8259: the first classified DONE is told back (an auto send-back row and a `done-range` row naming the class); the second is the old block."""
+    lane(state)
+    fake = Fake(moved=False)
+    fake.procs.range_state = lambda lane_: ("uncommitted", "integration")
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+    rows = journal.read()
+    assert [r["detail"] for r in rows if r.get("state") == "done-range"] == ["uncommitted"]
+    assert [r for r in rows if r.get("state") == "auto-send-back"] and steps()["1.1"]["state"] == "blocked"
+    assert steps()["1.1"]["done_told"] == "uncommitted"
+    ls = queue.load()
+    ls[0]["steps"][0]["state"] = "sent"
+    queue.save(ls)
+    queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+    assert len([r for r in journal.read() if r.get("state") == "done-range"]) == 1, "told once"
+    assert "said DONE with no commit" in (journal.STATE / "question-m1-1.1.txt").read_text()
