@@ -14,6 +14,7 @@ dials one, but `FicheroClient` always speaks HTTP(S) to `base_url`.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import httpx
