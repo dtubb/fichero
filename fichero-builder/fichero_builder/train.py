@@ -1181,9 +1181,8 @@ def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[
     whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners, last. Perf never runs on a train (#8256)."""
     if area == "docs":  # no build, Swift tests, UI, unit tier or perf: the guards its diff touches, the scanners (a token in a .md) and the whole-tests dirs its paths map to
         return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
-    from fichero_builder import check_tool
     swift = work.app_changed([f for f in files if not f.startswith(tuple(p + "/" for p in core))], build_paths)
-    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and swift_changed(files, build_paths)) or (n == "swift-core" and check_tool.swift_core_required(files, list(core))) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
+    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and swift_changed(files, build_paths)) or (n == "swift-core" and any(f.startswith(tuple(p + "/" for p in core)) for f in files)) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
 
 
