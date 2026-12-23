@@ -7125,7 +7125,10 @@ reliable).** Weekly Claude limits drive them. Each line below is built by an iss
   Measure: the Opus and Fable share of spend (about 0 for writing).
 - `local.pace.focus-by-writer-slots-not-pausing` [GAP] (#8417; owner-approved 2026-12-21) — focus is set by the number
   of writer slots (`[loop] lanes`, 10 at first) and by `[loop].priority` order (builder-gains, builder-tokens,
-  builder-areas, builder-trains, builder-ci2, builder-hosted2, perf-measure, base-reds-now, owner-bugs, read-any-hand),
+  builder-areas, runner-reliability, code-organization, owner-bugs, owner-bugs-app, owner-bugs-cli, source-model-build,
+  statements-build, kg-enrich, read-any-hand, app-bugs, remote-compute, launch; owner 2026-12-22: owner-bugs is split by
+  area into engine, app and cli, one long-running writer each; builder solid first, then the master-plan KG after
+  owner-bugs; remote-compute (HPC, #8427) and Fichero core, code-organization, join the focus),
   never by pausing a lane: a paused lane never checks its finished step, which was the 2026-12-14 stall.
   `[loop].only` gains perf-measure, builder-areas and builder-close, which were never started. Also set:
   `parallel_builds = false`, `[ci] try_share = 14`, `daily_hosted = ["ios-sim","tests"]`, `hosted_whole = "report"`
