@@ -70,4 +70,12 @@ def test_resume_args_name_the_session_only_when_its_file_is_in_the_worktree_s_pr
         start_tool.resume_args(tmp_path, wt, SID)
     (d := run.session_dir(tmp_path, wt)).mkdir(parents=True)
     (d / f"{SID}.jsonl").write_text("{}\n")
-    assert start_tool.resume_args(tmp_path, wt, SID) == ["--resume", SID]
+    assert start_tool.resume_args(tmp_path, wt, SID) == [f"--resume={SID}"]
+
+
+def test_resume_args_refuse_a_session_name_shaped_as_a_flag_even_when_its_file_exists(tmp_path):
+    wt = tmp_path / "wt"
+    (d := run.session_dir(tmp_path, wt)).mkdir(parents=True)
+    (d / "--dangerously-skip-permissions.jsonl").write_text("{}\n")
+    with pytest.raises(RuntimeError, match="not a session id"):
+        start_tool.resume_args(tmp_path, wt, "--dangerously-skip-permissions")

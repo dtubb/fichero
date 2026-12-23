@@ -293,6 +293,16 @@ def test_a_session_id_that_is_not_one_is_not_recorded(world):
     assert "claude_session" not in queue.load()[0]["steps"][0]
 
 
+@pytest.mark.parametrize("hostile", ["--dangerously-skip-permissions", "-0b3f6c1e-5d2a-4c8e-9f71-2a6d4e8b9c10", "0b3f6c1e5d2a4c8e9f712a6d4e8b9c10"])
+def test_a_session_id_shaped_as_a_flag_is_not_recorded(world, hostile):
+    """The session file's name is the worker's: only a uuid is kept, so nothing reaches claude's argv as an option."""
+    make(world, ["1"], state="sent")
+    fake = Fake()
+    fake.procs.row = lambda lane: {"moved": False, "waiting": "which baseline?", "session": hostile}
+    tick_all(fake, {"l1": "proc-1"})
+    assert "claude_session" not in queue.load()[0]["steps"][0]
+
+
 def test_a_step_in_fix_rounds_keeps_its_window_in_a_train_and_the_trains_red_reaches_that_live_session(world):
     make(world, ["1"], fix_rounds=1, entered_at=queue._now())
     fake = Fake()

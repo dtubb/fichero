@@ -11,7 +11,7 @@ from fichero_builder import journal
 
 RULINGS_HEAD, RULINGS_END = "--- Rulings for this lane (a person's answers to earlier questions; they hold) ---", "--- end of rulings ---"
 READABLE = re.compile(r"(question|findings)-[\w.-]+\.txt")  # the builder's own files a send-back may inline (local.answer.worker-reads-its-question)
-SESSION_ID = re.compile(r"[0-9A-Za-z-]{8,64}")  # a Claude session id (the session file's name); the row is the worker's: nothing else is kept
+SESSION_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")  # a Claude session id (a uuid, the session file's name); the row is the worker's: nothing else is kept, never a name that reads as a flag
 
 KINDS = ("dependency", "tool", "brief", "owner")
 _KIND = re.compile(rf"^({'|'.join(KINDS)})\s*:\s*(\S.*)$", re.I | re.S)
