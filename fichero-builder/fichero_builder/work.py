@@ -661,20 +661,15 @@ def spec_untouched(repo: str, head: str) -> list[str]:
         if ln.startswith("+++ "):
             cur = ln[6:] if ln.startswith("+++ b/") else ""
         elif m := re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", ln):
-            added.setdefault(cur, set()).update(range(int(m.group(1)), int(m.group(1)) + int(m.group(2) if m.group(2) is not None else 1)))
-    touched = set()  # a bullet runs from its `- `id`` line to the next `- ` line or heading, so a note on a continuation line counts
+            first, n = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
+            added.setdefault(cur, set()).update(range(first, first + n) if n else (first,))  # a pure deletion marks the line it follows
+    touched = set()  # a bullet is what `landed.bullet_spans` says (the landing's rule), so a note on an indented continuation line counts
     for f, nums in added.items():
         if not f:  # a deleted spec file
             continue
-        lines = _git(repo, "show", f"{head}:{f}").stdout.splitlines()
-        cur_id = ""
-        for n, ln in enumerate(lines, 1):
-            if m := re.match(r"- `([^`]+)` ", ln):
-                cur_id = m.group(1)
-            elif ln.startswith(("- ", "#")):
-                cur_id = ""
-            if cur_id and n in nums:
-                touched.add(cur_id)
+        for bid, span in landed.bullet_spans(_git(repo, "show", f"{head}:{f}").stdout.splitlines()):
+            if any(n in nums for n in range(span.start + 1, span.stop + 1)):
+                touched.add(bid)
     return sorted(set(ids) - touched)
 
 
@@ -682,8 +677,8 @@ def do_review(a, repo: str, head: str, ladder: str, verdicts: str, model: str, h
     """The review script; with `holder`, its process is kept there so a later red rung can kill it (speed 2). A `Behaviour:` trailer whose
     spec bullet is unchanged is refused first, with no reviewer call (#8481)."""
     if missing := spec_untouched(repo, head):
-        return False, ("NOT READY: the spec bullet of " + ", ".join(f"`{i}`" for i in missing) + " is unchanged in this step. Edit it before DONE: its status tag "
-                       "(the landing only marks it [OK] after landing) and a Built note; or drop the `Behaviour:` trailer if the commit builds no behaviour.")
+        return False, ("NOT READY: the spec bullet of " + ", ".join(f"`{i}`" for i in missing) + " is unchanged in this step. Edit it before DONE: set its tag "
+                       "to [OK] (or [PARTIAL] if not all built) and add a Built note; or drop the `Behaviour:` trailer if the commit builds no behaviour.")
     key = f"review {head[:9]}"
     journal.append("activity", kind="review", key=key, state="start", lane=a.name, model=model)  # which reviewer (6a)
     argv = [sys.executable, "-B", str(client.script(a.pinned, "harness_review.py", SCRIPTS / "harness_review.py")), repo, head, "--pinned", a.pinned, "--verdicts", verdicts, "--ladder", ladder, "--model", model]

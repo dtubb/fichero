@@ -81,6 +81,28 @@ def test_an_edit_to_the_next_bullet_does_not_count_for_this_one(tmp_path, monkey
     assert not ok and "a.b-c" in text and ran == []
 
 
+def test_an_edit_to_a_paragraph_after_the_list_does_not_count_for_the_last_bullet(tmp_path, monkeypatch):
+    r, ran = _repo(tmp_path, monkeypatch, edit_spec=False, trailer=True)
+    (r / SPEC).write_text(BULLET + "\nA paragraph after the list.\n")
+    _git(r, "commit", "-qam", "prose")
+    ok, text = _review(r)
+    assert not ok and "a.b-c" in text and ran == []
+
+
+def test_deleting_a_line_of_the_bullet_counts_as_an_edit(tmp_path, monkeypatch):
+    r, ran = _repo(tmp_path, monkeypatch, edit_spec=False, trailer=True)
+    (r / SPEC).write_text(BULLET + "  one\n  two\n")
+    _git(r, "commit", "-qam", "more")
+    _git(r, "update-ref", "refs/remotes/origin/integration", "HEAD")
+    (r / SPEC).write_text(BULLET + "  one\n")
+    _git(r, "commit", "-qam", "drop two\n\nBehaviour: a.b-c")
+    try:
+        _review(r)
+    except RuntimeError:
+        pass
+    assert len(ran) == 1
+
+
 def test_a_maintenance_change_with_no_behaviour_trailer_goes_on_to_the_review(tmp_path, monkeypatch):
     r, ran = _repo(tmp_path, monkeypatch, edit_spec=False, trailer=False)
     try:
