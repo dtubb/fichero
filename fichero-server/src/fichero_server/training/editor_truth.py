@@ -41,6 +41,8 @@ def _makers(db: Any) -> dict[str, dict[str | None, int]]:
     for r in db.query_fields(ContentRepresentation, ("document_id", "segment_id", "created_by"), provenance_kind="human"):
         if r.segment_id:
             who = by_page.setdefault(r.document_id, {})
+            if r.created_by is None and any(a is not None for a in who):
+                continue  # a reading naming no one belongs to the author of the page's person-made pass
             who[r.created_by] = who.get(r.created_by, 0) + 1
     return by_page
 
