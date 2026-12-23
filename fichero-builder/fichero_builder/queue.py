@@ -4518,6 +4518,13 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
                 journal.append("loop", state="tick-slow", detail=f"the tick took {took:.0f} s; the stacks are in tick-stack.txt")
 
 
+CLEARED_PASSES = 20  # #8279: at most this many extra passes over the lanes in one tick, so a cleared train lands in one tick
+
+
+def _cleared_waiting() -> int:
+    return sum(1 for x in load() for st in x["steps"] if st["state"] == "done" and st.get("train_cleared"))
+
+
 def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     workers_n = min(WRITERS[0] or workers_n, LANES_CAP[0] or float("inf"))  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick; local.loop.from-roadmap: the phase's lane count
     busy = False
@@ -4531,7 +4538,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
+    def one(lane, lanes):
+        busy = False
         try:
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
@@ -4550,9 +4558,24 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                         clean_up(cur, procs.cleanup_ref, procs.drop_index)
         except Exception as e:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
             if rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse
-                continue
+                return busy
             journal.append("loop", state="lane-error", lane=lane["id"], detail=traceback.format_exc()[-1500:])
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
+        return busy
+
+    lanes = load()
+    for lane in lane_priority.order(lanes, handles, _green_first, _ours, needs_clean_up):
+        busy = one(lane, lanes) or busy
+    left = _cleared_waiting()  # #8279: a cleared step waits for the earlier steps of its train, which may sit in a later lane: go on over the lanes that hold one while that lets steps land
+    for _ in range(CLEARED_PASSES):
+        if not left:
+            break
+        for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
+            if any(st["state"] == "done" and st.get("train_cleared") for st in lane["steps"]):
+                busy = one(lane, lanes) or busy
+        if (now := _cleared_waiting()) >= left:  # nothing more landed: the rest waits for its own reasons
+            break
+        left = now
     _mark("alerts")
     _safe(idle_alert, chains)
     _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json")))

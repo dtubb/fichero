@@ -2841,3 +2841,19 @@ def test_a_due_train_starts_before_the_serial_lane_sweep_and_only_once(world, mo
     queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None)
     assert order[0] == ("train", ["l1/1"]) and ("slow lane", "l2") in order, order
     assert [x for x in order if x[0] == "train"] == [("train", ["l1/1"])], "exactly one train"
+
+
+def test_every_cleared_step_of_a_train_lands_in_one_tick_whatever_the_lane_order(world):
+    """#8279: lanes are visited in their own order, so a cleared step whose earlier train step is in a later lane waited one tick (30 s) per
+    step. The tick goes on over the lanes while cleared steps land: all of them land in the train's order in the one tick."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):  # the first lane holds the train's last step
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos)
+    queue.save(lanes)
+    lands = []
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: lands.append(key) or (0, f"landed {head}")
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    assert lands == ["l3/3", "l2/2", "l1/1"]
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
