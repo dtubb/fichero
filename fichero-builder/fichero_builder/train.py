@@ -1448,9 +1448,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does
             side = None
             if name == "swift-tests" and hosted and not only:
-                if hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room):
-                    res_h = hosted_run(cand, sel)  # every Mac's build slots are taken: the hosted run is the rung
-                    hosted_swift.journal_row(res_h, tid, "rung")
+                if (hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room)) or hosted_swift.deciding():
+                    res_h = hosted_run(cand, sel)  # every Mac's build slots are taken, or ten report rows agreed (ci.hosted-decides-after-agreement): the hosted run is the rung
+                    hosted_swift.journal_row(res_h, tid, "decide" if hosted_swift.deciding() else "rung")
                     return hosted_swift.as_rung(res_h)
                 if hosted[0].hosted_swift in ("report", "report-yml"):
                     mac_done, mac = threading.Event(), {}
