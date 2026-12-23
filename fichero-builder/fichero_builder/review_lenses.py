@@ -103,6 +103,14 @@ def paths_of(name_status: str) -> list[str]:
     return [p.strip() for line in name_status.splitlines() for p in line.split("\t")[1:] if p.strip()]  # every path of a rename line, not only the new one
 
 
+def skips_model(name_status: str, build_paths: tuple, guard_inputs: dict) -> bool:
+    """#8219: a diff the guards judge alone: train.area_of says docs AND every path is prose (.md, .mdx, .rst). A JSON or YAML
+    file under docs/ (an allowlist, openapi.json, roadmap.yaml) is config, so it still gets the model."""
+    from fichero_builder import train
+    paths = paths_of(name_status)
+    return train.area_of(paths, build_paths, guard_inputs) == "docs" and all(p.lower().endswith((".md", ".mdx", ".rst")) for p in paths)
+
+
 def lenses_for(name_status: str) -> str:
     """#8219: the lenses a diff can use. The app-screen and accessibility lenses need a Swift or catalog path, the platform-practice
     lens a Swift or Python one; performance, security, simplicity, duplication and API/placement always stay."""

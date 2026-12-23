@@ -231,9 +231,8 @@ def run_group(prompt: str, cwd: str) -> subprocess.CompletedProcess:
 
 shadow: list[str] = [x for g in kept for x in g.get("shadow", [])]
 results: list[dict] = []
-# #8219: the same classifier the train uses: only docs/ and top-level .md that no guard reads, and only prose suffixes, skip the model (a prompt, AGENTS.md or a guard input is code)
-_paths = review_lenses.paths_of(changed)
-prose_only = train.area_of(_paths, tuple(rules.get("check", {}).get("build_paths", ())), rules.get("check", {}).get("guard_inputs", {})) == "docs" and all(p.lower().endswith((".md", ".mdx", ".rst")) for p in _paths)
+# #8219: the same classifier the train uses: only docs/ and top-level .md that no guard reads, and only .md/.mdx/.rst paths, skip the model (a prompt, AGENTS.md or a guard input is code)
+prose_only = review_lenses.skips_model(changed, tuple(rules.get("check", {}).get("build_paths", ())), rules.get("check", {}).get("guard_inputs", {}))
 try:
     blocked = False
     for i, (gbase, gtip) in enumerate(groups, 1):  # every group runs, so all findings go back at once; READY = every group READY
