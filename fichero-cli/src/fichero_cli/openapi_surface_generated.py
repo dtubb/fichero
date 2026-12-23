@@ -18257,6 +18257,7 @@ def register_generated_openapi_commands(
         corrects_representation_id: Optional[str] = typer.Option(None, '--corrects-representation-id', help='The reading of this line to correct, at ITS level and kind (a compared reading, `source.editor.compare-two-to-four-readings-with-the-line-picture-and-edit-in-line`). Unset: the one that counts now.'),
         expected_counting_id: Optional[str] = typer.Option(None, '--expected-counting-id', help='The reading that counted when you read the line. When another counts now, the correction is refused (409, naming it) and nothing is written. Unset: the one that counts now.'),
         kind: Optional[str] = typer.Option(None, '--kind', help='The kind of reading corrected. Default: "transcription".'),
+        proposed_by: Optional[list[str]] = typer.Option(None, '--proposed-by', help="The readers (`model#run`, as the disagreement route names them) whose candidate this text is, when the person chose it from them (#8492); kept as the reading's origin. Unset: the person typed it. A list: repeat the flag, or give the values comma-separated, or as JSON."),
         text: str = typer.Option(..., '--text', help="The line's corrected text."),
     ) -> None:
         """Correct Segment Line (POST /api/segments/{segment_id}/correct)."""
@@ -18267,11 +18268,13 @@ def register_generated_openapi_commands(
                 "corrects_representation_id": corrects_representation_id,
                 "expected_counting_id": expected_counting_id,
                 "kind": kind,
+                "proposed_by": proposed_by,
                 "text": text,
             }, {
                 "corrects_representation_id": {'type': 'string', 'nullable': True, 'title': 'Corrects Representation Id', 'description': 'The reading of this line to correct, at ITS level and kind (a compared reading, `source.editor.compare-two-to-four-readings-with-the-line-picture-and-edit-in-line`). Unset: the one that counts now.', 'x-cli-required': False},
                 "expected_counting_id": {'type': 'string', 'nullable': True, 'title': 'Expected Counting Id', 'description': 'The reading that counted when you read the line. When another counts now, the correction is refused (409, naming it) and nothing is written. Unset: the one that counts now.', 'x-cli-required': False},
                 "kind": {'type': 'string', 'title': 'Kind', 'description': 'The kind of reading corrected.', 'default': 'transcription', 'x-cli-required': False},
+                "proposed_by": {'items': {'type': 'string', 'maxLength': 200, 'minLength': 1}, 'type': 'array', 'maxItems': 8, 'nullable': True, 'title': 'Proposed By', 'description': "The readers (`model#run`, as the disagreement route names them) whose candidate this text is, when the person chose it from them (#8492); kept as the reading's origin. Unset: the person typed it.", 'x-cli-required': False},
                 "text": {'type': 'string', 'minLength': 1, 'title': 'Text', 'description': "The line's corrected text.", 'x-cli-required': True},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
