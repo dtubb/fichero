@@ -75,26 +75,43 @@ def note_session(s: dict, row: dict | None) -> dict | None:
     return row
 
 
+QUESTION_HEADS = ("WAITING:", "for the manager: no ruling covers the question;", "for the manager:")  # alerts whose answer is a ruling
+RULINGS_MAX, RULINGS_BYTES = 20, 4096  # ponytail: what one brief carries; a [brief] setting if a lane needs more
+
+
 def _ruling_file(lane_id: str, builder: bool) -> Path:
     return journal.STATE / "manager" / ("rulings-builder.md" if builder else f"rulings-lane-{lane_id}.md")
 
 
 def save_ruling(alert_id: str, text: str, builder: bool = False) -> str:
     """local.answer.rulings-carry-to-the-lane (#8491): a person's send-back answer to a `WAITING:` alert is one line in the lane's (or the
-    builder's) rulings file, which every later brief of that lane carries. Returns the file, or '' for an alert that is not a question."""
+    builder's) rulings file, which every later brief of that lane carries; so is the answer to the `for the manager:` alert that replaces
+    an uncovered question. Returns the file, or '' for an alert that is not a question."""
     a = next((r for r in reversed(journal.rows()) if r.get("event") == "alert" and r.get("id") == alert_id), None)
-    if a is None or not str(a.get("what", "")).startswith("WAITING:") or not text.strip():
+    what = str((a or {}).get("what", ""))
+    question = next((what.removeprefix(p).strip() for p in QUESTION_HEADS if what.startswith(p)), "")
+    if a is None or not question or not text.strip():
         return ""
     f = _ruling_file(a["lane"], builder)
     f.parent.mkdir(parents=True, exist_ok=True)
     with f.open("a") as fh:
-        fh.write(f"- {time.strftime('%Y-%m-%d')} {a['lane']} {a['step']}: {a['what'].removeprefix('WAITING:').strip()[:300]} -> {' '.join(text.split())[:600]}\n")
+        fh.write(f"- {time.strftime('%Y-%m-%d')} {a['lane']} {a['step']}: {question[:300]} -> {' '.join(text.split())[:600]}\n")
     return str(f)
 
 
 def rulings_for(lane_id: str) -> str:
-    """The builder's and the lane's rulings, as saved ('' with none)."""
-    return "".join(f.read_text() for f in (_ruling_file(lane_id, True), _ruling_file(lane_id, False)) if f.is_file())
+    """The builder's and the lane's rulings, newest first, at most RULINGS_MAX of them and RULINGS_BYTES; the rest are counted in one
+    last line ('' with none)."""
+    rows = [ln for f in (_ruling_file(lane_id, True), _ruling_file(lane_id, False)) if f.is_file() for ln in f.read_text().splitlines() if ln.strip()]
+    rows = [ln for _k, ln in sorted(enumerate(rows), key=lambda x: (x[1][2:12], x[0]), reverse=True)]  # by the line's date, then saved order
+    kept, size = [], 0
+    for ln in rows[:RULINGS_MAX]:
+        if kept and size + len(ln.encode()) + 1 > RULINGS_BYTES:
+            break
+        kept.append(ln[:RULINGS_BYTES])
+        size += len(kept[-1].encode()) + 1
+    more = f"({len(rows) - len(kept)} older rulings in manager/rulings-builder.md and manager/rulings-lane-{lane_id}.md, not shown)\n" if len(rows) > len(kept) else ""
+    return "".join(f"{ln}\n" for ln in kept) + more
 
 
 def rulings_mtime(lane_id: str) -> float:

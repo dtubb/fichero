@@ -234,3 +234,28 @@ def test_a_send_back_brief_carries_the_question_s_text_not_its_path(state):
     assert _cli_answer(_question(state)) == 0
     brief = Path(queue.brief_of(queue.load()[0]["steps"][0])).read_text()
     assert "QUESTION: is the workflow canvas in scope?" in brief and str(journal.STATE) not in brief
+
+
+def test_a_persons_answer_to_the_for_the_manager_alert_is_a_lane_ruling_too(state):
+    """local.answer.rulings-carry-to-the-lane (#8491): the alert that replaces an uncovered question carries the answer to the lane."""
+    _question(state)
+    assert answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: none\nTEXT: no ruling names it") == []
+    answered = {r["id"] for r in _rows("alert-answer")}
+    mid = next(r["id"] for r in _rows("alert") if r["id"] not in answered and r["what"].startswith("for the manager:"))
+    assert _cli_answer(mid) == 0
+    ruling = (journal.STATE / "manager" / "rulings-lane-ln.md").read_text()
+    assert "is the workflow canvas in scope?" in ruling and "the canvas is out of scope" in ruling and "for the manager" not in ruling
+    assert "the canvas is out of scope" in _started_brief(state)
+
+
+def test_the_rulings_a_brief_carries_are_capped_newest_first(state):
+    from fichero_builder import waiting
+    (journal.STATE / "manager").mkdir(parents=True, exist_ok=True)
+    (journal.STATE / "manager" / "rulings-lane-ln.md").write_text("".join(f"- 2026-12-{d:02d} ln 1.{d}: question {d}? -> answer {d}\n" for d in range(1, 31)))
+    (journal.STATE / "manager" / "rulings-builder.md").write_text("- 2026-12-31 ln 9.9: the builder question? -> the builder answer\n")
+    lines = waiting.rulings_for("ln").splitlines()
+    kept = [x for x in lines if x.startswith("- ")]
+    assert len(kept) == waiting.RULINGS_MAX == 20 and kept[0].endswith("the builder answer") and kept[1].endswith("answer 30")
+    assert kept[-1].endswith("answer 12") and "11 older rulings" in lines[-1], "the dropped ones are counted, never silently gone"
+    (journal.STATE / "manager" / "rulings-lane-ln.md").write_text("".join(f"- 2026-12-{d:02d} ln 1.{d}: q? -> {'x' * 900}\n" for d in range(1, 9)))
+    assert len(waiting.rulings_for("ln").encode()) <= waiting.RULINGS_BYTES + 200
