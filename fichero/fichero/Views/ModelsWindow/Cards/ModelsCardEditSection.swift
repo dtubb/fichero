@@ -40,7 +40,7 @@ struct ModelsCardEditSection: View {
             var changes: [String: Any] = [:]
             for (key, text) in typed {
                 guard (store.edits[cardId]?.card[key] ?? "") != text else { continue }
-                if let value = ModelsCatalogStore.value(key, typed: text) { changes[key] = value }
+                if let value = ModelsCardEditRules.value(key, typed: text) { changes[key] = value }
             }
             editing = false
             guard !changes.isEmpty else { return }
