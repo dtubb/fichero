@@ -276,3 +276,26 @@ def test_a_swift_run_whose_rerun_after_a_cache_fault_goes_green_is_green_and_a_b
     assert _fetch(h)["state"] == "green" and h.reruns == [5]
     h = _CacheFault(["Build (scheme Dev Local, macOS)"])
     assert _fetch(h)["state"] == "red" and h.reruns == []
+
+
+def test_ten_agreements_make_it_decide_and_one_disagreement_returns_it_to_report(tmp_path, monkeypatch):
+    """ci.hosted-decides-after-agreement: swift-tests report rows; the hosted verdict decides after 10 agreeing rows, none disagreeing in the last 10."""
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    alerts = []
+    monkeypatch.setattr("fichero_builder.queue.alert", lambda *a, **k: alerts.append(a))
+    res = {"state": "green", "run_id": "77", "seconds": 1.0, "tests": 5, "new": [], "known": [], "detail": "x"}
+    assert not hosted_swift.deciding()
+    for i in range(9):
+        hosted_swift.journal_row(res, f"t{i}", "report", True)
+    assert not hosted_swift.deciding(), "nine agreements are not ten"
+    hosted_swift.journal_row(res, "t9", "report", True)
+    assert hosted_swift.deciding()
+    hosted_swift.journal_row(res, "d", "decide")  # a deciding run has no Mac verdict: it neither counts nor breaks the streak
+    assert hosted_swift.deciding()
+    hosted_swift.journal_row(res, "t10", "report", False)
+    assert not hosted_swift.deciding() and len(alerts) == 1, "one disagreement: back to report, and an alert"
+    for i in range(9):
+        hosted_swift.journal_row(res, f"u{i}", "report", True)
+    assert not hosted_swift.deciding(), "the disagreement is still inside the last ten"
+    hosted_swift.journal_row(res, "u9", "report", True)
+    assert hosted_swift.deciding()

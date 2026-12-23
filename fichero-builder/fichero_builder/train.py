@@ -1453,14 +1453,14 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     hosted_swift.journal_row(res_h, tid, "rung")
                     return hosted_swift.as_rung(res_h)
                 if hosted[0].hosted_swift in ("report", "report-yml"):
+                    if (pre := hosted_run(cand, sel) if hosted_swift.deciding() else None) and hosted_swift.decided(pre, tid):  # ci.hosted-decides-after-agreement: a hosted green is the rung
+                        return hosted_swift.as_rung(pre)
                     mac_done, mac = threading.Event(), {}
-
                     def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it
-                        res_h = hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel)
+                        res_h = pre or (hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel))
                         mac_done.wait()
                         hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
-                    side = threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")
-                    side.start()
+                    (side := threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")).start()
             r = None
             try:
                 r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_core(tree, files, cfg) if name == "swift-core" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"

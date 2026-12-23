@@ -128,18 +128,32 @@ def as_rung(res: dict) -> tuple[bool | None, str]:
     return None, f"swift-tests: NOT RUN: {head}"
 
 
+def deciding() -> bool:
+    """ci.hosted-decides-after-agreement: ten `hosted-swift` report rows in a row with both verdicts, all agreeing."""
+    return journal.deciding("hosted-swift", "agreed")
+
+
+def decided(res: dict, tid: str) -> bool:
+    """A deciding train's hosted run: green is journaled as the rung's answer (True); anything else is left for the Macs and the report row."""
+    if res["state"] != "green":
+        return False
+    journal_row(res, tid, "decide")
+    return True
+
+
 def journal_row(res: dict, tid: str, mode: str, local_ok: bool | None = None) -> None:
     """One `hosted-swift` row: the hosted verdict next to the Mac's (`local` True/False/None) and whether they agree. A disagreement
     of swift.yml's run (local.train.swift-rung-also-on-github) is also an alert: the two ran the same suites on the same candidate."""
     green = {"green": True, "red": False}.get(res["state"])
     agreed = None if green is None or local_ok is None else green == local_ok
+    was = agreed is False and deciding()
     journal.append("ci", state="hosted-swift", train=tid, mode=mode, result=res["state"], run=res["run_id"], seconds=res["seconds"], tests=res["tests"],
                    new=res["new"][:20], known=len(res["known"]), local=local_ok, agreed=agreed, detail=res["detail"][:300],
                    **({"workflow": res["workflow"], "selection": res.get("selection")} if res.get("workflow") else {}))
-    if agreed is False and res.get("workflow"):
+    if agreed is False and (res.get("workflow") or was):
         from fichero_builder import queue
-        queue.alert(tid, "hosted-swift", f"the train's Swift rung was {'green' if local_ok else 'red'} on the Mac and {res['state']} on GitHub "
-                    f"({res['workflow']} run {res['run_id']}) for the same suites: {res['detail'][:200]}", str(journal.STATE / "journal.jsonl"), ["dismiss"])
+        queue.alert(tid, "hosted-swift", f"{'the hosted verdict stopped deciding: ' if was else ''}the train's Swift rung was {'green' if local_ok else 'red'} on the Mac and {res['state']} on GitHub "
+                    f"({res.get('workflow', 'hosted')} run {res['run_id']}) for the same suites: {res['detail'][:200]}", str(journal.STATE / "journal.jsonl"), ["dismiss"])
 
 
 YML = "swift.yml"
