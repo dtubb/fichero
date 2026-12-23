@@ -1,0 +1,64 @@
+"""#8262 builder-throughput.test-semaphore: a machine-wide semaphore of N flock slots on test runs."""
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+import sys
+
+import pytest
+
+from fichero_builder import jail, test_slots
+
+
+def test_a_third_run_waits_and_says_so_until_a_slot_frees(tmp_path):
+    said, now = [], [0.0]
+
+    def sleep(_s):
+        now[0] += 10
+        if now[0] >= 40:
+            second.close()  # the holder of slot 2 finishes: the waiter gets it
+
+    d = tmp_path / "slots"
+    with test_slots.slot(d, 2, "a") as one:
+        second = test_slots.slot(d, 2, "b")
+        two = second.__enter__()
+        assert {one, two} == {1, 2}
+        with test_slots.slot(d, 2, "c", say=said.append, clock=lambda: now[0], sleep=sleep) as three:
+            assert three == two
+    assert said[0].startswith("waiting for a test slot (2 in all, held by ")
+    assert "a" in said[0] and "b" in said[0]
+    assert any(s.startswith("waiting") for s in said[1:]) and said[-1].startswith(f"test slot {three} taken after 40 s")
+
+
+def test_the_wrapper_is_executable_and_runs_the_real_pytest_under_a_slot(tmp_path, monkeypatch):
+    b = test_slots.install_wrapper(str(tmp_path / "wr") if (tmp_path / "wr").mkdir() is None else "", 2)
+    wrapper = os.path.join(b, "pytest")
+    assert os.stat(wrapper).st_mode & stat.S_IXUSR
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "pytest").write_text("#!/bin/sh\necho ran \"$@\"\nexit 3\n")
+    (fake / "pytest").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{b}:{fake}:{os.environ['PATH']}")
+    r = subprocess.run(["sh", wrapper, "-q", "x"], capture_output=True, text=True)
+    assert (r.returncode, r.stdout.strip()) == (3, "ran -q x")
+    assert (tmp_path / "wr" / ".test-slots" / "slot-1").exists()
+
+
+def test_the_jail_rejects_a_zero_slot_count_and_puts_the_wrapper_first(tmp_path):
+    (tmp_path / "harness.toml").write_text('[jail]\nuser = "u"\ntest_slots = 0\n')
+    with pytest.raises(ValueError, match="test_slots"):
+        jail.load(tmp_path)
+    wr = tmp_path / "wr"
+    wr.mkdir()
+    (tmp_path / "harness.toml").write_text(f'[jail]\nuser = "u"\nworkroot = "{wr}"\n')
+    j = jail.load(tmp_path)
+    assert j.test_slots == 2
+    argv = j.argv(["true"], env={"PATH": "/usr/bin"})
+    path = next(a for a in argv if a.startswith("PATH="))
+    assert path.startswith(f"PATH={wr}/.bin:")
+
+
+def test_main_runs_the_command_and_returns_its_code(tmp_path):
+    code = test_slots.main(["run", str(tmp_path / "s"), "1", "--", sys.executable, "-c", "raise SystemExit(5)"])
+    assert code == 5
