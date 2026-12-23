@@ -546,21 +546,21 @@ corrections, so a step under My Recipes, Built-in or Steps shows the one line gi
 
 The tree, the truth and the trend (Fichero Server):
 
-- `training-window.tree.one-read` — **[GAP]** (#5941; Fichero Server) one read returns the project's training tree:
+- `training-window.tree.one-read` — **[PARTIAL]** (#5941; Fichero Server) one read returns the project's training tree:
   recipes with their steps in run order, steps that stand alone, and each tool that runs a model, every row carrying
   its loop answer (`distill.loop.one-answer-per-step`) and its contract (`stepcontract.every-step-declares-six`); a
   row that cannot be trained carries its reason. The read is bounded and paged, and the Recipes window reads it joined
   to its library read (`recipes-window.library.one-read`). Test:
-  `test_training_tree.py::test_a_recipe_and_a_lone_workflow_read_back_as_one_tree`.
-- `training-window.tree.row-state-is-the-engines` — **[GAP]** (#5941; Fichero Server) each row's state is one of a
+  `test_training_tree.py::test_a_recipe_and_a_lone_workflow_read_back_as_one_tree`. **Built** (#7712): `GET /api/training/tree` (paged, 100 a page); a workflow that is not a step of a recipe is a row that cannot be trained, with its reason; **not built**: the tools that run a model, and the join to the library read.
+- `training-window.tree.row-state-is-the-engines` — **[PARTIAL]** (#5941; Fichero Server) each row's state is one of a
   fixed list worked out in Fichero Server (enough to train, below the minimum with count and need, up to date,
   candidate ready, running with its phase, cannot be trained), from the kind's minimum
   (`training.propose.greyed-until-enough`) and editor-corrected examples only. Test:
-  `test_training_tree.py::test_thirty_nine_corrected_of_forty_needed_is_below_the_minimum`.
-- `training-window.truth.editors-only` — **[GAP]** (#5404, #5941; Fichero Server) the ground truth a step trains on
+  `test_training_tree.py::test_below_the_minimum_says_the_count_and_the_need`. **Built** (#7712): `enough`, `below-minimum` and `cannot-be-trained`, at the bake-off's minimum (100 lines on 2 pages for a reader, 2 pages for regions); **not built**: `up-to-date`, `candidate ready` and `running`, which need the loop answer of a step (`distill.loop.one-answer-per-step`).
+- `training-window.truth.editors-only` — **[PARTIAL]** (#5404, #5941; Fichero Server) the ground truth a step trains on
   and is measured against is the answers of the project's named editors; other people's answers are returned beside
   it, counted, with who gave each, and are in no training set and no held-out set. Test:
-  `test_editor_truth.py::test_a_non_editors_correction_is_listed_and_trains_nothing`.
+  `test_editor_truth.py::test_a_non_editors_correction_is_listed_and_trains_nothing`. **Built** (#7712) in the tree's counts: an editor is a person with the library role editor or owner; a library with no roles, and an answer naming no author, count as the owner's; **not built**: the training sets and held-out sets themselves still read every person-made pass (`kraken_set`, `held_out`), so a non-editor's answer still trains there.
 - `training-window.trend.from-kept-evaluations` — **[GAP]** (#5441; Fichero Server) a step's trend is its kept
   evaluations (`distill.eval.stored-on-the-model-node`) in time order on the same held-out set, each with the model,
   date, examples and range, and the points where the step's model was switched; an evaluation on a different held-out
