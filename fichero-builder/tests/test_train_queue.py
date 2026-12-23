@@ -2874,3 +2874,20 @@ def test_every_cleared_step_of_a_train_lands_in_one_tick_whatever_the_lane_order
     queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
     assert lands == ["l3/3", "l2/2", "l1/1"]
     assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+
+
+def test_the_extra_cleared_step_passes_run_no_lane_work_but_the_landing(world, monkeypatch):
+    """#8279: a second pass over the lanes lands cleared steps only: `tick_lane` (a worker start, a state move) runs once per lane per tick."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos)
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (0, f"landed {head}")
+    calls = []
+    real = queue.tick_lane
+    monkeypatch.setattr(queue, "tick_lane", lambda lane, *a, **k: calls.append((lane["id"], k.get("off_cursor", False))) or real(lane, *a, **k))
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    assert [c for c in calls if not c[1]].count(("l1", False)) == 1
+    assert len([c for c in calls if not c[1]]) == 3

@@ -4446,12 +4446,12 @@ def _safe(fn, *a):
     return r
 
 
-def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: bool, out) -> bool:
+def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: bool, out, at_cursor: bool = False) -> bool:
     """A step a train cleared lands wherever its lane's cursor stands (2026-12-11: four stayed `done` once the cursor had moved past,
     and held later steps in train_waits). The cursor is put on it for one tick_lane pass, then back where it was. The pass gets its own empty
     handles and chains, and keeps the lane's session record (feed, session_steps, sent_misses): they belong to the step the cursor really stands on."""
     busy = False
-    for key in [x["step"] for i, x in enumerate(lane["steps"]) if i != lane["cursor"] and x["state"] == "done" and x.get("train_cleared") and x.get("head") and not x.get("part2") and not x.get("left")]:  # a split or left-over step inserts steps at the cursor: it waits for it
+    for key in [x["step"] for i, x in enumerate(lane["steps"]) if (at_cursor or i != lane["cursor"]) and x["state"] == "done" and x.get("train_cleared") and x.get("head") and not x.get("part2") and not x.get("left")]:  # a split or left-over step inserts steps at the cursor: it waits for it
         cur = next((x for x in load() if x["id"] == lane["id"]), None)
         names = [x["step"] for x in cur["steps"]] if cur else []
         if key not in names or (cur["steps"][names.index(key)]["state"], bool(cur["steps"][names.index(key)].get("train_cleared"))) != ("done", True):
@@ -4518,13 +4518,6 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
                 journal.append("loop", state="tick-slow", detail=f"the tick took {took:.0f} s; the stacks are in tick-stack.txt")
 
 
-CLEARED_PASSES = 20  # #8279: at most this many extra passes over the lanes in one tick, so a cleared train lands in one tick
-
-
-def _cleared_waiting() -> int:
-    return sum(1 for x in load() for st in x["steps"] if st["state"] == "done" and st.get("train_cleared"))
-
-
 def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     workers_n = min(WRITERS[0] or workers_n, LANES_CAP[0] or float("inf"))  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick; local.loop.from-roadmap: the phase's lane count
     busy = False
@@ -4538,8 +4531,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    def one(lane, lanes):
-        busy = False
+    for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
         try:
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
@@ -4558,24 +4550,14 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                         clean_up(cur, procs.cleanup_ref, procs.drop_index)
         except Exception as e:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
             if rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse
-                return busy
+                continue
             journal.append("loop", state="lane-error", lane=lane["id"], detail=traceback.format_exc()[-1500:])
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
-        return busy
-
-    lanes = load()
-    for lane in lane_priority.order(lanes, handles, _green_first, _ours, needs_clean_up):
-        busy = one(lane, lanes) or busy
-    left = _cleared_waiting()  # #8279: a cleared step waits for the earlier steps of its train, which may sit in a later lane: go on over the lanes that hold one while that lets steps land
-    for _ in range(CLEARED_PASSES):
-        if not left:
+    for _ in range(20):  # #8279: at most 20 passes in a tick; a cleared step waits for the earlier steps of its train, which may sit in a later lane: land only (never manage or tick_lane again) while that lets steps land
+        before = lane_priority.cleared_steps(load())
+        busy = any([_safe(_land_cleared_off_cursor, lane, procs, workers_n, push, out, True) for lane in lane_priority.order(load(), handles, _green_first, _ours, needs_clean_up)]) or busy  # the cursor's step too; a lane with no cleared step does nothing
+        if lane_priority.cleared_steps(load()) >= before:  # nothing left, or nothing more landed: the rest waits for its own reasons
             break
-        for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
-            if any(st["state"] == "done" and st.get("train_cleared") for st in lane["steps"]):
-                busy = one(lane, lanes) or busy
-        if (now := _cleared_waiting()) >= left:  # nothing more landed: the rest waits for its own reasons
-            break
-        left = now
     _mark("alerts")
     _safe(idle_alert, chains)
     _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json")))

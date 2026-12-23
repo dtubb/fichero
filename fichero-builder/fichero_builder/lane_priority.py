@@ -66,3 +66,8 @@ def starved_alert(handles: dict, lanes: list, now: float, ours, alert, writing: 
         STARVED_TOLD.update(late)
         alert("-", "starved", starved_text(late, holders(lanes, handles, writing)), evidence, [])
     return [a for a, _ in late]
+
+
+def cleared_steps(lanes: list) -> int:
+    """#8279: how many steps a train cleared (`done`, `train_cleared`) still wait to land."""
+    return sum(1 for x in lanes for st in x["steps"] if st["state"] == "done" and st.get("train_cleared"))
