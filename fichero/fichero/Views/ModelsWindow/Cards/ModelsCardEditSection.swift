@@ -38,7 +38,8 @@ struct ModelsCardEditSection: View {
         EditForm(cardId: cardId, start: store.edits[cardId]?.card ?? [:], fields: Self.fields) { typed in
             var changes: [String: Any] = [:]
             for (key, text) in typed {
-                if let value = ModelsCatalogStore.value(key, typed: text), (store.edits[cardId]?.card[key] ?? "") != text { changes[key] = value }
+                guard (store.edits[cardId]?.card[key] ?? "") != text else { continue }
+                if let value = ModelsCatalogStore.value(key, typed: text) { changes[key] = value }
             }
             editing = false
             guard !changes.isEmpty else { return }
