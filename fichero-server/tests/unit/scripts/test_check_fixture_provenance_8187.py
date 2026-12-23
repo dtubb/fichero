@@ -8,6 +8,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[4]
 SCRIPT = REPO / "scripts" / "check_fixture_provenance.py"
+KNOWN = Path("tests") / "fixtures" / "fixture-provenance-known.json"  # outside the pinned scripts/ folder (manager ruling)
 
 
 def _run(root: Path) -> subprocess.CompletedProcess:
@@ -18,8 +19,8 @@ def _tree(tmp_path: Path, files: dict[str, str], baseline: list[str] = ()) -> Pa
     for rel, body in files.items():
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(body)
-    (tmp_path / "scripts").mkdir(exist_ok=True)
-    (tmp_path / "scripts" / "fixture_provenance_baseline.json").write_text(json.dumps({"files": list(baseline)}))
+    (tmp_path / "tests" / "fixtures").mkdir(parents=True, exist_ok=True)
+    (tmp_path / KNOWN).write_text(json.dumps({"files": list(baseline)}))
     return tmp_path
 
 
@@ -56,6 +57,15 @@ def test_a_baseline_entry_that_is_gone_or_now_noted_fails(tmp_path):
     done = _run(root)
     assert done.returncode == 1
     assert "app/tests/fixtures/page.txt" in done.stdout and "app/tests/fixtures/gone.txt" in done.stdout
+
+
+def test_the_known_list_is_read_from_tests_fixtures_and_a_fixture_in_neither_it_nor_a_note_fails(tmp_path):
+    root = _tree(tmp_path, {"app/tests/fixtures/known.txt": "x", "app/tests/fixtures/new.txt": "x"},
+                 ["app/tests/fixtures/known.txt"])
+    assert not (root / "scripts" / "fixture_provenance_baseline.json").exists()
+    done = _run(root)
+    assert done.returncode == 1, done.stderr
+    assert "app/tests/fixtures/new.txt: no provenance note" in done.stdout and "known.txt" not in done.stdout
 
 
 def test_a_tree_with_no_fixture_folder_fails(tmp_path):
