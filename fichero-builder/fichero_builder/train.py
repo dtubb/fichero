@@ -26,7 +26,7 @@ from fichero_builder import journal, work
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
-RUNG_ORDER = ("build", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security")  # perf is the nightly's, never a train's (#8256)
+RUNG_ORDER = ("build", "swift-core", "swift-tests", "ui", "ui-smoke", "guards", "whole-tests", "unit", "security")  # perf is the nightly's, never a train's (#8256)
 KEYS = {"enabled", "min_steps", "max_wait_min", "max_run_min", "max_steps", "overlap", "whole_tests", "security_perf", "side_by_side",
         "swift_down_holds_app_only", "swift_probe_min", "size_floor", "size_min", "by_area", "areas_at_once", "infra_is_not_red", "python_at_once",
         "overlap_min_green", "gather_min", "lone_wait_min", "hosted_track", "hosted_min_steps", "reds_list", "reds_never", "reds_fix_after_min", "reds_max", "reds_expire_h"}
@@ -1176,13 +1176,13 @@ def swift_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) for f in files)
 
 
-def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False, area: str = "") -> list[str]:
-    """The rungs a train over `files` runs: the Swift build and tests when Swift changed, the UI pass when the segment editor did, the
+def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[str]], bool], whole: tuple = (), scans: bool = False, ui_smoke: bool = False, area: str = "", core: tuple = (), core_run: bool = False) -> list[str]:
+    """The rungs a train over `files` runs: the Swift build and tests when Swift changed (`core`: the local Swift packages; `core_run`, from check_tool.swift_core_required: the diff owes `swift test` there, host-less, and counts as an app change only for the files outside them: local.tests.core-first), the UI pass when the segment editor did, the
     whole-tests dirs its steps owe when there are any, the UI smoke set (`ui_smoke`) beside the Swift build, the unit tier always, and with `scans` the security scanners, last. Perf never runs on a train (#8256)."""
     if area == "docs":  # no build, Swift tests, UI, unit tier or perf: the guards its diff touches, the scanners (a token in a .md) and the whole-tests dirs its paths map to
         return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
-    swift = work.app_changed(files, build_paths)
-    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and swift_changed(files, build_paths)) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
+    swift = work.app_changed([f for f in files if not f.startswith(tuple(p + "/" for p in core))], build_paths)
+    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and swift_changed(files, build_paths)) or (n == "swift-core" and core_run) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
 
 
@@ -1463,7 +1463,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     side.start()
             r = None
             try:
-                r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
+                r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_core(tree, files, cfg) if name == "swift-core" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
                      else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             finally:
                 if side:  # report mode: the hosted verdict goes in its own row beside the Mac's, and never changes the rung; a raising rung still frees the thread
@@ -1694,7 +1694,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in files_changed(repo, base, h)})
-        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area)
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area, pk := tuple(check_tool.swift_packages(repo)), check_tool.swift_core_required(files, list(pk)))
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
             canary["t"].start()
