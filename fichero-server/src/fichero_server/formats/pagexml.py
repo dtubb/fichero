@@ -803,6 +803,11 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                     segment.rect or _bounds_of(segment.polygon), width, height,
                 )
             )
+        if element_name == "TextLine":
+            # PAGE 2019 has no TextLine inside a TextLine (#8471): a gloss or sub-line is written
+            # as its own line in the region its parent line sits in.
+            while _tag(parent_el) == "TextLine":
+                parent_el = parent_el.getparent()
         element = etree.SubElement(
             parent_el, f"{{{PAGE_NS_2019}}}{element_name}", id=xml_id(ref)
         )
