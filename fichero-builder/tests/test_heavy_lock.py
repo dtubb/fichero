@@ -334,11 +334,8 @@ def test_a_held_imac_lock_with_a_free_hosted_slot_is_build_free(state, tmp_path)
     assert ci.load({"ci": {"train_macos_jobs": 5}}).train_macos_jobs == 5
     assert ci.macos_slot_free(Runs(2), ci.Cfg()) and not ci.macos_slot_free(Runs(3), ci.Cfg()), "completed runs and jobs count for nothing"
     cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
-    assert check_tool.build_lock_free(cfg, hosted_slot=lambda: False)
     with check_tool.build_lock(cfg, train=False):
-        assert not check_tool.build_lock_free(cfg)
-        assert not check_tool.build_lock_free(cfg, hosted_slot=lambda: False)
-        assert check_tool.build_lock_free(cfg, hosted_slot=lambda: True)
+        assert not check_tool.build_lock_free(cfg), "the queue still reads only the iMac lock: no second train starts on a GitHub slot until a build is routed there"
 
 
 def test_the_slot_count_reads_the_pinned_check_and_probes_a_host_with_two_gate_dirs_once(tmp_path, monkeypatch):

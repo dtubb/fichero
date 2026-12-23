@@ -2739,9 +2739,9 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
             lp.with_name(f"{lp.name}.train-{os.getpid()}-linger").touch()
 
 
-def build_lock_free(cfg: Config, hosted_slot=None) -> bool:
-    """No build holds `[check].build_lock` now (local.train.second-train-on-the-first), or `hosted_slot()` says GitHub has a free macOS slot (local.runner.github-is-a-build-slot)."""
-    if not cfg.build_lock or (hosted_slot and hosted_slot()):
+def build_lock_free(cfg: Config) -> bool:
+    """No build holds `[check].build_lock` now (local.train.second-train-on-the-first: a second train starts only then)."""
+    if not cfg.build_lock:
         return True
     if cfg.build_lock_per_runner and (hosts := tuple(h for h in _build_hosts(cfg) if h != "local")):  # #7762: a build runner entry with no build on it and no train waiting for it
         busy = _build_busy(cfg)

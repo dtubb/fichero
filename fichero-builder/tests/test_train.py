@@ -2286,11 +2286,11 @@ def test_a_green_whole_tests_rerun_credits_the_dirs_of_the_red_run_on_the_same_c
     assert "dirs" not in train.credit_dirs({"name": "whole-tests", "ok": False, "on": "c1"}, [red])
 
 
-def test_overlap_is_one_to_three():
-    """local.train.second-train-on-the-first: [train].overlap is 1 to 3; the code default stays 1."""
+def test_overlap_is_one_or_two():
+    """local.train.second-train-on-the-first: [train].overlap is 1 or 2 (the queue has one second-train slot); the code default stays 1."""
     assert train.load({}).overlap == 1
-    for n in (1, 2, 3):
+    for n in (1, 2):
         assert train.load({"train": {"overlap": n}}).overlap == n
-    for n in (0, 4):
+    for n in (0, 3):
         with pytest.raises(ValueError, match="overlap"):
             train.load({"train": {"overlap": n}})
