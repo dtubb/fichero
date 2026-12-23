@@ -34,7 +34,7 @@ def hold_the_run(monkeypatch):
 
 RECIPE = {"fichero_recipe": 1, "id": "t/explicit", "version": "0.2.0", "title": "t", "steps": [
     {"id": "lines", "job": "find-lines", "model": {"kraken": "blla", "kraken_version": "bundled"}},
-    {"id": "dates", "job": "work-out-dates", "model": {}},  # its own workflow card (a rule extractor), not merged with Kraken's
+    {"id": "dates", "job": "work-out-dates"},  # its own card (a rule extractor, no model), not merged with Kraken's
 ]}
 
 
