@@ -700,8 +700,11 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_space_starts_the_lane_with_one_disk_thinned_row`,
   `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_nothing_holds_and_the_same_low_disk_episode_never_thins_again`,
   `fichero-builder/tests/test_loop.py::test_a_thin_that_fails_is_a_row_and_the_hold_goes_on`.
-- `local.run.waiting-is-one-ask-alert` [OK] (#6855) — a worker whose last line is `WAITING: <question>` is one ask alert
-  for the manager. The step row records `waiting=<question>`, the step is `blocked` with that one alert, and
+- `local.run.waiting-is-one-ask-alert` [OK] (#6855, #8259) — a worker whose last line is `WAITING: <question>` is one ask alert
+  for the manager. A kind may follow the word, `WAITING: <dependency|tool|brief|owner>: <question>`: `dependency` is work that has
+  not landed and is set aside like `BLOCKED:` with no alert; `tool` is a tool or environment failure, blocked with no alert and
+  retried once in a fresh session (a second `tool` line, or one after the block retry is spent, is asked); `brief`, `owner` and a
+  line with no kind are asked as above. The step row records `waiting=<question>`, the step is `blocked` with that one alert, and
   `console.status()["open_questions"]` lists each open question with its lane and step (a Questions section in the
   console page). Only the WAITING alert's send-back with no `--text` is refused; a retry, an approve or a send-back clears the
   question, so a later alert on the step never asks it again. With text, the answer goes into a
@@ -709,6 +712,10 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `fichero-builder/tests/test_loop.py::test_a_worker_that_ends_with_waiting_is_one_ask_alert_with_the_question_and_the_step_waits`,
   `fichero-builder/tests/test_loop.py::test_a_send_back_of_a_question_with_no_answer_is_refused_and_with_one_the_answer_reaches_the_session`,
   `fichero-builder/tests/test_loop.py::test_the_console_lists_each_open_question_with_its_lane_and_step`,
+  `fichero-builder/tests/test_loop.py::test_a_waiting_of_kind_dependency_is_set_aside_like_blocked_with_no_alert`,
+  `fichero-builder/tests/test_loop.py::test_a_waiting_of_kind_tool_is_one_quiet_retry_then_an_ask`,
+  `fichero-builder/tests/test_loop.py::test_a_waiting_of_kind_tool_after_the_block_retry_is_spent_is_asked_and_leaves_no_due_flag`,
+  `fichero-builder/tests/test_loop.py::test_a_kind_word_followed_by_a_hyphen_is_a_question_not_a_kind`,
   `fichero-builder/tests/test_loop.py::test_a_retry_of_a_question_clears_it_so_a_later_send_back_of_another_alert_needs_no_answer`,
   `fichero-builder/tests/test_dry_run.py::test_a_waiting_end_message_is_one_step_row_with_the_question_and_the_session_stays`.
   Serves: reliable, with little supervision.
@@ -937,7 +944,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   said WAITING. Tests: `fichero-builder/tests/test_work_verb.py::test_a_guards_red_that_is_only_timeouts_runs_the_ladder_once_more_and_is_never_a_fix_round`,
   `::test_a_timeout_that_passes_the_second_time_goes_on_green`, `::test_a_timeout_beside_a_real_red_is_the_real_red_with_no_fix_for_the_timed_out_guard`.
 - `local.run.worker-knows-its-test-python` [OK] (#6589; built 2026-11-25) — every fix round and send-back names the interpreter
-  that has pytest, `[check].python` (`Run tests with <python> -m pytest <files> -q`); with no `[check].python` nothing is said.
+  that has pytest, `[check].python`, and says to check with `builder-try --tests <files>` rather than local pytest and to rerun a red by its node ids with
+  `<python> -m pytest <node ids> --maxfail=1 -q` (#8262); with no `[check].python` nothing is said.
   On 2026-11-25 at 13:55 builder-fixes reliab-1 said WAITING because no interpreter in its worktree had pytest. Test:
   `fichero-builder/tests/test_loop.py::test_a_fix_round_and_a_send_back_name_the_interpreter_that_has_pytest`.
 - `local.run.sessions-survive-watchers` [OK] (#6589; built 2026-11-25) — a worker session outlives its `builder run` watcher (a
@@ -7139,7 +7147,11 @@ Swift checks in minutes:
   holds the month's budget). A try that no route can run says NOT RUN and why; a worker never runs Xcode's tools
   itself. Built: the GitHub route (`fichero-builder/fichero_builder/try_run.py`,
   `fichero-builder/tests/test_try_run.py`). Not built: the gate route and the Xcode Cloud route; with the share
-  full past `[ci].try_wait_s` a Swift try says NOT RUN. Measure: minutes from a try's request to its verdict, per
+  full past `[ci].try_wait_s` a Swift try says NOT RUN. A `--tests` or `--guards` try never spills into the worker's tree
+  (#8262): it queues on GitHub's capacity up to six times `[ci].try_wait_s` and never past 55 minutes from its ask (before `builder try`'s 60 minute wait, however late the loop picked it up), then says NOT RUN; only `[ci].try_local_fallback`
+  (the manager's switch, off) lets it run locally and say FELL BACK. Built: `try_run.unrun`; test
+  `fichero-builder/tests/test_try_run.py::test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_managers_switch_is_on`,
+  `fichero-builder/tests/test_try_run.py::test_a_queued_try_answers_not_run_before_the_clis_wait_ends_even_when_the_loop_picks_it_up_late`. Measure: minutes from a try's request to its verdict, per
   route; the share of Swift tries that end NOT RUN. Serves: fast.
 
 Less waiting on people and on reds:

@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -191,7 +191,7 @@ def fix_text(step: str, kind: str, findings: str) -> str:
 def test_python_line() -> str:
     """2026-11-25, builder-fixes reliab-1: a worker asked to run tests found no interpreter with pytest (no .venv, no uv) and said
     WAITING. Every fix round and send-back names the one that has it, `[check].python`."""
-    return f"Run tests with `{TEST_PYTHON[0]} -m pytest <files> -q` (that interpreter has pytest).\n" if TEST_PYTHON[0] else ""
+    return f"Check with `builder-try --tests <files>`, not local pytest; to rerun a red, name its node ids: `{TEST_PYTHON[0]} -m pytest <node ids> --maxfail=1 -q`.\n" if TEST_PYTHON[0] else ""
 
 
 def slug(name: str) -> str:
@@ -1078,7 +1078,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             s.pop("red_head", None)
         if auto_send_back:
             s["auto_sb"] = s.get("auto_sb", 0) + 1  # before the move, which stores it
-        s["blocked_at"] = _now()  # the watchdog's clock (#6466)
+        s["blocked_at"] = _now() - (BLOCKED_H[0] * 3600 if s.pop("tool_due", None) else 0)  # the watchdog's clock (#6466); #8259: a tool failure is due its one retry now
         move(s, "blocked", why)
         if auto_send_back:  # a red the manager would only send back: the lane gets the findings, and an alert names it (#6466: a lane with no pane saw nothing)
             findings_to_lane(s, why, evidence, q, state="auto-send-back",  # ONE row: the count, the reason and the findings file (review 361)
@@ -1471,7 +1471,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 alert(lane["id"], s["step"], f"sent {SENT_H[0]:g} h ago with no word from the session", str(journal.STATE / "journal.jsonl"), ["retry", "park"])
                 store(lane)
             return True
-        if str(row.get("waiting") or "").startswith("BLOCKED:"):
+        if waiting.is_blocked(row):  # #8259: `BLOCKED:` or `WAITING: dependency:`
             # local.speed.blocked-is-set-aside (#7762): the worker ended with `BLOCKED: <step or issue>: <what is missing>`: work that has not
             # landed, not a question. No ask alert: the step is parked behind its lane's other steps and the hourly parked sweep takes it up
             _park(lane, s, row["waiting"])
@@ -1489,7 +1489,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return True
         if row.get("waiting"):  # #6855: the worker ended its turn with `WAITING: <question>`: one ask alert, and the step waits for an answer
             s["waiting"] = row["waiting"]
-            return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"))
+            return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"), quiet=(q := waiting.tool_retry(row, s, lane["id"]))) or q  # a quiet one is progress: the tick goes on to its retry
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
             return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
         if not row.get("moved") and not procs.ahead_of_origin(lane):  # #6507: a retried batch's commits predate this session; the tree past origin counts

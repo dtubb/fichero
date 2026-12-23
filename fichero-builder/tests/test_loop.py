@@ -1933,6 +1933,53 @@ def test_a_worker_that_ends_with_blocked_is_set_aside_with_no_alert_and_its_lane
     assert row["step"] == "1.1"
 
 
+def _kind_row(state, text):
+    lane(state)
+    fake = Fake()
+    fake.procs.row = lambda ln: ({"moved": False, "waiting": text} if ln["seq"] in fake.seqs else None)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    return fake
+
+
+def test_a_waiting_of_kind_dependency_is_set_aside_like_blocked_with_no_alert(state):
+    """#8259: `WAITING: dependency: <what>` is work that has not landed: parked, no ask alert."""
+    _kind_row(state, "dependency: m0/0.9: the route has not landed")
+    assert _alerts() == []
+    assert steps()["1.1"]["state"] == "parked" and steps()["1.1"]["why"].startswith("BLOCKED: m0/0.9")
+    assert [r for r in journal.read() if r.get("rule") == "blocked-parks"]
+
+
+def test_a_waiting_of_kind_tool_is_one_quiet_retry_then_an_ask(state):
+    """#8259: a transient tool failure is blocked with no alert and due for the blocked watchdog's one fresh-session retry."""
+    fake = _kind_row(state, "tool: the test runner crashed")
+    assert [r for r in journal.read() if r.get("rule") == "waiting-tool-retries"]
+    assert len(fake.seqs) == 2, "one fresh session"
+    assert len(_alerts()) == 1, "the same line again is asked, once"
+
+
+def test_a_waiting_of_kind_tool_after_the_block_retry_is_spent_is_asked_and_leaves_no_due_flag():
+    """#8259: the one retry is the blocked watchdog's block retry; when it is spent a tool line is asked at once and sets no `tool_due`."""
+    s = {"step": "1.1"}
+    from fichero_builder import waiting
+    assert waiting.tool_retry({"waiting": "tool: x"}, {**s, "block_retries": 1}, "m1") is False
+    live = dict(s)
+    assert waiting.tool_retry({"waiting": "tool: x"}, live, "m1") is True and live["tool_due"]
+
+
+def test_a_kind_word_followed_by_a_hyphen_is_a_question_not_a_kind():
+    """#8259: only `kind:` names a kind; `dependency-injection or a protocol?` stays an ask."""
+    from fichero_builder import waiting
+    for text in ("dependency-injection or a protocol here?", "tool-use budget: raise it?"):
+        assert waiting.split(text) == ("", text)
+        assert waiting.is_blocked({"waiting": text}) is False
+
+
+@pytest.mark.parametrize("text", ["owner: which cap stays?", "brief: the step contradicts its spec", "which cap stays?"])
+def test_a_waiting_of_kind_owner_or_brief_or_none_is_asked(state, text):
+    _kind_row(state, text)
+    assert len(_alerts()) == 1
+
+
 def test_a_send_back_of_a_question_with_no_answer_is_refused_and_with_one_the_answer_reaches_the_session(state):
     _waiting(state)
     (a,) = _alerts()
@@ -2293,13 +2340,13 @@ def test_a_fix_round_and_a_send_back_name_the_interpreter_that_has_pytest(state,
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\npython = "/Users/Shared/w/venv/bin/python"\n[land]\nbranch = "integration"\n')
     monkeypatch.setattr(queue, "TEST_PYTHON", [""])
     queue.load_cfg(state)
-    assert "Run tests with `/Users/Shared/w/venv/bin/python -m pytest <files> -q`" in queue.fix_text("1.1", "red", "t1 failed")
+    assert "Check with `builder-try --tests <files>`, not local pytest" in queue.fix_text("1.1", "red", "t1 failed") and "`/Users/Shared/w/venv/bin/python -m pytest <node ids> --maxfail=1 -q`" in queue.fix_text("1.1", "red", "t1 failed")
     lane(state)
     fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": "pytest red", "findings": "t1 failed"}]})
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert any("/Users/Shared/w/venv/bin/python -m pytest" in t for t in fake.sent)
     monkeypatch.setattr(queue, "TEST_PYTHON", [""])
-    assert "Run tests with" not in queue.fix_text("1.1", "red", "x"), "no [check].python: nothing is said"
+    assert "builder-try" not in queue.fix_text("1.1", "red", "x"), "no [check].python: nothing is said"
 
 
 def _quiet_sent(state, session_live, monkeypatch=None):

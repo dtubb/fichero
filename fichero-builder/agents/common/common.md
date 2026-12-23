@@ -14,7 +14,7 @@ up; when it cites a heading, read that heading before touching the area.
 - One commit per behaviour, in the brief's order. A spec-line edit is its own commit.
 - A skipped item ("already fixed", "not real") needs the grep or probe shown in your DONE message, never a guess.
 - A design question is not yours to settle. If an acceptance line would change, a protected file would need editing, or
-  the spec contradicts the code, write `WAITING: <one line>` on its own line and stop.
+  the spec contradicts the code, write `WAITING: <kind>: <one line>` on its own line and stop; the kind is `dependency` (work that has not landed: set aside, no alert), `tool` (a tool or environment failure: retried once), `brief` or `owner` (a person is asked).
 
 ## Finding code and docs
 

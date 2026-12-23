@@ -126,7 +126,34 @@ def test_the_share_comes_from_the_land_tips_pinned_copy_not_the_workers_older_ba
     assert got["state"] == "green" and not got["why"], got
 
 
+def test_a_queued_try_answers_not_run_before_the_clis_wait_ends_even_when_the_loop_picks_it_up_late(world):
+    """#8262: asked at t=0, picked up at +10 min, no runner: the answer (NOT RUN) lands before the CLI's 60 min wait, measured from the ask."""
+    (world["pinned"] / "harness.toml").write_text("[ci]\nmax_concurrent = 20\ntry_share = 8\ntry_wait_s = 600\n")
+    try_run.LEGS.update({"other": 8}), try_run.RUNNING.update({"other": threading.current_thread()})
+    req = _ask(world)
+    t = iter(range(0, 100_000, 10))
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], req, h=Hosted(), scan=_clean,
+                          clock=lambda: next(t), sleep=lambda s: None, wall=lambda: req["asked_at"] + 600)
+    assert got["state"] == "none" and not got["fell_back"], got
+    assert 600 + got["seconds"] < 60 * 60 - 60, "NOT RUN before builder-try's --wait-min ends, with a margin"
+    try_run.LEGS.clear(), try_run.RUNNING.clear()
+
+
+def test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_managers_switch_is_on(world):
+    """#8262: with no `[ci].try_local_fallback` the try waits six times try_wait_s, then answers `none` (no fell_back)."""
+    try_run.LEGS.update({"other": 8}), try_run.RUNNING.update({"other": threading.current_thread()})
+    ticks = []
+    t = iter(range(0, 100_000, 10))
+    h = Hosted()
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean, clock=lambda: (ticks.append(1), next(t))[1], sleep=lambda s: None)
+    assert got["state"] == "none" and not got["fell_back"] and "try_local_fallback" in got["why"], got
+    assert len(ticks) > 6 * 30 / 10, "it queued past try_wait_s before answering"
+    assert not [c for c in h.calls if c[0] == "dispatch"]
+    try_run.LEGS.clear(), try_run.RUNNING.clear()
+
+
 def test_the_share_holds_and_a_full_share_falls_back_to_the_workers_tree_saying_so(world):
+    (world["pinned"] / "harness.toml").write_text("[ci]\nmax_concurrent = 20\ntry_share = 8\ntry_wait_s = 30\ntry_local_fallback = true\n")
     try_run.LEGS.update({"other": 8}), try_run.RUNNING.update({"other": threading.current_thread()})
     t = iter(range(0, 10_000, 10))
     h = Hosted()

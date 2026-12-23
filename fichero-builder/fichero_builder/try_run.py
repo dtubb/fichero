@@ -6,7 +6,8 @@ into `refs/heads/try-<lane>`, refuses it unless the public-boundary check and a 
 closed), pushes it to `builder/try-<lane>` (a ref no push trigger names) and dispatches python-check.yml (`--tests`) or guards.yml
 (`--guards`) from the pinned land-branch commit: only workflows in ALLOWED, none of which reads a secret or deploys (a test checks).
 Its tries hold at most `[ci].try_share` of GitHub's `[ci].max_concurrent` jobs; when the share or the cap stays full for
-`[ci].try_wait_s` the result says `fell_back: "local"` and the verb runs the same tests or guards in the worker's own tree.
+`[ci].try_wait_s` x QUEUE_X the result says `none` and the worker tries again; only the manager's switch `[ci].try_local_fallback` makes it say
+`fell_back: "local"` after `try_wait_s`, and the verb then runs the same tests or guards in the worker's own tree.
 The result is `try-<lane>.result.json` beside the request: {ok, state, kind, head, run_url, why, seconds, fell_back}."""
 from __future__ import annotations
 
@@ -151,7 +152,21 @@ def share_free(h, ccfg, lane: str) -> str:
     return ""
 
 
-def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "", gate: bool = True) -> dict:
+QUEUE_CAP_S = 55 * 60  # #8262: a queued try answers within this of its ask: before `builder try`'s 60 min --wait-min, whenever the loop picked it up
+QUEUE_X = 6  # #8262: with no local fallback a try queues this many times [ci].try_wait_s (at most QUEUE_CAP_S from its ask) before it answers "not run"
+
+
+def unrun(ccfg, kind: str, why: str) -> dict:
+    """The result fields of a try that GitHub did not run. Swift never runs locally; a Python try falls back to the worker's tree only
+    when the manager's switch `[ci].try_local_fallback` is on (#8262: the fallback grew the Mac's swap); otherwise it says so and the worker tries again."""
+    if kind in SWIFT:
+        return dict(state="none", why=f"not run: {why} (a worker never runs xcodebuild itself)")
+    if ccfg.try_local_fallback:
+        return dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why}")
+    return dict(state="none", why=f"not run on GitHub: {why}; no local fallback ([ci].try_local_fallback is off), run `builder-try` again")
+
+
+def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "", gate: bool = True, wall=time.time) -> dict:
     """One try, start to result (the result file written; also returned). `pin(base)` is the pinned copy of the land-branch commit the
     head stands on: its harness.toml gives the check settings, its scripts judge; [ci] comes from pin(<the land tip>). Never raises."""
     import tomllib
@@ -200,9 +215,8 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
                 got, out["where"] = gate_route(repo, head, pinned, kind, args, cfg)
                 if got is not None:
                     break
-            if clock() - t0 >= ccfg.try_wait_s:
-                out.update(**(dict(state="none", why=f"not run: {why} for {ccfg.try_wait_s:g} s (a worker never runs xcodebuild itself)") if kind in SWIFT
-                              else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {why} for {ccfg.try_wait_s:g} s")))
+            if clock() - t0 >= (ccfg.try_wait_s if ccfg.try_local_fallback or kind in SWIFT else min(ccfg.try_wait_s * QUEUE_X, QUEUE_CAP_S - max(0.0, wall() - req.get("asked_at", wall())))):  # #8262: queued on GitHub's capacity, not spilled into the worker's tree
+                out.update(unrun(ccfg, kind, f"{why} for {clock() - t0:g} s"))
                 return out
             sleep(POLL_S)
         pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
@@ -231,8 +245,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
         if got["state"] not in ("green", "red"):
             out["infra"] = bool(got.get("infra"))
-            out.update(**(dict(state="none", why=f"not run: {got.get('why', '')}") if kind in SWIFT
-                          else dict(state="fell-back", fell_back="local", why=f"ran in the worker's tree, not on GitHub: {got.get('why', '')}")))
+            out.update(unrun(ccfg, kind, got.get("why", "")))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
             out["failed"] = got["failed"] if "failed" in got else details(h, got["run"], kind)
             if kind == "guards" and (names := [f["guard"] for f in out["failed"]]):
