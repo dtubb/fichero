@@ -14727,6 +14727,71 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("provider-model-candidates")
+    def recipes_provider_model_candidates_get(
+        ctx: typer.Context,
+        q: Optional[str] = typer.Option(None, '--q', help='Q.'),
+    ) -> None:
+        """Provider Model Candidates (GET /api/recipes/candidates/provider-models)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/recipes/candidates/provider-models"
+            params = {
+                "q": q,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("revert-card-edit")
+    def recipes_revert_card_edit_delete(
+        ctx: typer.Context,
+        id: str = typer.Option(..., '--id', help='Id.'),
+        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
+    ) -> None:
+        """Revert Card Edit (DELETE /api/recipes/cards/edit)."""
+        if not yes:
+            typer.confirm("Delete recipes?", abort=True)
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/recipes/cards/edit"
+            params = {
+                "id": id,
+            }
+            return client.request("DELETE", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("get-card-edit")
+    def recipes_get_card_edit_get(
+        ctx: typer.Context,
+        id: str = typer.Option(..., '--id', help='Id.'),
+    ) -> None:
+        """Get Card Edit (GET /api/recipes/cards/edit)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/recipes/cards/edit"
+            params = {
+                "id": id,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("put-card-edit")
+    def recipes_put_card_edit_put(
+        ctx: typer.Context,
+        fields: str = typer.Option(..., '--fields', help='name (short_name), note, languages, scripts, handwriting_scripts, material, licence, cer_published, memory_gb; a list field set to null means any. JSON.'),
+        id: str = typer.Option(..., '--id', help="the card's id."),
+    ) -> None:
+        """Put Card Edit (PUT /api/recipes/cards/edit)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/recipes/cards/edit"
+            params = None
+            payload = _build_json_payload({
+                "fields": fields,
+                "id": id,
+            }, {
+                "fields": {'additionalProperties': True, 'type': 'object', 'title': 'Fields', 'description': 'name (short_name), note, languages, scripts, handwriting_scripts, material, licence, cer_published, memory_gb; a list field set to null means any', 'x-cli-required': True},
+                "id": {'type': 'string', 'title': 'Id', 'description': "the card's id", 'x-cli-required': True},
+            }, required=True)
+            return client.request("PUT", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("chain-risk")
     def recipes_chain_risk_get(
         ctx: typer.Context,

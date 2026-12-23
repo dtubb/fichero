@@ -73,9 +73,11 @@ extension ActivityService {
         switch try await client.api.activityModelsApiActivityModelsGet() {
         case .ok(let okResponse):
             let body = try okResponse.body.json
-            return ActivityModelsAnswer(models: body.models?.map(ActivityModelEntry.init) ?? [],
+            let trained = body.trained?.map(ActivityModelEntry.Trained.init) ?? []
+            return ActivityModelsAnswer(models: (body.models?.map(ActivityModelEntry.init) ?? []) + trained.map(\.row),
                                         places: body.places?.map(ActivityModelEntry.SetUp.init) ?? [],
-                                        thisMac: body.thisMac.map(ActivityThisMac.init))
+                                        thisMac: body.thisMac.map(ActivityThisMac.init),
+                                        trained: trained)
         case .undocumented(let statusCode, let payload):
             throw await ActivityServiceError.failure(statusCode: statusCode, payload: payload)
         }

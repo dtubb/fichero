@@ -301,6 +301,7 @@ extension ModelsWindowModel {
     /// The row's one button (`activity.pane.fix-button-has-words`): the fix of its newest failure when it has one, else its
     /// state verb (Unload on a loaded model, Delete on an installed one); nil when there is nothing to press.
     static func button(for row: ActivityModelEntry) -> String? {
+        if isBroken(row) { return "Download again" }
         if let failure = row.lastFailed {
             return fixWords(failure.button) ?? (row.loaded ? "Unload" : nil)
         }
@@ -324,7 +325,7 @@ extension ModelsWindowModel {
     static func fixWords(_ action: String?) -> String? {
         switch action {
         case "retry", "resume": "Retry"
-        case "open-settings": "Open Settings"
+        case "open-settings": "Open provider page"
         case "choose-model": "Choose a Model"
         case "reconnect": "Reconnect"
         default: nil

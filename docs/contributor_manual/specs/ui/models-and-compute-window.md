@@ -227,7 +227,7 @@ filters Activity by `model:`.
   answer; the window still reads them beside it for the sidebar's provider and cluster rows.
 - `models.window.columns-and-verbs-are-activitys` — **[OK]** (#6588) the column menu, the kept widths, the verb pattern
   (one row button = the fix or the state verb; the rest in the context menu) and the Mail rule for several rows are
-  Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** `ModelsTreeView` is a `Table` of `ModelsTreeNode` rows (disclosure per provider) whose header
+  Activity's (`activity.pane.columns-from-the-header`, `activity.pane.fix-button-has-words`). *Test:* `ModelsWindowVerbsTests.swift`. **Built:** the row's one button as a rule (`ModelsWindowModel.button`), tested in `ModelsWindowLayoutTests.swift`. **Also built:** the button is drawn in its own column of `ModelsTreeView` and the context menu adds the fix verbs (`ModelsWindowModel.fixVerbs`). **Also built:** `ModelsTreeView` is a `Table` of `ModelsTreeNode` rows (disclosure per provider) whose header
   menu shows and hides Where, Size, Memory and Fits, its columns kept in `models.pane.columns` (written only on a real
   change, #7184); the context menu offers Unload and Delete over the selection by the Mail rule (`ModelsWindowModel.targets`),
   Delete of several asking once (`ModelsWindowStore.pendingDeletes`). Tested in `ModelsWindowLayoutTests.verbsOverSeveralRows`. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowSceneTests.swift`.
@@ -236,13 +236,32 @@ filters Activity by `model:`.
 
 ### A2. Search, bookmark, and what a recipe can reach (owner 2026-11-18)
 
-- `models.search.is-the-finder` — **[OK]** (#5611, #5612, #5970; built in the engine and in Set Up: the `find-models`
+- `models.search.is-the-finder` — **[BROKEN]** (#5611, #5612, #5970, #6588; in its own window the search field is not shown: `ModelsPaneView` mounts the bottom field only when `!ownWindow`, so the window whose whole job is search has none. **Built (not yet seen running):** the own window mounts the field at the top of its detail (`ModelsPaneView.searchFieldEdge`), tested in `ModelsWindowLayoutTests.searchFieldIsShown`, and stays [BROKEN] until the merged results below are drawn; the engine and Set Up parts are built: the `find-models`
   job on the search lane (`recipes/discovery.py` `search_online`, `search_online_for_step`: Zenodo's Kraken repository,
   HTR-United, Hugging Face), what it finds kept in the model store's `discovery/` folder (`keep_hub`, `found_for` per
   language), served as cards by `GET /api/recipes/candidates` with `runs_here`, `cannot_run_because` and `runs_on`, and
   Set Up's finder with "Searching online…" (`ModelFinderStore.searchOnline`); built in the window: its Search field and its Found item, tested over the route's captured answer in
   `ModelsWindowCandidatesAnswerTests.theSearchIsTheFinder`) the window's search IS the recipe finder's job: one search, one kept result, one card shape; nothing is
   searched twice and no second catalogue exists. *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowCandidatesAnswerTests.swift`.
+- `models.search.includes-provider-catalogs` — **[PARTIAL]** (#6588; engine) the window's one search also reads the model lists
+  of the cloud providers that are set up, OpenRouter first, beside Zenodo, HTR-United and Hugging Face:
+  `GET /api/recipes/candidates/provider-models?q=<words>` asks each provider's own model list (the provider models route's
+  source) and answers cards merged in the finder's one card shape, each with its `provider`, its `price_per_page` and `usable`.
+  A provider with no key answers its cards with `usable` false and the words "Needs a key at OpenRouter"; a provider that
+  did not answer is named in `sources` with why, never dropped. Acceptance: with a stub OpenRouter list holding
+  `qwen/qwen-2.5-vl`, `q=qwen` returns that card with provider OpenRouter and its price per page; with no key the same card
+  says "Needs a key at OpenRouter"; a refusing provider is one `sources` row naming it. The window lists them in a "Provider Catalogs"
+  group of the search results, each row with its provider, price and Usable words (`ModelsCatalogStore`); not built or run in
+  a worker. *Tests:* `fichero-server/tests/unit/recipes/test_provider_catalog_search_6588.py`.
+- `models.card.editable` — **[PARTIAL]** (#6588; engine and app) the Inspector shows a model's full card, the recipe designer's
+  card view (one component, never a copy), with Edit: the person corrects the card's name, note, languages, scripts, hands,
+  material, licence, measured CER and memory. `PUT /api/recipes/cards/edit` (`id`, `fields`) keeps the edit as the person's, beside the
+  published card, which `GET /api/recipes/cards/edit?id=` still returns as `published`; `DELETE` of it is Revert. The runner
+  and the recipe designer read the card with the edit applied (`cards.edited_card`). Acceptance: after an edit of the
+  languages, the card the rules read lists them and `published` keeps the old; after Revert the card is the published one.
+  The Inspector offers Edit Card and Revert for a found card (`ModelsCardEditSection`); both are undoable with ⌘Z; the
+  full card view shared with the recipe designer is not yet one component. *Tests:* `fichero-server/tests/unit/recipes/test_card_edits_6588.py`,
+  `fichero/fichero-core/Tests/FicheroCoreTests/ModelsCardEditRulesTests.swift`.
 - `models.bookmark.kept-not-added` — **[PARTIAL]** (#5460, #6588) a found card is BOOKMARKED, never "added": Bookmark keeps
   the card in the one kept list (`discovery/`, a `bookmarked` mark beside `found_for`) without downloading it, so it
   survives the next search letting it go; Download fetches a bookmarked card; Remove Bookmark lets it go when it is not
@@ -635,9 +654,9 @@ toolbar's Search Online, Add Provider and Add by id or URL…; the Add a Cluster
 ### B. What a row says
 
 - `models.row.installed-means-it-loads` — **[PARTIAL]** (#6591; `activity.download.installed-means-it-loads` owns the
-  engine half, built; owed: the window's red X and Download again) a model reads installed only after a load check;
+  engine half, built; owed: the window's red X and Download again, now drawn: `ModelsWindowModel.isBroken` and `mark`, button Download again through the one download path; tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsRowsSayWhatTheAnswerHasTests.swift` (written, not yet run)) a model reads installed only after a load check;
   a model that will not load reads broken with Download again, and the work blocked under it is listed in Using now.
-- `models.row.loaded-and-active` — **[OK]** (#6588; `activity.window.models-tree` owns it) filled when resident,
+- `models.row.loaded-and-active` — **[OK]** (also drawn in the window: `ModelsWindowModel.mark` and the green dot in `ModelsTreeView`, tested in `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsRowsSayWhatTheAnswerHasTests.swift` (written, not yet run)) (#6588; `activity.window.models-tree` owns it) filled when resident,
   hollow when not, a green dot while a page or call is in flight; the memory beside it, estimated where it is. *Tests:*
   `fichero-server/tests/unit/api/test_activity_models_6588.py`, `fichero/Tests/Unit/general/Views/Activity/Pane/ActivityModelsTreeTests.swift`.
 - `models.row.fits-here` — **[PARTIAL]** (#5221, #4987) a This Mac model says whether it fits now (the one memory number
@@ -652,14 +671,14 @@ toolbar's Search Online, Add Provider and Add by id or URL…; the Add a Cluster
 - `models.row.credit-and-limits` — **[PARTIAL]** (#6675, #6354) a provider that answered no credit, a key limit or a rate
   limit shows it in Account in the provider's words (redacted), with the dead mark's seconds left and the calls in flight
   of its cap; the row's button is Open provider page; the paused runs are listed under Using now with Continue.
-  *Test:* `ModelsRowAccountTests.swift` (a `no-credit` failure and a dead mark render those words and that button). **Built:** each cloud place in the answer carries `calls_in_flight`, `calls_cap` and `credit` (the newest no-credit, key-refused or rate-limited failure today on one of its models: words, kind, button), tested in `test_activity_models_6588.py::test_a_cloud_place_says_its_calls_in_flight_and_the_credit_a_failure_named`. **Not built:** the dead mark's seconds left (the engine keeps no provider-wide mark between runs), the paused runs under Using now, the Account cell and `ModelsRowAccountTests.swift`.
+  *Test:* `ModelsRowAccountTests.swift` (a `no-credit` failure and a dead mark render those words and that button). **Built:** each cloud place in the answer carries `calls_in_flight`, `calls_cap` and `credit` (the newest no-credit, key-refused or rate-limited failure today on one of its models: words, kind, button), tested in `test_activity_models_6588.py::test_a_cloud_place_says_its_calls_in_flight_and_the_credit_a_failure_named`. **Also built (Swift, `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsRowsSayWhatTheAnswerHasTests.swift` (written, not yet run)):** the Inspector's Credit and Calls lines from `places[].credit`, `calls_in_flight` and `calls_cap`. **Not built:** the dead mark's seconds left (the engine keeps no provider-wide mark between runs), the paused runs under Using now, and `ModelsRowAccountTests.swift`.
 - `models.row.using-now-and-last-failed` — **[PARTIAL]** (#6588, #6354) Using now lists the Activity rows in flight on this
   model or place; Last failed shows the newest `failure` on it today with its fix button; Show in Activity filters by it.
-  *Test:* `ModelsRowActivityTiesTests.swift`. **Built:** `using_now` (the kinds of job running on a model) and `last_failed` (the newest failed job's row words, kind and fix button) on each model row, tested in `test_activity_models_6588.py::test_a_failure_today_and_the_work_in_flight_ride_on_the_model`. **Not built:** the cells, Show in Activity, and `ModelsRowActivityTiesTests.swift`.
+  *Test:* `ModelsRowActivityTiesTests.swift`. **Built:** `using_now` (the kinds of job running on a model) and `last_failed` (the newest failed job's row words, kind and fix button) on each model row, tested in `test_activity_models_6588.py::test_a_failure_today_and_the_work_in_flight_ride_on_the_model`. **Also built (Swift, untested view code):** the Inspector's Show in Activity button opens the Activity window, and the context menu offers Add Key…, Retry and Open provider page by `ModelsWindowModel.fixVerbs`. **Not built:** Show in Activity filtered by the model, and `ModelsRowActivityTiesTests.swift`.
 - `models.row.what-unloading-gives-back` — **[PARTIAL]** (#4987, #4999) This Mac's Inspector lists each resident model with
   its memory and the one button Unload idle models, which calls `release_idle_models` and shows what was freed.
   *Test (to write, in `fichero-server/tests/unit/api/`):* the route frees the idle embedder and answers its name; a model with a
-  page in flight is kept. **Built:** `POST /api/activity/models/unload-idle` calls `release_idle_models` and answers what it freed by name, tested in `fichero-server/tests/unit/api/test_activity_models_6588.py::test_unload_idle_models_frees_the_idle_and_keeps_a_model_with_a_page_in_flight`; **Not built:** the Inspector's list of resident models and the button. The route and its action `activity.unload_idle_models` are the owner's (the Mac's models are shared by every project; `owner_only`, app scope), tested in `test_model_run_settings_6588.py::test_the_mac_wide_model_writes_are_the_owners`.
+  page in flight is kept. **Built:** `POST /api/activity/models/unload-idle` calls `release_idle_models` and answers what it freed by name, tested in `fichero-server/tests/unit/api/test_activity_models_6588.py::test_unload_idle_models_frees_the_idle_and_keeps_a_model_with_a_page_in_flight`; **Also built (Swift, `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsRowsSayWhatTheAnswerHasTests.swift` (written, not yet run)):** Unload shows the names the Fichero Server freed (`ModelsWindowModel.unloadWords`). **Not built:** the Inspector's list of resident models. The route and its action `activity.unload_idle_models` are the owner's (the Mac's models are shared by every project; `owner_only`, app scope), tested in `test_model_run_settings_6588.py::test_the_mac_wide_model_writes_are_the_owners`.
 - `models.row.download-reports-bytes` — **[PARTIAL]** (#6592; `activity.download.says-bytes-and-time-left` owns it) a
   Downloads row says bytes done of total and the time left for every runtime.
 - `models.row.unmeasured-is-dash` — **[OK]** (#6588; `activity.resources.everything-measured` owns it) what nothing
@@ -715,7 +734,7 @@ engine's rule; a value out of range is refused with the range, never clamped.
 - `models.place.hf-jobs` — **[PARTIAL]** (#5398, #5740) Hugging Face Jobs is a place row with its token's state, the image,
   the monthly cap (read-only, Settings'), its jobs running and queued with far-side state and cost. **Built:** a Hugging Face Jobs place in the answer, its account the token's state, tested in `test_activity_models_6588.py::test_hugging_face_jobs_is_a_place_with_its_tokens_state`. **Not built:** the image, the cap, the jobs and the row.
 - `models.place.egress-from-the-address` — **[PARTIAL]** (#5582; `ai.where.*` A own the rule) the Egress column is worked
-  out from the address, never the provider type. **Built:** each place in `GET /api/activity/models` carries `egress` (this-mac, own-machine for an address off this Mac, provider, institution for a cluster), tested in `fichero-server/tests/unit/api/test_activity_models_6588.py::test_a_places_egress_comes_from_its_address_not_its_provider_type`. **Not built:** the column in the window, and the provider's company and country.
+  out from the address, never the provider type. **Built:** each place in `GET /api/activity/models` carries `egress` (this-mac, own-machine for an address off this Mac, provider, institution for a cluster), tested in `fichero-server/tests/unit/api/test_activity_models_6588.py::test_a_places_egress_comes_from_its_address_not_its_provider_type`. **Also built (Swift, `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsRowsSayWhatTheAnswerHasTests.swift` (written, not yet run)):** `ActivityModelEntry.SetUp` decodes `egress`, and the Inspector says where the data goes. **Not built:** the column, and the provider's company and country.
 
 Carried from `ai/where-models-run.md` §A and §G on 2026-11-18 (ids, tags, citations and issue numbers unchanged); the window is
 the surface those two lines describe, `models.row.account-from-a-probe` is their engine rule.
@@ -731,11 +750,11 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
 - `models.trained.are-rows` — **[PARTIAL]** (#5439, #5440; `compute/training-and-evaluation.md` owns the training) a model
   trained here or on a cluster is a row under This Mac › Trained here with its held-out scores, provenance and where it
   can run, and Choose for… sets it for a step; Train… on a step's row and Train a Model… on a folder's context menu open
-  the same sheet, and the training's row is Activity's. **Built:** `trained` in `GET /api/activity/models` (scores, where it can run, `not_for_release`), tested in `test_activity_models_6588.py::test_a_trained_model_is_a_row_under_this_mac_with_its_ground_truth_counts`. **Not built:** the rows in the window, Choose for… and the shared sheet.
+  the same sheet, and the training's row is Activity's. **Built:** `trained` in `GET /api/activity/models` (scores, where it can run, `not_for_release`), tested in `test_activity_models_6588.py::test_a_trained_model_is_a_row_under_this_mac_with_its_ground_truth_counts`. **Also built (Swift, `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsRowsSayWhatTheAnswerHasTests.swift` (written, not yet run)):** `trained` is decoded and each model is a row under Trained here. **Not built:** Choose for… and the shared sheet.
 - `models.ground-truth.counts` — **[PARTIAL]** (#5119, #5446; the mark, the rule and the sidebar's Ground Truth smart folders
   are `source/ground-truth.md`'s) a trained model's Inspector says how many ground-truth lines and pages it was trained
   on and when the set was last added to, the same count the sidebar's Ground Truth › Lines folder shows; the set itself
-  stays in the project. **Built:** each trained row's `ground_truth` (pages, lines, lines checked by a person, held-out pages, from its card). **Not built:** when the set was last added to, the match with the sidebar's folder count, and the Inspector.
+  stays in the project. **Built:** each trained row's `ground_truth` (pages, lines, lines checked by a person, held-out pages, from its card). **Also built (Swift, `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsRowsSayWhatTheAnswerHasTests.swift` (written, not yet run)):** the Inspector's Trained on line (`Trained.groundTruthWords`). **Not built:** when the set was last added to, and the match with the sidebar's folder count.
 
 ### E. Settings after the move
 
