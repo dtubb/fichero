@@ -1020,3 +1020,26 @@ def test_a_step_with_a_handoff_keeps_what_the_first_generation_spent(root):
     (row,) = [r for r in journal.read() if r["event"] == "step"]
     assert (row["usd"], row["turns"]) == (1.25, 6)
     assert row["tokens_first"] == 1900, "no commit in the first generation: its 900 tokens count toward the first commit with the successor's 1000"
+
+
+def test_a_step_whose_first_generation_committed_before_its_handoff_keeps_that_generations_tokens_first(root):
+    """local.report.cost-per-landing-by-step: first_commit resets per generation; the step row keeps the first generation's count."""
+    (root / "wt").mkdir()
+    feed = root / "inbox"
+    feed.mkdir()
+    committed = {**HEALTHY, "moved": True, "tokens": 900, "cost_usd": 1.0, "turns": 4}
+    first = {**committed, "idle": True, "context": 900, "last_text": "Committed.\nHANDOFF READY"}
+    done = {**HEALTHY, "idle": True, "moved": True, "tokens": 5000, "cost_usd": 0.25, "turns": 2, "last_text": "DONE cccc333"}
+    fake = Fake([HEALTHY, committed, first, {**HEALTHY, "cost_usd": 0.1, "turns": 1}, done, done, done, done], heads=("aaaa111", "bbbb222", "cccc333"))
+    reads = []
+    real_read = fake.read
+
+    def read():
+        reads.append(1)
+        if len(reads) == 8:
+            (feed / "stop").write_text("")
+        return real_read()
+    fake.procs.read = read
+    run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed, model="sonnet")
+    (row,) = [r for r in journal.read() if r["event"] == "step"]
+    assert row["tokens_first"] == 900, "the first generation committed at 900 tokens: the successor's count must not replace it"
