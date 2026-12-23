@@ -293,6 +293,30 @@ def _records_for_documents(
     return list(_iter_records(documents, db, left_out))
 
 
+def _coverage(db, documents: list[Document], extracted: set[str], left_out: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Per folder, what the run covered (#8357): pages selected, pages with a reading, pages extracted, and each
+    page that was not, with why."""
+    why_not = {e["document_id"]: e["why"] for e in left_out}
+    rows: dict[str | None, dict[str, Any]] = {}
+    for document in documents:
+        folder = rows.get(document.parent_id)
+        if folder is None:
+            parent = db.get(Document, document.parent_id) if document.parent_id else None
+            folder = rows[document.parent_id] = {
+                "folder_id": document.parent_id, "folder": parent.name if parent else None,
+                "pages_selected": 0, "pages_read": 0, "pages_extracted": 0, "pages_failed": [],
+            }
+        folder["pages_selected"] += 1
+        why = why_not.get(document.id)
+        if why != NO_TEXT:
+            folder["pages_read"] += 1
+        if document.id in extracted:
+            folder["pages_extracted"] += 1
+        elif why:
+            folder["pages_failed"].append({"document_id": document.id, "name": document.name, "why": why})
+    return list(rows.values())
+
+
 @register_tool(
     name="extract_entities_only",
     display_name="Extract Entities",
@@ -455,6 +479,11 @@ async def extract_entities_only(
     # bar anyway. `documents_processed` below still counts only real work.
     total = len(documents)
     processed = 0
+    # Pages that failed (an error, not a stall), the ids of the entities this run created, and the pages that were extracted:
+    # a run that fails keeps what it made and marks it partial (#8357, ruled 2026-12-23).
+    failed: list[dict[str, Any]] = []
+    created_ids: list[str] = []
+    extracted_docs: set[str] = set()
 
     async def start(item: tuple[int, dict[str, Any]]) -> dict[str, Any]:
         """What this page asks a model, started with the next pages' and awaited in page order
@@ -491,6 +520,8 @@ async def extract_entities_only(
                     ), NAMES_PAGE_SECONDS)
                 except TimeoutError:
                     return {"resolution": resolution, "stalled": "the names model"}
+                except Exception as exc:  # noqa: BLE001  (a page the model could not answer fails alone, and is named)
+                    return {"resolution": resolution, "failed": f"{type(exc).__name__}: {exc}"}
         return {"resolution": resolution, "extraction": extraction}
 
     run_id = state.get("task_id", "")
@@ -528,6 +559,10 @@ async def extract_entities_only(
         if "stalled" in pre:
             left_out.append({"document_id": record["doc_id"], "name": doc_name,
                              "why": _stalled(doc_name, pre["stalled"])})
+            continue
+        if "failed" in pre:
+            failed.append({"document_id": record["doc_id"], "name": doc_name, "why": pre["failed"]})
+            left_out.append({"document_id": record["doc_id"], "name": doc_name, "why": pre["failed"]})
             continue
         processed += 1
         if use_local_ner:
@@ -573,47 +608,60 @@ async def extract_entities_only(
                     )
 
         written_entity_ids: list[str] = []
-        lines = line_spans(db, record["doc_id"], text) if mentions else []
-        # The writing has the page's time limit too, checked between names, so it stops for real: it runs here, on
-        # the step's own thread, and holds the DB writer while it does (#6236's spin was here, not in the model).
-        writing_until = time.monotonic() + NAMES_PAGE_SECONDS
-        stalled_writing = False
-        with _one_page_of_writes(db):
-            for canonical_name, entity_type, aliases, written, score in mentions:
-                if not canonical_name:
-                    continue
-                if time.monotonic() > writing_until:
-                    stalled_writing = True
-                    break
-                # A month, a date, a bare role or a title-and-name is no entity of its type.
-                canonical_name = usable_entity_name(canonical_name, entity_type)
-                if canonical_name is None:
-                    continue
-                mentions_processed += 1
-                entity_id = upsert_entity(
-                    db,
-                    canonical_name=canonical_name,
-                    entity_type=entity_type,
-                    aliases=aliases,
-                    source_document_id=record["doc_id"],
-                    asserted_by={**asserted_by, "document_id": record["doc_id"]},
-                )
-                if entity_id is None:
-                    suppressed += 1
-                    continue
-                written_entity_ids.append(entity_id)
-                # Each place the name is written is a mention, on its line when the page is tied (#5488).
-                where = written if written is not None else name_spans(text, [canonical_name, *aliases])
-                names_not_on_page += not where
-                mentions_on_lines += write_mentions(
-                    db, entity_id, record["doc_id"], text, where,
-                    lines, name=canonical_name, page_label=None, score=score,
-                )
-                if entity_id in known_entity_ids:
-                    reused += 1
-                else:
-                    known_entity_ids.add(entity_id)
-                    created += 1
+        known_before = set(known_entity_ids)
+        try:
+            lines = line_spans(db, record["doc_id"], text) if mentions else []
+            # The writing has the page's time limit too, checked between names, so it stops for real: it runs here, on
+            # the step's own thread, and holds the DB writer while it does (#6236's spin was here, not in the model).
+            writing_until = time.monotonic() + NAMES_PAGE_SECONDS
+            stalled_writing = False
+            with _one_page_of_writes(db):
+                for canonical_name, entity_type, aliases, written, score in mentions:
+                    if not canonical_name:
+                        continue
+                    if time.monotonic() > writing_until:
+                        stalled_writing = True
+                        break
+                    # A month, a date, a bare role or a title-and-name is no entity of its type.
+                    canonical_name = usable_entity_name(canonical_name, entity_type)
+                    if canonical_name is None:
+                        continue
+                    mentions_processed += 1
+                    entity_id = upsert_entity(
+                        db,
+                        canonical_name=canonical_name,
+                        entity_type=entity_type,
+                        aliases=aliases,
+                        source_document_id=record["doc_id"],
+                        asserted_by={**asserted_by, "document_id": record["doc_id"]},
+                    )
+                    if entity_id is None:
+                        suppressed += 1
+                        continue
+                    written_entity_ids.append(entity_id)
+                    # Each place the name is written is a mention, on its line when the page is tied (#5488).
+                    where = written if written is not None else name_spans(text, [canonical_name, *aliases])
+                    names_not_on_page += not where
+                    mentions_on_lines += write_mentions(
+                        db, entity_id, record["doc_id"], text, where,
+                        lines, name=canonical_name, page_label=None, score=score,
+                    )
+                    if entity_id in known_entity_ids:
+                        reused += 1
+                    else:
+                        known_entity_ids.add(entity_id)
+                        created += 1
+                        created_ids.append(entity_id)
+        except Exception as exc:  # noqa: BLE001  (a page whose names cannot be written fails alone, and is named)
+            why = f"{type(exc).__name__}: {exc}"
+            failed.append({"document_id": record["doc_id"], "name": doc_name, "why": why})
+            left_out.append({"document_id": record["doc_id"], "name": doc_name, "why": why})
+            processed -= 1
+            created_ids.extend(i for i in written_entity_ids if i not in known_before)
+            if written_entity_ids:
+                emit_workflow_kg_changes(str(db.path.parent), entity_ids=written_entity_ids, claim_ids=[],
+                                         document_ids=[record["doc_id"]])
+            continue
 
         if written_entity_ids:
             emit_workflow_kg_changes(
@@ -631,6 +679,7 @@ async def extract_entities_only(
 
         from fichero_server.recipes.done import page_finished
 
+        extracted_docs.add(record["doc_id"])
         page_finished(db, state.get("task_id"), record["doc_id"])  # this page is done, names or none, whatever happens next
         await emit_progress_event(
             progress_callback,
@@ -643,6 +692,7 @@ async def extract_entities_only(
         )
 
     stalls = [e["why"] for e in left_out if "took over" in e["why"]]
+    coverage = _coverage(db, documents, extracted_docs, left_out)
     summary = {
         "documents_processed": processed,
         "entity_mentions_processed": mentions_processed,
@@ -659,7 +709,24 @@ async def extract_entities_only(
         # The selected documents with no text, each with why: never skipped in silence.
         "documents_left_out": len(left_out),
         "left_out": left_out,
+        # Per folder: pages selected, read, extracted and failed with why (#8357), for the run's detail in Activity.
+        "coverage": coverage,
     }
+    if failed:
+        # A run with a failed page did not finish: what its other pages made is kept and marked partial, with
+        # the run id and the error, and the review shows it as from a run that did not finish (#8357).
+        error = (f"{len(failed)} of {len(documents)} pages failed: {failed[0]['name']}: {failed[0]['why']}"
+                 + (f"; and {len(failed) - 1} more" if len(failed) > 1 else "")
+                 + "; the names the other pages made are kept and marked partial")
+        for entity_id in dict.fromkeys(created_ids):
+            entity = db.get(KnowledgeEntity, entity_id)
+            if entity is not None:
+                entity.metadata = {**(entity.metadata or {}), "partial_run": {"run_id": run_id, "error": error}}
+                db.save(entity)
+        summary["partial"] = {"run_id": run_id, "error": error, "entity_ids": list(dict.fromkeys(created_ids))}
+        summary["pages_failed"] = failed
+        summary["coverage"] = coverage
+        return {"error": error, "summary": summary, "count": processed}
     if stalls and not processed:  # every page stalled: a run that read nothing fails, saying why (#5521)
         return {"error": f"no names found: {stalls[0]}" + (f"; and {len(stalls) - 1} more" if len(stalls) > 1 else ""),
                 "summary": summary, "count": 0}
