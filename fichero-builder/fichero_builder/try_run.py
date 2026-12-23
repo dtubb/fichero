@@ -251,7 +251,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             out.update(ok=None, fault=fault, **unrun(ccfg, kind, f"runner fault, not a red: {fault}"))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
             out["failed"] = got["failed"] if "failed" in got else details(h, got["run"], kind)
-            if kind == "guards" and out["failed"] and all("timed out after" in f["tail"] for f in out["failed"]):
+            if kind == "guards" and out["failed"] and all("timed out after" in f.get("tail", "") for f in out["failed"]):
                 out.update(ok=None, fault="every red guard timed out on the runner", **unrun(ccfg, kind, "runner fault, not a red: every red guard timed out"))
                 out.pop("failed")
             elif kind == "guards" and (names := [f["guard"] for f in out["failed"]]):
