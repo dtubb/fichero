@@ -309,3 +309,36 @@ def test_a_step_in_fix_rounds_keeps_its_window_in_a_train_and_the_trains_red_rea
             break
         tick_all(fake, handles)
     assert fake.starts == [] and any("pytest: test_x failed" in t for t in fake.sent), "the fix goes into the session that wrote the step"
+
+
+def test_the_owner_stop_drops_the_recorded_session_so_resume_starts_fresh(world):
+    make(world, ["1"], state="sent", claude_session="sess-0001-abcd")
+    lanes = queue.load()
+    lanes[0]["stop_at"] = 1  # the owner's grace is over
+    queue.save(lanes)
+    fake = Fake()
+    handles = {"l1": "proc-1"}
+    tick_all(fake, handles)
+    s = queue.load()[0]["steps"][0]
+    assert s["state"] == "queued" and "claude_session" not in s, "a stop is a fresh session from the tree, never the stopped one resumed"
+
+
+def test_the_watchdog_retry_past_the_keep_window_is_a_fresh_session_not_a_resume(world):
+    fake, handles = _waiting(world, "blocked", 6 * 3600 + 60, claude_session="sess-0001-abcd")
+    tick_all(fake, handles)
+    s = queue.load()[0]["steps"][0]
+    assert s.get("block_retries") == 1 and "claude_session" not in s
+    assert handles == {} and fake.stops == ["l1"]
+
+
+def test_the_watchdog_retry_inside_the_keep_window_keeps_the_session_and_its_id(world):
+    fake, handles = _waiting(world, "blocked", 4 * 3600 + 60, claude_session="sess-0001-abcd")
+    tick_all(fake, handles)
+    s = queue.load()[0]["steps"][0]
+    assert s.get("block_retries") == 1 and s["claude_session"] == "sess-0001-abcd" and fake.stops == []
+
+
+def test_a_tool_retry_is_a_fresh_session_not_a_resume(world):
+    s = {"step": "1", "claude_session": "sess-0001-abcd", "waiting": "tool: builder-try gave no verdict"}
+    assert waiting.tool_retry({"waiting": "tool: builder-try gave no verdict"}, s, "l1")
+    assert "claude_session" not in s

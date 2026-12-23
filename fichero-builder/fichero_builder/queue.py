@@ -1107,7 +1107,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if lane["cursor"] < len(lane["steps"]) and (s := lane["steps"][lane["cursor"]])["state"] == "sent":
             cont = journal.STATE / f"stopped-{lane['id']}-{s['step']}.txt"
             cont.write_text(Path(brief_of(s)).read_text().rstrip("\n") + "\n\n" + STOPPED)
-            s["resume_brief"] = str(cont)
+            waiting.fresh(s)["resume_brief"] = str(cont)  # #8491: never the stopped session resumed
             move(s, "queued", "stopped by the owner: resume starts a fresh session from the tree")
         else:
             store(lane)
@@ -1174,9 +1174,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             fix = journal.STATE / f"retry-{lane['id']}-{s['step']}.txt"
             fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + fix_text(s["step"], "last session",
                            (q.read_text() if q.is_file() else s.get("why", "")).strip()))
-            s["resume_brief"], s["rounds"], s["restarts"] = str(fix), 0, 0
+            s["resume_brief"], s["rounds"], s["restarts"], kept = str(fix), 0, 0, waiting.keep_or_fresh(s, _now())  # judged while blocked_at is still set
             s.pop("blocked_at")
-            if h is not None and not waiting.keeps_session(s, _now()):  # a fresh session, never the one that blocked, unless it waits on a question (#8491)
+            if h is not None and not kept:  # a fresh session, never the one that blocked, unless it waits on a question within the window (#8491)
                 procs.stop(lane)
                 del handles[lane["id"]]
             lane["feed"] = lane["feed"] if lane["id"] in handles else ""

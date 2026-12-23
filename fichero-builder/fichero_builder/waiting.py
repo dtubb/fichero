@@ -37,6 +37,7 @@ def tool_retry(row: dict, s: dict, lane_id: str) -> bool:
     if kind != "tool" or s.get("tool_retried") or s.get("block_retries"):  # a spent block retry leaves nothing to retry with: asked
         return False
     s["tool_retried"] = s["tool_due"] = True
+    fresh(s)  # a fresh session, never the one the tool failed in (#8491)
     s.pop("waiting", None)  # the retry's same line must be asked, not parked as a repeat
     journal.append("auto", rule="waiting-tool-retries", lane=lane_id, step=s["step"], detail=f"a tool or environment failure: one retry in a fresh session, no alert: {ask[:200]}")
     return True
@@ -50,6 +51,20 @@ def keeps_session(s: dict, now: float) -> bool:
     `[loop].keep_waiting_hours` from when it blocked or parked, so the answer, retry or fix brief is typed into the session that asked."""
     since = s.get("blocked_at") if s["state"] == "blocked" else s.get("entered_at")
     return bool(s.get("waiting") or s.get("fix_rounds")) and now - (since or now) < KEEP_H[0] * 3600
+
+
+def fresh(s: dict) -> dict:
+    """The step's next start is a fresh session: its recorded Claude session is dropped, so nothing resumes it (#8491)."""
+    s.pop("claude_session", None)
+    return s
+
+
+def keep_or_fresh(s: dict, now: float) -> bool:
+    """`keeps_session`, and when it does not, `fresh`: past the window a retry starts a new session, never a resumed one (#8491)."""
+    kept = keeps_session(s, now)
+    if not kept:
+        fresh(s)
+    return kept
 
 
 def note_session(s: dict, row: dict | None) -> dict | None:
