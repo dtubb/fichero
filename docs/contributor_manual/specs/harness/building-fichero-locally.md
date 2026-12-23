@@ -3047,8 +3047,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   row per run: provider `codex`, plan `chatgpt`, `usd` 0, `calls` and `seconds`. `[review].second = "<role>"` (default off) runs a
   second independent review by that role over the same prompt; the output shows both side by side, marks a disagreement, and the group
   is READY only when both are. Codex's login is read from CODEX_HOME (default `~/.codex` of the loop's user): with none the role is a
-  Question for a person, never a fallback, and no credential is copied or created. Built: review roles. *Not built:* a builder role on
-  codex (`codex exec` in a workspace-write sandbox in the lane's worktree); `queue.worker_kind` refuses it with the reason. Tests:
+  Question for a person, never a fallback, and no credential is copied or created. Built: review roles. A builder role on codex runs through `cli_worker` (#8216) as
+  `codex exec --sandbox workspace-write` in the lane's worktree, once the adapter is admitted (`cli_worker.admitted_kind`); `queue.worker_kind`
+  does not refuse it. Tests:
   `fichero-builder/tests/test_codex_provider.py`.
 
 #### E. UX
