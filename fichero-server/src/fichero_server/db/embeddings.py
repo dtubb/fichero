@@ -2022,10 +2022,21 @@ class DatabaseEmbeddingMixin:
                     worker.embed_entities(list({e.id: e for e in pending["entity"]}.values()))
                 if pending["claim"]:
                     worker.embed_claims(list({c.id: c for c in pending["claim"]}.values()))
-            except Exception as exc:  # embeds are best-effort; reindex recovers
-                logger.warning("Deferred embed flush failed: %s", exc)
+            except Exception as exc:
+                for kind in ("entity", "claim"):
+                    if pending[kind]:
+                        self._keep_failed_embed(kind, exc)
 
         threading.Thread(target=_flush, name="fichero-embed-flush", daemon=True).start()
+
+    def _keep_failed_embed(self, label: str, exc: Exception) -> None:
+        """A refused or failed embed batch is never dropped (#8473): the lane job that embeds what has no vector is
+        queued, so the records are embedded when the model frees (a busy model defers the job) and a failure is
+        recorded on that job with its reason."""
+        logger.warning("Embed of %s records failed (%s); queued to embed again", label, exc)
+        from fichero_server.importers.derivatives import queue_knowledge_backfill
+
+        queue_knowledge_backfill(self, "entities" if label == "entity" else "claims")
 
     def _schedule_embedding_task(self, records, *, label: str) -> None:
         """Run embedding work off-loop when possible; degrade to sync otherwise."""
@@ -2056,7 +2067,7 @@ class DatabaseEmbeddingMixin:
             try:
                 _run()
             except Exception as exc:
-                logger.warning("Failed to auto-embed %s synchronously: %s", label, exc)
+                self._keep_failed_embed(label, exc)
             return
 
         # Lazily initialise a task-tracking set (prevents GC of in-flight tasks)
@@ -2077,7 +2088,7 @@ class DatabaseEmbeddingMixin:
                 try:
                     await asyncio.to_thread(_run)
                 except Exception as exc:
-                    logger.warning("Failed to auto-embed %s in background: %s", label, exc)
+                    self._keep_failed_embed(label, exc)
 
         from fichero_server.core.no_model_in_get import spawn_free
 
