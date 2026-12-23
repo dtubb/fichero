@@ -527,8 +527,7 @@ class Procs:
     # (lane, step, the under head it was held at) -> '' or why (work.REBASE_CONFLICT marks a conflict): the kept commits onto the tree's head
     stack_resume: Callable[[dict, dict, str], str] = lambda lane, step, under: ""
     build_free: Callable[[], bool] = lambda: True  # a runner that can build the app is free for a second train (local.train.second-train-on-the-first)
-    # (train id, heads, spec) -> '' or why: the heads merged onto the land branch as it is now, the guards run on the merge (area_trains.checked)
-    merge_check: Callable[[str, list, list], str] = lambda tid, heads, spec: "no merge check"
+    merge_check: Callable[[str, list, list], str] = lambda tid, heads, spec: "no merge check"  # (train id, heads, spec) -> '' or why (area_trains.checked)
     hosted_report: Callable[[str, str], object] | None = None  # (first train id, its candidate): [train].hosted_track = "report" runs the candidate on hosted runners and journals the agreement
     train_run: Callable[[list, str], train.Result] | None = None  # ([{key, head}] in queue order, train id) -> the merge train's result; None = no train, each step lands by itself
     # local.speed.one-review-per-stage: (lane, the held steps of one stage in order) -> {ok, text}: ONE review of their whole range; None = per-step reviews
@@ -4011,12 +4010,6 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     return tid, spec, size, left, area
 
 
-def _train_guard_data(spec: list, repo: str) -> dict:
-    """#7728: head -> the guard data each boarded step's approve keeps as head's copy (guard_data_for at the boarded head)."""
-    steps = {f"{x['id']}/{s['step']}": s for x in load() for s in x.get("steps") or ()}
-    return {x["head"]: guard_data_for({**steps[x["key"]], "head": x["head"]}, repo) for x in spec if x["key"] in steps}
-
-
 def _board(waiting: list, base_tid: str, tag: str = "-2") -> tuple[str, list]:
     """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec)."""
     tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + (tag if base_tid else "")
@@ -4235,7 +4228,6 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 followed = _follow_now(getattr(procs, "root", "") or "")
                 journal.append("train", id=tid, steps=[x["key"] for x in spec], result="rules-error", cause="infra", detail=str(e)[:300], followed=followed)
                 res = procs.train_run(spec, tid, **kw)
-            res = area_trains.checked(procs, tid, res, spec)  # local.train.areas-run-at-once: another area landed while it ran
             if tid in ABANDONED:  # #7726: the loop timed this train out; what its thread says now changes nothing
                 journal.append("train", id=tid, state="train-late-result", detail=f"{tid} ended after the loop timed it out: its result is ignored")
                 return
@@ -4249,7 +4241,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             alert("-", "train", f"the merge train {tid} could not run: {type(e).__name__}: {e}"[:300], str(journal.path()), [])
             res = train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec], result="error")
         else:
-            held = owed_held(res, spec)  # local.train.whole-tests-against-base: a step held for its owed tests is not landed
+            held = owed_held(res := area_trains.checked(procs, tid, res, spec), spec)  # areas-run-at-once: another area landed under it; a step held for its owed tests is not landed
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=[k for k in res.landed if k not in held],
                            cause=train.cause(res.result, res.why or (res.bisect or [""])[-1], res.base_red),
                            **({"known_reds": sum(int(x.get("known_reds", 0)) for x in res.rungs), "base_runs": sum(int(x.get("base_runs", 0)) for x in res.rungs)} if train.reds_on() else {}),
@@ -6346,22 +6338,12 @@ def real_procs(root) -> Procs:
             return TRAIN_DONE.get(first_tid)
         hosted_track.report(first_tid + "-r", cand, land_tool.resolve_branch(repo, branch), ci.Hosted(cicfg, str(repo)), cicfg, tell, local)
 
-    def merge_check(tid, heads, spec):
-        tip = land_tool.resolve_branch(repo, branch)
-        check = tid + "-check"
-        merge, rung, _ = train.real_runners(repo, branch, work.ensure_pinned(str(root), "", tip), check, time.time() + TRAIN[0].max_run_min * 60,
-                                            base=tip, guard_data=_train_guard_data(spec, str(repo)))
-        try:
-            return area_trains.merge_check(heads, merge, rung)
-        finally:
-            train.drop_refs(repo, check)
-
     def train_run(spec, tid, base="", resume=None, area="", hosted=False):
         pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
         deadline = time.time() + TRAIN[0].max_run_min * 60
         merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
                                                     infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once,
-                                                    owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=_train_guard_data(spec, str(repo)))
+                                                    owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=area_trains.guard_data(spec, str(repo)))
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         base_sha = base or land_tool.resolve_branch(repo, branch)
         tell = lambda m: alert("-", "train", m, str(journal.path()), [])  # noqa: E731
@@ -6421,7 +6403,7 @@ def real_procs(root) -> Procs:
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
                  silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: (reap_orphan_panes(jail.load(root), lanes, starting), reap_orphan_runs(jail.load(root), lanes, starting, load())),
-                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, merge_check=merge_check, hosted_report=hosted_report, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
+                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, merge_check=lambda tid, heads, spec: area_trains.real_merge_check(root, repo, branch, tid, heads, spec, TRAIN[0].max_run_min), hosted_report=hosted_report, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),

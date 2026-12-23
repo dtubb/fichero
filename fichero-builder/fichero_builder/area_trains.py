@@ -1,7 +1,9 @@
 """local.train.areas-run-at-once: which areas have a train running, and which running train a landing restarts."""
 from __future__ import annotations
 
-from fichero_builder import journal, queue_after, train
+import time
+
+from fichero_builder import journal, land_tool, queue_after, train, work
 
 RESTARTED: dict = {}  # step key -> times a landing in another area cancelled its train
 MOVED: dict = {}  # tid -> the heads another area landed while it ran and left it running: its merge check holds them
@@ -74,3 +76,22 @@ def merge_check(heads: list, merge, rung) -> str:
         return "the merge conflicts: " + "; ".join(conflicts.values())
     ok, out = rung("guards", cand)
     return "" if ok else f"guards on the merge are not green: {out[-400:]}"
+
+
+def guard_data(spec: list, repo: str) -> dict:
+    """#7728: head -> the guard data each boarded step's approve keeps as head's copy (guard_data_for at the boarded head)."""
+    from fichero_builder import queue
+    steps = {f"{x['id']}/{s['step']}": s for x in queue.load() for s in x.get("steps") or ()}
+    return {x["head"]: queue.guard_data_for({**steps[x["key"]], "head": x["head"]}, repo) for x in spec if x["key"] in steps}
+
+
+def real_merge_check(root, repo, branch: str, tid: str, heads: list, spec: list, max_run_min: float) -> str:
+    """`merge_check` over the train's own runners, based on the land branch as it is now."""
+    tip = land_tool.resolve_branch(repo, branch)
+    check = tid + "-check"
+    merge, rung, _ = train.real_runners(repo, branch, work.ensure_pinned(str(root), "", tip), check, time.time() + max_run_min * 60,
+                                        base=tip, guard_data=guard_data(spec, str(repo)))
+    try:
+        return merge_check(heads, merge, rung)
+    finally:
+        train.drop_refs(repo, check)
