@@ -261,7 +261,7 @@ filters Activity by `model:`.
   languages, the card the rules read lists them and `published` keeps the old; after Revert the card is the published one.
   The Inspector offers Edit Card and Revert for a found card (`ModelsCardEditSection`); both are undoable with ⌘Z; the
   full card view shared with the recipe designer is not yet one component. *Tests:* `fichero-server/tests/unit/recipes/test_card_edits_6588.py`,
-  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsCardEditTests.swift`.
+  `fichero/fichero-core/Tests/FicheroCoreTests/ModelsCardEditRulesTests.swift`.
 - `models.bookmark.kept-not-added` — **[PARTIAL]** (#5460, #6588) a found card is BOOKMARKED, never "added": Bookmark keeps
   the card in the one kept list (`discovery/`, a `bookmarked` mark beside `found_for`) without downloading it, so it
   survives the next search letting it go; Download fetches a bookmarked card; Remove Bookmark lets it go when it is not

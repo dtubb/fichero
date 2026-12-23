@@ -1,49 +1,10 @@
 import FicheroAPIClient
+import FicheroCore
 import Foundation
-import Observation
 import OpenAPIRuntime
 
-/// The Models window's two newer engine routes (#6588): the one search over the cloud providers' model lists
-/// (`models.search.includes-provider-catalogs`, `GET /api/recipes/candidates/provider-models`) and a card's editing
-/// (`models.card.editable`, `GET`/`PUT`/`DELETE /api/recipes/cards/edit`). It works out nothing: the cards, their provider,
-/// price and "Usable" words are the engine's; an edit is checked by the engine, which answers a refusal in words.
-@MainActor
-@Observable
-final class ModelsCatalogStore {
-    /// A cloud provider's model as a card line: the engine's words, shown as they came.
-    struct ProviderCard: Identifiable, Equatable {
-        let id: String
-        let name: String
-        let provider: String
-        let price: String?
-        let usableWords: String
-        let usable: Bool
-    }
-
-    /// One card's editable fields, as published and as the person edited them.
-    struct EditView: Equatable {
-        var published: [String: String]
-        var edit: [String: String]
-        var card: [String: String]
-    }
-
-    /// The engine's route, named in a failure line.
-    nonisolated static let editRoute = "/api/recipes/cards/edit"
-
-    /// What the last search found: the cards, and why a provider did not answer, in the engine's words.
-    struct ProviderSearch: Equatable {
-        var cards: [ProviderCard] = []
-        var notes: [String] = []
-    }
-
-    private(set) var providerSearch = ProviderSearch()
-    private(set) var edits: [String: EditView] = [:]
-    var errorMessage: String?
-
-    private let client: FicheroClient
-
-    init(client: FicheroClient) { self.client = client }
-
+/// The engine's card routes and the undo steps of an edit (#6588): the calls, kept in the app with the window's undo stack.
+extension ModelsCatalogStore {
     // MARK: The search
 
     func searchProviders(_ words: String) async {
@@ -102,7 +63,7 @@ final class ModelsCatalogStore {
     }
 
     /// The audit row of the saved edit (empty when the engine named none); nil when it was not kept.
-    private func put(_ cardId: String, _ fields: [String: Any]) async -> String? {
+    func put(_ cardId: String, _ fields: [String: Any]) async -> String? {
         do {
             let sendable: [String: (any Sendable)?] = fields.compactMapValues { value in
                 switch value {
@@ -129,7 +90,7 @@ final class ModelsCatalogStore {
         return nil
     }
 
-    private func revertNow(_ cardId: String) async -> String? {
+    func revertNow(_ cardId: String) async -> String? {
         do {
             if case .ok(let answer) = try await client.api.revertCardEditApiRecipesCardsEditDelete(query: .init(id: cardId)) {
                 let kept = try answer.body.json
@@ -141,21 +102,5 @@ final class ModelsCatalogStore {
             if !error.isCancellationError { errorMessage = "Could not revert the card: \(error.localizedDescription)" }
         }
         return nil
-    }
-
-    private nonisolated static func view(_ answer: Components.Schemas.CardEditView) -> EditView {
-        func words(_ container: OpenAPIRuntime.OpenAPIObjectContainer) -> [String: String] {
-            container.value.compactMapValues { $0 }.compactMapValues { value in
-                switch value {
-                case let text as String: text
-                case let list as [Any?]: list.compactMap { $0 as? String }.joined(separator: ", ")
-                case let number as Double: String(number)
-                case let number as Int: String(number)
-                default: nil
-                }
-            }
-        }
-        return EditView(published: words(answer.published.additionalProperties), edit: words(answer.edit.additionalProperties),
-                        card: words(answer.card.additionalProperties))
     }
 }
