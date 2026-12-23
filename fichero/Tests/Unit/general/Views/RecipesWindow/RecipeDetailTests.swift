@@ -35,7 +35,7 @@ struct RecipeDetailTests {
     @Test func aRefusedOrderShowsTheChecksSentence() {
         let problems = ["The cloud spending cap is a number of dollars, 0 or more."]
         let rows = RecipeStepListModel.rows(steps: steps, removedJobs: [], takes: { _ in [] }, title: { $0 }, problems: problems)
-        #expect(rows.allSatisfy(\.sentences.isEmpty))
+        #expect(rows.map(\.sentences) == [[], []])
         #expect(RecipeStepListModel.recipeSentences(problems) == problems)
     }
 
