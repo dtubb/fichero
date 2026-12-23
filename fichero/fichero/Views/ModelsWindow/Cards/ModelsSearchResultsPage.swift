@@ -1,3 +1,4 @@
+import FicheroCore
 import SwiftUI
 
 /// What the window's one search finds (`models.search.reaches-online-for-the-words`, #6588, owner 2026-12-13): cards in

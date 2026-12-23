@@ -1,4 +1,5 @@
 @testable import Fichero
+import FicheroCore
 import Testing
 
 /// `models.card.editable` (#6588): what the person types becomes the engine's value for that field.
