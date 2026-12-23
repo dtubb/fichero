@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import journal, queue
+from fichero_builder import journal, queue, waiting
 from test_queue_verb import Fake
 
 
@@ -203,3 +203,74 @@ def test_a_handoff_not_owned_by_the_jail_user_is_not_read(tmp_path):
     (tree / "HANDOFF.md").write_text("item 2 is next\n")
     j.user = "root"  # the file is this test's user's, not the jail user's: a hard link to another user's file looks like this
     assert queue.handoff_newer(j, lane) == ""
+
+
+def _waiting(world, state, age_s, **extra):
+    """local.queue.waiting-keeps-session (#8491): one lane whose step is blocked or parked on a question `age_s` ago."""
+    make(world, ["1"], state=state, waiting="which baseline does the size guard read?", why="WAITING: which baseline does the size guard read?", **extra)
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(blocked_at=queue._now() - age_s, entered_at=queue._now() - age_s)
+    queue.save(lanes)
+    fake = Fake()
+    with_handoffs(world, fake, ["l1"])
+    return fake, {"l1": "proc-1"}
+
+
+@pytest.mark.parametrize("state", ["blocked", "parked"])
+def test_a_step_waiting_on_a_question_keeps_its_session_past_30_minutes(world, state):
+    fake, handles = _waiting(world, state, 31 * 60)
+    tick_all(fake, handles)
+    assert handles == {"l1": "proc-1"} and fake.stops == []
+    assert rows("idle-window-closed") == []
+
+
+@pytest.mark.parametrize("state", ["blocked", "parked"])
+def test_a_waiting_step_s_session_closes_past_keep_waiting_hours(world, state, monkeypatch):
+    monkeypatch.setattr(queue, "BLOCKED_H", [99.0])  # the watchdog's retry is not what closes it here
+    fake, handles = _waiting(world, state, 6 * 3600 + 60)
+    tick_all(fake, handles)
+    assert handles == {} and fake.stops == ["l1"]
+
+
+def test_a_step_in_fix_rounds_keeps_its_session_when_it_blocks(world):
+    make(world, ["1"], state="blocked", fix_rounds=1)
+    lanes = queue.load()
+    lanes[0]["steps"][0]["blocked_at"] = queue._now() - 31 * 60
+    queue.save(lanes)
+    fake = Fake()
+    with_handoffs(world, fake, ["l1"])
+    handles = {"l1": "proc-1"}
+    tick_all(fake, handles)
+    assert handles == {"l1": "proc-1"} and fake.stops == []
+
+
+def test_the_watchdog_retry_of_a_waiting_step_is_typed_into_its_live_session(world):
+    fake, handles = _waiting(world, "blocked", 4 * 3600 + 60)
+    for _ in range(3):
+        if fake.sent:
+            break
+        tick_all(fake, handles)
+    assert fake.stops == [] and fake.starts == [], "the retry reaches the session that asked, not a fresh one"
+    assert any("which baseline does the size guard read?" in t for t in fake.sent)
+
+
+def test_the_answer_to_a_waiting_step_is_typed_into_the_same_session(world):
+    fake, handles = _waiting(world, "blocked", 45 * 60)
+    tick_all(fake, handles)
+    aid = queue.alert("l1", "1", "WAITING: which baseline does the size guard read?", "q", ["send-back", "retry", "park"])
+    rc, out = queue.answer(aid, "send-back", text="the one on the land branch")
+    assert rc == 0, out
+    for _ in range(3):
+        if fake.sent:
+            break
+        tick_all(fake, handles)
+    assert fake.stops == [] and fake.starts == [], "no fresh session for the answer"
+    assert any("Answer: the one on the land branch" in t for t in fake.sent)
+
+
+def test_keep_waiting_hours_reads_from_loop_rules(monkeypatch):
+    monkeypatch.setattr(waiting, "KEEP_H", [6.0])
+    queue.apply_loop_cfg({"keep_waiting_hours": 2})
+    assert waiting.KEEP_H[0] == 2.0
+    queue.apply_loop_cfg({})
+    assert waiting.KEEP_H[0] == 6.0, "absent from the rules: the committed default"

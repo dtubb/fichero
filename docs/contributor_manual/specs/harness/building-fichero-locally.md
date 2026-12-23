@@ -6165,8 +6165,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   blocked or parked on a question (its `waiting` is set) or that has had a fix round keeps its live session for up to
   `[loop].keep_waiting_hours` (default 6) from the moment it blocked or parked: neither the 30-minute idle close, nor
   the parked close, nor the watchdog's one retry stops it in that time, and the answer, the retry or the fix brief is
-  typed into that same session. Past the window the session closes as `local.flow.idle-sessions-close` says. Tests:
-  `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
+  typed into that same session. Past the window the session closes as `local.flow.idle-sessions-close` says. Built
+  2026-12-23 (`waiting.keeps_session`). Not yet: a step whose session is gone gets no short handoff of its question and
+  answer before the brief. Tests:
+  `fichero-builder/tests/test_idle_sessions.py::test_a_step_waiting_on_a_question_keeps_its_session_past_30_minutes`,
+  `fichero-builder/tests/test_idle_sessions.py::test_the_answer_to_a_waiting_step_is_typed_into_the_same_session`,
+  `fichero-builder/tests/test_idle_sessions.py::test_the_watchdog_retry_of_a_waiting_step_is_typed_into_its_live_session`.
+  Serves: fast.
 
 ## Builder self-tests (owner 2026-12-03)
 

@@ -1154,7 +1154,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         store(lane)
         s = lane["steps"][lane["cursor"]]
     if s["state"] == "parked":
-        if h is not None:  # a parked step holds no slot: its idle window is closed
+        if h is not None and not waiting.keeps_session(s, _now()):  # a parked step holds no slot: its idle window is closed
             _close_idle(lane, s, handles, procs, "its step is parked")
             h = None
         return False  # the lane's last step, parked: an answer `retry` or `builder done` takes it again
@@ -1164,7 +1164,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             store(lane)
             return False
         age_h = (_now() - s["blocked_at"]) / 3600
-        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
+        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and not waiting.keeps_session(s, _now()) and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
             h = None
         due = s.get("why", "").startswith("the worker was parked") and procs.park_cleared(lane)  # #8259: a park whose resume time has come waits for nothing
         if age_h < BLOCKED_H[0] and not due: return False  # noqa: E701
@@ -1176,10 +1176,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                            (q.read_text() if q.is_file() else s.get("why", "")).strip()))
             s["resume_brief"], s["rounds"], s["restarts"] = str(fix), 0, 0
             s.pop("blocked_at")
-            if h is not None:  # a fresh session, never the one that blocked
+            if h is not None and not waiting.keeps_session(s, _now()):  # a fresh session, never the one that blocked, unless it waits on a question (#8491)
                 procs.stop(lane)
                 del handles[lane["id"]]
-            lane["feed"] = ""
+            lane["feed"] = lane["feed"] if lane["id"] in handles else ""
             close_alerts(lane["id"], s["step"], f"retried after {age_h:.0f} h blocked")
             journal.append("queue", lane=lane["id"], step=s["step"], state="park-cleared" if due else "blocked-retry", detail="its park has cleared: a fresh session takes the step" if due else f"blocked {age_h:.0f} h: retried once in a fresh session")
             move(s, "done" if lane.get("kind") == "external" and s.get("head") else "queued", f"blocked {age_h:.0f} h: retried once in a fresh session")
@@ -4958,7 +4958,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     ROUNDS = int(cfg.get("rounds", ROUNDS))
     MAX_ROUNDS[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0]))
     ONLY[0], DISPATCH[0], lane_priority.PRIORITY[0] = (tuple(cfg.get(k, ())) for k in ("only", "dispatch", "priority"))
-    BLOCKED_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0]))
+    BLOCKED_H[0], waiting.KEEP_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0])), float(cfg.get("keep_waiting_hours", 6.0))  # #8491
     CLOSE_IDLE[0] = bool(cfg.get("close_idle_sessions", False))
     SENT_H[0] = float(cfg.get("sent_hours", SENT_H[0]))
     SILENT_MIN[0] = float(cfg.get("silent_minutes", SILENT_MIN[0]))

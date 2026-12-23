@@ -34,3 +34,13 @@ def tool_retry(row: dict, s: dict, lane_id: str) -> bool:
     s.pop("waiting", None)  # the retry's same line must be asked, not parked as a repeat
     journal.append("auto", rule="waiting-tool-retries", lane=lane_id, step=s["step"], detail=f"a tool or environment failure: one retry in a fresh session, no alert: {ask[:200]}")
     return True
+
+
+KEEP_H: list = [6.0]  # [loop].keep_waiting_hours: a step waiting on a question or in fix rounds keeps its session this long (#8491)
+
+
+def keeps_session(s: dict, now: float) -> bool:
+    """local.queue.waiting-keeps-session (#8491): a step blocked or parked on a question, or in fix rounds, keeps its live session for
+    `[loop].keep_waiting_hours` from when it blocked or parked, so the answer, retry or fix brief is typed into the session that asked."""
+    since = s.get("blocked_at") if s["state"] == "blocked" else s.get("entered_at")
+    return bool(s.get("waiting") or s.get("fix_rounds")) and now - (since or now) < KEEP_H[0] * 3600
