@@ -1,4 +1,4 @@
-"""The test corpus index tool (#8327). Spec: specs/testing/test-corpus.md. Sets are built in a temporary folder."""
+"""The test corpus index tool (#8327). Spec: docs/contributor_manual/specs/testing/test-corpus.md. Sets are built in a temporary folder."""
 from __future__ import annotations
 
 import importlib.util
