@@ -10,6 +10,7 @@ from pathlib import Path
 from fichero_builder import journal
 
 RULINGS_HEAD, RULINGS_END = "--- Rulings for this lane (a person's answers to earlier questions; they hold) ---", "--- end of rulings ---"
+READABLE = re.compile(r"(question|findings)-[\w.-]+\.txt")  # the builder's own files a send-back may inline (local.answer.worker-reads-its-question)
 SESSION_ID = re.compile(r"[0-9A-Za-z-]{8,64}")  # a Claude session id (the session file's name); the row is the worker's: nothing else is kept
 
 KINDS = ("dependency", "tool", "brief", "owner")
@@ -88,3 +89,14 @@ def with_rulings(text: str, rulings: str) -> str:
     base = re.sub(rf"\n*{re.escape(RULINGS_HEAD)}.*?{re.escape(RULINGS_END)}\n?", "\n", text, flags=re.S).rstrip("\n")
     return f"{base}\n\n{RULINGS_HEAD}\n{rulings.rstrip()}\n{RULINGS_END}\n"
 
+
+def readable(evidence: str, cap: int = 4000) -> str:
+    """local.answer.worker-reads-its-question (#8491): the text of an alert's evidence when it is the builder's own question or findings
+    file in the state dir (the worker cannot read that dir), else the evidence as given."""
+    p = Path(evidence or "")
+    try:
+        if READABLE.fullmatch(p.name) and p.resolve().parent == journal.STATE.resolve() and p.is_file() and not p.is_symlink():
+            return "\n" + p.read_text(errors="replace")[:cap].rstrip()
+    except OSError:
+        pass
+    return evidence

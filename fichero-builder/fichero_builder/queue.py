@@ -2508,7 +2508,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
                 s["resume_brief"] = str(note)
             if action == "send-back":
                 fix = journal.STATE / f"sendback-{alert_id}.txt"
-                fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + OWNER_PATH.sub("<a path outside the jail>", f"\n\nSent back by the manager: {a['what']}\nEvidence: {a['evidence']}\n" + (f"Answer: {text.strip()}\n" if text.strip() else "")) + test_python_line())
+                fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + OWNER_PATH.sub("<a path outside the jail>", f"\n\nSent back by the manager: {a['what']}\nEvidence: {waiting.readable(a['evidence'])}\n" + (f"Answer: {text.strip()}\n" if text.strip() else "")) + test_python_line())
                 s["resume_brief"] = str(fix)
             lane["paused"] = False
             save(lanes)

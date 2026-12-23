@@ -223,3 +223,9 @@ def test_the_answer_sessions_own_answer_is_not_a_ruling(state):
     answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: send-back\nTEXT: out of scope")
     assert not list((journal.STATE / "manager").glob("rulings-*"))
 
+
+def test_a_send_back_brief_carries_the_question_s_text_not_its_path(state):
+    """local.answer.worker-reads-its-question (#8491): the worker cannot read the state dir."""
+    assert _cli_answer(_question(state)) == 0
+    brief = Path(queue.brief_of(queue.load()[0]["steps"][0])).read_text()
+    assert "QUESTION: is the workflow canvas in scope?" in brief and str(journal.STATE) not in brief
