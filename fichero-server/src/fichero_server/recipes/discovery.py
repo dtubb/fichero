@@ -45,7 +45,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fichero_server.recipes.assemble import Answers, Card
+from fichero_server.recipes.assemble import Answers, Card, Measurement
 from fichero_server.recipes.names import TAG_ALIASES as _TAG_ALIASES, hub_tags as _hub_tags
 from fichero_server.llm.local_model_facts import GIB, gib
 
@@ -1634,7 +1634,24 @@ def _hub_row(card: Card, before: dict[str, Any], languages: frozenset[str], now:
             "offered_because": card.offered_because, "size_gb": card.size_gb,
             "runs_here": card.runs_here, "cannot_run_because": card.cannot_run_because,
             "runs_on": card.runs_on, "found_for": sorted({*before.get("found_for", []), *languages}), "found_at": now,
-            **({"bookmarked": True} if before.get("bookmarked") else {})}
+            **({"bookmarked": True} if before.get("bookmarked") else {}),
+            # A bake-off's measurements on this card's pages outlive the next search (#8373).
+            **({"measured": before["measured"]} if before.get("measured") else {})}
+
+
+def record_measurement(card: Card, m: Measurement) -> bool:
+    """Keep a bake-off's measurement of a Hub card for one script and material (#8373): its CER on the pages with
+    ground truth, the date and the page count. It replaces the same script and material. False when the card is not
+    in the kept Hub list (nothing to update)."""
+    data = _hub_file()
+    found = cached_hub()
+    row = found.get(_hub_key(card))
+    if row is None:
+        return False
+    kept = [x for x in row.get("measured") or [] if (x["script"], x.get("material")) != (m.script, m.material)]
+    row["measured"] = [*kept, {"script": m.script, "material": m.material, "cer": m.cer, "date": m.date, "pages": m.pages}]
+    _write_hub({**data, "found": found})
+    return True
 
 
 def _write_hub(data: dict[str, Any]) -> None:
@@ -1798,6 +1815,8 @@ def hub_cards(languages: frozenset[str] | None, skip_repos: set[str] = frozenset
             pin=dict(own) if own else {"hf": repo, "revision": "main"}, runs_on=runs_on, offered_only=remote,
             jobs=frozenset(row["jobs"]) if own and row.get("jobs") else READER_JOBS, runs_here=runs_here, cannot_run_because=str(row.get("cannot_run_because") or ""),
             scripts=frozenset(row["scripts"]) if row.get("scripts") else None,
+            measured=tuple(Measurement(m["script"], m.get("material"), float(m["cer"]), str(m["date"]), int(m["pages"]))
+                           for m in row.get("measured") or ()),
             languages=_tags(row.get("languages")), material=frozenset(row.get("material") or ()),
             open_licence=_is_open(str(row.get("licence") or "")), trainable=not remote,
             size_gb=float(row.get("size_gb") or 0), licence=str(row.get("licence") or ""),
