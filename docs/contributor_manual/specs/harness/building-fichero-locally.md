@@ -6175,7 +6175,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   runs `claude --resume <id>` in the same worktree with the answer or fix brief as the first message
   (`harness_start.py --resume`, `start_tool.resume_args`). With no recorded id, or when the worktree's project folder holds
   no such session (one `watch` row), the start is a fresh session on the brief with the handoff note. Not on a remote host
-  or a Pi worker. Not yet: a resumed session that exits at once is read as gone, not retried fresh. Tests:
+  or a Pi worker. A start that must be fresh drops the recorded id (`waiting.fresh`): the owner's stop, the watchdog's
+  retry once the window has passed (judged before `blocked_at` is cleared), and a tool retry. Not yet: a resumed session
+  that exits at once is read as gone, not retried fresh. Tests:
+  `fichero-builder/tests/test_idle_sessions.py::test_the_owner_stop_drops_the_recorded_session_so_resume_starts_fresh`,
+  `fichero-builder/tests/test_idle_sessions.py::test_the_watchdog_retry_past_the_keep_window_is_a_fresh_session_not_a_resume`,
+  `fichero-builder/tests/test_idle_sessions.py::test_the_watchdog_retry_inside_the_keep_window_keeps_the_session_and_its_id`,
+  `fichero-builder/tests/test_idle_sessions.py::test_a_tool_retry_is_a_fresh_session_not_a_resume`,
   `fichero-builder/tests/test_session_resume.py`,
   `fichero-builder/tests/test_lane_role.py::test_a_revived_step_with_a_recorded_session_is_launched_with_resume_and_one_without_is_not`,
   `fichero-builder/tests/test_idle_sessions.py::test_a_step_waiting_on_a_question_keeps_its_session_past_30_minutes`,
