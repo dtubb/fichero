@@ -133,6 +133,14 @@ def deciding() -> bool:
     return journal.deciding("hosted-swift", "agreed")
 
 
+def decided(res: dict, tid: str) -> bool:
+    """A deciding train's hosted run: green is journaled as the rung's answer (True); anything else is left for the Macs and the report row."""
+    if res["state"] != "green":
+        return False
+    journal_row(res, tid, "decide")
+    return True
+
+
 def journal_row(res: dict, tid: str, mode: str, local_ok: bool | None = None) -> None:
     """One `hosted-swift` row: the hosted verdict next to the Mac's (`local` True/False/None) and whether they agree. A disagreement
     of swift.yml's run (local.train.swift-rung-also-on-github) is also an alert: the two ran the same suites on the same candidate."""
