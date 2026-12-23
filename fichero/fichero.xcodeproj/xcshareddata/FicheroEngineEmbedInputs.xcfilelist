@@ -866,6 +866,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/training/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/bakeoff_lines.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/calibration.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/cycle.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/editor_truth.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/evaluation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/experiment.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/experiment_job.py
@@ -896,6 +897,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/training/resumable.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/spacy_names_local.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/start_sheet.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/student_examples.py
+$(SRCROOT)/../fichero-server/src/fichero_server/training/tree.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/tune_places.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/vision_bases.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/yolo_local.py
