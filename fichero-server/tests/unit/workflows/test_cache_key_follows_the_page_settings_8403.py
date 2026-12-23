@@ -84,3 +84,11 @@ def test_drawing_and_editing_a_region_misses(db, tmp_path):
     registry.invoke(db, "segment.update", {"segment_id": region, "expected_version": 1, "anchor": SourceAnchor(
         document_id="doc-1", rect=[0.1, 0.1, 0.6, 0.3]).model_dump(mode="json")}, PERSON)
     assert _key(image, page_settings_fingerprint(db, "doc-1")) != drawn
+
+
+def test_a_reuse_says_when_the_reading_was_made():
+    from datetime import datetime
+
+    from fichero_server.workflows.cache import reuse_note
+
+    assert reuse_note(datetime(2026, 12, 21, 15, 8)) == "reused the reading from 15:08: nothing changed"

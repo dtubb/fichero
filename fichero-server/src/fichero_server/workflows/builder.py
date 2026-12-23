@@ -39,6 +39,7 @@ from fichero_server.workflows.cache import (
     IMAGE_READING_TOOLS,
     TEXT_READING_TOOLS,
     page_settings_fingerprint,
+    reuse_note,
     text_fingerprint,
 )
 from fichero_server.workflows.tools.output_quality import (
@@ -2071,6 +2072,7 @@ def _make_parallel_node_function(
                             f"[PARALLEL] [{index + 1}/{total}] CACHE HIT: {file_path}"
                         )
                         logger.info(f"Cache hit for {file_path}")
+                        reused = reuse_note(cached_entry.created_at)
 
                         # Emit file_complete event for cached result
                         if event_callback:
@@ -2084,6 +2086,7 @@ def _make_parallel_node_function(
                                     "file_total": total,
                                     "progress": float(index + 1) / max(total, 1),
                                     "cached": True,
+                                    "reuse_note": reused,
                                     **event_document_meta,
                                 },
                             )
@@ -2104,6 +2107,7 @@ def _make_parallel_node_function(
                                         "result": cached_result,
                                         "success": True,
                                         "cached": True,
+                                        "reuse_note": reused,
                                     }
                                 ]
                             },

@@ -121,6 +121,12 @@ def page_settings_fingerprint(db: Any, doc_id: str | None) -> str:
     return digest.hexdigest()[:16]
 
 
+def reuse_note(created_at: Any) -> str:
+    """What a run served from the cache tells the person (#8403)."""
+    when = created_at.strftime("%H:%M") if hasattr(created_at, "strftime") else str(created_at)
+    return f"reused the reading from {when}: nothing changed"
+
+
 class NodeCache:
     """
     DuckDB-backed cache for node execution results.
