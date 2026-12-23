@@ -27,6 +27,7 @@ from fichero_cli.client import CloudRefusedError
 from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render
+from fichero_cli.recipe_start import refuse_unknown_steps
 app = typer.Typer(
     help="Fichero CLI — a thin HTTP client for the Fichero backend.",
     no_args_is_help=True,
@@ -348,28 +349,7 @@ def _invoke(ctx: typer.Context, operation: Callable[[FicheroClient], Any]) -> No
                 return
     except FicheroError as exc:
         _report_fichero_error(ctx, exc)
-    if not ctx.obj["json"]:
-        for line in _skipped_step_lines(data):
-            typer.echo(line)
     typer.echo(render(data, as_json=ctx.obj["json"]))
-
-
-def _skipped_step_lines(data: Any) -> list[str]:
-    """Each step a recipe plan skipped, with its reason and fix: the plan's `skipped` list (#8472).
-
-    A plan says every step is skipped and points at this list ("see why"); without these lines a run could not tell why.
-    """
-    skipped = data.get("skipped") if isinstance(data, dict) else None
-    if not isinstance(skipped, list):
-        return []
-    lines: list[str] = []
-    for entry in skipped:
-        if not isinstance(entry, dict) or "why" not in entry:
-            continue
-        lines.append(f"skipped {entry.get('step', '?')}: {entry.get('why') or 'no reason given'}")
-        if entry.get("fix"):
-            lines.append(f"  fix: {entry['fix']}")
-    return lines
 
 
 def _render_stream_line(line: str, *, as_json: bool) -> str:
@@ -631,9 +611,6 @@ def _render_comparison(result: Any, *, as_json: bool) -> None:
             typer.echo(f"cheapest_model: {cheapest}")
 
 
-recipes_app = typer.Typer(help="Generated OpenAPI commands for recipes endpoints.", no_args_is_help=True)
-app.add_typer(recipes_app, name="recipes")
-
 register_generated_openapi_commands(
     app,
     _invoke,
@@ -652,48 +629,10 @@ register_generated_openapi_commands(
         "workflow-execution": threads_app,
         "workflows": workflow_app,
         "export": export_app,
-        "recipes": recipes_app,
     },
 )
 
-
-def _refuse_unknown_steps_on_start_project() -> None:
-    """`recipes start-project --steps`: every name must be a step of the project's recipe. An unknown one stops the run
-    before it starts, and the valid names are listed (#8472)."""
-    import functools
-
-    from fichero_cli.openapi_surface_generated import _list_values
-
-    command = next(c for c in recipes_app.registered_commands if c.name == "start-project")
-    generated = command.callback
-
-    @functools.wraps(generated)  # typer reads the option list from the signature this keeps
-    def checked(**kwargs: Any) -> None:
-        ctx = kwargs["ctx"]
-        wanted = _list_values(kwargs.get("steps")) or []
-        if wanted:
-            try:
-                with _client(ctx) as client:
-                    recipe = client.request("GET", "/api/recipes/project")
-            except FicheroError as exc:
-                _report_fichero_error(ctx, exc)
-                raise typer.Exit(code=1) from exc
-            known = [s.get("id") for s in (recipe or {}).get("steps") or [] if isinstance(s, dict)]
-            unknown = [s for s in wanted if s not in known]
-            if unknown:
-                typer.secho(
-                    f"Unknown step{'s' if len(unknown) > 1 else ''}: {', '.join(unknown)}. "
-                    f"The steps of this project's recipe are: {', '.join(known) or '(none)'}.",
-                    fg=typer.colors.RED,
-                    err=True,
-                )
-                raise typer.Exit(code=2)
-        return generated(**kwargs)
-
-    command.callback = checked
-
-
-_refuse_unknown_steps_on_start_project()
+refuse_unknown_steps(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # late-bound: tests patch _client
 
 
 @auth_app.command("login")
@@ -2374,13 +2313,10 @@ def docs_list(
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
 
-    from fichero_cli.formatters import render_document
+    from fichero_cli.formatters import document_row
 
-    # The id leads each row so a scripted run can pass it to `docs get` or `--documents` (#8472).
-    rows = documents if isinstance(documents, list) else [documents]
-    for doc in rows:
-        doc_dict = doc.model_dump(mode="json") if hasattr(doc, "model_dump") else doc
-        typer.echo(f"{doc_dict.get('id', '(no id)')}  {render_document(doc_dict)}")
+    for doc in documents if isinstance(documents, list) else [documents]:
+        typer.echo(document_row(doc))
 
 
 @docs_app.command("restore")
