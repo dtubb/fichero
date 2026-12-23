@@ -498,10 +498,10 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
                    f"({tip_full.shell(plan, _q(t), _q(results))}); rc=$?; {keep}; exit $rc", TIP_S, tail=None)
 
     def hosted_swift(sha, night):
-        got = actions.fetch_swift(root, sha, f"nightly-{night}", client.land_branch(root), "tests", [], 100 * 60)
+        got = actions.fetch_swift(root, sha, "nightly", client.land_branch(root), "tests", [], 100 * 60)
         if got["state"] != "red":
             return got["state"], str(got.get("run", "")), got.get("why", "")
-        h = ci.Hosted(ci.Cfg(), str(root))
+        h = ci.Hosted(cic, str(root))
         return "red", str(got["run"]), "\n".join(h.failed_log(got["run"], j["id"]) for j in h.jobs(str(got["run"])) if j.get("conclusion") == "failure")
 
     def head():
