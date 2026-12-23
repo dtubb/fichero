@@ -1174,6 +1174,7 @@ action calls it (Step 4.3), `formats/alto.py` divides by a zero page width and d
 58. Step 5.1: `source.lang.cascade-walks-the-parent-segments` · `llm/language_policy.py` · test: test_language_cascade_levels.py, test_project_declared_scripts.py, test_unknown_stops_its_own_fact_8185.py · #4938, #5517
 59. Step 5.1: `source.lang.unknown-stops-its-own-fact` · `llm/language_policy.py` · test: test_language_cascade_levels.py, test_project_declared_scripts.py, test_unknown_stops_its_own_fact_8185.py · #4938, #5517
 60. Step 5.1: `proto.value.one-resolver-with-language` · `llm/language_policy.py` · test: test_language_cascade_levels.py, test_project_declared_scripts.py, test_unknown_stops_its_own_fact_8185.py · #4938, #5517
+60b. Step 5.1b: `source.lang.one-chooser-everywhere`, `source.lang.one-route-resolves-and-puts`, `source.lang.a-persons-value-beats-detection` · `api/routes/document/source_settings.py` · test: test_source_settings_put_inherits_8401.py, test_a_persons_value_beats_detection_8401.py · #8401, #8352, #8392
 61. Step 5.2: `source.dir.per-segment`, `source.dir.ttb-lr` · `llm/language_policy.py` · test: test_a_line_without_letters_takes_its_pages_direction.py, test_direction_cascade.py, test_direction_ttb_lr_5173.py, test_many_languages_per_page.py, test_pagexml_read.py · #5087, #5173, #5006
 62. Step 5.2: `source.dir.above-the-line`, `source.dir.logical-order-stored` · `llm/language_policy.py` · test: test_a_line_without_letters_takes_its_pages_direction.py, test_direction_cascade.py, test_direction_ttb_lr_5173.py, test_many_languages_per_page.py, test_pagexml_read.py · #5087, #5173, #5006
 63. Step 5.3: `source.dir.order-follows-the-resolved-direction` · `api/routes/document/segment_readings.py`, `llm/language_policy.py` · test: test_a_line_reads_from_its_words.py, test_composed_keeps_the_separators_8185.py, test_order_follows_the_resolved_direction_8185.py · #5433
@@ -1450,6 +1451,12 @@ that day). How to read it:
 - Tests: fichero-server/tests/unit/llm/test_language_cascade_levels.py, test_unknown_stops_its_own_fact_8185.py (to write), tests/unit/models/test_project_declared_scripts.py
 - Lines in: `languages-scripts-signs.md`, `attributes-and-prototypes.md`
 - Size: S
+
+#### Step 5.1b — One language-and-script chooser, one route, a person's value beats detection (#8401, #8352, #8392)
+- Behaviours: `source.lang.one-chooser-everywhere`, `source.lang.one-route-resolves-and-puts`, `source.lang.a-persons-value-beats-detection`
+- Tests: fichero-server/tests/unit/api/test_source_settings_put_inherits_8401.py (to write), fichero-server/tests/unit/llm/test_a_persons_value_beats_detection_8401.py (to write), LanguageScriptChooserUsageTests.swift (to write), LanguageScriptChooserTests.swift (to write)
+- Lines in: `languages-scripts-signs.md`
+- Size: M
 
 #### Step 5.2 — Direction: per segment, top-to-bottom, above the line, logical order stored (#5087, #5173, #5006)
 - Behaviours: `source.dir.per-segment`, `source.dir.ttb-lr`, `source.dir.above-the-line`, `source.dir.logical-order-stored`
