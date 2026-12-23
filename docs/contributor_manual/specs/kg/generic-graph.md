@@ -154,7 +154,7 @@ Vocabulary as data
   `test_seed_loaded_as_data_8479.py`: every old slug is a row; the old query answers are unchanged.
 - `graph.types.no-literal-vocabulary-in-code` — **[GAP]** (#8479) a guard fails the build on a literal verb, title,
   abbreviation or language code in `knowledge/` code; it replaces the ceiling test of `test_kg_canonical_verbs.py`.
-  *Test:* `scripts/check_no_literal_vocabulary.py` and its fixture.
+  *Test:* a guard script and its fixture (to write).
 - `graph.types.three-vocabularies-apart` — **[GAP]** (#8479) the source's words, the project's concepts and the outside
   mappings are stored and shown apart. *Test:* `test_three_vocabularies_apart_8479.py`.
 - `graph.types.flags-each-read-once` — **[GAP]** (#8479) each flag of section 2 is read by one function; a type with a
