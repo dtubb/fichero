@@ -2367,8 +2367,9 @@ def save_claim(
     so = object_phrase or (meta.get("object") if isinstance(meta.get("object"), str) else None)
 
     # Predicate canonicalisation (#1123 Phase C): a free-text predicate_verb gets its canonical slug at
-    # write time. Unknown verbs → None (honest absence over guessed mapping); new vocabulary in
-    # kg/_common.py reaches every writer for free.
+    # write time. Unknown verbs → None (honest absence over guessed mapping); new
+    # vocabulary in kg/_common.py reaches
+    # every writer for free.
     from fichero_server.knowledge._common import canonical_verb as _canonical_verb
     pred_canonical = _canonical_verb(sv)
 

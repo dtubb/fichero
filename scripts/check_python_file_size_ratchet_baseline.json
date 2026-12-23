@@ -45,10 +45,10 @@
     "fichero-server/src/fichero_server/recipes/runner.py": 2389,
     "fichero-server/src/fichero_server/recipes/start.py": 1742,
     "fichero-server/src/fichero_server/workflows/builder.py": 2830,
-    "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": 2666,
+    "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": 2667,
     "fichero-server/src/fichero_server/workflows/tools/catalogue.py": 1653,
     "fichero-server/src/fichero_server/workflows/tools/extract_all.py": 2781,
-    "fichero-server/src/fichero_server/workflows/tools/extractors.py": 3547,
+    "fichero-server/src/fichero_server/workflows/tools/extractors.py": 3552,
     "fichero-server/src/fichero_server/workflows/tools/llm_base.py": 1552,
     "fichero-server/src/fichero_server/workflows/tools/sources.py": 1622,
     "fichero-server/src/fichero_server/workflows/tools/vision_base.py": 6331

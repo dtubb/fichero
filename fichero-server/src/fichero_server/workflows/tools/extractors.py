@@ -3177,14 +3177,19 @@ def _write_kg_rows(
                 meta["toulmin"]["warrant"] = warrant_val
 
         if entity_type is None:
-            # Date-style section: claim only, text "{date}: {verb} {object}.", normalized date in metadata.
+            # Date-style section: claim only. Normalized date in metadata.
+            # Claim text composes as "{date}: {verb} {object}." so it
+            # reads naturally.
             date_text = item.get("date") or item.get("fecha") or canonical
             normalized = item.get("date_normalized") or item.get("fecha_normalizada") or ""
             normalized = _checked_claim_date(normalized, "date_normalized", meta) or ""
-            t_start, t_end, t_precision = _temporal_scope(normalized, t_start, t_end, t_precision)
+            t_start, t_end, t_precision = _temporal_scope(
+                normalized, t_start, t_end, t_precision
+            )
             _flag_far_from_page(meta, t_start, page_jdn)
             stem = normalized or date_text
-            # No double period when the predicate already ends in terminal punctuation (#1113).
+            # Avoid double-period when predicate already ends in
+            # terminal punctuation (#1113 polish).
             if predicate:
                 _pred = predicate.rstrip()
                 _suffix = "" if _pred.endswith((".", "!", "?")) else "."
