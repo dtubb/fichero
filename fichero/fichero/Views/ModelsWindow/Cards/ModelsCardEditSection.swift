@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 /// Edit and Revert for the card in the Inspector (`models.card.editable`, #6588): the person corrects the card's fields; the
