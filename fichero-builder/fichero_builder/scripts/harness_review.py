@@ -53,7 +53,8 @@ try:
     a.model = a.model or models.for_role(rules.get("models", {}), "reviewer").model
     first = (models.provider_of_model(rules.get("models", {}), a.model), a.model)
     second_role = (rules.get("review") or {}).get("second")  # #8125: an extra independent review by this role; default off
-    second = (lambda m: (m.provider, m.model))(models.for_role(rules.get("models", {}), second_role)) if second_role else None
+    m = models.for_role(rules.get("models", {}), second_role) if second_role else None
+    second = (m.provider, m.model) if m else None
     for provider, _ in filter(None, (first, second)):
         if provider == codex.PROVIDER:
             codex.require_login()
@@ -200,15 +201,12 @@ if a.dry:
     drop_tree()
     sys.exit(0)
 # --restricted confines the tools to the cwd and the added dirs: the empty cwd plus the stripped checkout (first real review, 2026-11-01)
-def argv_for(model: str) -> list[str]:
-    return ["claude", "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob", "--add-dir", tree, "--model", model, "--no-session-persistence"]
-
-
 def run_one(who: tuple[str, str], prompt: str, cwd: str) -> subprocess.CompletedProcess:
     """One reviewer's pass over one group: Codex read-only in the checkout, or the restricted Claude in the empty cwd."""
     if who[0] == codex.PROVIDER:
         return codex.review(who[1], tree, prompt, f"review-{a.head[:9]}")
-    return subprocess.run(argv_for(who[1]), input=prompt, capture_output=True, text=True, cwd=cwd)
+    return subprocess.run(
+        ["claude", "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob", "--add-dir", tree, "--model", who[1], "--no-session-persistence"], input=prompt, capture_output=True, text=True, cwd=cwd)
 
 
 def verdict_line(out: str) -> str:

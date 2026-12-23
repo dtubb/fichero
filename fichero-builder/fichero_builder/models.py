@@ -26,9 +26,9 @@ class Model:
     effort: str | None = None  # low | medium | high; None starts the harness's own default
 
 
-def provider_of_model(cfg: dict, model: str, roles=("reviewer", "reviewer_fast")) -> str:
-    """The provider of the first of `roles` that runs `model`; claude-code when none does (a model name alone has no provider)."""
-    return next((r["provider"] for k in roles if isinstance(r := cfg.get(k), dict) and r.get("model") == model and r.get("provider")), "claude-code")
+def provider_of_model(cfg: dict, model: str) -> str:
+    """The provider of the first of the reviewer, reviewer_fast roles that runs `model`; claude-code when none does (a model name alone has no provider)."""
+    return next((r["provider"] for k in ("reviewer", "reviewer_fast") if isinstance(r := cfg.get(k), dict) and r.get("model") == model and r.get("provider")), "claude-code")
 
 
 def up_model(model: str, up: str) -> str:
