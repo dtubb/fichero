@@ -6,7 +6,9 @@ Hourly, on its own thread (never the tick), every parked or blocked step gets on
 - rule: its alert is one a rule answers (RULES) -> retried, with what the rule attaches.
 - escalate: fix rounds spent -> one more round on the next model up, every finding attached.
 - spec: anything else -> a reviewer session answers from the specs and names the line; when no spec answers, a spec step is queued for a
-  spec writer and the step waits for it (`waits_spec`), then is retried with its answer. Nothing waits on the owner.
+  spec writer and the step waits for it (`waits_spec`), then is retried with its answer.
+- #8491: landed by its issues, revived by a newer ruling, a tool block retried per land-branch tip; an owner question goes on the
+  batched manager/owner-list.md (rewritten each sweep); a lost step is queued again while its issues are open. One counts row a sweep.
 A lane with no open step whose worktree has commits the land branch lacks is an orphan: a land step is queued for it.
 A step in any other state (sent, checking, reviewing, train, ...) is never touched: `classify` leaves it, and each act re-judges the
 state under the queue lock. Each act is one `sweep-parked` row."""
@@ -18,12 +20,13 @@ import threading
 import time
 from pathlib import Path
 
-from fichero_builder import answer_session, client, jail, journal, landed, models, queue, waiting
+from fichero_builder import answer_session, client, issue_reconcile, jail, journal, landed, models, queue, waiting
 
 OURS = ("parked", "blocked")  # the only states the sweeper acts on
 CLOSED = ("landed", "closed-out")
 EVERY_S = 3600
 MARKER = "sweep-parked.last"
+OWNER_LIST = "owner-list.md"  # under manager/: rewritten whole each sweep (#8491)
 SPEC_LANE = "spec-answers"
 MAX_COSTLY = 20  # ponytail: retries, escalations and reviewer sessions one sweep starts; the rest wait an hour. A budget in harness.toml if 20 is wrong
 UP = {"haiku": "sonnet", "sonnet": "opus"}
@@ -40,7 +43,7 @@ RULES = (
 def classify(step: dict, facts: dict) -> str:
     """What the sweeper does with one step: leave | landed | retry-spec | revive | tool | rule | escalate | spec. Pure: `facts` holds
     held (a person's park or hold), landed (by its head or its issues), spec ('' | waiting | landed), ruled (a ruling newer than the
-    set-aside), tool (a tool block the land branch moved past), rule (its name), spent (fix rounds spent and a model above), tried (what
+    set-aside), tool (a tool block the land branch moved past), owner (an owner question), rule (its name), spent (fix rounds spent and a model above), tried (what
     the sweeper already did for this step: each of rule and escalate happens once)."""
     if step.get("state") not in OURS or facts.get("held"):
         return "leave"
@@ -48,7 +51,7 @@ def classify(step: dict, facts: dict) -> str:
         return "landed"
     if facts.get("spec"):
         return "leave" if facts["spec"] == "waiting" else "retry-spec"
-    for fact, action in (("ruled", "revive"), ("tool", "tool")):  # #8491: each is once by its own clock (the ruling's, the tip's)
+    for fact, action in (("ruled", "revive"), ("tool", "tool"), ("owner", "owner")):  # #8491: each is once by its own clock (the ruling's, the tip's)
         if facts.get(fact):
             return action
     tried = facts.get("tried") or ()
@@ -95,9 +98,14 @@ def ruled_since(lane_id: str, s: dict) -> bool:
     return waiting.rulings_mtime(lane_id) > (since or 0)
 
 
+def kind_of(s: dict) -> tuple[str, str]:
+    """(kind, question) of the step's `WAITING:` line, from its `waiting` or else its why."""
+    return waiting.split(s.get("waiting") or str(s.get("why", "")).removeprefix("WAITING:").strip())
+
+
 def tool_due(s: dict, tree: str, branch: str) -> bool:
     """#8491: the step's `WAITING:` kind is tool and origin/<branch> moved since its last tool retry (one retry per tip)."""
-    if waiting.split(s.get("waiting") or str(s.get("why", "")).removeprefix("WAITING:").strip())[0] != "tool":
+    if kind_of(s)[0] != "tool":
         return False
     tip = _git(tree, "rev-parse", f"origin/{branch}").stdout.strip()
     return bool(tip) and tip != s.get("tool_base")
@@ -220,7 +228,8 @@ def sweep(root, ask=None) -> list[str]:
     cfg = models.load(root)
     last = {(r.get("lane"), r.get("step")): r.get("state") for r in rows if r.get("event") == "queue"}
     held = {(x["id"], s["step"]) for x in lanes for s in x["steps"]}
-    lost = sum(st in OURS and k not in held for k, st in last.items())  # set aside, then gone from the queue without landing
+    lost_keys = [k for k, st in last.items() if st in OURS and k not in held]  # set aside, then gone from the queue without landing
+    owners: list[str] = []
 
     def row(lane_id, step, action, ok, detail):
         journal.append("sweep-parked", lane=lane_id, step=step, action=action, ok=ok, detail=detail[:500])
@@ -240,11 +249,14 @@ def sweep(root, ask=None) -> list[str]:
             facts = {"held": bool(lane.get("hold")) or s.get("why", "").startswith("parked from the console"),
                      "landed": is_landed(tree, branch, head, empty_ok=lane.get("kind") == "external"), "spec": spec_state(lanes, s.get("waits_spec", "")),
                      "by_issue": issue_landed(tree, branch, s.get("issues", []), s.get("entered_at")), "ruled": ruled_since(lane["id"], s),
-                     "tool": tool_due(s, tree, branch),
+                     "tool": tool_due(s, tree, branch), "owner": kind_of(s)[0] == "owner",
                      "rule": next((name for name, pat, _ in RULES if pat.search(text)), ""),
                      "spent": bool(up) and s.get("fix_rounds", 0) >= queue.MAX_ROUNDS[0], "tried": tried.get(key, [])}
             action = classify(s, {**facts, "landed": facts["landed"] or bool(facts["by_issue"])})
             left += action == "leave"
+            if action == "owner":
+                owners.append(f"- {lane['id']} {s['step']}: {' '.join(kind_of(s)[1].split())[:400]}")
+                continue
             if action not in ("leave", "landed"):
                 if costly >= MAX_COSTLY:
                     continue
@@ -312,10 +324,35 @@ def sweep(root, ask=None) -> list[str]:
                     listed = not queue.ONLY[0] or SPEC_LANE in queue.ONLY[0]
                     row(*key, "spec-step", bool(ref), f"no spec answers it ({said[:150]}): waits for the spec step {ref}"
                         + ("" if listed else f"; {SPEC_LANE} is not in [loop].only, so it does not start until it is listed"))
+    queued = {(r.get("lane"), r.get("step")): r for r in rows if r.get("event") == "queue" and r.get("state") == "queued" and r.get("brief")}
+    owed = {n for x in queue.load() for s in x["steps"] if s["state"] not in CLOSED + ("dropped", "retired") for n in s.get("issues", [])}
+    requeued = lost_closed = lost = 0
+    for key in lost_keys:  # never the owner list: open issues are queued again, closed ones counted
+        rec = queued.get(key)
+        if not rec or not rec.get("issues") or not Path(rec["brief"]).is_file():
+            lost += 1
+            continue
+        states = [issue_reconcile.read_issue(int(n)) for n in rec["issues"]]
+        if any(st is None for st in states):
+            lost += 1
+        elif not all(st[0] for st in states):
+            lost_closed += 1
+        elif set(rec["issues"]) & owed or costly >= MAX_COSTLY:
+            left += 1
+        else:
+            queue.add(rec["lane"], rec["worktree"], rec["step"], rec["brief"], rec["issues"])
+            owed |= set(rec["issues"])
+            costly, requeued = costly + 1, requeued + 1
+            row(*key, "requeued", True, f"lost while {last[key]}, its issues {rec['issues']} still open: queued again")
+    owner_list = journal.STATE / "manager" / OWNER_LIST
+    owner_list.parent.mkdir(parents=True, exist_ok=True)
+    owner_list.write_text("# Owner questions: the parked sweep rewrites this hourly; the manager pushes the real ones to the owner in one batch\n\n"
+                          + ("\n".join(owners) or "none") + "\n")
     done = [x.rpartition(": ")[2] for x in out]
     journal.append("sweep-parked-counts", revived=done.count("revive"), landed=done.count("landed"),
                    retried=sum(done.count(k) for k in ("tool", "rule", "retry-spec")), escalated=done.count("escalate"),
-                   spec=sum(done.count(k) for k in ("spec", "spec-step")), left=left, lost=lost)
+                   spec=sum(done.count(k) for k in ("spec", "spec-step")), owner=len(owners), left=left, requeued=requeued,
+                   lost_closed=lost_closed, lost=lost)
     for lane in queue.load():  # the trees: a finished lane's goes once its work is on the land branch; unlanded work with no step is queued
         tree = lane.get("worktree", "")
         if lane.get("hold") or not tree or not Path(tree).is_dir() or any(s["state"] not in CLOSED for s in lane["steps"]):

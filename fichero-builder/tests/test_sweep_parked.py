@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import journal, queue, sweep_parked
+from fichero_builder import issue_reconcile, journal, queue, sweep_parked
 
 
 def git(tree, *args):
@@ -367,3 +367,29 @@ def test_each_sweep_writes_one_counts_row_with_the_lost_steps(repo):
     sweep_parked.sweep(repo / "root", ask=no_ask)
     rows = [r for r in journal.read() if r["event"] == "sweep-parked-counts"]
     assert len(rows) == 1 and rows[0]["lost"] == 1 and rows[0]["left"] == 1 and rows[0]["revived"] == 0
+
+
+def test_an_owner_question_goes_on_one_batched_owner_list_rewritten_each_sweep_and_the_step_is_left(repo):
+    assert sweep_parked.classify({"state": "blocked"}, {"owner": True, "rule": "missing-file"}) == "owner"
+    assert sweep_parked.classify({"state": "blocked"}, {"owner": True, "ruled": True}) == "revive", "a ruling may answer it first"
+    step(repo, state="blocked", blocked_at=time.time(), waiting="owner: may the size baseline go up?", why="WAITING: owner: may the size baseline go up?")
+    for _ in range(2):
+        assert sweep_parked.sweep(repo / "root", ask=no_ask) == []
+    listed = (journal.STATE / "manager" / "owner-list.md").read_text()
+    assert listed.count("a 1.1") == 1 and "may the size baseline go up?" in listed, "rewritten whole, never appended"
+    assert the()["state"] == "blocked"
+    assert [r["owner"] for r in journal.read() if r["event"] == "sweep-parked-counts"] == [1, 1]
+
+
+def test_a_lost_step_is_queued_again_while_its_issue_is_open_and_counted_when_closed_never_owner_listed(repo, monkeypatch):
+    for name, issue in (("9.1", 55), ("9.2", 56)):
+        queue.add("gone", str(repo / "wt-a"), name, str(repo / "brief"), [issue])
+        journal.append("queue", lane="gone", step=name, state="parked", detail="WAITING: owner: which one?")
+    with journal.Lock("queue"):
+        queue.save([x for x in queue.load() if x["id"] != "gone"])
+    monkeypatch.setattr(issue_reconcile, "read_issue", lambda n: (n == 55, False))
+    assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["gone 9.1: requeued"]
+    assert the("gone", "9.1")["state"] == "queued" and the("gone", "9.1")["issues"] == [55] and the("gone", "9.2") is None
+    counts = next(r for r in journal.read() if r["event"] == "sweep-parked-counts")
+    assert counts["requeued"] == 1 and counts["lost_closed"] == 1 and counts["lost"] == 0
+    assert not (journal.STATE / "manager" / "owner-list.md").exists() or "gone" not in (journal.STATE / "manager" / "owner-list.md").read_text()

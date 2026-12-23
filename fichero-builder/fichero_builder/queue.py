@@ -440,7 +440,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
                               **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
                               **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
-    journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
+    journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}", brief=str(brief), issues=list(issues), worktree=lane["worktree"])  # the parked sweep queues a lost step again from it (#8491)
     return ""
 
 
