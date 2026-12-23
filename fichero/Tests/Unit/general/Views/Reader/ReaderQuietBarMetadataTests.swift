@@ -27,9 +27,9 @@ final class ReaderQuietBarMetadataTests: XCTestCase {
             style: .quiet, pageNav: nil, scalePercent: 100,
             zoomIn: {}, zoomOut: {}, fitToWindow: {}, actualSize: {},
             imageEnabled: .constant(true),
-            isPinned: .constant(true), onTogglePin: {},
             segmentsFilter: hasSegments ? Binding(get: { filter }, set: { filter = $0 }) : nil,
-            filterText: hasSegments ? nil : .constant("")
+            filterText: hasSegments ? nil : .constant(""),
+            isPinned: .constant(true), onTogglePin: {}
         )
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1100, height: 60),
                               styleMask: [.borderless], backing: .buffered, defer: false)
