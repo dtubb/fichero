@@ -4,18 +4,13 @@ from datetime import datetime
 from fichero_server.core.timeutil import utc_now
 # anchors.py imports nothing from the project, so this cannot cycle.
 from fichero_server.models.anchors import SourceAnchor
+from fichero_server.models.category_membership import CategoryMembership
 from enum import Enum
 from uuid import uuid4
 
 import re
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    field_validator,
-    model_validator,
-)
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Any, Literal
 
 
@@ -883,6 +878,9 @@ class KnowledgeEntity(BaseModel):
     curation_state: EntityCurationState = EntityCurationState.unreviewed
     corroboration_count: int = 0
     merged_into_id: str | None = None
+    kinds: list[str] = Field(default_factory=list)
+    source_word: str | None = None
+    memberships: list[CategoryMembership] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
@@ -1044,6 +1042,8 @@ class ClassificationDimension(str, Enum):
     entity_type = "entity_type"
     document_prototype = "document_prototype"
     node_class = "node_class"
+    thing_category = "thing_category"
+    person_category = "person_category"
 
 
 class ClassificationValue(BaseModel):
