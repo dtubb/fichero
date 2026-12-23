@@ -3770,7 +3770,7 @@ MEMORY_READ: list = [False]
 AREA_MEM: dict = {}  # [train].by_area: "docs" | "other" -> ([size], recent results); the "app" area (and every train with the key off) uses TRAIN_SIZE and RECENT
 GATE: dict = {}  # local.reliable.no-second-train-on-a-doomed-first: area -> the last five first-train results, no-verdict ones too
 GATE_NO = ("cancelled", "swift-held", "timeout", "infra", "error")  # one of these in the last five: no second train
-AREA_SKIPS: dict = {}  # area -> trains that left while a step of it waited (fair boarding: at 3 it boards next)
+AREA_SKIPS: dict = {}  # an "other" step boards after 2 (within three trains), any other area after 3; area -> trains that left while a step of it waited (fair boarding: at 3 it boards next)
 LAST_AREA = [""]
 FIRST_AREA = [""]  # the area of the train in flight
 
@@ -3880,6 +3880,11 @@ def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     return bool(near)
 
 
+def _skip_limit(area: str) -> int:
+    """Trains an area may be passed over before it boards next: 2 for `other` (it boards within three trains, #8279), 3 for the rest."""
+    return 2 if area == "other" else 3
+
+
 def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = frozenset()) -> tuple[str, list] | None:
     """local.train.one-area-per-train: (area, its waiting steps) of the next train, None when none is due. Docs first, at once unless `[train.docs]` is set (#8279); an area passed over by 3 trains boards next; after an app train an "other" step that is due boards first; else the area waiting longest."""
     groups: dict = {}
@@ -3889,12 +3894,12 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = f
             groups.setdefault(area, []).append(p)
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
-    ready = {a: g for a, g in groups.items() if (a == "docs" and "docs" not in TRAIN[0].areas) or AREA_SKIPS.get(a, 0) >= 3
+    ready = {a: g for a, g in groups.items() if (a == "docs" and "docs" not in TRAIN[0].areas) or AREA_SKIPS.get(a, 0) >= _skip_limit(a)
              or _is_due(g, _mem(a)[1][-5:], base_tid, 0, a)}
     if not ready:
         return None
     oldest = lambda a: min(s.get("train_since", 0) for _l, s in ready[a])  # noqa: E731
-    starved = [a for a in ready if AREA_SKIPS.get(a, 0) >= 3]
+    starved = [a for a in ready if AREA_SKIPS.get(a, 0) >= _skip_limit(a)]
     pick = (min(starved, key=oldest) if starved else "docs" if "docs" in ready else "other" if "other" in ready and LAST_AREA[0] == "app"
             else min(ready, key=oldest))
     for a in groups:
