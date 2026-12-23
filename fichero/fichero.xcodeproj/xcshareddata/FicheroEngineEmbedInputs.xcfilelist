@@ -955,6 +955,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_annotation_input.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_doc_lookup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_entity_writer.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_page_anchor.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_together.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_workflow_change_emit.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/adaptive_binarize_images.py
