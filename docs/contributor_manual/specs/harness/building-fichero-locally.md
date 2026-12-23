@@ -6180,6 +6180,10 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `fichero-builder/tests/test_idle_sessions.py::test_a_step_waiting_on_a_question_keeps_its_session_past_30_minutes`,
   `fichero-builder/tests/test_idle_sessions.py::test_the_answer_to_a_waiting_step_is_typed_into_the_same_session`,
   `fichero-builder/tests/test_idle_sessions.py::test_the_watchdog_retry_of_a_waiting_step_is_typed_into_its_live_session`.
+  A step in fix rounds also keeps its window, for the same hours, while it waits in a train or waits to land (#8487: 215
+  minutes went between a red and its fix brief, partly because the fix started a new session): `_close_in_train` and
+  `_close_when_idle` leave it open, so the train's red is a fix brief typed into that live session (`send_fix`). Test:
+  `fichero-builder/tests/test_idle_sessions.py::test_a_step_in_fix_rounds_keeps_its_window_in_a_train_and_the_trains_red_reaches_that_live_session`.
   Serves: fast.
 
 ## Builder self-tests (owner 2026-12-03)
