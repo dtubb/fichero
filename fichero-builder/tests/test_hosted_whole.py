@@ -183,3 +183,27 @@ def test_the_leg_count_is_capped_at_the_most_shards_a_plan_deals(tmp_path):
 def test_a_run_with_no_head_shard_is_not_green(monkeypatch):
     assert hosted_whole.shard_verdict(0, []) == "not-run"
     assert hosted_whole.shard_verdict(0, [{"name": "python (base)", "conclusion": "success"}]) == "not-run"
+
+
+def test_ten_agreements_make_whole_tests_decide_and_one_disagreement_returns_it_to_report(world, monkeypatch):
+    """ci.hosted-decides-after-agreement, whole-tests: a hosted green stands for the Macs' run after 10 agreeing rows; a red there is checked on the Macs."""
+    alerts = []
+    monkeypatch.setattr("fichero_builder.queue.alert", lambda *a, **k: alerts.append(a))
+    ran = []
+
+    def local(*a):
+        ran.append(1)
+        return (True, "mac green")
+
+    assert not hosted_whole.deciding()
+    for i in range(9):
+        journal.append("ci", state="train-python-report", train=f"r{i}", hosted="green", local="green", agree=True)
+    assert not hosted_whole.deciding(), "nine agreements are not ten"
+    journal.append("ci", state="train-python-report", train="r9", hosted="green", local="green", agree=True)
+    assert hosted_whole.deciding()
+    start = Deferred()
+    assert _beside(world, local, tid="d1", start=start) == (True, "hosted whole-tests green") and ran == [] and start.jobs == []
+    assert hosted_whole.deciding(), "a deciding run has no Mac verdict: it neither counts nor breaks the streak"
+    monkeypatch.setattr(actions, "fetch_python", lambda *a, **k: {"state": "red", "run": 78})
+    assert _beside(world, local, tid="d2", start=start) == (True, "mac green") and ran == [1]
+    assert not hosted_whole.deciding() and len(alerts) == 1, "one disagreement: back to report mode, and an alert"

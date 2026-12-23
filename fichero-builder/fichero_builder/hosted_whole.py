@@ -30,6 +30,37 @@ def mode(pinned) -> str:
         return "off"
 
 
+DECIDE_AFTER = 10  # ci.hosted-decides-after-agreement: agreeing report rows in a row before a hosted green stands for the Macs' run
+
+
+def deciding() -> bool:
+    """The last DECIDE_AFTER `train-python-report` rows that carry both verdicts all agree; one disagreement among them is report mode again."""
+    seen = [r["agree"] for r in journal.read() if r.get("event") == "ci" and r.get("state") == "train-python-report" and r.get("agree") is not None]
+    return len(seen) >= DECIDE_AFTER and all(seen[-DECIDE_AFTER:])
+
+
+def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, paths: list[str]) -> tuple:
+    """Deciding: the hosted run goes first and a green is the rung's answer, journaled as `train-python-decide` (no Mac verdict, so it
+    neither counts nor breaks the streak). Anything else is checked on the Macs, and a hosted red against a Mac green is a disagreement:
+    a report row with agree False ends deciding and alerts."""
+    row: dict = {"train": tid, "sha": cand, "paths": paths}
+    try:
+        row.update(_hosted(repo, pinned, tid, base, cand, paths, cfg))
+    except Exception as e:  # noqa: BLE001 - an error here is a not-run row and the Macs run
+        row.update(hosted="not-run", why=f"{type(e).__name__}: {e}"[:300])
+    if row["hosted"] == "green":
+        journal.append("ci", state="train-python-decide", **row)
+        return True, "hosted whole-tests green"
+    res = local(tree, cand, files)
+    row["local"] = "not-run" if res[0] is None else "green" if res[0] else "red"
+    row["agree"] = None if "not-run" in (row["hosted"], row["local"]) else (row["hosted"] == "green") == (row["local"] == "green")
+    journal.append("ci", state="train-python-report", decided=True, **row)
+    if row["agree"] is False:
+        from fichero_builder import queue
+        queue.alert(tid, "hosted-whole", f"the hosted verdict stopped deciding: whole-tests was {row['hosted']} on GitHub (run {row.get('run', '')}) and {row['local']} on the Mac", str(journal.STATE / "journal.jsonl"), ["dismiss"])
+    return res
+
+
 def beside(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, dirs, start=threading.Thread) -> tuple:
     """`local(tree, cand, files)`, the Macs' whole-tests rung, unchanged and returned as it ends; in report mode, the first time for
     `tid`, the hosted run starts first in a thread (`start`) and journals the agreement once both have a verdict."""
@@ -37,6 +68,8 @@ def beside(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, 
         return local(tree, cand, files)
     REPORTED.add(tid)
     paths = sorted(dirs)
+    if paths and all(p.startswith(PREFIXES) for p in paths) and deciding():
+        return _decide(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, paths=paths)
     done, box = threading.Event(), {}
     if not paths or not all(p.startswith(PREFIXES) for p in paths):
         journal.append("ci", state="train-python-report", train=tid, sha=cand, hosted="not-run",
