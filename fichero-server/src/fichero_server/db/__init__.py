@@ -1725,7 +1725,7 @@ class Database(DatabaseEmbeddingMixin):
         from fichero_server.models.campaigns import Campaign, CampaignMembership, ReadingCampaigns
         from fichero_server.models.rights import RightsRecord
         from fichero_server.models.signs import DeclaredSign
-        from fichero_server.models.readings import LibraryReadingLevel
+        from fichero_server.models.readings import LibraryReadingLevel, ReadingOrigin
         from fichero_server.models.transfer import TransferRecord
         from fichero_server.models import (
             ActionAudit,
@@ -1869,7 +1869,7 @@ class Database(DatabaseEmbeddingMixin):
             Milestone,
             MutationLog,
             PatternInstance,
-            ReadingChoice,
+            ReadingChoice, ReadingOrigin,
             Project,
             ProjectInclusion,
             ProviderRef,

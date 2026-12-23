@@ -45,6 +45,7 @@ from fichero_server.knowledge._common import stated_confidence
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write
+from fichero_server.api.routes.document.line_correction import LineCorrection, LineCorrectionBody, with_origin
 from fichero_server.core.single_flight import single_flight
 from fichero_server.db import Database
 from fichero_server.llm.read_guard import read_flag_of
@@ -1151,26 +1152,13 @@ async def set_reading_ground_truth(
     return ReadingGroundTruthResponse(**result.result, audit_id=result.audit_id)
 
 
-class LineCorrectionBody(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    text: str = Field(min_length=1, description="The line's corrected text.")
-    kind: str = Field("transcription", description="The kind of reading corrected.")
-    expected_counting_id: Optional[str] = Field(None, description=(
-        "The reading that counted when you read the line. When another counts now, the correction is "
-        "refused (409, naming it) and nothing is written. Unset: the one that counts now."))
-    corrects_representation_id: Optional[str] = Field(None, description=(
-        "The reading of this line to correct, at ITS level and kind (a compared reading, `source.editor."
-        "compare-two-to-four-readings-with-the-line-picture-and-edit-in-line`). Unset: the one that counts now."))
-
-
-@router.post("/{segment_id}/correct", response_model=ContentRepresentation)
+@router.post("/{segment_id}/correct", response_model=LineCorrection)
 async def correct_segment_line(
     segment_id: str,
     payload: LineCorrectionBody,
     db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
-) -> ContentRepresentation:
+) -> LineCorrection:
     """Correct a line: the segment and its new text, nothing more (#5499, `source.reading.correct-a-line`).
 
     One `representation.create` -- the action every correction is -- with the document, the reading it
@@ -1216,7 +1204,7 @@ async def correct_segment_line(
         raise _as_http_error(exc) from exc
     made = ContentRepresentation.model_validate(result.result)
     made.source_anchor = made.source_anchor.model_copy(update={"polygon": None, "shapes": None})
-    return made
+    return with_origin(db, made, payload.proposed_by)
 
 
 # ===========================================================================
