@@ -12,12 +12,12 @@ final class ReaderQuietBarMetadataTests: XCTestCase {
 
     private static func controls(in element: Any, into found: inout [Control]) {
         if let object = element as? NSObject {
-            let id = (object as? NSAccessibilityProtocol)?.accessibilityIdentifier?() ?? ""
+            let id = (object as NSAccessibilityProtocol).accessibilityIdentifier()
             if !id.isEmpty {
-                found.append(Control(id: id, frame: (object as? NSAccessibilityProtocol)?.accessibilityFrame?() ?? .zero))
+                found.append(Control(id: id, frame: (object as NSAccessibilityProtocol).accessibilityFrame()))
             }
         }
-        let children = (element as? NSAccessibilityProtocol)?.accessibilityChildren?() ?? []
+        let children = (element as? NSAccessibilityProtocol)?.accessibilityChildren() ?? []
         for child in children { controls(in: child, into: &found) }
     }
 
