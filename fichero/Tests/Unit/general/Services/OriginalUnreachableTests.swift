@@ -46,7 +46,8 @@ struct OriginalUnreachableTests {
             Issue.record("a 404 must throw")
         } catch {
             guard case StorageServiceError.originalUnreachable(let unreachable) = error else {
-                return Issue.record("expected originalUnreachable, got \(error)")
+                Issue.record("expected originalUnreachable, got \(error)")
+                return
             }
             #expect(unreachable == OriginalUnreachable(reason: "volume_not_mounted",
                                                        words: "the drive 'Archive' is not connected"))
@@ -65,7 +66,8 @@ struct OriginalUnreachableTests {
                 Issue.record("a 404 must throw")
             } catch {
                 guard case StorageServiceError.notFound = error else {
-                    return Issue.record("expected notFound for \(body), got \(error)")
+                    Issue.record("expected notFound for \(body), got \(error)")
+                    return
                 }
             }
         }
