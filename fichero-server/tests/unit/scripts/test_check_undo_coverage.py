@@ -342,3 +342,13 @@ def test_each_decided_gap_says_what_it_is_and_names_a_true_action():
         action_name, undoable = named
         assert f"`{action_name}`" in reason, f"{endpoint}: {reason!r}"
         assert registry.get(action_name).undoable is undoable, action_name
+
+
+class TestTheScanSeesTheCorePackage:
+    """A route called only from `fichero-core` must stay in view once a store moves there (#8071)."""
+
+    def test_a_core_package_file_is_scanned(self):
+        core = check_undo_coverage.ROOT / "fichero" / "fichero-core" / "Sources"
+        scanned = set(check_undo_coverage.SWIFT_SOURCES)
+        core_files = sorted(core.rglob("ModelsCatalogStore.swift"))
+        assert core_files and all(path in scanned for path in core_files)

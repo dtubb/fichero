@@ -58,7 +58,12 @@ from _scan_files import scan_rglob
 # `Services/*Service*.swift` and `Models/*Store*.swift`, and once comments stopped standing in
 # for calls that scope reported `GET /api/health` as unreached while three files call
 # `healthCheckApiHealthGet` — from App/AppState and RemoteClientPairing (2026-09-27).
-SWIFT_SOURCES = sorted(scan_rglob((ROOT / "fichero" / "fichero"), "*.swift"))
+SWIFT_SOURCES = sorted(
+    [
+        *scan_rglob((ROOT / "fichero" / "fichero"), "*.swift"),
+        *scan_rglob((ROOT / "fichero" / "fichero-core" / "Sources"), "*.swift"),
+    ]
+)
 CLI_SOURCES = sorted(scan_rglob((ROOT / "fichero-cli" / "src" / "fichero_cli"), "*.py"))
 KNOWN_GAPS = load_known_gaps(
     Path(__file__).with_name("check_endpoint_coverage_matrix_known_gaps.json")
