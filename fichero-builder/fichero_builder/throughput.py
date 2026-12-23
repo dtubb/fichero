@@ -17,8 +17,8 @@ HOLD = ("WAITING", "silent-session", "parked: blocked", "fix rounds spent", "pin
         "the brief asks", "the worktree has no comm", "NOT READY")
 SKIP = (b'"event": "runner"', b'"state": "tick"')
 NUMBERS = ("landed", "trains", "steps_per_train", "green_pct", "wait50", "wait90", "check50", "check90", "train50", "train90",
-           "sends", "checks", "lead50", "stalls", "restarts", "cut_checks", "drain_min", "faults", "parked_by_cap")
-HEAD = "day        landed trains steps green% wait50 wait90 check50 check90 train50 train90 sends checks lead50 stalls restarts cut drain faults capped"
+           "sends", "checks", "lead50", "stalls", "restarts", "cut_checks", "drain_min", "faults", "parked_by_cap", "usd_per_landing", "usd_per_hour")
+HEAD = "day        landed trains steps green% wait50 wait90 check50 check90 train50 train90 sends checks lead50 stalls restarts cut drain faults capped $/land $/hour"
 
 
 def files(state: Path | None = None) -> list[Path]:
@@ -63,9 +63,20 @@ def _t(ts: str) -> dt.datetime:
     return dt.datetime.fromisoformat(ts)
 
 
-def compute(rs: list[dict]) -> dict:
-    """{"days": {date: numbers}, "window": numbers, "results": {...}, "causes": {...}, "arithmetic": {...}} from rows in ts order."""
+def _share(start: str, end: str, since: str, until: str) -> tuple[str, float] | None:
+    """local.report.window-carries-open-work: the day and the minutes of [start, end) inside [since, until); None when it does not overlap."""
+    lo, hi = max(start, since), min(end, until)
+    if not since or hi <= lo:
+        return (start[:10], (_t(end) - _t(start)).total_seconds() / 60) if not since else None
+    return lo[:10], (_t(hi if len(hi) > 10 else hi + "T00:00:00") - _t(lo if len(lo) > 10 else lo + "T00:00:00")).total_seconds() / 60
+
+
+def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
+    """{"days": {date: numbers}, "window": numbers, "results": {...}, "causes": {...}, "arithmetic": {...}} from rows in ts order. With
+    `since`/`until` the rows may reach past either edge: a row outside the window feeds only the in-window share of a check, train or
+    session that overlaps it (local.report.window-carries-open-work); every count is of the rows inside."""
     D = collections.defaultdict
+    train_min, spent, session_min = D(list), D(float), D(float)
     landed, trains, sends, checks, per = D(int), D(list), D(int), D(int), D(list)
     done, first_done, wait, lead, alerts, stalls, faults = {}, {}, D(list), D(list), {}, D(int), D(int)
     check_open, check_dur, restarts, cut, drain, drain_from = {}, D(list), D(int), D(int), D(float), ""
@@ -74,6 +85,19 @@ def compute(rs: list[dict]) -> dict:
     for r in rs:
         ts = str(r.get("ts", ""))
         d, e, k = ts[:10], r.get("event"), (r.get("lane"), r.get("step"))
+        if e == "train" and r.get("seconds") and (sh := _share((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts, since, until)):
+            train_min[sh[0]].append(sh[1])
+        elif e == "cost" and r.get("seconds") and (sh := _share((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts, since, until)):
+            session_min[sh[0]] += sh[1]
+            spent[sh[0]] += float(r.get("usd") or 0) * sh[1] * 60 / r["seconds"]
+        if since and not since <= ts < until:  # outside the window: only a check's start or end is read, for its share
+            if e == "activity" and r.get("kind") == "check":
+                key = r.get("key") or k
+                if r.get("state") == "start":
+                    check_open[key] = ts
+                elif r.get("state") == "end" and key in check_open and (sh := _share(check_open.pop(key), ts, since, until)):
+                    check_dur[sh[0]].append(sh[1])
+            continue
         if e == "queue":
             s = r.get("state")
             if s == "sent":
@@ -102,8 +126,8 @@ def compute(rs: list[dict]) -> dict:
             key = r.get("key") or k
             if r.get("state") == "start":
                 check_open[key] = ts
-            elif r.get("state") == "end" and key in check_open:
-                check_dur[d].append((_t(ts) - _t(check_open.pop(key))).total_seconds() / 60)
+            elif r.get("state") == "end" and key in check_open and (sh := _share(check_open.pop(key), ts, since, until)):
+                check_dur[sh[0]].append(sh[1])
         elif e == "train" and "result" in r:
             n = max(len(r.get("steps") or []), len(r.get("landed") or []) + len(r.get("again") or []) + len(r.get("back") or {}))
             trains[d].append((r["result"], n, (r.get("seconds") or 0) / 60, bool(r.get("landed"))))
@@ -124,6 +148,10 @@ def compute(rs: list[dict]) -> dict:
         if e == "loop" and r.get("state") == "lane-error" or e == "slots" and r.get("state") == "slots-cfg-refused":
             faults[d] += 1
 
+    for start in check_open.values():  # a check still open at the end of the rows: its share runs to the window's end
+        if since and (sh := _share(start, until, since, until)):
+            check_dur[sh[0]].append(sh[1])
+
     def numbers(days: list[str], n_days: int) -> dict:
         t = [x for d in days for x in trains[d]]
         v = [x for d in days for x in per[d]] or [(0, 0)]
@@ -134,16 +162,19 @@ def compute(rs: list[dict]) -> dict:
             "green_pct": round(100 * sum(x[0] == "green" for x in t) / max(1, len(t))),
             "wait50": _q([w for d in days for w in wait[d]], .5), "wait90": _q([w for d in days for w in wait[d]], .9),
             "check50": _q([w for d in days for w in check_dur[d]], .5), "check90": _q([w for d in days for w in check_dur[d]], .9),
-            "train50": _q([x[2] for x in t], .5), "train90": _q([x[2] for x in t], .9),
+            "train50": _q([m for d in days for m in train_min[d]], .5), "train90": _q([m for d in days for m in train_min[d]], .9),
             "sends": round(sum(x[0] for x in v) / len(v), 2), "checks": round(sum(x[1] for x in v) / len(v), 2),
             "lead50": _q([w for d in days for w in lead[d]], .5),
             "stalls": round(sum(stalls[d] for d in days) / max(1, n_days), 1),
             "restarts": sum(restarts[d] for d in days), "cut_checks": sum(cut[d] for d in days),
             "drain_min": round(sum(drain[d] for d in days)), "faults": sum(faults[d] for d in days),
             "parked_by_cap": sum(capped[d] for d in days),
+            "session_h": round(sum(session_min[d] for d in days) / 60, 1), "usd": round(sum(spent[d] for d in days), 2),
+            "usd_per_landing": round(sum(spent[d] for d in days) / land, 2) if land else None,
+            "usd_per_hour": round(sum(spent[d] for d in days) / max(1, n_days) / 24, 2),
             "_trains": len(t), "_landed_trains": sum(x[3] for x in t), "_landings": land,
         }
-    all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts) | set(capped))
+    all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts) | set(capped) | set(train_min) | set(spent) | set(check_dur))
     repeat = collections.Counter(key for k, c in reds_at.items() if k not in autofixed for key, n in c.items() if n >= 2)
     return {"days": {d: numbers([d], 1) for d in all_days}, "results": dict(results), "causes": dict(causes), "_all": all_days, "_numbers": numbers,
             "repeat_reds": repeat.most_common(15)}
@@ -161,7 +192,9 @@ def red_key(detail: str) -> str:
 
 def window(since: str, until: str, state: Path | None = None, rs: list[dict] | None = None) -> dict:
     """The report of one window: per day, the window (its day count from the dates), results, causes and the arithmetic."""
-    c = compute(rows(since, until, state) if rs is None else rs)
+    day = dt.timedelta(days=1)  # rows a day either side: the checks, trains and sessions that straddle an edge
+    margin = (str(dt.date.fromisoformat(since[:10]) - day), str(dt.date.fromisoformat(until[:10]) + day))
+    c = compute(rows(*margin, state) if rs is None else rs, since, until)
     n_days = max(1, (dt.date.fromisoformat(until[:10]) - dt.date.fromisoformat(since[:10])).days)
     w = c.pop("_numbers")(c.pop("_all"), n_days)
     share = w["_landed_trains"] / max(1, w["_trains"])

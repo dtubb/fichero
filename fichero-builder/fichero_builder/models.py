@@ -142,5 +142,5 @@ def report(steps: list[dict]) -> list[dict]:
         v = [x[k] for x in g if x.get(k) is not None]
         return round(sum(v) / len(v), 4) if v else None
     return [{"kind": k, "model": m, "steps": len(g), "first_green": round(sum(_first_green(x) for x in g) / len(g), 2),
-             "rounds": mean(g, "rounds"), "seconds": mean(g, "seconds"), "usd": mean(g, "usd"), "tokens_first": mean(g, "tokens_first")}
+             "rounds": mean(g, "rounds"), "seconds": mean(g, "seconds"), "usd": mean(g, "usd"), "turns": mean(g, "turns"), "tokens_first": mean(g, "tokens_first")}
             for (k, m), g in sorted(groups.items())]

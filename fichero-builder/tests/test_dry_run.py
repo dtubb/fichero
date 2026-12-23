@@ -997,3 +997,25 @@ def test_the_older_comments_folder_beside_a_brief_is_copied_into_the_worktree_be
     fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
     assert run.run(root, root / "wt", root / "briefs" / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
     assert (root / "wt" / brief_tool.REFS_DIR / "issue-7-comments.md").read_text() == "old comment"
+
+
+def test_a_step_with_a_handoff_keeps_what_the_first_generation_spent(root):
+    """local.report.cost-per-landing-by-step: the step row's usd and turns hold every generation's, not only the last one's."""
+    (root / "wt").mkdir()
+    feed = root / "inbox"
+    feed.mkdir()
+    first = {**HEALTHY, "idle": True, "context": 900, "tokens": 900, "cost_usd": 1.0, "turns": 4, "last_text": "Committed.\nHANDOFF READY"}
+    done = {**HEALTHY, "idle": True, "moved": True, "cost_usd": 0.25, "turns": 2, "last_text": "DONE bbbb222"}
+    fake = Fake([HEALTHY, first, {**HEALTHY, "cost_usd": 0.1, "turns": 1}, done, done, done, done], heads=("aaaa111", "bbbb222"))
+    reads = []
+    real_read = fake.read
+
+    def read():
+        reads.append(1)
+        if len(reads) == 7:
+            (feed / "stop").write_text("")
+        return real_read()
+    fake.procs.read = read
+    run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed, model="sonnet")
+    (row,) = [r for r in journal.read() if r["event"] == "step"]
+    assert (row["usd"], row["turns"]) == (1.25, 6)

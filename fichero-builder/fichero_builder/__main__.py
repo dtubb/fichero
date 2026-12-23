@@ -470,7 +470,7 @@ def main(argv=None) -> int:
         journal.STATE = Path(a.state) if a.state else journal.STATE
         from fichero_builder import queue
         for r in models.report([x for lane in queue.load() for x in lane["steps"]]):
-            print(f"{r['kind']:13} {r['model']:7} steps={r['steps']} first-green={r['first_green']:.0%} rounds={r['rounds']} seconds={r['seconds']} usd={r['usd']} tokens-first={r['tokens_first']}")
+            print(f"{r['kind']:13} {r['model']:7} steps={r['steps']} first-green={r['first_green']:.0%} rounds={r['rounds']} seconds={r['seconds']} usd={r['usd']} turns={r['turns']} tokens-first={r['tokens_first']}")
         return 0
     if a.cmd == "daily-builds":
         journal.STATE = Path(a.state) if a.state else journal.STATE
