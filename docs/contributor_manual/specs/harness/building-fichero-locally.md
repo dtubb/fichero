@@ -6948,6 +6948,20 @@ A rules edit, a restart:
   Tests: `test_the_reap_script_ends_only_the_ssh_users_own_testmanagerd_and_xctest_by_exact_name`,
   `test_a_killed_stalled_run_marks_the_runner_stale_and_sends_no_ssh_of_its_own_reap`,
   `fichero-builder/tests/test_remote_build_path.py::test_a_stale_runner_reaps_its_test_host_first_inside_the_locks_and_only_once`.
+- `local.reliable.idle-clock-after-lock` [PARTIAL → #8490] (2026-12-23 05:3x: an app train's Swift build that had waited
+  370 s for the heavy lock and then worked about 230 s was killed as stalled, marked the host stale and took the Swift
+  lane down for the train) — the stall watch (`check_tool._watch_idle`) starts its idle clock only while the Swift run's
+  process tree on the runner has a process: a look that finds none (a lock wait) resets it, so a run is killed only
+  after `IDLE_KILL_S` (10 min) of its own processes under 5% CPU. The run still counts as waiting on its runner
+  (`RUNNER_IDLE`, `runner_waiting`) through the lock wait. The remote heavy-lock wrapper (`check_tool._LOCK_CODE`)
+  prints `heavy-lock-got <s>` on stderr as soon as it takes a lock it waited a second or more for, before its command
+  starts, so a stall report's last line tells a wait from a hang; `heavy-lock-waited` still ends the run's stderr. Not
+  yet: the wrapper does not write its label into the lock file or journal the previous holder; a train rung that finds
+  the heavy lock busy is not retried (no 10 s give-up was found in the builder: the busy result is already infra, never
+  red). Tests:
+  `fichero-builder/tests/test_stuck_runner.py::test_a_lock_wait_then_a_few_quiet_minutes_of_real_work_is_never_killed`,
+  `fichero-builder/tests/test_stuck_runner.py::test_a_tree_idle_for_the_full_ten_minutes_after_a_lock_wait_is_still_killed`,
+  `fichero-builder/tests/test_stuck_runner.py::test_the_lock_wrapper_says_heavy_lock_got_before_its_command_starts_after_a_wait`.
 - `local.reliable.hung-test-named-and-bounded` [OK] (#8422, #8420; a hung Swift test was killed as an idle tree and read as the runner's fault, so the same test hung the next runner too) — the
   test plan `fichero` enables per-test timeouts (60 s default, 120 s maximum), so a test that hangs ends itself. When the idle watcher
   still kills a run, `swift_tests` reads the run's log: the last test started and not finished is named in `failing`, the row is
