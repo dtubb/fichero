@@ -142,13 +142,86 @@ def _answer(response: Any, sent: Any, llm: Any) -> tuple[Any, str, bool]:
 IMAGE_DETAIL: dict[str, str] = {"openai": "high", "openrouter": "high"}
 
 
-def image_part(url: str, provider: str | None) -> dict[str, Any]:
-    """One image content part for `provider`, with its image detail when the provider takes one."""
+def _is_gemini(provider: str | None, model: str | None) -> bool:
+    return (provider or "").strip().lower() in ("google", "openrouter") and "gemini" in (model or "").lower()
+
+
+def image_part(url: str, provider: str | None, model: str | None = None) -> dict[str, Any]:
+    """One image content part for `provider`, with its image detail when the provider takes one. A Gemini model reads an
+    image at a low default media resolution (a page arrives as a ~1,250-token thumbnail) unless the part asks for `high`."""
     detail = IMAGE_DETAIL.get((provider or "").strip().lower())
-    return {"type": "image_url", "image_url": {"url": url, **({"detail": detail} if detail else {})}}
+    image = {"url": url, **({"detail": detail} if detail else {}), **({"media_resolution": "high"} if _is_gemini(provider, model) else {})}
+    return {"type": "image_url", "image_url": image}
+
+
+#: The tallest band, in pixels, one image of a page is read at: a page taller than this is cut into bands and each is read
+#: by its own call, instead of one shrunken page (#8395).
+TILE_EDGE = 2048
+#: Pixels one input token carries at best (Gemini high: ~1,120 tokens for a page). An answer of at most `TINY_ANSWER` tokens
+#: whose input held under half of the page's pixels says the model saw a thumbnail.
+PIXELS_PER_TOKEN = 750
+TINY_ANSWER = 8
+
+
+class PageUnreadError(KindedFailure):
+    """The model answered a page with almost nothing and its input shows it saw too few pixels to read the text."""
+
+    def __init__(self, provider: str, model: str, size: tuple[int, int], tokens_in: int) -> None:
+        super().__init__(f"{provider}/{model} did not read this page: it was sent at {size[0]}x{size[1]} px but the model "
+                         f"took in only {tokens_in} tokens, so it saw a thumbnail and the text was too small to read", "model-error")
+        self.provider, self.model = provider, model
+
+
+def _decode(uri: str):
+    import base64
+    import io
+
+    from PIL import Image
+
+    if not uri.startswith("data:") or "," not in uri:
+        return None
+    try:
+        return Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1], validate=False)))
+    except (OSError, ValueError):
+        return None
+
+
+def tile_image(uri: str) -> list[str]:
+    """`uri` as bands no taller than `TILE_EDGE`, top to bottom; the image itself when it fits (or is not a data URI)."""
+    import base64
+    import io
+
+    shown = _decode(uri)
+    if shown is None or shown.height <= TILE_EDGE:
+        return [uri]
+    count = -(-shown.height // TILE_EDGE)
+    step = -(-shown.height // count)
+    bands = []
+    for top in range(0, shown.height, step):
+        buf = io.BytesIO()
+        shown.crop((0, top, shown.width, min(top + step, shown.height))).save(buf, "PNG")
+        bands.append("data:image/png;base64," + base64.b64encode(buf.getvalue()).decode())
+    return bands
+
+
+def _image_size(images: list[str]) -> tuple[int, int] | None:
+    shown = _decode(images[0]) if len(images) == 1 else None
+    return (shown.width, shown.height) if shown is not None else None
 
 
 async def call_vision_model(config: Any, prompt: str, images: list[str], cache_key: Any) -> Any:
+    """`_read` for one image; a single image taller than `TILE_EDGE` is read in bands and the answers joined (#8395)."""
+    bands = tile_image(images[0]) if len(images) == 1 else images
+    if len(bands) == 1 or bands is images:
+        return await _read(config, prompt, images, cache_key)
+    parts = [await _read(config, prompt, [band], (cache_key, "band", i)) for i, band in enumerate(bands)]
+    first = parts[0]
+    return ModelText("\n".join(str(p) for p in parts), getattr(parts[-1], "finish_reason", None),
+                     getattr(first, "diagnostics", None), sum(getattr(p, "input_tokens", None) or 0 for p in parts) or None,
+                     _image_size(images))
+
+
+async def _read(config: Any, prompt: str, images: list[str], cache_key: Any) -> Any:
     """Ask `config`'s model about `images` and return its answer as `ModelText` (carrying the finish reason, so the read
     checker can tell a page the model stopped short on from one it finished, #5522). A non-empty answer is cached."""
     from langchain_core.messages import HumanMessage
@@ -161,7 +234,7 @@ async def call_vision_model(config: Any, prompt: str, images: list[str], cache_k
 
     content = text_blocks(prompt, config.provider)  # the step's shared instructions first, marked for the providers that cache by marker (#7336)
     for img in images:
-        content.append(image_part(img, config.provider))
+        content.append(image_part(img, config.provider, config.model))
     message = HumanMessage(content=content)
 
     response, sent = await _ask_with_least_reasoning(config, message, llm)
@@ -177,7 +250,14 @@ async def call_vision_model(config: Any, prompt: str, images: list[str], cache_k
     if isinstance(result, str):
         if not result.strip() and any(mark in finish.lower() for mark in _REFUSED):
             raise ModelRefusedError(config.provider, config.model, finish, refusal_words(response))
-        result = ModelText(result, finish or None, provider_diagnostics(getattr(response, "response_metadata", None)))
+        usage = llm.usage_from_message(response)
+        tokens_in = usage["input_tokens"] if usage else None
+        size = _image_size(images)
+        if size and tokens_in and len(result.split()) <= TINY_ANSWER and tokens_in * PIXELS_PER_TOKEN < size[0] * size[1] / 2 \
+                and size[0] * size[1] > 1_000_000:
+            raise PageUnreadError(config.provider, config.model, size, tokens_in)
+        result = ModelText(result, finish or None, provider_diagnostics(getattr(response, "response_metadata", None)),
+                           tokens_in, size)
 
     # NEVER cache an empty answer: it is a failure shape (reasoning burn,
     # safety refusal, truncation), and caching it poisons every later retry
@@ -193,5 +273,5 @@ async def call_vision_model(config: Any, prompt: str, images: list[str], cache_k
     return result
 
 
-__all__ = ["ModelRefusedError", "ReasoningMandatoryError", "call_vision_model", "finish_reason_from", "one_reason",
+__all__ = ["ModelRefusedError", "PageUnreadError", "ReasoningMandatoryError", "call_vision_model", "finish_reason_from", "one_reason",
            "refusal_words"]

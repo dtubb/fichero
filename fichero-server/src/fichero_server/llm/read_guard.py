@@ -96,10 +96,14 @@ class ModelText(str):
 
     finish_reason: str | None
     diagnostics: dict[str, str] | None
+    input_tokens: int | None  # what the provider counted going in (#8395): a constant whatever the image says it was downsampled
+    image_size: tuple[int, int] | None  # the single image's pixels as sent
 
-    def __new__(cls, value: str, finish_reason: str | None = None, diagnostics: dict[str, str] | None = None) -> "ModelText":
+    def __new__(cls, value: str, finish_reason: str | None = None, diagnostics: dict[str, str] | None = None,
+                input_tokens: int | None = None, image_size: tuple[int, int] | None = None) -> "ModelText":
         made = super().__new__(cls, value)
         made.finish_reason = finish_reason
+        made.input_tokens, made.image_size = input_tokens, image_size
         made.diagnostics = diagnostics  # sanitized provider facts (#8268): short strings only, never the image or the transcript
         return made
 
