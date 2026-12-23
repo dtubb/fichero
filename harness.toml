@@ -168,6 +168,7 @@ daily_tests = [
   "fichero-server/tests/unit/db/test_every_used_model_is_declared.py",
   "fichero-server/tests/unit/db/test_query_where_extra_sql_is_constant.py",
   "fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py",
+  "fichero-server/tests/unit/db/test_alter_through_one_door.py",
   "fichero-server/tests/unit/db/test_wal_poison_recovery.py",
   "fichero-server/tests/unit/execution/test_failure_in_words_6212.py",
   "fichero-server/tests/unit/formats/test_real_files_lose_no_text.py",
@@ -280,6 +281,7 @@ daily_tests = [
   "fichero-server/tests/unit/db/test_every_used_model_is_declared.py",
   "fichero-server/tests/unit/db/test_query_where_extra_sql_is_constant.py",
   "fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py",
+  "fichero-server/tests/unit/db/test_alter_through_one_door.py",
   "fichero-server/tests/unit/db/test_wal_poison_recovery.py",
   "fichero-server/tests/unit/execution/test_failure_in_words_6212.py",
   "fichero-server/tests/unit/jobs/test_a_job_that_dies_with_the_engine.py",
@@ -749,7 +751,7 @@ w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = [
   "python fichero-server/scripts/bench_reading.py --pages 20"] }
 # w3's budget covers the 501,000-row vector index test (#6793): its own ceiling is 600 s for the background build alone
 w3 = { side = "engine", corpus = "perf-trial-samples", budget_s = 1200, outputs = ["library", "log"], driver = [
-  "pytest fichero-server/tests/perf/test_search_workload_perf.py fichero-server/tests/perf/test_vector_index_when_large.py"] }
+  "pytest fichero-server/tests/perf/test_search_workload_perf.py fichero-server/tests/perf/test_vector_index_when_large.py fichero-server/tests/perf/test_kill_matrix_load_perf.py"] }
 w4 = { side = "engine", corpus = "perf-trial-samples", budget_s = 3600, outputs = ["library", "log"], driver = [
   "pytest fichero-server/tests/perf/test_entity_list_perf.py fichero-server/tests/perf/test_entity_detail_perf.py fichero-server/tests/perf/test_kg_claims_list_perf.py fichero-server/tests/perf/test_kg_graph_build_perf.py fichero-server/tests/perf/test_kg_neighbourhood_perf.py"] }
 w5 = { side = "engine", corpus = "perf-trial-samples", budget_s = 300, outputs = ["library", "log"], driver = [
