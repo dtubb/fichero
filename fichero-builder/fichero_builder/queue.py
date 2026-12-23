@@ -4694,7 +4694,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         hosts: dict = {}
         for name in check_tool._runners(cfg):
             hosts.setdefault(name.partition(":")[0], []).append(name)
-        for host, names in ((h, n) for h, n in hosts.items() if not runner_prep.host_down(h)):  # #8489: a timed-out host, once per window
+        for host, names in ((h, n) for h, n in hosts.items() if not check_tool._host_marked(h)):  # #8489: a timed-out host, once per window
             row = runner_prep.note_host(host, probe(names[0]))  # the host's row
             if DISK_FLOOR_GB[0] and row.get("free_gb") is not None and row["free_gb"] < DISK_FLOOR_GB[0]:  # local.check.gate-run-sweep
                 try:

@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -559,20 +560,19 @@ def test_a_swift_try_waits_at_most_twenty_five_minutes(world, monkeypatch):
 
 
 def test_gate_route_skips_host_marked_down(world, monkeypatch):
-    """local.runners.host-down-skip (#8489): after one ssh timeout a host is skipped for HOST_DOWN_S, then tried once again."""
+    """local.runners.host-down-skip (#8489): after one ssh timeout a host is skipped for check_tool.HOST_DOWN_S, then tried once again."""
     from fichero_builder import runner_prep
-    monkeypatch.setattr(runner_prep, "HOST_DOWN", {})
     cfg = check_tool.Config(worker_test_remote="m4:~/g", build_remotes=("imac:~/fichero-gate",), swift_tests=("build-tool", "-scheme", "S"))
     seen = []
     monkeypatch.setattr(check_tool, "_remote_build", lambda tree, c, cmd, name, **k: seen.append(c.build_remote) or {"ok": True, "results": [{}]})
     runner_prep.note_host("m4", {"runner": "m4:~/g", "reachable": False, "detail": "ssh m4: timed out after 30 s"})
     assert try_run.gate_route(str(world["engine"]), world["head"], str(world["pinned"]), "compile", [], cfg) == ({"state": "green"}, "imac")
     assert seen == ["imac:~/fichero-gate"], "the host marked down is not tried"
-    runner_prep.HOST_DOWN["m4"] -= runner_prep.HOST_DOWN_S  # its window is over: one try again
+    check_tool._hosts_down().write_text(json.dumps({"m4": time.time() - check_tool.HOST_DOWN_S}))  # its window is over: one try again
     try_run.gate_route(str(world["engine"]), world["head"], str(world["pinned"]), "compile", [], cfg)
     assert seen[1:] == ["m4:~/g"]
     runner_prep.note_host("m4", {"runner": "m4:~/g", "reachable": False, "detail": "no route to host"})
-    assert not runner_prep.host_down("m4"), "only a timeout marks a host down"
+    assert not check_tool._host_marked("m4"), "only a timeout marks a host down"
 
 
 class InputsHosted(Hosted):
