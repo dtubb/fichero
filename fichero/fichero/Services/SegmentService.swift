@@ -159,13 +159,28 @@ extension SegmentService {
     /// reading the person saw; when another counts now the engine refuses (409) and nothing is written.
     /// Returns the new reading's id.
     func correctLine(segmentId: String, text: String, expectedCountingId: String?) async throws -> String? {
+        try await correctLine(segmentId: segmentId, text: text, expectedCountingId: expectedCountingId, proposedBy: nil).readingId
+    }
+
+    /// The new reading and the audit rows the correction wrote (`X-Fichero-Audit-Ids`), for ⌘Z.
+    struct CorrectedLine: Equatable {
+        let readingId: String?
+        let auditIds: [String]
+    }
+
+    /// A correction with its origin (#8492): `proposedBy` names the readers whose candidate the person chose from the
+    /// disagreement popover (nil: typed). Answers the audit rows too, so the pick is one undo step.
+    func correctLine(
+        segmentId: String, text: String, expectedCountingId: String?, proposedBy: [String]?
+    ) async throws -> CorrectedLine {
         let response = try await client.api.correctSegmentLineApiSegmentsSegmentIdCorrectPost(
             path: .init(segmentId: segmentId),
-            body: .json(.init(text: text, expectedCountingId: expectedCountingId))
+            body: .json(.init(text: text, expectedCountingId: expectedCountingId, proposedBy: proposedBy))
         )
         switch response {
         case .ok(let okResponse):
-            return try okResponse.body.json.id
+            let ids = (okResponse.headers.xFicheroAuditIds ?? "").split(separator: ",").map(String.init)
+            return CorrectedLine(readingId: try okResponse.body.json.id, auditIds: ids)
         case .unprocessableContent:
             throw SegmentServiceError.serverError("Fichero Server could not take that text for this line.")
         case .undocumented(let statusCode, let payload):
