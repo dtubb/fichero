@@ -3856,21 +3856,24 @@ def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str
 
 
 GATHER_TOLD: list = [0.0]  # the oldest wait a `train-gathering` row was written for: one row a spell
-GATHER_DUE: dict = {}  # area -> (that area's oldest wait, when its train was first seen due): gather_min counts from the second (#8279)
+GATHER_DUE: dict = {}  # area -> (oldest wait, when first seen due, steps waiting, when that count last grew): gather_min counts from the last (#8279)
 
 
 def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     """local.train.gathers-what-is-near (#7762). With `[train].gather_min`, a train that is due but has room (fewer steps than
     `max_steps`) does not start while a step of another lane is in its check or review now and the train has been due under
-    gather_min minutes (counted from when it was first due, #8279): the steps about to pass ride with it. Never for a second
+    gather_min minutes (counted from when it was first due, #8279, or from when another step last boarded, #8487, never past
+    max_wait_min from when it was due): the steps about to pass ride with it. Never for a second
     train, a step marked `train_due`, or with nothing in a check. One `train-gathering` row a spell."""
-    g = train_areas.overlay(TRAIN[0], area).gather_min
+    g, most = (c := train_areas.overlay(TRAIN[0], area)).gather_min, c.max_wait_min * 60
     if g <= 0 or base_tid or not waiting or len(waiting) >= TRAIN[0].max_steps or any(s.get("train_due") for _l, s in waiting):
         return False
     oldest = min(s.get("train_since", 0) for _l, s in waiting)
     if GATHER_DUE.get(area, (None, 0))[0] != oldest:  # `_is_due` asks only once the train is due: the gather wait starts now
-        GATHER_DUE[area] = (oldest, _now())
-    if _now() - GATHER_DUE[area][1] >= g * 60:
+        GATHER_DUE[area] = (oldest, _now(), len(waiting), _now())
+    elif len(waiting) > GATHER_DUE[area][2]:  # #8487: a step boarded inside the wait: it opens again for the rest still in review
+        GATHER_DUE[area] = (oldest, GATHER_DUE[area][1], len(waiting), _now())
+    if _now() - GATHER_DUE[area][3] >= g * 60 or _now() - GATHER_DUE[area][1] >= most:
         return False
     near = lone.near(waiting, load(), _ours, TRAIN[0].by_area)
     if near and GATHER_TOLD[0] != oldest:
