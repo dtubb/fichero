@@ -122,4 +122,5 @@ def test_small_step_starts_on_pi_role_and_escalates_to_builder_after_first_red(t
     got = json.loads(out.read_text())
     prompt = got["argv"][got["argv"].index("--append-system-prompt") + 1]
     assert "Written-By: qwen using Pi using" in prompt and "Fichero builder worker" in prompt
+    assert "jcodemunch" not in prompt, "Pi has no MCP servers: the prompt must not name them"
     assert (got["author"], got["email"]) == ("Claude", "noreply@anthropic.com")
