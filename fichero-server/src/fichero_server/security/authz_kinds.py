@@ -145,6 +145,9 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
     # #5471: `GET /api/topics/{topic_id}` reads no library at all.
     "topic_id": (LIBRARY, "a topic of the engine's built-in help text (recipes/seed/topics.yaml), shipped with the "
                  "engine: it reads no library, so there is no page for a deny to reach"),
+    # #7929: a starter tree's id is matched against the trees shipped with the engine, never a library record.
+    "tree_id": (LIBRARY, "a starter tree shipped with the engine (knowledge/starter_trees.py): it names no library "
+                "record, so there is no page for a deny to reach"),
     "external_id": (LIBRARY, "an item's id in ANOTHER application (Bookends, Tinderbox): nothing in this library"),
     # #5657: undoing a transfer names its record; the copies it trashes are walked as documents by the route.
     "transfer_id": (LIBRARY, "a transfer's record between two projects: the whole project's journal, not content of a "
