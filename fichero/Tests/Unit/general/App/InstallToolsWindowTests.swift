@@ -1,8 +1,8 @@
 #if os(macOS)
-import Foundation
 import FicheroCore
-import Testing
 @testable import Ficheros
+import Foundation
+import Testing
 
 @Suite("InstallToolsWindow folder and path note (#8205)")
 struct InstallToolsWindowTests {

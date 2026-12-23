@@ -17,7 +17,7 @@ struct InstallToolsWindow: View {
 
     /// ~/.local/bin — the per-user tool convention (pipx, uv) — under the
     /// user's REAL home: NSHomeDirectory() is the sandbox container.
-    static var realHome: String {
+    nonisolated static var realHome: String {
         getpwuid(getuid()).flatMap { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
     }
 
@@ -153,7 +153,7 @@ struct InstallToolsWindow: View {
 
     /// The folder the save panel opens in: the proposed one, created first when it is missing (a missing folder makes
     /// the panel open in Documents); the home folder when it cannot be created.
-    static func panelFolder(for proposed: ToolInstallLocation, home: String = realHome) -> String {
+    nonisolated static func panelFolder(for proposed: ToolInstallLocation, home: String = realHome) -> String {
         if proposed.needsCreating {
             try? FileManager.default.createDirectory(atPath: proposed.directory, withIntermediateDirectories: true)
         }
@@ -161,7 +161,7 @@ struct InstallToolsWindow: View {
     }
 
     /// The sentence shown after an install: whether the folder the file went into is on the command path.
-    static func pathNote(installedAt url: URL, path: String, home: String) -> String {
+    nonisolated static func pathNote(installedAt url: URL, path: String, home: String) -> String {
         let directory = url.deletingLastPathComponent().path
         return ToolInstallLocation(
             directory: directory, needsCreating: false, onPath: ToolInstallLocation.isOnPath(directory, path: path)
