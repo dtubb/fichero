@@ -75,7 +75,7 @@ REWRITE = "rewrite that commit; a later commit does not clear it (history is pus
 
 
 TEST_PYTHON: list = [""]  # [check].python: the interpreter with pytest a worker runs its tests with (local.run.worker-knows-its-test-python)
-CFG: dict = {"batch_max": 4, "session": "lane", "session_max_context": 0.70, "session_max_steps": 5}  # [queue]: batching and session keeping
+CFG: dict = {"batch_max": 4, "session": "lane", "session_max_context": 0.70, "session_max_steps": 5, "small_builder": False}  # [queue]; small_builder: [models].small_builder is declared: batching and session keeping
 PART_HEAD = re.compile(r"(?m)^## PART (\d+) \(((?:#\d+(?:, )?)+)\)$")  # a batch brief's part heading: the part number and its issues
 
 
@@ -94,7 +94,7 @@ def load_cfg(root) -> None:
     CFG.update(cfg)
     toml = tomllib.loads(f.read_text()) if f.is_file() else {}
     TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
-    PER_STAGE[0] = bool(toml.get("review", {}).get("per_stage", False))
+    PER_STAGE[0], CFG["small_builder"] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {})
 
 
 def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
@@ -438,7 +438,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
                               "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
                               **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
-                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
+                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
     return ""
@@ -6018,7 +6018,7 @@ def real_procs(root) -> Procs:
 
     def role_of(lane, step=None) -> str:
         """The [models] role a start runs on: the step's own `model_role` (a burn triage), else the lane's, else '' = [models].builder."""
-        return (step or {}).get("model_role") or lane.get("role", "") or (step or {}).get("routed_role", "")
+        return (step or {}).get("model_role") or lane.get("role", "") or (step or {}).get("routed_role", "") or models.step_role(step or {})
 
     def model_for(lane, step=None) -> tuple[str, dict]:
         """The lane's model from the live harness.toml [models], read at each start (2026-11-28 08:20: builder went to sonnet in the

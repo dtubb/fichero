@@ -73,6 +73,7 @@ def _for_role(cfg: dict, role: str) -> Model:
 # The model ladder (#8216, #8188): the smallest model that lands a step starts it, one model up when it fails, never down mid-step.
 LADDER = ("haiku", "sonnet", "opus")
 SMALL_KINDS = ("test-fix", "guard", "rename", "doc-spec")  # these start on Haiku where the lane's model is Sonnet
+SMALL_ROLE = "small_builder"  # the [models] role a small step starts on when harness.toml declares it (#8417)
 SMALL_BRIEF = 6000  # characters: a longer brief points at more than a small model reads
 SMALL_FILES = 3  # code and doc files a small step may name
 MIN_STEPS, MIN_GREEN = 10, 0.6  # a kind whose first-time-green rate over its last 10 sized steps is under 60% starts one model up
@@ -96,19 +97,26 @@ def kind_of(text: str) -> str:
 
 
 def _first_green(s: dict) -> bool:
-    return not s.get("fix_rounds", 0) and (not s.get("sized") or s.get("ran_on") == s["sized"])
+    return not s.get("fix_rounds", 0) and (not s.get("sized") or s["sized"] == SMALL_ROLE or s.get("ran_on") == s["sized"])
 
 
-def sized_start(text: str, lane_model: str, steps: list[dict]) -> str:
-    """'haiku' for a small kind of step on a Sonnet lane, else '' (the lane's model). A kind whose last 10 sized, landed steps were
-    first-time-green under 60% of the time is not small any more."""
+def sized_start(text: str, lane_model: str, steps: list[dict], small: bool = False) -> str:
+    """'small_builder' (when `small`: [models].small_builder is declared) or 'haiku' for a small kind of step on a Sonnet lane, else ''
+    (the lane's model). A kind whose last 10 sized, landed steps were first-time-green under 60% of the time is not small any more."""
     kind = kind_of(text)
-    if kind not in SMALL_KINDS or "sonnet" not in lane_model or len(text) > SMALL_BRIEF or len(set(_FILE.findall(text))) > SMALL_FILES:
+    if kind not in SMALL_KINDS or not (small or "sonnet" in lane_model) or len(text) > SMALL_BRIEF or len(set(_FILE.findall(text))) > SMALL_FILES:
         return ""
     last = [s for s in steps if s.get("kind") == kind and s.get("sized") and s.get("state") == "landed"][-MIN_STEPS:]
     if len(last) >= MIN_STEPS and sum(_first_green(s) for s in last) / len(last) < MIN_GREEN:
         return ""
-    return "haiku"
+    return SMALL_ROLE if small else "haiku"
+
+
+def step_role(step: dict) -> str:
+    """'small_builder' while a step sized onto that role has had no red check and no two empty rounds; '' (the builder role) after."""
+    if step.get("sized") != SMALL_ROLE or step.get("model_up") or step.get("fix_rounds") or (step.get("rounds", 0) >= 2 and not step.get("head")):
+        return ""
+    return SMALL_ROLE
 
 
 
