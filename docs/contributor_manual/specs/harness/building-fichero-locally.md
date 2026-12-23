@@ -7147,7 +7147,7 @@ Swift checks in minutes:
   itself. Built: the GitHub route (`fichero-builder/fichero_builder/try_run.py`,
   `fichero-builder/tests/test_try_run.py`). Not built: the gate route and the Xcode Cloud route; with the share
   full past `[ci].try_wait_s` a Swift try says NOT RUN. A `--tests` or `--guards` try never spills into the worker's tree
-  (#8262): it queues on GitHub's capacity up to six times `[ci].try_wait_s`, then says NOT RUN; only `[ci].try_local_fallback`
+  (#8262): it queues on GitHub's capacity up to six times `[ci].try_wait_s` and never past 55 minutes from its ask (before `builder try`'s 60 minute wait, however late the loop picked it up), then says NOT RUN; only `[ci].try_local_fallback`
   (the manager's switch, off) lets it run locally and say FELL BACK. Built: `try_run.unrun`; test
   `fichero-builder/tests/test_try_run.py::test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_managers_switch_is_on`. Measure: minutes from a try's request to its verdict, per
   route; the share of Swift tries that end NOT RUN. Serves: fast.

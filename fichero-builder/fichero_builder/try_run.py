@@ -152,7 +152,8 @@ def share_free(h, ccfg, lane: str) -> str:
     return ""
 
 
-QUEUE_X = 6  # #8262: with no local fallback a try queues this many times [ci].try_wait_s before it answers "not run"
+QUEUE_CAP_S = 55 * 60  # #8262: a queued try answers within this of its ask: before `builder try`'s 60 min --wait-min, whenever the loop picked it up
+QUEUE_X = 6  # #8262: with no local fallback a try queues this many times [ci].try_wait_s (at most QUEUE_CAP_S from its ask) before it answers "not run"
 
 
 def unrun(ccfg, kind: str, why: str) -> dict:
@@ -165,7 +166,7 @@ def unrun(ccfg, kind: str, why: str) -> dict:
     return dict(state="none", why=f"not run on GitHub: {why}; no local fallback ([ci].try_local_fallback is off), run `builder-try` again")
 
 
-def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "", gate: bool = True) -> dict:
+def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=time.monotonic, sleep=time.sleep, land: str = "", gate: bool = True, wall=time.time) -> dict:
     """One try, start to result (the result file written; also returned). `pin(base)` is the pinned copy of the land-branch commit the
     head stands on: its harness.toml gives the check settings, its scripts judge; [ci] comes from pin(<the land tip>). Never raises."""
     import tomllib
@@ -214,7 +215,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
                 got, out["where"] = gate_route(repo, head, pinned, kind, args, cfg)
                 if got is not None:
                     break
-            if clock() - t0 >= ccfg.try_wait_s * (1 if ccfg.try_local_fallback or kind in SWIFT else QUEUE_X):  # #8262: queued on GitHub's capacity, not spilled into the worker's tree
+            if clock() - t0 >= (ccfg.try_wait_s if ccfg.try_local_fallback or kind in SWIFT else min(ccfg.try_wait_s * QUEUE_X, QUEUE_CAP_S - max(0.0, wall() - req.get("asked_at", wall())))):  # #8262: queued on GitHub's capacity, not spilled into the worker's tree
                 out.update(unrun(ccfg, kind, f"{why} for {ccfg.try_wait_s:g} s"))
                 return out
             sleep(POLL_S)
