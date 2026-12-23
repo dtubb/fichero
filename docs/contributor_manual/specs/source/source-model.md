@@ -1308,7 +1308,7 @@ that day). How to read it:
 
 #### Step 0.3 — The store stays small: words packed per line (#5395)
 - Behaviours: `source.words.packed-per-line`
-- Tests: test_words_packed_per_line_5395.py (to write)
+- Tests: fichero-server/tests/unit/models/test_words_packed_per_line_5395.py
 - Lines in: `segments-and-geometry.md`
 - Size: S
 
