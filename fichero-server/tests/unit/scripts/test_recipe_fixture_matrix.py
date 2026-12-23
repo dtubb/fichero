@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from fichero_server.media.pdf_render import PdfPages
+
 _SPEC = importlib.util.spec_from_file_location("recipe_fixture_matrix", Path(__file__).parents[3] / "scripts" / "recipe_fixture_matrix.py")
 matrix = importlib.util.module_from_spec(_SPEC)
 sys.modules["recipe_fixture_matrix"] = matrix
@@ -41,15 +43,21 @@ def test_the_manifest_hashes_match_the_files(made):
 
 
 def test_recipe_fixture_matrix_valid(made):
-    import fitz
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as pdfium_raw
+
     root, manifest, _ = made
     d = root / "a"
-    single = fitz.open(d / "digital_single.pdf")
-    assert len(single) == 1 and "harvest ledger" in single[0].get_text()
-    mixed = fitz.open(d / "scanned_mixed.pdf")
-    sizes = [tuple(round(x) for x in p.rect[2:]) for p in mixed]
+    with PdfPages(d / "digital_single.pdf") as single:  # the engine's reader, not PyMuPDF (#4609)
+        assert single.count == 1 and "harvest ledger" in single.text(0)
+    with PdfPages(d / "scanned_mixed.pdf") as mixed:
+        sizes = [tuple(round(x) for x in mixed.size(i)) for i in range(mixed.count)]
+        assert all(not mixed.text(i).strip() for i in range(mixed.count)), "a scanned page has no text layer"
     assert sizes == [tuple(s) for s in manifest["files"]["scanned_mixed.pdf"]["expect"]["page_sizes"]]
-    assert len(set(sizes)) == 4 and all(not p.get_text().strip() and p.get_images() for p in mixed)
+    assert len(set(sizes)) == 4
+    scans = pdfium.PdfDocument(d / "scanned_mixed.pdf")
+    assert all(any(True for _ in page.get_objects(filter=[pdfium_raw.FPDF_PAGEOBJ_IMAGE])) for page in scans), \
+        "each scanned page holds an image"
     rotated = Image.open(d / "exif_rotated.jpg")
     assert rotated.getexif()[0x0112] == 6 and rotated.size == (560, 400)
     assert Image.open(d / "frames3.tiff").n_frames == 3
