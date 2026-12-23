@@ -26,8 +26,8 @@ import Observation
 /// in different view subtrees, so environment plumbing cannot reach between them.
 @Observable
 @MainActor
-final class SegmentSelection {
-    static let shared = SegmentSelection()
+public final class SegmentSelection {
+    public static let shared = SegmentSelection()
 
     /// The selected segments, in the order they were picked — which is a record of what
     /// the person did, not a claim about reading order. A verb that needs reading order
@@ -53,17 +53,17 @@ final class SegmentSelection {
     /// the engine's compare-and-set rather than overwriting somebody's edit.
     private(set) var versions: [String: Int] = [:]
 
-    init() {}
+    public init() {}
 
-    var count: Int { segmentIds.count }
-    var isEmpty: Bool { segmentIds.isEmpty }
+    public var count: Int { segmentIds.count }
+    public var isEmpty: Bool { segmentIds.isEmpty }
 
-    func isSelected(_ segmentId: String) -> Bool { segmentIds.contains(segmentId) }
+    public func isSelected(_ segmentId: String) -> Bool { segmentIds.contains(segmentId) }
 
     /// Replace the selection. `documentId` is required: a selection with no document
     /// cannot be checked against what is on screen, and every refusal in the editor
     /// depends on that check.
-    func select(
+    public func select(
         _ segmentIds: [String],
         documentId: String,
         passId: String? = nil,
@@ -82,7 +82,7 @@ final class SegmentSelection {
     /// report, and a shift-click that silently moved the selection to another page is
     /// worse.
     @discardableResult
-    func add(_ segmentId: String, documentId: String, version: Int? = nil) -> Bool {
+    public func add(_ segmentId: String, documentId: String, version: Int? = nil) -> Bool {
         if let current = self.documentId, current != documentId { return false }
         self.documentId = documentId
         if !segmentIds.contains(segmentId) { segmentIds.append(segmentId) }
@@ -90,13 +90,13 @@ final class SegmentSelection {
         return true
     }
 
-    func deselect(_ segmentId: String) {
+    public func deselect(_ segmentId: String) {
         segmentIds.removeAll { $0 == segmentId }
         versions[segmentId] = nil
         if segmentIds.isEmpty { documentId = nil; passId = nil }
     }
 
-    func clear() {
+    public func clear() {
         segmentIds = []
         documentId = nil
         passId = nil
@@ -111,7 +111,7 @@ final class SegmentSelection {
     /// fewer lines than are highlighted. So it PRUNES and reports what went, and the
     /// caller decides whether to tell anybody.
     @discardableResult
-    func prune(toLive liveIds: Set<String>) -> [String] {
+    public func prune(toLive liveIds: Set<String>) -> [String] {
         let gone = segmentIds.filter { !liveIds.contains($0) }
         guard !gone.isEmpty else { return [] }
         segmentIds.removeAll { gone.contains($0) }
@@ -126,7 +126,7 @@ final class SegmentSelection {
     /// All or nothing on purpose: `segment.delete` takes `expected_versions` as a map of
     /// every id it is deleting, and sending a partial map would delete the rows it knows
     /// versions for and refuse the rest — half a Delete, which is worse than none.
-    var expectedVersions: [String: Int]? {
+    public var expectedVersions: [String: Int]? {
         guard !segmentIds.isEmpty else { return nil }
         let known = versions.filter { segmentIds.contains($0.key) }
         return known.count == segmentIds.count ? known : nil

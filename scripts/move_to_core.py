@@ -99,6 +99,12 @@ def promote(src: str) -> str:
     for n, m in missing:
         col = m.start(1)
         edits.append((n - 1, 1, col, "public "))
+        clines = code.splitlines()
+        depth, j = clines[n - 1].count("(") - clines[n - 1].count(")"), n
+        while depth > 0 and j < len(clines) and not clines[n - 1].rstrip().endswith("("):  # a parameter list wrapped over lines stays aligned under its first parameter
+            edits.append((j, 1, 0, " " * len("public ")))
+            depth += clines[j].count("(") - clines[j].count(")")
+            j += 1
     for f in bare:
         params, body = [], []
         for ln in f["stored"]:
