@@ -108,6 +108,13 @@ def _plan(db: Any) -> dict[str, Any]:
                       job_answers_by_folder=answers.get("job_answers_by_folder"), db=db)
 
 
+def model_for_model_steps(runs: list[dict[str, Any]], provider: str | None, name: str | None) -> list[dict[str, Any]]:
+    """The run's model choice on the cards that take a model (workflow steps); a card with none ('Leave out') runs as
+    planned, never given one (#8472)."""
+    return [{**card, "provider_override": provider, "model_override": name} if card.get("card") == "workflow" else card
+            for card in runs]
+
+
 def enqueue(db: Any, plan: dict[str, Any], *, documents: list[str] | None, started_by: str,
             redo: list[str] | None = None, folder_id: str | None = None, first_pages: int | None = None, plan_reads: dict | None = None,
             run_cap_usd: float | None = None, allow_cloud_once: bool = False, over_cap_once: bool = False,
@@ -122,12 +129,12 @@ def enqueue(db: Any, plan: dict[str, Any], *, documents: list[str] | None, start
     # A run on segments: each step's run is scoped to them (`segment-actions.run-step-on-selection`).
     runs = [{**card, "segment_ids": list(segments), **({"input_reading": input_reading} if input_reading else {})}
             for card in plan["runs"]] if segments else plan["runs"]
-    if model:  # the run sheet's model (#7112): provider/model for every workflow step, the project's pin left as it is
+    if model:  # the run sheet's model (#7112): provider/model for the steps that take one, the project's pin left as it is
         from fichero_server.llm.mlx_model_store import run_model_choice
 
         provider, _, name = model.partition("/")
         provider, name = run_model_choice(provider, name)
-        runs = [{**card, "provider_override": provider, "model_override": name} for card in runs]
+        runs = model_for_model_steps(runs, provider, name)
     detail = {"runs": runs, "skipped": plan["skipped"], "documents": documents, "redo": list(redo or []),
               "folder_id": folder_id, "awaited": awaited,
               **({"skipped_segments": list(skipped_segments)} if skipped_segments else {}),

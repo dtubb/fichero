@@ -3087,15 +3087,6 @@ def _refuse_unfit_for_segments(db: Database, plan: dict, segments: list[str]) ->
         refuse_unfit_selection(db, list(workflow.nodes) if workflow else [], selection)
 
 
-def _refuse_model_for(plan: dict, model: str) -> None:
-    """A run's chosen model goes to its workflow steps only; a step with no model to choose is refused in words."""
-    from fichero_server.recipes.runner import _title_of
-
-    for card in plan["runs"]:
-        if card["card"] != "workflow":
-            raise ValueError(f"{_title_of(card)} has no model to choose")
-
-
 class RereadEditedRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     segment_ids: list[str] = Field(min_length=1, description="the lines whose shape was just changed (after the person stops dragging)")
@@ -3189,8 +3180,6 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
             raise ValueError(str(exc)) from exc
         if params.segments:
             _refuse_unfit_for_segments(db, plan, params.segments)
-        if params.model:
-            _refuse_model_for(plan, params.model)
         if NO_MATERIAL in plan["refusals"]:  # said alone: nothing else matters until there is material (#5813)
             raise ValueError(NO_MATERIAL)
         if plan["refusals"]:
