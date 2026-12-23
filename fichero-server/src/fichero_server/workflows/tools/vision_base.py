@@ -4985,7 +4985,7 @@ async def process_vision(
                             run_id=task_id,
                             fn=lambda: segment_to_geometry(
                                 image_path, rendition_id=None,
-                                **page_finder_kw(library_path, doc_id_for_file if onto_page else None),
+                                **page_finder_kw(library_path, doc_id_for_file, with_regions=onto_page),
                             ),
                         )
                         if lines_read_by in ("model", "apple"):

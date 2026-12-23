@@ -63,3 +63,15 @@ def test_the_finder_is_called_once_per_region_and_lines_lie_inside(db, tmp_path,
     x, y, w, h = lines[0].bbox
     assert 0 <= x and x + w <= 0.5 and 0 <= y and y + h <= 0.5  # inside the first region, in whole-page fractions
     assert len(result.metadata["regions_without_lines"]) == 1
+
+
+def test_a_pdf_page_keeps_its_direction_and_gets_no_regions(db, tmp_path, monkeypatch):
+    from fichero_server.db import db_manager as manager
+    from fichero_server.workflows.tools import page_source
+
+    _regions(db, [[0.0, 0.0, 0.5, 0.5]])
+    monkeypatch.setattr(page_source, "page_direction", lambda library, doc: {"direction": "rtl"})
+    monkeypatch.setattr(manager, "get_database", lambda library: db)
+    assert page_source.page_finder_kw("lib", "doc-1", with_regions=False) == {"direction": "rtl"}
+    onto_page = page_source.page_finder_kw("lib", "doc-1")
+    assert onto_page["direction"] == "rtl" and [r["rect"] for r in onto_page["regions"]] == [[0.0, 0.0, 0.5, 0.5]]

@@ -33,11 +33,11 @@ def page_direction(library_path: str | None, doc_id: str | None) -> dict[str, st
     return {"direction": said} if said and said != "ltr" else {}
 
 
-def page_finder_kw(library_path: str | None, doc_id: str | None) -> dict[str, Any]:
+def page_finder_kw(library_path: str | None, doc_id: str | None, *, with_regions: bool = True) -> dict[str, Any]:
     """What the line finder is given for a page: its direction and the regions a person drew, which it works inside
-    (#8403). Only what the page has."""
+    (#8403), the regions only when `with_regions`. The direction is always the page's."""
     kw: dict[str, Any] = dict(page_direction(library_path, doc_id))
-    if library_path and doc_id:
+    if with_regions and library_path and doc_id:
         from fichero_server.db import db_manager
         from fichero_server.llm.region_lines import person_regions
 
