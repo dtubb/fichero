@@ -82,7 +82,7 @@ def test_queue_add_batches_by_default_and_alone_keeps_one_step(state, monkeypatc
 def test_batch_max_and_session_come_from_the_queue_table(state):
     (state / "harness.toml").write_text('[queue]\nbatch_max = 2\nsession = "step"\nsession_max_context = 0.5\nsession_max_steps = 3\n')
     queue.load_cfg(state)
-    assert queue.CFG == {"batch_max": 2, "session": "step", "session_max_context": 0.5, "session_max_steps": 3}
+    assert queue.CFG == {"batch_max": 2, "session": "step", "session_max_context": 0.5, "session_max_steps": 3, "small_builder": False}
     (state / "harness.toml").write_text('[queue]\nsession_max_step = 3\n')
     with pytest.raises(ValueError, match="session_max_step"):
         queue.load_cfg(state)
