@@ -339,6 +339,7 @@ extension ReaderToolbar {
             .foregroundStyle(isPinned.wrappedValue ? Color.accentColor : Color.secondary)
             .help(isPinned.wrappedValue ? "Unpin — follow current selection" : "Pin to this document")
             .accessibilityLabel(isPinned.wrappedValue ? "Unpin" : "Pin to this document")
+            .accessibilityIdentifier("readerPin")
         }
     }
 }
