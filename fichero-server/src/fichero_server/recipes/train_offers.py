@@ -198,14 +198,12 @@ def counted(db: Any) -> dict[str, Any]:
             "teacher": _teacher(db), "scope_ids": _roots(db)}
 
 
-def uncounted_sentence(left_out: list[dict[str, str]]) -> str | None:
-    """"N pages could not be counted: <reason>" for the pages the ground-truth count skipped; None when none."""
-    if not left_out:
-        return None
+def uncounted(left_out: list[dict[str, str]]) -> dict[str, Any]:
+    """The pages the ground-truth count skipped and "N pages could not be counted: <reason>" (None when none)."""
     from fichero_server.recipes.bakeoff import _plural
 
     reasons = ", ".join(dict.fromkeys(str(p["why"]) for p in left_out))
-    return f"{_plural(len(left_out), 'page')} could not be counted: {reasons}"
+    return {"pages": left_out, "sentence": f"{_plural(len(left_out), 'page')} could not be counted: {reasons}" if left_out else None}
 
 
 def _teacher(db: Any) -> str | None:

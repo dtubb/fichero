@@ -2379,7 +2379,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
     from fichero_server.recipes.project import read_proposed, read_start
     from fichero_server.recipes.answers import spend_cap
     from fichero_server.recipes.start import place_runs, plan_start
-    from fichero_server.recipes.train_offers import offered, train_ahead, train_offers, uncounted_sentence
+    from fichero_server.recipes.train_offers import offered, train_ahead, train_offers, uncounted
 
     library = _library(db)
     setup = read_project_setup(library)
@@ -2447,9 +2447,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
         setting = {**setting, "why": held}
     every_offer = train_offers(setup["recipe"], _counted_once(db, memo), stays_local=train_local, setting=setting,
                                spend_cap=cap, clusters=clusters, noise_band=read_noise_band(library), stays_why=train_why)
-    left_out = _counted_once(db, memo)["left_out"]  # pages the ground-truth count skipped (#8471)
-    plan["uncounted"] = {"pages": left_out, "sentence": uncounted_sentence(left_out)}
-    plan["train_offers"] = offered(every_offer)
+    plan.update(uncounted=uncounted(_counted_once(db, memo)["left_out"]), train_offers=offered(every_offer))  # #8471
     plan["train_ahead"] = train_ahead(every_offer)
     from fichero_server.recipes.train_offers import spend_this_month
 
