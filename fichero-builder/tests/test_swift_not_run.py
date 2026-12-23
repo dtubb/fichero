@@ -1087,3 +1087,18 @@ def test_swift_probe_passes_swift_smoke_not_empty_whole_plan(state, monkeypatch)
     runs.clear()
     check_tool.swift_probe(state, replace(cfg, swift_smoke=()))
     assert runs == [["-only-testing:FicheroTests/CanaryTests"]], "no smoke set: the canary suite"
+
+def test_a_newer_row_that_ran_nothing_does_not_erase_a_machines_earlier_runner_fault_but_a_real_run_does(state):
+    """Codex 2026-12-19: the latest runner row per machine decided the bench, so a later NOT RUN with no runner fault (another slot,
+    a missing result) lifted a genuine fault. Only a real run or a fit canary newer than the fault lifts it."""
+    row = dict(rung="swift-tests", runner="imac:~/g", state="not-run")
+    journal.append("check", **row, runner_fault=True, reason="TCC deny")
+    journal.append("check", **{**row, "runner": "imac:~/g2"}, reason="no result")
+    assert set(check_tool.swift_benched()) == {"imac"}, "a newer non-executing row leaves the fault standing"
+    journal.append("check", **{**row, "runner": "imac:~/g3", "state": "red"})
+    assert check_tool.swift_benched() == {}, "a real run there lifts it"
+
+
+def test_a_runner_fault_row_with_a_malformed_timestamp_benches_nothing_and_raises_nothing(state):
+    journal.append("check", rung="swift-tests", runner="imac:~/g", state="not-run", runner_fault=True, reason="x", ts="not a time")
+    assert check_tool.swift_benched() == {}

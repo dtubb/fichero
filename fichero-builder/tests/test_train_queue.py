@@ -786,7 +786,7 @@ def test_a_rules_error_the_followed_code_clears_raises_no_alert(world, monkeypat
     assert len(starts) == 2 and not [r for r in journal.read() if r["event"] == "alert"]
 
 
-def _cut_off_train(t, tid, candidate="cand1", passed=("build",)):
+def _cut_off_train(t, tid, candidate="cand1", passed=("build",), extra=None):
     """Two steps holding `tid` as a restart leaves them, with the record the train kept."""
     hs: dict = {}
     for _ in range(3):
@@ -796,7 +796,7 @@ def _cut_off_train(t, tid, candidate="cand1", passed=("build",)):
         x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_id=tid, train_pos=i)
     queue.save(lanes)
     spec = [{"key": f"{x['id']}/{x['steps'][0]['step']}", "head": x["steps"][0]["head"]} for x in lanes]
-    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": {n: {"name": n, "ok": True, **({"dirs": ["pkg/tests"]} if n == "whole-tests" else {})} for n in passed}}))
+    queue.train_record(tid).write_text(json.dumps({"steps": spec, "candidate": candidate, "passed": {n: {"name": n, "ok": True, **({"dirs": ["pkg/tests"]} if n == "whole-tests" else {})} for n in passed}, **(extra or {})}))
     return spec
 
 
@@ -2466,3 +2466,95 @@ def test_a_whole_tests_run_whose_only_red_was_confirmed_flaky_on_the_same_candid
 def test_a_whole_tests_red_that_is_not_confirmed_credits_no_dirs():
     res = _flaky_whole_tests_run([{"key": "l1/1", "head": "a"}, {"key": "l2/2", "head": "b"}], "t9", ["pkg/tests"], 2)
     assert not any(r.get("ok") and r.get("dirs") for r in res.rungs if r["name"] == "whole-tests" and r.get("phase") == "flaky"), res.rungs
+
+@pytest.mark.parametrize("area", ["docs", "other", "app"])
+@pytest.mark.parametrize("passed", [(), ("build",), ("build", "whole-tests")])
+def test_a_resumed_train_keeps_its_area_and_sizing_after_any_rung(world, area, passed):
+    """Codex 2026-12-19: a resumed docs or engine train lost its area and used the boarded step count as its size, so its verdict
+    updated the app history. The record keeps the area, the size and the left count the train started with."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=9, by_area=True))
+    _cut_off_train(t, "train-20261201-230000", passed=passed, extra={"area": area, "size": 5, "left": 2})
+    app_before = list(queue.TRAIN_SIZE)
+    asked = []
+
+    def run_train(spec_, tid, **kw):
+        asked.append(kw)
+        keys = [x["key"] for x in spec_]
+        return train.Result(id=tid, candidate="cand1", steps=keys, landed=keys, result="green")
+    t.fake.procs.train_run = run_train
+    queue.requeue_lost_trains()
+    queue.train_when_due(t.fake.procs, None)
+    row = [r for r in journal.read() if r["event"] == "train" and r.get("result") == "green"][-1]
+    assert (row.get("area", ""), row["size"], row["left"]) == (area, 5, 2)
+    if area != "app":
+        assert queue.AREA_MEM[area][0][0] != 0 and queue.TRAIN_SIZE == app_before, "the area's memory moved, the app's did not"
+
+
+def test_a_fresh_train_hands_its_size_and_left_count_to_train_run_for_its_record(world):
+    tmp, _clock = world
+    _held_train(tmp)
+    fake, asked = Fake(), []
+    fake.procs.root = str(tmp)
+
+    def run_train(spec_, tid, **kw):
+        asked.append(queue.TRAIN_STARTED[tid][3:])
+        keys = [x["key"] for x in spec_]
+        return train.Result(id=tid, steps=keys, landed=keys, result="green")
+    fake.procs.train_run = run_train
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, None)
+    for th in list(queue.BUILDS):
+        th.join(5)
+    assert asked and asked[0][0] > 0, "the size and left count train_run writes into its record"
+
+
+def test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step(world, monkeypatch):
+    """Codex 2026-12-19: the hosted track bypassed the tip-watch hold the local picker obeys: a held engine step and its stacked child
+    boarded; the docs step beside them still does."""
+    tmp, _clock = world
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=1, hosted_min_steps=1))
+    lanes = queue.load()
+    for x, h in zip(lanes, ("h1", "h2", "h3")):
+        x["steps"][0].update(state="train", head=h, train_since=1.0)
+    lanes[0]["steps"].append({"step": "1b", "state": "train", "head": "h1b", "train_since": 2.0, "stacked_on": "1", "stack_base": "h1"})
+    queue.save(lanes)
+    t.fake.procs.touches_app = lambda lane, step: False
+    t.fake.procs.area_of = lambda head: "docs" if head == "h3" else "other"
+    monkeypatch.setattr(queue.tip_watch, "held_areas", lambda st=None: {"other"})
+    got = queue._pick_train("train-first", t.fake.procs, True)
+    assert got and [x["key"] for x in got[1]] == ["l3/3"], "only the docs step boards; the held engine step and its stacked child stay"
+
+
+def test_a_wait_on_a_first_train_ends_with_that_train_not_with_the_next_first_train(world):
+    """Codex 2026-12-19: the waits read the mutable TRAIN_THREAD[0]: with a second first train running, the report of the earlier one
+    (and a second train's base wait) waited on the unrelated thread."""
+    import threading
+    import time as _time
+    from fichero_builder import hosted_track
+    stop = threading.Event()
+    first, later = threading.Thread(target=lambda: None), threading.Thread(target=stop.wait, daemon=True)
+    first.start(), first.join(), later.start()
+    hosted_track.FIRST_THREADS.update({"t1": first, "t2": later})
+    queue.TRAIN_THREAD[0] = later
+    try:
+        t0 = _time.time()
+        hosted_track.await_first("t1", set())
+        assert _time.time() - t0 < 2, "t1 ended: no wait on t2's thread"
+        hosted_track.await_first("t2", {"t2"})  # an abandoned train is not waited for
+    finally:
+        stop.set(), later.join(5)
+        hosted_track.FIRST_THREADS.clear()
+
+
+def test_a_first_train_leaves_no_thread_entry_behind_when_it_ends(world):
+    from fichero_builder import hosted_track
+    tmp, _clock = world
+    _held_train(tmp)
+    fake = Fake()
+    fake.procs.root = str(tmp)
+    fake.procs.train_run = lambda spec_, tid, **kw: train.Result(id=tid, steps=[x["key"] for x in spec_], landed=[x["key"] for x in spec_], result="green")
+    queue.TRAIN[0] = train.Cfg(min_steps=1)
+    queue.train_when_due(fake.procs, {})
+    for th in list(queue.BUILDS) + [queue.TRAIN_THREAD[0]]:
+        th.join(5)
+    assert not hosted_track.FIRST_THREADS

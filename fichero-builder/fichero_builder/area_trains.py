@@ -23,7 +23,7 @@ def rebase(cfg, tid: str, area: str, res, live: set, started: dict, base_tid: st
     if base_tid or not (on(cfg) and res.landed) or area in ("", "docs"):
         return
     for other in live - {tid}:
-        _t0, spec, oarea = started.get(other, (0, [], ""))
+        _t0, spec, oarea, *_ = started.get(other, (0, [], ""))
         keys = [x["key"] for x in spec]
         if oarea in ("", "docs", area) or not keys or other in train.CANCEL or any(RESTARTED.get(k, 0) for k in keys):
             continue

@@ -295,7 +295,7 @@ def train_overdue() -> list[str]:
     for tid, th in ((FIRST_TID[0], TRAIN_THREAD[0]), (SECOND.get("tid", ""), SECOND.get("thread"))):
         if not tid or th is None or not th.is_alive() or tid in ABANDONED or tid not in TRAIN_STARTED:
             continue
-        t0, spec, _area = TRAIN_STARTED[tid]
+        t0, spec, *_ = TRAIN_STARTED[tid]
         if _now() - t0 < TRAIN[0].max_run_min * 60 + TRAIN_GRACE_S:
             continue
         ABANDONED.add(tid)
@@ -3744,7 +3744,7 @@ FIRST_TID: list = [""]
 PROBE_TID: list = [""]  # local.train.swift-down-probe-train: the id of the probe train (an app step alone) the last pick boarded
 SECOND: dict = {}  # local.train.second-train-on-the-first: {"tid", "thread", "base"} of a train started on the first one's candidate
 TRAIN_DONE: dict = {}  # tid -> its Result, for the second train to read the first's outcome
-TRAIN_STARTED: dict = {}  # tid -> (start time, spec, area): the loop's own deadline for a train thread (#7726)
+TRAIN_STARTED: dict = {}  # tid -> (start time, spec, area, size, left; the record keeps area, size and left): the loop's own deadline for a train thread (#7726)
 ABANDONED: set = set()  # tids the loop timed out while their thread still ran: no longer live, a late result is ignored (#7726)
 RECENT: list = []  # the last train results, newest last (kept with TRAIN_SIZE in the state dir)
 
@@ -3950,7 +3950,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     waiting = _under_first([(x, s) for x, s in waiting if f"{x['id']}/{s['step']}" not in held
                             and not (after.get(f"{x['id']}/{s['step']}", set()) - held) & keys])  # it merges after the step it conflicts with
     if hosted:  # local.throughput.hosted-train-track: tests.yml's Swift job is report-only, so no app step boards the hosted track
-        waiting = [p for p in waiting if not touches_app(*p)]
+        tip_held = tip_watch.held_areas()
+        waiting = _under_first([p for p in waiting if not touches_app(*p) and _area(procs, p[1]) not in tip_held])  # a held area boards nothing here either; a child of an excluded step goes with it
     if keys and not waiting and not held_waiting and not hosted:  # steps wait and none can board (the hosted track leaves app steps for the local train): what rides after is a loop, or leans on a step that cannot board
         why = ", ".join(sorted(keys)) + " wait for a train and none can board: " + "; ".join(f"{k} rides after {', '.join(sorted(v & keys))}" for k, v in sorted(after.items()) if v & keys)
         if why != STUCK_TOLD[0]:
@@ -4209,7 +4210,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
     if not first and not beside and RESUME:  # a train a restart cut off goes on from its candidate before any new one starts
         tid, resume = next(iter(RESUME.items()))
         RESUME.pop(tid)
-        spec, size, left, area = resume["steps"], len(resume["steps"]), 0, ""
+        spec, size, left, area = resume["steps"], resume.get("size", len(resume["steps"])), resume.get("left", 0), resume.get("area", "")  # the record keeps what the train started with
         journal.append("train", state="train-resumed", id=tid, steps=[x["key"] for x in spec], detail=f"{tid} starts again on its candidate")
     elif (pick := hpick[1] if hpick else early or _pick_train(base_tid, procs, beside=beside, busy=frozenset() if base_tid else area_trains.busy(TRAIN[0], _live_train_ids(), TRAIN_STARTED))) is None:
         return
@@ -4217,7 +4218,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         tid, spec, size, left, area = pick
     kw = {**({"base": cand} if base_tid else {}), **({"hosted": True} if hpick else {}), **({"resume": resume} if resume else {}), **({"area": area} if area else {})}
     ar = {"area": area} if area else {}
-    TRAIN_STARTED[tid] = (_now(), spec, area)
+    TRAIN_STARTED[tid] = (_now(), spec, area, size, left)
     journal.append("train-start", id=tid, state="started", steps=[x["key"] for x in spec], area=area, detail=f"{tid} starts with {len(spec)} step(s)")  # #7816: every train, not only the probe; its own event, since rows of event `train` are one per train, at its end
 
     def run_it():
@@ -4261,8 +4262,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
                 alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict; its {len(res.again)} step(s) "
                       f"wait for the next train ({(res.bisect or [''])[-1][:120]})", str(journal.path()), [])
         if base_tid:  # its result stands only when the first train landed every step it held
-            while TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and base_tid not in ABANDONED:
-                TRAIN_THREAD[0].join(5)
+            hosted_track.await_first(base_tid, ABANDONED)
             under = TRAIN_DONE.get(base_tid)
             if under is None or under.back or under.again or under.result not in ("green",):
                 journal.append("train", id=tid, steps=res.steps, result="cancelled", cause="conflict" if under is not None and under.result == "conflict" else ("new-red" if under is not None and under.result == "red" else "infra"), detail=f"cancelled: its base did not land ({base_tid}: "
@@ -4289,7 +4289,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         try:
             body()
         finally:
-            TRAIN_STARTED.pop(tid, None)
+            TRAIN_STARTED.pop(tid, None), hosted_track.FIRST_THREADS.pop(tid, None)  # a first train's thread entry goes with it
             ABANDONED.discard(tid)
     if base_tid:
         def base_failed(b=base_tid) -> str:  # it stops at its next run once the first train has a result that is not all landed
@@ -4306,7 +4306,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         run_it()
     else:
         FIRST_TID[0], FIRST_AREA[0] = tid, area
-        TRAIN_THREAD[0] = threading.Thread(target=run_it, name="merge-train", daemon=True)
+        TRAIN_THREAD[0] = hosted_track.FIRST_THREADS[tid] = threading.Thread(target=run_it, name="merge-train", daemon=True)
         TRAIN_THREAD[0].start()
 
 
@@ -6339,8 +6339,7 @@ def real_procs(root) -> Procs:
         tell = lambda m: alert("-", "train", m, str(journal.path()), [])  # noqa: E731
 
         def local():
-            while TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive() and first_tid not in ABANDONED:
-                TRAIN_THREAD[0].join(5)
+            hosted_track.await_first(first_tid, ABANDONED)
             return TRAIN_DONE.get(first_tid)
         hosted_track.report(first_tid + "-r", cand, land_tool.resolve_branch(repo, branch), ci.Hosted(cicfg, str(repo)), cicfg, tell, local)
 
@@ -6363,7 +6362,8 @@ def real_procs(root) -> Procs:
         if resume and train._git(repo, "cat-file", "-e", f"{resume['candidate']}^{{commit}}").returncode:  # the ref that pinned it is gone: a fresh merge
             journal.append("train", state="train-resume-gone", id=tid, detail=f"candidate {resume['candidate'][:9]} is not in the repo: the train merges again")
             resume = None
-        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}, "pinned": Path(pinned).name}, threading.Lock()
+        rec, rec_lock = {"steps": spec, "candidate": "", "passed": {}, "pinned": Path(pinned).name, "area": area, "size": TRAIN_STARTED[tid][3],
+                          "left": TRAIN_STARTED[tid][4]}, threading.Lock()
         if resume:
             rec.update(candidate=resume["candidate"], passed=dict(resume.get("passed", {})), conflicts=resume.get("conflicts", {}))
 

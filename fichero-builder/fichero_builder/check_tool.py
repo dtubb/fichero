@@ -4007,7 +4007,7 @@ def swift_benched(now: float | None = None) -> dict:
     now = time.time() if now is None else now
     last = {}
     for r in journal.rows():
-        if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner"):
+        if r.get("event") == "check" and r.get("rung") == "swift-tests" and r.get("runner") and (r.get("state") != "not-run" or r.get("runner_fault")):  # a later NOT RUN with no runner fault leaves an earlier fault standing
             last[r["runner"].partition(":")[0]] = r
     out, canaries = {}, swift_canary_read()  # a fit canary newer than the fault is a real Swift run there: the bench is lifted
     for m, r in last.items():

@@ -466,6 +466,8 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   landings per hour with the track `on` against `off` (`builder throughput`), and the share of `hosted-track-report` rows that agree.
   Test: fichero-builder/tests/test_hosted_track.py (a faked gh: the dispatch and branch order, a run that never starts, an API that is
   down, known-red subtraction, conflicts, report agreement, the queue boarding on the local candidate and landing after it).
+  A step whose area an open tip-watch escape holds (`tip_watch.held_areas()`, read once per pick) does not board the hosted track, and
+  neither does a step stacked on one that was left out. Test: `fichero-builder/tests/test_train_queue.py::test_the_hosted_pick_leaves_a_tip_held_area_and_a_child_of_its_step`.
   Open: tests.yml's Swift job is report-only and the hosted track runs no Swift build or shards, so steps that touch the app stay on the
   local train; no test drives `real_procs`'s `hosted_report` and `train_run(hosted=True)` wiring.
 
@@ -480,6 +482,21 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   Metric: steps sent back by a train for a whole-test red, per week. Test: fichero-builder/tests/test_preboard_affected.py (the key off
   by default, a shared change fails before boarding and an unrelated area stays unexecuted, an unplaceable change runs only its area,
   a mixed change with an unplaceable path runs the whole suite, a red on base too is left out).
+
+- `local.throughput.hosted-path-equivalence` [GAP] (#6589; review 2026-12-19: `python-check.yml` accepts ASCII paths only,
+  `tests.yml` deselects only `macos_only` while the roadmap reserves `requires_apple_intelligence` for Macs too, and no landing test
+  covers non-ASCII file names) — before a hosted run may take a rung from the Mac, one check proves the hosted run covers what the
+  Mac's rung covers. (1) Shards: the hosted shards together select exactly the tests the Mac's rung selects for the same paths;
+  a test in no shard, or in two, fails the check. (2) Markers: every marker that keeps a test off hosted Linux (`macos_only`,
+  `requires_apple_intelligence`) is deselected on the hosted run and still run by the Mac's rung; a test with a Mac-only marker
+  that no Mac rung runs fails the check. (3) Paths: a changed path that is not plain ASCII (decomposed or precomposed Latin with
+  combining marks, MUFI private-use characters, Arabic and Hebrew, Chinese and Thai without spaces, Japanese vertical-writing
+  sources, Devanagari and Bengali, names with spaces, and Git's quoted form of each) is classified, guard-selected and
+  failing-case-identified identically on both sides and round-trips the journal; where `python-check.yml` cannot take such a path
+  the Mac runs that rung and the journal names the path as the reason, so the test is not lost. A result the check cannot
+  establish is "no equivalence", never agreement. Vertical layout itself is outside this pipeline. Serves: reliable. Test (to
+  write): fichero-builder/tests/test_hosted_track.py (a test in no shard, a test in two shards, a Mac-only marker
+  with no Mac run, one specimen per script family through classification and the local fallback).
 
 ## Later, if the metrics say so
 
@@ -516,6 +533,22 @@ without-patch run for every red, fix-forward with minimal gates, Xcode Cloud as 
 5. Nothing in this plan changes what a pinned check, a review or a security rung accepts.
 6. After Phase 3 has run 48 hours, `builder throughput --against` decides what in "Later" starts, and Phase 4's
    removals.
+7. One order for the hosted and overlap work (#6589; review 2026-12-19). Each stage starts only when the one before it has met
+   its promotion criterion for the minimum observations and elapsed time below; a train or report with no verdict counts as no
+   observation, never as agreement.
+   a. Candidate publication guarded and verdicts trustworthy (`local.throughput.hosted-train-track`'s scan gate, genuine executed
+      failures, `local.throughput.hosted-path-equivalence`). Promotion: the check passes on the last 20 hosted candidates.
+   b. `report` mode: the hosted run of the local candidate, journaled per rung. Promotion: at least 10 reports with a verdict on both
+      sides over at least 7 days, every one in agreement, with the same selection, a current base and complete shard artifacts.
+   c. `on` for steps that touch no app file, one hosted train beside the local first train. Promotion: 7 days with no hosted train
+      landing a step the local rung would have refused.
+   d. Overlap (a second train on the first one's candidate): only with restart-safe area memory, parent cancellation and held-area
+      exclusion tested, and measured agreement kept apart from train greenness.
+   e. Depth three: only after d has held for 7 days, with the limit stated per area, per runner and globally, probe and hosted
+      trains counted.
+8. Rollback prerequisites, checked before a stage's key is flipped: `builder rollback` restores the last known-good sha; the key's
+   flip commit reverts alone; a hosted train in flight is cancelled by the revert, its branch ref is deleted, and its steps return
+   to the local queue; a canary after the revert shows the local path as before. A stage with no tested rollback does not start.
 
 ## What this changes in other specs
 
@@ -578,6 +611,11 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 
 #### Step 0.5 — a second train on hosted runners (#7762)
 - Behaviours: `local.throughput.hosted-train-track`
+- Tests: fichero-builder/tests/test_hosted_track.py
+- Size: M
+
+#### Step 0.6 — hosted shards, markers and non-ASCII paths are proven equivalent before a rung moves (#6589)
+- Behaviours: `local.throughput.hosted-path-equivalence`
 - Tests: fichero-builder/tests/test_hosted_track.py
 - Size: M
 
