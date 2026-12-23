@@ -193,7 +193,7 @@ def ensure_ref(ref: str) -> None:
 def load_specs(ref: str) -> list[tuple[str, str]]:
     """Every spec file at `ref`, read with ONE `git cat-file --batch` call."""
     paths = [p for p in _git("ls-tree", "-r", "--name-only", ref, "--", SPEC_ROOT).split()
-             if p.endswith(".md") and not p.endswith(("_TEMPLATE.md", "_MILESTONE_TEMPLATE.md"))]
+             if p.endswith(".md") and not p.endswith("_TEMPLATE.md")]
     if not paths:
         return []
     raw = subprocess.run(["git", "cat-file", "--batch"], input="".join(f"{ref}:{p}\n" for p in paths).encode(),

@@ -174,3 +174,17 @@ def test_a_known_spec_off_the_target_list_passes_until_it_is_retagged(tmp_path, 
     (t / _SPECS / "old.md").write_text("# Old\n\n> Milestone: area-one\n", encoding="utf-8")
     assert _mod.main() == 1 and "old.md: now declares `area-one`: remove it from off_list" in _out(capsys)
 
+
+def test_a_spec_built_from_the_one_template_passes_and_one_with_a_build_order_or_no_milestone_fails(tmp_path, monkeypatch, capsys):
+    """#8514: the one template has Milestone, Phase, Manual and Status lines and no Build order; a spec made from it passes."""
+    template = (_REPO / _SPECS / "_TEMPLATE.md").read_text(encoding="utf-8")
+    assert not (_REPO / _SPECS / "_MILESTONE_TEMPLATE.md").exists(), "one template"
+    for line in ("> Milestone: <surface>", "> Phase: <1-7>", "> Manual: ", "**Status: DRAFT", "## Decisions", "## Behaviours"):
+        assert line in template, line
+    t = _tree(tmp_path, monkeypatch)
+    (t / _SPECS / "made.md").write_text(template.replace("<surface>", "area-one"), encoding="utf-8")
+    assert _mod.main() == 0, _out(capsys)
+    (t / _SPECS / "made.md").write_text(template.replace("<surface>", "area-one") + "\n## Build order\n", encoding="utf-8")
+    assert _mod.main() == 1 and "made.md: a new build-order or step-order section" in _out(capsys)
+    (t / _SPECS / "made.md").write_text(template.replace("> Milestone: <surface>\n", ""), encoding="utf-8")
+    assert _mod.main() == 1 and "made.md: a spec must declare `Milestone: <name>`" in _out(capsys)
