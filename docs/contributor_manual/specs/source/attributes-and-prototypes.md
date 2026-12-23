@@ -498,12 +498,15 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   refused (`models/node_prototypes.py` `resolve_prototype_attributes`), the audited create, patch, delete and
   restore (`api/routes/document/classifications.py`), and a kind read with those beneath it in the table step
   (`recipes/table.py` `_kinds_under`). *Not built:* prototypes that describe an entity, the dataset query including
-  sub-kinds. *Test (to write):* test_taxonomy_is_the_prototype_tree.py.
-- `proto.taxonomy.edits-keep-what-rests-on-them` — **[GAP]** (#5365 → #NEW-5) rename keeps the key; a move to another
+  sub-kinds. *Test:* fichero-server/tests/unit/models/test_taxonomy_is_the_prototype_tree.py (the memberships, the counts and a cycle refused on read), fichero-server/tests/unit/api/test_taxonomy_actions.py (a cycle refused on a move).
+- `proto.taxonomy.edits-keep-what-rests-on-them` — **[PARTIAL]** (#5365 → #NEW-5) rename keeps the key; a move to another
   parent keeps every value and shows a value whose field is no longer declared as "no longer asked"; a merge of two
   categories repoints their things and their children in one audited action with one undo and answers the old key;
-  retiring hides a category and changes no entity. *Test (to write):* test_taxonomy_edits.py.
-- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[GAP]** (#5365, #1678 → #NEW-5) membership of an
+  retiring hides a category and changes no entity. *Built:* rename, move and retire are edits of the classification value
+  through `/api/classifications` (audited, undoable; a move to a descendant is refused). *Not built:* a merge of two
+  categories as one audited action with one undo, the old key answering as the new one, and a value whose field is
+  no longer declared shown as "no longer asked". *Test (to write):* test_taxonomy_edits.py.
+- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[PARTIAL]** (#5365, #1678 → #NEW-5) membership of an
   entity in a category the person made is proposed by a labelled method (a person's own mapping of a source word to
   a category, applied by rule; or a model, with the words it read, which answers "cannot tell" and proposes nothing
   where it cannot); a proposal is labelled, is in no count and no export of accepted values, and becomes a
@@ -512,9 +515,15 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`) and, by the owner's ruling of 2026-12-15
   (R47), a model when nothing fits and the project's setting allows it
   (`etp.taxonomy.a-model-may-add-a-category-when-nothing-fits`: marked as the model's, shown as proposed, its
-  members counted as proposed). *Test (to write):* test_category_proposals.py
-  (a model's account is refused on writing a category to a tree where the project's setting is "never", and on
-  renaming, moving, merging or retiring one under any setting).
+  members counted as proposed). *Built:* a membership is proposed into a category that exists (a person's
+  `basis` required for a tree of people), is in no count until a person accepts it, keeps the source's word; a run's
+  or the agent's account only proposes and is refused the decision, and is refused on renaming, moving or retiring a
+  category through `classification.patch`. *Not built:* the labelled method (a rule mapping a source word, a
+  model's "cannot tell"), the refusal of a model on merging a category (there is no merge) and on creating one, the
+  project's setting for R47, and the category gate in extraction (no extraction step proposes a membership yet).
+  *Test:* fichero-server/tests/unit/models/test_category_proposals.py,
+  fichero-server/tests/unit/api/test_taxonomy_actions.py (a run's and an agent's account refused on deciding and on
+  renaming a category; `taxonomy.restore` refused outside undo).
 - `proto.taxonomy.several-categories-fields-merged` — **[GAP]** (#5365 → #NEW-18) an entity holds a set of
   memberships, each with its state, maker, basis and citation; its card is the fields of its kind and of every
   category it is accepted in, a key declared by two of them shown once with the declaration that won named; a query
@@ -537,10 +546,13 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   from; a new project has no tree until the person accepts a proposed one, picks a starter or makes one by hand; a
   picked starter is copied into the project and is the person's from then on. *Test (to write):*
   test_starter_trees_offered.py (a new project lists no category).
-- `proto.taxonomy.browser-is-a-table-with-counts` — **[GAP]** (#5032, #1678 → #NEW-12) a Library view shows the tree
+- `proto.taxonomy.browser-is-a-table-with-counts` — **[PARTIAL]** (#5032, #1678 → #NEW-12) a Library view shows the tree
   of kinds with, per kind, the things in it and beneath it, the rows naming them and the sum of their amounts per
   unit system, each number opening to its rows; create, rename, move, merge and retire are done there.
-  *Test (to write):* TaxonomyBrowserTests.swift.
+  *Built:* the indented table with own, beneath and proposed counts (`Views/Library/Taxonomy/TaxonomyBrowserView.swift`,
+  opened from "Categories…"). *Not built:* the rows naming the things, the sums per unit system, each number opening
+  to its rows, and create, rename, move, merge and retire done in the browser.
+  *Test:* TaxonomyBrowserTests.swift.
 
 - `proto.tags.project-list-with-colours` — **[GAP]** (#7182; owner 2026-11-30) a project has a tag list
   (name, optional colour from the Finder's seven, order); a new project starts with the seven colour
@@ -643,7 +655,7 @@ step in this spec; the work is done once, there, on the resolvers of Stage 1 abo
 
 #### Step 4.4 — The taxonomy browser (structured-data.md Step 4.1) (#5365)
 - Behaviours: `proto.taxonomy.browser-is-a-table-with-counts`
-- Tests: TaxonomyBrowserTests.swift (to write)
+- Tests: TaxonomyBrowserTests.swift
 - Depends on: 4.2
 - Size: M
 

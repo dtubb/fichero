@@ -33544,6 +33544,523 @@
         }
       }
     },
+    "/api/taxonomy/kinds": {
+      "get": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "The closed list of kinds",
+        "operationId": "list_kinds_api_taxonomy_kinds_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KindList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/trees/{tree}": {
+      "get": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "A tree of categories with its counts (accepted, beneath, proposed)",
+        "operationId": "tree_with_counts_api_taxonomy_trees__tree__get",
+        "parameters": [
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ClassificationDimension"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreeWithCounts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/entities/{entity_id}/kinds": {
+      "put": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Set an entity's kinds (a subset of the closed list)",
+        "operationId": "put_kinds_api_taxonomy_entities__entity_id__kinds_put",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KindsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityTaxonomy"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/entities/{entity_id}/memberships": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Propose an entity into a category",
+        "operationId": "post_membership_api_taxonomy_entities__entity_id__memberships_post",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityTaxonomy"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/entities/{entity_id}/memberships/decision": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Accept or reject a proposed membership",
+        "operationId": "post_decision_api_taxonomy_entities__entity_id__memberships_decision_post",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityTaxonomy"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/starter-trees": {
+      "get": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "The starter trees the app carries (offered, never imposed)",
+        "operationId": "list_starter_trees_api_taxonomy_starter_trees_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterTreeList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/starter-trees/{tree_id}/import": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Copy a starter tree into the project's own tree",
+        "operationId": "import_starter_tree_api_taxonomy_starter_trees__tree_id__import_post",
+        "parameters": [
+          {
+            "name": "tree_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Tree Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 16,
+              "default": "en",
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedTree"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/category-decision": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Accept or reject every proposal in a category and beneath it",
+        "operationId": "decide_category_api_taxonomy_category_decision_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryDecisionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDecision"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/export/jsonl": {
       "post": {
         "tags": [
@@ -70945,6 +71462,157 @@
         ],
         "title": "CatalogueWorkbookResponse"
       },
+      "CategoryDecision": {
+        "properties": {
+          "decided": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Decided"
+          },
+          "audit_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Audit Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decided",
+          "audit_ids"
+        ],
+        "title": "CategoryDecision"
+      },
+      "CategoryDecisionBody": {
+        "properties": {
+          "category_key": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Category Key"
+          },
+          "accept": {
+            "type": "boolean",
+            "title": "Accept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_key",
+          "accept"
+        ],
+        "title": "CategoryDecisionBody",
+        "description": "A decision over a whole category: `accept` applies to every proposal in it and beneath it."
+      },
+      "CategoryMembership": {
+        "properties": {
+          "category_key": {
+            "type": "string",
+            "title": "Category Key"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "accepted",
+              "rejected"
+            ],
+            "title": "State",
+            "default": "proposed"
+          },
+          "maker": {
+            "type": "string",
+            "enum": [
+              "person",
+              "model",
+              "rule"
+            ],
+            "title": "Maker",
+            "default": "person"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "source",
+              "researcher"
+            ],
+            "nullable": true,
+            "title": "Basis"
+          },
+          "source_word": {
+            "type": "string",
+            "nullable": true,
+            "title": "Source Word"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "title": "Method"
+          },
+          "decided_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Decided By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_key"
+        ],
+        "title": "CategoryMembership",
+        "description": "One entity in one category, with its state, maker and basis."
+      },
+      "CategoryRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "parent_key": {
+            "type": "string",
+            "nullable": true,
+            "title": "Parent Key"
+          },
+          "retired": {
+            "type": "boolean",
+            "title": "Retired"
+          },
+          "own": {
+            "type": "integer",
+            "title": "Own"
+          },
+          "beneath": {
+            "type": "integer",
+            "title": "Beneath"
+          },
+          "proposed": {
+            "type": "integer",
+            "title": "Proposed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "parent_key",
+          "retired",
+          "own",
+          "beneath",
+          "proposed"
+        ],
+        "title": "CategoryRow"
+      },
       "CategoryToolsResponse": {
         "properties": {
           "category": {
@@ -74004,7 +74672,9 @@
           "claim_type",
           "entity_type",
           "document_prototype",
-          "node_class"
+          "node_class",
+          "thing_category",
+          "person_category"
         ],
         "title": "ClassificationDimension",
         "description": "Which classification axis a registry value belongs to (#915).\n\n``node_class`` (#1570) is the Tinderbox-style prototype/class axis for\nworkspace curated items; values key off ``ClassificationValue.key``."
@@ -77803,6 +78473,25 @@
           "attr"
         ],
         "title": "DatasetSort"
+      },
+      "DecisionBody": {
+        "properties": {
+          "category_key": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Category Key"
+          },
+          "accept": {
+            "type": "boolean",
+            "title": "Accept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_key",
+          "accept"
+        ],
+        "title": "DecisionBody"
       },
       "DeclaredSign": {
         "properties": {
@@ -82826,6 +83515,41 @@
         ],
         "title": "EntitySummary"
       },
+      "EntityTaxonomy": {
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryMembership"
+            },
+            "type": "array",
+            "title": "Memberships"
+          },
+          "audit_id": {
+            "type": "string",
+            "title": "Audit Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entity_id",
+          "kinds",
+          "memberships",
+          "audit_id"
+        ],
+        "title": "EntityTaxonomy",
+        "description": "What an entity carries of the taxonomy after a change, and the audit row that took it."
+      },
       "EntityType-Output": {
         "type": "string",
         "enum": [
@@ -87740,6 +88464,30 @@
         "title": "ImportBatchResponse",
         "description": "What a dropped set became: its documents, and what happened to each layout file."
       },
+      "ImportedTree": {
+        "properties": {
+          "created": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Created"
+          },
+          "audit_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Audit Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created",
+          "audit_ids"
+        ],
+        "title": "ImportedTree"
+      },
       "InIcloud": {
         "properties": {
           "pages": {
@@ -90580,6 +91328,71 @@
         ],
         "title": "KgComment"
       },
+      "KindList": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindRow"
+            },
+            "type": "array",
+            "title": "Kinds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kinds"
+        ],
+        "title": "KindList"
+      },
+      "KindRow": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "stored_as": {
+            "type": "string",
+            "nullable": true,
+            "title": "Stored As"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "stored_as"
+        ],
+        "title": "KindRow"
+      },
+      "KindsBody": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "person",
+                "place",
+                "organisation",
+                "event",
+                "document",
+                "object",
+                "building",
+                "land",
+                "image",
+                "nature",
+                "spiritual being"
+              ]
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Kinds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kinds"
+        ],
+        "title": "KindsBody"
+      },
       "KnowledgeClaim": {
         "properties": {
           "id": {
@@ -91204,6 +92017,25 @@
             "type": "string",
             "nullable": true,
             "title": "Merged Into Id"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "source_word": {
+            "type": "string",
+            "nullable": true,
+            "title": "Source Word"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryMembership"
+            },
+            "type": "array",
+            "title": "Memberships"
           },
           "created_at": {
             "type": "string",
@@ -95137,6 +95969,35 @@
           "document_count"
         ],
         "title": "MarkdownFolderExportResponse"
+      },
+      "MembershipBody": {
+        "properties": {
+          "category_key": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Category Key"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "source",
+              "researcher"
+            ],
+            "nullable": true,
+            "title": "Basis"
+          },
+          "source_word": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true,
+            "title": "Source Word"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_key"
+        ],
+        "title": "MembershipBody"
       },
       "MentionCorrectionResponse": {
         "properties": {
@@ -110963,6 +111824,25 @@
             "nullable": true,
             "title": "Merged Into Id"
           },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "source_word": {
+            "type": "string",
+            "nullable": true,
+            "title": "Source Word"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryMembership"
+            },
+            "type": "array",
+            "title": "Memberships"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -117316,6 +118196,53 @@
         "title": "StartWorkflow",
         "description": "One shipped workflow Start runs, the recipe steps it carries out, and its model."
       },
+      "StarterTreeList": {
+        "properties": {
+          "trees": {
+            "items": {
+              "$ref": "#/components/schemas/StarterTreeRow"
+            },
+            "type": "array",
+            "title": "Trees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trees"
+        ],
+        "title": "StarterTreeList"
+      },
+      "StarterTreeRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "tree": {
+            "type": "string",
+            "title": "Tree"
+          },
+          "title": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Title"
+          },
+          "categories": {
+            "type": "integer",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tree",
+          "title",
+          "categories"
+        ],
+        "title": "StarterTreeRow"
+      },
       "Status": {
         "type": "string",
         "enum": [
@@ -122062,6 +122989,27 @@
         "type": "object",
         "title": "TreeTool",
         "description": "One Tool a page ran (`activity.run.tree-steps-pages-tools`, #7118): a model call, as its record says it."
+      },
+      "TreeWithCounts": {
+        "properties": {
+          "tree": {
+            "type": "string",
+            "title": "Tree"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryRow"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tree",
+          "categories"
+        ],
+        "title": "TreeWithCounts"
       },
       "TriangleRow": {
         "properties": {
