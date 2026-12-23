@@ -82,6 +82,7 @@ from fichero_server.db.embeddings import (
 )
 from fichero_server.db.manager import DatabaseManager, db_manager  # noqa: F401
 from fichero_server.db.busy_evidence import watch_statement
+from fichero_server.db.page_text_change import passages_dropped_on_text_change
 from fichero_server.db import volume_dropped
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
@@ -2529,12 +2530,11 @@ class Database(DatabaseEmbeddingMixin):
         # ON CONFLICT statement inserts inside an open transaction, until commit: 1.35 MB per
         # Document, so an atomic action saving ~1,000 new rows (duplicating a 1,000-page folder)
         # hit the memory cap. Updating an existing row through ON CONFLICT costs nothing extra.
-        # Upstream: duckdb/duckdb#26830. Gate then lock, as save_many takes them, so the lookup
-        # and the write are one step.
+        # Upstream: duckdb/duckdb#26830. Gate then lock, as save_many takes them: lookup and write are one step.
         is_claim = type(obj).__name__ == "KnowledgeClaim"
         with self.transaction() if is_claim else nullcontext():
             self._ensure_transaction_started()
-            with self._transaction_gate, self._lock:
+            with self._transaction_gate, self._lock, passages_dropped_on_text_change(self, [obj]):
                 exists = self._execute(f"SELECT 1 FROM {sql_table} WHERE id = $id", {"id": data["id"]}, fetch="one")
                 sql = (
                     self._upsert_sql(sql_table, cols, placeholders)
@@ -2661,7 +2661,7 @@ class Database(DatabaseEmbeddingMixin):
                 with self.transaction():
                     self._ensure_transaction_started()
                     with self._transaction_gate:
-                        with self._lock:
+                        with self._lock, passages_dropped_on_text_change(self, [] if new else objs):
                             # DuckDB's Python executemany still dispatches one
                             # UPSERT per row. Native multi-row VALUES is ~20x
                             # faster here. ponytail: 500 bounds SQL/parameter

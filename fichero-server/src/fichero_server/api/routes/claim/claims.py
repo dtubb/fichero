@@ -38,8 +38,8 @@ from fichero_server.models.knowledge import (
     SourceGenre,
     SourceType,
 )
-from fichero_server.models import Document
-from fichero_server.models import ClaimListResponse
+from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject
+from fichero_server.models import ClaimListResponse, Document
 
 router = APIRouter(prefix="/claims", tags=["claims"])
 
@@ -505,6 +505,7 @@ def _delete_claim_links_for_claim(db: Database, claim_id: str) -> list[dict[str,
 
 def create_claim_impl(db: Database, request: ClaimCreateRequest) -> KnowledgeClaim:
     """Create + persist a knowledge claim (validation + heuristic attribution)."""
+    refuse_date_subject(request.subject_canonical)
     # Validate source document exists (manual claims have no source doc)
     if request.source_document_id is not None:
         source_doc = db.get(Document, request.source_document_id)
@@ -521,9 +522,7 @@ def create_claim_impl(db: Database, request: ClaimCreateRequest) -> KnowledgeCla
         if db.get(KnowledgeEntity, entity_id) is None
     ]
     if missing_entities:
-        raise HTTPException(
-            status_code=404, detail=f"Unknown entities: {missing_entities}"
-        )
+        raise HTTPException(status_code=404, detail=f"Unknown entities: {missing_entities}")
 
     # Auto-derive predicate_canonical + heuristic attribution to mirror
     # the extractor pipeline (#1123). Without this, manually-created
@@ -629,6 +628,7 @@ def patch_claim_impl(
     before = claim.model_dump(mode="json")
     prior_identity = claim_identity_snapshot(claim)
     data = request.model_dump(exclude_unset=True)
+    refuse_date_subject(data.get("subject_canonical"), data.get("svo_subject"))
     _validate_claim_references(db, data)
     # Built BEFORE the derivation below: a derived key is not on the request,
     # and must fall back to `data` rather than the request's unset None.

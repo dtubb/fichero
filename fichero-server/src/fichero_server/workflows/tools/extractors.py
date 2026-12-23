@@ -25,6 +25,7 @@ from __future__ import annotations
 
 # EntityType import placed here so future authors see the KG mapping next
 # to the section table below.
+from fichero_server.llm.language_policy import UNKNOWN_LANGUAGE_INSTRUCTION
 from fichero_server.knowledge.mentions import entities_mentioned_in, page_mentions, sync_source_documents
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import EntityType
@@ -265,8 +266,8 @@ _SECTIONS: list[dict[str, Any]] = [
             "'date_normalized' empty: never write YYYY, XXXX or a "
             "placeholder (#5514). The predicate describes "
             "what the document records for that date, split into 'verb' "
-            "+ 'object'. The date is the implicit subject: claim text "
-            "composes as 'f'{date}: {verb} {object}.' Always include prepositions "
+            "+ 'object'. The date is when, never the subject: "
+            "the claim is stored with the date as its time. Always include prepositions "
             "in multi-word verbs. Examples: "
             "verb='records', object='the filing of a mining petition by the heirs'; "
             "or verb='was filed', object='a petition to enter into partnerships'; "
@@ -2614,6 +2615,10 @@ def _write_kg_rows(
     container_doc = db.get(DocumentModel, container_id)
     doc_date: str | None = (container_doc.metadata or {}).get("date") if container_doc else None
     page_jdn = _page_date_jdn(container_doc)
+    if entity_type is None:  # a date row not written on the page was reasoned, not read (`kg.dates.date-rows-grounded`)
+        from fichero_server.workflows.tools.extract_svo_only import ground_date_items
+
+        items = ground_date_items(items, page_text)
     author_label: str | None = None
     if container_doc and container_doc.source_metadata:
         authors = container_doc.source_metadata.get("authors") or []
@@ -3174,13 +3179,9 @@ def _write_kg_rows(
         if entity_type is None:
             # Date-style section: claim only. Normalized date in metadata.
             # Claim text composes as "{date}: {verb} {object}." so it
-            # reads naturally with the date as implicit subject.
+            # reads naturally.
             date_text = item.get("date") or item.get("fecha") or canonical
-            normalized = (
-                item.get("date_normalized")
-                or item.get("fecha_normalizada")
-                or ""
-            )
+            normalized = item.get("date_normalized") or item.get("fecha_normalizada") or ""
             normalized = _checked_claim_date(normalized, "date_normalized", meta) or ""
             t_start, t_end, t_precision = _temporal_scope(
                 normalized, t_start, t_end, t_precision
@@ -3197,9 +3198,11 @@ def _write_kg_rows(
                 claim_text = stem
             meta["date_text"] = date_text
             meta["date_normalized"] = normalized
-            meta["subject"] = stem
-            # Date-style claims have no subject entity (the date IS the subject); the names whose mention
-            # lies in the claim's span are added when the claim is written.
+            # A date is when, not who (`kg.dates.never-a-subject-or-an-entity`): stored as a date value, no subject.
+            date_values = ([{
+                "start": t_start, "end": t_end or t_start, "precision": t_precision, "label": date_text, "basis": "asserted",
+                "source_document_id": container_id, "source_page_label": page_label, "source_excerpt": excerpt,
+                "source_char_start": char_start, "source_char_end": char_end}] if t_start or t_end else None)
             queue_claim(False,
                 text=claim_text,
                 source_document_id=container_id,
@@ -3214,14 +3217,9 @@ def _write_kg_rows(
                 time_start=t_start,
                 time_end=t_end,
                 time_precision=t_precision,
-                # SVO promotion (#984): also write to the typed
-                # top-level fields. Date-style claims have an implicit
-                # subject = the normalised date string.
-                subject_canonical=stem,
+                date_values=date_values,
                 predicate_verb=verb or None,
                 object_phrase=obj or None,
-                # New SVO-style fields (#730): structured triples metadata
-                svo_subject=stem,
                 svo_verb=slug_verb(verb) if verb else None,
                 svo_object=obj or None,
                 # Provider attribution + confidence + language (#1113).
@@ -3446,9 +3444,11 @@ def _write_kg_rows(
             i for i in entities_mentioned_in(page_mention_spans, kwargs.get("source_char_start"),
                                              kwargs.get("source_char_end")) if i not in kwargs["entity_ids"])]
         text = (kwargs.get("svo_object") or "").strip().lower()
-        claim_id = save_claim(
-            db, **kwargs, object_entity_id=object_ids.get(text) if text else None, resolve_object=False
-        )
+        try:
+            claim_id = save_claim(db, **kwargs, object_entity_id=object_ids.get(text) if text else None, resolve_object=False)
+        except ValueError as refused:  # a date or number as the subject: the row is dropped
+            logger.warning("_write_kg_rows: refused a claim on %s: %s", container_id, refused)
+            continue
         if for_entity:
             entities_written += 1
         if claim_id is not None:
@@ -3541,7 +3541,7 @@ def _make_registered(section: dict[str, Any]):
         # Expose the prompt for transparency. The JSON-schema portion is a
         # parser contract — editing the prompt is allowed but breaking the
         # schema_key or shape will cause silent parse failures.
-        default_prompt=_build_section_prompt(section, "Spanish"),
+        default_prompt=_build_section_prompt(section, UNKNOWN_LANGUAGE_INSTRUCTION),
         sort_order=10 + _SECTIONS.index(section),
     )(_tool)
 

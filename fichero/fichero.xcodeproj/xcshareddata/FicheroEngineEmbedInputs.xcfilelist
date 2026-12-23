@@ -67,6 +67,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/claims.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/curation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/links.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/subject_refusal.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/annotations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/artifacts.py
@@ -163,6 +164,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/research/tools.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/core.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/explain.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/keyword_hits.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/terms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/sync_folders.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/__init__.py
@@ -273,8 +275,10 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/migrations/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/migrations/schema.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/node_levels.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/owner_grants.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/page_text_change.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/paths.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/run_reviews.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/search_model_lease.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/storage.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/storage_snapshots.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/vector_swap.py

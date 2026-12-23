@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Literal
 
+from fichero_server.db.search_model_lease import leased_search_model
 from fichero_server.errors import ErrorCategory, handle_error
 # Imported from the submodule directly, not via `fichero_server.models`:
 # anchors.py depends on nothing in the project, so this cannot reintroduce
@@ -1378,9 +1379,8 @@ class DatabaseEmbeddingMixin:
                 raise ImportError(
                     "fastembed is missing from this build: it ships with the app, so this is a packaging problem"
                 ) from exc
-        # Process-global: loaded once and shared across every Database instance / worker thread
-        # (see _get_shared_embedder), and released when idle.
-        with leased_embedder(*self._embedder):
+        # Process-global, loaded here and released when idle; each embed leases it (`_embed_text_now`).
+        with leased_search_model(self):
             pass
 
     def _embed_text(self, text: str, *, role: EmbeddingRole = "query") -> list[float]:
@@ -1414,7 +1414,7 @@ class DatabaseEmbeddingMixin:
         self._ensure_embedder()
         model_name = getattr(self, "_embedding_model_name", None) or self._get_embedding_model_name()
         formatted = format_for_model(model_name, text, role)
-        with leased_embedder(*self._embedder) as embedder:
+        with leased_search_model(self) as embedder:
             embeddings = list(embedder.embed([formatted]))
         return _l2_normalize(_vector_to_list(embeddings[0]))
 
@@ -1448,7 +1448,7 @@ class DatabaseEmbeddingMixin:
         # order; only the peak is capped.)
         embeddings: list = []
         started = time.monotonic()
-        with leased_embedder(*self._embedder) as embedder:
+        with leased_search_model(self) as embedder:
             for start in range(0, len(formatted), _EMBED_SLICE):
                 embeddings.extend(embedder.embed(formatted[start : start + _EMBED_SLICE]))
         if role == "passage":

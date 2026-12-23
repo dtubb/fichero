@@ -32,13 +32,13 @@ from fichero_server.api.routes.kg.entity_curation import search_entities_semanti
 from fichero_server.search.query_parser import parse_query
 from fichero_server.db import (
     Database,
-    SearchExecutionError,
-    SearchResult,
+    SearchExecutionError, SearchResult,
     _build_transcript_excerpts,
     _fold_for_search,
     _search_result_preview,
     _search_match_terms,
 )
+from fichero_server.api.routes.search.keyword_hits import keyword_claim_hits, keyword_entity_hits
 from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 from fichero_server.models import DocType, Document, EmbeddingStatsResponse, SavedSearch
 from fichero_server.core.off_loop import off_loop
@@ -879,7 +879,7 @@ def _run_entity_semantic_queries(
             logger.warning("entity semantic search failed for query %r: %s", query, exc)
             continue
         items.extend(item for item in response.items if isinstance(item, dict))
-    return _dedupe_semantic_hits(items, limit=limit)
+    return _dedupe_semantic_hits([*keyword_entity_hits(db=db, queries=queries, limit=limit), *items], limit=limit)
 
 
 def _run_claim_semantic_queries(
@@ -899,7 +899,7 @@ def _run_claim_semantic_queries(
             logger.warning("claim semantic search failed for query %r: %s", query, exc)
             continue
         items.extend(item for item in response.items if isinstance(item, dict))
-    return _dedupe_semantic_hits(items, limit=limit)
+    return _dedupe_semantic_hits([*keyword_claim_hits(db=db, queries=queries, limit=limit), *items], limit=limit)
 
 
 # Request/Response models
