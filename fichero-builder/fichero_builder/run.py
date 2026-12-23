@@ -287,6 +287,8 @@ NAV_INSTRUCTION = (INDEX_RULE + ": your first navigation call is resolve_repo, t
 LIKELY = "## Likely code"
 WHERE = "## Where to start"  # a cluster brief already lists its files with their symbols
 LIKELY_MAX = 8  # files listed in the block
+EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")  # #8484: a writer that still edits is working, not polling
+COMMIT_STALL_S = 600.0  # #8484: a step's head unchanged this long while its writer is not idle (polling) earns one nudge, then one check of the head
 READ_NUDGE = 8  # whole-file Reads before a first commit that earn one nudge toward the code index
 DOCS = (".md", ".txt", ".json", ".toml")
 
@@ -476,7 +478,9 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                        **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
+        stall.update(head="", nudged=None, edits=0)
         mark.update(usd=cost, at=procs.now(), n=mark["n"] + 1, turns=state.get("turns", 0), c_usd=0.0, c_turns=0, c_tokens=0, c_first=None)  # the next step's cost and time count from here
+    stall = {"head": "", "at": 0.0, "nudged": None, "edits": 0, "seen": -COMMIT_STALL_S}  # #8484: when the head last changed, and when the one stall nudge went out
     retired, handoff_at = set(), []  # #8415: session files of ended sessions (never read again as a successor's, one cost row each); when each handoff happened
     stale, idle_handoffs = None, 0  # stale: the last session's (turns, tokens) until the successor's own file reads differently; idle_handoffs: in a row, no new commit
     while True:
@@ -557,6 +561,22 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             (procs.redeliver or procs.tell)(pane, sent["words"])
         idle = state.get("idle") and outstanding and state.get("turns", 0) > sent_turn and delivered and state.get("last_text", "") != sent["text"]
         m = done.search(state.get("last_text", "")) if idle else None
+        edits = sum(n for k, n in state.get("tool_calls", {}).items() if k in EDIT_TOOLS)
+        # #8484: commit age apart from log activity; the head (a git call) is read on a new Edit/Write and every tenth of the stall
+        if outstanding and delivered and not idle and feed is not None and (edits != stall["edits"] or now - stall["seen"] >= COMMIT_STALL_S / 10) and (hn := procs.head()):
+            stall["seen"] = now
+            if hn != stall["head"] or edits != stall["edits"]:  # a new commit or a new Edit/Write: the writer is working, not polling
+                stall.update(head=hn, at=now, nudged=None, edits=edits)
+            if hn != base and now - stall["at"] >= COMMIT_STALL_S:
+                if stall["nudged"] is None:
+                    stall["nudged"] = now
+                    words = f"Your branch has been at {hn[:7]} for {int((now - stall['at']) // 60)} min with no new commit: if the step is finished, end your turn with the exact line DONE {hn[:7]}; do not poll."
+                    journal.append("watch", task=name, what=f"nudge: {words}")
+                    procs.tell(pane, words)
+                elif now - stall["nudged"] >= COMMIT_STALL_S:
+                    journal.append("watch", task=name, what=f"commit-stall: the branch is at {hn[:9]}, no new commit after a nudge: the head is checked as it stands")
+                    step_done(hn, True, unsaid=True)
+                    continue
         head = procs.head() if idle else ""
         said = bool(m and head and head.startswith(m.group(1)))
         red = ""

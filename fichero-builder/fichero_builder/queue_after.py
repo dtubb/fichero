@@ -2,6 +2,8 @@
 An edge is real when the two steps' changed files overlap outside the `[check].generated` files (the train re-bakes those); a diff that cannot be read keeps it."""
 from __future__ import annotations
 
+from fichero_builder import journal
+
 
 def _shares(procs, by_key: dict, a: str, b: str, files: dict) -> bool:
     """False only when both steps' files were read and share none; unread (no procs, no head, an empty list) or an unknown key is True.
@@ -58,3 +60,17 @@ def drop_disjoint(after: dict, waiting: list, procs) -> dict:
     """`after` ({key: keys it rides after}) without the edges between steps whose files are disjoint."""
     by_key, files = _index(waiting), {}
     return {k: {a for a in v if _shares(procs, by_key, a, k, files)} for k, v in after.items()}
+
+
+def refuse_beside_sent(lane: dict, f: dict, s: dict, busy, save) -> bool:
+    """#8484: one outstanding step per lane. True when another step `busy` says is in flight holds the lane: it takes the cursor (only the
+    cursor's step is ever adopted or restarted, so a dead session of a step off the cursor would hang the lane), a row names it, and
+    `save` writes the file; the next tick recovers it like any sent step."""
+    steps = lane["steps"]
+    if (b := next((x for x in steps if x is not f and busy(x)), None)) is None:
+        return False
+    lane["cursor"] = min(lane["cursor"], steps.index(b))
+    steps.insert(lane["cursor"], steps.pop(steps.index(b)))
+    save()
+    journal.append("queue", lane=lane["id"], step=s["step"], state="claim-refused", detail=f"step {b['step']} is {b['state']} in this lane: it takes the cursor, then this step")
+    return True
