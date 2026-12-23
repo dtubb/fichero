@@ -1,6 +1,6 @@
 # The test corpus
 
-Status: DRAFT 2026-12-21 (the owner asked for it; for independent review). Step 1 (this spec, `set.schema.json`, `scripts/test_corpus_index.py`) is built.
+Status: DRAFT 2026-12-21 (the owner asked for it; for independent review). Step 1 (this spec, `set.schema.json`, `fichero-server/tests/corpus_index.py`) is built.
 Issue: #8327. Related: read any hand (#8302, #8317), source model and import/export (#8318), recipes per language (#8323), Source view (#8325).
 
 ## 1. What it is for
@@ -65,7 +65,7 @@ findings:                          # what this set has shown (issue numbers)
 
 ## 4. The index, generated
 
-A tool (`scripts/test_corpus_index.py <corpus>`) reads every `set.yaml`, checks it against `set.schema.json` (beside this spec) and the ISO 15924 codes it knows, and the licence rules (section 6), and writes:
+A tool (`fichero-server/tests/corpus_index.py <corpus>`) reads every `set.yaml`, checks it against `set.schema.json` (beside this spec) and the ISO 15924 codes it knows, and the licence rules (section 6), and writes:
 
 - `INDEX.md`: one table of all sets, and counts by language, script, material, period, direction, ground-truth level and format.
 - `GAPS.md`: the targets in section 5 that no set meets yet.
