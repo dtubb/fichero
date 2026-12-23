@@ -17,7 +17,7 @@ A person clicks a folder and sees it ONCE: the Items pane lists it, and the othe
 
 ## Model
 
-**Panes.** The window's panes are `PaneKind` (`fichero/fichero/Models/PaneList.swift:41`): `library` (Items), `preview` (Source), `reading` (Reader), `segments`, `inspector`, `chat`; the sidebar (Projects) is not a pane leaf. A pane instance is a leaf of the window's `PaneNode` tree with a `UUID` (`\.paneLeafId`, `Views/Shell/ContentView/Layout/PaneSpec.swift:105`); the tree is saved with the window (`WorkspaceLayoutDefaults.rememberPaneList`), so a leaf id survives a relaunch.
+**Panes.** The window's panes are `PaneKind` (`fichero/fichero-core/Sources/FicheroCore/PaneList.swift:41`): `library` (Items), `preview` (Source), `reading` (Reader), `segments`, `inspector`, `chat`; the sidebar (Projects) is not a pane leaf. A pane instance is a leaf of the window's `PaneNode` tree with a `UUID` (`\.paneLeafId`, `Views/Shell/ContentView/Layout/PaneSpec.swift:105`); the tree is saved with the window (`WorkspaceLayoutDefaults.rememberPaneList`), so a leaf id survives a relaunch.
 
 **Selection kinds.** What the window's selection IS, one of: `nothing`, `folder`, `page` (one leaf document: an image, a PDF page), `pages` (several leaves), `segment` (one or more segments of a page, `WindowState.focusedRegionSelection`), `rendition` (the Edited image of a page, `source/image-preparation.md`), `artifact` (a reading or result chosen in the Inspector's Artifacts list, the Reader's `artifactLens`), `node` (a workflow, run, schedule, chat: `PaneContentPlan.plan(for:)` already decides these, untouched here).
 
