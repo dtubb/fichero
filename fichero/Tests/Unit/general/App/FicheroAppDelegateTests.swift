@@ -48,6 +48,7 @@ final class FicheroAppDelegateTests: XCTestCase {
     func testAPersonsLaunchStillOpensTheMainWindow() {
         XCTAssertTrue(FicheroAppDelegate.opensWindowAtLaunch(underTests: false))
         XCTAssertFalse(FicheroAppDelegate.opensWindowAtLaunch(underTests: true))
+        XCTAssertFalse(FicheroApp.mainWindowOpensAtLaunch, "this is the test host: its main window scene stays shut")
     }
 }
 #endif
