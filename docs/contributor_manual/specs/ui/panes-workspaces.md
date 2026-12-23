@@ -1396,7 +1396,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   A relaunch restore's reveal does not reopen, so it keeps the restored Library pick. Pinned by
   `BreadcrumbOpensFolderTests`.
 - `panes.pin.in-the-pane-list` — **[GAP]** (#5437) a pane's pin is stored once, in the pane list
-  (`PaneScope.isPinned`, `Models/PaneList.swift:69`, today never read), and read by every kind.
+  (`PaneScope.isPinned`, `fichero-core/Sources/FicheroCore/PaneList.swift:69`, today never read), and read by every kind.
   Today pin is per-view `@State` in five places (`LibraryPanePin`, `ContentView+Navigation.swift:402`;
   `PreviewPanePin`, `ContentView+DetailLayout.swift:666-690`; a second, separate PDF pin,
   `PDFPageWithToolbar.swift:69-74`; the Reader, `ReadingPaneView.swift:179-183`; Chat).
@@ -1992,7 +1992,7 @@ A read-only code map found the workspace feature is **already LIVE**, not a stub
   testNoParallelLayoutPresetSystemBesideWorkspaces`.
 - **The model split was the core debt — CLOSED 2026-09-18.** Saved workspaces used to persist only
   a `WindowLayoutSnapshot` (six `showXPane` Bools + `splits:[String:PaneSplitCounts]` +
-  `paneKindOverrides`) while the F7 model was `PaneList` (Models/PaneList.swift), NOT connected.
+  `paneKindOverrides`) while the F7 model was `PaneList` (fichero-core/Sources/FicheroCore/PaneList.swift), NOT connected.
   `WindowLayoutSnapshot.paneList: PaneList?` connects them: capture = `activePaneList`, apply =
   assign it, so workspaces, claims, entities, reader and preview all render through the single
   path via the one field a saved arrangement was missing. See `panes.workspace.save`/`.reopen` and
