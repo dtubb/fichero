@@ -560,3 +560,59 @@ def test_a_shard_whose_landing_raises_does_not_leave_the_run_saying_landing(db, 
         read_job.run(db, subject, target=target, sleep=lambda s: None, land=failing_land)
     status = read_job.status(db, job_id)
     assert "landing_now" not in status and status["far_state"] != "landing"
+
+
+def _folder_with_a_readme(db, tmp_path):
+    folder = Document(name="latin-set", doc_type=DocType.folder)
+    db.save(folder)
+    (tmp_path / "set").mkdir()
+    for i in range(2):
+        path = tmp_path / "set" / f"p{i}.jpg"
+        Image.new("RGB", (300, 400), (200 + i, 200, 190)).save(path)
+        db.save(Document(name=path.name, doc_type=DocType.file, file_type=FileType.image, path=str(path),
+                         parent_id=folder.id, sequence=i))
+    readme = tmp_path / "set" / "README.md"
+    readme.write_text("# a Latin set\n", encoding="utf-8")
+    db.save(Document(name="README.md", doc_type=DocType.file, file_type=FileType.image, path=str(readme),
+                     parent_id=folder.id, sequence=9))
+    return folder
+
+
+def test_a_readme_in_the_folder_is_skipped_and_listed_and_the_images_are_read_8391(db, tmp_path):
+    """WHY (#8391): a document with no page image does not kill the run: the pages are read, the document is listed as
+    "not read: no image" in the run's status."""
+    folder = _folder_with_a_readme(db, tmp_path)
+    job_id, subject = _start(db, folder)
+    read_job.run(db, subject, target=FakeHub(), sleep=lambda s: None)
+    status = read_job.status(db, job_id)
+    assert status["landing"]["landed"] == 2
+    assert [(s["name"], s["why"]) for s in status["package"]["skipped"]] == [("README.md", "not read: no image")]
+
+
+def test_a_packaging_failure_names_its_cause_in_the_status_8391(db, archive, monkeypatch):
+    """WHY (#8391): the failed run says which file and why, not only "Something went wrong"."""
+    def broken(*a, **kw):
+        raise ValueError("cannot pack p3.jpg: disk full")
+
+    job_id, subject = _start(db, archive)
+    with pytest.raises(ValueError):
+        read_job.run(db, subject, target=FakeHub(), sleep=lambda s: None, build=broken)
+    assert "cannot pack p3.jpg: disk full" in read_job.status(db, job_id)["package_error"]
+
+
+def _cap(db, answers):
+    from pathlib import Path
+
+    from fichero_server.recipes.project import write_project_setup
+
+    write_project_setup(Path(db.path).parent, {"purposes": ["transcribe"], "cloud_allowed": True, **answers}, None)
+
+
+@pytest.mark.parametrize("answers, said", [({"hf_spend_cap_usd": 0}, "$0"), ({}, "no cap set")])
+def test_a_read_on_hugging_face_is_refused_without_a_cap_and_says_how_to_set_it_8391(db, archive, answers, said):
+    """WHY (#8391): a $0 cap (or none set) refuses the read, in words, with nothing queued."""
+    _cap(db, answers)
+    with pytest.raises(PagesMayNotLeave, match="Set Up") as refused:
+        _start(db, archive)
+    assert said in str(refused.value)
+    assert db.execute_fetchone("SELECT count(*) FROM jobs WHERE kind = ?", [read_job.KIND])[0] == 0

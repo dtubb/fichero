@@ -183,6 +183,10 @@ def start(db: Any, request: ReadAtScaleRequest, *, started_by: str,
     target = (target_factory or (HfJobsTarget if request.target == TARGET else cluster_target(request.target)))()
     # no token (or key): refused here, by name
     step = resolve_step(request, bucket=getattr(target, "bucket", None))
+    if request.target == TARGET:  # at least one Job's most, the shards are not counted yet (#8391)
+        from fichero_server.training.job import _within_the_cap
+
+        _within_the_cap(db, target.price_per_hour(request.flavor), request.timeout, "reading")
     detail = {"request": request.model_dump(), "step": step, "stage": list(stage), "flavor": request.flavor,
               "price_per_hour_usd": target.price_per_hour(request.flavor),
               "yes": {"by": started_by, "at": _now(), "to": request.target}, "phase": "waiting"}
@@ -302,11 +306,16 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
 
     if "shards" not in detail:
         step = detail["step"]
-        made = (build or build_read_package)(
-            db, job_id=job_id, scope_ids=request.scope_ids, out_dir=work / "pkg", shard_size=request.shard_size,
-            longest=request.longest, library_root=Path(db.path).parent,
-            stage=tuple(detail.get("stage") or ("read",)),  # a row queued before stages is the read alone
-            step=ReadStep(**{k: v for k, v in step.items() if k in ReadStep.__dataclass_fields__}))
+        try:
+            made = (build or build_read_package)(
+                db, job_id=job_id, scope_ids=request.scope_ids, out_dir=work / "pkg", shard_size=request.shard_size,
+                longest=request.longest, library_root=Path(db.path).parent,
+                stage=tuple(detail.get("stage") or ("read",)),  # a row queued before stages is the read alone
+                step=ReadStep(**{k: v for k, v in step.items() if k in ReadStep.__dataclass_fields__}))
+        except Exception as exc:  # the status names the cause, not only the row's kind of failure (#8391)
+            detail["package_error"] = f"Packaging the pages failed: {exc}"
+            _save(db, job_id, detail)
+            raise
         detail["package"] = {"sources": len(made.sources), "shards": len(made.shards), "skipped": made.skipped}
         detail["estimate"] = {"pages": len(made.sources), "shards": len(made.shards),
                               "gpu_hours": (len(made.sources) / request.expected_pages_per_second / 3600
@@ -583,7 +592,7 @@ def status(db: Any, job_id: str) -> dict[str, Any]:
            "estimate": detail.get("estimate"),
            "actual": {"seconds_per_shard": sum(seconds) / len(seconds) if seconds else None,
                       "gpu_hours": sum(seconds) / 3600 if seconds else None},
-           **{k: v for k, v in detail.items() if k in ("package", "landing", "landing_now", "flavor", "price_per_hour_usd", "step")}}
+           **{k: v for k, v in detail.items() if k in ("package", "package_error", "landing", "landing_now", "flavor", "price_per_hour_usd", "step")}}
     out["times"] = measured
     out["far_state"] = far_state(out)
     out["hf_spend"] = _hf_spend(db) if out["target"] == TARGET else None

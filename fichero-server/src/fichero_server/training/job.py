@@ -82,7 +82,7 @@ class OverTheCap(PagesMayNotLeave):
     """The most this training can cost does not fit the project's Hugging Face cap (a refusal like the others: 403)."""
 
 
-def _within_the_cap(db: Any, price: float | None, timeout: str) -> float:
+def _within_the_cap(db: Any, price: float | None, timeout: str, what: str = "training") -> float:
     """A training start is checked against the project's monthly Hugging Face cap as price an hour times the time
     limit, on top of what this month's Jobs can already cost (`source.onboard.spend-cap`, #5769). A $0 cap, or a
     hardware with no listed price, refuses: nothing is sent on a guess. Refused in words, with nothing queued.
@@ -93,8 +93,11 @@ def _within_the_cap(db: Any, price: float | None, timeout: str) -> float:
 
     cap = spend_cap(read_project_setup(Path(db.path).parent)["answers"])
     if cap <= 0:
-        raise OverTheCap("This project's Hugging Face spend cap is $0, so training there is refused: set a cap above "
-                         "$0 in Set Up first.")
+        said = (read_project_setup(Path(db.path).parent)["answers"] or {}).get("hf_spend_cap_usd")
+        was = "No Hugging Face spend cap is set for this project (no cap set)" if said is None else \
+            "This project's Hugging Face spend cap is $0"
+        raise OverTheCap(f"{was}, so {what} there is refused: set a cap above $0 in Set Up first "
+                         "(Money and place, Hugging Face monthly cap).")
     hours = _hours(timeout)
     if price is None or hours is None:
         raise OverTheCap("Hugging Face lists no price for this hardware (or the time limit is unreadable), so the most "
