@@ -13935,6 +13935,42 @@
         "response_model": "StartSheet"
       },
       {
+        "method": "POST",
+        "path": "/training/steps/{step_id}/switch-back",
+        "operation_id": "step_switch_back_api_training_steps__step_id__switch_back_post",
+        "summary": "Switch Back: restore the model the step's last switch replaced",
+        "path_params": [
+          "step_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "StepSwitches"
+      },
+      {
+        "method": "GET",
+        "path": "/training/steps/{step_id}/switches",
+        "operation_id": "step_switches_api_training_steps__step_id__switches_get",
+        "summary": "A step's switch history, newest first",
+        "path_params": [
+          "step_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "StepSwitches"
+      },
+      {
+        "method": "GET",
+        "path": "/training/steps/{step_id}/trend",
+        "operation_id": "step_trend_api_training_steps__step_id__trend_get",
+        "summary": "A step's trend: its kept evaluations on the same held-out set",
+        "path_params": [
+          "step_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "StepTrend"
+      },
+      {
         "method": "GET",
         "path": "/training/tree",
         "operation_id": "training_tree_api_training_tree_get",
