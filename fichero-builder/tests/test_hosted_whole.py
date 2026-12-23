@@ -136,7 +136,7 @@ def test_the_key_is_off_or_report_and_the_repo_leaves_it_off():
     with pytest.raises(ValueError):
         ci.load({"ci": {"hosted_whole": "rung"}})
     rules = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
-    assert ci.load(rules).hosted_whole == "off", "turned on by its own commit, once this code runs in the loop"
+    assert ci.load(rules).hosted_whole == "report", "manager 2026-12-21 agy night plan: train whole-tests also run on hosted Linux, report-only (was off)"
 
 
 # ci.python-sharded-on-linux
