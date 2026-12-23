@@ -109,11 +109,13 @@ can do; the table names each such exclusion with its reason.
   `fichero-mcp/src/fichero_mcp/ui_control.py:39`). A protected decision is asked in the app, as
   `automation.applescript.protected-decisions-ask-in-the-app` sets out. *Test:*
   `fichero-mcp/tests/test_mcp_ui_control.py` (a new case for this line).
-- `scripting.install.default-folder-on-path` — **[BROKEN]** (#8205) the Install window's save panel opens in
-  `~/.local/bin` under the real home, creating the folder first when it is missing, and after the install says whether
-  that folder is on the person's PATH, with the line to add when it is not. Today the panel is pointed at that folder
-  (`InstallToolsWindow.swift:138`) without creating it, and the shipped build opens on Documents, off the PATH.
-  *Test:* InstallToolsWindowTests.swift.
+- `scripting.install.default-folder-on-path` — **[BROKEN]** (#8205) the Install window's save panel opens in a folder
+  on the person's command path that this account can write: `/usr/local/bin`, else `/opt/homebrew/bin`, the first that
+  exists and is writable; else `~/.local/bin`, else `~/bin` under the real home, the first that exists and is writable;
+  else `~/.local/bin`, created first. After the install it says whether the folder the file went into is on the PATH,
+  with the line to add when it is not, and the MCP registration snippets use the chosen folder. Today the panel is
+  pointed at `~/.local/bin` without creating it, and the shipped build opens on Documents, off the PATH. *Test:*
+  `ToolInstallLocationTests.swift` (the choice) and `InstallToolsWindowTests.swift` (the folder is created, the note).
 - `scripting.install.shims-launch` — **[BROKEN]** (#8207) on the App Store build, the installed `fichero --help` prints
   its help and `fichero-mcp` answers an MCP `initialize`. Today both crash at launch with an App Sandbox trap: the shim
   execs the engine binary from a shell, and that binary is signed with only `app-sandbox` and `inherit`
