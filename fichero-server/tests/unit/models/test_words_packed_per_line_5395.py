@@ -18,6 +18,7 @@ from fichero_server.models.packed_words import (
     PACKED_WORDS_KEY,
     materialize_word,
     pack_line_words,
+    save_packed,
     unpack_words,
     words_of_line,
 )
@@ -120,10 +121,7 @@ def _stored_page(db) -> tuple[Document, list[Segment]]:
         model="VNRecognizeTextRequest", run_id=None, created_at=MADE, artifact_type="transcription",
     ))
     db.save(pass_row)
-    kept = pack_line_words(rows)
-    for row in kept:
-        db.save(row)
-    return doc, kept
+    return doc, save_packed(db, rows)
 
 
 class TestTheOneHelper:
@@ -255,3 +253,29 @@ class TestConversionPacksTheWords:
             "two lines carry the two packable words; the word with a polygon of its own stays a row"
         assert sum(len(row.metadata.get(PACKED_WORDS_KEY, [])) for row in stored) == 2
         assert db.count(Segment, document_id=doc.id, kind="word", deleted_at=None) == 3
+
+
+class TestFoundByItsIndexRow:
+    """A packed word is found by its id through its `PackedWord` row (one read by primary key)."""
+
+    def test_each_packed_word_has_one_index_row_naming_its_line(self, db):
+        from fichero_server.models.packed_words import PackedWord
+
+        _, kept = _stored_page(db)
+        first_line = by_kind(kept, "line")[0]
+        assert {(row.id, row.line_id) for row in db.query_in(PackedWord, "id", PACKED)} == {
+            (PACKED[0], first_line.id), (PACKED[1], first_line.id)}
+
+    def test_without_its_index_row_a_packed_word_is_not_found_by_id(self, db):
+        from fichero_server.models.packed_words import PackedWord
+
+        _stored_page(db)
+        db.delete(db.get(PackedWord, PACKED[0]))
+        assert db.get(Segment, PACKED[0]) is None, "the lookup reads the index row, never the lines' metadata"
+
+    def test_a_materialised_word_leaves_the_index(self, db):
+        from fichero_server.models.packed_words import PackedWord
+
+        _stored_page(db)
+        materialize_word(db, PACKED[0])
+        assert db.get(PackedWord, PACKED[0]) is None and db.get(PackedWord, PACKED[1]) is not None
