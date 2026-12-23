@@ -573,3 +573,24 @@ def test_gate_route_skips_host_marked_down(world, monkeypatch):
     assert seen[1:] == ["m4:~/g"]
     runner_prep.note_host("m4", {"runner": "m4:~/g", "reachable": False, "detail": "no route to host"})
     assert not runner_prep.host_down("m4"), "only a timeout marks a host down"
+
+
+class InputsHosted(Hosted):
+    def dispatch(self, ref, inputs=None, workflow=None):
+        super().dispatch(ref, inputs, workflow)
+        self.inputs = dict(inputs)
+
+
+def test_a_guards_try_runs_the_branchs_own_guard_scripts_and_the_land_gate_keeps_the_pinned_ones(world):
+    """local.try.guards-from-branch (#8487): a try judges the branch by its own check paths, so a guard the step adds or changes runs
+    as the branch has it. The workflow file still comes from the pinned ref; the land gate's guards keep the pinned overlay."""
+    h = InputsHosted()
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "guards", ("check_x",)), h=h, scan=_clean)
+    assert got["state"] == "green"
+    assert h.inputs["head"] == h.inputs["pinned"] == world["head"], "the overlay is the head's own: the branch's guard scripts"
+    assert ("dispatch", actions.GUARDS_WORKFLOW, actions.GUARDS_REF) in h.calls
+    pushed = [c for c in h.calls if c[0] == "push" and c[2] == actions.GUARDS_REF]
+    assert pushed and pushed[0][1] != world["head"], "guards.yml itself is the pinned copy's, never the branch's"
+    gate = InputsHosted()
+    actions.fetch_guards(".", "a" * 40, "lane-x", "b" * 40, ["check_x"], 30, h=gate)
+    assert gate.inputs["pinned"] == "b" * 40, "the land gate's guards are judged by the pinned check paths"

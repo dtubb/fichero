@@ -242,7 +242,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         elif kind == "tests":
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
-            got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h)
+            got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h, judge=head)  # local.try.guards-from-branch
         repo_name = ccfg.repo or "dtubb/fichero"
         out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=infra_why or got.get("why", ""),
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
@@ -407,7 +407,7 @@ def base_red_guards(repo: str, tip: str, pin: str, names: list[str], lane: str, 
         seen = {}
     have = seen.get(tip, {})
     if missing := [n for n in names if n not in have]:
-        got = actions.fetch_guards(repo, tip, f"try-{lane}", pin, missing, ccfg.wait_min * 60, h=h)
+        got = actions.fetch_guards(repo, tip, f"try-{lane}", pin, missing, ccfg.wait_min * 60, h=h, judge=tip)  # the tip by its own guards, as the try
         if got["state"] not in ("green", "red"):
             return {n for n in names if have.get(n) is False}
         red = {f["guard"] for f in details(h, got["run"], "guards")} if got["state"] == "red" else set()

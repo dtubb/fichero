@@ -85,15 +85,18 @@ def _push_and_dispatch(h, head: str, branch: str, pinned: str, workflow: str, in
     h.dispatch(GUARDS_REF, inputs, workflow=workflow)
 
 
-def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: float, h=None) -> dict:
+def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: float, h=None, judge: str = "") -> dict:
     """{"state": "green"|"red"|"none", "run": id, "why": reason when none} of the guards.yml run of `head` judged by `pinned`. The head
     is pushed to `branch` (the lane's) so the run can check it out; `pinned` (the land branch's commit) is pushed to GUARDS_REF and the
-    workflow is dispatched from there, never from the batch's copy or the land branch. A run that does not finish within `timeout_s`, or ends other than success or failure (cancelled, timed out), is none."""
+    workflow is dispatched from there, never from the batch's copy or the land branch. A run that does not finish within `timeout_s`, or ends other than success or failure (cancelled, timed out), is none.
+    `judge`: the sha whose check paths are laid over the head (`pinned` when empty, as the land gate needs); a try passes its head, so
+    the branch's own guard scripts run (local.try.guards-from-branch), while guards.yml itself is still the pinned copy's."""
     h = h or ci.Hosted(ci.Cfg(wait_min=timeout_s / 60, start_min=timeout_s / 60), str(root))
     names = sorted(names)
-    key = guards_key(head, pinned, names)
+    judge = judge or pinned
+    key = guards_key(head, judge, names)
     try:
-        _push_and_dispatch(h, head, branch, pinned, GUARDS_WORKFLOW, {"head": head, "pinned": pinned, "guards": " ".join(names), "key": key})
+        _push_and_dispatch(h, head, branch, pinned, GUARDS_WORKFLOW, {"head": head, "pinned": judge, "guards": " ".join(names), "key": key})
         t0 = time.monotonic()
         while True:
             run = next((r for r in h.runs(GUARDS_WORKFLOW) if r["title"] == f"guards {key}"), None)
