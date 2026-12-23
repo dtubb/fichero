@@ -34,10 +34,19 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
     monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
     monkeypatch.setattr(area_trains, "RESTARTED", {})
+    monkeypatch.setattr(area_trains, "MOVED", {}, raising=False)
     monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
     for name, empty in (("GATHER_DUE", {}), ("GATHER_TOLD", [0.0]), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
+
+
+@pytest.fixture
+def state_rules(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[models]\nproviders = ["claude-code"]\n'
+                                           'builder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
+    return tmp_path
 
 
 class Trained:
@@ -2441,6 +2450,76 @@ def test_a_landing_in_the_docs_area_leaves_the_other_area_train_running(world):
     Overlap(t, 2)
     go_threaded(t)
     assert not [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-rebase"] and t.trains.count(["l2/2"]) == 1
+
+
+def _app_lands_while_other_runs(world, files, why=""):
+    """An app and an other train at once; the other one is still running when the app one lands. `files`: {head: its files}."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "app", "h2": "other"})
+    t.fake.procs.step_files = lambda lane, step: files[step["head"]]
+    checks = []
+    t.fake.procs.merge_check = lambda tid, heads, spec: checks.append(sorted(heads)) or why
+    real = t.fake.procs.train_run
+
+    def run(spec, tid, **kw):  # the other area's train goes on only once the app landing has said what it does to it
+        deadline = time.time() + 30
+        while kw.get("area") == "other" and time.time() < deadline \
+                and not any(r.get("state") in ("train-kept", "train-rebase") for r in journal.read()):
+            time.sleep(0.01)
+        return real(spec, tid, **kw)
+    t.fake.procs.train_run = run
+    Overlap(t, 2)
+    go_threaded(t)
+    cancelled = [r for r in journal.read() if r["event"] == "train" and r.get("result") == "cancelled"]
+    return t, checks, cancelled
+
+
+def test_a_landing_with_disjoint_files_leaves_the_other_train_running_and_rechecks_only_the_merge(world):
+    """local.train.areas-run-at-once (#8487): the running train is not cancelled and lands after the cheap merge check."""
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.swift"], "h2": ["builder.py"]})
+    assert cancelled == [] and t.trains.count(["l2/2"]) == 1, "one run of the other train: no build or Swift rung again"
+    assert checks == [["h1", "h2"]], "the merge of the landed step and its own, once"
+    assert set(states().values()) == {"landed"}
+
+
+def test_a_landing_with_a_shared_file_restarts_the_other_train(world):
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["a.py", "both.py"], "h2": ["both.py"]})
+    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"] and t.trains.count(["l2/2"]) == 2
+    assert checks == [] and set(states().values()) == {"landed"}
+
+
+def test_a_failed_merge_check_restarts_the_train_that_ran_on(world):
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.swift"], "h2": ["builder.py"]}, why="guards red")
+    assert len(checks) == 1 and len(cancelled) == 1 and "guards red" in cancelled[0]["detail"] and t.trains.count(["l2/2"]) == 2
+    assert set(states().values()) == {"landed"}
+
+
+def test_the_merge_check_runs_only_the_guards_on_the_merge():
+    ran = []
+    def merge(heads):
+        return "cand", {}
+
+    def rung(name, cand):
+        ran.append((name, cand))
+        return True, "ok"
+    assert area_trains.merge_check(["a", "b"], merge, rung) == "" and ran == [("guards", "cand")]
+    assert "conflicts" in area_trains.merge_check(["a"], lambda h: ("c", {"a": "conflict"}), rung) and len(ran) == 1
+    assert "boom" in area_trains.merge_check(["a"], merge, lambda n, c: (False, "boom"))
+    assert area_trains.merge_check(["a"], merge, lambda n, c: (None, "no runner")), "held is not green"
+
+
+def test_the_real_merge_check_is_based_on_the_tip_as_it_is_now(state_rules, monkeypatch):
+    seen = {}
+
+    def runners(repo, branch, pinned, tid, deadline, base="", **kw):
+        seen.update(base=base, tid=tid)
+        return (lambda heads: seen.update(heads=heads) or ("cand", {})), (lambda name, cand: (True, "ok")), None
+    monkeypatch.setattr(queue.work, "ensure_pinned", lambda root, brief, base: str(state_rules))
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    monkeypatch.setattr(train, "real_runners", runners)
+    monkeypatch.setattr(train, "drop_refs", lambda repo, tid: seen.update(dropped=tid))
+    assert queue.real_procs(state_rules).merge_check("train-x", ["a"], []) == ""
+    assert seen == {"base": "d" * 40, "tid": "train-x-check", "heads": ["a"], "dropped": "train-x-check"}
 
 
 def test_areas_at_once_is_a_live_key_off_by_default_and_idle_without_by_area():
