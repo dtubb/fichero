@@ -2007,6 +2007,7 @@ class DatabaseEmbeddingMixin:
     def flush_deferred_embeddings(self) -> None:
         """Embed everything collected under ``defer_embeddings`` off-thread."""
         import threading
+        from fichero_server.importers.derivatives import keep_failed_embeds
 
         waiting = dict(_PENDING_EMBED_FLUSH.get() or {})
         pending = waiting.pop(id(self), None)
@@ -2023,20 +2024,9 @@ class DatabaseEmbeddingMixin:
                 if pending["claim"]:
                     worker.embed_claims(list({c.id: c for c in pending["claim"]}.values()))
             except Exception as exc:
-                for kind in ("entity", "claim"):
-                    if pending[kind]:
-                        self._keep_failed_embed(kind, exc)
+                keep_failed_embeds(self, [k for k in ("entity", "claim") if pending[k]], exc)
 
         threading.Thread(target=_flush, name="fichero-embed-flush", daemon=True).start()
-
-    def _keep_failed_embed(self, label: str, exc: Exception) -> None:
-        """A refused or failed embed batch is never dropped (#8473): the lane job that embeds what has no vector is
-        queued, so the records are embedded when the model frees (a busy model defers the job) and a failure is
-        recorded on that job with its reason."""
-        logger.warning("Embed of %s records failed (%s); queued to embed again", label, exc)
-        from fichero_server.importers.derivatives import queue_knowledge_backfill
-
-        queue_knowledge_backfill(self, "entities" if label == "entity" else "claims")
 
     def _schedule_embedding_task(self, records, *, label: str) -> None:
         """Run embedding work off-loop when possible; degrade to sync otherwise."""
@@ -2044,10 +2034,9 @@ class DatabaseEmbeddingMixin:
         if deferred is not None:
             deferred[label if label in deferred else "claim"].extend(records)
             return
+        from fichero_server.importers.derivatives import keep_failed_embeds
         def _run() -> None:
-            # The cached worker connection: off the shared request lock (a
-            # batch holding it deadlocked the API, 2026-08-18), without the
-            # old throwaway-Database-per-job boot cost.
+            # The cached worker connection: off the shared request lock (a batch deadlocked the API, 2026-08-18), no per-job boot.
             worker = self._embed_worker()
             if label == "entity":
                 worker.embed_entities(records)
@@ -2067,7 +2056,7 @@ class DatabaseEmbeddingMixin:
             try:
                 _run()
             except Exception as exc:
-                self._keep_failed_embed(label, exc)
+                keep_failed_embeds(self, [label], exc)
             return
 
         # Lazily initialise a task-tracking set (prevents GC of in-flight tasks)
@@ -2088,7 +2077,7 @@ class DatabaseEmbeddingMixin:
                 try:
                     await asyncio.to_thread(_run)
                 except Exception as exc:
-                    self._keep_failed_embed(label, exc)
+                    keep_failed_embeds(self, [label], exc)
 
         from fichero_server.core.no_model_in_get import spawn_free
 
