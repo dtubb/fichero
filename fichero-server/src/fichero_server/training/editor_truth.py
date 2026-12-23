@@ -31,13 +31,12 @@ def _makers(db: Any) -> dict[str, dict[str | None, int]]:
     """For each page, who gave its person-made answers and how many lines each gave: a person's pass counts its
     author once (lines 0 here: the pass is the answer), and a person's reading of a line counts that line."""
     from fichero_server.models import ContentRepresentation
-    from fichero_server.models.segments import made_by_a_person
-    from fichero_server.recipes.bakeoff import _live_passes
+    from fichero_server.models.segments import SegmentPass, made_by_a_person
 
     by_page: dict[str, dict[str | None, int]] = {}
-    for p in _live_passes(db):
+    for p in db.query_fields(SegmentPass, ("document_id", "provenance_kind", "ground_truth", "actor"), deleted_at=None):
         if made_by_a_person(p):
-            by_page.setdefault(p.document_id, {}).setdefault(getattr(p, "actor", None), 0)
+            by_page.setdefault(p.document_id, {}).setdefault(p.actor, 0)
     for r in db.query_fields(ContentRepresentation, ("document_id", "segment_id", "created_by"), provenance_kind="human"):
         if r.segment_id:
             who = by_page.setdefault(r.document_id, {})
