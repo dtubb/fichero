@@ -2720,7 +2720,7 @@ def fichero_formats_import_document_page(
     *,
     doc_id: Annotated[str, Field(description='Doc Id')],
     format: Annotated[Optional[str], Field(description='Force a format instead of recognising one from the bytes')] = None,
-    ground_truth: Annotated[Optional[bool], Field(description="The file holds CORRECTED transcriptions: mark the pass as ground truth, so the bake-off and the evaluation count its lines (#5513). Off by default, as a file of unknown origin is often a machine's.")] = None,
+    ground_truth: Annotated[Optional[bool], Field(description="true: the file holds CORRECTED transcriptions, so the pass is ground truth and the bake-off and the evaluation count its lines (#5513). false: they are machine readings. Omitted, the file's own description (or its set's metadata) decides, and when neither says the response carries the question to ask (#8394).")] = None,
     name: Annotated[Optional[str], Field(description='What to call the pass')] = None,
     fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
     uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,

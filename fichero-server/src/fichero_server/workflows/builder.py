@@ -2038,6 +2038,7 @@ def _make_parallel_node_function(
                             if node_def.tool in TEXT_READING_TOOLS and doc_id_for_cache
                             else ""
                         ),
+                        page_fingerprint=cache.page_fingerprint(doc_id_for_cache),
                     )
 
                     # Check cache. Treat empty/unusable cached entries as
@@ -2065,12 +2066,9 @@ def _make_parallel_node_function(
                         )
                         cached_result = None
                     if cached_result is not None:
-                        print(
-                            f"[PARALLEL] [{index + 1}/{total}] CACHE HIT: {file_path}"
-                        )
+                        print(f"[PARALLEL] [{index + 1}/{total}] CACHE HIT: {file_path}")
                         logger.info(f"Cache hit for {file_path}")
-
-                        # Emit file_complete event for cached result
+                        reused = cache.reuse_note(cached_entry)
                         if event_callback:
                             try:
                                 await event_callback(
@@ -2082,6 +2080,7 @@ def _make_parallel_node_function(
                                     "file_total": total,
                                     "progress": float(index + 1) / max(total, 1),
                                     "cached": True,
+                                    "reuse_note": reused,
                                     **event_document_meta,
                                 },
                             )
@@ -2102,6 +2101,7 @@ def _make_parallel_node_function(
                                         "result": cached_result,
                                         "success": True,
                                         "cached": True,
+                                        "reuse_note": reused,
                                     }
                                 ]
                             },

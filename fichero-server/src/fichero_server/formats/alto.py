@@ -39,6 +39,7 @@ import unicodedata
 from typing import Any
 
 from fichero_server.formats import register
+from fichero_server.formats.provenance import describe, judge
 from fichero_server.formats.harness import (
     pixel_grid,
     FormatSpec,
@@ -178,6 +179,31 @@ def read_pages(data: bytes) -> list[SourcePage]:
     return [_read_page(root, page_el, unit) for page_el in page_els]
 
 
+def _read_processing(root: Any, page: SourcePage) -> None:
+    """The `<Description>`'s own account of how the text was made (#8394): each `OCRProcessing` / `Processing`
+    step's software and version, step description, category and date. Kept as written on `page.described`;
+    `page.made` only when the steps say a machine or a person made it."""
+    steps = [el for el in root.iter() if _tag(el) in ("Processing", "OCRProcessing")]
+    parts: list[str] = []
+    words: list[str] = []
+    software: list[str] = []
+    for step in steps:
+        fields = {_tag(c): " ".join((c.text or "").split()) for c in step.iter() if len(c) == 0}
+        name = fields.get("softwareName") or fields.get("processingSoftware") or ""
+        version = fields.get("softwareVersion") or ""
+        label = " ".join(x for x in (name, version) if x)
+        if label:
+            software.append(label)
+        for key in ("processingCategory", "processingStepDescription", "processingStepSettings", "processingDateTime"):
+            if fields.get(key):
+                parts.append(f"{key}: {fields[key]}")
+        if label:
+            parts.append(f"software: {label}")
+        words += [fields.get(k, "") for k in ("processingCategory", "processingStepDescription")]
+    page.described = describe(parts)
+    page.made = judge(software=page.producer or (software[0] if software else None), words=" ".join(words))
+
+
 def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
     width = _float(page_el.get("WIDTH")) or 0.0
     height = _float(page_el.get("HEIGHT")) or 0.0
@@ -211,6 +237,7 @@ def _read_page(root: Any, page_el: Any, unit: str) -> SourcePage:
             child = next((c for c in software if (c.text or "").strip()), None)
             name = (child.text or "").strip() if child is not None else ""
         page.producer = name or None
+    _read_processing(root, page)
     # What the file says it is (#4952): Fichero's own file identifiers, read back.
     page.identity = {
         el.get("fileIdentifierLocation"): (el.text or "").strip() for el in root.iter()

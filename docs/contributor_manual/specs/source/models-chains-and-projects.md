@@ -3956,7 +3956,7 @@ Setup
   person's for the bake-off's ground truth, the evaluation's reference (trust `person`) and the working
   pass; its file readings count as a person's (not `labelled_machine`). The readiness sentence names
   pages of imported transcriptions not marked and how to mark them (`unmarked_import_pages`). Pinned by
-  `fichero-server/tests/unit/recipes/test_import_ground_truth.py`. Not built: setup's screen taking the
+  `fichero-server/tests/unit/recipes/test_import_ground_truth.py`. **Built 2026-12-22 (#8394):** the flag is now an answer only when given (`true`/`false`); omitted, the file's own description (ALTO `Processing`, PAGE `Metadata`, hOCR `ocr-system`, TEI `appInfo`/`revisionDesc`) or a set.yaml/manifest beside a chosen file decides, else the response carries a `question` and the pass is left undeclared, never taken for a machine's; the file's description is kept as `import_description` beside `import_made`, pinned by `fichero-server/tests/unit/api/test_import_provenance_8394.py`. Not built: setup's screen taking the
   files, the app's Mark as Ground Truth, plain text named after its image as page-level ground truth.*
   Corrected transcriptions given at setup (PAGE, ALTO, TEI, or plain text named after its image) come
   in through the one import path as person-made passes marked ground truth, and the bake-off uses them.

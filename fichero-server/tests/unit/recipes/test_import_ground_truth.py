@@ -34,6 +34,9 @@ def folder(db):
 
 def _import(client, doc: Document, **query) -> dict:
     """The one-file import the app's menu uses, with the person's answer to "are these corrected?"."""
+    # The fixture page says `status="GT"`, which the import now files as checked (#8394); these tests are
+    # about the person's mark, so an unmarked import is the person answering "machine".
+    query = {"ground_truth": "false", **query}
     with PAGE.open("rb") as fh:
         r = client.post(f"/api/documents/{doc.id}/import", params=query,
                         files={"file": (PAGE.name, fh, "application/xml")})

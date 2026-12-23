@@ -98,7 +98,7 @@ except ImportError:
 # Import from llm_base - the parent layer
 from fichero_server.llm import cloud_pages  # noqa: E402
 from fichero_server.llm.failure import kind_of  # noqa: E402
-from fichero_server.workflows.tools.page_source import page_direction, page_reading_source, with_source_note  # noqa: E402,F401
+from fichero_server.workflows.tools.page_source import page_direction, page_finder_kw, page_reading_source, with_source_note  # noqa: E402,F401
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
     # Port and config definitions
     BASE_INPUT_PORTS,
@@ -4979,13 +4979,13 @@ async def process_vision(
                         # before — baselines/polygons, and an empty
                         # transcript is the truthful value (the geometry
                         # rides on the result).
-                        from fichero_server.llm.kraken_runtime import segment_to_geometry
+                        from fichero_server.llm.region_lines import segment_to_geometry
                         result = await run_on_lane(
                             library_path, "find-lines", _page_subject, model="kraken:blla",
                             run_id=task_id,
                             fn=lambda: segment_to_geometry(
                                 image_path, rendition_id=None,
-                                **page_direction(library_path, doc_id_for_file),
+                                **page_finder_kw(library_path, doc_id_for_file, with_regions=onto_page),
                             ),
                         )
                         if lines_read_by in ("model", "apple"):
