@@ -234,6 +234,10 @@ rather than defaulting to the pessimistic prior.
   year), "Dec.4" with no space, and, when nothing near the top is a heading, the first line
   further down that leads with a date and a weekday. A margin label ("Mar. 23") gives way to the
   full heading of the same day. Pinned: the redating-rules test in `fichero-server/tests/unit/workflows/test_diary_dates_5518.py`.
+- `histnorm.dates.volume-name-is-declared` — **[OK]** (#8482) a volume's years come only from a name
+  that declares them: a clock stamp (`20261222T132325Z`) and any year at or after the year the folder
+  was imported are never a volume's years. *Test:*
+  `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_folder_names_no_year_at_or_after_its_import`.
 - `histnorm.dates.almanac-and-account-pages-undated` — **[OK]** (#5518) almanac and account
   pages give no diary date: "May Cash Account", "MOON'S PHASES", "LEGAL HOLIDAYS", the
   "CALENDAR. VALUES OF FOREIGN COINS" table; a week page with a cash column ("April 1914 Cash

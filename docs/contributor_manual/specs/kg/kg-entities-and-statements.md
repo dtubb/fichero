@@ -221,7 +221,7 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
 
 ### C. Statements: one of the names says or is said something, on its line
 
-- `kg.statements.subject-is-a-page-name` — **[OK]** a statement's subject is one of the page's
+- `kg.statements.subject-is-a-page-name` — **[PARTIAL]** (#8482: refused at `save_claim` and the claim create and edit routes; the statements pass is the only other writer not yet pinned) a statement's subject is one of the page's
   names, the agent of the verb, never a pronoun or a date; a dated statement with no subject
   goes to the one person or organisation named in its words; the page is read as running text
   and each statement rests on its line through the offset map
@@ -263,13 +263,17 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   accepting a date that sat in a claim's subject slot leaves the claim with the same verb and object, the
   date in `date_values` with role and source, and the old subject kept as a prior value naming its segment.
   *Tests:* to write: `test_date_move_keeps_origin.py` in fichero-server/tests/unit/kg/.
-- `kg.dates.never-a-subject-or-an-entity` — **[GAP]** (#8359, extends `kg.statements.dates-are-values`)
+- `kg.dates.never-a-subject-or-an-entity` — **[PARTIAL]** (#8359, #8482, extends `kg.statements.dates-are-values`)
   a date is never a claim's subject or object, never an entity of its own, and never inside an entity's
   name, description or metadata; a write that would put one there is refused at the writer, with the
   proposal it came from left in `proposed`. Acceptance: a claim whose subject is a date is refused by the
   writer with the reason, and the same claim written through the proposal path has its date in
-  `date_values` and a person's subject in the subject slot. *Tests:* to write:
-  `test_date_never_subject_or_entity.py` in fichero-server/tests/unit/kg/.
+  `date_values` and a person's subject in the subject slot. *Built (#8482):* `save_claim` (ValueError), the claim create route and the claim edit route (422)
+  refuse a date or a bare number as a subject; the dates section stores the date in `date_values` and
+  `time_start` and gives the claim no subject. Not yet built: an entity named a date, and a date inside an
+  entity's name or description. *Tests:*
+  `fichero-server/tests/unit/kg/test_date_never_subject_or_entity.py`,
+  `fichero-server/tests/unit/workflows/test_extractor_svo_composition.py::test_date_svo_stores_the_date_as_a_value_never_the_subject`.
 - `kg.dates.excerpt-is-the-date-words` — **[GAP]** (#8359) `source_excerpt` on a date value holds the
   date words as written and nothing else; a value whose excerpt is not a span containing the date's own
   words (the verb phrase, a sentence) is a proposal in error and is not accepted. Acceptance: for each
@@ -308,7 +312,9 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_download_stamp_is_no_volume_year`.
 - `kg.dates.date-rows-grounded` — **[OK]** (#8456) a date the dates pass keeps is written on the
   page (its year, or its words as written); a date only in the prompt's note is never written.
-  *Test:* `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_date_row_not_on_the_page_is_dropped`.
+  *Built (#8482):* the dates section writes only the rows `ground_date_items` keeps. *Tests:*
+  `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_date_row_not_on_the_page_is_dropped`,
+  `fichero-server/tests/unit/workflows/test_extractor_svo_composition.py::test_date_row_not_written_on_the_page_is_dropped`.
 - `kg.dates.note-is-context-not-content` — **[OK]** (#8456) the page/volume note helps place a
   yearless date; on a page with no date the pass returns nothing, and no claim's subject is a
   date. *Test:* `fichero-server/tests/unit/workflows/test_statements_date_note_8456.py::test_a_page_without_a_date_gets_no_row_from_the_note`.
