@@ -298,3 +298,14 @@ def test_a_revived_step_with_a_recorded_session_is_launched_with_resume_and_one_
     step = {"step": "1.1", "brief": str(state / "brief"), "issues": [], **({"claude_session": recorded} if recorded else {})}
     queue.real_procs(state).start({"id": "mf", "worktree": str(state / "wr" / "wt-mf"), "seq": 0}, step)
     assert (f"--resume {SID}" in popens[0]) is bool(recorded) and ("--resume" in popens[0]) is bool(recorded)
+
+
+def test_a_session_whose_pinned_copy_is_gone_is_moved_to_a_fresh_one(state, monkeypatch):
+    """#8488: the session's hooks point at a removed pinned copy and Bash is blocked; builder_moved's reason restarts it."""
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    monkeypatch.setattr(queue.work, "_git", lambda *a, **k: type("R", (), {"returncode": 0})())
+    moved = queue.real_procs(state).builder_moved
+    gone, here = state / "pinned-abc1234", state / "pinned-def5678"
+    here.mkdir()
+    assert "is gone" in moved({"session_pin": str(gone)})
+    assert moved({"session_pin": str(here)}) == "" and moved({}) == ""
