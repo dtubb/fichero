@@ -422,3 +422,14 @@ def test_a_known_closed_issue_is_never_asked_again_and_gh_calls_count_against_th
     (journal.STATE / sweep_parked.MARKER).unlink(missing_ok=True)
     sweep_parked.sweep(repo / "root", ask=no_ask)
     assert asked == [58], "56 and 57 are known closed: no gh call for them on the second sweep"
+
+
+def test_a_fix_that_landed_while_the_step_was_in_flight_counts_from_when_it_was_queued(repo):
+    """Batch review: the fix is looked for since the step was QUEUED (its `queued` queue row), not since it was set aside
+    (`entered_at`): a fix that landed while the step was in flight, before it was parked, is its work too."""
+    step(repo, issues=[78])
+    commit(repo / "root", "g.txt", "g\n", "fix(x): the other thing (#78)\n\nFixes #78")
+    git(repo / "root", "push", "-q", "origin", "integration"), git(repo / "wt-a", "fetch", "-q", "origin")
+    step(repo, state="parked", why="WAITING: owner: which file?", entered_at=time.time() + 3600)  # set aside after the fix landed
+    assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: landed"]
+    assert the()["state"] == "landed"

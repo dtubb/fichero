@@ -244,6 +244,8 @@ def sweep(root, ask=None) -> list[str]:
     lanes = queue.load()
     cfg = models.load(root)
     last = {(r.get("lane"), r.get("step")): r.get("state") for r in rows if r.get("event") == "queue"}
+    queued = {(r.get("lane"), r.get("step")): time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # its last add: a fix since then is its work
+              for r in rows if r.get("event") == "queue" and r.get("state") == "queued" and r.get("ts")}
     held = {(x["id"], s["step"]) for x in lanes for s in x["steps"]}
     lost_keys = [k for k, st in last.items() if st in OURS and k not in held]  # set aside, then gone from the queue without landing
     owners: list[str] = []
@@ -265,7 +267,8 @@ def sweep(root, ask=None) -> list[str]:
                 up = ""
             facts = {"held": bool(lane.get("hold")) or s.get("why", "").startswith("parked from the console"),
                      "landed": is_landed(tree, branch, head, empty_ok=lane.get("kind") == "external"), "spec": spec_state(lanes, s.get("waits_spec", "")),
-                     "by_issue": issue_landed(tree, branch, s.get("issues", []), s.get("entered_at")), "ruled": ruled_since(lane["id"], s),
+                     # ponytail: a step with no `queued` row (an older journal) reads its later set-aside time, which misses a fix, never invents one
+                     "by_issue": issue_landed(tree, branch, s.get("issues", []), queued.get(key) or s.get("entered_at")), "ruled": ruled_since(lane["id"], s),
                      "tool": tool_due(s, tree, branch), "owner": kind_of(s)[0] == "owner",
                      "rule": next((name for name, pat, _ in RULES if pat.search(text)), ""),
                      "spent": bool(up) and s.get("fix_rounds", 0) >= queue.MAX_ROUNDS[0], "tried": tried.get(key, [])}
