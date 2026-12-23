@@ -6,7 +6,7 @@
 > **Status: DRAFT 2026-12-23** (owner 2026-12-21: "I think we need a training window worked on."). Written from the code:
 > `fichero-server/src/fichero_server/training/` (`model_nodes.py`, `project_models.py`, `held_out.py`, `kraken_set.py`,
 > `line_pairs.py`, `evaluation.py`, `start_sheet.py`, `landing.py`, `mlx_landing.py`), `api/routes/training.py`, `api/routes/evaluation.py`.
-> Every behaviour is tagged **[BUILT]**, **[PARTIAL]** or **[GAP]**. No code in this step.
+> Every behaviour is tagged **[PARTIAL]** or **[GAP]**. No code in this step.
 > Related: `../ui/training-window.md` (the 2026-12-10 ruling that training sits in a step's Teach tab in the Recipes window, and
 > the surfaces that stay), `../ui/recipes-window.md` (section D), `../testing/test-corpus.md` (#8327), `loove-coverage.md` (#8329),
 > `formats-and-training.md`, `../compute/training-and-evaluation.md`, `../compute/distillation.md`.
@@ -43,7 +43,7 @@ is script- or hand-specific, **for a script and a hand** (`recipes/hands.py` `HA
   and who checked), never `closed-unchecked`. The manifest counts lines per origin (built for model vs person,
   `lines_checked_by_a_person`); the per-line origin and the open-model-checked count are **[GAP]**. The model's card carries the counts
   (`model_nodes._set_counts`).
-- `training.data.split-is-stable` — **[BUILT]** the held-out split is by page: `held_out.falls_held_out(page_id, salt)`, one page in
+- `training.data.split-is-stable` — **[PARTIAL]** (#8330) engine built, app part **[GAP]**: the held-out split is by page: `held_out.falls_held_out(page_id, salt)`, one page in
   `SHARE` (10), drawn once at the page's first correction and kept in `recipe/held-out.json`. A page a card's `held_out` names stays
   held out; a page an adopted model trained on is never held out. Adding lines never moves a page across the split. A hand or script
   with too few held-out pages is shown as "not measurable yet" (section 2), never padded from training pages.
@@ -65,7 +65,7 @@ no copy (`../ui/training-window.md`, one mechanism).
 - `training.window.cost-time` — **[PARTIAL]** (#8330) cost and time estimate before the start, per place. Built: the start sheet
   (`start_sheet`: `PLACES` this Mac, Hugging Face, the cluster, minutes measured from past jobs). Money for Hugging Face: shown from the
   sheet; never invented when no job has run (a dash).
-- `training.window.where-it-runs` — **[BUILT]** the row names the place: this Mac, the cluster (`acenet`), Hugging Face (`huggingface`).
+- `training.window.where-it-runs` — **[PARTIAL]** (#8330) engine built, app part **[GAP]**: the row names the place: this Mac, the cluster (`acenet`), Hugging Face (`huggingface`).
   Nothing leaves the Mac until the person starts a run that needs it (`training.place.nothing-leaves-until-train`).
 - `training.window.states` — **[GAP]** (#8330) a row is in exactly one state, each with its words: *no data* (no checked lines, dash score);
   *too little data* (below the step's minimum, with the count); *ready* (data and an estimate, Train enabled); *training* (phase, elapsed,
@@ -77,8 +77,8 @@ no copy (`../ui/training-window.md`, one mechanism).
 
 ## 3. Actions
 
-- `training.act.train` — **[BUILT]** start a run from the start sheet; progress is one Activity row (`training.run.one-row-in-activity`).
-- `training.act.stop` — **[BUILT]** `POST /training/jobs/{id}/cancel` (cancels the Hugging Face Job too). The run leaves no half-landed
+- `training.act.train` — **[PARTIAL]** (#8330) engine built, app part **[GAP]**: start a run from the start sheet; progress is one Activity row (`training.run.one-row-in-activity`).
+- `training.act.stop` — **[PARTIAL]** (#8330) engine built, app part **[GAP]**: `POST /training/jobs/{id}/cancel` (cancels the Hugging Face Job too). The run leaves no half-landed
   model: a cancelled run writes no card.
 - `training.act.compare` — **[PARTIAL]** (#8330) two versions of a model (or a model and the current one), scored on the same held-out lines:
   CER per script and per hand, and the **lines that changed** (line id, before, after, reference), best and worst first. Built: the
@@ -91,12 +91,12 @@ no copy (`../ui/training-window.md`, one mechanism).
 
 ## 4. Where models live
 
-- `training.store.in-the-project` — **[BUILT]** a model trained for a project lands in its package: `models/<folder_name(id)>`
+- `training.store.in-the-project` — **[PARTIAL]** (#8330) engine built, app part **[GAP]**: a model trained for a project lands in its package: `models/<folder_name(id)>`
   (`project_models.model_folder`; Kraken record via `kraken_record`, MLX build via `mlx_dir`, the LoRA adapter beside it), so the model
   travels with the project and shows in it (`ids` listed by `kraken_ids`, `mlx_ids`).
-- `training.store.shared-downloads` — **[BUILT]** downloaded readers and base models are in the engine's model store (Settings), not in
+- `training.store.shared-downloads` — **[PARTIAL]** (#8330) engine built, app part **[GAP]**: downloaded readers and base models are in the engine's model store (Settings), not in
   the project, and have no training card; the window lists them only as a step's current model or a base.
-- `training.store.make-global` — **[BUILT]** `project_models.make_global` copies a project model, card and weights, into the global store;
+- `training.store.make-global` — **[PARTIAL]** (#8330) engine built, app part **[GAP]**: `project_models.make_global` copies a project model, card and weights, into the global store;
   the project keeps its copy; an existing global id is never overwritten (`FileExistsError`); the card gains `made_global_from`.
 - `training.store.export-with-card` — **[PARTIAL]** (#8330) a model leaves as weights plus its card (what it trained on by count and origin, the
   held-out set, the scores, the licence, the place). Only a card saying `not_for_release: false` may be published
@@ -131,6 +131,14 @@ All through the real route or action, not the helper alone.
     a version trained on a compared page is refused.
   - `test_training_adopt_and_roll_back`: adopt names `{"trained": id}` in the recipe step; roll back restores the previous model.
   - `test_training_export_card_refuses_unreleased`: a card with `not_for_release` true or missing is not exported for sharing.
+
+## 6a. What the person sees
+
+- **Opens:** the Training window, from the Window menu and from a recipe step's "Train a model" button; it opens on the training tree.
+- **Empty:** a project with no checked lines shows an empty tree with one line: "No checked lines yet. Check lines to train on them." Scores are a dash.
+- **Loading:** rows show "Loading" until the tree route answers; a row never shows a zero for a score not yet measured.
+- **Error:** a failed tree read or run shows the error words and a Retry button on that row only; other rows stay usable.
+- **Acceptance:** the person opens the window, sees each step's models and versions with data counts, score against the current model, cost and place; can train, stop, compare, adopt and roll back; every row state of `training.window.states` has its words, tested in `FicheroTests/`.
 
 ## 7. Build steps
 
