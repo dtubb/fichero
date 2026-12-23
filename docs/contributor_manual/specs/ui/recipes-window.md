@@ -392,20 +392,28 @@ places: `fichero-server/tests/unit/training/` and `fichero/Tests/Unit/general/Vi
   (`recipes-window.library.one-read`) the sections are drawn from the step library with its folders and the front
   project's recipe in its Set Up store, which exist. *Test (to write):* RecipesSidebarTests,
   theSidebarIsFiveSectionsAndSearchFiltersThem.
-- `recipes-window.recipe.steps-in-order` — **[GAP]** (#6052; app; pending owner ruling, Recipes question 1) the editor
+- `recipes-window.recipe.steps-in-order` — **[PARTIAL]** (#6052; app; pending owner ruling, Recipes question 1) the editor
   opens a recipe as its steps in run order, one row each: on or off, the step's name, its ingredients, its model and
   place, its score. Add Step…, reorder, switch off and remove write through Fichero Server. A step whose ingredient
   nothing before it makes says so in a sentence under the step ("Step 6 needs a reading. Read Each Line makes one."),
   and an order the recipe check refuses is shown as its sentence, never saved silently. *Test (to write):*
   RecipeDetailTests, aRefusedOrderShowsTheChecksSentence and aMissingIngredientIsASentenceUnderTheStep.
-- `recipes-window.step.list-canvas-teach` — **[GAP]** (#6052; app; pending owner ruling, Recipes questions 1 and 4) a
+  *Built (#7706, Step 2.1):* the rows (on or off, name, ingredients, model and place, score), the recipe check's sentence
+  under its step, and switching a step off or on through the setup store. *Not built:* Add Step… and reorder (the engine
+  assembles the order and has no route to set one). The score reads "Not scored" until Stage 5 teaches one.
+- `recipes-window.step.list-canvas-teach` — **[PARTIAL]** (#6052; app; pending owner ruling, Recipes questions 1 and 4) a
   step has three views chosen by one toolbar control, List, Canvas and Teach; a step with one tool opens as the List;
   the choice is kept per step for the session. *Test (to write):* RecipesWindowTests,
   aStepWithOneToolOpensAsTheList.
-- `recipes-window.step.tools-in-a-list` — **[GAP]** (#6052; app) the List view shows a step's tools in run order, one
+- `recipes-window.step.tools-in-a-list` — **[PARTIAL]** (#6052; app) the List view shows a step's tools in run order, one
   row each with the tool's name in words, its ingredients and what it makes; choosing a row shows the tool in the
   Inspector. It draws the same step definition the canvas does and changes nothing the canvas cannot. *Test (to
   write):* StepListViewTests, theListIsTheCanvasToolsInRunOrder.
+  *Built (#7707, Step 2.2):* the List, Canvas and Teach control, a step with one tool opening as the List, the choice
+  kept per step for the session, the List in run order (a tool after the tools that feed it, others left to right), and a
+  row's tool shown in the Inspector. *Position taken:* the Teach view is the Teach tab's content until Stage 5 builds the
+  long parts; choosing a tool row leaves the step for the tool's row.
+
 - `recipes-window.step.detail-is-the-canvas` — **[GAP]** (#6052, #4882; app) the Canvas view is the existing canvas
   editor showing the step's tools wired, with every `workflows.canvas.*` behaviour unchanged; a built-in step or
   recipe is read-only with Duplicate to Edit (`workflows.canvas.locked-preset-is-read-only`). *Test (to write):*

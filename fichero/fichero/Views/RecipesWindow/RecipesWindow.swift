@@ -23,7 +23,7 @@ struct RecipesWindow: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
         } detail: {
             if let library {
-                RecipesEditorView(library: library, selection: selection)
+                RecipesEditorView(library: library, selection: selection) { selection = $0 }
                     .modifier(LibraryTreeEnvironment(library: library, windowState: windowState, executionObserver: executionObserver))
                     .environment(FeatureManager.shared)
                     .inspector(isPresented: .constant(true)) {
