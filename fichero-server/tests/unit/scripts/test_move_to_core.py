@@ -136,5 +136,5 @@ def test_promote_adds_public_and_the_memberwise_init_and_the_result_passes_the_m
 
 def test_a_tag_declared_in_the_package_tests_lets_the_suite_move(repo):
     (repo / TEST).write_text(SUITE + "@Test(.tags(.paleography)) func f() {}\n")
-    _put(repo, "fichero/fichero-core/Tests/FicheroCoreTests/TestTags.swift", "import Testing\nextension Tag {\n    @Tag static var paleography: Self\n}\n")
+    _put(repo, "fichero/fichero-core/Tests/FicheroCoreTests/CoreTestTags.swift", "import Testing\nextension Tag {\n    @Tag static var paleography: Self\n}\n")
     assert _run(repo, SRC, check=True).returncode == 0
