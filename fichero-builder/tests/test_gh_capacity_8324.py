@@ -43,6 +43,19 @@ def test_a_failure_before_the_guards_step_or_a_timeout_is_a_runner_fault_and_a_f
     assert ci.runner_fault([_job("success")]) == ""
 
 
+def test_one_job_failing_in_set_up_and_another_in_its_tests_is_a_red_not_a_runner_fault():
+    setup = _job("failure", ("Install the engine", "failure"), ("Guards", ""))
+    red = _job("failure", ("Install the engine", "success"), ("Guards", "failure"))
+    assert ci.runner_fault([setup, red]) == ""
+    assert ci.runner_fault([red, setup]) == ""
+    assert "Install the engine" in ci.runner_fault([setup, setup])
+
+
+def test_a_record_with_no_jobs_does_not_read_the_journal(monkeypatch):
+    monkeypatch.setattr(ci.journal, "read", lambda *a, **k: (_ for _ in ()).throw(AssertionError("journal read")))
+    ci.record([], "abc", ci.Cfg())
+
+
 def test_the_status_reports_minutes_and_outcomes_per_workflow_this_month():
     ts = time.strftime("%Y-%m-%dT10:00:00")
     rows = [{"ts": ts, "event": "ci", "state": "job", "kind": "actions", "workflow": "guards.yml", "minutes": 3},
