@@ -14,6 +14,13 @@ struct ModelsWindowLayoutTests {
     private let keyless = ActivityModelEntry(id: "cloud|Anthropic|claude", name: "claude", place: .cloud,
                                              provider: "Anthropic", account: .needsKey)
 
+    /// `models.search.is-the-finder` (#6588): the window whose job is search shows its field, at the top.
+    @Test("the own window shows its search field at the top; the shell's pane keeps its bottom field")
+    func searchFieldIsShown() {
+        #expect(ModelsPaneView.searchFieldEdge(ownWindow: true) == .top)
+        #expect(ModelsPaneView.searchFieldEdge(ownWindow: false) == .bottom)
+    }
+
     @Test("the sidebar is Models, then by where a model runs: Local, Shared Fichero Projects, Cloud, Clusters; then Setup")
     func sections() {
         // The catalog's providers and the set-up clusters are added to their sections from lists

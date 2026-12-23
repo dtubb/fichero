@@ -24741,6 +24741,244 @@
         }
       }
     },
+    "/api/recipes/cards/edit": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Get Card Edit",
+        "description": "A card beside the person's corrections to it (`models.card.editable`).",
+        "operationId": "get_card_edit_api_recipes_cards_edit_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardEditView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Put Card Edit",
+        "description": "Keep the person's corrections to a card; the published card stays (`card.set_edit`, audited and undoable). 404 for a card\nFichero does not ship, 422 in words for a field that cannot be edited or a value of the wrong kind.",
+        "operationId": "put_card_edit_api_recipes_cards_edit_put",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardEditView"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Revert Card Edit",
+        "description": "Revert: let the corrections go, so the published card is the one read again (`card.set_edit` with none kept).",
+        "operationId": "revert_card_edit_api_recipes_cards_edit_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardEditView"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recipes/candidates/provider-models": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Provider Model Candidates",
+        "description": "The window's search over the model lists of the cloud providers that are set up (`models.search.includes-provider-catalogs`,\nOpenRouter first): cards with provider, price per page and Usable (\"Needs a key at OpenRouter\" with no key).",
+        "operationId": "provider_model_candidates_api_recipes_candidates_provider_models_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderModelSearch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/topics": {
       "get": {
         "tags": [
@@ -70556,6 +70794,69 @@
         "title": "CapFix",
         "description": "One button a refused Start offers (`designer.budget.refusal-offers-the-fix`, #6295): served by the engine, computed by no client."
       },
+      "CardEditRequest": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "the card's id"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Fields",
+            "description": "name (short_name), note, languages, scripts, handwriting_scripts, material, licence, cer_published, memory_gb; a list field set to null means any"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "fields"
+        ],
+        "title": "CardEditRequest",
+        "description": "The person's corrections to one published card."
+      },
+      "CardEditView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "published": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Published",
+            "description": "the card's editable fields as published"
+          },
+          "edit": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Edit",
+            "description": "the person's corrections, empty when none"
+          },
+          "card": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Card",
+            "description": "the card as the runner and the recipe designer read it, edits applied"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id",
+            "description": "the audit row of an edit or revert just made; Undo reverses it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "published",
+          "edit",
+          "card"
+        ],
+        "title": "CardEditView"
+      },
       "CatalogueWorkbookRequest": {
         "properties": {
           "target_id": {
@@ -101790,6 +102091,34 @@
         ],
         "title": "ProviderListResponse",
         "description": "Envelope for a list of user-configured providers."
+      },
+      "ProviderModelSearch": {
+        "properties": {
+          "cards": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Cards",
+            "description": "a card per model: provider, price_per_page, usable, usable_words"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "a row per provider asked, saying whether it answered and why not"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cards",
+          "sources"
+        ],
+        "title": "ProviderModelSearch"
       },
       "ProviderRefCreate": {
         "properties": {

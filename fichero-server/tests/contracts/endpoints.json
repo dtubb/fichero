@@ -10209,6 +10209,64 @@
       },
       {
         "method": "GET",
+        "path": "/recipes/candidates/provider-models",
+        "operation_id": "provider_model_candidates_api_recipes_candidates_provider_models_get",
+        "summary": "Provider Model Candidates",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "q",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "ProviderModelSearch"
+      },
+      {
+        "method": "DELETE",
+        "path": "/recipes/cards/edit",
+        "operation_id": "revert_card_edit_api_recipes_cards_edit_delete",
+        "summary": "Revert Card Edit",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "CardEditView"
+      },
+      {
+        "method": "GET",
+        "path": "/recipes/cards/edit",
+        "operation_id": "get_card_edit_api_recipes_cards_edit_get",
+        "summary": "Get Card Edit",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "CardEditView"
+      },
+      {
+        "method": "PUT",
+        "path": "/recipes/cards/edit",
+        "operation_id": "put_card_edit_api_recipes_cards_edit_put",
+        "summary": "Put Card Edit",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "CardEditRequest",
+        "response_model": "CardEditView"
+      },
+      {
+        "method": "GET",
         "path": "/recipes/chain-risk",
         "operation_id": "chain_risk_api_recipes_chain_risk_get",
         "summary": "Chain Risk",

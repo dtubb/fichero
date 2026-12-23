@@ -405,7 +405,7 @@ def _live_cache_put(key: str, models: list[dict]) -> None:
     _live_catalog_cache[key] = (time.monotonic(), models)
 
 
-async def _live_openrouter_models() -> list[dict]:
+async def live_openrouter_models() -> list[dict]:
     """OpenRouter's own /models — id, name, per-token pricing, modality."""
     import httpx  # lazy, matching the route's own import discipline
 
@@ -628,7 +628,7 @@ def _openai_compatible_fetcher(provider_type: str):
 
 
 _LIVE_CATALOG_FETCHERS = {
-    "openrouter": _live_openrouter_models,
+    "openrouter": live_openrouter_models,
     "huggingface": _live_huggingface_models,
     "anthropic": _live_anthropic_models,
     "google": _live_google_models,
