@@ -279,6 +279,9 @@ def test_a_swift_try_whose_build_step_failed_stays_red_not_a_runner_fault(world,
     class BuildRed(Hosted):
         def jobs(self, run_id):
             return [{"id": 5, "name": "swift", "conclusion": "failure", "steps": [{"name": "Start the clock", "conclusion": "success"}, {"name": "Build", "conclusion": "failure"}]}]
+
+        def failed_log(self, run_id, job_id):
+            return ""
     got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "compile", ()), h=BuildRed(), scan=_clean, sleep=lambda s: None)
     assert got["state"] == "red" and got["ok"] is False and "fault" not in got, got
 
