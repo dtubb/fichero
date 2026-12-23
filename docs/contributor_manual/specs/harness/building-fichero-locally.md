@@ -1623,6 +1623,15 @@ day, checks are the queue, and what limits checks is what the runners can carry,
 are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-26 for more in flight).
 
 - `local.runners.spread-by-load` [OK] (#8426, #8425) — each check rung goes to the least-loaded declared runner that fits it, by its last runner row (load per core, free memory, reachable): the idle runners (under 0.25 load a core) keep the slot's own order, then the busier ones by load, then a runner that is unreachable or short of memory, then one whose last row is older than `ROUTE_ROW_S`. Python rungs run on the Pro as readily as the iMac; the iMac Swift test host is kept for train Swift runs. The check row names the runner. The iMac's Swift host is kept free by `local.flow.one-router`, which places a Swift run. Tests: `fichero-builder/tests/test_heavy_lock.py::test_the_next_rung_goes_to_the_idle_pro_while_the_imac_is_busy`, `fichero-builder/tests/test_heavy_lock.py::test_with_both_runners_idle_the_order_is_the_slots_own`, `fichero-builder/tests/test_heavy_lock.py::test_a_runner_with_no_fresh_row_is_not_picked_before_one_with_a_row`, `fichero-builder/tests/test_heavy_lock.py::test_a_ladder_keeps_its_own_runner_first_while_it_is_idle_and_tries_the_idlest_next`. Serves: fast.
+- `local.runners.host-down-skip` [PARTIAL → #8489] (#8489, #8477: 550 runner rows of `ssh m4: timed out after 30 s` in
+  one night for a retired Mac, and about 274 for a Pro that was offline) — after one ssh timeout, a host is marked down
+  for `runner_prep.HOST_DOWN_S` (10 minutes; `runner_prep.note_host` sets the mark from the probe's row, and an answer
+  clears it). While the mark stands, the loop's runner probe skips the host and a Swift try's gate route
+  (`try_run.gate_route`) does not try it. When the window ends, the host gets one probe, and another timeout marks it
+  again. An unreachable row that is not a timeout (no route, a refused key) leaves no mark. Not yet: retired hosts
+  leaving the committed runner list in harness.toml (the reconcile step owns that file). Tests:
+  `fichero-builder/tests/test_try_run.py::test_gate_route_skips_host_marked_down`,
+  `fichero-builder/tests/test_remote_list.py::test_a_host_whose_probe_timed_out_is_probed_once_per_window`.
 - `local.flow.check-slots-from-runners` [OK] (#6589; built 2026-11-26; on with [check].slots_from_runners (default off: [check].parallel, as before); the count reads the pinned copy's [check], as the ladders do; a host with two gate dirs is probed once) — the number of ladders that run at once is counted each tick from
   the runners, not read as a fixed number. Each runner in `[check].remote` writes one `runner` row a tick (reachable,
   cores, 1-minute load, free memory, free disk, free `/tmp`, swap in use). A host gives `[check].slots_per_runner` slots (default 1) once, however many of its gate dirs are listed in `[check].remote` and count (they share one CPU, #8091), while its
