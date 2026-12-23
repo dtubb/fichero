@@ -6335,6 +6335,14 @@ Runs that proved nothing:
   `::test_an_unknown_rule_name_starts_no_train_and_alerts_once_over_three_turns`,
   `::test_a_train_stopped_by_the_loop_is_interrupted_and_leaves_the_memory_alone`,
   `::test_a_rung_that_proves_nothing_is_red_with_the_key_off`. Serves: reliable, fast.
+  Built (#8487; 7 of the 23 app trains lost on 12-22/12-23 ended `whole-tests: NOT RUN: no check runner answered:` 2 to
+  34 s in, on the try and its retry, naming no runner: the only live Mac was loaded by the train's own Swift run, so
+  every runner was refused and none was tried): a train's head run that no runner was tried for waits for one to fit,
+  re-reading the runner rows every `machines.FIT_POLL_S` (30 s), for at most `machines.FIT_WAIT_S` (30 min) and never
+  past the train's deadline (`machines.wait_fit`). A runner that was tried and failed still ends the rung at once, and
+  so does a base run. When none fits, the NOT RUN names why each runner was refused. Tests:
+  `fichero-builder/tests/test_runner_fallback_8091.py::test_a_train_rung_every_runner_refuses_waits_for_a_fit_runner_instead_of_ending_not_run`,
+  `::test_when_no_runner_fits_within_the_wait_the_not_run_names_why_each_runner_was_refused`.
 - `local.throughput.a-run-of-no-tests-is-not-run` [OK] (#6589; built 2026-12-03) — a Swift test run that executes no case
   is NOT RUN, never red and never green; a selection that matches no test is NOT RUN naming the selection.
   `builder.selftest.swift-not-run-is-no-verdict` holds the reason code, the timeout and full-disk causes, and what the
