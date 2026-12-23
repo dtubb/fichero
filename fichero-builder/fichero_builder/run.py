@@ -464,18 +464,19 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     # file's `prompts`; a state without the count falls back to the turn count) and the last text is not the one on screen when it went out
     sent = {"prompts": -1, "text": "", "at": started, "words": "", "again": 0}
 
-    mark = {"usd": 0.0, "at": started, "n": 0}  # the session's cost and time when the current step went out (#8216)
+    mark = {"usd": 0.0, "at": started, "n": 0, "turns": 0, "c_usd": 0.0, "c_turns": 0, "c_tokens": 0, "c_first": None}  # the session's cost, turns and time when the current step went out (#8216); c_*: what earlier generations spent on it
 
     def step_done(sha: str, moved: bool, **more) -> None:
         nonlocal outstanding, base, unsaid, nudged, ended_ticks, running_nudged
         cost = watcher.cost_of(state, spend, model)
         journal.append("step", task=name, seq=seq, sha=sha, moved=moved, context=state.get("context", 0), window=spend.window, model=model,
-                       usd=round(max(cost - mark["usd"], 0.0), 4), seconds=int(procs.now() - mark["at"]),
-                       **({"tokens_first": first_commit["tokens_before_first_commit"]} if first_commit and not mark["n"] else {}),
+                       usd=round(max(cost - mark["usd"], 0.0) + mark["c_usd"], 4), seconds=int(procs.now() - mark["at"]),
+                       turns=max(state.get("turns", 0) - mark["turns"], 0) + mark["c_turns"],
+                       **({"tokens_first": mark["c_first"]} if mark["c_first"] is not None and not mark["n"] else {"tokens_first": first_commit["tokens_before_first_commit"] + mark["c_tokens"]} if first_commit and not mark["n"] else {}),
                        **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
-        mark.update(usd=cost, at=procs.now(), n=mark["n"] + 1)  # the next step's cost and time count from here
+        mark.update(usd=cost, at=procs.now(), n=mark["n"] + 1, turns=state.get("turns", 0), c_usd=0.0, c_turns=0, c_tokens=0, c_first=None)  # the next step's cost and time count from here
     retired, handoff_at = set(), []  # #8415: session files of ended sessions (never read again as a successor's, one cost row each); when each handoff happened
     stale, idle_handoffs = None, 0  # stale: the last session's (turns, tokens) until the successor's own file reads differently; idle_handoffs: in a row, no new commit
     while True:
@@ -653,12 +654,16 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 end = "parked"
                 journal.append("watch", task=name, what=f"alert: {len(handoff_at)} handoffs in {HANDOFF_WINDOW_S // 60} min: the lane stops; read the handoff and the last session before another starts")
                 break
-            journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
+            spent_now = watcher.cost_of(state, spend, model)
+            journal.append("cost", task=name, model=model, provider=provider, usd=round(spent_now, 4),
                            tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(now - started), end="handoff",
                            generation=gen, **label, **reading_of(first_commit))
             if state.get("file"):
                 retired.add(state["file"])
             stale = (state.get("turns"), state.get("tokens"))
+            mark.update(c_usd=mark["c_usd"] + max(spent_now - mark["usd"], 0.0), c_turns=mark["c_turns"] + max(state.get("turns", 0) - mark["turns"], 0),
+                        c_tokens=mark["c_tokens"] + (0 if first_commit or mark["c_first"] is not None else state.get("tokens", 0)),
+                        c_first=mark["c_first"] if mark["c_first"] is not None else first_commit["tokens_before_first_commit"] + mark["c_tokens"] if first_commit else None, usd=0.0, turns=0)  # local.report.cost-per-landing-by-step: the step keeps what this generation spent
             _live(name, 0.0)  # the cost row now holds it; the successor starts from nothing
             gen += 1
             slim_handoff(handoff, name, gen - 1)
