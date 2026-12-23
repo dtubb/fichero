@@ -149,7 +149,7 @@ def journal_row(res: dict, tid: str, mode: str, local_ok: bool | None = None) ->
     if agreed is False and (res.get("workflow") or was):
         from fichero_builder import queue
         queue.alert(tid, "hosted-swift", f"{'the hosted verdict stopped deciding: ' if was else ''}the train's Swift rung was {'green' if local_ok else 'red'} on the Mac and {res['state']} on GitHub "
-                    f"({res['workflow']} run {res['run_id']}) for the same suites: {res['detail'][:200]}", str(journal.STATE / "journal.jsonl"), ["dismiss"])
+                    f"({res.get('workflow', 'hosted')} run {res['run_id']}) for the same suites: {res['detail'][:200]}", str(journal.STATE / "journal.jsonl"), ["dismiss"])
 
 
 YML = "swift.yml"
