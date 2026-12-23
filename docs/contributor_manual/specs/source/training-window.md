@@ -27,19 +27,19 @@
 A model is trained **for a recipe step** (find lines, read a line, correct, entities, modernisation, ...), and where the step's material
 is script- or hand-specific, **for a script and a hand** (`recipes/hands.py` `HANDS`; ISO 15924 scripts).
 
-- `training.what.per-step` — **[PARTIAL]** a step is trainable when its contract says so (`stepcontract.every-step-declares-six`). Built
+- `training.what.per-step` — **[PARTIAL]** (#8330) a step is trainable when its contract says so (`stepcontract.every-step-declares-six`). Built
   paths: Kraken line reader (`start_kraken_training`, here and on Hugging Face), regions (`start_regions_training_here`), vision LoRA
   reader (`start_vision_lora_training`), modernisation student (`modernization_set`, `modernization_student`). Other steps: **[GAP]**.
-- `training.what.per-script-and-hand` — **[GAP]** a run names a step, a script and optionally a hand; the set is drawn from lines of that
+- `training.what.per-script-and-hand` — **[GAP]** (#8330) a run names a step, a script and optionally a hand; the set is drawn from lines of that
   script and hand (the line's script and hand attributes, `languages-scripts-signs.md`, `read-any-hand.md`). Today a set is drawn by
   pages and language.
-- `training.data.checked-only` — **[PARTIAL]** a line is a lesson only when it is *checked*: its counting reading was made or chosen by
+- `training.data.checked-only` — **[PARTIAL]** (#8330) a line is a lesson only when it is *checked*: its counting reading was made or chosen by
   the owner (`kraken_set.PERSON`, `source.reading.correct-a-line`, `reading.choose`), or an open model's reading that a person or a
   checker has confirmed (`check.verdict`). A closed (hosted) model's reading that nobody checked is **never** a lesson. Built: the
   person-only set (`PERSON_FLAGS`, `not_by_a_person`) and the left-out flags (`empty`, `null`, `rejected`); **[GAP]**: the open-model-checked
   path, and the explicit refusal of closed-unchecked lines with a count in the manifest (the same refusal the test corpus makes,
   `test-corpus.md` rule 3).
-- `training.data.origin-recorded` — **[PARTIAL]** each line in a set records its origin: `person` (owner), `open-model-checked` (model id
+- `training.data.origin-recorded` — **[PARTIAL]** (#8330) each line in a set records its origin: `person` (owner), `open-model-checked` (model id
   and who checked), never `closed-unchecked`. The manifest counts lines per origin (built for model vs person,
   `lines_checked_by_a_person`); the per-line origin and the open-model-checked count are **[GAP]**. The model's card carries the counts
   (`model_nodes._set_counts`).
@@ -53,25 +53,25 @@ is script- or hand-specific, **for a script and a hand** (`recipes/hands.py` `HA
 One row per step; under it, one row per model of that step; under it, one row per version. All read from engine state; the app keeps
 no copy (`../ui/training-window.md`, one mechanism).
 
-- `training.window.tree-read` — **[GAP]** `GET /training/tree` returns step -> model -> versions for the open project, built from
+- `training.window.tree-read` — **[GAP]** (#8330) `GET /training/tree` returns step -> model -> versions for the open project, built from
   `model_nodes.model_nodes`, the step contracts and the recipe's adopted ids (`{"trained": id}`). Same shape to the app, MCP and CLI.
-- `training.window.row-data` — **[PARTIAL]** each model row shows the data it would train on, counted by the engine: lines, pages,
+- `training.window.row-data` — **[PARTIAL]** (#8330) each model row shows the data it would train on, counted by the engine: lines, pages,
   hands, languages, and the held-out split (pages held out, lines held out). Built: `/training/preview` (`preview_training_set`) and
   the card's `training_set` counts; hands and languages per row **[GAP]**.
-- `training.window.score-vs-current` — **[PARTIAL]** the measured score of the model against the step's current model on the same held-out
+- `training.window.score-vs-current` — **[PARTIAL]** (#8330) the measured score of the model against the step's current model on the same held-out
   lines, CER per script and hand with its range (`measure.error.per-step-hand-project`). Built: `evaluation.py` scores trained against
   out-of-the-box readers on held-out pages under every normalisation policy and appends to the card's `evaluations`, read by
   `GET /api/evaluation/scores`. Per script and hand: **[GAP]**.
-- `training.window.cost-time` — **[PARTIAL]** cost and time estimate before the start, per place. Built: the start sheet
+- `training.window.cost-time` — **[PARTIAL]** (#8330) cost and time estimate before the start, per place. Built: the start sheet
   (`start_sheet`: `PLACES` this Mac, Hugging Face, the cluster, minutes measured from past jobs). Money for Hugging Face: shown from the
   sheet; never invented when no job has run (a dash).
 - `training.window.where-it-runs` — **[BUILT]** the row names the place: this Mac, the cluster (`acenet`), Hugging Face (`huggingface`).
   Nothing leaves the Mac until the person starts a run that needs it (`training.place.nothing-leaves-until-train`).
-- `training.window.states` — **[GAP]** a row is in exactly one state, each with its words: *no data* (no checked lines, dash score);
+- `training.window.states` — **[GAP]** (#8330) a row is in exactly one state, each with its words: *no data* (no checked lines, dash score);
   *too little data* (below the step's minimum, with the count); *ready* (data and an estimate, Train enabled); *training* (phase, elapsed,
   Stop); *trained, not measured* (a card, no evaluation); *measured* (score vs current, with the verdict); *adopted* (a recipe step names
   it); *failed* (the reason from `training_job_status`). No other state, no blank row.
-- `training.window.loove-prior` — **[GAP]** a base model with no measurement shows the Loove coverage band for the project's languages
+- `training.window.loove-prior` — **[GAP]** (#8330) a base model with no measurement shows the Loove coverage band for the project's languages
   as a prior, labelled "tokenizer coverage, not how well it reads" (`loove-coverage.md`, section 1). A measurement replaces it; the two
   are never shown as one number.
 
@@ -80,14 +80,14 @@ no copy (`../ui/training-window.md`, one mechanism).
 - `training.act.train` — **[BUILT]** start a run from the start sheet; progress is one Activity row (`training.run.one-row-in-activity`).
 - `training.act.stop` — **[BUILT]** `POST /training/jobs/{id}/cancel` (cancels the Hugging Face Job too). The run leaves no half-landed
   model: a cancelled run writes no card.
-- `training.act.compare` — **[PARTIAL]** two versions of a model (or a model and the current one), scored on the same held-out lines:
+- `training.act.compare` — **[PARTIAL]** (#8330) two versions of a model (or a model and the current one), scored on the same held-out lines:
   CER per script and per hand, and the **lines that changed** (line id, before, after, reference), best and worst first. Built: the
   evaluation job's scoring and the A/B table for readers (`training.ab.*`); the per-line changed list and per-script/hand cut: **[GAP]**.
   A version trained on a page that is in the compared set is refused with the page named (`evaluation.py` already refuses it).
-- `training.act.adopt` — **[GAP]** put a model into a recipe step as `{"trained": id}`, only when measured and the gate allows it
+- `training.act.adopt` — **[GAP]** (#8330) put a model into a recipe step as `{"trained": id}`, only when measured and the gate allows it
   (`loopstate.switch-only-when-measured-better`); one audited, undoable action that records the old model.
-- `training.act.roll-back` — **[GAP]** restore the step's previous model from the audit record. The trained model stays in the project.
-- `training.act.in-every-surface` — **[GAP]** each action is an engine route and an MCP tool; the app, MCP and the command line share it.
+- `training.act.roll-back` — **[GAP]** (#8330) restore the step's previous model from the audit record. The trained model stays in the project.
+- `training.act.in-every-surface` — **[GAP]** (#8330) each action is an engine route and an MCP tool; the app, MCP and the command line share it.
 
 ## 4. Where models live
 
@@ -98,20 +98,20 @@ no copy (`../ui/training-window.md`, one mechanism).
   the project, and have no training card; the window lists them only as a step's current model or a base.
 - `training.store.make-global` — **[BUILT]** `project_models.make_global` copies a project model, card and weights, into the global store;
   the project keeps its copy; an existing global id is never overwritten (`FileExistsError`); the card gains `made_global_from`.
-- `training.store.export-with-card` — **[PARTIAL]** a model leaves as weights plus its card (what it trained on by count and origin, the
+- `training.store.export-with-card` — **[PARTIAL]** (#8330) a model leaves as weights plus its card (what it trained on by count and origin, the
   held-out set, the scores, the licence, the place). Only a card saying `not_for_release: false` may be published
   (`project_models._may_publish`); training asks and defaults to not for release. The export action in the window and the packaged
   card file: **[GAP]**. Lines of the owner's private sources never go into an exported card, only counts.
 
 ## 5. Test-corpus link and Loove
 
-- `training.corpus.heldout-benchmark` — **[GAP]** a set of the test corpus with `split: test` (`test-corpus.md`, `set.yaml`) can be the
+- `training.corpus.heldout-benchmark` — **[GAP]** (#8330) a set of the test corpus with `split: test` (`test-corpus.md`, `set.yaml`) can be the
   benchmark of a step: the compare action takes "the project's held-out lines" or "corpus set X", and the score says which. A corpus
   set is never trained on unless `use: train` and `checked: true` (`test-corpus.md`, rule 7); a set used as benchmark is never a
   source of lessons for the model it measures.
-- `training.corpus.set-matches-step` — **[GAP]** the window offers the corpus sets whose `suits` (languages, scripts, material, hands)
+- `training.corpus.set-matches-step` — **[GAP]** (#8330) the window offers the corpus sets whose `suits` (languages, scripts, material, hands)
   match the step's script and hand (the same keys as recipes).
-- `training.corpus.loove-prior` — **[GAP]** see `training.window.loove-prior`; the prior is for choosing a base before any
+- `training.corpus.loove-prior` — **[GAP]** (#8330) see `training.window.loove-prior`; the prior is for choosing a base before any
   measurement, never a score.
 
 ## 6. Tests
