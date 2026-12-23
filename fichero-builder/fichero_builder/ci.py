@@ -151,7 +151,7 @@ def record(jobs: list[dict], sha: str, cfg: Cfg, seen: set | None = None, workfl
     `workflow` (a file name, "" when not known) says whose minutes they are (#8324)."""
     if not jobs:
         return
-    have = seen if seen is not None else {r.get("job") for r in journal.read() if r.get("event") == "ci" and r.get("state") == "job"}
+    have = seen if seen is not None else {r.get("job") for r in journal.read_cached(markers=(b'"event": "ci"',)) if r.get("event") == "ci" and r.get("state") == "job"}
     for j in jobs:
         if j.get("id") in have or j.get("status") != "completed":
             continue
