@@ -912,24 +912,12 @@ cmd_embedded() {
 
 cmd_transport() {
   # Python leg: the full round-trip matrix over UDS / HTTPS / in-memory ASGI
-  # (#4245). Swift leg: the .inMemory PythonKit transport under swift test —
-  # the acceptance test for the transport nobody was sure worked.
+  # (#4245). The Swift in-memory leg left with the transport (#7309).
   local py rc=0 verdict=""; py="$(find_python)"
   run_gated "transport-python" "${GATE_TIMEOUT_TRANSPORT:-1800}" \
     env PYTHONPATH=fichero-server/src "$py" -m pytest -rf --timeout-method=thread \
       fichero-server/tests/integration/test_transport_matrix.py \
       fichero-server/tests/integration/test_transport_round_trips.py \
-    || { rc=$?; verdict="$GATE_LAST_VERDICT"; }
-  # The in-process engine opens its app database under FICHERO_BASE_PATH. Left
-  # unset that is the machine's REAL app.duckdb, which a running Fichero holds
-  # locked (every request 500s) and which no test may ever write to. The
-  # authenticated suites skip without it, so the gate always supplies one.
-  local inmem_base; inmem_base="$(mktemp -d "${TMPDIR:-/tmp}/fichero-gate-inmem.XXXXXX")"
-  mkdir -p "$inmem_base/token"
-  run_gated "transport-swift-inmemory" "${GATE_TIMEOUT_TRANSPORT:-1800}" \
-    env FICHERO_BASE_PATH="$inmem_base" FICHERO_TOKEN_DIR="$inmem_base/token" \
-    swift test --package-path fichero/fichero-api-client \
-      --filter 'InMemoryTransportSmokeTests|TransportRoutingMatrixTests|TransportMatrixRoundTripTests' \
     || { rc=$?; verdict="$GATE_LAST_VERDICT"; }
   [[ -n "$verdict" ]] && GATE_LAST_VERDICT="$verdict"
   return "$rc"
