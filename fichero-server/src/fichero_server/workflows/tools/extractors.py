@@ -2199,6 +2199,16 @@ def _fold_for_anchor(word: str) -> str:
     return folded.casefold().strip(".,;:!?¿¡\"'“”‘’()[]{}")
 
 
+def _exact_places(page: str, quote: str) -> list[tuple[int, int]]:
+    """Every `[start, end)` where ``quote`` occurs in ``page`` code point for code point, no folding."""
+    places: list[tuple[int, int]] = []
+    idx = page.find(quote)
+    while idx >= 0:
+        places.append((idx, idx + len(quote)))
+        idx = page.find(quote, idx + 1)
+    return places
+
+
 def _fuzzy_anchor(
     page: str,
     quote: str,
@@ -3031,16 +3041,24 @@ def _write_kg_rows(
         model_paraphrase: str | None = None
         fuzzy_paraphrase: str | None = None
         unverified_source_text: str | None = None
+        anchor_state: str | None = None
+        anchor_candidates: list[list[int]] = []
         if raw_source_text:
             # Looked for in the WHOLE page (`page_text`: the grounding text, else the excerpt), never only
             # the stored excerpt, its first 500 characters: a statement later on the page was "not
             # found", so it had no span and could not rest on its line (2026-10-10).
             if page_text:
-                idx = page_text.find(raw_source_text)
-                if idx >= 0:
+                found_at = _exact_places(page_text, raw_source_text)
+                if len(found_at) == 1:
                     verbatim_source_text = raw_source_text
-                    char_start = idx
-                    char_end = idx + len(raw_source_text)
+                    char_start, char_end = found_at[0]
+                    anchor_state = "exact"
+                elif found_at:
+                    # Found more than once: which place the model meant is not known, so no offsets are
+                    # written and every candidate is kept (`etp.statement.quotation-is-checked-exactly`).
+                    verbatim_source_text = raw_source_text
+                    anchor_state = "ambiguous"
+                    anchor_candidates = [list(span) for span in found_at]
                 else:
                     # Exact substring failed. Before refuting the quote, try to
                     # anchor to the CLOSEST real span — a light paraphrase (a
@@ -3057,6 +3075,7 @@ def _write_kg_rows(
                         # We looked, and these words are not on the page. That is
                         # a refuted quote, and the reason #4494 exists.
                         model_paraphrase = raw_source_text
+                        anchor_state = "unplaced"
             else:
                 # We could NOT look — this call has no page text (the
                 # non-paginated extraction path). "Refuted" and "unchecked"
@@ -3076,6 +3095,11 @@ def _write_kg_rows(
         excerpt = verbatim_source_text or predicate or page_excerpt or None
 
         meta: dict[str, Any] = {}
+        if anchor_state:
+            # exact, ambiguous (candidates kept) or unplaced (`etp.statement.ambiguous-and-unplaced-are-outcomes`).
+            meta["anchor_state"] = anchor_state
+        if anchor_candidates:
+            meta["anchor_candidates"] = anchor_candidates
         if verb:
             meta["verb"] = verb
         if obj:
@@ -3132,7 +3156,8 @@ def _write_kg_rows(
             quote_kw = {"quotation_kind": QuotationKind.verbatim, "detect_speaker": False}
         if quote is not None:
             for key in ("source_text", "source_text_anchor", "source_text_anchor_reason",
-                        "model_paraphrase", "source_text_rejected_reason"):
+                        "model_paraphrase", "source_text_rejected_reason", "anchor_state",
+                        "anchor_candidates"):
                 meta.pop(key, None)
             meta.update(quote.meta)
             char_start, char_end = quote.start, quote.end
