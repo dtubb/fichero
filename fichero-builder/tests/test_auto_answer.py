@@ -3,6 +3,7 @@ manager/questions-pending.md and its step parks; a guard-data alert that only lo
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -182,3 +183,43 @@ def test_answer_session_routes_manager_role_by_provider_and_records_model(state,
     assert seen[0][2]["model"] == "qwen-local" and "workflow canvas" in seen[0][2]["messages"][-1]["content"]
     row = _rows("answer")[0]
     assert (row["id"], row["action"], row["provider"], row["model"]) == (aid, "send-back", "omlx", "qwen-local")
+
+
+def _cli_answer(aid, *extra):
+    from fichero_builder import __main__ as cli
+    return cli.main(["alert", aid, "send-back", "--text", "the canvas is out of scope", "--state", str(journal.STATE), *extra])
+
+
+def _started_brief(state):
+    """The brief the lane's next step starts with, through the loop's own tick."""
+    from test_queue_verb import Fake
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0]["state"], lanes[0]["cursor"] = "landed", 1
+        queue.save(lanes)
+    fake, seen = Fake(), []
+    fake.procs.start = lambda lane, step: (seen.append(Path(queue.brief_of(step)).read_text()), "proc-1")[1]
+    queue.tick_lane(queue.load()[0], fake.procs, {}, workers_n=8, push=False, out=lambda s: None)
+    assert seen, "the next step started"
+    return seen[0]
+
+
+def test_a_persons_answer_to_a_question_is_a_lane_ruling_carried_into_the_lanes_next_brief(state):
+    """local.answer.rulings-carry-to-the-lane (#8491)."""
+    assert _cli_answer(_question(state)) == 0
+    ruling = (journal.STATE / "manager" / "rulings-lane-ln.md").read_text()
+    assert "is the workflow canvas in scope?" in ruling and "the canvas is out of scope" in ruling
+    assert "the canvas is out of scope" in _started_brief(state)
+
+
+def test_a_ruling_for_the_builder_is_saved_for_every_lane(state):
+    assert _cli_answer(_question(state), "--for-builder") == 0
+    assert "the canvas is out of scope" in (journal.STATE / "manager" / "rulings-builder.md").read_text()
+    assert not (journal.STATE / "manager" / "rulings-lane-ln.md").exists()
+
+
+def test_the_answer_sessions_own_answer_is_not_a_ruling(state):
+    _question(state)
+    answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: send-back\nTEXT: out of scope")
+    assert not list((journal.STATE / "manager").glob("rulings-*"))
+

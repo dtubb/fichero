@@ -1345,7 +1345,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             bp = Path(brief_of(s))
             # alert 544: a brief written for the owner's session, made the worker's. SECURITY: only the owner's hand-written brief may
             # inline from [jail].inline_paths; a resume brief carries findings (the worker's own words) and inlines nothing
-            fixed, notes = brief_tool.for_worker(bp.read_text(), lane["id"], allow=() if s.get("resume_brief") else procs.inline_paths)
+            fixed, notes = brief_tool.for_worker(bp.read_text(), lane["id"], allow=() if s.get("resume_brief") else procs.inline_paths, rulings=waiting.rulings_for(lane["id"]))
             if notes:
                 bp.write_text(fixed)  # in place, so a fix round appends to the same text
                 journal.append("queue", lane=lane["id"], step=s["step"], state="brief-inlined", detail="; ".join(notes)[:300])

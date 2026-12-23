@@ -11,7 +11,7 @@ from pathlib import Path
 
 import json
 
-from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, work
+from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, waiting, work
 from fichero_builder import run as run_mod
 
 # `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
@@ -245,7 +245,7 @@ def main(argv=None) -> int:
     rl.add_argument("--mac", default="local", help="candidate machines for the Mac chain, comma-separated, first usable wins"), rl.add_argument("--ios", default="local"), rl.add_argument("--check-runner", default="local")
     rl.add_argument("--floor-gb", type=int, default=60, help="the free disk a runner needs")
     al = sub.add_parser("alert", help="answer one alert row (dev-workflows.run.loop-alerts): retry | park | ask-owner, or approve | send-back for needs-maintainer")
-    al.add_argument("id"), al.add_argument("action"), al.add_argument("--text", default="", help="send-back of a worker's question: the answer")
+    al.add_argument("id"), al.add_argument("action"), al.add_argument("--text", default="", help="send-back of a worker's question: the answer"), al.add_argument("--for-builder", action="store_true", help="the answer is a ruling for every lane, not only the step's (#8491)")
     al.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     al.add_argument("--gh", default="gh"), al.add_argument("--root", default=str(Path.cwd()), help="the checkout gh runs from (ask-owner)")
     bd = sub.add_parser("build", help="the dev DMG through the project's own script, as the owner: one journal row, the DMG's path and pass or fail; a full release is refused")
@@ -438,6 +438,8 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         rc, msg = queue.answer(a.id, a.action, gh=a.gh, cwd=a.root, text=a.text)
+        if rc == 0 and a.action == "send-back" and (f := waiting.save_ruling(a.id, a.text, a.for_builder)):  # a person's answer is a ruling (#8491)
+            msg += f"; saved as a ruling in {Path(f).name}"
         print(msg)
         return rc
     if a.cmd == "heavy":

@@ -4,9 +4,12 @@ like BLOCKED), `tool` (a transient tool or environment failure: one fresh-sessio
 from __future__ import annotations
 
 import re
+import time
+from pathlib import Path
 
 from fichero_builder import journal
 
+RULINGS_HEAD, RULINGS_END = "--- Rulings for this lane (a person's answers to earlier questions; they hold) ---", "--- end of rulings ---"
 SESSION_ID = re.compile(r"[0-9A-Za-z-]{8,64}")  # a Claude session id (the session file's name); the row is the worker's: nothing else is kept
 
 KINDS = ("dependency", "tool", "brief", "owner")
@@ -54,3 +57,34 @@ def note_session(s: dict, row: dict | None) -> dict | None:
     if row and SESSION_ID.fullmatch(str(row.get("session") or "")):
         s["claude_session"] = row["session"]
     return row
+
+
+def _ruling_file(lane_id: str, builder: bool) -> Path:
+    return journal.STATE / "manager" / ("rulings-builder.md" if builder else f"rulings-lane-{lane_id}.md")
+
+
+def save_ruling(alert_id: str, text: str, builder: bool = False) -> str:
+    """local.answer.rulings-carry-to-the-lane (#8491): a person's send-back answer to a `WAITING:` alert is one line in the lane's (or the
+    builder's) rulings file, which every later brief of that lane carries. Returns the file, or '' for an alert that is not a question."""
+    a = next((r for r in reversed(journal.rows()) if r.get("event") == "alert" and r.get("id") == alert_id), None)
+    if a is None or not str(a.get("what", "")).startswith("WAITING:") or not text.strip():
+        return ""
+    f = _ruling_file(a["lane"], builder)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with f.open("a") as fh:
+        fh.write(f"- {time.strftime('%Y-%m-%d')} {a['lane']} {a['step']}: {a['what'].removeprefix('WAITING:').strip()[:300]} -> {' '.join(text.split())[:600]}\n")
+    return str(f)
+
+
+def rulings_for(lane_id: str) -> str:
+    """The builder's and the lane's rulings, as saved ('' with none)."""
+    return "".join(f.read_text() for f in (_ruling_file(lane_id, True), _ruling_file(lane_id, False)) if f.is_file())
+
+
+def with_rulings(text: str, rulings: str) -> str:
+    """The brief with one rulings block at its end, the old block replaced; unchanged with no rulings."""
+    if not rulings.strip():
+        return text
+    base = re.sub(rf"\n*{re.escape(RULINGS_HEAD)}.*?{re.escape(RULINGS_END)}\n?", "\n", text, flags=re.S).rstrip("\n")
+    return f"{base}\n\n{RULINGS_HEAD}\n{rulings.rstrip()}\n{RULINGS_END}\n"
+
