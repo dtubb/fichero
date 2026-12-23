@@ -570,6 +570,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/models/knowledge.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/letterforms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/node_aliases.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/node_prototypes.py
+$(SRCROOT)/../fichero-server/src/fichero_server/models/packed_words.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/prototype_schema.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/prototype_template.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/reading_orders.py
