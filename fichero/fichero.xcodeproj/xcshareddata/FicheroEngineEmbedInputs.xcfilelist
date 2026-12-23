@@ -424,6 +424,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/llm/cloud_pages.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/egress.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/failed_fetches.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/failure.py
+$(SRCROOT)/../fichero-server/src/fichero_server/llm/hf_listing_prices.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/kraken_runtime.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/kraken_script_defaults.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/lang_detect.py
@@ -662,6 +663,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/stages.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/start.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/step_choices.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/step_memory.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/step_model.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/suggestions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/table.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/topics.py
