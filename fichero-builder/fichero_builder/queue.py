@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait
+from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -4694,8 +4694,8 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         hosts: dict = {}
         for name in check_tool._runners(cfg):
             hosts.setdefault(name.partition(":")[0], []).append(name)
-        for names in hosts.values():
-            row = probe(names[0])  # the host's row
+        for host, names in ((h, n) for h, n in hosts.items() if not runner_prep.host_down(h)):  # #8489: a timed-out host, once per window
+            row = runner_prep.note_host(host, probe(names[0]))  # the host's row
             if DISK_FLOOR_GB[0] and row.get("free_gb") is not None and row["free_gb"] < DISK_FLOOR_GB[0]:  # local.check.gate-run-sweep
                 try:
                     check_tool.sweep_gate_runs(names[0], cfg.run_keep_h)

@@ -172,3 +172,22 @@ def python_watch(name: str, row: dict, prev: dict | None = None) -> None:
     if row.get("python_ok") is False and (prev or {}).get("python_ok") is not False:
         from fichero_builder import check_tool as ct
         ct._rung_alert("gate-no-interpreter", f"the gate {name} has no interpreter: no check is sent there until it is provisioned (runner_prep)"[:300])
+
+
+HOST_DOWN: dict = {}  # host -> when an ssh to it timed out (local.runners.host-down-skip, #8489)
+HOST_DOWN_S = 600  # 2026-12-23: 550 `ssh m4: timed out after 30 s` rows in one night; a timed-out host is tried once per this window
+
+
+def host_down(host: str) -> bool:
+    """Did an ssh to `host` time out less than HOST_DOWN_S ago? Its probe and its gate tries wait for the window to end."""
+    t = HOST_DOWN.get(host)
+    return t is not None and time.time() - t < HOST_DOWN_S
+
+
+def note_host(host: str, row: dict) -> dict:
+    """A probe's `row` for `host`: a timeout marks the host down, an answer clears the mark; the row, unchanged."""
+    if row.get("reachable"):
+        HOST_DOWN.pop(host, None)
+    elif "timed out" in (row.get("detail") or ""):
+        HOST_DOWN[host] = time.time()
+    return row

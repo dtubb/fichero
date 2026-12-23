@@ -313,8 +313,8 @@ def gate_route(repo: str, head: str, pinned: str, kind: str, ids: list[str], cfg
     GATE_WAIT_S builds the head's tree in its own `worker-tree` / `derived-worker-test` (as `builder worker-swift-test` does), never a
     train's tree. (result as fetch_swift gives it, where) or (None, "") when no gate is free or reachable (an offline Pro is not free)."""
     from dataclasses import replace
-    from fichero_builder import check_tool
-    hosts = [x for x in dict.fromkeys([cfg.worker_test_remote, *cfg.build_remotes]) if x and x != "local"]
+    from fichero_builder import check_tool, runner_prep
+    hosts = [x for x in dict.fromkeys([cfg.worker_test_remote, *cfg.build_remotes]) if x and x != "local" and not runner_prep.host_down(x.partition(":")[0])]
     if not hosts or not cfg.swift_tests:
         return None, ""
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")

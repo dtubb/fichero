@@ -262,3 +262,23 @@ def test_a_swift_macro_expansion_error_is_a_source_error_not_runner_trouble():
     assert check_tool.SOURCE_ERROR.search(tail)
     assert not check_tool.runner_trouble({"stdout_tail": "macro expansion #expect:2:3: error: call can throw but is not marked with 'try'"})
     assert check_tool.runner_trouble({"stdout_tail": "ld: error: Could not resolve"})
+
+
+def test_a_host_whose_probe_timed_out_is_probed_once_per_window(tmp_path, monkeypatch):
+    """local.runners.host-down-skip (#8489): 550 rows of `ssh m4: timed out after 30 s` in a night; after one, the host waits HOST_DOWN_S."""
+    from fichero_builder import queue, runner_prep, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    for k, v in (("RUNNERS", {}), ("PROBING", [None]), ("PROBED_AT", [0.0])):
+        monkeypatch.setattr(queue, k, v)
+    monkeypatch.setattr(work, "SLOTS", [0])
+    monkeypatch.setattr(runner_prep, "HOST_DOWN", {})
+    (tmp_path / "harness.toml").write_text('[check]\nparallel = 4\nremote = ["imac:~/g", "m4:~/g"]\n')
+    probed = []
+    probe = lambda n: probed.append(n) or ({"runner": n, "reachable": False, "detail": "ssh m4: timed out after 30 s"} if n.startswith("m4") else  # noqa: E731
+                                           {"runner": n, "reachable": True, "cores": 8, "load": 1.0, "free_ram_gb": 8.0, "free_gb": 50.0})
+    queue.count_slots(tmp_path, probe=probe, now=1000.0)
+    queue.count_slots(tmp_path, probe=probe, now=1000.0 + queue.RUNNER_ROW_S)
+    assert probed == ["imac:~/g", "m4:~/g", "imac:~/g"], "m4 is skipped inside its window"
+    runner_prep.HOST_DOWN["m4"] -= runner_prep.HOST_DOWN_S
+    queue.count_slots(tmp_path, probe=probe, now=1000.0 + 2 * queue.RUNNER_ROW_S)
+    assert probed[3:] == ["imac:~/g", "m4:~/g"], "one probe when the window ends"
