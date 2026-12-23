@@ -647,8 +647,38 @@ def do_check(a, repo: str, branch: str, head: str, ladder: str, partial: tuple |
     return r
 
 
+def spec_untouched(repo: str, head: str) -> list[str]:
+    """local.review.pre-review-spec-check (#8481): the `Behaviour: <id>` trailer ids of the range whose spec bullet the range does not
+    change (its tag, a Built note or a test path counts). The review checklist makes that a finding, so it never reaches a paid review."""
+    base = _git(repo, "merge-base", head, f"origin/{client.land_branch()}").stdout.strip()
+    if not base:
+        return []
+    ids = landed.BEHAVIOUR_ID.findall(_git(repo, "log", "--format=%B", f"{base}..{head}").stdout)
+    out = _git(repo, "diff", "-U0", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, head, "--", str(landed.SPECS)).stdout
+    added: dict[str, set[int]] = {}  # spec file -> the line numbers (in head) the range added
+    cur = ""
+    for ln in out.splitlines():
+        if ln.startswith("+++ "):
+            cur = ln[6:] if ln.startswith("+++ b/") else ""
+        elif m := re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", ln):
+            first, n = int(m.group(1)), int(m.group(2) if m.group(2) is not None else 1)
+            added.setdefault(cur, set()).update(range(first, first + n) if n else (first,))  # a pure deletion marks the line it follows
+    touched = set()  # a bullet is what `landed.bullet_spans` says (the landing's rule), so a note on an indented continuation line counts
+    for f, nums in added.items():
+        if not f:  # a deleted spec file
+            continue
+        for bid, span in landed.bullet_spans(_git(repo, "show", f"{head}:{f}").stdout.splitlines()):
+            if any(n in nums for n in range(span.start + 1, span.stop + 1)):
+                touched.add(bid)
+    return sorted(set(ids) - touched)
+
+
 def do_review(a, repo: str, head: str, ladder: str, verdicts: str, model: str, holder: dict | None = None) -> tuple[bool, str]:
-    """The review script; with `holder`, its process is kept there so a later red rung can kill it (speed 2)."""
+    """The review script; with `holder`, its process is kept there so a later red rung can kill it (speed 2). A `Behaviour:` trailer whose
+    spec bullet is unchanged is refused first, with no reviewer call (#8481)."""
+    if missing := spec_untouched(repo, head):
+        return False, ("NOT READY: the spec bullet of " + ", ".join(f"`{i}`" for i in missing) + " is unchanged in this step. Edit it before DONE: set its tag "
+                       "to [OK] (or [PARTIAL] if not all built) and add a Built note; or drop the `Behaviour:` trailer if the commit builds no behaviour.")
     key = f"review {head[:9]}"
     journal.append("activity", kind="review", key=key, state="start", lane=a.name, model=model)  # which reviewer (6a)
     argv = [sys.executable, "-B", str(client.script(a.pinned, "harness_review.py", SCRIPTS / "harness_review.py")), repo, head, "--pinned", a.pinned, "--verdicts", verdicts, "--ladder", ladder, "--model", model]
