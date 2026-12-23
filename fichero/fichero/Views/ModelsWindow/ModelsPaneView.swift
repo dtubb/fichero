@@ -1,5 +1,4 @@
 import FicheroAPIClient
-import FicheroCore
 import SwiftUI
 
 /// The Models and Providers window's pane (`models.window.is-activitys-shape`, #6588): a source list (This Mac, Places, Work),
