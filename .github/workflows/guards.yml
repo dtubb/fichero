@@ -58,11 +58,13 @@ jobs:
           # overlay: to here
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: false  # the batch's own code runs in this job: setup-uv saves nothing; any cache this job could write lands in builder/guards' scope, which no workflow restores
+          enable-cache: true  # restore only: the uv cache tests.yml seeds on integration, keyed on uv.lock
+          save-cache: false  # the batch's own code runs in this job: it never writes a cache
+          cache-dependency-glob: fichero-server/uv.lock
           python-version: '3.12'
       - name: Install the engine
         working-directory: fichero-server
-        run: uv sync --frozen --all-extras
+        run: uv sync --frozen  # guards need the base dependencies only, not the extras
       - name: Guards
         run: |
           uv run --project fichero-server --frozen --no-sync python - <<'DRIVER'

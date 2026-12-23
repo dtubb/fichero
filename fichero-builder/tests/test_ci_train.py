@@ -360,7 +360,7 @@ def test_the_guards_workflow_needs_no_secret_and_runs_only_when_dispatched():
     assert "workflow_dispatch:" in on and "push:" not in on and "pull_request" not in on, "only the loop's dispatch starts it: fork-safe"
     assert "secrets." not in wf and "permissions:\n  contents: read" in wf
     assert "persist-credentials: false" in wf, "no token is left in the checkout the batch's code runs in"
-    assert "enable-cache: false" in wf and "actions/cache" not in wf, "the batch's code runs here: nothing it writes is saved in the land branch's cache"
+    assert "enable-cache: true" in wf and "save-cache: false" in wf and "actions/cache" not in wf, "the batch's code runs here: it restores the integration-seeded uv cache and saves nothing"
     assert "run-name: guards ${{ inputs.key }}" in wf
     assert "${{ inputs." not in wf.split("steps:", 1)[1], "inputs reach the scripts as environment variables, never spliced into a shell line"
 

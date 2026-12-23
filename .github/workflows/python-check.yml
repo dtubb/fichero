@@ -8,7 +8,7 @@ name: Python check
 # passes there (OWED-GREEN); "python (head N/M)" runs its share of the paths on the head and fails with pytest's FAILED lines. #8091:
 # the "plan" job deals the paths (dirs file by file) by test count to as few head legs as keep each near 600 tests (at most 12), with
 # this workflow's own scripts/ci_shard_tests.py, so a big owed dir is minutes, not half an hour, and a small check is still one leg.
-# Read-only token, no secrets, nothing cached (the batch's own code runs here).
+# Read-only token, no secrets, the uv cache is restored and never saved (the batch's own code runs here).
 on:
   workflow_dispatch:
     inputs:
@@ -111,7 +111,9 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         if: env.FILES != ''
         with:
-          enable-cache: false
+          enable-cache: true  # restore only: the uv cache tests.yml seeds on integration, keyed on uv.lock
+          save-cache: false  # the batch's own code runs here: it never writes a cache
+          cache-dependency-glob: fichero-server/uv.lock
           python-version: '3.12'
       - name: Install the engine
         if: env.FILES != '' && contains(env.FILES, 'fichero-server/')

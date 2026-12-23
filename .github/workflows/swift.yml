@@ -51,6 +51,7 @@ jobs:
       DERIVED: ${{ github.workspace }}/.ci/DerivedData
       PACKAGES: ${{ github.workspace }}/.ci/SourcePackages
       MODE: ${{ inputs.mode || 'tests' }}
+      CACHE_MODE: ${{ inputs.mode == 'ios-sim' && 'ios-sim' || 'macos' }}  # compile and tests run the same build-for-testing: one DerivedData
       ONLY: ${{ inputs.only }}
     steps:
       - uses: actions/checkout@v7
@@ -81,10 +82,10 @@ jobs:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
           restore-keys: |
-            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
-            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-
+            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+            swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_MODE }}-
       - name: Restore source mtimes for unchanged files
         if: steps.xcode.outputs.available == 'true'
         run: |
@@ -151,4 +152,4 @@ jobs:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
