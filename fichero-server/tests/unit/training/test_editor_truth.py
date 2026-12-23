@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from fichero_server.db.app import get_app_db
 from fichero_server.models import DocType, Document
 from fichero_server.models.knowledge import ProvenanceKind
 from fichero_server.models.segments import SegmentPass
@@ -29,20 +28,20 @@ def folder(db):
     return made
 
 
-def _roles(db, **roles) -> dict[str, str]:
+def _roles(db, app_db, **roles) -> dict[str, str]:
     """Each named person as an account holding the role; their ids."""
     path = normalize_library_path(Path(db.path).parent)
     ids = {}
     for name, role in roles.items():
-        user = get_app_db().create_user(username=name, display_name=name, password_hash="x")
-        get_app_db().set_library_role(user_id=user.id, library_path=path, role=role)
+        user = app_db.create_user(username=name, display_name=name, password_hash="x")
+        app_db.set_library_role(user_id=user.id, library_path=path, role=role)
         ids[name] = user.id
     return ids
 
 
-def test_a_non_editors_correction_is_listed_and_trains_nothing(client, db, tmp_path, folder):
+def test_a_non_editors_correction_is_listed_and_trains_nothing(client, db, app_db, tmp_path, folder):
     from fichero_server.training.editor_truth import editors_ground_truth
-    who = _roles(db, ed="editor", visitor="viewer")
+    who = _roles(db, app_db, ed="editor", visitor="viewer")
     _page_by(db, tmp_path, "mine", folder, who["ed"])
     _page_by(db, tmp_path, "theirs", folder, who["visitor"])
     truth = editors_ground_truth(db, Path(db.path).parent)
