@@ -184,9 +184,12 @@ def start(db: Any, request: ReadAtScaleRequest, *, started_by: str,
     # no token (or key): refused here, by name
     step = resolve_step(request, bucket=getattr(target, "bucket", None))
     if request.target == TARGET:  # at least one Job's most, the shards are not counted yet (#8391)
-        from fichero_server.training.job import _within_the_cap
+        from fichero_server.training.job import OverTheCap, _within_the_cap
 
-        _within_the_cap(db, target.price_per_hour(request.flavor), request.timeout, "reading")
+        try:
+            _within_the_cap(db, target.price_per_hour(request.flavor), request.timeout, "reading")
+        except OverTheCap as over:
+            raise PagesMayNotLeave(str(over)) from over  # this module's refusal, which its routes map
     detail = {"request": request.model_dump(), "step": step, "stage": list(stage), "flavor": request.flavor,
               "price_per_hour_usd": target.price_per_hour(request.flavor),
               "yes": {"by": started_by, "at": _now(), "to": request.target}, "phase": "waiting"}
