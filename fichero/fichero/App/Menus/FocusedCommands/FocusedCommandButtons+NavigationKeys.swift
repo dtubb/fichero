@@ -30,7 +30,29 @@ struct ReaderZoomActionsKey: FocusedValueKey {
     typealias Value = ImageZoomActions
 }
 
+/// The File menu's seven window-scoped actions as ONE focused value (#8469). Seven separate `@FocusedValue` reads in each of
+/// the three File command groups (21 per update) made SwiftUI rebuild File > New on every scene change and re-enter the
+/// scene update at launch; the window publishes this once and the menu reads it once.
+struct FileMenuActions {
+    var openLibrary: FocusedLibraryAction?
+    var newLibrary: FocusedLibraryAction?
+    var newWindow: FocusedLibraryAction?
+    var newTab: FocusedLibraryAction?
+    var duplicateWindow: FocusedLibraryAction?
+    var saveLibrary: FocusedLibraryAction?
+    var closeLibrary: FocusedLibraryAction?
+}
+
+struct FileMenuActionsKey: FocusedValueKey {
+    typealias Value = FileMenuActions
+}
+
 extension FocusedValues {
+    var fileMenuActions: FileMenuActions? {
+        get { self[FileMenuActionsKey.self] }
+        set { self[FileMenuActionsKey.self] = newValue }
+    }
+
     var imageZoomActions: ImageZoomActionsKey.Value? {
         get { self[ImageZoomActionsKey.self] }
         set { self[ImageZoomActionsKey.self] = newValue }
@@ -56,44 +78,9 @@ extension FocusedValues {
         set { self[SidebarSelectionInfoKey.self] = newValue }
     }
 
-    var openLibraryAction: OpenLibraryActionKey.Value? {
-        get { self[OpenLibraryActionKey.self] }
-        set { self[OpenLibraryActionKey.self] = newValue }
-    }
-
-    var newWindowAction: NewWindowActionKey.Value? {
-        get { self[NewWindowActionKey.self] }
-        set { self[NewWindowActionKey.self] = newValue }
-    }
-
-    var newTabAction: NewTabActionKey.Value? {
-        get { self[NewTabActionKey.self] }
-        set { self[NewTabActionKey.self] = newValue }
-    }
-
-    var newLibraryAction: NewLibraryActionKey.Value? {
-        get { self[NewLibraryActionKey.self] }
-        set { self[NewLibraryActionKey.self] = newValue }
-    }
-
-    var duplicateWindowAction: DuplicateWindowActionKey.Value? {
-        get { self[DuplicateWindowActionKey.self] }
-        set { self[DuplicateWindowActionKey.self] = newValue }
-    }
-
     var setUpProjectAction: SetUpProjectActionKey.Value? {
         get { self[SetUpProjectActionKey.self] }
         set { self[SetUpProjectActionKey.self] = newValue }
-    }
-
-    var saveLibraryAction: SaveLibraryActionKey.Value? {
-        get { self[SaveLibraryActionKey.self] }
-        set { self[SaveLibraryActionKey.self] = newValue }
-    }
-
-    var closeLibraryAction: CloseLibraryActionKey.Value? {
-        get { self[CloseLibraryActionKey.self] }
-        set { self[CloseLibraryActionKey.self] = newValue }
     }
 
     var runWorkflowOnSelection: RunWorkflowOnSelectionKey.Value? {
