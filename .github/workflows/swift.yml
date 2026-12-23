@@ -83,7 +83,14 @@ jobs:
         if: steps.xcode.outputs.available == 'true'
         timeout-minutes: 10
         # the macOS modes never boot a simulator; ios-sim builds for the generic destination, which needs the SDK, not a runtime
-        run: scripts/ci_free_disk.sh "$([ "$MODE" = ios-sim ] && echo keep-simulators || true)"
+        run: |
+          # the head under test may predate the script (a worker's try): take it from this workflow's own commit (#8489)
+          s=scripts/ci_free_disk.sh
+          if [ ! -x "$s" ]; then
+            s="$RUNNER_TEMP/ci_free_disk.sh"
+            git fetch -q --depth 1 origin "$GITHUB_SHA" && git show FETCH_HEAD:scripts/ci_free_disk.sh > "$s" && chmod +x "$s" || s=""
+          fi
+          if [ -n "$s" ]; then "$s" "$([ "$MODE" = ios-sim ] && echo keep-simulators || true)"; else echo "::warning title=Disk not freed::no scripts/ci_free_disk.sh at the head or at $GITHUB_SHA"; fi
       - name: Cache hour
         id: hour
         if: steps.xcode.outputs.available == 'true'
