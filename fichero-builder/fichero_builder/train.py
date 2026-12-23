@@ -1448,15 +1448,21 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does
             side = None
             if name == "swift-tests" and hosted and not only:
-                if (hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room)) or hosted_swift.deciding():
-                    res_h = hosted_run(cand, sel)  # every Mac's build slots are taken, or ten report rows agreed (ci.hosted-decides-after-agreement): the hosted run is the rung
-                    hosted_swift.journal_row(res_h, tid, "decide" if hosted_swift.deciding() else "rung")
+                pre = None
+                if hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room):
+                    res_h = hosted_run(cand, sel)  # every Mac's build slots are taken: the hosted run is the rung
+                    hosted_swift.journal_row(res_h, tid, "rung")
                     return hosted_swift.as_rung(res_h)
-                if hosted[0].hosted_swift in ("report", "report-yml"):
+                if hosted[0].hosted_swift in ("report", "report-yml") and hosted_swift.deciding():
+                    pre = hosted_run(cand, sel)  # ten report rows agreed (ci.hosted-decides-after-agreement): a hosted green is the rung
+                    if pre["state"] == "green":
+                        hosted_swift.journal_row(pre, tid, "decide")
+                        return hosted_swift.as_rung(pre)
+                if hosted[0].hosted_swift in ("report", "report-yml"):  # also a deciding run that was not green: the Macs run and the report row below carries both verdicts
                     mac_done, mac = threading.Event(), {}
 
                     def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it
-                        res_h = hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel)
+                        res_h = pre or (hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel))
                         mac_done.wait()
                         hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     side = threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")

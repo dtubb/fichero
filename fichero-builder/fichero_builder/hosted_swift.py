@@ -128,13 +128,9 @@ def as_rung(res: dict) -> tuple[bool | None, str]:
     return None, f"swift-tests: NOT RUN: {head}"
 
 
-DECIDE_AFTER = 10  # ci.hosted-decides-after-agreement: agreeing report rows in a row before the hosted verdict is authoritative
-
-
 def deciding() -> bool:
-    """ci.hosted-decides-after-agreement: the last DECIDE_AFTER report rows that carry both verdicts all agree. One disagreement among them is report mode again."""
-    seen = [r["agreed"] for r in journal.read() if r.get("event") == "ci" and r.get("state") == "hosted-swift" and r.get("mode") == "report" and r.get("agreed") is not None]
-    return len(seen) >= DECIDE_AFTER and all(seen[-DECIDE_AFTER:])
+    """ci.hosted-decides-after-agreement: ten `hosted-swift` report rows in a row with both verdicts, all agreeing."""
+    return journal.deciding("hosted-swift", "agreed")
 
 
 def journal_row(res: dict, tid: str, mode: str, local_ok: bool | None = None) -> None:

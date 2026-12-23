@@ -114,6 +114,16 @@ def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = Non
         return list(c[2])
 
 
+DECIDE_AFTER = 10  # ci.hosted-decides-after-agreement: agreeing report rows in a row before a hosted verdict is authoritative
+
+
+def deciding(state: str, key: str) -> bool:
+    """ci.hosted-decides-after-agreement: the last DECIDE_AFTER `ci` rows of `state` that carry both verdicts (`key` is not None) all
+    agree (`key` True). One disagreement among them is report mode again. Reads only the rows of `state`, cached."""
+    seen = [r[key] for r in read_cached(markers=(f'"state": "{state}"'.encode(),), keep=lambda r: r.get("event") == "ci" and r.get("state") == state and r.get(key) is not None)]
+    return len(seen) >= DECIDE_AFTER and all(seen[-DECIDE_AFTER:])
+
+
 def open_intents() -> list[dict]:
     """Intent lines with no matching done line: side effects to reconcile against the world on resume."""
     key = lambda e: (e["task"], e["what"], e.get("ref", ""))  # noqa: E731

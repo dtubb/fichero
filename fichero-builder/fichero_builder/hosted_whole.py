@@ -30,13 +30,9 @@ def mode(pinned) -> str:
         return "off"
 
 
-DECIDE_AFTER = 10  # ci.hosted-decides-after-agreement: agreeing report rows in a row before a hosted green stands for the Macs' run
-
-
 def deciding() -> bool:
-    """The last DECIDE_AFTER `train-python-report` rows that carry both verdicts all agree; one disagreement among them is report mode again."""
-    seen = [r["agree"] for r in journal.read() if r.get("event") == "ci" and r.get("state") == "train-python-report" and r.get("agree") is not None]
-    return len(seen) >= DECIDE_AFTER and all(seen[-DECIDE_AFTER:])
+    """ci.hosted-decides-after-agreement: ten `train-python-report` rows in a row with both verdicts, all agreeing."""
+    return journal.deciding("train-python-report", "agree")
 
 
 def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, paths: list[str]) -> tuple:
