@@ -53,7 +53,7 @@ catalogue description's language) is that fact, held once.
 | A node's prototype, its fields, the value cascade, who set a value | `attributes-and-prototypes.md` (`proto.*`) | records declared by a folder's prototype; the kinds of record shipped (section C) |
 | A question set over a collection; entries cut from lines; a step that answers a prototype's fields | `structured-data.md` (`structured.*`) | nothing beyond the links of section C |
 | A catalogue description's fields; proposed then confirmed | `cataloguing.md`, `catalogue-export.md` (`catalogue.*`) | a description's language and access points feeding the unit (section D) |
-| Recipes, the Start plan, a run on a folder, a step run again | `models-chains-and-projects.md` (`source.recipe.*`, `source.resolve.one-cascade`, `source.profile.*`), `recipes-run.md` | a folder's own recipe; a recipe named for one run (section A) |
+| Recipes, the Start plan, a run on a folder, a step run again | `models-chains-and-projects.md` (`source.recipe.*`, `source.resolve.one-cascade`, `source.profile.*`), `recipes-run.md`, `recipe-designer.md`, `recipes-run-by-themselves.md` | a folder's own recipe; a recipe named for one run (section A) |
 | Hands | `../source-model/hands.md` (`hands.*`) | hands as a fact on the chain (section B) |
 | The Recipes window | `../ui/recipes-window.md` | nothing; its Run… is one of section A's doors |
 
