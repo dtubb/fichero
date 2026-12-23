@@ -52,6 +52,7 @@ DISK_THIN_GB: list = [8.0]  # [loop].disk_thin_gb: the bytes (in GB) asked of `t
 THINNED_AT: list = [0.0]  # when the loop last thinned local snapshots: at most once an hour
 THIN_EPISODE: list = [False]  # a low-disk episode already thinned: set when it thins, cleared when a lane passes the floor
 THIN_EVERY_S = 3600
+PARKED_WHY = "the worker was parked (a cap or a provider refusal); read the journal, then `builder queue resume`"
 PARKED: list = []  # the lanes whose worker a cap or a provider refusal parked in this tick: one alert for them all
 DISK_HELD: list = []  # the lanes the floor held in this tick; `tick` turns them into one alert, and one more when the floor clears
 STALE_H: list = [dict(stale.HOURS)]  # [loop].stale_hours.<state> over the defaults (builder-console.stale.acted-on)
@@ -1165,10 +1166,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         age_h = (_now() - s["blocked_at"]) / 3600
         if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
             h = None
-        if age_h < BLOCKED_H[0]:
+        due = s.get("why") == PARKED_WHY and procs.park_cleared(lane)  # #8259: a cap park whose reset has come needs no 4 h wait and no person
+        if age_h < BLOCKED_H[0] and not due:
             return False
-        if s.get("block_retries", 0) < 1:  # once: a fresh session on the brief plus the question
-            s["block_retries"] = 1
+        if due or s.get("block_retries", 0) < 1:  # once: a fresh session on the brief plus the question
+            s["block_retries"] = s.get("block_retries", 0) if due else 1  # a cap resume spends no retry
             q = journal.STATE / f"question-{lane['id']}-{s['step']}.txt"
             fix = journal.STATE / f"retry-{lane['id']}-{s['step']}.txt"
             fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + fix_text(s["step"], "last session",
@@ -1180,7 +1182,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 del handles[lane["id"]]
             lane["feed"] = ""
             close_alerts(lane["id"], s["step"], f"retried after {age_h:.0f} h blocked")
-            journal.append("queue", lane=lane["id"], step=s["step"], state="blocked-retry", detail=f"blocked {age_h:.0f} h: retried once in a fresh session")
+            journal.append("queue", lane=lane["id"], step=s["step"], state="park-cleared" if due else "blocked-retry",
+                           detail="parked at a cap or a provider refusal that its reset has cleared: a fresh session takes the step" if due else f"blocked {age_h:.0f} h: retried once in a fresh session")
             move(s, "done" if lane.get("kind") == "external" and s.get("head") else "queued", f"blocked {age_h:.0f} h: retried once in a fresh session")
             return True
         _park(lane, s, f"blocked {age_h:.0f} h after its retry: parked at the end of the lane")
@@ -1230,7 +1233,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 end = "gone"
             if end == "parked":
                 PARKED.append(lane["id"])
-                return block(s, "the worker was parked (a cap or a provider refusal); read the journal, then `builder queue resume`", quiet=True)
+                return block(s, PARKED_WHY, quiet=True)
             if s["state"] == "sent" and end == "gone":  # 2026-11-27: 'gone' rows said nothing; the pane's and the run's last lines
                 tail = procs.last_output(lane)
                 journal.append("queue", lane=lane["id"], step=s["step"], state="gone", tail=tail, detail="the worker's session ended 'gone'")
@@ -5319,6 +5322,13 @@ def day_cap_park_cleared(rows: list[dict], lane_id: str, day_usd: float, today: 
     return not str(last.get("ts", "")).startswith(today) or watcher.spent_today(rows, today) < day_usd
 
 
+def park_resume_due(rows: list[dict], lane_id: str, now: float) -> str:
+    """#8259: the reason ('day-cap', 'week-cap', 'provider-quota') when the lane's last park row named a `resume_at` that has come, else ''.
+    The fresh session re-reads the caps at its start, so spending authority is judged again; a park with no `resume_at` stays a person's call."""
+    last = next((r for r in reversed(rows) if r.get("event") == "watch" and r.get("task") == lane_id and str(r.get("what", "")).startswith("park")), None)
+    return last.get("reason", "") if last is not None and last.get("resume_at") and now >= float(last["resume_at"]) else ""
+
+
 FOLLOW_MIN_S = 1800.0  # [loop].follow_min_s
 
 
@@ -6195,7 +6205,8 @@ def real_procs(root) -> Procs:
             cap = float(tomllib.loads((root / "harness.toml").read_text()).get("spend", {}).get("day_usd", 0) or 0)
         except (OSError, ValueError):
             return False
-        return day_cap_park_cleared(work._shared_rows(ns(lane)), lane["id"], cap)
+        rows = work._shared_rows(ns(lane))
+        return day_cap_park_cleared(rows, lane["id"], cap) or bool(park_resume_due(rows, lane["id"], time.time()))
 
     def end_of(lane):
         return next((r["end"] for r in reversed(work._shared_rows(ns(lane))) if r.get("event") == "cost" and r.get("task") == lane["id"]

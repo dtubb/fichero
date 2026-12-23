@@ -427,11 +427,11 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             out("builder run refuses: " + b + f" (rules {started_on['rules']}, day_usd {spend.day_usd:g}, prices {started_on['prices']}: {sorted(spend.prices)})")
         return "refused"
     if (spent := _spent_today(name)) >= spend.day_usd:
-        journal.append("watch", task=name, what=f"park: today's spend {spent:.2f} USD reached the cap {spend.day_usd:.2f} before the start")
+        journal.append("watch", task=name, what=f"park: today's spend {spent:.2f} USD reached the cap {spend.day_usd:.2f} before the start", **watcher.park_resume("park: today's spend", time.time()))
         out(f"{name}: parked before the start, today's spend {spent:.2f} of {spend.day_usd:.2f} USD")
         return "parked"
     if watcher.is_metered(spend, provider) and (wk := _spent_week(provider)) >= spend.week_usd.get(provider, 0):
-        journal.append("watch", task=name, what=f"park: this week's {provider} spend {wk:.2f} USD reached the cap {spend.week_usd[provider]:.2f} before the start")
+        journal.append("watch", task=name, what=f"park: this week's {provider} spend {wk:.2f} USD reached the cap {spend.week_usd[provider]:.2f} before the start", **watcher.park_resume("park: this week's", time.time()))
         out(f"{name}: parked before the start, this week's {provider} spend {wk:.2f} of {spend.week_usd[provider]:.2f} USD")
         return "parked"
     handoff = Path(handoff) if handoff else Path(worktree) / "HANDOFF.md"
@@ -527,7 +527,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         for d in decisions:
             kind_of = d.split(":")[0]  # one row per kind of decision, not one per tick
             if kind_of not in told:
-                journal.append("watch", task=name, what=d)
+                journal.append("watch", task=name, what=d, **(watcher.park_resume(d, time.time()) if kind_of == "park" else {}))
                 out(f"{name}: {d}")
                 told.add(kind_of)
                 if kind_of == "handoff":  # the watcher delivers the word itself where it can (Pi); Claude's hook does it at the context mark

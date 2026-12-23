@@ -116,6 +116,25 @@ def spent_week(rows: list[dict], provider: str, now_ts: str) -> float:
                if r.get("event") == "cost" and r.get("provider") == provider and week_of(r.get("ts", "")) == wk)
 
 
+PROVIDER_RETRY_S = 3600  # ponytail: a quota refusal names no reset time; one fresh session an hour tests it (upgrade: read the provider's reset header)
+
+
+def park_resume(what: str, now: float) -> dict:
+    """#8259: the fields a `park` watch row carries: `reason`, and `resume_at` (epoch s), the earliest a fresh session may take the
+    step again, when the park is one a clock ends: a day cap (next local midnight), a week cap (next local Monday), a provider
+    quota refusal (PROVIDER_RETRY_S on). Any other park (provider error, generation limit, handoff loop) has no `resume_at`: a person's call."""
+    import datetime
+    t = datetime.datetime.fromtimestamp(now)
+    midnight = datetime.datetime.combine(t.date(), datetime.time()) + datetime.timedelta(days=1)
+    if what.startswith("park: today's spend"):
+        return {"reason": "day-cap", "resume_at": midnight.timestamp()}
+    if what.startswith("park: this week's"):
+        return {"reason": "week-cap", "resume_at": (midnight + datetime.timedelta(days=(7 - t.weekday() - 1) % 7)).timestamp()}
+    if what.startswith("park: the provider refused"):
+        return {"reason": "provider-quota", "resume_at": now + PROVIDER_RETRY_S}
+    return {"reason": "provider-error" if what.startswith("park: provider error") else "other"}
+
+
 def price_key(model: str) -> str:
     return re.sub(r"\[[^\]]*\]$", "", model)
 
