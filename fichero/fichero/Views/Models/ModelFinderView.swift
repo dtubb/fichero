@@ -38,6 +38,19 @@ struct ModelFinderView: View {
                     .font(.callout)
                     .foregroundStyle(.orange)
             }
+            // No card states or measures the asked script (#8373): the engine's sentence, and its bake-off offer.
+            if let gap = store.scriptGap {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(gap, systemImage: "questionmark.circle")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                        .accessibilityIdentifier("finder.scriptGap")
+                    if let offer = store.bakeoffOffer {
+                        Text(offer).font(.caption).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("finder.bakeoffOffer")
+                    }
+                }
+            }
             if store.candidates.isEmpty, !store.isLoading, store.errorMessage == nil {
                 Text(Self.nothingFound(job: query.job, sources: store.sources))
                     .font(.callout)
