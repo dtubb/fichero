@@ -11,6 +11,7 @@ anonymous opinion (the same rule `ReferenceTranscription` keeps).
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -178,6 +179,15 @@ class AgainstCorrected(BaseModel):
     reference_chars: int
 
 
+class CheckedLine(BaseModel):
+    """A person's check of a line: what they settled on, who, when, and which readers proposed it (#8492)."""
+
+    text: str
+    by: Optional[str] = Field(default=None, description="who chose or typed it")
+    at: datetime = Field(description="when")
+    proposed_by: list[str] = Field(default_factory=list, description="the readers (`model#run`) that gave it; empty: typed")
+
+
 class DisagreementLine(BaseModel):
     segment_id: str
     reference_reader: str = Field(description="the medoid reading's reader id")
@@ -187,6 +197,8 @@ class DisagreementLine(BaseModel):
     absent: list[AbsentReader] = Field(default_factory=list, description="every compared reader with no reading of this line, and why; not counted in `agreement`")
     against_corrected: list[AgainstCorrected] = Field(default_factory=list, description="where a person's correction of this line exists: each reader's error rate against it; empty otherwise")
     words: list[DisagreementWord]
+    checked: Optional[CheckedLine] = Field(default=None, description=(
+        "the newest live person's reading of this line, with its origin (#8492); null when no person has checked it"))
 
 
 class AgainstCorrectedPage(BaseModel):
@@ -424,10 +436,18 @@ def page_disagreement(db: Database, page_id: str) -> DisagreementResponse:
             page_only.setdefault(key, f"{key[0]}#{key[1]}")
     # A person's correction of a line is the corrected text the readers are measured against (never one of the readers).
     corrected: dict[str, str] = {}
+    checked_rows: dict[str, Any] = {}
     for row in sorted(every_row, key=lambda r: (r.created_at, r.id)):
         if (row.kind == "transcription" and row.segment_id in line_ids and row.level in _AS_WRITTEN_LEVELS
                 and getattr(row.provenance_kind, "value", row.provenance_kind) == "human" and (row.content or "").strip()):
             corrected[row.segment_id] = row.content
+            if row.retracted_at is None:
+                checked_rows[row.segment_id] = row
+    from fichero_server.api.routes.document.line_correction import proposed_by_of
+
+    origins = proposed_by_of(db, [row.id for row in checked_rows.values()])
+    checked = {segment_id: CheckedLine(text=row.content, by=row.created_by, at=row.created_at, proposed_by=origins.get(row.id, []))
+               for segment_id, row in checked_rows.items()}
     runs_of: dict[str, list[str]] = {}
     every_key = [*on_lines, *page_only]
     for model, run in every_key:
@@ -467,7 +487,8 @@ def page_disagreement(db: Database, page_id: str) -> DisagreementResponse:
         weighted.append((found["agreement"], len(found["text"])))
         out_lines.append(DisagreementLine(
             segment_id=line.id, reference_reader=found["reference_reader"], text=found["text"], agreement=found["agreement"],
-            similarity=[ReaderSimilarity(**x) for x in found["similarity"]], absent=absent, against_corrected=against, words=words))
+            similarity=[ReaderSimilarity(**x) for x in found["similarity"]], absent=absent, against_corrected=against, words=words,
+            checked=checked.get(line.id)))
     total = sum(w for _a, w in weighted)
     error_total = sum(w for _e, w in error_weighted)
     return DisagreementResponse(

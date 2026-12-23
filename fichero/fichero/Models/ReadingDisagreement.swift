@@ -37,6 +37,14 @@ struct ReadingDisagreement: Decodable, Equatable {
         let words: [Word]
         /// Every compared reader with no reading of this line, and why; not counted in `agreement` (#6453).
         var absent: [Components.Schemas.AbsentReader]?
+        /// A person's check of the line with its origin (#8492); nil when no person has checked it.
+        var checked: Checked?
+    }
+
+    /// What a person settled a line on, who, and which readers proposed it (empty: typed) (#8492).
+    struct Checked: Decodable, Equatable {
+        let text: String
+        var proposedBy: [String]?
     }
 
     /// One word's place on the page: its line, then its place in the line.
@@ -54,6 +62,10 @@ struct ReadingDisagreement: Decodable, Equatable {
         let text: String
         let readers: String
         let count: String
+        /// The variant as the readers gave it ("" for nothing): what choosing the row puts in the word's place (#8492).
+        var choice: String = ""
+        /// The readers (ids) that gave it: the pick's origin, `proposed_by`.
+        var readerIds: [String] = []
     }
 
     let pageId: String?
@@ -120,8 +132,25 @@ struct ReadingDisagreement: Decodable, Equatable {
         return ordered.map { _, variant in
             VariantRow(text: variant.text.isEmpty ? "(nothing)" : variant.text,
                        readers: variant.readers.map { labels[$0] ?? $0 }.joined(separator: ", "),
-                       count: "\(variant.readers.count) of \(total)")
+                       count: "\(variant.readers.count) of \(total)", choice: variant.text, readerIds: variant.readers)
         }
+    }
+
+    /// The line's text with `choice` in the word's place (`source.disagree.pick-a-candidate-with-its-origin-and-the-word-as-written`,
+    /// #8492): what a pick sends as the person's reading of the line. The engine's offsets count Unicode scalars; an empty
+    /// choice takes the word out with one of its spaces. Nil when the line or word is not there.
+    func lineText(choosing choice: String, for ref: WordRef) -> String? {
+        guard let word = word(ref), let text = lines[ref.line].text else { return nil }
+        var scalars = Array(text.unicodeScalars)
+        guard word.charStart >= 0, word.charStart <= word.charEnd, word.charEnd <= scalars.count else { return nil }
+        var start = word.charStart, end = word.charEnd
+        if choice.isEmpty {
+            if end < scalars.count, scalars[end] == " " { end += 1 } else if start > 0, scalars[start - 1] == " " { start -= 1 }
+        }
+        scalars.replaceSubrange(start..<end, with: Array(choice.unicodeScalars))
+        var out = String.UnicodeScalarView()
+        out.append(contentsOf: scalars)
+        return String(out)
     }
 
     /// The quiet rows under a word's variants: each compared reader with no reading of the line, "<label>: <why>".
@@ -201,6 +230,35 @@ enum DisagreementTint: Equatable {
         case .some: .yellow.opacity(0.35)
         case .most: .red.opacity(0.35)
         }
+    }
+}
+
+/// The word as written, for the top of its popover (#8492): a crop of the page image around the word's box, padded,
+/// in the frame the boxes were measured on; with no box for the word, the line's boxes together; with none, the line's
+/// own picture from the engine (`GET /api/segments/{id}/picture`).
+enum DisagreementCrop: Equatable {
+    case page(CGRect)
+    case line(segmentId: String)
+
+    static func of(_ disagreement: ReadingDisagreement, _ ref: ReadingDisagreement.WordRef) -> DisagreementCrop? {
+        guard disagreement.lines.indices.contains(ref.line), let word = disagreement.word(ref) else { return nil }
+        let line = disagreement.lines[ref.line]
+        func rect(_ box: [Double]?) -> CGRect? {
+            guard let box, box.count == 4, box[2] > 0, box[3] > 0 else { return nil }
+            return CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
+        }
+        let found = rect(word.bbox) ?? line.words.compactMap { rect($0.bbox) }.reduce(nil) { $0?.union($1) ?? $1 }
+        guard let found else { return .line(segmentId: line.segmentId) }
+        return .page(padded(found, within: disagreement))
+    }
+
+    /// Half the word's height of room above and below, one height either side, kept inside the image.
+    static func padded(_ rect: CGRect, within disagreement: ReadingDisagreement) -> CGRect {
+        let grown = rect.insetBy(dx: -rect.height, dy: -rect.height / 2)
+        guard let width = disagreement.imageWidth, let height = disagreement.imageHeight, width > 0, height > 0 else {
+            return grown
+        }
+        return grown.intersection(CGRect(x: 0, y: 0, width: width, height: height))
     }
 }
 
