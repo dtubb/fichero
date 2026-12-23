@@ -503,7 +503,11 @@ class FolderAccessManager {
         let root = grant.hasSuffix("/") ? grant : grant + "/"
         return libraryPaths.contains { $0 == grant || $0.hasPrefix(root) }
     }
+}
 
+// MARK: - The originals' folders
+
+@MainActor extension FolderAccessManager {
     /// The folders a project's originals are in are granted again after any restart (#6307): the post-ready sweep
     /// sends only a library's grants, so a linked project's originals outside every library read as missing. Each
     /// stored bookmark that is one of `folders` or holds one is handed to the running engine; returns how many the
