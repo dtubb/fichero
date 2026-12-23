@@ -712,6 +712,10 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `fichero-builder/tests/test_loop.py::test_a_worker_that_ends_with_waiting_is_one_ask_alert_with_the_question_and_the_step_waits`,
   `fichero-builder/tests/test_loop.py::test_a_send_back_of_a_question_with_no_answer_is_refused_and_with_one_the_answer_reaches_the_session`,
   `fichero-builder/tests/test_loop.py::test_the_console_lists_each_open_question_with_its_lane_and_step`,
+  `fichero-builder/tests/test_loop.py::test_a_waiting_of_kind_dependency_is_set_aside_like_blocked_with_no_alert`,
+  `fichero-builder/tests/test_loop.py::test_a_waiting_of_kind_tool_is_one_quiet_retry_then_an_ask`,
+  `fichero-builder/tests/test_loop.py::test_a_waiting_of_kind_tool_after_the_block_retry_is_spent_is_asked_and_leaves_no_due_flag`,
+  `fichero-builder/tests/test_loop.py::test_a_kind_word_followed_by_a_hyphen_is_a_question_not_a_kind`,
   `fichero-builder/tests/test_loop.py::test_a_retry_of_a_question_clears_it_so_a_later_send_back_of_another_alert_needs_no_answer`,
   `fichero-builder/tests/test_dry_run.py::test_a_waiting_end_message_is_one_step_row_with_the_question_and_the_session_stays`.
   Serves: reliable, with little supervision.

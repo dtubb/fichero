@@ -8,7 +8,7 @@ import re
 from fichero_builder import journal
 
 KINDS = ("dependency", "tool", "brief", "owner")
-_KIND = re.compile(rf"^({'|'.join(KINDS)})\s*[:\-]\s*(\S.*)$", re.I | re.S)
+_KIND = re.compile(rf"^({'|'.join(KINDS)})\s*:\s*(\S.*)$", re.I | re.S)
 
 
 def split(text: str) -> tuple[str, str]:

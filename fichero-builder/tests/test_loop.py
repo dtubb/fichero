@@ -1966,6 +1966,14 @@ def test_a_waiting_of_kind_tool_after_the_block_retry_is_spent_is_asked_and_leav
     assert waiting.tool_retry({"waiting": "tool: x"}, live, "m1") is True and live["tool_due"]
 
 
+def test_a_kind_word_followed_by_a_hyphen_is_a_question_not_a_kind():
+    """#8259: only `kind:` names a kind; `dependency-injection or a protocol?` stays an ask."""
+    from fichero_builder import waiting
+    for text in ("dependency-injection or a protocol here?", "tool-use budget: raise it?"):
+        assert waiting.split(text) == ("", text)
+        assert waiting.is_blocked({"waiting": text}) is False
+
+
 @pytest.mark.parametrize("text", ["owner: which cap stays?", "brief: the step contradicts its spec", "which cap stays?"])
 def test_a_waiting_of_kind_owner_or_brief_or_none_is_asked(state, text):
     _kind_row(state, text)
