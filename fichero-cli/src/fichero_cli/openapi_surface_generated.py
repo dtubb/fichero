@@ -20219,6 +20219,23 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("the-project-s-tree-each-row-s-state-and-the-editors-truth", hidden=True)
+    @target_app.command("tree")
+    def training_tree_get(
+        ctx: typer.Context,
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """The project's training tree: each row's state and the editors' truth (GET /api/training/tree)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/training/tree"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("train-a-vision-model-with-lora-on-hugging-face-jobs-landed-here-as-mlx", hidden=True)
     @target_app.command("start-vision-lora")
     def training_start_vision_lora_post(

@@ -402,6 +402,28 @@ async def trained_model_inspector(
     return TrainedModelInspector(**node)
 
 
+class TrainingTree(BaseModel):
+    """`training-window.tree.one-read`: the project's recipe steps in run order, then each workflow that stands alone, every
+    row with its state, its contract and, when it cannot be trained, its reason; one bounded page."""
+
+    rows: list[dict[str, Any]]
+    total: int
+    offset: int
+    limit: int
+    next_offset: int | None = Field(None, description="Where the next page starts; null on the last.")
+    truth: dict[str, Any] = Field(description="The editors' ground truth counted (`editors_only`), and beside it the answers "
+                                  "other people gave, who and how many: kept, in no training set and no held-out set.")
+
+
+@router.get("/tree", response_model=TrainingTree, summary="The project's training tree: each row's state and the editors' truth")
+async def training_tree(offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=100),
+                        db: Database = Depends(get_library_database)) -> TrainingTree:
+    from fichero_server.api.routes.system.recipes import _library
+    from fichero_server.training.tree import training_tree as read_tree
+
+    return TrainingTree(**read_tree(db, _library(db), offset=offset, limit=limit))
+
+
 class StartSheetPlace(BaseModel):
     """One place a training run could go, with what this project's newest finished training there took."""
 
