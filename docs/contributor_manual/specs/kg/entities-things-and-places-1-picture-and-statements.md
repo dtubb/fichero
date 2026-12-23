@@ -535,8 +535,8 @@ document says it (provider, model, the reviewer).
   Latin, and Greek or Chinese, through the same path).
 - `etp.statement.an-event-with-roles-is-the-shape` — **[GAP]** (#7819) an act with more than two participants is
   one event and one statement per role, joined by the event's id; each role has its own span, the role as the
-  source words it and, where the project has one, the project's role. A statement with one subject and one object
-  needs no event. No stored statement is reshaped: an old triple reads as the two-role case. An adverbial
+  source words it and, where the project has one, the project's role. ~~A statement with one subject and one object
+  needs no event.~~ **Superseded 2026-12-22 (#8479) by `graph.event.every-happening-has-an-event`: even a one-party or two-party happening has a durable event id.** No stored statement is reshaped: an old triple reads as the two-role case. An adverbial
   ("before the notary", "in the city of", "on the tenth of March") is a role, a place or a date of the event and
   is never an object. Roles are the project's open list, seeded with the general ones (who did it, to whom or
   what, who received, from whom, **for whom or to whose account** (a beneficiary: rents "belonging to the
@@ -563,7 +563,7 @@ document says it (provider, model, the reviewer).
   used to mean "someone else said this". *Use:* what the witnesses said the confraternity owned is searched and
   read as what the witnesses said. *RDF:* the row "A voice inside the document". *Built:* (audit 2026-12-20, #8183) the fields; the paragraph reads a reporter step (`fichero-server/tests/unit/knowledge/test_paragraph_attributes_by_default.py::test_a_statement_the_source_reports_is_attributed_whoever_the_agent_is`); `_detect_speaker` fills the speaker from an English pattern (`fichero-server/tests/unit/models/test_save_claim_attribution.py`, `TestDetectSpeaker`). *Not built:* the step it writes has the role asserter, not reporter, and no span; no step per voice for hearsay; detection for any language. *Test:*
   test_reported_speech_fills_attribution.py.
-- `etp.statement.modality-is-its-own-value` — **[GAP]** (#7819) a statement carries one of: **stated** (the
+- `etp.statement.modality-is-its-own-value` — **[GAP]** (#7819; **changed 2026-12-22 (#8479) by `graph.statement.modality-nests`: reported, hearsay and conditional nest, one value is not the only value**) a statement carries one of: **stated** (the
   source says it happened or is so), **reported** (a named or unnamed voice says it), **hearsay** (a voice says
   another said it), **conditional** ("if", "on condition that"), **intended** (a wish, an order, a bequest not
   yet carried out), **obliged** (a debt, a promise, a duty). A chain of holders, a count of events and a
@@ -662,7 +662,7 @@ document says it (provider, model, the reviewer).
 
 These are the only deterministic code in the path, and each is the same for every language, genre and project.
 
-- `etp.extract.grounding-is-a-verbatim-slice-with-offsets` — **[PARTIAL]** (#7819) a span is grounded only when its
+- `etp.extract.grounding-is-a-verbatim-slice-with-offsets` — **[PARTIAL]** (#7819; **the refusal of a name inside a longer word is lifted for languages whose profile allows it, 2026-12-22 (#8479), `graph.ground.span-inside-a-word`**) a span is grounded only when its
   offsets cut exactly its text out of the stored reading it names, and all the spans of one statement lie inside
   one passage (a sentence, an entry or a line group, by the segment). A span with no offsets, a span whose words
   are found only scattered over the page, a name found only inside a longer word, and a verb span that leaves out

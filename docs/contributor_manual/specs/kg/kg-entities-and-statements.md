@@ -186,7 +186,7 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   is proposed, with no budget, ranked by how much it joins. A given-name gender variant or a
   father-and-son pair with the same surname is never one person: it is shown as "same family"
   for the person to decide (`_terminal_surname_diverges`).
-- `kg.resolve.unmistakable-auto-merge` — **[GAP]** (#6280, #4842; owner ruling 2026-10-29) a
+- `kg.resolve.unmistakable-auto-merge` — **[GAP]** (#6280, #4842; owner ruling 2026-10-29) **WITHDRAWN 2026-12-22 (#8479) by `graph.identity.spelling-never-joins` in `kg/generic-graph.md`: spelling alone joins nothing, even in one folder; the text below is kept as history.** a
   merge happens by itself only when it is unmistakable, and the spec says what that is: two
   names of the SAME type whose forms are identical once case, accents, punctuation, spacing and
   the MARKED abbreviations of `dedupe.spelling_key` are set aside (a point or a raised letter, a

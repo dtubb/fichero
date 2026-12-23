@@ -316,7 +316,7 @@ person's own machine, are never sent anywhere, and are never set beside another 
   free prose in a reason is refused).
 - `people.record.person-decides` — **[GAP]** (#5340, #5545 → #7003) the states of a link are proposed, accepted,
   rejected and cannot tell; only a person's action moves a link to accepted, and "cannot tell" is kept and counted.
-  The one exception is the rule already specified for forms that are identical after normalisation inside one
+  **The exception that follows is withdrawn (#8479, `graph.identity.spelling-never-joins` in `kg/generic-graph.md`): no join is made by a rule.** The one exception was the rule already specified for forms that are identical after normalisation inside one
   project (`kg.resolve.unmistakable-auto-merge`): such a join is made by the rule, labelled as the rule's, listed on
   the page among its joins, and undone like any other. *Test (to write):* test_only_a_person_accepts_a_link.py (a
   model's account calling accept is refused; cannot tell is a stored state). **Not built:** the owner's answer (2026-11-22), the rule join is made without asking, inside one project, labelled as a rule join and undoable.
