@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from fichero_builder import bulk_triage as bt
-from fichero_builder import journal
+from fichero_builder import closure, journal
 
 
 def issue(n, title, labels=(), milestone=""):
@@ -29,7 +29,7 @@ def test_a_spec_line_closes_only_the_issue_in_its_own_leading_parenthesis(tmp_pa
     s = tmp_path / "s.md"
     s.write_text("- `a.b` [OK] (#10; built 2026-11-01) — does it.\n- `c.d` [OK] (owner 2026-11-02) — every fix has an issue, as #11 did.\n")
     monkeypatch.setattr(triage, "spec_files", lambda root: [s])
-    assert bt.spec_citations(tmp_path) == {10: [("a.b", "OK")]}
+    assert closure.owning(tmp_path) == {10: [("a.b", "[OK]")]}, "#8414: closure.owning is the one reader of the owning bullets"
 
 
 def test_apply_closes_a_batch_holds_a_disputed_class_and_undo_reopens(tmp_path, monkeypatch):

@@ -132,9 +132,10 @@ def file_milestone_review(text: str, *, milestone: str, sha: str, gh: str = "gh"
         n = int(url.rstrip("/").rsplit("/", 1)[-1])
         journal.append("file", what="milestone-bug", milestone=milestone, title=b["title"], issue=n, behaviour=b["behaviour"])
         filed.append(n)
+    own = closure.owning() if updates else {}  # the owning bullets, read once per pass
     for u in updates:  # #8414: a review saying done is a claim the work is done: it closes from the spec's status, never on needs-your-test
         have = steps._gh(gh, "issue", "view", str(u["number"]), "--json", "labels", "--jq", ".labels[].name").split()
-        d = closure.decide(labels=have, closing=bool(u["done"]), behaviours=closure.owning().get(u["number"], []))
+        d = closure.decide(labels=have, closing=bool(u["done"]), behaviours=own.get(u["number"], []))
         if d.action == "hold":
             journal.append("file", what="milestone-update", milestone=milestone, issue=u["number"], closed=False, held=True)
             continue

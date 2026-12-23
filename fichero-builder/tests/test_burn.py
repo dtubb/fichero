@@ -281,3 +281,16 @@ def test_a_needs_your_test_or_residue_issue_is_never_closed_by_a_done_verdict(st
     got = burn.apply_step({"id": "burn-m1"}, {"step": "burn-1", "issues": [1, 2]}, "", root=state, workroot=str(state))
     assert [(r["issue"], r["applied"]) for r in got] == [(1, False), (2, False)]
     assert not [a for a in fake.calls if a[:2] == ("issue", "close")]
+
+
+def test_a_pass_over_several_verdicts_reads_the_specs_once(state, monkeypatch):
+    """#8414 review: closure.owning (the one reader of the owning bullets) runs once per pass, not once per issue."""
+    from fichero_builder import closure, triage
+    reads = []
+    monkeypatch.setattr(triage, "spec_files", lambda root: reads.append(root) or [])
+    fake = FakeGh({n: {"state": "OPEN", "labels": []} for n in (1, 2, 3)})
+    monkeypatch.setattr(burn, "_gh", fake)
+    verdicts(burn.verdict_file(state, "burn-m1", "burn-1"), *({"issue": n, "verdict": "done", "evidence": "e"} for n in (1, 2, 3)))
+    got = burn.apply_step({"id": "burn-m1"}, {"step": "burn-1", "issues": [1, 2, 3]}, "", root=state, workroot=str(state))
+    assert [r["applied"] for r in got] == [True, True, True] and len(reads) == 1, reads
+    assert closure.owning.__doc__ and "once per pass" in closure.owning.__doc__

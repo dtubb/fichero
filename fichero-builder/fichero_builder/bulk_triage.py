@@ -38,10 +38,11 @@ def _gh(gh, root, *args) -> str:
     return r.stdout
 
 
-def decision(gh, root, d: dict, cls: str) -> closure.Decision:
-    """#8414: the one closure decision on labels read now; `fixed` is a claim the work is done, so it closes from the spec's status."""
+def decision(gh, root, d: dict, cls: str, own: dict) -> closure.Decision:
+    """#8414: the one closure decision on labels read now; `fixed` is a claim the work is done, so the owning bullets decide
+    (`own`: closure.owning, read once per pass)."""
     labels = _gh(gh, root, "issue", "view", str(d["issue"]), "--json", "labels", "--jq", ".labels[].name").split()
-    return closure.decide(labels=labels, why="done" if cls == "fixed" else cls, behaviours=closure.owning(root).get(d["issue"], []))
+    return closure.decide(labels=labels, why="done" if cls == "fixed" else cls, behaviours=own.get(d["issue"], []))
 
 
 def norm(title: str) -> str:
@@ -67,19 +68,6 @@ def left_open(rows: list[dict]) -> set[int]:
 LINE = re.compile(r"^- `([a-z0-9][\w.-]*)` \[([A-Z]+)\](?: \(([^)]*)\))?", re.M)
 
 
-def spec_citations(root) -> dict[int, list[tuple[str, str]]]:
-    """{issue: [(behaviour id, tag), ...]} from every spec behaviour line whose own leading parenthesis cites #N (`- `id` [OK] (#N; ...)`,
-    the spec convention for the issue a line answers); a #N cited further on is an example or a cross-reference, never the line's issue."""
-    from fichero_builder import triage
-    out: dict[int, list[tuple[str, str]]] = {}
-    for p in triage.spec_files(root):
-        t = p.read_text()
-        for m in LINE.finditer(t):
-            for n in set(re.findall(r"#(\d+)\b", m.group(3) or "")):
-                out.setdefault(int(n), []).append((m.group(1), m.group(2)))
-    return out
-
-
 def classify(issues: list[dict], closed: list[dict], fixes: dict[int, str], residue: set[int], cites: dict[int, list]) -> list[dict]:
     """One decision per open issue: {issue, title, class, evidence, action}."""
     first: dict[str, int] = {}
@@ -100,8 +88,8 @@ def classify(issues: list[dict], closed: list[dict], fixes: dict[int, str], resi
             d = ("fixed", f"{fixes[n][:10]} on the land branch says it fixes #{n}")
         elif dup is not None and dup != n:
             d = ("duplicate", f"the same title as #{dup}")
-        elif tags and all(t == "OK" for _, t in tags):
-            d = ("spec-ok", "a candidate, for the judge to read against the whole issue: spec line(s) " + ", ".join(f"{s} [{t}]" for s, t in tags))
+        elif tags and all(t.strip("[]") == "OK" for _, t in tags):  # closure.owning's tags carry their brackets
+            d = ("spec-ok", "a candidate, for the judge to read against the whole issue: spec line(s) " + ", ".join(f"{s} [{t.strip('[]')}]" for s, t in tags))
         elif i.get("milestone"):
             d = ("keep", f"milestone {i['milestone']}: placed by roadmap.yaml (stage 1 moves nothing)")
         else:
@@ -312,7 +300,7 @@ def plan(root, gh: str = "gh", only: set[int] | None = None) -> dict:
     repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
     issues = issue_reconcile.issue_rows("open", "number,title,labels,milestone", 20000, gh=gh, cwd=root)
     closed = issue_reconcile.issue_rows("closed", "number,title,labels,milestone", 20000, gh=gh, cwd=root)
-    decided = classify(issues, closed, fixes_by_issue(repo, f"origin/{branch}"), left_open(journal.read_cached()), spec_citations(root))
+    decided = classify(issues, closed, fixes_by_issue(repo, f"origin/{branch}"), left_open(journal.read_cached()), closure.owning(root))
     done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "closed"}
     p = {"made": time.strftime("%Y-%m-%dT%H:%M:%S"), "decisions": [d for d in decided if d["issue"] not in done and (only is None or d["issue"] in only)]}
     plan_path().write_text(json.dumps(p, indent=1))
@@ -386,6 +374,7 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -
     for d in sample:
         journal.append("triage-bulk", what="reviewed", batch=bid, issue=d["issue"], cls=d["class"], agrees=verdicts[d["issue"]][0], why=verdicts[d["issue"]][1], model=model)
     closed = held = 0
+    own = closure.owning(root)  # once per pass
     from fichero_builder import landed
     seen = landed.visible_issues(gh, [d["issue"] for d in batch if d["class"] == "fixed"], []) if only_class == "fixed" else set()
     for d in batch:
@@ -403,7 +392,7 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -
             _gh(gh, root, "issue", "edit", str(d["issue"]), "--add-label", "landed")
             _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Done work the person sees ({d['evidence']}): it closes with the release that carries it.\n\n{undo_line}")
             journal.append("triage-bulk", what="labelled", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"])
-        elif (dec := decision(gh, root, d, d["class"])).action != "close":
+        elif (dec := decision(gh, root, d, d["class"], own)).action != "close":
             journal.append("triage-bulk", what="held", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], detail=dec.comment or "labelled needs-your-test")
             held += 1
             continue
@@ -431,7 +420,7 @@ def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
     rules = tomllib.loads((Path(root) / "harness.toml").read_text())
     model = (rules.get("models", {}).get("reviewer_fast") or {}).get("model") or "sonnet"
     verdicts = review(root, todo, gh, ask, model)
-    closed = 0
+    closed, own = 0, closure.owning(root)  # once per pass
     for d in todo:
         ok, why = verdicts[d["issue"]]
         journal.append("triage-bulk", what="rechecked", batch=bid, issue=d["issue"], cls=cls, agrees=ok, why=why, model=model)
@@ -441,7 +430,7 @@ def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
             _gh(gh, root, "issue", "comment", str(d["issue"]), "--body", f"Retitled by the backlog triage (residue, every one reviewed): {d['evidence']}.\nIt was: {d['title']}\n\n{undo_line}")
             journal.append("triage-bulk", what="retitled", batch=bid, issue=d["issue"], cls=cls, was=d["title"], title=d["new_title"])
             closed += 1
-        elif ok and (dec := decision(gh, root, d, cls)).action == "close":
+        elif ok and (dec := decision(gh, root, d, cls, own)).action == "close":
             _gh(gh, root, *closure.close_argv(d["issue"], dec, reason=GH_REASON[cls],
                                               comment=f"Closed by the backlog triage ({cls}, every one reviewed): {d['evidence']}.\n\n{undo_line}"))
             journal.append("triage-bulk", what="closed", batch=bid, issue=d["issue"], cls=cls, evidence=d["evidence"])

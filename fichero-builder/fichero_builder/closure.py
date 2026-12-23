@@ -5,7 +5,6 @@ The caller reads the facts (labels, what is on integration) and acts on the answ
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 HOLD_LABEL = "needs-your-test"  # master plan answer 14: only the owner's tick closes it
 DONE_TAGS = ("[OK]", "[BUILT]")
@@ -18,11 +17,12 @@ class Decision:
 
 
 def owning(root=None, flipped=()) -> dict[int, list[tuple[str, str]]]:
-    """{issue: [(behaviour id, "[TAG]")]} of the spec bullets naming the issue as primary (the `(#N)` after the bullet's own tag);
-    an id in `flipped` (a `Behaviour:` trailer of this landing) reads [OK]."""
-    from fichero_builder import issue_reconcile, release_issues
+    """The one reader of which spec bullets own an issue: {issue: [(behaviour id, "[TAG]")]} of the bullets naming it as primary
+    (the `(#N)` after the bullet's own tag), over `triage.spec_files`. It reads every spec, so a closer calls it once per pass
+    and looks each issue up in the result. An id in `flipped` (a `Behaviour:` trailer of this landing) reads [OK]."""
+    from fichero_builder import issue_reconcile, release_issues, triage
     out: dict[int, list[tuple[str, str]]] = {}
-    for p in sorted((Path(root or release_issues.ROOT) / release_issues.SPECS).rglob("*.md")):
+    for p in triage.spec_files(root or release_issues.ROOT):
         for b in issue_reconcile.parse_bullets(p.name, p.read_text()):
             for n in b.owned:
                 out.setdefault(n, []).append((b.behavior_id, "[OK]" if b.behavior_id in flipped else f"[{b.tag}]"))

@@ -12,7 +12,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from fichero_builder import burn, journal, milestone, review, steps, work_store
+from fichero_builder import burn, closure, journal, milestone, review, steps, work_store
 
 SPECS = "docs/contributor_manual/specs/"
 DIR = f"{SPECS}_issue-actions/"
@@ -124,7 +124,7 @@ def _milestone_number(gh: str, cwd, name: str) -> int:
     raise RuntimeError(f"milestone {name!r} not found on GitHub")
 
 
-def apply_one(a: dict, ms: str, *, gh: str, cwd, head: str = "") -> tuple[bool, str]:
+def apply_one(a: dict, ms: str, *, gh: str, cwd, own: dict, head: str = "") -> tuple[bool, str]:
     """One action made real with gh. (applied, detail); a gh failure raises."""
     k = a["kind"]
     if k == "map":
@@ -132,7 +132,7 @@ def apply_one(a: dict, ms: str, *, gh: str, cwd, head: str = "") -> tuple[bool, 
         burn._gh(gh, cwd, "issue", "edit", str(a["issue"]), "--add-label", f"step:{a['step']}")
         return True, f"labelled step:{a['step']}"
     if k == "close":
-        return burn.apply_one({"issue": a["issue"], "verdict": a["verdict"], "evidence": a["reason"], "of": a["of"]}, gh=gh, cwd=cwd, head=head)
+        return burn.apply_one({"issue": a["issue"], "verdict": a["verdict"], "evidence": a["reason"], "of": a["of"]}, gh=gh, cwd=cwd, own=own, head=head)
     if k == "move":
         burn._gh(gh, cwd, "issue", "edit", str(a["issue"]), "--milestone", a["milestone"])
         return True, f"moved to {a['milestone']}"
@@ -171,8 +171,9 @@ def apply_landed(lane: dict, head: str, *, gh: str = "gh", root=None) -> list[st
     """The landed head's `_issue-actions/*.txt` applied (see the module text). Returns the files deleted. A failed gh call leaves the file
     for the next landing; a line already journaled as applied is not applied twice."""
     wt = lane["worktree"]
-    done, applied = [], _applied()
-    for f in _files(wt, head):
+    done, applied, files = [], _applied(), _files(wt, head)
+    own = closure.owning() if files else {}  # the owning bullets a verdict closes from, read once per landing (#8414)
+    for f in files:
         stem = Path(f).stem
         spec_rel, spec_text = _spec_of(wt, head, stem)
         ms = (milestone.MILESTONE_LINE.search(spec_text) or [None, ""])[1]
@@ -186,7 +187,7 @@ def apply_landed(lane: dict, head: str, *, gh: str = "gh", root=None) -> list[st
             try:
                 if not ms and a["kind"] in ("file", "milestone-description"):
                     raise RuntimeError(f"{spec_rel or stem} has no `> Milestone:` line")
-                ok, detail = apply_one(a, ms, gh=gh, cwd=str(root or wt), head=head)
+                ok, detail = apply_one(a, ms, gh=gh, cwd=str(root or wt), own=own, head=head)
             except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
                 ok, detail, failed = False, f"gh failed: {e}"[:300], True
             journal.append("issue-action", lane=lane["id"], spec=stem, line=a["line"], kind=a["kind"], applied=ok, detail=detail)

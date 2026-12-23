@@ -277,7 +277,7 @@ def _ensure_label(gh: str, cwd, name: str) -> None:
         _gh(gh, cwd, "label", "create", name)
 
 
-def apply_one(r: dict, *, gh: str, cwd, head: str = "") -> tuple[bool, str]:
+def apply_one(r: dict, *, gh: str, cwd, own: dict, head: str = "") -> tuple[bool, str]:
     """One verdict made real on GitHub. (applied, detail). done, obsolete and duplicate close and need their evidence; never on a held issue."""
     n, v = r["issue"], r["verdict"]
     cur = _state(gh, cwd, n)
@@ -288,7 +288,7 @@ def apply_one(r: dict, *, gh: str, cwd, head: str = "") -> tuple[bool, str]:
     if v in ("done", "obsolete", "duplicate"):
         if held(cur):
             return False, f"labelled {'/'.join(sorted(labels_of(cur) & set(OWNER_LABELS)))}: never closed by the builder"
-        d = closure.decide(labels=labels_of(cur), why="done" if v == "done" else "not planned", behaviours=closure.owning().get(n, []))
+        d = closure.decide(labels=labels_of(cur), why="done" if v == "done" else "not planned", behaviours=own.get(n, []))
         if d.action != "close":  # #8414: needs-your-test, residue, and done work whose owning bullets are not all [OK]
             return False, d.comment or "labelled needs-your-test: only the owner's tick closes it"
         if v == "duplicate":
@@ -327,10 +327,10 @@ def apply_step(lane: dict, step: dict, head: str, *, root, gh: str = "gh", workr
     rows, problems = read_verdicts(verdict_file(workroot, lane["id"], step["step"]), set(step.get("issues") or ()))
     for p in problems:
         journal.append("burn", lane=lane["id"], step=step["step"], state="verdict-problem", detail=p)
-    out = []
+    out, own = [], closure.owning()  # the owning bullets, read once per pass
     for r in rows:
         try:
-            ok, detail = apply_one(r, gh=gh, cwd=str(root), head=head)
+            ok, detail = apply_one(r, gh=gh, cwd=str(root), own=own, head=head)
         except (RuntimeError, OSError, ValueError) as e:
             ok, detail = False, f"gh failed: {e}"[:300]
         journal.append("burn-verdict", lane=lane["id"], step=step["step"], issue=r["issue"], verdict=r["verdict"], applied=ok, detail=detail,

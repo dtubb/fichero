@@ -73,10 +73,10 @@ def gh(*args: str) -> None:
     subprocess.run(["gh", *args], check=False, capture_output=True)
 
 
-def close(number: str, why: str, reason: str, comment: str) -> None:
+def close(number: str, why: str, reason: str, comment: str, own: dict) -> None:
     """#8414: through the one closure decision, on the labels read now (needs-your-test is never closed)."""
     labels = subprocess.run(["gh", "issue", "view", number, "--json", "labels", "--jq", ".labels[].name"], check=False, capture_output=True, text=True).stdout.split()
-    d = closure.decide(labels=labels, why=why, behaviours=closure.owning(ROOT).get(int(number), []))
+    d = closure.decide(labels=labels, why=why, behaviours=own.get(int(number), []))
     if d.action == "close":
         gh(*closure.close_argv(number, d, reason=reason, comment=comment))
     else:
@@ -88,6 +88,7 @@ def main() -> int:
     parser.add_argument("tsv")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
+    own = closure.owning(ROOT) if args.apply else {}  # the owning bullets, read once per pass (#8414)
     for raw in Path(args.tsv).read_text(encoding="utf-8").splitlines():
         if not raw.strip():
             continue
@@ -110,7 +111,7 @@ def main() -> int:
             action = f"idea -> {path.relative_to(ROOT) if path else '?'} Future; close"
             if args.apply and path:
                 add_under(path, FUTURE, f"- (#{number}) {note}")
-                close(number, "not planned", "not planned",
+                close(number, "not planned", "not planned", own=own, comment=
                       f"Kept as an idea in {path.relative_to(ROOT)} (Future), not scheduled work. Closed in "
                       "backlog triage 2026-10-04; it becomes work again when a spec behaviour picks it up.")
         elif decision == "DONE":
@@ -121,12 +122,12 @@ def main() -> int:
             else:
                 action = "close completed"
                 if args.apply:
-                    close(number, "done", "completed",
+                    close(number, "done", "completed", own=own, comment=
                           f"Closed in backlog triage 2026-10-04: done. Evidence: {target}. {note}")
         elif decision in ("OBSOLETE", "DUPLICATE"):
             action = "close not planned"
             if args.apply:
-                close(number, "not planned", "not planned",
+                close(number, "not planned", "not planned", own=own, comment=
                       f"Closed in backlog triage 2026-10-04 ({decision.lower()}): {target}. {note}")
         print(f"#{number}\t{decision}\t{action}")
     if not args.apply:

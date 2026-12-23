@@ -131,13 +131,13 @@ def main() -> int:
 
     _run("git", "fetch", "-q", args.remote.split("/", 1)[0])
     found = fixing_commits(args.range) if args.range else fixing_commits(args.remote, f"--since={args.since}")
-    closed = 0
+    closed, own = 0, closure.owning()  # the owning bullets, read once per pass
     for number, (sha, subject, date) in sorted(found.items()):
         issue = json.loads(_run("gh", "issue", "view", str(number), "--json", "state,labels,author,title,url"))
         labels = {label["name"] for label in issue["labels"]}
         if issue["state"] != "OPEN":
             continue
-        if (d := closure.decide(labels=labels, sha=sha, behaviours=closure.owning().get(number, []))).action != "close":
+        if (d := closure.decide(labels=labels, sha=sha, behaviours=own.get(number, []))).action != "close":
             print(f"#{number}: open -- left open ({d.comment or 'labelled needs-your-test'})")
             continue
         if owes_more(last_comment(number)):

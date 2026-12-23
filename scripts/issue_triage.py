@@ -111,11 +111,12 @@ def main() -> int:
                         if target == "DONE" else
                         ("not planned", "no spec behaviour tracks it and it is older than "
                          f"{args.recent_days} days"))
+        own = closure.owning()  # the owning bullets, read once per pass
         for name, issue in rows:
             if name != target:
                 continue
             d = closure.decide(labels=[x["name"] for x in issue["labels"]], why="done" if target == "DONE" else "not planned",
-                               behaviours=closure.owning().get(issue["number"], []))
+                               behaviours=own.get(issue["number"], []))
             if d.action != "close":
                 continue  # #8414: needs-your-test, or an owning bullet not complete
             subprocess.run(["gh", *closure.close_argv(issue["number"], d, reason=reason, comment=
