@@ -518,3 +518,41 @@ def test_a_collected_try_that_fell_back_runs_the_original_args_and_collect_with_
     assert m._try(_try_args(world, tests=[], collect=True)) == 0
     assert ran == [("guards", ["check_a"])]
     assert m._try(_try_args(world, collect=True)) == 2 and "REFUSED" in capsys.readouterr().out and len(ran) == 1
+
+
+@pytest.mark.parametrize("kind,args", [("tests", ("fichero-server/test_x.py",)), ("guards", ("check_x",))])
+@pytest.mark.parametrize("conclusion", ["cancelled", "timed_out"])
+def test_cancelled_run_writes_result_not_silence(world, kind, args, conclusion):
+    """local.try.always-a-verdict (#8489): a run GitHub cancelled or timed out is a result the worker reads, never a wait for nothing."""
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, kind, args), h=Hosted(conclusion=conclusion), scan=_clean)
+    stored = json.loads(try_run.paths(world["state"], "lane-x")[1].read_text())
+    assert stored["head"] == world["head"] and stored["state"] == got["state"] == "cancelled" and stored["infra"] is True
+    assert stored["run_url"].endswith("/actions/runs/77") and conclusion in stored["why"]
+    assert try_run.report(stored).startswith("CANCELLED: https://github.com/")
+
+
+def test_a_try_the_loop_lost_in_a_restart_gets_a_cancelled_result_that_collect_reads(world):
+    req = _ask(world)
+    req_path = try_run.paths(world["state"], "lane-x")[0]
+    req_path.replace(req_path.with_suffix(".taken"))  # taken by a loop that has since restarted: no thread runs it
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == []
+    got = try_run.wait_result(world["state"], "lane-x", req["head"], 1)
+    assert got and got["state"] == "cancelled" and got["infra"] is True and "restarted" in got["why"]
+    assert not req_path.with_suffix(".taken").exists(), "written once"
+
+
+def test_a_taken_try_whose_thread_still_runs_or_that_has_its_result_is_left(world, monkeypatch):
+    gate = threading.Event()
+    monkeypatch.setattr(try_run, "run_one", lambda *a, **k: gate.wait(5))
+    _ask(world)
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == ["lane-x"]
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == []
+    assert not try_run.paths(world["state"], "lane-x")[1].exists(), "a live try is never answered for it"
+    gate.set()
+
+
+def test_a_swift_try_waits_at_most_twenty_five_minutes(world, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "fetch_swift", lambda repo, head, branch, land, mode, only, timeout_s, h=None: seen.append(timeout_s) or {"state": "green", "run": 77})
+    try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "swift-tests", ("FicheroTests/Suite",)), h=Hosted(), scan=_clean)
+    assert seen == [try_run.SWIFT_CAP_MIN * 60] and try_run.SWIFT_CAP_MIN <= 25

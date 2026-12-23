@@ -100,7 +100,7 @@ def fetch_guards(root, head: str, branch: str, pinned: str, names, timeout_s: fl
             if run and run["status"] == "completed":
                 if run["conclusion"] in ("success", "failure"):
                     return {"state": "green" if run["conclusion"] == "success" else "red", "run": run["id"]}
-                return {"state": "none", "why": f"{GUARDS_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
+                return {"state": "none", "run": run["id"], "why": f"{GUARDS_WORKFLOW} run {run['id']} ended {run['conclusion'] or 'with no conclusion'}"}
             if time.monotonic() - t0 > timeout_s:
                 return {"state": "none", "why": f"no finished {GUARDS_WORKFLOW} run 'guards {key}' within {timeout_s:g} s"}
             time.sleep(POLL_S)
