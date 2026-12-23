@@ -926,6 +926,38 @@ again, is what the shipped "Translate the Reviewed Transcription" workflow alrea
 
 How the run behaves is `recipes-run.md`'s (`recipes-run.translate.*`).
 
+### The recipe steps, one spec each (#8508; DRAFT until the owner rules)
+
+Every step has its own contract file under `source/steps/`, and the mechanisms they share are defined once in `source/steps/shared-mechanisms.md` (page image, images per prompt and batching, model reference, one price source, one step result, one registry, a cancellable context, a status snapshot). This spec keeps the journey and screens; a step's inputs and outputs, model choice, limits, cap, cancel and resume, per-page errors, progress words and tests are in its file. Status is from the code as read on 2026-12-23: built, partial or broken (not built where a line is [GAP]).
+
+| Step id | Display name | Workflow | Node | Status | Spec |
+|---|---|---|---|---|---|
+| `split-pages` | Split pages | Split Pages | split_pages | built | `source/steps/split-pages.md` |
+| `find-regions` | Find regions | none (bespoke card) | none | built | `source/steps/find-regions.md` |
+| `find-lines` | Find lines | Detect Segments (Kraken) and Detect Segments (Apple Vision, lines only) | detect-regions | partial | `source/steps/find-lines.md` |
+| `leave-out` | Leave out | none (bespoke card) | none | built | `source/steps/leave-out.md` |
+| `prepare-the-image` | Prepare the image | none | none | built | `source/steps/prepare-the-image.md` |
+| `read-a-line` | Read each line | Transcribe (Kraken) and Read Lines (Kraken lines, vision model) | kraken-htr / kraken-lines-model | broken | `source/steps/read-a-line.md` |
+| `read-a-page` | Read the whole page | Transcribe HTR | transcribe | broken | `source/steps/read-a-page.md` |
+| `correct` | Review the reading | Review the Reading | r1, r3 (`transcribe_review`), reference-search | broken | `source/steps/correct.md` |
+| `tie-text-to-lines` | Tie text to lines | none (check card) | none | built | `source/steps/tie-text-to-lines.md` |
+| `find-where-readers-disagree` | Find where readers disagree | none (stage `read`) | none | built | `source/steps/find-where-readers-disagree.md` |
+| `translate-transliterate-normalise` | Translate, transliterate or normalise | Modernización (Spanish) for a level; Translate to English (Historical) (`paleo_translate_english`, `start.py:787`) for a language | analyze (shown to the person as `modern`) | broken | `source/steps/translate-transliterate-normalise.md` |
+| `find-names-tag-words` | Find names | Extract Entities | extract-entities | built | `source/steps/find-names-tag-words.md` |
+| `find-statements` | Find statements | Extract SVO -> Claims (`extract-svo`) | extract-svo | partial | `source/steps/find-statements.md` |
+| `work-out-dates` | Work out dates | Work Out Dates | date_extract | partial | `source/steps/work-out-dates.md` |
+| `find-the-script` | Find the script | Classify Script | classify | partial | `source/steps/find-the-script.md` |
+| `transcribe-speech` | Transcribe speech | Transcribe Audio | whisper | partial | `source/steps/transcribe-speech.md` |
+| `find-documents-in-a-folder` | Find documents in a folder | none (bespoke card) | none | partial | `source/steps/find-documents-in-a-folder.md` |
+| `split-into-entries` | Split into entries | none (bespoke card) | none | partial | `source/steps/split-into-entries.md` |
+| `describe-for-the-catalogue` | Describe for the catalogue | none (bespoke card) | none | partial | `source/steps/describe-for-the-catalogue.md` |
+| `extract-to-a-table` | Extract to a table | none (bespoke card) | none | partial | `source/steps/extract-to-a-table.md` |
+| `make-a-vector` | Make a vector | none (bespoke card) | none | partial | `source/steps/make-a-vector.md` |
+| `pull-out-passages` | Pull out passages | none (bespoke card) | none | partial | `source/steps/pull-out-passages.md` |
+
+- `designer.steps.one-spec-per-step` [PARTIAL] (#8508) — each step id above has one file under `source/steps/` following one template, and the index lists every step id in `recipes/seed/topics.yaml`. Test: `fichero-server/tests/unit/recipes/test_step_specs_cover_every_step_8508.py`.
+- `designer.steps.use-the-shared-mechanisms` [GAP] (#8508) — no step builds its own image path, lines-per-call, model resolution, result type or progress sentence; each uses its `step.shared.*` mechanism. Test: the same file.
+
 ### 6c. The Statements recipe (#8024; R51, R52)
 
 The designer shows the knowledge recipe as the **Statements** recipe, in four stages: Find statements, Check
