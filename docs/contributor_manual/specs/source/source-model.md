@@ -1454,7 +1454,7 @@ that day). How to read it:
 
 #### Step 5.1b — One language-and-script chooser, one route, a person's value beats detection (#8401, #8352, #8392)
 - Behaviours: `source.lang.one-chooser-everywhere`, `source.lang.one-route-resolves-and-puts`, `source.lang.a-persons-value-beats-detection`
-- Tests: fichero-server/tests/unit/api/test_source_settings_put_inherits_8401.py (to write), fichero-server/tests/unit/llm/test_a_persons_value_beats_detection_8401.py (to write), LanguageScriptChooserUsageTests.swift (to write), LanguageScriptChooserTests.swift (to write)
+- Tests: test_source_settings_put_inherits_8401.py (to write), test_a_persons_value_beats_detection_8401.py (to write), LanguageScriptChooserUsageTests.swift (to write), LanguageScriptChooserTests.swift (to write)
 - Lines in: `languages-scripts-signs.md`
 - Size: M
 
