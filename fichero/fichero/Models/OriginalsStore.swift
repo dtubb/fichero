@@ -90,10 +90,19 @@ final class OriginalsStore {
     func isMissing(_ documentId: String) -> Bool { missingIds.contains(documentId) }
 
     /// The project's missing originals, asked once per open of the project; after that only a relink asks again.
+    /// When some are missing, the stored grants that hold their folders are handed to the engine and it is asked
+    /// once more (#6307): after a restart those folders read as missing only because no grant was sent.
     func loadMissingOnce() async {
         guard !askedMissing else { return }
         askedMissing = true
         await loadMissing()
+        guard let folders = projectMissing?.folders, !folders.isEmpty, await regrantHolding(folders) > 0 else { return }
+        await loadMissing()
+    }
+    /// Hands the engine the stored grants holding these folders, returning how many it took; a test's stand-in
+    /// replaces it.
+    @ObservationIgnored lazy var regrantHolding: ([String]) async -> Int = {
+        await FolderAccessManager.shared.regrantStoredFolders(holding: $0)
     }
     @ObservationIgnored private var askedMissing = false
 

@@ -503,6 +503,21 @@ class FolderAccessManager {
         let root = grant.hasSuffix("/") ? grant : grant + "/"
         return libraryPaths.contains { $0 == grant || $0.hasPrefix(root) }
     }
+
+    /// The folders a project's originals are in are granted again after any restart (#6307): the post-ready sweep
+    /// sends only a library's grants, so a linked project's originals outside every library read as missing. Each
+    /// stored bookmark that is one of `folders` or holds one is handed to the running engine; returns how many the
+    /// engine took.
+    func regrantStoredFolders(holding folders: [String]) async -> Int {
+        let all = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] ?? [:]
+        var granted = 0
+        for (path, bookmark) in all where Self.grantCoversALibrary(path, libraryPaths: folders) {
+            // A refusal is logged and surfaced by grantEngineAccess; the others are still sent.
+            if (try? await grantEngineAccess(path: path, bookmark: bookmark)) != nil { granted += 1 }
+        }
+        logger.info("Originals grant sweep: \(granted) stored folder(s) granted for \(folders.count) missing folder(s)")
+        return granted
+    }
 }
 
 // MARK: - Restoring and clearing bookmarks
@@ -593,6 +608,8 @@ class FolderAccessManager {
     func grantAccessForImport(_ url: URL) async throws {
         // iOS: importing through document picker already grants access.
     }
+
+    func regrantStoredFolders(holding folders: [String]) async -> Int { 0 }
 
     func clearAllAccess() {
         accessedFolders.removeAll()
