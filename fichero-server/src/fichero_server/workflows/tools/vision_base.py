@@ -4927,6 +4927,16 @@ async def process_vision(
 
                     return working_lines(_dbm.get_database(library_path), doc_id)
 
+                def _person_regions_kw(image_path: str, onto_page: bool) -> dict[str, Any]:
+                    """The regions a person drew on this page, for the line finder to work inside (#8403)."""
+                    if not (onto_page and library_path and doc_id_for_file):
+                        return {}
+                    from fichero_server.db import db_manager as _dbm
+                    from fichero_server.llm.region_lines import person_regions
+
+                    found = person_regions(_dbm.get_database(library_path), doc_id_for_file)
+                    return {"regions": found} if found else {}
+
                 async def _kraken_process_image(
                     image_path: str, *, page_index: int | None, onto_page: bool = True
                 ) -> OCRGeometryResult:
@@ -4986,6 +4996,7 @@ async def process_vision(
                             fn=lambda: segment_to_geometry(
                                 image_path, rendition_id=None,
                                 **page_direction(library_path, doc_id_for_file),
+                                **_person_regions_kw(image_path, onto_page),
                             ),
                         )
                         if lines_read_by in ("model", "apple"):
