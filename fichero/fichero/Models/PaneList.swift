@@ -10,7 +10,7 @@ extension UUID {
     /// fine here, this is an IDENTITY key, not a security boundary. Used to give built-in
     /// workspace panes a stable identity (`PaneNode.stableLeaf`/`.stableSplit`) instead of a fresh
     /// random one on every access.
-    init(stableName name: String) {
+    public init(stableName name: String) {
         let digest = Insecure.MD5.hash(data: Data(name.utf8))
         var bytes = Array(digest)
         bytes[6] = (bytes[6] & 0x0F) | 0x30 // version 3 (name-based, MD5) — cosmetic, not load-bearing
@@ -38,7 +38,7 @@ extension UUID {
 
 /// What a pane shows. (Mirrors the current `PaneSpec.Kind`; kept as its own pure
 /// type so the model has no view dependency.)
-enum PaneKind: String, Codable, CaseIterable, Sendable, Hashable {
+public enum PaneKind: String, Codable, CaseIterable, Sendable, Hashable {
     case library
     case preview
     case reading
@@ -59,22 +59,22 @@ enum PaneKind: String, Codable, CaseIterable, Sendable, Hashable {
 /// What a pane is scoped to. All fields optional: a `nil` field means "follow the
 /// window's current selection" for that dimension. A non-nil `libraryId` is what
 /// lets one pane show a DIFFERENT library than another in the same window.
-struct PaneScope: Codable, Sendable, Hashable {
-    var libraryId: String?
-    var documentId: String?
-    var folderId: String?
+public struct PaneScope: Codable, Sendable, Hashable {
+    public var libraryId: String?
+    public var documentId: String?
+    public var folderId: String?
 
-    init(libraryId: String? = nil, documentId: String? = nil, folderId: String? = nil) {
+    public init(libraryId: String? = nil, documentId: String? = nil, folderId: String? = nil) {
         self.libraryId = libraryId
         self.documentId = documentId
         self.folderId = folderId
     }
 
     /// Follow the window's current selection on every dimension.
-    static let current = PaneScope()
+    public static let current = PaneScope()
 
     /// Whether this scope pins any dimension (vs. following the current selection).
-    var isPinned: Bool { libraryId != nil || documentId != nil || folderId != nil }
+    public var isPinned: Bool { libraryId != nil || documentId != nil || folderId != nil }
 }
 
 /// Per-pane PRESENTATION — the difference between "library" and "library showing claims as a
@@ -84,23 +84,23 @@ struct PaneScope: Codable, Sendable, Hashable {
 /// survives an enum rename — the same lenient-string discipline `WindowLayoutSnapshot` uses; the
 /// renderer maps them to `LibraryContentKind` / `LibraryLayout` / `PreviewLens` with a fallback.
 /// All-nil = "follow the window default", so an unconfigured pane behaves exactly as before.
-struct PaneConfig: Codable, Sendable, Hashable {
+public struct PaneConfig: Codable, Sendable, Hashable {
     /// Library pane — what it browses: "documents" | "entities" | "claims" (`LibraryContentKind`).
-    var libraryContentKind: String?
+    public var libraryContentKind: String?
     /// Library pane — how it lays out: a `LibraryLayout` rawValue ("icons"/"list"/"table"/…).
-    var libraryLayout: String?
+    public var libraryLayout: String?
     /// Preview pane — "preview" | "edit" (`PreviewLens`).
-    var previewLens: String?
+    public var previewLens: String?
     /// Preview pane — the word-box overlay layer. Applied to the pane's image canvas as its default
     /// (`PreviewLayerDefaults`); until 2026-09-27 it was stored and never read.
-    var previewWordBoxes: Bool?
+    public var previewWordBoxes: Bool?
     /// Preview pane — the IMAGE layer on or off (ruled 2026-09-27, Q2: display switches are layers
     /// with good defaults tied to the workspace; overlays without the image is a view wanted).
-    var previewImage: Bool?
+    public var previewImage: Bool?
     /// Preview pane — how a selected FOLDER is shown: a `PreviewFolderView` rawValue
     /// ("canvas"/"list"/"table"). nil = never chosen, so the pane opens the default (Table,
     /// `library.preview.folder-view-defaults`). Per pane, never per window or per folder.
-    var previewFolderView: String?
+    public var previewFolderView: String?
     /// Preferred FIXED extent (pt) along the parent split's axis — width in a horizontal split,
     /// height in a vertical one. Set on a film-strip pane (the narrow library-icons strip at the
     /// bottom of Transcribe/Compare, ~72pt) so it stays narrow while the content flexes (CD
@@ -114,21 +114,21 @@ struct PaneConfig: Codable, Sendable, Hashable {
     /// `WorkspaceSplitStack`, so the strip's 72pt is headroom for icons, not for icons AND chrome
     /// squeezed into the same 72pt (the bug: no icons showed at all, because the chrome alone
     /// used about that much).
-    var paneExtent: Double?
+    public var paneExtent: Double?
     /// Preferred PROPORTIONAL extent — a share (0–1) of the parent split's own extent — for a
     /// content pane that should hold its proportion across a 13" laptop and a 32" display instead
     /// of a flat point value (#4688, CD 2026-09-17: "think through % ... for the various default
     /// workspaces"). Seeds a resizable column in `WorkspaceSplitStack`; a drag persists over it the
     /// same way an absolute default used to. Ignored when `paneExtent` is also set.
-    var paneFraction: Double?
+    public var paneFraction: Double?
     /// The share a SPLIT of this leaf holds in ITS parent, kept on the split's first leaf (`PaneNode.split`
     /// carries no sizing of its own): when a leaf that carried `paneExtent` / `paneFraction` is split, the
     /// preference moves here and both halves open as even peers (#5011, `panes.split.peers-open-even`).
     /// Read by `PaneSpec.childExtents` for a split child; absent in older saved workspaces.
-    var splitExtent: Double?
-    var splitFraction: Double?
+    public var splitExtent: Double?
+    public var splitFraction: Double?
 
-    init(
+    public init(
         libraryContentKind: String? = nil,
         libraryLayout: String? = nil,
         previewLens: String? = nil,
@@ -153,10 +153,10 @@ struct PaneConfig: Codable, Sendable, Hashable {
     }
 
     /// Follow the window default on every axis (an unconfigured pane).
-    static let none = PaneConfig()
+    public static let none = PaneConfig()
 
     /// Whether this pane overrides any presentation default.
-    var isConfigured: Bool {
+    public var isConfigured: Bool {
         libraryContentKind != nil || libraryLayout != nil || previewLens != nil
             || previewWordBoxes != nil || previewImage != nil || previewFolderView != nil
             || paneExtent != nil || paneFraction != nil
@@ -165,7 +165,7 @@ struct PaneConfig: Codable, Sendable, Hashable {
 }
 
 /// The split axis of a pane's sub-panes.
-enum SplitAxis: String, Codable, Sendable, Hashable {
+public enum SplitAxis: String, Codable, Sendable, Hashable {
     case horizontal
     case vertical
 }
@@ -174,11 +174,11 @@ enum SplitAxis: String, Codable, Sendable, Hashable {
 /// SPLIT of child nodes along an axis. `indirect` because a split holds nodes.
 /// Nesting is what expresses ASYMMETRIC layouts, e.g. "2 over 1":
 ///   .split(.vertical, [.split(.horizontal, [a, b]), c])
-indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
+public indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     case leaf(id: UUID, kind: PaneKind, scope: PaneScope, config: PaneConfig)
     case split(id: UUID, axis: SplitAxis, children: [PaneNode])
 
-    var id: UUID {
+    public var id: UUID {
         switch self {
         case let .leaf(id, _, _, _): return id
         case let .split(id, _, _): return id
@@ -187,12 +187,12 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
 
     /// A fresh leaf pane of `kind`, following the current selection, with no presentation
     /// override (`config` all-nil) unless one is given.
-    static func leaf(_ kind: PaneKind, scope: PaneScope = .current, config: PaneConfig = .none) -> PaneNode {
+    public static func leaf(_ kind: PaneKind, scope: PaneScope = .current, config: PaneConfig = .none) -> PaneNode {
         .leaf(id: UUID(), kind: kind, scope: scope, config: config)
     }
 
     /// A split of `children` along `axis`.
-    static func split(_ axis: SplitAxis, _ children: [PaneNode]) -> PaneNode {
+    public static func split(_ axis: SplitAxis, _ children: [PaneNode]) -> PaneNode {
         .split(id: UUID(), axis: axis, children: children)
     }
 
@@ -208,19 +208,19 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     /// Runtime mutations (`toggling`, `splittingLeaf`'s duplicate, `settingVisible`'s appended
     /// leaf) must keep using the plain `.leaf(_:)` above — a stable id there would make two
     /// toggled-on panes of the same kind collide instead of coexisting.
-    static func stableLeaf(
+    public static func stableLeaf(
         _ kind: PaneKind, named name: String, scope: PaneScope = .current, config: PaneConfig = .none
     ) -> PaneNode {
         .leaf(id: UUID(stableName: name), kind: kind, scope: scope, config: config)
     }
 
     /// The `stableLeaf` twin for a split node — see `stableLeaf` for why and when.
-    static func stableSplit(_ axis: SplitAxis, named name: String, _ children: [PaneNode]) -> PaneNode {
+    public static func stableSplit(_ axis: SplitAxis, named name: String, _ children: [PaneNode]) -> PaneNode {
         .split(id: UUID(stableName: name), axis: axis, children: children)
     }
 
     /// Every kind this node (recursively) contains.
-    var kinds: Set<PaneKind> {
+    public var kinds: Set<PaneKind> {
         switch self {
         case let .leaf(_, kind, _, _): return [kind]
         case let .split(_, _, children): return children.reduce(into: []) { $0.formUnion($1.kinds) }
@@ -228,7 +228,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// The leaf count (how many rendered panes this node flattens to).
-    var leafCount: Int {
+    public var leafCount: Int {
         switch self {
         case .leaf: return 1
         case let .split(_, _, children): return children.reduce(0) { $0 + $1.leafCount }
@@ -239,7 +239,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     /// A split left with ONE child collapses to that child (no orphan split); one that empties
     /// returns nil. Every OTHER pane keeps its identity — the fix for "closing a pane closes the
     /// whole row": removing one leaf leaves its siblings untouched.
-    func removingLeaf(_ target: UUID) -> PaneNode? {
+    public func removingLeaf(_ target: UUID) -> PaneNode? {
         switch self {
         case let .leaf(id, _, _, _):
             return id == target ? nil : self
@@ -252,7 +252,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// The leaf with `id` anywhere under this node, or nil.
-    func leafNode(withID id: UUID) -> PaneNode? {
+    public func leafNode(withID id: UUID) -> PaneNode? {
         switch self {
         case let .leaf(leafID, _, _, _): return leafID == id ? self : nil
         case let .split(_, _, children): return children.lazy.compactMap { $0.leafNode(withID: id) }.first
@@ -260,7 +260,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// The first leaf in reading order (this node itself when it is one).
-    var firstLeaf: PaneNode? {
+    public var firstLeaf: PaneNode? {
         switch self {
         case .leaf: return self
         case let .split(_, _, children): return children.first?.firstLeaf
@@ -273,7 +273,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     /// `adding` another kind makes the second half a fresh pane of that kind, on the same scope with no config of its
     /// own (the pane menu's Split Right ▸ / Split Below ▸, `panes.head.one-menu-button`); nil or the leaf's own kind
     /// duplicates it.
-    func splittingLeaf(_ target: UUID, axis: SplitAxis, adding newKind: PaneKind? = nil) -> PaneNode {
+    public func splittingLeaf(_ target: UUID, axis: SplitAxis, adding newKind: PaneKind? = nil) -> PaneNode {
         switch self {
         case let .leaf(id, kind, scope, config):
             guard id == target else { return self }
@@ -306,7 +306,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
 
     /// This node with the leaf `id`'s KIND changed to `newKind`, preserving its id, scope and config
     /// (spec panes.head.kind-switch — the head's far-left kind menu). Every other pane is untouched.
-    func changingKind(_ target: UUID, to newKind: PaneKind) -> PaneNode {
+    public func changingKind(_ target: UUID, to newKind: PaneKind) -> PaneNode {
         switch self {
         case let .leaf(id, _, scope, config):
             return id == target ? .leaf(id: id, kind: newKind, scope: scope, config: config) : self
@@ -321,7 +321,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     /// SAVED per-pane setting rather than a session-only picker). `nil` clears the pane's
     /// explicit choice (goes back to following the window). Every other pane is untouched — the
     /// same "one leaf only" contract `changingKind` above already gives pane-KIND switches.
-    func changingContentKind(_ target: UUID, to newContentKind: String?) -> PaneNode {
+    public func changingContentKind(_ target: UUID, to newContentKind: String?) -> PaneNode {
         switch self {
         case let .leaf(id, kind, scope, config):
             guard id == target else { return self }
@@ -339,7 +339,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     /// the focused pane's own field, not a window-wide setting). Exact same shape as
     /// `changingContentKind`: `nil` clears the pane's explicit choice (back to following the
     /// window/workspace default); every other pane is untouched.
-    func changingLibraryLayout(_ target: UUID, to newLayout: String?) -> PaneNode {
+    public func changingLibraryLayout(_ target: UUID, to newLayout: String?) -> PaneNode {
         switch self {
         case let .leaf(id, kind, scope, config):
             guard id == target else { return self }
@@ -355,7 +355,7 @@ indirect enum PaneNode: Codable, Sendable, Hashable, Identifiable {
     /// head's "Show folder as" menu writes HERE, to this pane only (`library.preview.folder-view-
     /// persists-per-pane`). `nil` clears the choice (back to the default). Same one-leaf contract as
     /// `changingLibraryLayout`.
-    func changingPreviewFolderView(_ target: UUID, to newView: String?) -> PaneNode {
+    public func changingPreviewFolderView(_ target: UUID, to newView: String?) -> PaneNode {
         switch self {
         case let .leaf(id, kind, scope, config):
             guard id == target else { return self }
