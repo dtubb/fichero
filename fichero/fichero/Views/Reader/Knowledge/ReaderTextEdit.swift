@@ -103,8 +103,8 @@ enum ReaderTextEdit {
 
     /// `lineSplit` as `segment.split {at_offset}`: the caret's UTF-16 offset into the line's text (what
     /// the page's JavaScript counts) as the engine's code-point offset, with the version the list said.
-    /// No geometry: the engine cuts. A line with no text of its own to count in is refused here, as the
-    /// engine would.
+    /// No geometry: the engine cuts. A line with no text of its own to count in, or an offset that names
+    /// no place in it (`CodePointOffset`), is refused here.
     ///
     /// `shownText` is the line's counting reading -- what the page shows, so what its offset counts in;
     /// the box's own text stands in when no reading counts.
@@ -113,10 +113,9 @@ enum ReaderTextEdit {
     ) -> Result<SegmentSplitRequest, SegmentEdit.Refusal> {
         guard case .split(_, _, let utf16Offset) = message else { return .failure(.tooFew) }
         guard let version = line.version else { return .failure(.versionUnknown) }
-        guard let text = shownText ?? line.text, !text.isEmpty else { return .failure(.tooFew) }
-        return .success(SegmentSplitRequest(
-            segmentId: line.id, atOffset: codePointOffset(utf16Offset, in: text), expectedVersion: version
-        ))
+        guard let text = shownText ?? line.text, !text.isEmpty,
+              let offset = CodePointOffset.of(utf16: utf16Offset, in: text) else { return .failure(.tooFew) }
+        return .success(SegmentSplitRequest(segmentId: line.id, atOffset: offset, expectedVersion: version))
     }
 
     /// `lineJoin` as `segment.merge`: this line into `intoSegmentId`, which is kept.
@@ -217,15 +216,6 @@ enum ReaderTextEdit {
         return "window.fichero?.\(function)?.(\(String(bytes: data, encoding: .utf8) ?? "{}"));"
     }
 
-    /// A JavaScript (UTF-16) offset into `text` as a Unicode-scalar offset -- what the engine's Python
-    /// strings count. They differ past any character outside the Basic Multilingual Plane.
-    static func codePointOffset(_ utf16Offset: Int, in text: String) -> Int {
-        let utf16 = text.utf16
-        let clamped = min(max(utf16Offset, 0), utf16.count)
-        let index = utf16.index(utf16.startIndex, offsetBy: clamped)
-        let scalarIndex = index.samePosition(in: text.unicodeScalars) ?? text.unicodeScalars.endIndex
-        return text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: scalarIndex)
-    }
 }
 
 /// `representation.create` for a reading typed in the Reader.

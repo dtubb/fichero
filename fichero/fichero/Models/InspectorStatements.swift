@@ -80,11 +80,6 @@ enum InspectorStatements {
         return claims + mentions
     }
 
-    /// Offsets as the engine counts them: Unicode scalars (a Python `str` index), not UTF-16.
-    static func scalarOffset(of index: String.Index, in text: String) -> Int {
-        text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: index)
-    }
-
     /// Whether `lineText` is the text the mention's line span counts in: the span fits it and, when the
     /// engine sent an excerpt, the words at the span are in that excerpt. When not, a selection on this
     /// text cannot be turned into page offsets, so "Fix the words" is not offered.
@@ -108,9 +103,11 @@ enum InspectorStatements {
         guard lineTextMatches(mention, lineText: lineText),
               let lineStart = mention.charStart, let page = mention.pageSpan else { return nil }
         guard !lineText[selection].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        guard let low = CodePointOffset.of(utf16: selection.lowerBound.utf16Offset(in: lineText), in: lineText),
+              let high = CodePointOffset.of(utf16: selection.upperBound.utf16Offset(in: lineText), in: lineText)
+        else { return nil }
         let lineOffsetInPage = page.start - lineStart
-        let start = lineOffsetInPage + scalarOffset(of: selection.lowerBound, in: lineText)
-        let end = lineOffsetInPage + scalarOffset(of: selection.upperBound, in: lineText)
+        let start = lineOffsetInPage + low, end = lineOffsetInPage + high
         guard end > start, start != page.start || end != page.end else { return nil }
         return (start, end)
     }

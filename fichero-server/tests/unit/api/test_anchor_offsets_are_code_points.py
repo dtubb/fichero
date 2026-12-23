@@ -47,3 +47,11 @@ def test_a_promoted_highlight_gives_the_claim_code_point_offsets(db):
     # The highlight itself keeps the unit it was recorded in.
     kept = db.get(Annotation, ann.id)
     assert (kept.char_start, kept.char_end) == (u16_start, u16_end)
+
+
+def test_the_apps_selection_and_the_engines_slice_give_the_same_two_integers():
+    """The app half is `CodePointOffset` (SpanOffsetConversionTests.swift), which turns the UTF-16 selection 9..13
+    of this same line into 8..12: the engine's slice of the right-to-left word at those integers."""
+    line = "José \U0001F600 שלום"
+    assert line[8:12] == "שלום"
+    assert (_u16(line, 8), _u16(line, 12)) == (9, 13)

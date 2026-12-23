@@ -116115,6 +116115,10 @@
             "title": "Left Off",
             "description": "steps the recipe left off until turned on, one line each with what turning it on would cost (#5677)"
           },
+          "uncounted": {
+            "$ref": "#/components/schemas/Uncounted",
+            "description": "the pages the ground-truth count skipped, each with why; Start still runs (#8471)"
+          },
           "train_offers": {
             "items": {
               "$ref": "#/components/schemas/TrainOffer"
@@ -122129,6 +122133,46 @@
           "link_type"
         ],
         "title": "TypedLinkWrite"
+      },
+      "Uncounted": {
+        "properties": {
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/UncountedPage"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "sentence": {
+            "type": "string",
+            "nullable": true,
+            "title": "Sentence",
+            "description": "\"N pages could not be counted: <reason>\"; null when every page counted"
+          }
+        },
+        "type": "object",
+        "title": "Uncounted",
+        "description": "The pages the library-wide ground-truth count could not count (#8471): skipped, never a refusal."
+      },
+      "UncountedPage": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "the engine's reason, e.g. the export's schema error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "why"
+        ],
+        "title": "UncountedPage",
+        "description": "A page the ground-truth count left out."
       },
       "UndoRefusalResponse": {
         "properties": {
