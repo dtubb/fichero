@@ -1063,6 +1063,11 @@ those numbers support is below. Already specified, and not repeated: escalation 
 a review that reads only new commits (`dev-workflows.tool.check`), and a verdict kept for an unchanged range (the
 performance review of 2026-11-21). The rebase already runs before the check. Spec-change: manager 2026-11-21.
 
+- `local.models.headless-dispatch-by-provider` [GAP] (#8417, #8216) — `answer_session.sweep` and `sweep_parked.answer_from_specs` resolve
+  `[models].manager` (not `reviewer`) and dispatch tool-free headless prompts by `Model.provider`: `claude-code` runs
+  `claude -p`; `omlx` and `openrouter` go over OpenAI-compatible HTTP, endpoint and key from `[models].pi_agent_dir`/models.json.
+  Each `answer` journal row records the provider and model. Test:
+  `fichero-builder/tests/test_auto_answer.py::test_answer_session_routes_manager_role_by_provider_and_records_model`.
 - `local.small.step-kind-is-recorded` [GAP] (#6116) — every step has a kind, decided by rule from the files and tests its
   brief names and never by a model: `docs` (only docs and specs), `tests` (only test files), `lint` (a lint or warnings
   batch), `mechanical` (only data and generated files, or a rename), `feature` (anything else), and `design` (a spec to
