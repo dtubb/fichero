@@ -115,11 +115,15 @@ _TOKEN_PATH = Path.home() / "Library" / "Application Support" / "Fichero" / ".ap
 # The SANDBOXED app writes the same layout inside its container (#4222 class:
 # two engines, two prefixes). The CLI must find the embedded engine's key and
 # certs there too, or "Sharing on" still reads as "CLI broken".
+#: The app whose container the CLI reads: the owner's Fichero unless `FICHERO_APP_BUNDLE_ID` names another, such as
+#: the test app's `app.fichero.fichero.test` (#8322): its own container, key and engine socket, so a script and that
+#: app share one engine and one library.
+APP_BUNDLE_ID = (os.environ.get("FICHERO_APP_BUNDLE_ID") or "").strip() or "app.fichero.fichero"
 _CONTAINER_SUPPORT = (
     Path.home()
     / "Library"
     / "Containers"
-    / "app.fichero.fichero"
+    / APP_BUNDLE_ID
     / "Data"
     / "Library"
     / "Application Support"
@@ -491,7 +495,8 @@ def _app_socket_to_dial(base_url: str, *, base_url_was_explicit: bool) -> str | 
         return forced
     if base_url_was_explicit or os.environ.get("FICHERO_API_URL"):
         return None
-    candidate = Path.home() / "Library" / "Containers" / "app.fichero.fichero" / "Data" / "tmp" / "fichero.sock"
+    bundle = (os.environ.get("FICHERO_APP_BUNDLE_ID") or "").strip() or "app.fichero.fichero"
+    candidate = Path.home() / "Library" / "Containers" / bundle / "Data" / "tmp" / "fichero.sock"
     if len(str(candidate).encode()) > 104:  # same rule as EngineConfig.udsSocketPath
         fallback_dir = Path(f"/tmp/fichero-{os.getuid()}")
         try:
@@ -503,6 +508,8 @@ def _app_socket_to_dial(base_url: str, *, base_url_was_explicit: bool) -> str | 
         candidate = fallback_dir / "fichero.sock"
     if not candidate.is_socket():
         return None
+    if bundle != "app.fichero.fichero":
+        return str(candidate)  # a named app is wanted: a TCP engine on 8765 is another one, never a reason to skip it
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     probe.settimeout(0.3)
     try:
