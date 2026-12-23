@@ -84,7 +84,7 @@ jobs:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
           restore-keys: |
             swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
             swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-
@@ -154,4 +154,4 @@ jobs:
           path: |
             .ci/DerivedData
             .ci/SourcePackages
-          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: swift-${{ runner.os }}-xcode${{ env.XCODE_MAJOR }}-${{ env.MODE }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}

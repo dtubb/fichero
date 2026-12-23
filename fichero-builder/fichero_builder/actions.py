@@ -164,9 +164,9 @@ def failed_before_build(jobs: list[dict]) -> str:
             if st.get("conclusion") == "failure":
                 return st["name"]
         # #8489: a failed job whose Build step never started and whose steps show no failure (a skipped Build after a cache step that
-        # was continue-on-error) compiled nothing: set-up, not the branch's red
+        # was continue-on-error) compiled nothing: set-up, not the branch's red. An empty step list is a job no runner took: _infra_note's, no rerun
         built = any(st["name"].startswith("Build") and st.get("conclusion") not in ("skipped", None) for st in steps)
-        if not built and not any(st.get("conclusion") == "failure" for st in steps):
+        if steps and not built and not any(st.get("conclusion") == "failure" for st in steps):
             return "set-up (Build never started)"
     return ""
 
