@@ -173,6 +173,24 @@ def test_a_hosted_train_boards_while_a_second_train_runs(world, monkeypatch):
     assert [c[3] for c in calls if c[2]] == [["l3/3", "l4/4", "l5/5"]]
 
 
+def test_a_second_train_boards_while_a_hosted_train_runs(world, monkeypatch):
+    """local.throughput.hosted-track-has-its-own-slot: a live hosted train sits in HOSTED, not SECOND, so the second train still boards on the first one's candidate."""
+    import threading
+    stop = threading.Event()
+    monkeypatch.setattr(queue, "HOSTED", {})
+    hosted = threading.Thread(target=stop.wait, args=(10,), daemon=True)
+
+    def hosted_running():
+        queue.HOSTED.update(tid="train-hosted-h", base="cand1", thread=hosted)
+        hosted.start()
+    try:
+        calls = _two_trains(world, monkeypatch, between=hosted_running)
+    finally:
+        stop.set()
+        hosted.join(10)
+    assert [(c[1], c[2]) for c in calls] == [("", ["l1/1", "l2/2"]), ("cand1", ["l3/3", "l4/4"])]
+
+
 def test_fewer_than_hosted_min_steps_waiting_boards_no_hosted_train(world, monkeypatch):
     assert len(_hosted_world(world, monkeypatch, waiting=("3", "4"))) == 1
 
