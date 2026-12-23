@@ -4,7 +4,6 @@ listing gives none it stays unpriced: refused until accepted, then booked at the
 from __future__ import annotations
 
 import asyncio
-import contextlib
 
 import pytest
 
