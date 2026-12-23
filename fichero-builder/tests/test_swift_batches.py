@@ -17,7 +17,7 @@ def test_a_core_only_change_runs_swift_test_and_no_app_host_batch():
 def test_an_app_change_keeps_the_app_hosted_rungs_and_adds_swift_core_only_beside_a_package_change():
     app = train.names_for(["fichero/fichero/Views/A.swift"], BP, NO_UI, ui_smoke=True, core=(CORE, API))
     assert "swift-tests" in app and "swift-core" not in app
-    both = train.names_for(["fichero/fichero/Views/A.swift", f"{API}/Sources/B.swift"], BP, NO_UI, core=(CORE, API))
+    both = train.names_for(["fichero/fichero/Views/A.swift", f"{API}/Sources/B.swift"], BP, NO_UI, core=(CORE, API), core_run=True)
     assert "swift-tests" in both and "swift-core" in both
 
 
