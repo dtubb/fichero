@@ -80,7 +80,10 @@ class SoakEngine:
 
 
 def _sh(*cmd: str) -> str:
-    done = subprocess.run(cmd, capture_output=True, text=True, cwd=REPO)
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, cwd=REPO)
+    except FileNotFoundError:  # a runner without the tool (pmset, sysctl off a Mac) records "" in the history
+        return ""
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
@@ -88,7 +91,10 @@ def _thermal() -> str | None:
     sys.path.insert(0, str(REPO / "scripts"))
     from perf_engine_run import thermal
 
-    return thermal()
+    try:
+        return thermal()
+    except FileNotFoundError:  # no pmset off a Mac: the history records null
+        return None
 
 
 def main(argv: list[str] | None = None, engine: Any = None, out: Callable[[str], None] = print) -> int:
