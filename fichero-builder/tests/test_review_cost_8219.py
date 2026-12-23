@@ -4,7 +4,7 @@ from fichero_builder.work import milestone_end
 
 SWIFT = "M\tfichero/Views/A.swift"
 PY = "M\tfichero-server/src/x.py"
-DOC = "M\tspecs/a.md\nA\tdocs/b.rst"
+DOC = "M\tREADME.md\nA\tdocs/b.md"  # train.area_of: docs/ and top-level .md only; specs/ and .rst are not docs
 
 
 def lane(*names, kind=None):
@@ -37,6 +37,22 @@ def test_a_python_diff_drops_the_swift_only_lenses_and_a_swift_diff_keeps_them()
 
 def test_a_diff_with_no_code_drops_platform_practice():
     assert "LENS: Platform practice" not in review_lenses.lenses_for("M\tharness.toml")
+
+
+def test_docs_only():
+    """The review skips the model where train.area_of says docs (it replaced review_lenses.docs_only)."""
+    from fichero_builder import train
+    bp, gi = ("fichero/",), {}
+    assert train.area_of(review_lenses.paths_of(DOC), bp, gi) == "docs"
+    assert train.area_of(review_lenses.paths_of(DOC + "\n" + PY), bp, gi) != "docs"
+    assert train.area_of(review_lenses.paths_of(""), bp, gi) != "docs"
+
+
+def test_a_pip_manifest_or_other_text_file_is_not_prose():
+    from fichero_builder import train
+    bp, gi = ("fichero/",), {}
+    assert train.area_of(review_lenses.paths_of("M\trequirements-docs.txt"), bp, gi) != "docs"
+    assert train.area_of(review_lenses.paths_of(DOC + "\nM\tNOTES.txt"), bp, gi) != "docs"
 
 
 def test_every_path_of_a_rename_line_counts():
