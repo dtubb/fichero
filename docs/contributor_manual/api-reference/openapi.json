@@ -96591,6 +96591,12 @@
             "title": "Refused",
             "description": "the rules' first reason it cannot do the job here"
           },
+          "script_fit": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script Fit",
+            "description": "how the card stands on the project's scripts (#8373): not-read (its card states scripts, not the asked one), measured (a measurement on the project's pages covers it), stated (its card states it, unmeasured), unstated (its card names no script: unknown, never a reader of every script); null when no script is asked"
+          },
           "needs_permission": {
             "type": "boolean",
             "title": "Needs Permission",
@@ -96757,6 +96763,24 @@
             "nullable": true,
             "title": "Fix",
             "description": "the nearest fix for `why`, in words: the smallest download the list names, with its size, or adding a cloud key"
+          },
+          "coverage": {
+            "type": "string",
+            "nullable": true,
+            "title": "Coverage",
+            "description": "whether a card states or measures the asked scripts (#8373): 'read' (a candidate stated or measured for them), 'none' (no card lists them: general vision models are unknown until measured); null when no script is asked"
+          },
+          "script_gap": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script Gap",
+            "description": "set with coverage 'none': 'no reader on file reads <script> script; general vision models may: measure them on 5 pages'"
+          },
+          "bakeoff_offer": {
+            "type": "string",
+            "nullable": true,
+            "title": "Bakeoff Offer",
+            "description": "set with coverage 'none': the bake-off offered on a sample, whose results update the cards (#8342)"
           },
           "search_job": {
             "$ref": "#/components/schemas/SearchJob",
