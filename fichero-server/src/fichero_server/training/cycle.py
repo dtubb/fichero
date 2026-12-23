@@ -103,12 +103,17 @@ def write_offer(package: str | Path, *, step_id: str, trained: dict[str, Any], c
 
 
 def set_trained_on_step(db: Database, recipe: dict[str, Any], step: dict[str, Any], model: str, *, cer: float,
-                        policy: str, because: str, by: str, ctx: ActionContext) -> None:
+                        policy: str, because: str, by: str, ctx: ActionContext, from_cer: float | None = None) -> None:
     """The one writer of a trained reader on a recipe step: the step's model, and the project override that says who
     set it (`by`), its error and why, replacing the step's earlier project override; saved through
-    `project.save_setup` (audited, undoable)."""
+    `project.save_setup` (audited, undoable), and listed in the step's switch history with the model it replaced and both
+    scores (`from_cer` is None where the replaced model was not measured)."""
     from fichero_server.actions.registry import registry
+    from fichero_server.training import switches
 
+    earlier = next((o for o in recipe.get("overrides") or [] if (o.get("step"), o.get("scope"), o.get("folder_id")) ==
+                    (step["id"], "project", None)), None)
+    replaced = step.get("model")
     recipe["overrides"] = [o for o in recipe.get("overrides") or []
                            if (o.get("step"), o.get("scope"), o.get("folder_id")) != (step["id"], "project", None)]
     recipe["overrides"].append({"step": step["id"], "scope": "project", "folder_id": None,
@@ -117,6 +122,9 @@ def set_trained_on_step(db: Database, recipe: dict[str, Any], step: dict[str, An
                                 "at": datetime.now(timezone.utc).isoformat()})
     step["model"] = {"trained": model}
     registry.invoke(db, "project.save_setup", {"recipe": recipe}, ctx)
+    switches.record_switch(Path(db.path).parent, step_id=step["id"], kind=switches.SWITCH, previous_model=replaced,
+                           model=step["model"], previous_override=earlier, by=by, because=because, from_cer=from_cer,
+                           to_cer=cer, policy=policy)
 
 
 def take_offer(db: Database, *, step_id: str, model: str, ctx: ActionContext) -> dict[str, Any]:
@@ -133,7 +141,7 @@ def take_offer(db: Database, *, step_id: str, model: str, ctx: ActionContext) ->
     recipe["version"] = int(recipe.get("version") or 1) + 1
     set_trained_on_step(db, recipe, step, model, cer=offer["table"][1]["error_per_step"], policy=offer["policy"],
                         because=f"offered after training on your corrections, taken by you: {offer['words']}",
-                        by=TAKEN_BY, ctx=ctx)
+                        by=TAKEN_BY, ctx=ctx, from_cer=offer["table"][0]["error_per_step"])
     return {"step": step_id, "model": model, "version": recipe["version"]}
 
 
