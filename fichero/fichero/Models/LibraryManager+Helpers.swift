@@ -342,6 +342,11 @@ extension LibraryManager {
     func removeOpenLibraries(_ ids: Set<UUID>) {
         for library in openLibraries where ids.contains(library.id) {
             library.stopAccessingSecurityScope()
+            library.activityStore.stop()
+            library.changeStream.stop()
+            SegmentStore.forget(service: library.segmentService)
+            FlaggedLineStore.forget(service: library.segmentService)
+            ArtifactEntityStore.forget(artifactService: library.artifactService)
         }
         for id in ids {
             libraryLoadStates.removeValue(forKey: id)
