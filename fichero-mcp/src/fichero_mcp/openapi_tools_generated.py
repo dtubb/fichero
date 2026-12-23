@@ -9553,6 +9553,15 @@ def fichero_training_start_sheet(
     return _rt.call("GET", "/api/training/start-sheet", params={"base_model": base_model, "lines": lines, "pages": pages, "recipe": recipe})
 
 
+def fichero_training_tree(
+    *,
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    "The project's training tree: each row's state and the editors' truth\n\nRoute: GET /api/training/tree (toolset `training`; reads)."
+    return _rt.call("GET", "/api/training/tree", params={"limit": limit, "offset": offset})
+
+
 def fichero_training_start_vision_lora(
     *,
     all_lines: Annotated[Optional[bool], Field(description='Train an A/B arm on every line it has, not only the lines every reasoning arm covers. Default: false.')] = None,
@@ -11167,6 +11176,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_training_start_regions_here", "training", "POST", "/api/training/regions/here", fichero_training_start_regions_here),
     GeneratedTool("fichero_training_preview_set", "training", "GET", "/api/training/set", fichero_training_preview_set),
     GeneratedTool("fichero_training_start_sheet", "training", "GET", "/api/training/start-sheet", fichero_training_start_sheet),
+    GeneratedTool("fichero_training_tree", "training", "GET", "/api/training/tree", fichero_training_tree),
     GeneratedTool("fichero_training_start_vision_lora", "training", "POST", "/api/training/vision-lora", fichero_training_start_vision_lora),
     GeneratedTool("fichero_triggers_list", "triggers", "GET", "/api/triggers", fichero_triggers_list),
     GeneratedTool("fichero_triggers_create", "triggers", "POST", "/api/triggers", fichero_triggers_create),
