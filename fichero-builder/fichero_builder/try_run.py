@@ -30,6 +30,7 @@ LANE = re.compile(r"^[A-Za-z0-9][\w.-]{0,63}$")
 TEST_PATH = re.compile(r"^fichero-(server|builder)/[\w./-]+$")
 GUARD = re.compile(r"^check_\w+$")
 POLL_S = 15.0
+WAIT_MAX_MIN = 9  # #8256: a worker's shell ends a command at 10 min; `builder try` returns before that and the result is collected with --collect
 RUNNING: dict[str, threading.Thread] = {}  # lane -> its try's thread; one try per lane
 INFRA_SWITCH_N, INFRA_WINDOW_S = 3, 3600.0  # #8422: this many infra results within the window send the default Swift dispatch to the builder's runners
 INFRA_AT: list[float] = []  # when each recent GitHub infra result came; a GitHub run that ends green or red empties it (ponytail: the window's end is the probe back to GitHub)
@@ -173,7 +174,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
     from fichero_builder import actions, ci, check_tool, journal, push_gate
     lane, kind, args, t0 = req.get("lane", ""), req.get("kind", ""), list(req.get("args") or []), clock()
     _r, res_path, bundle = paths(state, lane)
-    out = {"lane": lane, "kind": kind, "head": req.get("head", ""), "ok": None, "state": "refused", "run_url": "", "fell_back": "", "why": ""}
+    out = {"lane": lane, "kind": kind, "args": args, "head": req.get("head", ""), "ok": None, "state": "refused", "run_url": "", "fell_back": "", "why": ""}
     try:
         if why := refusal(lane, kind, args):
             raise ValueError(why)

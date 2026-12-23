@@ -11,7 +11,7 @@ from pathlib import Path
 
 import json
 
-from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, work
+from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, work
 from fichero_builder import run as run_mod
 
 # `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
@@ -217,7 +217,8 @@ def main(argv=None) -> int:
     tr_.add_argument("--tests", nargs="+", default=[]), tr_.add_argument("--guards", nargs="+", default=[]), tr_.add_argument("--lane", default=""), tr_.add_argument("--root", default=".")
     tr_.add_argument("--compile", action="store_true", help="build the macOS app and its tests on GitHub's xcode-27 runner (you never run xcodebuild yourself)")
     tr_.add_argument("--swift-tests", nargs="*", default=None, help="the Swift unit tests (FicheroTests, or the given FicheroTests/Suite[/test] ids) on xcode-27")
-    tr_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), tr_.add_argument("--wait-min", type=float, default=60.0)
+    tr_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), tr_.add_argument("--wait-min", type=float, default=try_run.WAIT_MAX_MIN, help="minutes to wait, at most 9 (the worker shell ends a command at 10)")
+    tr_.add_argument("--collect", action="store_true", help="send nothing: wait for the result of this HEAD's try already sent")
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
     hv.add_argument("--state", help="where the journal and the lock live"), hv.add_argument("argv", nargs=argparse.REMAINDER)
     hb = sub.add_parser("heartbeat", help="the loop's watchdog: an alert row when the journal has no `loop` tick for more than --ticks ticks (once per silence); exit 1 while stale")
@@ -453,7 +454,6 @@ def main(argv=None) -> int:
         journal.STATE = Path(a.state) if a.state else journal.STATE
         import tomllib
 
-        from fichero_builder import try_run
         root = Path(a.root).resolve()
         old = lambda: check_tool.worker_swift_test(a.root, check_tool.load(root), a.suite, a.wait_min)  # noqa: E731
         rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
@@ -973,23 +973,28 @@ def _try(a) -> int:
     import tomllib
     from fichero_builder import try_run
     root = Path(a.root).resolve()
+    wait_min = min(a.wait_min, try_run.WAIT_MAX_MIN)
     asked = [(k, list(v)) for k, v in (("tests", a.tests or None), ("guards", a.guards or None), ("compile", [] if a.compile else None), ("swift-tests", a.swift_tests)) if v is not None]
-    if len(asked) != 1:
-        print("REFUSED: builder try --tests PATH... | --guards check_x... | --compile | --swift-tests [FicheroTests/Suite...]")
+    refuse = a.collect and asked  # --collect stands alone
+    if a.collect and not asked:
+        asked = [("collect", [])]
+    if refuse or len(asked) != 1:
+        print("REFUSED: builder try --tests PATH... | --guards check_x... | --compile | --swift-tests [FicheroTests/Suite...] | --collect (alone)")
         return 2
     kind, args = asked[0]
     lane = a.lane or (root.name[3:] if root.name.startswith("wt-") else "")
     rules = tomllib.loads((root / "harness.toml").read_text()) if (root / "harness.toml").is_file() else {}
     state = Path(a.state or Path(rules.get("jail", {}).get("workroot", "")) / "state")
-    if why := try_run.request(root, state, lane, kind, args, client.land_branch(root)):
+    if kind != "collect" and (why := try_run.request(root, state, lane, kind, args, client.land_branch(root))):
         print(f"REFUSED: {why}")
         return 2
     head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    print(f"try {kind} of {head[:9]} sent for lane {lane}; waiting up to {a.wait_min:g} min (a try never lands anything)", flush=True)
-    res = try_run.wait_result(state, lane, head, a.wait_min * 60)
+    print(f"try {kind} of {head[:9]} {'asked earlier' if kind == 'collect' else 'sent'} for lane {lane}; waiting up to {wait_min:g} min (a try never lands anything)", flush=True)
+    res = try_run.wait_result(state, lane, head, wait_min * 60)
     if res is None:
-        print(f"NO RESULT within {a.wait_min:g} min: the loop has not answered")
+        print(f"STILL RUNNING: try {head[:9]} has no result after {wait_min:g} min; collect it with: builder try --collect")
         return 2
+    kind, args = (res.get("kind") or kind), (res.get("args") or args)
     if res.get("fell_back") == "local":
         print(f"FELL BACK: not run on GitHub ({res.get('why')}); running locally in {root}", flush=True)
         return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1

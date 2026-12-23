@@ -9,12 +9,12 @@ BUSY = "✻ Thinking… (esc to interrupt)\n❯ \n"
 LANE = {"id": "lane-x", "cursor": 0, "steps": [{"step": "s1", "state": "sent"}]}
 
 
-def run(tmp_path, monkeypatch, cap, now, log, rows=()):
+def run(tmp_path, monkeypatch, cap, now, log, rows=(), try_running=lambda lane: False):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     return watchdog.check([LANE], list(rows), now, last_output=lambda ln: None, rung_timeout=lambda r: 0.0, nudge=lambda ln, t: "",
                           stop_retry=lambda *a: "", cancel=lambda h: None, alert=lambda ln, s, why: log.append(("alert", why)) or "1",
                           state=tmp_path / "wd.json", median=lambda rows, lane: None,
-                          pane_text=lambda ln: cap, enter=lambda ln: log.append(("enter",)), redeliver=lambda ln, s: log.append(("redeliver",)) or "")
+                          pane_text=lambda ln: cap, enter=lambda ln: log.append(("enter",)), redeliver=lambda ln, s: log.append(("redeliver",)) or "", try_running=try_running)
 
 
 def test_a_collapsed_paste_held_over_five_minutes_gets_an_enter(tmp_path, monkeypatch):
@@ -106,3 +106,15 @@ def test_session_progress_is_what_the_run_wrote_to_its_live_file_not_a_tmux_repa
     (tmp_path / "s" / "live").mkdir(parents=True)
     (tmp_path / "s" / "live" / "lane-x.json").write_text(json.dumps({"usd": 1.0, "progress": 1234.0}))
     assert journal.session_progress("lane-x") == 1234.0
+
+
+def test_an_idle_prompt_is_not_told_again_while_the_lanes_try_runs(tmp_path, monkeypatch):
+    """#8256: a session at an empty prompt waiting for its try is not idle; the clock starts when the try ends."""
+    log, t = [], 1000
+    for dt in (0, 11 * 60, 30 * 60, 60 * 60):
+        run(tmp_path, monkeypatch, IDLE, t + dt, log, try_running=lambda lane: True)
+    assert log == []
+    run(tmp_path, monkeypatch, IDLE, t + 61 * 60, log)
+    assert log == []
+    run(tmp_path, monkeypatch, IDLE, t + 72 * 60, log)
+    assert log == [("redeliver",)]

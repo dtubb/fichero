@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, push_gate, runner_prep, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, steps, stuck_why, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -701,7 +701,7 @@ df -g /tmp | awk 'NR>1 {print $4}'
 sysctl -n vm.swapusage | awk '{v=$6; u=substr(v,length(v)); n=v+0; if (u=="M") n/=1024; if (u=="K") n/=1048576; printf "%.1f\n", n}'
 echo $(stat -f %Su /dev/console) $(id -un) $(ioreg -n Root -d1 | grep -c 'CGSSessionScreenIsLocked.=Yes') $(launchctl print gui/$(id -u) >/dev/null 2>&1 && echo 1 || echo 0)
 echo sysfree $(df -g /System/Volumes/Data | awk 'NR>1 {print $4}')
-echo pressure $(sysctl -n kern.memorystatus_vm_pressure_level)
+echo pressure $(sysctl -n kern.memorystatus_vm_pressure_level)PYCHECK
 GUILAUNCH
 REAPSHORTCUTS
 """  # ponytail: no `"` before the closing triple quote: Python would take it as the string's end (2026-12-03 every runner unreachable)
@@ -769,18 +769,20 @@ def load_suspect(row: dict, max_load: float) -> bool:
     return bool(row.get("reachable")) and idle is not None and idle > IDLE_SUSPECT_PCT and row["load"] / max(1, row["cores"]) > max_load
 
 
-def probe_runner(remote: str, last: dict | None = None, max_load: float | None = None) -> dict:
+def probe_runner(remote: str, last: dict | None = None, max_load: float | None = None, python: str | None = None, gates: tuple = ()) -> dict:
     """One `runner` row's facts for a [check].remote entry: reachable, cores, 1-minute load, free memory, free disk of the gate dir
     and of /tmp (GiB), swap in use (GiB, and in MB for the router; None when unread), one ssh.
     `gui` (a UI test run needs it; local.flow.swift-tests-need-an-unlocked-gui, 2026-12-04): proved by a launch (GUI_LAUNCH), never
     by comparing the console user with the ssh user. True: the host launched and answered; False: it did not, the reason in `gui_why`;
     None: unknown (no launch reading), which routes like False and, after GUI_UNKNOWN_ALERT_S, is one alert. `gui_at` is the proof's
-    time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch."""
+    time; `last` (this runner's previous row) with a proof under GUI_PROOF_S old is carried over without a launch.
+    `python` (#8288; None = not checked): the interpreter a check runs there ("" = the gate venv's); `python_ok` says it is executable. `gates`: every listed gate dir of this host (`remote` alone when empty); the one ssh tests each, `python_ok_of` maps each to its answer."""
     host, _, base = remote.partition(":")
+    gates = tuple(gates) or (remote,)
     now = time.time()
     proof = _fresh_proof(host, last, now)  # per host and account, not per gate dir (2026-12-05: six launches every 5 min on one account)
     cached = proof is not None
-    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS), 30, probe=True)
+    r = _ssh(host, PROBE.replace("BASE", base or ".").replace("GUILAUNCH", "true" if cached else GUI_LAUNCH.replace("TREEDIR", base or ".")).replace("REAPSHORTCUTS", REAP_SHORTCUTS).replace("PYCHECK", "" if python is None else "".join(f"; echo python-ok {i} $([ -x {python or (g.partition(':')[2] or '.') + '/venv/bin/' + 'python'} ] && echo 1 || echo 0)" for i, g in enumerate(gates))), 30, probe=True)
     text = r.stdout.decode(errors="replace")
     vals = text.split()
     try:
@@ -801,6 +803,9 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
     row["pressure"] = budget.PRESSURE.get(level, "?")
     was = (last or {}).get("swap_mb") if now - ((last or {}).get("at") or 0) < ROUTE_ROW_S else None
     row["swap_grew_mb"] = None if was is None or row["swap_mb"] is None else round(row["swap_mb"] - was, 1)
+    if python is not None and remote in (pyok := {gates[int(i)]: v == "1" for _, i, v in (ln.split() for ln in lines if ln.startswith("python-ok ") and len(ln.split()) == 3)
+                                                  if i.isdigit() and int(i) < len(gates) and v in ("0", "1")}):
+        row["python_ok"], row["python_ok_of"] = pyok[remote], pyok
     row["shortcut_runners"] = counted
     if killed:
         row["reaped_shortcut_runners"] = killed
@@ -871,8 +876,8 @@ def runner_unfit(r: dict, cfg: Config, now: float | None = None) -> str:
     growth since the row before, or over SWAP_MB_HARD; the total in use alone refuses nothing)."""
     if late := out_of_hours(cfg, r.get("runner", ""), now):
         return late
-    if not r.get("reachable"):
-        return f"unreachable: {r.get('detail', '')}"
+    if not r.get("reachable") or r.get("python_ok") is False:
+        return f"unreachable: {r.get('detail', '')}" if not r.get("reachable") else "no interpreter on the gate (the configured python is not executable): not provisioned, held, never red"
     if r["load"] / max(1, r["cores"]) > cfg.runner_max_load:
         return f"load {r['load']:g} on {r['cores']} cores is over {cfg.runner_max_load:g} a core"
     if r["free_ram_gb"] < cfg.runner_min_free_ram_gb:
@@ -918,6 +923,19 @@ def heavy(argv) -> bool:
     return len(targets) != 1 or not targets[0].split("::")[0].endswith(".py")
 
 
+def refusal(cfg: Config, name: str, rows: dict, now: float, gui: bool = False, need_row: bool = True) -> str:
+    """The ONE eligibility predicate ("" = a runner may be sent a command, else why not): a fresh row (with `need_row` False no row is unknown,
+    not refused), not marked down, `runner_unfit` clear, and for `gui` an unlocked console. `where` and every fallback ask it (#8288)."""
+    r = rows.get(name)
+    if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
+        return f"no row in {ROUTE_ROW_S} s" if need_row else ("marked down" if _dead(name) else "")
+    if w := "marked down" if _dead(name) else runner_unfit(r, cfg, now):
+        return w
+    if gui and r.get("gui") is not True:
+        return f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
+    return ""
+
+
 def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | None = None, gui: bool = False) -> tuple[str, str]:
     """local.flow.one-router: (runner, why) for a command; runner "" when it runs in place (or, for a rung, in its slot's order).
     Light runs in place; heavy goes to the runner whose row (under ROUTE_ROW_S old, not marked down) fits (runner_unfit) with the
@@ -928,17 +946,10 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
         return "", "light: runs in place"
     fit, why = [], {}
     for name in _runners(cfg):
-        r = rows.get(name)
-        if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
-            why[name] = f"no row in {ROUTE_ROW_S} s"
-        elif _dead(name):
-            why[name] = "marked down"
-        elif w := runner_unfit(r, cfg, now):
+        if w := refusal(cfg, name, rows, now, gui):
             why[name] = w
-        elif gui and r.get("gui") is not True:
-            why[name] = f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
         else:
-            fit.append((name in busy, r["load"] / max(1, r["cores"]), name))
+            fit.append((name in busy, rows[name]["load"] / max(1, rows[name]["cores"]), name))
     if not fit:
         return "", "heavy, no runner fits: " + ("; ".join(f"{k}: {v}" for k, v in why.items()) or "no [check].remote")
     b, per_core, name = min(fit)
@@ -1229,6 +1240,11 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     r = run_command(name, ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, script], root, timeout_s + LOCK_GRACE_S, None, as_jail=False)
     if r["exit_code"] == 255:  # ssh's own failure, never pytest's
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
+    if r["exit_code"] == 127 and py in (r["stderr_tail"] or ""):  # the gate has no interpreter: nothing ran, so nothing was judged (#8288)
+        journal.append("check", state="gate-no-interpreter", rung=name, runner=remote, detail=f"{py} is missing on {host}: the gate was never provisioned")
+        _DOWN.append(f"{remote}: no interpreter at {py}")
+        _DEAD[remote] = time.time()  # tried elsewhere now; the probe's python_ok keeps it out until the interpreter is there
+        return None
     if r["exit_code"] in (LOCK_BUSY, LOCK_HELD_TOO_LONG):  # nothing was judged: infra, never red
         why = (f"waited {timeout_s:g} s for the heavy lock on {host} and gave up" if r["exit_code"] == LOCK_BUSY
                else f"the run holding the heavy lock passed {timeout_s:g} s and was killed")
@@ -1294,8 +1310,8 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()
     order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
-    runners, res, used, tried = order(), None, "", set()
-    while (rem := next((x for x in order() if x not in tried and not _dead(x)), None)) is not None:  # re-read: a runner that just failed
+    runners, res, used, tried, rows_ = order(), None, "", set(), runner_rows()  # rows read once per dispatch, never once per candidate runner
+    while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, rows_, time.time(), need_row=False)), None)) is not None:
         tried.add(rem)  # moves its slot to the next free gate dir
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
             used = rem
@@ -1312,7 +1328,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
                 continue
             if _dead(rem) and _ssh(rem.partition(":")[0], "true", 15, probe=True).returncode == 0:
                 _DEAD.pop(rem, None)  # it is back
-            if not _dead(rem) and (again := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
+            if not refusal(cfg, rem, rows_, time.time(), need_row=False) and (again := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
                 journal.append("runner-retry", rung=name, first=used or "here", retried=rem, ok=bool(again.get("ok")))
                 if not again.get("ok"):  # red on a second gate dir too: the runner was not the cause; this ladder retries no more
                     RED_STOOD.add(_KEY[0])  # 2026-11-27 18:34-18:38: six retries in four minutes, every one red again
@@ -1826,9 +1842,9 @@ def _remote_guard_batch(scripts: list, root, cfg: Config) -> dict | None:
     """{guard name: result} for `scripts`, all run in ONE ssh on the first reachable [check].remote over the shipped tree, each with
     its own timeout and base dir, under no heavy lock there (guards are light; behind a pytest run they would time out). None when no
     runner is reachable: the caller runs them here."""
+    rows_ = runner_rows()  # once per batch
     for rem in _runners_for_slot(cfg):
-        if _dead(rem):
-            continue
+        if refusal(cfg, rem, rows_, time.time(), need_row=False): continue  # noqa: E701
         host = rem.partition(":")[0]
         try:
             rdir = _ship(root, cfg, rem)
@@ -3450,7 +3466,7 @@ def _load() -> float | None:
 # findings are the tools', the decision rule is scripts/perf_trial.py's. REPORT-ONLY until real batches have measured the budget
 # (`[check.perf].enforce` / `[check.security].enforce` = false): a red is shown, journalled as an alert, and the rung stays green.
 PERF_MISSING = re.compile(r"No such file or directory: '?((?:\./)?(?:scripts/perf_baseline\.json|(?:fichero-server/)?tests/perf[^\s':]*))")
-PERF_LINE = re.compile(r"^PERF-RESULT (\{.*\})\s*$", re.M)
+PERF_LINE = perf_rung.PERF_LINE  # one reader, perf_rung's (the nightly reads the same line)
 SECURITY_LINE = re.compile(r"^SECURITY-RESULT (\{.*\})\s*$", re.M)
 # the scanned directories are the project's: `[check.security].dirs` in harness.toml
 WAIVER_RE = r"#[[:space:]]*nosec|nosemgrep"
@@ -3477,7 +3493,7 @@ def _report_only(name: str, cfg_table: dict, ok: bool, lines: list[str], extra: 
     enforce = bool(cfg_table.get("enforce", False))
     if not ok and not enforce:
         _rung_alert(name, f"{name} (report-only) would be red: " + "; ".join(lines))
-    refused = any(x.startswith(("REFUSED", "not run", "not-run")) for x in lines)  # a refused rung measured nothing: "not run", never green
+    refused = any(x.startswith(perf_rung.REFUSED_PREFIXES) for x in lines)  # a refused rung measured nothing: "not run", never green
     missing = refused and name == "perf"  # #6600: report-only forgives a slow figure, never a missing one: a perf run that measured nothing is red
     return {"ok": (ok or not enforce) and not missing, "skipped": False, "enforced": enforce, "stdout_tail": "\n".join(lines)[-3500:], "stderr_tail": "",
             "results": [], **({"not_run": True} if refused else {}), **(extra or {})}
@@ -3504,7 +3520,6 @@ def _perf_engine(root, since: str, changed: list[str], cfg: Config) -> dict:
     """The engine half of the perf rung: `scripts/perf_engine_run.py` (pytest-benchmark under pyinstrument and /usr/bin/time -l, du before
     and after) on `[check].build_remote`, NEVER on this Mac, then its figures judged against scripts/perf_baseline.json by perf_trial.
     Skipped as "not required" for a batch with no engine path; skipped as not configured with no `[check.perf]` or no build_remote."""
-    from . import perf_rung
     if not cfg.perf:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: not configured", "results": []}
     if why := perf_rung.required(changed):
@@ -3543,7 +3558,6 @@ def _perf_swift(root, cfg: Config) -> dict:
     """The Swift half of the perf rung (#6600): `[check.perf].swift_test` run under `/usr/bin/time -l` on `[check].build_remote` (never here),
     recording wall seconds and the largest process's peak RSS. No `swift_test` is a "no workload yet" row and one alert a day; a run that
     exits non-zero or prints no readable figure is REFUSED."""
-    from . import perf_rung
     test = cfg.perf.get("swift_test")
     if not test:
         msg = "Swift perf: no workload yet (#6600)"
@@ -4091,19 +4105,7 @@ def with_disk_cause(why: str, machines, host: str) -> str:
     return f"{why}; likely cause: {low}" if low else why
 
 
-def sysdisk_watch(machines, host: str, row: dict, prev: dict | None = None) -> None:
-    """The runner `host`'s system data volume against its machine's `sys_min_free_gb` (2026-12-10: the iMac's internal disk filled to 100%
-    while the watched gate disk had 13 GB: the unified log broke and every Swift runner was benched). `prev` is the host's previous
-    runner row (the queue's RUNNERS). When the volume is under the floor and `prev` was not, ONE alert row names the machine,
-    the free space and the biggest directories the builder user can read; later probes under the floor add nothing and run no `du`."""
-    low = sys_low_why(machines, host, row)
-    if not low:
-        return
-    if sys_low_why(machines, host, prev or {}):  # the previous row is already under the floor: the alert is out
-        return
-    r = _ssh(host, "du -xk -d 3 /Users /Library /private/var /opt 2>/dev/null | sort -rn | head -8", 90)
-    dirs = "; ".join(f"{ln.split(None, 1)[1]} {int(ln.split()[0]) / 1048576:.1f} GiB" for ln in r.stdout.decode(errors="replace").splitlines() if ln.split() and ln.split()[0].isdigit() and len(ln.split(None, 1)) == 2)
-    _rung_alert("system-disk", f"{low}: no Swift or test run starts there. Biggest readable directories: {dirs or 'none readable'}"[:300])
+sysdisk_watch, python_watch = runner_prep.sysdisk_watch, runner_prep.python_watch  # the probe's alerts live with provisioning
 
 
 ISSUE_LINE = re.compile(r"recorded an issue|: error: ")
@@ -4620,9 +4622,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
 def perf(root, since: str, changed: list[str], cfg: Config) -> dict:
     """The perf rung: the engine half, and, when a changed path is under `fichero/`, the Swift half. ok = both ok; a Swift-only batch is
     never "not required"."""
-    from . import perf_rung
     if SCANS_OWED[0]:
-        return {"ok": True, "skipped": True, "stdout_tail": "owed to the train: perf runs once on its candidate", "stderr_tail": "", "results": []}
+        return {"ok": True, "skipped": True, "stdout_tail": "owed to the nightly: perf runs there, on an idle machine (#8256)", "stderr_tail": "", "results": []}
     eng = _perf_engine(root, since, changed, cfg)
     if not cfg.perf or not any(f.startswith(perf_rung.APP_PATHS) for f in changed):
         return eng
@@ -5357,7 +5358,7 @@ def _no_red_row(tree, whole: tuple, cfg: Config) -> dict:
     return {**_skipped("red-on-base"), "stdout_tail": "not required: no changed path is under [check].red_paths"}
 
 
-RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui", "perf")  # the ladder below, in order
+RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui")  # the ladder below, in order; perf is the nightly's (#8256)
 
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
@@ -5519,7 +5520,6 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("swift-core", lambda: swift_core(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg, hosted=lambda: hosted_compile.run(root, head, cfg, lambda: push_blocker(root, pinned, since, head, scan()), lane, client.land_branch(root)))),
             ("ui", lambda: ui(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
-            ("perf", lambda: perf(tree, since, [f for _s, _m, f in _changes(root, since, head)], cfg)),
         ], cfg, lambda: tree)], together=("red-on-base", "guards") if cfg.machines or len(_free_runners(cfg)) >= 2 else ())  # declared machines: on different slots at once (#6887)
     finally:
         drop_tree(root, tree)

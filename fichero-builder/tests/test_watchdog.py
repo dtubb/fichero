@@ -20,12 +20,12 @@ class World:
         self.state = tmp_path / "watchdog.json"
         self.output: dict = {}
 
-    def run(self, lanes, rows, now, median=lambda rows, lane: 600.0, timeout=lambda r: 0.0, only=(), loop_start=0.0, delivered=""):
+    def run(self, lanes, rows, now, median=lambda rows, lane: 600.0, timeout=lambda r: 0.0, only=(), loop_start=0.0, delivered="", try_running=lambda lane: False):
         return watchdog.check(lanes, rows, now, last_output=lambda lane: self.output.get(lane["id"]), rung_timeout=timeout,
                               nudge=lambda lane, text: self.nudges.append((lane["id"], text)) or delivered, only=only, loop_start=loop_start,
                               stop_retry=lambda lane, step, aid: self.retries.append((lane, step, aid)) or "",
                               cancel=self.cancels.append, alert=lambda lane, step, why: self.alerts.append((lane, step, why)) or f"a{len(self.alerts)}",
-                              state=self.state, median=median)
+                              state=self.state, median=median, try_running=try_running)
 
 
 @pytest.fixture
@@ -42,17 +42,18 @@ SENT = [{"event": "queue", "lane": "l1", "step": "s1", "state": "sent", "ts": _t
 
 
 def test_a_step_past_twice_its_lanes_median_is_one_alert_with_a_nudge_then_a_stop_and_one_retry(w):
-    assert w.run(lanes(), SENT, T0 + 1100) == [], "under 2x the 600 s median: nothing"
-    did = w.run(lanes(), SENT, T0 + 1300)
-    assert len(w.alerts) == 1 and "past 2x the lane's median land time (10 min)" in w.alerts[0][2] and "action: nudged the session" in w.alerts[0][2]
+    # #8256 changed the limit on purpose: max(2x median, 45 min) instead of 2x median (was 1100/1300/1500/1900/9000 s); the strike period is the same larger figure.
+    assert w.run(lanes(), SENT, T0 + 2600) == [], "under the 45 min floor: nothing"
+    did = w.run(lanes(), SENT, T0 + 2800)
+    assert len(w.alerts) == 1 and "past 45 min (the larger of 2x the lane's median land time, 10 min, and 45 min)" in w.alerts[0][2] and "action: nudged the session" in w.alerts[0][2]
     assert w.nudges and w.nudges[0][0] == "l1" and did
-    w.run(lanes(), SENT, T0 + 1500)
-    assert len(w.alerts) == 1 and w.retries == [], "one alert per cause; the second strike waits one more median"
-    w.run(lanes(), SENT, T0 + 1300 + 600)
+    w.run(lanes(), SENT, T0 + 3000)
+    assert len(w.alerts) == 1 and w.retries == [], "one alert per cause; the second strike waits one more period"
+    w.run(lanes(), SENT, T0 + 2800 + 2700)
     assert w.retries == [("l1", "s1", "a1")]
     rows = [r for r in journal.read() if r["event"] == "watchdog"]
     assert len(rows) == 1 and rows[0]["alert"] == "a1" and "stopped the session" in rows[0]["detail"]
-    w.run(lanes(), SENT, T0 + 9000)
+    w.run(lanes(), SENT, T0 + 20000)
     assert len(w.alerts) == 1 and len(w.retries) == 1, "after the retry the cause is left to the person"
 
 
@@ -91,20 +92,22 @@ def test_a_rung_with_a_longer_figure_waits_for_it(w):
 
 
 def test_the_slow_clock_starts_at_the_latest_sent_row(w):
+    # #8256: the times moved past the 45 min floor (were 1100/1300 s, "22 min").
     """A retry or restart sends the step again: it is timed from then, not from its first send days ago."""
     rows = [*SENT, {"event": "queue", "lane": "l1", "step": "s1", "state": "sent", "ts": _ts(T0 + 86400)}]
-    w.run(lanes(), rows, T0 + 86400 + 1100)
+    w.run(lanes(), rows, T0 + 86400 + 2600)
     assert w.alerts == []
-    w.run(lanes(), rows, T0 + 86400 + 1300)
-    assert len(w.alerts) == 1 and "has run 22 min" in w.alerts[0][2]
+    w.run(lanes(), rows, T0 + 86400 + 2800)
+    assert len(w.alerts) == 1 and "has run 47 min" in w.alerts[0][2]
 
 
 def test_a_slow_step_with_no_session_is_said_and_never_escalates(w):
+    # #8256: the times moved past the 45 min floor (were 1300/9000 s).
     """2026-11-25: a nudge to a lane with no window said "not delivered: no window" and still counted a strike. With no session
     there is nothing to nudge or stop: the alert says so (the sent-with-no-live-session case) and there is no stop and retry."""
-    w.run(lanes(), SENT, T0 + 1300, delivered="no window")
+    w.run(lanes(), SENT, T0 + 2800, delivered="no window")
     assert len(w.alerts) == 1 and "no live session to nudge (no window)" in w.alerts[0][2] and "nudged" not in w.alerts[0][2]
-    w.run(lanes(), SENT, T0 + 9000, delivered="no window")
+    w.run(lanes(), SENT, T0 + 20000, delivered="no window")
     assert w.retries == [] and len(w.alerts) == 1 and not [r for r in journal.read() if r["event"] == "watchdog"]
 
 
@@ -130,7 +133,7 @@ def test_the_dead_rows_of_2026_11_25_and_lanes_the_loop_does_not_run_raise_nothi
     w.run(ls[:-1], rows, now, only=only, loop_start=loop_start)
     w.run(ls[:-1], rows, now + 86400, only=only, loop_start=loop_start)
     assert w.alerts == [] and w.nudges == [], "zero: no lane the loop runs is slow, and no rung is of a current check"
-    rows.append({"event": "queue", "lane": "live", "step": "l1", "state": "sent", "ts": _ts(now - 1300)})
+    rows.append({"event": "queue", "lane": "live", "step": "l1", "state": "sent", "ts": _ts(now - 2800)})
     w.run(ls, rows, now, only=only, loop_start=loop_start)
     assert [(a[0], a[1]) for a in w.alerts] == [("live", "l1")]
 
@@ -174,3 +177,28 @@ def test_the_real_watchdog_builds_from_the_rules_and_does_nothing_with_nothing_s
     (tmp_path / "harness.toml").write_text('[check]\nguard_timeout_s = 120\n')
     run = queue.real_watchdog(tmp_path, stop=lambda lane: None, tell=lambda lane, text: "")
     assert run([{"id": "l1", "cursor": 1, "steps": [{"step": "s1", "state": "landed"}]}]) == []
+
+
+def test_slow_step_floor_sent_only_and_never_while_a_try_runs_or_the_pane_printed(w):
+    """#8256: only a `sent` step is slow; never under 45 min whatever the median; not while the lane's try runs or its pane printed inside SILENT_S."""
+    def five(rows, lane):
+        return 300.0
+
+    w.run(lanes(), SENT, T0 + 2600, median=five)
+    assert w.alerts == [], "a 5 min median alone would have said slow at 10 min; the floor holds it to 45"
+    w.run(lanes("checking"), SENT, T0 + 20000, median=five)
+    assert w.alerts == [], "a step past the checks is not a working session: never slow-step"
+    w.run(lanes(), SENT, T0 + 20000, median=five, try_running=lambda lane: True)
+    assert w.alerts == [], "the lane's try is running"
+    w.output["l1"] = T0 + 20000 - 60
+    w.run(lanes(), SENT, T0 + 20000, median=five)
+    assert w.alerts == [], "its pane printed a minute ago"
+    w.output["l1"] = T0 + 20000 - 1500
+    w.run(lanes(), SENT, T0 + 20000, median=five)
+    assert [a[2].split(":")[0] for a in w.alerts] == ["watchdog slow-step", "watchdog silent-session"][:len(w.alerts)] and len(w.alerts) == 2
+
+
+def test_a_silent_session_is_left_alone_while_its_try_runs(w):
+    w.output["l1"] = T0
+    w.run(lanes(), [], T0 + 25 * 60, median=lambda rows, lane: None, try_running=lambda lane: True)
+    assert w.alerts == [] and w.nudges == []

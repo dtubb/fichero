@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -2526,13 +2526,12 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
 
 
 def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = None) -> str | None:
-    """The watchdog (dev-workflows.run.loop-alerts): reads only the journal. No `loop` tick row for more than `ticks` ticks
-    is an alert, once per silence (a later tick row ends it). Returns the new alert's id, or None."""
+    """The watchdog (dev-workflows.run.loop-alerts): reads only the journal. No `loop` tick row for `watchdog.heartbeat_limit`
+    (`ticks` measured ticks, 90 s to 10 min) is an alert, once per silence (a later tick row ends it)."""
     rows = journal.read()
     i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "loop" and rows[k].get("state") == "tick"), -1)
-    last = time.mktime(time.strptime(rows[i]["ts"], "%Y-%m-%dT%H:%M:%S")) if i >= 0 else None
-    age = (now or time.time()) - last if last is not None else None
-    if age is not None and age <= ticks * tick_s:
+    age, tick_s, limit = watchdog.heartbeat_limit(rows, tick_s, ticks, now or time.time())
+    if age is not None and age <= limit:
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
         for r in rows[:i]:  # the silence ended: its alert is answered, so it never hangs around (owner 2026-11-04)
             if r.get("event") == "alert" and r.get("step") == "heartbeat" and r.get("id") not in answered:
@@ -2540,7 +2539,7 @@ def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = No
         return None
     if any(r.get("event") == "alert" and r.get("step") == "heartbeat" for r in rows[i + 1:]):
         return None  # already said for this silence
-    what = f"no loop tick for {int(age)} s (> {ticks} ticks of {tick_s:g} s)" if age is not None else "no loop tick in the journal"
+    what = f"no loop tick for {int(age)} s (> {limit:g} s: {ticks} measured ticks of {tick_s:g} s, 90 s to 10 min)" if age is not None else "no loop tick in the journal"
     # ponytail: no action to answer: KeepAlive restarts a dead loop; a wedged one needs the owner (launchctl kickstart -k)
     return alert("loop", "heartbeat", what, str(journal.path()), [])
 
@@ -3259,7 +3258,7 @@ def real_watchdog(root, stop: Callable[[dict], None], tell: Callable[[dict, str]
         return "" if rc == 0 else said
 
     def run(lanes):
-        return watchdog.check(lanes, journal.rows(), time.time(), last_output=lambda lane: journal.session_progress(lane["id"]), rung_timeout=lambda r: limits.get(r, 0.0), only=ONLY[0], loop_start=started,
+        return watchdog.check(lanes, journal.rows(), time.time(), last_output=lambda lane: journal.session_progress(lane["id"]), rung_timeout=lambda r: limits.get(r, 0.0), only=ONLY[0], loop_start=started, try_running=lambda lane: lane["id"] in try_run.RUNNING and try_run.RUNNING[lane["id"]].is_alive(),
                               nudge=nudge, pane_text=pane_text, enter=enter, redeliver=redeliver, stop_retry=stop_retry, cancel=lambda head: check_tool.cancel_file(head).write_text("watchdog"),
                               alert=lambda lane, step, why: alert(lane, step, why, str(journal.STATE / "journal.jsonl"), ["retry", "park", "dismiss"]))
     return run
@@ -4680,7 +4679,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
     """local.flow.check-slots-from-runners: with `[check].slots_from_runners`, the runners are probed in a thread each tick (one `runner`
     row each) and the ladder slots are their count, `[check].parallel` a ceiling; a change of the count or a reason is one `slots` row.
     Off: work.SLOTS stays 0 and the ladders use `[check].parallel`, as before. [check] is the pinned copy's, as the ladders read it;
-    a host with two gate dirs is probed once, its row standing for each dir.
+    a host with two gate dirs is probed once; that probe tests each dir's interpreter and each row carries its own dir's `python_ok`.
     `measured_s`: the loop's measured interval between ticks (#7760); a row is fresh for three of them, or of `tick_s` when that is longer."""
     from fichero_builder import check_tool
     try:
@@ -4693,7 +4692,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
             journal.append("slots", state="slots-cfg-refused", slots=work.SLOTS[0], detail=f"[check] does not read: {e}"[:300])
         return work.SLOTS[0]
     fake = probe is not None  # a test's fake probe: the rows are there at once
-    probe = probe or (lambda n: check_tool.probe_runner(n, last=RUNNERS.get(n), max_load=cfg.runner_max_load))  # a GUI proof under GUI_PROOF_S is carried over
+    probe = probe or (lambda n: check_tool.probe_runner(n, last=RUNNERS.get(n), max_load=cfg.runner_max_load, python=cfg.remote_python, gates=tuple(g for g in check_tool._runners(cfg) if g.partition(":")[0] == n.partition(":")[0])))  # a GUI proof under GUI_PROOF_S is carried over
     t_now = now if now is not None else time.time()
 
     def run():
@@ -4701,7 +4700,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         for name in check_tool._runners(cfg):
             hosts.setdefault(name.partition(":")[0], []).append(name)
         for names in hosts.values():
-            row = probe(names[0])  # one ssh per host
+            row = probe(names[0])  # the host's row
             if DISK_FLOOR_GB[0] and row.get("free_gb") is not None and row["free_gb"] < DISK_FLOOR_GB[0]:  # local.check.gate-run-sweep
                 try:
                     check_tool.sweep_gate_runs(names[0], cfg.run_keep_h)
@@ -4709,8 +4708,9 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
                     journal.append("runner", runner=names[0], state="gate-runs-sweep-failed", detail=str(e)[:200])
             check_tool.sysdisk_watch(cfg.machines, names[0].partition(":")[0], row, RUNNERS.get(names[0]))
             for name in names:  # 2026-11-27: one row per listed gate dir, so a dir that runs nothing (m4 all day) is seen
-                journal.append("runner", **{**row, "runner": name, "host": name.partition(":")[0]})
-                RUNNERS[name] = {**row, "runner": name, "at": time.time()}
+                check_tool.python_watch(name, mine := {k: v for k, v in row.items() if k != "python_ok_of"} | ({"python_ok": row["python_ok_of"][name]} if "python_ok_of" in row else {}), RUNNERS.get(name))
+                journal.append("runner", **{**mine, "runner": name, "host": name.partition(":")[0]})
+                RUNNERS[name] = {**mine, "runner": name, "at": time.time()}
                 if row.get("reachable"):  # 2026-12-03: 8 of 11 stayed `down` while every Mac answered; only a ladder's run ended it
                     check_tool._DEAD.pop(name, None)
                     check_tool._remote_back(name)

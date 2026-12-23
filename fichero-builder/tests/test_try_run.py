@@ -480,3 +480,41 @@ def test_an_infra_result_with_no_gate_free_is_written_not_run_with_the_infra_fla
     monkeypatch.setattr(try_run, "INFRA_AT", [-1e9, -1e9])  # two old entries outside the hour are not counted
     out = _swift_run(world)
     assert out["state"] == "none" and out["infra"] is True and out["why"].startswith("not run: infra:")
+
+
+def _try_args(world, **kw):
+    import argparse
+    base = dict(tests=["fichero-server/test_x.py"], guards=[], compile=False, swift_tests=None, lane="lane-x", root=str(world["wt"]),
+                state=str(world["state"]), wait_min=60.0, collect=False)
+    return argparse.Namespace(**{**base, **kw})
+
+
+def test_builder_try_returns_early_with_the_try_id_under_the_shell_cap_and_collect_returns_the_stored_result(world, monkeypatch, capsys):
+    """#8256: a worker's shell ends a command at 10 min: the wait is capped at 9 min, `STILL RUNNING` names the try, and `--collect`
+    sends nothing and returns the result the loop wrote meanwhile."""
+    from fichero_builder import __main__ as m
+    waits, sent = [], []
+    monkeypatch.setattr(try_run, "request", lambda *a: sent.append(a) or "")
+    monkeypatch.setattr(try_run, "wait_result", lambda state, lane, head, timeout_s, **k: waits.append(timeout_s) or None)
+    assert m._try(_try_args(world)) == 2
+    assert waits == [try_run.WAIT_MAX_MIN * 60] and try_run.WAIT_MAX_MIN * 60 <= 540
+    out = capsys.readouterr().out
+    assert f"STILL RUNNING: try {world['head'][:9]}" in out and "builder try --collect" in out
+    stored = {"head": world["head"], "ok": True, "kind": "tests", "results": []}
+    monkeypatch.setattr(try_run, "wait_result", lambda state, lane, head, timeout_s, **k: stored)
+    monkeypatch.setattr(try_run, "report", lambda res, log="": "REPORT")
+    assert m._try(_try_args(world, tests=[], collect=True)) == 0
+    assert len(sent) == 1, "--collect sent no second request"
+    assert "REPORT" in capsys.readouterr().out
+
+
+def test_a_collected_try_that_fell_back_runs_the_original_args_and_collect_with_a_kind_is_refused(world, monkeypatch, capsys):
+    """A fell-back result keeps the request's args: `--collect` runs those, never an empty list (a guards try would be green having run nothing)."""
+    from fichero_builder import __main__ as m
+    ran = []
+    stored = {"head": world["head"], "kind": "guards", "args": ["check_a"], "ok": None, "fell_back": "local", "why": "share full"}
+    monkeypatch.setattr(try_run, "wait_result", lambda state, lane, head, timeout_s, **k: stored)
+    monkeypatch.setattr(try_run, "run_local", lambda root, kind, args, python: ran.append((kind, args)) or 0)
+    assert m._try(_try_args(world, tests=[], collect=True)) == 0
+    assert ran == [("guards", ["check_a"])]
+    assert m._try(_try_args(world, collect=True)) == 2 and "REFUSED" in capsys.readouterr().out and len(ran) == 1

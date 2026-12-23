@@ -1,7 +1,8 @@
 """The slow-work watchdog (local.watchdog.slow-work, #6589): each tick the loop looks for work taking too long and acts, once per cause.
 
 Three causes, each keyed by what it is about, so a cause is acted on once and a new step or rung is a new cause:
-- a step past twice its lane's median land time (`nightly.median_land_s`), counted from its LATEST `sent` row (a retry restarts it);
+- a step `sent` past the larger of twice its lane's median land time (`nightly.median_land_s`) and SLOW_FLOOR_S, counted from its LATEST `sent` row (a retry
+  restarts it), and never while the lane's try runs or its pane printed within SILENT_S;
 - a working session (a step `sent`) whose pane has shown no output for SILENT_S;
 - a rung of the lane's CURRENT check (its key ends in the cursor step's head, started since this loop started) running past its
   timeout (never under RUNG_S: a rung's wall time includes its wait for the guards or build lock).
@@ -15,6 +16,8 @@ Pure over its inputs: the loop passes the clock, the rows and the actions; the t
 from __future__ import annotations
 
 import json
+import statistics
+import time
 import zlib
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +27,7 @@ from fichero_builder import check_tool, journal, nightly
 
 SILENT_S = 20 * 60           # a working session with no output this long
 SLOW_FACTOR = 2.0            # a step past this many times its lane's median land time
+SLOW_FLOOR_S = 45 * 60       # ... and never under this long (#8256: a 5 min median made every long step "slow")
 RUNNING = ("sent", "said-done", "done", "checking", "reviewing", "fixing")  # a cursor step in any other state is not watched
 RUNG_S = 60 * 60             # a rung's timeout when its figure is unknown, and the least any rung is given
 DRAFT_S = 5 * 60             # #8014: an undimmed draft (a collapsed paste) in the input line this long gets an Enter
@@ -73,7 +77,7 @@ def open_rungs(rows: list[dict]) -> list[dict]:
 
 def causes(lanes: list[dict], rows: list[dict], now: float, last_output: Callable[[dict], float | None],
            rung_timeout: Callable[[str], float], median: Callable[[list, str], float | None] = nightly.median_land_s,
-           only=(), loop_start: float = 0.0) -> list[dict]:
+           only=(), loop_start: float = 0.0, try_running: Callable[[dict], bool] = lambda lane: False) -> list[dict]:
     """Every slow thing now: [{key, lane, step, kind, why, period}]; `period` is how long one more strike waits."""
     out = []
     running = {}
@@ -83,11 +87,14 @@ def causes(lanes: list[dict], rows: list[dict], now: float, last_output: Callabl
         running[lane["id"]] = s
         since = sent_at(rows, lane["id"], s["step"])
         med = median(rows, lane["id"])
-        if since and med and now - since > SLOW_FACTOR * med:
-            out.append({"key": f"slow:{lane['id']}:{s['step']}", "lane": lane["id"], "step": s["step"], "kind": "slow-step", "period": med,
-                        "why": f"step {s['step']} has run {(now - since) / 60:.0f} min, past {SLOW_FACTOR:g}x the lane's median land time "
-                               f"({med / 60:.0f} min)"})
-        if s.get("state") == "sent" and (seen := last_output(lane)) and now - seen >= SILENT_S:
+        seen = last_output(lane)
+        busy = try_running(lane) or bool(seen and now - seen < SILENT_S)  # #8256: a running try or a pane that printed lately is work
+        limit = max(SLOW_FACTOR * (med or 0), SLOW_FLOOR_S)
+        if s.get("state") == "sent" and since and med and not busy and now - since > limit:
+            out.append({"key": f"slow:{lane['id']}:{s['step']}", "lane": lane["id"], "step": s["step"], "kind": "slow-step", "period": max(med, SLOW_FLOOR_S),
+                        "why": f"step {s['step']} has run {(now - since) / 60:.0f} min, past {limit / 60:.0f} min (the larger of {SLOW_FACTOR:g}x the lane's "
+                               f"median land time, {med / 60:.0f} min, and {SLOW_FLOOR_S // 60} min)"})
+        if s.get("state") == "sent" and seen and now - seen >= SILENT_S and not try_running(lane):
             out.append({"key": f"silent:{lane['id']}:{s['step']}", "lane": lane["id"], "step": s["step"], "kind": "silent-session",
                         "period": SILENT_S, "why": f"the session of step {s['step']} has shown no output for {(now - seen) / 60:.0f} min"})
     for r in open_rungs(rows):
@@ -110,7 +117,7 @@ def _idle_prompt(capture: str) -> bool:
     return "❯" in capture and "esc to interrupt" not in capture and not tell.input_unsent(capture)
 
 
-def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, alert, only=()) -> list[str]:
+def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, alert, only=(), try_running=lambda lane: False) -> list[str]:
     """#8014: two rules read from the lanes' panes; `panes` is their memory (kept in the watchdog state file).
     - unsent-draft: the input line held an undimmed draft (`tell.input_unsent`) for over DRAFT_S and the input line holds a collapsed
       `[Pasted text` marker (`tell.awaiting_enter`) or typed text on an idle pane (`tell.stuck_after_turn`, #8092): Enter is pressed (never during a turn or for a numbered menu) and one `watchdog` row says so (once per draft, #8259); a step `sent` that still shows the text after DRAFT_S more raises one alert carrying the pane text and no second Enter.
@@ -154,6 +161,9 @@ def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, al
             continue
         if e.get("hash") != (h := zlib.crc32(cap.encode())):  # any output change starts the idle clock again
             e["hash"], e["idle_since"] = h, now
+        if try_running(lane):  # #8256: the session waits for its try, not for a message
+            e["idle_since"] = now
+            continue
         since = max(e["idle_since"], sent_at(rows, lane["id"], s["step"]))
         if "redelivered_at" not in e:
             if now - since >= IDLE_S:
@@ -170,14 +180,15 @@ def pane_rules(lanes, rows, now, panes: dict, *, pane_text, enter, redeliver, al
 
 def check(lanes: list[dict], rows: list[dict], now: float, *, last_output, rung_timeout, nudge: Callable[[dict, str], str],
           stop_retry: Callable[[str, str, str], str], cancel: Callable[[str], None], alert: Callable[[str, str, str], str],
-          state: Path | None = None, median=nightly.median_land_s, only=(), loop_start: float = 0.0, pane_text=None, enter=None, redeliver=None) -> list[str]:
+          state: Path | None = None, median=nightly.median_land_s, only=(), loop_start: float = 0.0, pane_text=None, enter=None, redeliver=None,
+          try_running: Callable[[dict], bool] = lambda lane: False) -> list[str]:
     """One watchdog pass; returns what it did, one line each. `state` keeps the strikes (default <state dir>/watchdog.json)."""
     f = state or journal.STATE / "watchdog.json"
     try:
         strikes = json.loads(f.read_text())
     except (OSError, ValueError):
         strikes = {}
-    now_causes = causes(lanes, rows, now, last_output, rung_timeout, median, only, loop_start)
+    now_causes = causes(lanes, rows, now, last_output, rung_timeout, median, only, loop_start, try_running)
     did = []
     by_id = {x["id"]: x for x in lanes}
     for c in now_causes:
@@ -204,7 +215,7 @@ def check(lanes: list[dict], rows: list[dict], now: float, *, last_output, rung_
     live = {c["key"] for c in now_causes}
     panes = strikes.get("_panes", {})
     if pane_text is not None:
-        did += pane_rules(lanes, rows, now, panes, pane_text=pane_text, enter=enter, redeliver=redeliver, alert=alert, only=only)
+        did += pane_rules(lanes, rows, now, panes, pane_text=pane_text, enter=enter, redeliver=redeliver, alert=alert, only=only, try_running=try_running)
     strikes = {k: v for k, v in strikes.items() if k in live}
     strikes["_panes"] = panes  # a cause that ended is forgotten; the same step slow again later is new
     try:
@@ -288,3 +299,16 @@ def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: fl
         alert("velocity: " + "; ".join(f"{h['metric']} {h['number']} (rule: {h['rule']})" for h in hits))
     journal.append("velocity", hits=hits, swift_down=check_tool.swift_down())  # local.train.swift-down-holds-app-steps
     return hits
+
+
+HEARTBEAT_MIN_S, HEARTBEAT_MAX_S, HEARTBEAT_RECENT = 90.0, 600.0, 20  # the alert limit never under 90 s nor over 10 min; the last 20 ticks are "recent"
+
+
+def heartbeat_limit(rows: list[dict], tick_s: float, ticks: int, now: float) -> tuple[float | None, float, float]:
+    """(age of the last tick at `now`, the tick used, the silence limit in s). The tick is the MEASURED one (work + sleep: the median gap between the last
+    HEARTBEAT_RECENT tick rows, gaps over HEARTBEAT_MAX_S left out as not healthy); with no gap to measure it is `tick_s`.
+    The limit is max(`ticks` x tick, HEARTBEAT_MIN_S), never over HEARTBEAT_MAX_S."""
+    at = [time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S")) for r in [r for r in rows if r.get("event") == "loop" and r.get("state") == "tick"][-HEARTBEAT_RECENT:]]  # slice first, parse the last few only
+    gaps = [y - x for x, y in zip(at, at[1:]) if 0 < y - x <= HEARTBEAT_MAX_S]
+    tick_s = statistics.median(gaps) if gaps else tick_s
+    return (now - at[-1] if at else None), tick_s, min(HEARTBEAT_MAX_S, max(ticks * tick_s, HEARTBEAT_MIN_S))

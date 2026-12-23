@@ -151,3 +151,24 @@ def drop(ssh, host: str, rdir: str) -> None:
     gate = rdir.rsplit("/", 1)[0]
     ssh(host, f"cd {shlex.quote(gate)}/repo 2>/dev/null && git worktree remove --force {shlex.quote(rdir)} 2>/dev/null; "
               f"rm -rf {shlex.quote(rdir)}; cd {shlex.quote(gate)}/repo 2>/dev/null && git worktree prune", 120)
+
+
+def sysdisk_watch(machines, host: str, row: dict, prev: dict | None = None) -> None:
+    """The runner `host`'s system data volume against its machine's `sys_min_free_gb` (2026-12-10: the iMac's internal disk filled to 100%
+    while the watched gate disk had 13 GB: the unified log broke and every Swift runner was benched). `prev` is the host's previous
+    runner row (the queue's RUNNERS). When the volume is under the floor and `prev` was not, ONE alert row names the machine,
+    the free space and the biggest directories the builder user can read; later probes under the floor add nothing and run no `du`."""
+    from fichero_builder import check_tool as ct
+    low = ct.sys_low_why(machines, host, row)
+    if not low or ct.sys_low_why(machines, host, prev or {}):  # not under the floor, or the previous row already was: the alert is out
+        return
+    r = ct._ssh(host, "du -xk -d 3 /Users /Library /private/var /opt 2>/dev/null | sort -rn | head -8", 90)
+    dirs = "; ".join(f"{ln.split(None, 1)[1]} {int(ln.split()[0]) / 1048576:.1f} GiB" for ln in r.stdout.decode(errors="replace").splitlines() if ln.split() and ln.split()[0].isdigit() and len(ln.split(None, 1)) == 2)
+    ct._rung_alert("system-disk", f"{low}: no Swift or test run starts there. Biggest readable directories: {dirs or 'none readable'}"[:300])
+
+
+def python_watch(name: str, row: dict, prev: dict | None = None) -> None:
+    """#8288: a configured gate whose interpreter is missing (the probe's `python_ok` False): ONE alert when the previous row did not say so."""
+    if row.get("python_ok") is False and (prev or {}).get("python_ok") is not False:
+        from fichero_builder import check_tool as ct
+        ct._rung_alert("gate-no-interpreter", f"the gate {name} has no interpreter: no check is sent there until it is provisioned (runner_prep)"[:300])
