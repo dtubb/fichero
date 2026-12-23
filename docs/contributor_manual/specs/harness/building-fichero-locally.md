@@ -944,7 +944,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   said WAITING. Tests: `fichero-builder/tests/test_work_verb.py::test_a_guards_red_that_is_only_timeouts_runs_the_ladder_once_more_and_is_never_a_fix_round`,
   `::test_a_timeout_that_passes_the_second_time_goes_on_green`, `::test_a_timeout_beside_a_real_red_is_the_real_red_with_no_fix_for_the_timed_out_guard`.
 - `local.run.worker-knows-its-test-python` [OK] (#6589; built 2026-11-25) — every fix round and send-back names the interpreter
-  that has pytest, `[check].python` (`Run tests with <python> -m pytest <files> -q`); with no `[check].python` nothing is said.
+  that has pytest, `[check].python`, and says to check with `builder-try --tests <files>` rather than local pytest and to rerun a red by its node ids with
+  `<python> -m pytest <node ids> --maxfail=1 -q` (#8262); with no `[check].python` nothing is said.
   On 2026-11-25 at 13:55 builder-fixes reliab-1 said WAITING because no interpreter in its worktree had pytest. Test:
   `fichero-builder/tests/test_loop.py::test_a_fix_round_and_a_send_back_name_the_interpreter_that_has_pytest`.
 - `local.run.sessions-survive-watchers` [OK] (#6589; built 2026-11-25) — a worker session outlives its `builder run` watcher (a
@@ -7149,7 +7150,8 @@ Swift checks in minutes:
   full past `[ci].try_wait_s` a Swift try says NOT RUN. A `--tests` or `--guards` try never spills into the worker's tree
   (#8262): it queues on GitHub's capacity up to six times `[ci].try_wait_s` and never past 55 minutes from its ask (before `builder try`'s 60 minute wait, however late the loop picked it up), then says NOT RUN; only `[ci].try_local_fallback`
   (the manager's switch, off) lets it run locally and say FELL BACK. Built: `try_run.unrun`; test
-  `fichero-builder/tests/test_try_run.py::test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_managers_switch_is_on`. Measure: minutes from a try's request to its verdict, per
+  `fichero-builder/tests/test_try_run.py::test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_managers_switch_is_on`,
+  `fichero-builder/tests/test_try_run.py::test_a_queued_try_answers_not_run_before_the_clis_wait_ends_even_when_the_loop_picks_it_up_late`. Measure: minutes from a try's request to its verdict, per
   route; the share of Swift tries that end NOT RUN. Serves: fast.
 
 Less waiting on people and on reds:

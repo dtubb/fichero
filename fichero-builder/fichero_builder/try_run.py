@@ -216,7 +216,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
                 if got is not None:
                     break
             if clock() - t0 >= (ccfg.try_wait_s if ccfg.try_local_fallback or kind in SWIFT else min(ccfg.try_wait_s * QUEUE_X, QUEUE_CAP_S - max(0.0, wall() - req.get("asked_at", wall())))):  # #8262: queued on GitHub's capacity, not spilled into the worker's tree
-                out.update(unrun(ccfg, kind, f"{why} for {ccfg.try_wait_s:g} s"))
+                out.update(unrun(ccfg, kind, f"{why} for {clock() - t0:g} s"))
                 return out
             sleep(POLL_S)
         pin = (check_tool._lines(pinned, "rev-parse", "HEAD") or [""])[0]
