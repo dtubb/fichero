@@ -834,7 +834,7 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   window's leaf), `Views/Shell/ContentView/Layout/PaneFocus.swift` (`models`),
   `Views/Shell/ContentView/ContentView+StateDisplay.swift`, `App/Menus/UndoRouting.swift` and
   `Views/Shell/WindowLayout/WorkspaceLayoutPreview.swift` (the arms that name the kind in a main window),
-  `Models/PaneList.swift` (`PaneKind.models` as a leaf a main window's pane list may hold) and
+  `fichero-core/Sources/FicheroCore/PaneList.swift` (`PaneKind.models` as a leaf a main window's pane list may hold) and
   `Views/ModelsWindow/ModelsPaneView.swift` (what `ownWindow` switches for the pane: the bottom filter field of #3163 and
   the missing run controls). The kind stays only as what the window is built from. The work is the one issue
   "Remove the Activity and Models panes from the main window (owner ruling 2026-12-10)", filed from `_issue-actions/activity-pane.txt` when

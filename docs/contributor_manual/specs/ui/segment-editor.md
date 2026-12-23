@@ -317,7 +317,7 @@ targets are at least 44 pt.
   the lasso (⌃-drag from empty page in Select, drawn dashed), the over-half rule and the level rule
   for the band and the lasso (`SegmentSelectionGestures.inside`, `level`: lines when the page shows
   any, regions with ⌘, else what is shown). *Not built:* touch. *Tests:*
-  `fichero/Tests/Unit/general/Views/Segments/SegmentSelectionGesturesTests.swift`.
+  `fichero/fichero-core/Tests/FicheroCoreTests/SegmentSelectionGesturesTests.swift`.
   *Built note (#7033, found by reading, needs an on-screen check):* Select's press always starts the band, so a drag that
   starts ON a box (every press on a page) draws it; a click that does not move still selects. The band selects every box it
   touches or encloses (`SegmentSelectionGestures.touching`); the lasso keeps the over-half rule. The band runs in the Source
@@ -326,7 +326,7 @@ targets are at least 44 pt.
   the lines it touches (`SegmentSelectionGestures.bandHits`, `withLines`). One rule for every way of adding a region
   (click, ⇧-click, ⌘-click, band): the region comes with its lines, and ⌘/⇧-click on a selected region removes its lines too
   (`SegmentSelectionGestures.group`, `RegionSelection.toggleGroup`). *Tests:*
-  `fichero/Tests/Unit/general/Views/Segments/SegmentSelectionGesturesTests.swift` (`bandEnclosingRegion`, `bandInsideRegion`,
+  `fichero/fichero-core/Tests/FicheroCoreTests/SegmentSelectionGesturesTests.swift` (`bandEnclosingRegion`, `bandInsideRegion`,
   `regionBringsLines`, `clickAddsAndRemovesGroup`).
 - `segment-editor.select-shift-toggles` — **[PARTIAL]** (→ #4941; app) ⇧-click and ⇧-band add to the selection;
   ⇧-click on a selected segment removes it; ⌘A selects every segment of the level shown; ⌘⇧A
@@ -337,7 +337,7 @@ targets are at least 44 pt.
   a move, `SegmentEditingMode.pressStartsMove`); Edit › Segments ▸ Select Same Kind (⌘⇧A,
   `SegmentSelectionGestures.sameKind`). *Built note (#7033, needs an on-screen check):* ⌘-click toggles a box as ⇧-click does.
   Join keeps its one shortcut, ⌘⌥J (no new chord; `canJoin` is tested in `SegmentJoinTests.swift`). *Tests:* `fichero/Tests/Unit/general/Views/Segments/SelectPointerTests.swift`;
-  `fichero/Tests/Unit/general/Views/Segments/SegmentSelectionGesturesTests.swift`.
+  `fichero/fichero-core/Tests/FicheroCoreTests/SegmentSelectionGesturesTests.swift`.
 - `segment-editor.simplify-always-answers` — **[OK]** (→ #7069; app + engine) Simplify always answers. When no point
   can be removed, `segment.simplify` answers success with `removed` 0 (not a 422; the usual audit row is written), and the
   page says "Simplify removed no points". An outline whose tolerance would leave fewer than three points (a baseline two)
@@ -724,7 +724,7 @@ See section 7.2 below for what exists. The design:
   Edit › Segments ▸ Next Doubtful Line selects the next measured line in that order, from the top again after the last, and says when nothing is
   doubtful (`SegmentSelectionGestures.nextDoubtful`); the head's button is not built. *Tests:*
   `fichero-server/tests/unit/api/test_segments_doubtful.py`;
-  `fichero/Tests/Unit/general/Views/Segments/SegmentSelectionGesturesTests.swift::NextDoubtfulTests`.
+  `fichero/fichero-core/Tests/FicheroCoreTests/SegmentSelectionGesturesTests.swift::NextDoubtfulTests`.
 - `segment-editor.layers` — **[PARTIAL]** (→ #5114; app; applies Q2 of the umbrella's rulings and `layers.toggle.one-menu-per-surface`)
   the What-to-show menu's segment entries are layers: regions, lines, baselines, words,
   characters, reading order, each on or off with an opacity, remembered per pane
