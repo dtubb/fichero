@@ -226,6 +226,7 @@ struct ReaderToolbar: View {
             // owner 2026-11-27). When the page has segments, the segments bar holds them, and its Metadata is the page's
             // what-to-show button: one Metadata, the Filter last (#8334). Without segments, the trailing slot holds them.
             if let segmentsFilter {
+                pinButton
                 SegmentsFilterBar(
                     filter: segmentsFilter, options: segmentsFilterOptions, count: segmentsFilterCount,
                     metadataButton: AnyView(whatToShowMenu)
@@ -233,8 +234,8 @@ struct ReaderToolbar: View {
                 .frame(maxWidth: 360)
             }
         }, trailing: {
-            pinButton
             if segmentsFilter == nil {
+                pinButton
                 whatToShowMenu
                 filterField
             }
