@@ -136,3 +136,49 @@ def test_an_open_question_alert_on_a_step_that_is_not_blocked_is_judged_once_wit
     assert answer_session.sweep(state / "root", ask=ask) == []
     assert len(calls) <= 1
     assert [(r["id"], r["ok"]) for r in _rows("answer")] == [(aid, False)]
+
+
+def test_answer_session_routes_manager_role_by_provider_and_records_model(state, monkeypatch):
+    """local.models.headless-dispatch-by-provider: the manager role on omlx goes over OpenAI-compatible HTTP (endpoint and key from
+    pi_agent_dir/models.json); claude is never spawned; the answer row records provider and model."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from fichero_builder import bulk_triage
+    seen = []
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):
+            seen.append((self.path, self.headers.get("Authorization"), json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            out = json.dumps({"choices": [{"message": {"role": "assistant", "content": "ACTION: send-back\nTEXT: out of scope (local)"}}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    agent = state / "pi"
+    agent.mkdir()
+    (agent / "models.json").write_text(json.dumps({"providers": {"omlx": {"baseUrl": f"http://127.0.0.1:{srv.server_port}/v1", "apiKey": "k-123",
+                                                                          "models": [{"id": "qwen-local"}]}}}))
+    (state / "root" / "harness.toml").write_text(f'[models]\nproviders = ["claude-code", "omlx"]\npi_agent_dir = "{agent}"\n'
+                                                 'manager = { provider = "omlx", model = "qwen-local" }\n')
+
+    def no_claude(*a, **k):
+        raise AssertionError("claude was spawned")
+    monkeypatch.setattr(bulk_triage, "ask_model", no_claude)
+    monkeypatch.setattr(subprocess, "run", no_claude)
+    aid = _question(state)
+    try:
+        assert answer_session.sweep(state / "root") == [aid]
+    finally:
+        srv.shutdown()
+    assert len(seen) == 1 and seen[0][0] == "/v1/chat/completions" and seen[0][1] == "Bearer k-123"
+    assert seen[0][2]["model"] == "qwen-local" and "workflow canvas" in seen[0][2]["messages"][-1]["content"]
+    row = _rows("answer")[0]
+    assert (row["id"], row["action"], row["provider"], row["model"]) == (aid, "send-back", "omlx", "qwen-local")
