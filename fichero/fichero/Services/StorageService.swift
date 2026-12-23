@@ -674,6 +674,11 @@ extension OriginalUnreachable {
     /// The engine's codes for an original it cannot read; its other 404 reasons (no picture made yet) are not these.
     static let reasons: Set = ["no_recorded_file", "volume_not_mounted", "moved_or_deleted", "access_not_granted", "unreadable"]
 
+    /// The engine may not read the original's folder: a grant of it is what helps.
+    var accessIsNotGranted: Bool { reason == "access_not_granted" }
+    /// The drive the original is on is not connected: no folder can be picked until it is.
+    var driveIsNotConnected: Bool { reason == "volume_not_mounted" }
+
     /// Nil unless `reason` is one of `reasons`; the words are the detail after its first ": ".
     init?(reason: String?, detail: String) {
         guard let reason, Self.reasons.contains(reason) else { return nil }

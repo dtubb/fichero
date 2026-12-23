@@ -19,7 +19,7 @@ struct StorageDisplayImageCanvas: View {
     /// The rendition whose pixels `image` holds, when the preferred-first
     /// path won — handed down so the preview does NOT re-fetch them.
     @State private var renderedRenditionId: String?
-    @State private var loadError: Error?
+    @State var loadError: Error?
     /// Set with `loadError` when the original is refused for its folder (#7038): the words and the Grant Access button.
     @State var folderAccess: SourceFolderAccess?
     /// Monotonic token: each load claims a generation and only the latest may
