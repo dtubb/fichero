@@ -278,3 +278,20 @@ def test_a_workers_command_writes_no_bytecode(state, monkeypatch):
     monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
     queue.real_procs(state).start({"id": "mf", "worktree": str(state / "wr" / "wt-mf"), "seq": 0}, {"step": "1.1", "brief": str(state / "brief"), "issues": []})
     assert "PYTHONDONTWRITEBYTECODE=1" in popens[0]
+
+
+SID = "0b3f6c1e-5d2a-4c8e-9f71-2a6d4e8b9c10"
+
+
+@pytest.mark.parametrize("recorded", [SID, ""])
+def test_a_revived_step_with_a_recorded_session_is_launched_with_resume_and_one_without_is_not(state, monkeypatch, recorded):
+    """local.queue.waiting-keeps-session (#8491): the writer's Claude session is resumed in the same worktree; with no id, a fresh one."""
+    popens = []
+    monkeypatch.setattr(queue.work, "as_worker", lambda a, s: type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(queue.subprocess, "Popen", lambda argv, **k: popens.append(argv[-1]) or object())
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: "")
+    monkeypatch.setattr(queue.work, "ensure_pinned", lambda root, brief, base: str(state))
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    step = {"step": "1.1", "brief": str(state / "brief"), "issues": [], **({"claude_session": recorded} if recorded else {})}
+    queue.real_procs(state).start({"id": "mf", "worktree": str(state / "wr" / "wt-mf"), "seq": 0}, step)
+    assert (f"--resume {SID}" in popens[0]) is bool(recorded) and ("--resume" in popens[0]) is bool(recorded)

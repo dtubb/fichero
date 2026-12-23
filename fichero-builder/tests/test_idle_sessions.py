@@ -274,3 +274,20 @@ def test_keep_waiting_hours_reads_from_loop_rules(monkeypatch):
     assert waiting.KEEP_H[0] == 2.0
     queue.apply_loop_cfg({})
     assert waiting.KEEP_H[0] == 6.0, "absent from the rules: the committed default"
+
+
+def test_a_turn_end_row_records_the_writer_s_session_on_the_step(world):
+    make(world, ["1"], state="sent")
+    fake = Fake()
+    sid = "0b3f6c1e-5d2a-4c8e-9f71-2a6d4e8b9c10"
+    fake.procs.row = lambda lane: {"moved": False, "waiting": "which baseline?", "session": sid}
+    tick_all(fake, {"l1": "proc-1"})
+    assert queue.load()[0]["steps"][0]["claude_session"] == sid
+
+
+def test_a_session_id_that_is_not_one_is_not_recorded(world):
+    make(world, ["1"], state="sent")
+    fake = Fake()
+    fake.procs.row = lambda lane: {"moved": False, "waiting": "which baseline?", "session": "x; rm -rf ~"}
+    tick_all(fake, {"l1": "proc-1"})
+    assert "claude_session" not in queue.load()[0]["steps"][0]

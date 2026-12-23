@@ -6166,8 +6166,15 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `[loop].keep_waiting_hours` (default 6) from the moment it blocked or parked: neither the 30-minute idle close, nor
   the parked close, nor the watchdog's one retry stops it in that time, and the answer, the retry or the fix brief is
   typed into that same session. Past the window the session closes as `local.flow.idle-sessions-close` says. Built
-  2026-12-23 (`waiting.keeps_session`). Not yet: a step whose session is gone gets no short handoff of its question and
-  answer before the brief. Tests:
+  2026-12-23 (`waiting.keeps_session`). A parked or waiting step resumes, not restarts (owner 2026-12-23): every
+  turn-end `step` row names the writer's Claude session (its session file's name), the queue keeps it on the step as
+  `claude_session` (`waiting.note_session`, only an id-shaped value), and when the step's session is gone its next start
+  runs `claude --resume <id>` in the same worktree with the answer or fix brief as the first message
+  (`harness_start.py --resume`, `start_tool.resume_args`). With no recorded id, or when the worktree's project folder holds
+  no such session (one `watch` row), the start is a fresh session on the brief with the handoff note. Not on a remote host
+  or a Pi worker. Not yet: a resumed session that exits at once is read as gone, not retried fresh. Tests:
+  `fichero-builder/tests/test_session_resume.py`,
+  `fichero-builder/tests/test_lane_role.py::test_a_revived_step_with_a_recorded_session_is_launched_with_resume_and_one_without_is_not`,
   `fichero-builder/tests/test_idle_sessions.py::test_a_step_waiting_on_a_question_keeps_its_session_past_30_minutes`,
   `fichero-builder/tests/test_idle_sessions.py::test_the_answer_to_a_waiting_step_is_typed_into_the_same_session`,
   `fichero-builder/tests/test_idle_sessions.py::test_the_watchdog_retry_of_a_waiting_step_is_typed_into_its_live_session`.

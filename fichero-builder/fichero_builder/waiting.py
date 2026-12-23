@@ -7,6 +7,8 @@ import re
 
 from fichero_builder import journal
 
+SESSION_ID = re.compile(r"[0-9A-Za-z-]{8,64}")  # a Claude session id (the session file's name); the row is the worker's: nothing else is kept
+
 KINDS = ("dependency", "tool", "brief", "owner")
 _KIND = re.compile(rf"^({'|'.join(KINDS)})\s*:\s*(\S.*)$", re.I | re.S)
 
@@ -44,3 +46,11 @@ def keeps_session(s: dict, now: float) -> bool:
     `[loop].keep_waiting_hours` from when it blocked or parked, so the answer, retry or fix brief is typed into the session that asked."""
     since = s.get("blocked_at") if s["state"] == "blocked" else s.get("entered_at")
     return bool(s.get("waiting") or s.get("fix_rounds")) and now - (since or now) < KEEP_H[0] * 3600
+
+
+def note_session(s: dict, row: dict | None) -> dict | None:
+    """local.queue.waiting-keeps-session (#8491): a turn-end row's `session` (the writer's Claude session id) is kept on the step, so a
+    revived step resumes that session (`claude --resume`). Returns the row."""
+    if row and SESSION_ID.fullmatch(str(row.get("session") or "")):
+        s["claude_session"] = row["session"]
+    return row

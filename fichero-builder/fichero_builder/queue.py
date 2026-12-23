@@ -1413,7 +1413,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         move(s, "sent", f"message {lane['seq']}")
         return True
     if s["state"] == "sent":
-        row = procs.row(lane)
+        row = waiting.note_session(s, procs.row(lane))  # #8491: the writer's session id, for a resume
         if row is None and SILENT_MIN[0] > 0 and _now() - s.get("entered_at", _now()) >= SILENT_MIN[0] * 60 \
                 and (why := procs.silent_run(lane, SILENT_MIN[0] * 60)):
             # local.run.silent-run-restarts (2026-12-06 uds-path-fits: "sent (message 1)" for 2 h, its run's log one shell-init line)
@@ -6091,7 +6091,7 @@ def real_procs(root) -> Procs:
         else:
             lane.pop("host"), lane.pop("remote_user", None)
         cmd = work.run_cmd(a, model, "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
-                           *(("--role", role) if role else ()), *(("--host", host) if host else ()), *pi)
+                           *(("--role", role) if role else ()), *(("--host", host) if host else ()), *pi, *(("--resume", step["claude_session"]) if step.get("claude_session") and kind[0] == "claude" and not host else ()))  # #8491
         return spawn(j, lane, cmd)
 
     def spawn(j, lane, cmd):

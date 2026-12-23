@@ -84,6 +84,7 @@ def main(argv=None) -> int:
     r.add_argument("--seq", type=int, default=0, help="with --feed: the first brief's message number")
     r.add_argument("--attach", default="", help="watch the live session in this tmux pane instead of starting one (a watcher that died; local.run.sessions-survive-watchers)")
     r.add_argument("--base", default="", help="with --attach: the head the step was sent at")
+    r.add_argument("--resume", default="", help="start by resuming this Claude session in the worktree (#8491); a fresh session when it cannot")
     r.add_argument("--idle", action="store_true", help="with --attach: no step is out (the session waits for its next message)")
     r.add_argument("--pinned", help="the pinned copy the run starts from: the worker's red prediction judges with it and never makes one")
     r.add_argument("--rules", help="the queue's <feed>/rules.json: the caps and [models], re-read every tick in place of --root's (#6851)")
@@ -963,7 +964,7 @@ def main(argv=None) -> int:
             procs.predict = lambda head: ""
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
-                      provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base)
+                      provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base, resume=a.resume)
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
 
 
