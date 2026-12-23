@@ -6209,13 +6209,15 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   typed into that same session. Past the window the session closes as `local.flow.idle-sessions-close` says. Built
   2026-12-23 (`waiting.keeps_session`). A parked or waiting step resumes, not restarts (owner 2026-12-23): every
   turn-end `step` row names the writer's Claude session (its session file's name), the queue keeps it on the step as
-  `claude_session` (`waiting.note_session`, only an id-shaped value), and when the step's session is gone its next start
-  runs `claude --resume <id>` in the same worktree with the answer or fix brief as the first message
+  `claude_session` (`waiting.note_session`, only a uuid: a name that reads as a flag is dropped), and when the step's session is gone its next start
+  runs `claude --resume=<id>` (one argv word, the uuid checked again) in the same worktree with the answer or fix brief as the first message
   (`harness_start.py --resume`, `start_tool.resume_args`). With no recorded id, or when the worktree's project folder holds
   no such session (one `watch` row), the start is a fresh session on the brief with the handoff note. Not on a remote host
   or a Pi worker. A start that must be fresh drops the recorded id (`waiting.fresh`): the owner's stop, the watchdog's
   retry once the window has passed (judged before `blocked_at` is cleared), and a tool retry. Not yet: a resumed session
   that exits at once is read as gone, not retried fresh. Tests:
+  `fichero-builder/tests/test_idle_sessions.py::test_a_session_id_shaped_as_a_flag_is_not_recorded`,
+  `fichero-builder/tests/test_session_resume.py::test_resume_args_refuse_a_session_name_shaped_as_a_flag_even_when_its_file_exists`,
   `fichero-builder/tests/test_idle_sessions.py::test_the_owner_stop_drops_the_recorded_session_so_resume_starts_fresh`,
   `fichero-builder/tests/test_idle_sessions.py::test_the_watchdog_retry_past_the_keep_window_is_a_fresh_session_not_a_resume`,
   `fichero-builder/tests/test_idle_sessions.py::test_the_watchdog_retry_inside_the_keep_window_keeps_the_session_and_its_id`,
