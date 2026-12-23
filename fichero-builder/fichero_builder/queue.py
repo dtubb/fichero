@@ -191,7 +191,7 @@ def fix_text(step: str, kind: str, findings: str) -> str:
 def test_python_line() -> str:
     """2026-11-25, builder-fixes reliab-1: a worker asked to run tests found no interpreter with pytest (no .venv, no uv) and said
     WAITING. Every fix round and send-back names the one that has it, `[check].python`."""
-    return f"Run tests with `{TEST_PYTHON[0]} -m pytest <files> -q` (that interpreter has pytest).\n" if TEST_PYTHON[0] else ""
+    return f"Check with `builder-try --tests <files>`, not local pytest; to rerun a red, name its node ids: `{TEST_PYTHON[0]} -m pytest <node ids> --maxfail=1 -q`.\n" if TEST_PYTHON[0] else ""
 
 
 def slug(name: str) -> str:

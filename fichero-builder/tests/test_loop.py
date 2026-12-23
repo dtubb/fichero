@@ -2323,13 +2323,13 @@ def test_a_fix_round_and_a_send_back_name_the_interpreter_that_has_pytest(state,
     (state / "harness.toml").write_text('[check]\nengine_repo = "/e"\npython = "/Users/Shared/w/venv/bin/python"\n[land]\nbranch = "integration"\n')
     monkeypatch.setattr(queue, "TEST_PYTHON", [""])
     queue.load_cfg(state)
-    assert "Run tests with `/Users/Shared/w/venv/bin/python -m pytest <files> -q`" in queue.fix_text("1.1", "red", "t1 failed")
+    assert "Check with `builder-try --tests <files>`, not local pytest" in queue.fix_text("1.1", "red", "t1 failed") and "`/Users/Shared/w/venv/bin/python -m pytest <node ids> --maxfail=1 -q`" in queue.fix_text("1.1", "red", "t1 failed")
     lane(state)
     fake = Fake(chains={"1.1": [{"ok": False, "kind": "red", "why": "pytest red", "findings": "t1 failed"}]})
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert any("/Users/Shared/w/venv/bin/python -m pytest" in t for t in fake.sent)
     monkeypatch.setattr(queue, "TEST_PYTHON", [""])
-    assert "Run tests with" not in queue.fix_text("1.1", "red", "x"), "no [check].python: nothing is said"
+    assert "builder-try" not in queue.fix_text("1.1", "red", "x"), "no [check].python: nothing is said"
 
 
 def _quiet_sent(state, session_live, monkeypatch=None):

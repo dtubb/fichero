@@ -17,7 +17,7 @@ from typing import Callable
 from fichero_builder import journal
 
 KEYS = {"train", "nightly", "testflight", "required", "wait_min", "start_min", "xcode_workflow", "xcode_cloud_on", "actions_minutes_month",
-        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python", "max_concurrent", "try_share", "try_wait_s", "hosted_whole", "daily_hosted", "python_shards"}
+        "xcode_cloud_hours_month", "macos_multiplier", "testflight_refs", "testflight_wait_min", "local_guards", "remote", "repo", "workflow", "hosted_red_alerts", "hosted_swift", "hosted_python", "max_concurrent", "try_share", "try_wait_s", "try_local_fallback", "hosted_whole", "daily_hosted", "python_shards"}
 HOSTED_DAILY = {"ios-sim": "ios-sim", "tests": "compile"}  # a daily build -> swift.yml's mode
 TEST_STEP = re.compile(r"test|pytest|shard|xcodebuild|guard", re.I)  # a job step that runs tests: a failure before one is set-up
 INFRA = ("cancelled", "timed_out", "startup_failure", "stale")  # check conclusions that are the runner's, never the code's
@@ -48,7 +48,8 @@ class Cfg:
     python_shards: int = 8  # ci.python-sharded-on-linux: the head legs a hosted whole Python run is dealt to, by test count (1 to 12)
     max_concurrent: int = 20  # GitHub's concurrent-job cap for the account (more on a paid plan): a worker's try waits under it (try_run.py)
     try_share: int = 0  # the most of those jobs the workers' tries hold at once; 0 = tries off
-    try_wait_s: float = 600.0  # a try that cannot start on GitHub within this falls back to the worker's own tree, saying so
+    try_wait_s: float = 600.0  # a try that cannot start on GitHub within this (x6 queued) answers "not run"; with try_local_fallback it falls back to the worker's own tree, saying so
+    try_local_fallback: bool = False  # the manager's switch (#8262): a Python try may run in the worker's tree when GitHub cannot
     daily_hosted: tuple = ()  # daily builds (names of [check].daily_builds: ios-sim, tests) built by swift.yml on xcode-27, not on the Macs (#8091)
 
 
@@ -67,7 +68,7 @@ def load(rules: dict) -> Cfg:
               remote=str(c.get("remote", d.remote)), repo=str(c.get("repo", "")), workflow=str(c.get("workflow", d.workflow)), hosted_swift=str(c.get("hosted_swift", d.hosted_swift)),
               hosted_python=str(c.get("hosted_python", d.hosted_python)), hosted_whole=str(c.get("hosted_whole", d.hosted_whole)),
               python_shards=int(c.get("python_shards", d.python_shards)),
-              max_concurrent=int(c.get("max_concurrent", d.max_concurrent)), try_share=int(c.get("try_share", d.try_share)), try_wait_s=float(c.get("try_wait_s", d.try_wait_s)),
+              max_concurrent=int(c.get("max_concurrent", d.max_concurrent)), try_share=int(c.get("try_share", d.try_share)), try_wait_s=float(c.get("try_wait_s", d.try_wait_s)), try_local_fallback=bool(c.get("try_local_fallback", d.try_local_fallback)),
               daily_hosted=tuple(c.get("daily_hosted", ())))
     if bad := sorted(set(cfg.daily_hosted) - set(HOSTED_DAILY)):
         raise ValueError(f"harness.toml [ci].daily_hosted names daily builds swift.yml cannot build: {bad} (it builds {sorted(HOSTED_DAILY)})")

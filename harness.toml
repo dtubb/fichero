@@ -554,6 +554,9 @@ hosted_python = "rung"
 # 2026-12-19 10:58 raised 4 -> 8: since 06:00 hosted tries were 8 green tests, 5 green Swift, every red a real worker red, and 31 fell back to the iMac with the share of 4 full).
 max_concurrent = 20
 try_share = 8
+# #8262: off = a Python try queues on GitHub's capacity and never runs in the worker's tree (the fallback grew the Mac's swap);
+# true = the manager's switch: it falls back after try_wait_s.
+try_local_fallback = false
 
 [deps]
 # Owner 2026-12-11: Dependabot PRs are handled automatically. The weekly job lands green bumps; the backlog part raises one alert a day
