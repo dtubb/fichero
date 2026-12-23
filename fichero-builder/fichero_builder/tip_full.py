@@ -6,6 +6,7 @@ are arguments, as in nightly.py: the tests give fakes."""
 from __future__ import annotations
 
 import re
+import subprocess
 import time
 from typing import Callable
 
@@ -86,7 +87,7 @@ def run_hosted(hosted: Callable[[str, str], tuple], sha: str, night: str, tree: 
     t0 = clock()
     try:
         state, run_id, log = hosted(sha, night)
-    except (RuntimeError, OSError, ValueError) as e:
+    except (RuntimeError, OSError, ValueError, ci.Down, subprocess.SubprocessError) as e:
         state, run_id, log = "none", "", f"{type(e).__name__}: {e}"
     if state == "none":
         return journal.append("tip-full", plan=GITHUB, sha=sha, night=night, tests=0, failed=1, seconds=round(clock() - t0), rc=1, log="", steps=[],
