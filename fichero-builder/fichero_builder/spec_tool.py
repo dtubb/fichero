@@ -79,10 +79,11 @@ def spec_touched(root, since: str, head: str) -> dict:
             lines = git("show", f"{head}:{spec}").stdout.split("\n")
             in_bullets[spec] = {k + 1 for _id, span in landed.bullet_spans(lines) for k in span}
         return line in in_bullets[spec]
-    for path in (n for n in changed if n not in specs):
-        pats = ["-e", f"{path}:"] + (["-e", f"{path}`"] if landed.TEST_FILE.search(path) else [])
-        for ln in git("grep", "-n", "-F", *pats, head, "--", SPECS).stdout.splitlines():
-            _rev, spec, line, _text = ln.split(":", 3)
+    pats = {path: [f"{path}:"] + ([f"{path}`"] if landed.TEST_FILE.search(path) else []) for path in changed if path not in specs}
+    hits = git("grep", "-n", "-F", *(a for ps in pats.values() for p in ps for a in ("-e", p)), head, "--", SPECS).stdout if pats else ""
+    for ln in hits.splitlines():  # one grep for every path; each hit goes back to the paths it names
+        _rev, spec, line, text = ln.split(":", 3)
+        for path in (p for p, ps in pats.items() if any(x in text for x in ps)):
             if spec not in specs and bullet_line(spec, int(line)):
                 named.setdefault((path, spec), line)
     found = [f"{path} is named in {spec}:{line}, which the diff leaves alone" for (path, spec), line in sorted(named.items())]

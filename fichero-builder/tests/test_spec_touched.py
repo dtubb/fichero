@@ -71,3 +71,15 @@ def test_the_done_prediction_reports_spec_drift_and_the_ladder_runs_it_after_the
     said = run.predict_red(tmp_path, t, head, tmp_path)
     assert said.startswith("spec-touched") and "pkg/a.py" in said
     assert check_tool.RUNGS.index("spec-touched") == check_tool.RUNGS.index("diff-bound") + 1 < check_tool.RUNGS.index("red-on-base")
+
+
+def test_one_git_grep_reads_every_changed_path_and_each_hit_goes_back_to_its_path(tree, monkeypatch):
+    """Batch review: one `git grep -F` with every changed path as an `-e` pattern, not one per path; the reds are the same."""
+    t, base = tree
+    head = put(t, {"pkg/a.py": "A = 2\n", "pkg/other.py": "B = 2\n", "tests/test_a.py": "def test_thing():\n    assert True\n"}, "three")
+    greps, real = [], subprocess.run
+    monkeypatch.setattr(spec_tool.subprocess, "run", lambda argv, **k: (greps.append(argv) if "grep" in argv else None, real(argv, **k))[1])
+    r = spec_tool.spec_touched(t, base, head)
+    assert len(greps) == 1, greps
+    assert r["ok"] is False and "pkg/a.py is named" in r["stderr_tail"] and "tests/test_a.py is named" in r["stderr_tail"]
+    assert "pkg/other.py" not in r["stderr_tail"]
