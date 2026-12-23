@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 
-from tests.unit.recipes.test_card_edits_6588 import bare  # noqa: F401  (fixture)
 from fichero_server.recipes.provider_search import price_per_page, search_provider_catalogs
 
 LIST = [{"model_id": "qwen/qwen-2.5-vl", "full_name": "Qwen 2.5 VL", "input_cost_per_million": 1.0,
@@ -45,19 +44,19 @@ def test_a_refusing_provider_is_named_and_the_others_still_answer():
     assert refused["answered"] is False and "Other AI did not answer" in refused["why"] and "503" in refused["why"]
 
 
-def test_the_route_asks_openrouters_list(bare, monkeypatch):  # noqa: F811
+def test_the_route_asks_openrouters_list(client, monkeypatch):
     from fichero_server.api.routes.ai import provider_models
 
     from fichero_server.recipes import discovery
 
     monkeypatch.setattr(provider_models, "live_openrouter_models", _list)
     monkeypatch.setattr(discovery, "egress_allowed", lambda: True)
-    r = bare.get("/api/recipes/candidates/provider-models", params={"q": "qwen"})
+    r = client.get("/api/recipes/candidates/provider-models", params={"q": "qwen"})
     assert r.status_code == 200, r.text
     assert [c["model_id"] for c in r.json()["cards"]] == ["qwen/qwen-2.5-vl"]
 
 
-def test_offline_no_fetch_is_made_and_the_offline_row_comes_back(bare, monkeypatch):  # noqa: F811
+def test_offline_no_fetch_is_made_and_the_offline_row_comes_back(client, monkeypatch):
     from fichero_server.api.routes.ai import provider_models
     from fichero_server.recipes import discovery
 
@@ -66,7 +65,7 @@ def test_offline_no_fetch_is_made_and_the_offline_row_comes_back(bare, monkeypat
 
     monkeypatch.setattr(provider_models, "live_openrouter_models", _must_not_run)
     monkeypatch.setattr(discovery, "egress_allowed", lambda: False)
-    r = bare.get("/api/recipes/candidates/provider-models", params={"q": "qwen"})
+    r = client.get("/api/recipes/candidates/provider-models", params={"q": "qwen"})
     assert r.status_code == 200, r.text
     assert r.json()["cards"] == []
     assert r.json()["sources"] == [{"source": "openrouter", "name": "OpenRouter", "answered": False,
