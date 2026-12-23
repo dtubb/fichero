@@ -6336,6 +6336,7 @@ One of these is built (`local.throughput.a-run-of-no-tests-is-not-run`); the res
 
 Runs that proved nothing:
 
+- `local.train.no-runner-retries-elsewhere` [OK] (#8425; 2026-12-23 train-20261223-102008 failed "whole-tests: no check runner answered" after its unit, guards and security rungs were green) — a whole-tests rung that no check runner answered is run once more on the next runner in `[check].remote` (the test's second runner) before the train is declared `infra`; a second no-answer is `infra`, never red, and the train's steps wait for the next train. Built before this bullet by `[train].infra_is_not_red` (on in the committed `harness.toml`). Test: `fichero-builder/tests/test_train.py::test_an_unreachable_check_remote_on_the_whole_tests_rung_is_infra_with_one_retry_on_the_second_runner`.
 - `local.train.runner-trouble-is-not-red` [GAP] (#6589, #7188) — a train run that proved nothing is `infra`, never red.
   Built behind `[train].infra_is_not_red` (off in the committed harness.toml; off is today's behaviour). Covered: a rung
   row that did not run, ran no case (whole-tests) or lost its runner is run once more on another runner, then the train
@@ -6432,6 +6433,14 @@ Running at once:
   An app or other landing whose files are disjoint from a running train's files does not cancel that train: when it is green
   its landing steps are merged with the landed ones onto the new tip, only the guards run on that merge, and it lands. A
   shared file, a step whose files cannot be read, a merge conflict or a red guard restarts it on the new tip (#8487).
+  Expected (#8425, 2026-12-23; train-20261223-093018 was cancelled 2954 s in with "the tip moved" when train-20261223-094941 landed
+  in the other area, 49 min of checks thrown away): a running train whose steps' files the landing did not touch keeps its
+  rungs and goes on, and is not cancelled. A landing that touches a file one of its steps changed still cancels it, as
+  built before. To build (#8425): `fichero-builder/fichero_builder/area_trains.py` `rebase` keeps the train when the landing's
+  files (`changed_files` of the landed candidate) and the train's own step files (`changed_files` of each step head) are
+  disjoint, journal row `train-rebase-kept`; with no file lists the cancel is kept. Tests (owed): `fichero-builder/tests/test_train_queue.py::test_a_disjoint_landing_in_the_other_area_keeps_the_running_train_and_its_green_rungs`,
+  `::test_a_landing_that_touches_a_step_file_still_cancels_the_running_train`. Not yet: the kept train does not re-merge
+  onto the new tip mid-run; it lands on its candidate and the land step's `train_on` merges the head the tip moved past.
   Not yet: not started until a non-Swift step waits over 30 min at the median behind a Swift train with over 75% of trains green (`builder-throughput.md`, "Later, if the metrics say so", #7762).
   Owner-approved 2026-12-18 as a builder priority ("Builder speed plan"): per-area trains in parallel (Swift, engine,
   builder) may go straight to a build step, so a red in one area does not hold the others; the "Not yet" condition
