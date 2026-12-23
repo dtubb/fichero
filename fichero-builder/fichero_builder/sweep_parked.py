@@ -143,7 +143,7 @@ def findings_of(lane_id: str, s: dict) -> str:
 
 
 def answer_from_specs(root, a: dict, s: dict, ask) -> tuple[str, str]:
-    """One reviewer session over the question, the brief, the specs it cites and the rulings: (send-back | retry, the answer with
+    """One manager-role session over the question, the brief, the specs it cites and the rulings: (send-back | retry, the answer with
     its spec line) or ('none', what is missing)."""
     try:
         reply = answer_session.ask_role(ask, root, answer_session.prompt_of(root, a, s) + "\n\nName the spec file and line your answer rests on. `park` is not an answer here: say none.",

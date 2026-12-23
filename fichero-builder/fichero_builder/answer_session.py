@@ -97,10 +97,10 @@ def _pending(a: dict, text: str) -> None:
 def _ask(root, prompt: str, model) -> str:
     """One tool-free prompt on a role's Model, by its provider (local.models.headless-dispatch-by-provider): claude-code runs
     `claude -p`; any other provider is asked over OpenAI-compatible HTTP at the endpoint and key its entry in
-    `[models].pi_agent_dir`/models.json gives. A bare model name is `claude -p` (callers that hold no Model)."""
+    `[models].pi_agent_dir`/models.json gives."""
     from fichero_builder import bulk_triage
-    if isinstance(model, str) or model.provider == "claude-code":
-        return bulk_triage.ask_model(root, prompt, model if isinstance(model, str) else model.model)
+    if model.provider == "claude-code":
+        return bulk_triage.ask_model(root, prompt, model.model)
     agent_dir = models.load(root).get("pi_agent_dir")
     if not agent_dir:
         raise RuntimeError(f"[models] uses {model.provider!r} and harness.toml [models].pi_agent_dir names no agent dir")
@@ -116,7 +116,8 @@ def _ask_http(models_json: Path, model, prompt: str) -> str:
     except (OSError, ValueError, KeyError) as e:
         raise RuntimeError(f"{models_json} has no usable entry for provider {model.provider!r}: {e!r}") from e
     req = urllib.request.Request(url, json.dumps({"model": model.model, "messages": [{"role": "user", "content": prompt}], "stream": False}).encode(),
-                                 {"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+                                 {"Content-Type": "application/json"})
+    req.add_unredirected_header("Authorization", f"Bearer {key}")  # a redirect (even to another host) never carries the provider key
     try:
         with urllib.request.urlopen(req, timeout=300) as r:
             return json.load(r)["choices"][0]["message"]["content"] or ""
