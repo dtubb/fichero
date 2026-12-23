@@ -110,6 +110,13 @@ model's verdict never overrules it. Imported transcriptions (PAGE, ALTO, TEI) ar
   certified import), which keeps `external_import` as who made the pass and sets its mark. An import without that
   answer, a reimport of a file once certified included, is an ordinary import and is unmarked; what each path marks is
   in `truth.mark.one-transition-table`. *Test:* `fichero-server/tests/unit/recipes/test_import_ground_truth.py`.
+- `truth.mark.import-offers-ground-truth` — **[PARTIAL]** (#8342; built: the field; not built: the app's question) an import
+  whose files brought text and was not answered as corrected says so in its answer: `ground_truth_offered` is true on the
+  import response (`readings` above zero and `ground_truth` false), false when the file had no text or the import was
+  already marked. The app is to ask once, for the whole set, "these are corrected: count them as ground truth", and answer
+  with the import's `ground_truth` or `PUT /api/segments/passes/{id}/ground-truth`; nothing marks the pages until the
+  person says yes (`truth.mark.imports-are-not-truth`). *What the person sees (not built):* after such an import, one
+  question over the set with Yes and Not now. *Test:* `fichero-server/tests/unit/recipes/test_import_offers_ground_truth_8342.py`.
 - `truth.mark.never-by-a-model` — **[PARTIAL]** (#5404; `source.check.model-never-a-person` owns it) no model call, check or
   recipe step sets the mark; a model's verdict never outranks a person's (`checking/verdicts.py:18-21`). *Test:*
   `fichero-server/tests/unit/training/test_person_reject_outranks_model_confirm_6327.py`. Not yet: (#8185, source model review 2026-12-19) the cited test pins verdict precedence, a different rule from who may set the mark. The pass mark (`_action_pass_ground_truth`, `api/routes/document/segments.py`) writes `SegmentPass.ground_truth` with no check of who asks, where the region mark refuses a non-person (`ChoiceNeedsAPerson`); a non-person action context reaching the pass action marks a whole pass. Built with `truth.mark.person-only-at-every-grain`.
