@@ -271,6 +271,18 @@ def test_a_swift_try_dispatches_swift_yml_from_the_land_branch_says_where_and_ne
         try_run.SWIFT_LANES.clear()
 
 
+def test_a_swift_try_whose_build_step_failed_stays_red_not_a_runner_fault(world, monkeypatch):
+    """#8489: `Build` is the code's step; runner_fault must not turn a compiler error into 'not run'."""
+    from fichero_builder import actions
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: {"state": "red", "run": 7})
+
+    class BuildRed(Hosted):
+        def jobs(self, run_id):
+            return [{"id": 5, "name": "swift", "conclusion": "failure", "steps": [{"name": "Start the clock", "conclusion": "success"}, {"name": "Build", "conclusion": "failure"}]}]
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "compile", ()), h=BuildRed(), scan=_clean, sleep=lambda s: None)
+    assert got["state"] == "red" and got["ok"] is False and "fault" not in got, got
+
+
 def test_a_red_swift_try_lists_the_compiler_errors_and_failed_cases():
     class H:
         def jobs(self, run_id):
