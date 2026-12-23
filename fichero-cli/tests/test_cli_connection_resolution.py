@@ -316,3 +316,30 @@ def test_long_home_fallback_directory_owned_by_someone_else_is_refused(monkeypat
         assert client_module._app_socket_to_dial("https://127.0.0.1:8765", base_url_was_explicit=False) is None
     finally:
         fallback.rmdir()
+
+
+def test_the_cli_attaches_to_the_test_apps_own_engine_socket(monkeypatch, tmp_path):
+    """#8322 item 3: FICHERO_APP_BUNDLE_ID names the app whose container holds the engine socket, so the CLI and the test
+    app share one engine; the owner's app, and a TCP engine on 8765, are never the answer for it."""
+    import socket as socket_module
+    import tempfile
+
+    home = Path(tempfile.mkdtemp(prefix="h", dir="/tmp"))
+    sockets = {}
+    for bundle in ("app.fichero.fichero", "app.fichero.fichero.test"):
+        folder = home / "Library" / "Containers" / bundle / "Data" / "tmp"
+        folder.mkdir(parents=True)
+        listener = socket_module.socket(socket_module.AF_UNIX, socket_module.SOCK_STREAM)
+        listener.bind(str(folder / "fichero.sock"))
+        sockets[bundle] = (listener, str(folder / "fichero.sock"))
+    try:
+        monkeypatch.setattr(client_module.Path, "home", classmethod(lambda cls: home))
+        for var in ("FICHERO_UDS", "FICHERO_API_URL"):
+            monkeypatch.delenv(var, raising=False)
+        monkeypatch.setenv("FICHERO_APP_BUNDLE_ID", "app.fichero.fichero.test")
+        answer = client_module._app_socket_to_dial("https://127.0.0.1:8765", base_url_was_explicit=False)
+        assert answer == sockets["app.fichero.fichero.test"][1] and answer != sockets["app.fichero.fichero"][1]
+    finally:
+        for listener, _ in sockets.values():
+            listener.close()
+        shutil.rmtree(home, ignore_errors=True)
