@@ -13,16 +13,18 @@ private let logger = Logger(subsystem: "app.fichero.fichero", category: "FileMen
 
 struct FileMenuCommands: View {
     @Environment(LibraryManager.self) var libraryManager
-    @FocusedValue(\.openLibraryAction) private var openLibraryAction
-    @FocusedValue(\.newLibraryAction) private var newLibraryAction
-    @FocusedValue(\.newWindowAction) private var newWindowAction
-    @FocusedValue(\.newTabAction) private var newTabAction
-    @FocusedValue(\.duplicateWindowAction) private var duplicateWindowAction
-    @FocusedValue(\.saveLibraryAction) private var saveLibraryAction
-    @FocusedValue(\.closeLibraryAction) private var closeLibraryAction
+    @FocusedValue(\.fileMenuActions) private var fileMenuActions
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.openWindow) private var openWindow
     @State private var registry = KnownLibraryRegistryStore.shared
+
+    private var openLibraryAction: FocusedLibraryAction? { fileMenuActions?.openLibrary }
+    private var newLibraryAction: FocusedLibraryAction? { fileMenuActions?.newLibrary }
+    private var newWindowAction: FocusedLibraryAction? { fileMenuActions?.newWindow }
+    private var newTabAction: FocusedLibraryAction? { fileMenuActions?.newTab }
+    private var duplicateWindowAction: FocusedLibraryAction? { fileMenuActions?.duplicateWindow }
+    private var saveLibraryAction: FocusedLibraryAction? { fileMenuActions?.saveLibrary }
+    private var closeLibraryAction: FocusedLibraryAction? { fileMenuActions?.closeLibrary }
 
     /// The key window's Close Project, for the shared item (#5652); nil with no key window.
     private var closeProject: (@MainActor () -> Void)? {
