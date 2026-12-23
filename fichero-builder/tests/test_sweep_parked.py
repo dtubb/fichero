@@ -350,6 +350,15 @@ def test_a_ruling_saved_after_a_step_was_set_aside_revives_it_with_the_rulings_a
     assert sweep_parked.classify(the(), {"ruled": sweep_parked.ruled_since("a", the())}) != "revive", "a ruling revives a step once"
 
 
+def test_the_revived_handoff_keeps_the_newest_ruling_when_the_rulings_fill_the_cap(repo):
+    """#8491 review: the rulings block is newest first and capped by rulings_for; a tail slice cut the ruling that revived the step."""
+    step(repo, state="blocked", blocked_at=time.time() - 600, waiting="owner: may the baseline go up?", why="WAITING: owner: may the baseline go up?")
+    (journal.STATE / "manager").mkdir()
+    old = "".join(f"- 2026-12-{d:02d} a 0.{d}: an older question about file {d} " + "x" * 150 + " -> no\n" for d in range(1, 22))
+    (journal.STATE / "manager" / "rulings-lane-a.md").write_text(old + "- 2026-12-23 a 0.9: may the baseline go up? -> never; split the file\n")
+    assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: revive"]
+    assert "never; split the file" in Path(the()["resume_brief"]).read_text(), "the newest ruling, the one that revived it, survives"
+
 def test_a_tool_block_is_retried_on_the_land_branch_tip_once_per_tip_even_with_its_own_retry_spent(repo):
     step(repo, state="blocked", blocked_at=time.time(), block_retries=1, waiting="tool: builder-try gave no verdict after 45 min",
          why="WAITING: tool: builder-try gave no verdict after 45 min")

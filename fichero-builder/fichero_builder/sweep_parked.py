@@ -286,7 +286,7 @@ def sweep(root, ask=None) -> list[str]:
                 row(*key, action, ok, f"the spec step {s['waits_spec']} is done: retried with its answer")
             elif action == "revive":
                 ok = _retry(lane["id"], s, a, "a ruling came after this step was set aside; carry on from it. The rulings:\n"
-                            + waiting.rulings_for(lane["id"])[-4000:])
+                            + waiting.rulings_for(lane["id"]))  # newest first, already capped (RULINGS_MAX / RULINGS_BYTES)
                 row(*key, action, ok, "a ruling newer than its set-aside: revived with the rulings, resuming its session")
             elif action == "tool":
                 tip = _git(tree, "rev-parse", f"origin/{branch}").stdout.strip()
