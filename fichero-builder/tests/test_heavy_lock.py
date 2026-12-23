@@ -316,7 +316,7 @@ def test_a_second_train_sees_the_build_runner_busy_while_a_build_holds_the_lock(
     assert check_tool.build_lock_free(check_tool.Config()), "no build lock: always free"
 
 
-def test_a_held_imac_lock_with_a_free_hosted_slot_is_build_free(state, tmp_path):
+def test_a_hosted_macos_slot_is_free_while_fewer_than_train_macos_jobs_run(state):
     """local.runner.github-is-a-build-slot: a hosted swift.yml run is a free build runner while fewer than [ci].train_macos_jobs of its jobs run."""
     from fichero_builder import ci
 
@@ -333,9 +333,12 @@ def test_a_held_imac_lock_with_a_free_hosted_slot_is_build_free(state, tmp_path)
     assert ci.Cfg().train_macos_jobs == 3 == ci.load({}).train_macos_jobs
     assert ci.load({"ci": {"train_macos_jobs": 5}}).train_macos_jobs == 5
     assert ci.macos_slot_free(Runs(2), ci.Cfg()) and not ci.macos_slot_free(Runs(3), ci.Cfg()), "completed runs and jobs count for nothing"
+
+
+def test_a_held_imac_lock_is_not_build_free_until_a_build_routes_to_github(state, tmp_path):
     cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
     with check_tool.build_lock(cfg, train=False):
-        assert not check_tool.build_lock_free(cfg), "the queue still reads only the iMac lock: no second train starts on a GitHub slot until a build is routed there"
+        assert not check_tool.build_lock_free(cfg), "the queue reads only the iMac lock: no second train starts on a GitHub slot until a build is routed there"
 
 
 def test_the_slot_count_reads_the_pinned_check_and_probes_a_host_with_two_gate_dirs_once(tmp_path, monkeypatch):

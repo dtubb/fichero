@@ -272,15 +272,6 @@ def macos_slot_free(h, cfg: Cfg) -> bool:
     return running < cfg.train_macos_jobs
 
 
-def hosted_slot(rules: dict, repo: str) -> bool:
-    """`macos_slot_free` for the rules' `[ci]`: False with hosted CI off or GitHub down (the iMac's lock then decides alone)."""
-    cfg = load(rules)
-    try:
-        return cfg.train != "off" and macos_slot_free(Hosted(cfg, repo), cfg)
-    except Down:
-        return False
-
-
 def _secs(a, b) -> float:
     try:
         f = "%Y-%m-%dT%H:%M:%SZ"
