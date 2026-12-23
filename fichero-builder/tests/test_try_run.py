@@ -134,7 +134,7 @@ def test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_m
     h = Hosted()
     got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world), h=h, scan=_clean, clock=lambda: (ticks.append(1), next(t))[1], sleep=lambda s: None)
     assert got["state"] == "none" and not got["fell_back"] and "try_local_fallback" in got["why"], got
-    assert max(ticks) and len(ticks) > 6 * 30 / 10, "it queued past try_wait_s before answering"
+    assert len(ticks) > 6 * 30 / 10, "it queued past try_wait_s before answering"
     assert not [c for c in h.calls if c[0] == "dispatch"]
     try_run.LEGS.clear(), try_run.RUNNING.clear()
 
