@@ -254,6 +254,10 @@ def _registry_entry(model: str, provider: str = "") -> dict[str, Any] | None:
             return None
         if entry:
             return entry
+    if (provider or "").strip().lower() == "huggingface":  # a serverless model the registry does not price: the listing's price
+        from fichero_server.llm import hf_listing_prices
+
+        return hf_listing_prices.price_entry(name)
     return None
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from fichero_server.llm import LLMConfig
+from fichero_server.llm import LLMConfig, _resolve_api_key
 
 logger = logging.getLogger(__name__)
 
@@ -58,9 +58,11 @@ def refuse_empty_image(image_uri: str | None, config: LLMConfig, file_path: str)
     An empty image on every page looks like "the model answered with nothing"; the cause is ours, so say it."""
     payload = (image_uri or "").partition(",")[2]
     size = len(payload) * 3 // 4  # the base64 payload's bytes, without decoding it
+    # The key the call sends: the config's own, else the one the call resolves (the keychain for a Hugging Face key),
+    # so this line agrees with the connection test (#8464).
     logger.info(
         "Vision call for %s: model=%s provider=%s key_found=%s image_bytes=%d",
-        Path(file_path).name, config.model, config.provider, bool(config.api_key), size,
+        Path(file_path).name, config.model, config.provider, bool(_resolve_api_key(config)), size,
     )
     if size == 0:
         raise EmptyImageRefused(
