@@ -3,6 +3,7 @@
 [check]
 max_files = 40  # owner 2026-11-24: steps carry 3-5 related bugs, so a batch passes the 25 files one bug needed
 max_lines = 2500  # owner 2026-11-24 + 2026-11-28: steps carry 3-5 related owner bugs (the #7111 batch is 2337 lines), so a batch passes the 1500 lines one bug needed
+autofix = ["known-gaps-now-clean", "ratchet-baseline-lower", "openapi-regen", "spec-change-trailer", "requirements-regen"]  # manager 2026-12-19 (#8219, owner: fewer tokens): a stale allowlist, a ratchet to lower, a regenerated OpenAPI file, a trailer or a requirements file is one loop commit, not a fix round (autofix.CLASSES)
 reuse_fix_verdicts = true  # manager 2026-11-30: a fix round keeps the green rungs its commits cannot change (builder-speed review, sink 3); first of five switches, one a week, each measured before and after with `builder rung-stats --flow`
 reuse_train_greens = true  # manager 2026-12-19 (#8217, owner: fewer tokens, less machine time): a train that rides again on the same tree, base, steps, rules and tool takes its green Python rungs
 bound_exclude = ["fichero-server/tests/contracts/openapi.json", "fichero-server/tests/contracts/endpoints.json", "docs/contributor_manual/api-reference/openapi.json", "fichero/fichero-api-client/Sources/FicheroAPIClient/openapi.json"]  # manager 2026-12-09: regenerated contract snapshots are not the step's own work (diff bound)

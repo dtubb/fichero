@@ -4,7 +4,7 @@ from fichero_builder.work import milestone_end
 
 SWIFT = "M\tfichero/Views/A.swift"
 PY = "M\tfichero-server/src/x.py"
-DOC = "M\tspecs/a.md\nA\tdocs/b.rst"
+DOC = "M\tREADME.md\nA\tdocs/b.md"  # train.area_of: docs/ and top-level .md only; specs/ and .rst are not docs
 
 
 def lane(*names, kind=None):
@@ -40,14 +40,33 @@ def test_a_diff_with_no_code_drops_platform_practice():
 
 
 def test_docs_only():
-    assert review_lenses.docs_only(DOC)
-    assert not review_lenses.docs_only(DOC + "\n" + PY)
-    assert not review_lenses.docs_only("")
+    """The review skips the model where train.area_of says docs (it replaced review_lenses.docs_only)."""
+    from fichero_builder import train
+    bp, gi = ("fichero/",), {}
+    assert train.area_of(review_lenses.paths_of(DOC), bp, gi) == "docs"
+    assert train.area_of(review_lenses.paths_of(DOC + "\n" + PY), bp, gi) != "docs"
+    assert train.area_of(review_lenses.paths_of(""), bp, gi) != "docs"
 
 
 def test_a_pip_manifest_or_other_text_file_is_not_prose():
-    assert not review_lenses.docs_only("M\trequirements-docs.txt")
-    assert not review_lenses.docs_only(DOC + "\nM\tNOTES.txt")
+    from fichero_builder import train
+    bp, gi = ("fichero/",), {}
+    assert train.area_of(review_lenses.paths_of("M\trequirements-docs.txt"), bp, gi) != "docs"
+    assert train.area_of(review_lenses.paths_of(DOC + "\nM\tNOTES.txt"), bp, gi) != "docs"
+
+
+def test_a_config_file_under_docs_is_not_skipped():
+    bp, gi = ("fichero/",), {}
+    assert review_lenses.skips_model(DOC, bp, gi)
+    for f in ("specs/transport/crypto-policy-allowlist.json", "api-reference/openapi.json", "roadmap.yaml"):
+        assert not review_lenses.skips_model(f"M\tdocs/contributor_manual/{f}", bp, gi)
+        assert not review_lenses.skips_model(DOC + f"\nM\tdocs/contributor_manual/{f}", bp, gi)
+    assert not review_lenses.skips_model("", bp, gi)
+
+
+def test_every_path_of_a_rename_line_counts():
+    assert review_lenses.paths_of("R100\tx.py\tx.md\nM\ta.swift") == ["x.py", "x.md", "a.swift"]
+    assert "LENS: Platform practice" in review_lenses.lenses_for("R100\tx.py\tx.md")
 
 
 def test_an_asset_catalog_file_keeps_the_swift_lenses():

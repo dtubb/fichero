@@ -231,13 +231,14 @@ def run_group(prompt: str, cwd: str) -> subprocess.CompletedProcess:
 
 shadow: list[str] = [x for g in kept for x in g.get("shadow", [])]
 results: list[dict] = []
-prose_only = review_lenses.docs_only(changed)
+# #8219: the same classifier the train uses: only docs/ and top-level .md that no guard reads, and only .md/.mdx/.rst paths, skip the model (a prompt, AGENTS.md or a guard input is code)
+prose_only = review_lenses.skips_model(changed, tuple(rules.get("check", {}).get("build_paths", ())), rules.get("check", {}).get("guard_inputs", {}))
 try:
     blocked = False
     for i, (gbase, gtip) in enumerate(groups, 1):  # every group runs, so all findings go back at once; READY = every group READY
         cwd = tempfile.mkdtemp(prefix="review-", dir=scratch_dir)  # fresh, empty, mode 700, never under ~: no CLAUDE.md or settings to obey
         try:
-            if prose_only:  # #8219: .md, .mdx and .rst only: the guards judge it, no model pass
+            if prose_only:  # #8219: docs area and only .md, .mdx, .rst paths: the guards judge it, no model pass
                 r = subprocess.CompletedProcess([], 0, "READY (docs-only diff: no model review)\nREADY", "")
             else:
                 r = run_group(prompt_for(i, gbase, gtip), cwd)
