@@ -71,7 +71,7 @@ cryptography>=48.0.1
 zeroconf
 
 # --- Data layer ---
-pydantic>=2.13
+pydantic>=2.14.4
 pydantic-settings>=2.14.2
 duckdb<2
 pytz
