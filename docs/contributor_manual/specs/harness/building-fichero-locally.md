@@ -700,8 +700,11 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_space_starts_the_lane_with_one_disk_thinned_row`,
   `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_nothing_holds_and_the_same_low_disk_episode_never_thins_again`,
   `fichero-builder/tests/test_loop.py::test_a_thin_that_fails_is_a_row_and_the_hold_goes_on`.
-- `local.run.waiting-is-one-ask-alert` [OK] (#6855) — a worker whose last line is `WAITING: <question>` is one ask alert
-  for the manager. The step row records `waiting=<question>`, the step is `blocked` with that one alert, and
+- `local.run.waiting-is-one-ask-alert` [OK] (#6855, #8259) — a worker whose last line is `WAITING: <question>` is one ask alert
+  for the manager. A kind may follow the word, `WAITING: <dependency|tool|brief|owner>: <question>`: `dependency` is work that has
+  not landed and is set aside like `BLOCKED:` with no alert; `tool` is a tool or environment failure, blocked with no alert and
+  retried once in a fresh session (a second `tool` line, or one after the block retry is spent, is asked); `brief`, `owner` and a
+  line with no kind are asked as above. The step row records `waiting=<question>`, the step is `blocked` with that one alert, and
   `console.status()["open_questions"]` lists each open question with its lane and step (a Questions section in the
   console page). Only the WAITING alert's send-back with no `--text` is refused; a retry, an approve or a send-back clears the
   question, so a later alert on the step never asks it again. With text, the answer goes into a
@@ -7139,7 +7142,10 @@ Swift checks in minutes:
   holds the month's budget). A try that no route can run says NOT RUN and why; a worker never runs Xcode's tools
   itself. Built: the GitHub route (`fichero-builder/fichero_builder/try_run.py`,
   `fichero-builder/tests/test_try_run.py`). Not built: the gate route and the Xcode Cloud route; with the share
-  full past `[ci].try_wait_s` a Swift try says NOT RUN. Measure: minutes from a try's request to its verdict, per
+  full past `[ci].try_wait_s` a Swift try says NOT RUN. A `--tests` or `--guards` try never spills into the worker's tree
+  (#8262): it queues on GitHub's capacity up to six times `[ci].try_wait_s`, then says NOT RUN; only `[ci].try_local_fallback`
+  (the manager's switch, off) lets it run locally and say FELL BACK. Built: `try_run.unrun`; test
+  `fichero-builder/tests/test_try_run.py::test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_managers_switch_is_on`. Measure: minutes from a try's request to its verdict, per
   route; the share of Swift tries that end NOT RUN. Serves: fast.
 
 Less waiting on people and on reds:
