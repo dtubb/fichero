@@ -1078,8 +1078,10 @@ pass. Everything else is in the slices.
   (the chosen one, then the others and its words' text); it is now the line's first `TextEquiv`, the chosen reading
   (`training/line_pairs.py`, `_line_text`). With a second pass made the working one, the route and the export read it
   alike; after that choice is undone and the library reopened, the three agree again on the corrected pass.
-  **Not yet:** a page whose conversion failed (its reason) and a page whose artifact is older than its segments; and
-  the one resolver itself (the route, the export and the training set still each read the page their own way).
+  A page whose conversion failed is served its provisional segments, and its provisional pass says why
+  (`PassRead.conversion_problem`: the reason the newest conversion run gave for the page).
+  **Not yet:** a page whose artifact is older than its segments; and the one resolver itself (the route, the export
+  and the training set still each read the page their own way).
 - `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
   the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
   and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the

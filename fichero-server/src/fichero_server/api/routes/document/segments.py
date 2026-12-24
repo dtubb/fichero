@@ -1063,15 +1063,13 @@ def list_document_segments(
         if pass_id and pass_id != this_pass_id:
             continue
         pass_read, artifact_segments = segments_from_result(
-            document_id=doc_id,
-            artifact_id=artifact.id,
-            result=artifact.ocr_geometry,
-            provider=artifact.provider,
-            model=artifact.model,
-            run_id=artifact.run_id,
-            created_at=artifact.created_at,
+            document_id=doc_id, artifact_id=artifact.id, result=artifact.ocr_geometry, provider=artifact.provider,
+            model=artifact.model, run_id=artifact.run_id, created_at=artifact.created_at,
             artifact_type=artifact.artifact_type,
         )
+        from fichero_server.maintenance.project_conversion import page_conversion_problem
+
+        pass_read.conversion_problem = page_conversion_problem(db, doc_id, artifact.id)
         if kind:
             artifact_segments = [s for s in artifact_segments if s.kind == kind]
         if area_rect:
