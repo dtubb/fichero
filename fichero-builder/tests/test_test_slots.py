@@ -5,6 +5,7 @@ import os
 import stat
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -44,6 +45,13 @@ def test_the_wrapper_is_executable_and_runs_the_real_pytest_under_a_slot(tmp_pat
     r = subprocess.run(["sh", wrapper, "-q", "x"], capture_output=True, text=True)
     assert (r.returncode, r.stdout.strip()) == (3, "ran -q x")
     assert (tmp_path / "wr" / ".test-slots" / "slot-1").exists()
+
+
+def test_the_wrapper_runs_the_python3_on_the_path_not_the_loops_interpreter(tmp_path):
+    (tmp_path / "wr").mkdir()
+    b = test_slots.install_wrapper(str(tmp_path / "wr"), 2)
+    text = (Path(b) / "pytest").read_text()
+    assert "exec python3 " in text and sys.executable not in text
 
 
 def test_the_jail_rejects_a_zero_slot_count_and_puts_the_wrapper_first(tmp_path):

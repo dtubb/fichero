@@ -1,14 +1,13 @@
 """#8262 (test-semaphore): a machine-wide semaphore on test runs. N slots are flock files in the `.test-slots` dir of the jail workroot; a worker's
 `pytest` (a wrapper this module writes to the workroot's `.bin`, first on the jail's PATH), the try's local fallback and the check's test rung hold
 one slot while they run. A run that finds every slot taken waits and says so (stderr, every WAIT_SAY_S, naming the holders; `hold` also writes a
-journal row). Stdlib only: the wrapper runs this file as a script in the jail, where the package is not importable.
+journal row). Stdlib only: the wrapper runs under the `python3` on the jail's PATH (the loop's own interpreter, often under the owner's home, is not runnable by the jail user), and runs this file as a script in the jail, where the package is not importable.
 `python test_slots.py run <dir> <n> -- cmd...`"""
 from __future__ import annotations
 
 import contextlib
 import fcntl
 import os
-import shlex
 import stat
 import subprocess
 import sys
@@ -123,7 +122,7 @@ def install_wrapper(workroot: str, n: int) -> str:
               'd=$(cd "$(dirname "$0")" && pwd)\n'
               'rest=$(printf %s "$PATH" | tr ":" "\\n" | grep -vxF "$d" | paste -sd: -)\n'
               'real=$(PATH="$rest" command -v pytest) || { echo "pytest: not found on PATH" >&2; exit 127; }\n'
-              f'exec {shlex.quote(sys.executable)} "$d/test_slots.py" run "$d/../.test-slots" {n} -- "$real" "$@"\n')
+              f'exec python3 "$d/test_slots.py" run "$d/../.test-slots" {n} -- "$real" "$@"\n')
     for name, text, mode in (("test_slots.py", Path(__file__).read_text(), 0o644), ("pytest", script, 0o755)):
         f = b / name
         if f.is_symlink() or not f.is_file() or f.read_text() != text:
