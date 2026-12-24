@@ -26,7 +26,7 @@ from fichero_cli import FicheroClient, FicheroError, client as client_module
 from fichero_cli.client import CloudRefusedError
 from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
-from fichero_cli.formatters import render
+from fichero_cli.formatters import render, version_option
 from fichero_cli.recipe_start import refuse_unknown_steps
 app = typer.Typer(
     help="Fichero CLI — a thin HTTP client for the Fichero backend.",
@@ -255,21 +255,9 @@ _DEFAULT_WAIT_TIMEOUT_SECONDS = 300.0  # 5 minutes — overridable with --timeou
 # bounds itself by wall time, but honors this cap when it's been narrowed.
 
 
-def _print_version(value: bool) -> None:
-    if value:
-        from importlib.metadata import version
-
-        typer.echo(version("fichero-cli"))
-        raise typer.Exit()
-
-
 @app.callback()
 def _configure(
-    ctx: typer.Context,
-    version: bool = typer.Option(
-        False, "--version", callback=_print_version, is_eager=True,
-        help="Print the installed version and exit (no engine needed).",
-    ),
+    ctx: typer.Context, version: bool = version_option(),
     library: Optional[str] = typer.Option(
         None,
         "--library",
