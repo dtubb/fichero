@@ -3015,7 +3015,7 @@ def _write_kg_rows(
         # blank. A non-verbatim string is NOT eligible: it used to become the
         # source_excerpt too, displacing the real page text with the model's
         # paraphrase — the same substitution one field over.
-        excerpt = verbatim_source_text or predicate or page_excerpt or None
+        excerpt = verbatim_source_text or page_excerpt or None
 
         meta: dict[str, Any] = {}
         if anchor_state:
