@@ -18,26 +18,6 @@
       "file": "perf_trial_fixture.json",
       "pages": 1,
       "sha256": "818853b2604e4fa503a17d45dadc21ae7612cd32681ba9dc02c6498d1e0d9610"
-    },
-    {
-      "name": "perf-scale-5k",
-      "kind": "generated",
-      "licence": "AGPL-3.0-only",
-      "source": "scripts/perf_fixture.py",
-      "args": ["library", 5000, 1, 1500],
-      "file": "perf-scale-5k.json",
-      "pages": 5000,
-      "sha256": "8725616d1c3e884572df0352cdaceafcf1ad116add8cc037d8479240a0f20a69"
-    },
-    {
-      "name": "perf-scale-50k",
-      "kind": "generated",
-      "licence": "AGPL-3.0-only",
-      "source": "scripts/perf_fixture.py",
-      "args": ["library", 50000, 1, 1500],
-      "file": "perf-scale-50k.json",
-      "pages": 50000,
-      "sha256": "8bfbcc8b9b1c8343268d616dcbc6072388e4ec1520f9b646e8873bee93ef9f71"
     }
   ]
 }
