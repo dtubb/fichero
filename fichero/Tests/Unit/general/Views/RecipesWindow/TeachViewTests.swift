@@ -51,7 +51,7 @@ struct TeachViewTests {
     @Test func theTrendKeepsWhereTheModelChangedAndWhyANewLineBegan() throws {
         let facts = try #require(TeachViewFacts(tree: tree, trend: trend([point], newBecause: "different held-out set"),
                                                 stepName: "Read Each Line"))
-        #expect(facts.switches == [.init(date: "2026-12-01", from: "base", to: "mine", by: "Ana")])
+        #expect(facts.switches == [.init(date: "2026-12-01", from: "base", replacement: "mine", madeBy: "Ana")])
         #expect(facts.lines[0].newBecause == "different held-out set")
     }
 
