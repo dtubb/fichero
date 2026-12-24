@@ -771,7 +771,8 @@ Until readings hang on segments (slice 8), a box's words have one home: the kept
   `live_rows_in_order(db, pass_id)` (live rows sorted by slice 3's `_segment_row_sort_key`),
   serves both the projection below and the translation: index *n* is the *n*-th row of that
   list. Never `metadata.box_index` directly, because after a delete the app's positions shift
-  and the stored box indexes do not. An index past the end is a typed 422.
+  and the stored box indexes do not. An index past the end is a typed 422. (2026-12-24, #8185: that
+  list is now in `segment_order_key` order, the page order the segments route serves.)
 - **One function for a result's geometry (the manager's ruling, 2026-09-20; one code path).**
   `live_geometry(db, artifact) -> OCRGeometryResult | None` returns the block when the marker
   is unset and, when it is set, the boxes filled from `live_rows_in_order` with text as above.
