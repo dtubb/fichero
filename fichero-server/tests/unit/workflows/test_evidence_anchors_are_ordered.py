@@ -21,7 +21,7 @@ from fichero_server.models import Artifact, DocType, Document, FileType, Status
 from fichero_server.models.knowledge import EntityType, KnowledgeClaim
 from fichero_server.models.segments import SegmentPass
 from fichero_server.workflows.tools.extractors import _write_kg_rows
-from tests.unit.check.test_tie_text_to_lines import _lines, _run, _tied, reader  # noqa: F401, F811  (fixture)
+from tests.unit.check.test_tie_text_to_lines import _lines, _run, _tied, reader  # noqa: F401  (fixture)
 from tests.unit.training.test_kraken_training_set import TEACHER
 
 BOOT = ActionContext(actor="historian", library_path=None, is_bootstrap=True)
@@ -85,7 +85,8 @@ def _ok(response):
     return response.json()
 
 
-def test_a_name_broken_over_two_lines_is_two_anchors_listed_before_the_buyer(client, db, page, reader):
+@pytest.mark.usefixtures("reader")
+def test_a_name_broken_over_two_lines_is_two_anchors_listed_before_the_buyer(client, db, page):
     """etp.statement.evidence-anchors-are-ordered: "a seller's name broken over two lines is stored as two
     anchors whose slices, joined in order, are the name; the statement lists both, before the buyer's anchor
     that follows them"."""
