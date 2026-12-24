@@ -297,6 +297,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/errors.py
 $(SRCROOT)/../fichero-server/src/fichero_server/evaluation/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/evaluation/language_bench.py
 $(SRCROOT)/../fichero-server/src/fichero_server/evaluation/stress_corpus.py
+$(SRCROOT)/../fichero-server/src/fichero_server/evaluation/view_harness.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/batch.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/cancellation.py
