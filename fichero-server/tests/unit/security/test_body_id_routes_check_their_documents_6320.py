@@ -110,6 +110,11 @@ def test_running_a_workflow_or_a_batch_on_a_denied_page(project, callers):
     assert _every_caller_refused(callers, "/api/batches", {"workflow_id": "x", "items": [{"doc_id": b1}]})
 
 
+def test_running_one_tool_alone_on_a_denied_page(project, callers):
+    body = {"tool_name": "clean_text", "selection": {"kind": "documents", "ids": [project.ids["b1"]]}}
+    assert _every_caller_refused(callers, "/api/workflow-execution/run-tool", body)
+
+
 def test_a_kept_workbook_export_writes_the_whole_project_so_a_denied_page_anywhere_refuses_it(project, callers, tmp_path):
     """The kept export is the WHOLE project's work in a folder: a write check on the body's (readable) folder is not enough."""
     from fichero_server.kept_export import keep
