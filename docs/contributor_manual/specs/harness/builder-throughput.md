@@ -381,8 +381,10 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   `fichero-builder/tests/test_journal_cached.py` (a row before midnight is read after the rotation; the tick row has
   no `lanes`; a finished lane leaves `only`).
 - [PARTIAL] `local.lean.journal-cache-is-bounded` (#8550) — the loop held 4.7 GB after 36 h and the status page 2.2 GB within 25 minutes of a
-  restart, because `journal.read_cached` kept every parsed row of every key for the life of the process. Each key now keeps the
-  newest `cap` rows (never over `HARD_CAP`); the status page reads `journal.status_rows()` (noise skipped at parse time, a
+  restart, because `journal.read_cached` kept every parsed row of every key for the life of the process. A reader that passes `cap`
+  keeps the newest `cap` rows of its key (never over `HARD_CAP`); with no `cap` (the default) a key keeps every row, so the
+  history readers see all of theirs: `bulk_triage` apply, recheck and undo read only `triage-bulk` and `landed` rows by marker,
+  and `roadmap_rows` reads by time window. Only the loop's tick path and the status page pass a cap; the status page reads `journal.status_rows()` (noise skipped at parse time, a
   `TAIL_ROWS` window) plus the last 20 `tick` rows for the heartbeat; the tick-path readers (`heartbeat_check`, the velocity check,
   `run._spent_today` and `_spent_week`) use cached filtered readers (`velocity_rows`, `cost_rows`, `markers`), never the whole-file
   `journal.read()`. Test: `fichero-builder/tests/test_journal_bounded.py` (`test_cached_rows_stay_under_the_cap_over_many_ticks_and_renders`,
@@ -390,6 +392,7 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   `test_the_tick_path_readers_never_read_the_whole_file`).
   The Roadmap keeps its full 90 days: `journal.roadmap_rows()` reads only `landed` queue, `eta` and `burn-verdict` rows by a 90-day time window, never the row cap.
   Test: `test_the_roadmap_keeps_a_90_day_old_landing_past_the_row_cap`.
+  An old backlog-triage batch is still undone past the caps: `fichero-builder/tests/test_bulk_triage.py::test_undo_reaches_an_old_batch_beyond_the_journal_row_caps`.
   Decisions: bounded journal cache, owner 2026-12-23 (#8550).
 - `local.flow.blocked-is-seen-and-holds-what-depends` [GAP] (#7762) — this corrects
   `local.speed.blocked-is-set-aside`, which parks with no word to anyone. A turn is BLOCKED only when the turn's last
