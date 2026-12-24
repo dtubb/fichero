@@ -31,7 +31,7 @@ from fichero_server.core.timeutil import utc_now
 from fichero_server.media.ocr_geometry import (
     OCRGeometryBox,
     OCRGeometryResult,
-    reading_order,
+    nested_by_containment, reading_order,
 )
 from fichero_server.models.anchors import (
     LEGACY_ID_PREFIX,
@@ -584,7 +584,7 @@ def segments_from_result(
             rendition_id=result.rendition_id,
             pass_provenance_kind=pass_provenance_kind,
         )
-        for index, box in enumerate(result.boxes)
+        for index, box in enumerate(nested_by_containment(result.boxes))
     ]
     pass_read = PassRead(
         id=legacy_pass_id(artifact_id),

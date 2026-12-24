@@ -1353,3 +1353,35 @@ def _join_box_text(boxes: list[OCRGeometryBox]) -> str:
 def _join_line_or_word_text(boxes: list[OCRGeometryBox]) -> str:
     lines = [box.text for box in boxes if box.level == OCRGeometryLevel.LINE and box.text]
     return "\n".join(lines) if lines else _join_box_text(boxes)
+
+
+#: How coarse a box's level is: a line nests in a region or block. A page box holds none. A word is left out: packing
+#: (`source.words.packed-per-line`, `models/packed_words.py`) packs only a word with no parent, so a word in its line
+#: waits on a ruling between the two designs.
+_NESTING_RANK = {"region": 0, "block": 0, "line": 1}
+
+
+def nested_by_containment(boxes: list[OCRGeometryBox]) -> list[OCRGeometryBox]:
+    """The boxes, each naming the box it sits in (`parent_box_index`) where its producer named none (#5489: a vision
+    model's lines and regions): the smallest box of a coarser level on the same page holding more than half of its
+    area. A box with a parent named (Kraken's lines) keeps it, and one in no such box stays at the top;
+    the boxes given are not changed. Conversion turns the index into the segment's parent (`models/segments.py`).
+    ponytail: every pair is compared, fine for a page's hundreds of boxes; a page of tens of thousands needs a grid."""
+    def area(b: list[float]) -> float:
+        return max(b[2], 0.0) * max(b[3], 0.0)
+
+    def shared(a: list[float], b: list[float]) -> float:
+        return area([0, 0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])])
+
+    ranked = [(i, b) for i, b in enumerate(boxes) if str(b.level) in _NESTING_RANK and len(b.bbox or []) == 4]
+    parents: dict[int, int] = {}
+    for index, box in ranked:
+        if "parent_box_index" in box.metadata or area(box.bbox) <= 0:
+            continue
+        holders = [(area(other.bbox), i) for i, other in ranked
+                   if _NESTING_RANK[str(other.level)] < _NESTING_RANK[str(box.level)] and other.page_index == box.page_index
+                   and shared(box.bbox, other.bbox) > area(box.bbox) / 2]
+        if holders:
+            parents[index] = min(holders)[1]
+    return [box.model_copy(update={"metadata": {**box.metadata, "parent_box_index": parents[i]}}) if i in parents else box
+            for i, box in enumerate(boxes)]
