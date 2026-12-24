@@ -155,3 +155,44 @@ class TestAPageWhoseConversionFailed:
         assert served["provisional"] is True and served["source_artifact_id"] == artifact.id
         assert served["conversion_problem"] == "box origins could not be written", "the page says why it is unconverted"
         assert [s["provisional"] for s in body["segments"]] == [True, True]
+
+
+class TestAPageWhoseArtifactIsOlderThanItsSegments:
+    def test_it_is_served_its_segment_records_and_every_consumer_agrees(
+            self, client, db, tmp_path, notebook, monkeypatch):  # noqa: F811
+        from PIL import Image
+
+        from fichero_server.models import Artifact, DocType, Document, FileType, Status
+        from tests.unit.api.test_one_store_authoritative_record_8185 import _convert
+
+        monkeypatch.setattr("fichero_server.training.held_out.SHARE", 10**9)
+        photo = tmp_path / "photos" / "folio.jpg"
+        photo.parent.mkdir(exist_ok=True)
+        Image.new("RGB", SIZE, (220, 220, 210)).save(photo)
+        page = Document(name="folio.jpg", doc_type=DocType.file, file_type=FileType.image, path=str(photo),
+                        parent_id=notebook.id, status=Status.completed)
+        db.save(page)
+        from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryResult
+
+        artifact = Artifact(document_id=page.id, artifact_type="transcription", provider="qwen", content="a\nb",
+                            ocr_geometry=OCRGeometryResult(provider="qwen", text="Anno domini\nquinto die", boxes=[
+                                OCRGeometryBox(text="Anno domini", bbox=[0.1, 0.1, 0.6, 0.05], level="line"),
+                                OCRGeometryBox(text="quinto die", bbox=[0.1, 0.2, 0.5, 0.05], level="line")]))
+        db.save(artifact)
+        assert _convert(db, monkeypatch).pages_converted == 1
+        for index, line in enumerate(_lines(db, page)):
+            assert client.post(f"/api/segments/{line.id}/correct", json={"text": f"linea {index}"}).status_code == 200
+        owner = ActionContext(actor="owner", library_path=str(db.path.parent))
+        line, second = _lines(db, page)
+        moved = line.anchor.model_copy(update={"rect": [0.05, 0.05, 0.3, 0.04], "polygon": None})
+        registry.invoke(db, "segment.update", {"segment_id": line.id, "expected_version": line.version,
+                                               "anchor": moved.model_dump(mode="json"),
+                                               "baseline": [[0.05, 0.085], [0.35, 0.085]]}, owner)
+        registry.invoke(db, "segment.update", {"segment_id": second.id, "expected_version": second.version,
+                                               "baseline": [[0.1, 0.24], [0.6, 0.24]]}, owner)
+
+        assert db.get(Artifact, artifact.id).ocr_geometry.boxes[0].bbox == [0.1, 0.1, 0.6, 0.05], "the artifact is older"
+        route = _route(client, page.id)
+        assert set(route) == {s.id for s in _lines(db, page)}, "the page is served its segment records"
+        assert route[line.id][0] == [0.05, 0.05, 0.3, 0.04], "the edited shape, not the artifact's box"
+        _assert_one_answer(client, db, tmp_path, notebook, page.id)

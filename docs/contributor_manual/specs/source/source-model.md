@@ -1086,8 +1086,10 @@ pass. Everything else is in the slices.
   alike; after that choice is undone and the library reopened, the three agree again on the corrected pass.
   A page whose conversion failed is served its provisional segments, and its provisional pass says why
   (`PassRead.conversion_problem`: the reason the newest conversion run gave for the page).
-  **Not yet:** a page whose artifact is older than its segments; and the one resolver itself (the route, the export
-  and the training set still each read the page their own way).
+  A converted page whose lines a person corrected, reshaped and gave baselines after conversion (its artifact older
+  than its segments) is served its segment records, the edited shape and not the artifact's box, and the three agree.
+  **Not yet:** the one resolver itself (the route, the export and the training set still each read the page their
+  own way).
 - `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
   the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
   and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the
