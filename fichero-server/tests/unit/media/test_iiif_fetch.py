@@ -58,7 +58,7 @@ def test_no_more_than_the_cap_are_in_flight_to_one_host():
             in_flight[0] -= 1
         return 200, {}, b"x"
 
-    fetcher = PoliteFetcher(get=get, per_host=2)
+    fetcher = PoliteFetcher(get=get, per_host=2, min_gap=0.0)
     threads = [threading.Thread(target=fetcher.fetch, args=(f"https://bl.example/{i}",)) for i in range(12)]
     for t in threads:
         t.start()
@@ -70,3 +70,50 @@ def test_no_more_than_the_cap_are_in_flight_to_one_host():
 def test_retry_after_may_be_a_date():
     assert retry_after_seconds("Wed, 21 Oct 2015 07:28:00 GMT", now=1445412470.0) == pytest.approx(10.0)
     assert retry_after_seconds("not a date") is None
+
+
+class _FakeClock:
+    """A clock the fetcher's sleep advances, so pacing is tested without real waiting."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def test_requests_to_one_host_start_at_least_the_gap_apart():
+    """WHY (iiif.fetch.paced): a cap on concurrency alone still lets two requests fire back to back, over
+    and over; an archive wants a steady rhythm. Ten requests to one host never start closer than the gap."""
+    clock, starts = _FakeClock(), []
+    fetcher = PoliteFetcher(get=lambda url, timeout: starts.append(clock()) or (200, {}, b"x"), sleep=clock.sleep, clock=clock)
+    for n in range(10):
+        fetcher.fetch(f"https://eap.example/iiif/{n}/info.json")
+    assert fetcher.min_gap == 1.0
+    assert all(b - a >= 1.0 - 1e-9 for a, b in zip(starts, starts[1:]))
+    assert fetcher.stats["paced_waited"] >= 9.0 and fetcher.stats["gap"] == 1.0
+
+
+def test_two_hosts_do_not_slow_each_other():
+    clock, starts = _FakeClock(), {}
+    fetcher = PoliteFetcher(get=lambda url, timeout: starts.setdefault(url, clock()) and (200, {}, b"x"), sleep=clock.sleep, clock=clock)
+    fetcher.fetch("https://a.example/1")
+    fetcher.fetch("https://b.example/1")
+    assert starts["https://b.example/1"] == starts["https://a.example/1"]
+
+
+def test_a_host_can_ask_for_a_slower_gap_and_a_429_lengthens_it():
+    clock, starts = _FakeClock(), []
+    answers = [(429, {"retry-after": "5"}, b""), (200, {}, b"x"), (200, {}, b"x")]
+    fetcher = PoliteFetcher(get=lambda url, timeout: starts.append(clock()) or answers.pop(0), sleep=clock.sleep, clock=clock,
+                            base_delay=0.0, host_gaps={"slow.example": 3.0})
+    fetcher.fetch("https://slow.example/1")
+    assert starts[1] - starts[0] >= 5.0  # the Retry-After
+    assert fetcher.gap_for("slow.example") > 3.0  # lengthened after the 429
+    fetcher.fetch("https://slow.example/2")
+    assert starts[2] - starts[1] > 3.0
+    clock.now += 10_000
+    assert fetcher.gap_for("slow.example") == 3.0  # and it relaxes after a while

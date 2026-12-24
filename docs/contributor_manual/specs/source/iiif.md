@@ -544,6 +544,12 @@ In, by reference:
   `media/iiif_engine.py::engine_fetcher` (one `PoliteFetcher` for viewing, steps and imports: four per host,
   backoff, `Retry-After`, the User-Agent). Not built: the split between what a person is looking at and
   background work.*
+- `iiif.fetch.paced` — **[OK]** (#6921) besides the cap on requests in flight, the fetcher keeps a steady minimum gap
+  between request starts to one host: 1.0 s by default, settable per host (`host_gaps`) for an archive that asks for
+  slower. A `429` or `503` doubles that host's gap, up to 30 s, for two minutes, on top of the `Retry-After`. The job's
+  fetch record shows the gap (`gap`) and the seconds waited for pacing (`paced_waited`); two hosts do not slow each
+  other. *Built: `media/iiif_fetch.py::PoliteFetcher`, pinned by
+  `fichero-server/tests/unit/media/test_iiif_fetch.py::test_requests_to_one_host_start_at_least_the_gap_apart`.*
 - `iiif.fetch.unreachable-host-is-remembered` — **[GAP]** (#5324 → #6921) a host that did not answer is not asked again
   for 60 seconds; requests for it in that minute fail at once with the same reason. Today each
   thumbnail tries three times with a 60 second timeout each.

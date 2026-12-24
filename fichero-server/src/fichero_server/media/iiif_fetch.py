@@ -5,7 +5,9 @@ is read by reference: Fichero keeps each canvas's Image API service, and fetches
 is needed, at the size needed (`{service}/full/!2000,2000/0/default.jpg`). The servers belong to the
 archives, so every fetch here is polite:
 
-* at most `per_host` requests in flight to one host at a time;
+* at most `per_host` requests in flight to one host at a time, and starts to one host at least
+  `min_gap` seconds apart (1.0 by default, `host_gaps` sets another per host); a 429 or 503 doubles
+  that host's gap for a while;
 * a failed request is retried with exponential backoff and jitter;
 * `429 Too Many Requests` and `503` are honoured: the `Retry-After` the server gives (seconds or an
   HTTP date) is waited out before the next try to that host, and the host as a whole slows down;
@@ -68,8 +70,17 @@ class PoliteFetcher:
     max_delay: float = 120.0
     timeout: float = 60.0
     sleep: Callable[[float], None] = time.sleep
-    #: What happened, for the job's record: requests, retries, 429s, seconds waited.
-    stats: dict[str, float] = field(default_factory=lambda: {"requests": 0, "retries": 0, "throttled": 0, "waited": 0.0})
+    clock: Callable[[], float] = time.monotonic
+    #: Seconds between request starts to one host; `host_gaps` overrides it per host (an archive that asks for slower).
+    min_gap: float = 1.0
+    host_gaps: dict[str, float] = field(default_factory=dict)
+    #: How long a throttled host keeps its lengthened gap, and the longest a gap may grow to.
+    slow_for: float = 120.0
+    max_gap: float = 30.0
+    #: What happened, for the job's record: requests, retries, 429s, seconds waited, the gap, seconds waited for the gap.
+    stats: dict[str, float] = field(default_factory=lambda: {"requests": 0, "retries": 0, "throttled": 0, "waited": 0.0, "paced_waited": 0.0, "gap": 0.0})
+    _next_start: dict[str, float] = field(default_factory=dict, repr=False)
+    _slowed: dict[str, tuple[float, float]] = field(default_factory=dict, repr=False)
     _gates: dict[str, threading.BoundedSemaphore] = field(default_factory=dict, repr=False)
     _not_before: dict[str, float] = field(default_factory=dict, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
@@ -78,16 +89,31 @@ class PoliteFetcher:
         with self._lock:
             return self._gates.setdefault(host, threading.BoundedSemaphore(self.per_host))
 
+    def gap_for(self, host: str) -> float:
+        """The seconds this host's request starts are kept apart now: its own gap, or the lengthened one after a 429."""
+        base = self.host_gaps.get(host, self.min_gap)
+        gap, until = self._slowed.get(host, (0.0, 0.0))
+        return max(base, gap) if self.clock() < until else base
+
     def _wait_for(self, host: str) -> None:
+        """Reserve this request's start: after the gap since the host's last start, and after any Retry-After hold."""
         with self._lock:
-            wait = self._not_before.get(host, 0.0) - time.monotonic()
+            now = self.clock()
+            gap = self.gap_for(host)
+            start = max(now, self._next_start.get(host, 0.0), self._not_before.get(host, 0.0))
+            self._next_start[host] = start + gap
+            self.stats["gap"] = max(self.stats["gap"], gap)
+            wait = start - now
         if wait > 0:
             self.stats["waited"] += wait
+            self.stats["paced_waited"] += wait
             self.sleep(wait)
 
     def _hold_host(self, host: str, seconds: float) -> None:
         with self._lock:
-            self._not_before[host] = max(self._not_before.get(host, 0.0), time.monotonic() + seconds)
+            now = self.clock()
+            self._not_before[host] = max(self._not_before.get(host, 0.0), now + seconds)
+            self._slowed[host] = (min(self.max_gap, max(self.gap_for(host) * 2, 1.0)), now + self.slow_for)
 
     def fetch(self, url: str) -> bytes:
         host = urllib.parse.urlsplit(url).netloc
