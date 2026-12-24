@@ -213,15 +213,16 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   so a command written down keeps working. A generated command never takes the name of a hand-written
   one in the same group (typer keeps one of two). Pinned by `fichero-cli/tests/test_cli_flags_and_names.py::test_openapi_cli_names_from_the_handler__readable_name_old_name_hidden`, `…__no_group_registers_a_name_twice`, `…__hand_written_command_still_answers`.
 
-- `openapi.cli.library-option-everywhere` **[GAP]** (#8442) every command and MCP tool that needs a library
+- `openapi.cli.library-option-everywhere` **[OK]** (#8442) every command and MCP tool that needs a library
   takes the global library (`--library`, a project's name or its path; MCP: the session's library) when it is
   not given its own `library_path`: a required `library_path` falls back to it and is refused in words when
   there is none. A friendly command that takes a library by argument (`library snapshot`) resolves a project
-  name the same way the global option does. Test: `fichero-cli/tests/test_cli_library_option_8442.py`,
+  name the same way the global option does. Built: `_library_or_refuse` in the generated CLI module, `session_library` in
+  `fichero-mcp/src/fichero_mcp/openapi_runtime.py`, and `library_snapshot` in `fichero-cli/src/fichero_cli/__main__.py`. Test: `fichero-cli/tests/test_cli_library_option_8442.py`,
   `fichero-mcp/tests/test_mcp_library_option_8442.py`.
 - `openapi.cli.enum-values-in-help` **[OK]** (#8442) a query parameter or request field whose schema is an
   enum (a `$ref` to a named enum, as `initiator` of `POST /api/storage/snapshots`) says its values in its
-  `--help` and its MCP parameter doc: `One of: user, ai, system.` Built: `fichero-server/scripts/openapi_operations.py`
+  `--help` and its MCP parameter doc: `One of: user, ai, system.`. Built: `fichero-server/scripts/openapi_operations.py`
   resolves a parameter's `$ref` schema and names its enum values; the CLI and MCP generators regenerate from it.
   Test:
   `fichero-cli/tests/test_cli_library_option_8442.py::test_generated_enum_flag_lists_its_values_in_help`,

@@ -1223,7 +1223,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   interruption moves only what is still missing, and these routes are guarded exactly like the read routes. Push, a
   commit that lands the copy through the host's engine, and any app surface are not built. Built:
   `fichero-server/src/fichero_server/api/routes/library/sync.py::get_sync_manifest`, `::get_sync_object`;
-  `fichero-cli/src/fichero_cli/__main__.py::library_clone`; test
+  `fichero-cli/src/fichero_cli/__main__.py::library_clone`; test Built note (#8442): `fichero-cli/src/fichero_cli/__main__.py` `library snapshot` now resolves a project name and falls back to the global `--library`; this behaviour is unchanged.
   `fichero-server/tests/unit/api/test_library_sync_routes.py` (no CLI test). Built note (#8356): `fichero-cli/src/fichero_cli/__main__.py` also keeps its size baseline; the `--version` option lives in `fichero_cli/formatters.py`.
 - `sharing.clone-carries-no-credential` — **[OK]** (→ #5239) a copied library carries no one's credentials and no
   derived data. Device tokens, sessions and keys live in the host's account database, never in the package. Only `files/`
