@@ -117,3 +117,30 @@ def test_a_host_can_ask_for_a_slower_gap_and_a_429_lengthens_it():
     assert starts[2] - starts[1] > 3.0
     clock.now += 10_000
     assert fetcher.gap_for("slow.example") == 3.0  # and it relaxes after a while
+
+
+def test_a_host_that_did_not_answer_is_not_asked_again_for_a_minute():
+    """WHY (iiif.fetch.unreachable-host-is-remembered): a dead host cost every thumbnail three tries of
+    60 s each. After one fetch gives up on a host that never answered, requests to it fail at once with
+    the same reason for 60 s, then it is tried again; other hosts are not affected."""
+    clock, calls = _FakeClock(), []
+
+    def get(url, timeout):
+        calls.append(url)
+        if "dead.example" in url:
+            raise OSError("timed out")
+        return 200, {}, b"x"
+
+    fetcher = PoliteFetcher(get=get, sleep=clock.sleep, clock=clock, retries=2, base_delay=0.0, min_gap=0.0)
+    with pytest.raises(FetchFailed):
+        fetcher.fetch("https://dead.example/a")
+    assert len(calls) == 3
+    with pytest.raises(FetchFailed) as second:
+        fetcher.fetch("https://dead.example/b")
+    assert len(calls) == 3  # no request was made
+    assert "timed out" in str(second.value) and second.value.status is None
+    assert fetcher.fetch("https://alive.example/a") == b"x"
+    clock.now += 61
+    with pytest.raises(FetchFailed):
+        fetcher.fetch("https://dead.example/c")
+    assert len(calls) == 7  # alive (1) + three tries again

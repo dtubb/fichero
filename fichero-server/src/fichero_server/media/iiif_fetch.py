@@ -8,6 +8,8 @@ archives, so every fetch here is polite:
 * at most `per_host` requests in flight to one host at a time, and starts to one host at least
   `min_gap` seconds apart (1.0 by default, `host_gaps` sets another per host); a 429 or 503 doubles
   that host's gap for a while;
+* a host that never answered (every try failed to connect or timed out) is not asked again for
+  `down_for` seconds (60): requests to it fail at once with the same reason;
 * a failed request is retried with exponential backoff and jitter;
 * `429 Too Many Requests` and `503` are honoured: the `Retry-After` the server gives (seconds or an
   HTTP date) is waited out before the next try to that host, and the host as a whole slows down;
@@ -77,10 +79,13 @@ class PoliteFetcher:
     #: How long a throttled host keeps its lengthened gap, and the longest a gap may grow to.
     slow_for: float = 120.0
     max_gap: float = 30.0
+    #: Seconds a host that never answered is left alone.
+    down_for: float = 60.0
     #: What happened, for the job's record: requests, retries, 429s, seconds waited, the gap, seconds waited for the gap.
     stats: dict[str, float] = field(default_factory=lambda: {"requests": 0, "retries": 0, "throttled": 0, "waited": 0.0, "paced_waited": 0.0, "gap": 0.0})
     _next_start: dict[str, float] = field(default_factory=dict, repr=False)
     _slowed: dict[str, tuple[float, float]] = field(default_factory=dict, repr=False)
+    _down: dict[str, tuple[float, str]] = field(default_factory=dict, repr=False)
     _gates: dict[str, threading.BoundedSemaphore] = field(default_factory=dict, repr=False)
     _not_before: dict[str, float] = field(default_factory=dict, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
@@ -118,6 +123,11 @@ class PoliteFetcher:
     def fetch(self, url: str) -> bytes:
         host = urllib.parse.urlsplit(url).netloc
         last: tuple[int | None, str] = (None, "no attempt")
+        with self._lock:
+            until, reason = self._down.get(host, (0.0, ""))
+        if self.clock() < until:
+            raise FetchFailed(url, None, f"gave up after {self.retries + 1} tries ({reason}); {host} is not asked again for {self.down_for:g} s")
+        answered = False
         for attempt in range(self.retries + 1):
             self._wait_for(host)
             with self._gate(host):
@@ -127,6 +137,7 @@ class PoliteFetcher:
                 except OSError as exc:  # connection reset, timeout: retried
                     status, headers, body = None, {}, b""
                     last = (None, f"{type(exc).__name__}: {exc}")
+            answered = answered or status is not None
             if status is not None and 200 <= status < 300:
                 return body
             if status is not None and status not in RETRYABLE:
@@ -144,6 +155,9 @@ class PoliteFetcher:
             else:
                 self.stats["waited"] += delay
                 self.sleep(delay)
+        if not answered:
+            with self._lock:
+                self._down[host] = (self.clock() + self.down_for, last[1])
         raise FetchFailed(url, last[0], f"gave up after {self.retries + 1} tries ({last[1]})")
 
 

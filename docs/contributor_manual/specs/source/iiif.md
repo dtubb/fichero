@@ -550,9 +550,11 @@ In, by reference:
   fetch record shows the gap (`gap`) and the seconds waited for pacing (`paced_waited`); two hosts do not slow each
   other. *Built: `media/iiif_fetch.py::PoliteFetcher`, pinned by
   `fichero-server/tests/unit/media/test_iiif_fetch.py::test_requests_to_one_host_start_at_least_the_gap_apart`.*
-- `iiif.fetch.unreachable-host-is-remembered` — **[GAP]** (#5324 → #6921) a host that did not answer is not asked again
-  for 60 seconds; requests for it in that minute fail at once with the same reason. Today each
-  thumbnail tries three times with a 60 second timeout each.
+- `iiif.fetch.unreachable-host-is-remembered` — **[OK]** (#5324 → #6921) a host that did not answer is not asked again
+  for 60 seconds; requests for it in that minute fail at once with the same reason. *Built: a fetch whose every try
+  failed to connect or timed out marks the host down in `media/iiif_fetch.py::PoliteFetcher` (`down_for`); pinned by
+  `fichero-server/tests/unit/media/test_iiif_fetch.py::test_a_host_that_did_not_answer_is_not_asked_again_for_a_minute`.
+  A host that answered with an error status is not marked down.*
 - `iiif.import.collection-is-a-tree` — **[PARTIAL]** (#5671 → #6922) a manifest becomes a folder bound to its own URL
   with its canvases as its pages; a collection becomes a folder whose manifests are child
   folders and whose collections are child folders of folders. *Built:* `iiif_source.py::import_source`
