@@ -660,3 +660,15 @@ and 90) keeps its lines and feeds the same two places once a graph is large enou
   nothing fits and the project allows it, a category may be made (R47). Words that mean "another" or "the said",
   in any language, point to the thing of the line before, or are left unresolved. *Test:*
   test_meaning_not_from_spelling.py.
+
+### Behaviours: colonial records, review queue (cited from section M of `kg-entities-and-statements.md`)
+
+The full behaviour, its found counts and its test are in section M of `kg/kg-entities-and-statements.md`; each line
+here names the same identifier and does not restate it.
+
+- `etp.colonial.non-entities-reviewed-out` — **[GAP]** (#8363) a model pass reviews each entity with its excerpt and
+  proposes keep, retype, merge or reject, and a person accepts; the extractor skips page furniture. Full:
+  `kg.review.non-entities-are-reviewed-out`. *Test (to write):* test_non_entity_review_pass.py.
+- `etp.colonial.review-trail-and-precision` — **[GAP]** (#8365) every extraction run ends in the review queue, each
+  entity and claim records its reviewer, what and when, and each model's precision comes from the reviewed sample.
+  Full: `kg.review.review-trail-and-precision`. *Test (to write):* test_review_trail_and_precision.py.
