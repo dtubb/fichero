@@ -397,8 +397,11 @@ hand-written notes of v2026.11.17 read far better than the commit-subject list o
   through GitHub's CLI in one batched query, cached by issue. Offline, the notes say "issues not read" and the release goes on.
 - `release-notes.grouped-by-milestone` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_milestones_without_a_build_order_go_by_commit_count_and_the_order_is_read_from_the_list`) — one `###` section per milestone (the milestone's title, in the order of
   `build-order.md` when it names the milestone, else by commit count), inside the version's `##` section so the section parsers
-  keep reading one version section. One line per issue: the issue title, its number, "closed" or "in progress". A commit with no
-  issue goes under "Other changes", by its conventional type (fix, feat, perf).
+  keep reading one version section. One plain line per closed issue: the issue title and its number, no state suffix. A commit with no
+  issue goes under "Other changes" as one plain line, "Fixed:" (fix), "New:" (feat), "Improved:" (perf), "Changed:" otherwise.
+- `release-notes.only-landed` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_builder_work_is_one_count_line_and_an_open_milestone_is_progress_not_a_change`) — an issue still open is never listed as a change; it counts toward its milestone's progress only.
+- `release-notes.still-being-worked-on` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_builder_work_is_one_count_line_and_an_open_milestone_is_progress_not_a_change`) — a "Still being worked on" section at the end has one line per milestone with open issues in the range, `N of M done`, never one line per issue.
+- `release-notes.builder-count` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_builder_work_is_one_count_line_and_an_open_milestone_is_progress_not_a_change`) — builder, harness, CI and tests-only work (commit type `test` or `ci`, scope `builder`, `harness`, `ci`, `test` or `tests`; closed issues in the "Dev & Build Harness" milestone) is one line, "Builder and test improvements: N changes", not one line each.
 - `release-notes.specs-section` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_the_notes_are_made_from_the_record_grouped_by_milestone`) — a "Specs" section lists each spec file changed in the range with the behaviours that
   became [OK] (the `Behaviour:` trailer ids whose line in that spec file is tagged [OK]) and the `Spec-change:` lines.
 - `release-notes.whats-new` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_the_notes_are_made_from_the_record_grouped_by_milestone`) — on top, a "What's new" of up to five lines, one per milestone, written from the milestones with the most closed issues,
