@@ -101,7 +101,9 @@ OTHER_CARDS = {"check": "check", "tie-text-to-lines": "check", "export": "export
                # landing as their attributes, each citing its words (`structured.extract.step-in-a-recipe`, #5636).
                "extract-to-a-table": "table",
                # Lines that are not writing marked left out before Read, nothing deleted (`designer.clean.leaves-out-non-text`, #6070).
-               "leave-out": "leave-out"}
+               "leave-out": "leave-out",
+               # The characters a reader drifted out of the script flagged on their lines, nothing changed (#4948).
+               "check-the-script": "script-sanity"}
 #: Jobs that need no model.
 #: The fixes setup offers as a button for a skipped step (`RecipeStepRow.fixTitle`).
 _FIX_BUTTONS = frozenset({"choose-model", "allow-cloud"})
@@ -691,7 +693,7 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
             elif job == "find-documents-in-a-folder":
                 # The project's setting: None leaves every proposal for the person.
                 entry.update(accept_above=settings.get("accept_above"))
-            elif job in ("prepare-the-image", "leave-out"):
+            elif job in ("prepare-the-image", "leave-out", "check-the-script"):
                 pass  # Fichero's own rules, on this Mac: nothing to configure
             elif job == "publish":
                 if not settings.get("where"):

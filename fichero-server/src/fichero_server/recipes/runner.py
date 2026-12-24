@@ -2051,6 +2051,10 @@ def _run_card(db: Any, card: dict[str, Any], documents: list[str], kinds: dict[s
         from fichero_server.recipes.leave_out import run_step
 
         child, state, why = run_step(db, documents, job_id, scratch, stop=lambda: _stop_asked(job_id))
+    elif card["card"] == "script-sanity":
+        from fichero_server.recipes.script_sanity_step import run_step as run_script_sanity
+
+        child, state, why = run_script_sanity(db, documents, job_id, scratch, stop=lambda: _stop_asked(job_id))
     elif card["card"] == "regions":
         child, state, why = _run_regions(db, card, documents, job_id, scratch)
     elif card["card"] == "table":

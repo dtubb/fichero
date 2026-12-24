@@ -32,6 +32,16 @@ topics:
       How it works: rules, not a model, on this Mac, free. A line is left out when it is too small to be a line of writing, lies off the page (the scanner bed), or looks like
       bleed-through or damage rather than ink. Nothing is deleted: Read skips what is left out, each line says why, and you
       can bring any of them back from the Inspector.
+  - id: check-the-script
+    kind: job
+    title: Check the script
+    short: Flags the characters a reader drifted out of the page's script (Latin letters inside Cyrillic, look-alikes, private-use or broken characters).
+    long: >-
+      How it works: rules, not a model, on this Mac, free. Each line is checked by Unicode script against the scripts your
+      project declares (or the ones found in the readings): letters of another script, two scripts in one word, private-use
+      characters (unless your project allows a set such as MUFI), unassigned code points, control characters, the
+      replacement character, and Arabic presentation or fullwidth forms. The flags are shown on the line and counted per page
+      and per model. Nothing is corrected: you decide.
   - id: split-pages
     kind: job
     title: Split pages
