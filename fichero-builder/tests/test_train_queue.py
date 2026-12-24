@@ -2730,3 +2730,14 @@ def test_steps_arriving_at_0_6_8_minutes_with_one_in_its_check_board_together_af
     assert not queue._is_due(waiting(), [], "")
     clock.t = t0 + 12 * 60
     assert queue._is_due(waiting(), [], "") and len(waiting()) == 4, "gather_min since due is up: all four board"
+
+
+def test_while_hosted_swift_is_on_swift_down_holds_no_app_step_and_the_hold_stays_when_it_is_off(world):
+    """#8552 (manager ruling 2026-12-23): with [ci].hosted_swift on, the hosted run decides a down Swift rung, so app steps keep boarding;
+    the hold of local.train.swift-down-holds-app-steps stays only with hosted Swift off."""
+    assert train.load({"ci": {"hosted_swift": "off"}}).swift_down_holds_app_only is True
+    assert train.load({"train": {"swift_down_holds_app_only": True}, "ci": {"hosted_swift": "report-yml"}}).swift_down_holds_app_only is False
+    t = _app_world(world, ["1", "2", "3"], {"1"}, train.load({"train": {"min_steps": 3}, "ci": {"hosted_swift": "report-yml"}}))
+    check_tool.swift_down_set("m4:~/g", "the test runner hung before establishing connection", "train-0")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1", "l2/2", "l3/3"]], "the app step l1/1 boards: hosted Swift decides it"
