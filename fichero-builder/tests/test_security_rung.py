@@ -2,6 +2,7 @@
 the waivers (#6600, Step 2.30). The scanners' JSON outputs are the fixtures: no scanner binary runs here."""
 import datetime as dt
 import json
+import shutil
 import subprocess
 
 import pytest
@@ -284,6 +285,43 @@ def test_the_security_tree_on_the_runner_holds_the_history_and_a_second_run_push
     assert names.count("security-push") == 2 and names.count("security-checkout") == 2
     assert not [a for _, a, _ in calls if "clone" in a]  # no full clone either run: the bare repo persists
     assert not (runner / "build-tree").exists()  # the build rung's folder is untouched
+
+
+def test_a_missing_but_locked_security_tree_is_cleared_and_checked_out_again(tmp_path, monkeypatch):
+    """#8558 part 2: on the iMac gate the push scan's `security-tree` was gone from disk but still locked in security.git, so every
+    checkout failed ("is a missing but locked worktree") and every try was refused. The checkout clears the lock first."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    wt, _ = _worktree_repo(tmp_path)
+    runner = _runner(monkeypatch, tmp_path, [])
+    cfg = check_tool.Config(security={"dirs": ["."], "timeout_s": 77}, build_remote="m4:/gate")
+    assert check_tool._remote_build(wt, cfg, ("true",), "security", False, 77.0)["ok"]
+    tree = runner / "security-tree"
+    _g(tmp_path, "--git-dir", str(runner / "security.git"), "worktree", "lock", str(tree))
+    shutil.rmtree(tree)
+    (wt / "a.py").write_text("x = 4\n")
+    _g(wt, "commit", "-qam", "c3")
+    head = _g(wt, "rev-parse", "HEAD")
+    assert check_tool._remote_build(wt, cfg, ("true",), "security", False, 77.0)["ok"]
+    assert _g(tree, "rev-parse", "HEAD") == head
+
+
+def test_a_security_checkout_that_fails_names_its_error_never_unreachable(tmp_path, monkeypatch):
+    """#8558 part 2: a checkout that failed on the runner (ssh had connected) came back as "(unreachable)", which sent the reader to
+    the network. The runner is still passed over for the next one, with the checkout's own error as the reason."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    wt, since = _worktree_repo(tmp_path)
+    _runner(monkeypatch, tmp_path, [])
+    real = check_tool.run_command
+
+    def broken(name, argv, *a, **k):
+        if name == "security-checkout":
+            return {"name": name, "ok": False, "exit_code": 128, "timed_out": False, "seconds": 0, "stdout_tail": "",
+                    "stderr_tail": "fatal: 'security-tree' is a missing but locked worktree"}
+        return real(name, argv, *a, **k)
+    monkeypatch.setattr(check_tool, "run_command", broken)
+    cfg = check_tool.Config(security={"dirs": ["."], "timeout_s": 77}, build_remote="m4:/gate")
+    r = check_tool._security_on(wt, since, _g(wt, "rev-parse", "HEAD"), cfg, [], {}, False, only="gitleaks")
+    assert r["_runner_refused"] != ["(unreachable)"] and "missing but locked worktree" in " ".join(r["_runner_refused"]), r
 
 
 def test_the_security_scan_times_out_at_its_own_budget_not_the_build_timeout(tmp_path, monkeypatch):

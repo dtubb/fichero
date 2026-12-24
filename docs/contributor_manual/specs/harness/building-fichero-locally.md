@@ -1494,6 +1494,8 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
 - `local.train.security-and-perf-once` [OK] (#6589; built 2026-11-26; on with [train].security_perf (default false) beside the train; a finding is matched to a step by the text of the line it names) — with the train on, a step's security rung runs only the
   added-line lints; the train runs the security scanners once over base...candidate. A scanner finding goes back to the step whose diff added the line it names, and
   the other steps go on. With the train off the scanners run per step, as before. Perf is on neither: no train and no check ladder runs it (#8256, `local.nightly.perf-runs-last`). Tests: `fichero-builder/tests/test_security_rung.py::test_with_the_train_on_a_step_runs_only_the_added_line_lints_and_a_scanner_finding_goes_to_the_step_that_added_the_line`, `fichero-builder/tests/test_perf_rung.py::test_with_the_train_on_perf_runs_once_on_the_candidate_and_sends_no_step_back`.
+  Built: (#8558) the scan's tree on a runner is checked out again when it was left locked but missing, and a failed checkout
+  names its error; the two tests are named under `runner-failover.down-host-is-skipped` in `dev-orchestration-harness.md`.
   Serves: reliable, fast.
   Note (2026-12-03): `local.tip.watch-runs-everything` takes the scanners from the train on the day the watch
   is on and has caught a seeded break, and not before.

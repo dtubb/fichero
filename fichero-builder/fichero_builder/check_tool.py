@@ -2378,13 +2378,13 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
         g, t = shlex.quote(f"{rbase}/security.git"), shlex.quote(tree)
         sync = run_command("security-checkout", ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
-                           f"git --git-dir={g} worktree prune; rm -rf {t}; git --git-dir={g} worktree add -q -f --detach {t} {shlex.quote(head)}"], src, 300, None, as_jail=False)
+                           f"git --git-dir={g} worktree unlock {t}; git --git-dir={g} worktree prune; rm -rf {t}; git --git-dir={g} worktree add -q -f --detach {t} {shlex.quote(head)}"], src, 300, None, as_jail=False)  # #8558: a missing but locked tree is unlocked, so prune clears it
     else:
         sync = run_command("build-sync", ["rsync", "-a", "--delete", "--exclude", ".git", "-e", "ssh -o BatchMode=yes -o ConnectTimeout=10",
                                           f"{src}/", f"{host}:{_remote_arg(tree)}/"], src, 900, None, as_jail=False)
     if not sync["ok"]:
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=f"{'checkout' if keep_git else 'rsync'}: {sync['stderr_tail'][-200:]}")
-        return None
+        return {"_runner_refused": [f"{CHECKOUT_FAILED}: {sync['stderr_tail'][-200:].strip()}"]} if keep_git else None  # #8558: ssh connected, so never "unreachable"
     b = [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"]  # that flag goes: its first build there resolves the packages into its own derived data
     i = b.index("-derivedDataPath") if "-derivedDataPath" in b[:-1] else 1 if Path(b[0]).name == "xcodebuild" else -1  # #8039: without one, Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
     if i >= 0:
@@ -4724,14 +4724,14 @@ def security(root, since: str, head: str, changed: list[str], cfg: Config) -> di
         missing[runner] = infra
     why = "; ".join(f"{h}: {', '.join(v)}" for h, v in missing.items())
     journal.append("check", state="runner-tools-missing", rung="security", runners=list(missing), detail=why[-600:])
-    down = all(v == ["(unreachable)"] for v in missing.values())
-    _runner_alert(f"no check runner could run the security scan ({why[:300]})" if down else
-                  f"no check runner has the pinned security scanners ({why[:300]}): `builder machines scanners --install` puts them on each")
-    reason = "runner down" if down else "no runner has the pinned scanners"
+    reason = "runner down" if all(v == ["(unreachable)"] for v in missing.values()) else "no runner has the pinned scanners" if any(not v[0].startswith(("(unreachable)", CHECKOUT_FAILED)) for v in missing.values()) else CHECKOUT_FAILED  # #8558: a checkout is no scanner
+    _runner_alert({"runner down": f"no check runner could run the security scan ({why[:300]})", CHECKOUT_FAILED: f"no check runner could check out the scan's tree ({why[:300]}): look at that gate's security.git"}.get(
+        reason, f"no check runner has the pinned security scanners ({why[:300]}): `builder machines scanners --install` puts them on each"))
     return {**_not_run("security", cfg.security, reason, why, {}, problems), "ok": True, "infra": True}
 
 
 RUNNER_ALERTED: set = set()
+CHECKOUT_FAILED = "the security tree checkout failed"  # #8558: the scan's tree on a runner could not be checked out (ssh connected)
 
 
 def _runner_alert(why: str) -> None:
@@ -4759,8 +4759,8 @@ def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins:
     # the pin check first (its report goes to stderr; a mismatch is the scan's own REFUSED line), then the scan under the same PATH
     script = f"export PATH={path}; scripts/install_security_tools.sh --check >&2; {scan}"
     rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)), **({"lock_wait_s": lock_wait_s} if lock_wait_s else {}))  # the scan keeps its own budget
-    if rr is None:  # unreachable: the runner's fault too, the next one scans
-        return {"_runner_refused": ["(unreachable)"]}
+    if rr is None or "_runner_refused" in rr:  # unreachable, or its tree could not be made (#8558: named): the runner's fault too, the next one scans
+        return rr or {"_runner_refused": ["(unreachable)"]}
     r = rr["results"][0]
     if (t := _timed_out_row("security", r)) is not None:
         return t

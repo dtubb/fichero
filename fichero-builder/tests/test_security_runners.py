@@ -46,6 +46,18 @@ def test_with_no_runner_holding_the_scanners_the_rung_is_not_run_never_red_and_o
     assert [x["state"] for x in journal.read() if x.get("state") == "runner-tools-missing"] == ["runner-tools-missing"] * 2
 
 
+def test_a_security_tree_checkout_that_fails_everywhere_is_its_own_reason_and_alert_never_missing_scanners(cfg, monkeypatch):
+    """#8558 review: a failed checkout of the scan's tree (a missing but locked worktree on the gate) was read as missing scanners: the
+    not-run said no runner had them and the alert said to install them. It is its own reason, and the alert names the git error."""
+    c, alerts = cfg
+    monkeypatch.setattr(check_tool, "_security_on", lambda *a: {"_runner_refused": [
+        "the security tree checkout failed: fatal: 'security-tree' is a missing but locked worktree"]})
+    r = check_tool.security("/r", "a", "b", ["src/x.py"], c)
+    assert r["ok"] and r["not_run"] and r["infra"]
+    assert "pinned scanners" not in r["stdout_tail"] and "checkout" in r["stdout_tail"], r["stdout_tail"]
+    assert len(alerts) == 1 and "missing but locked worktree" in alerts[0][2] and "--install" not in alerts[0][2], alerts
+
+
 def test_only_a_runner_fault_moves_the_scan_on_and_the_preflight_holds_each_tool_to_its_pin():
     assert check_tool.RUNNER_FAULT.match("REFUSED: bandit is not installed on the runner")[1] == "bandit"
     assert check_tool.RUNNER_FAULT.match("REFUSED: semgrep is 1.187.0 on the runner, the pin is 1.185.0")[1] == "semgrep"
