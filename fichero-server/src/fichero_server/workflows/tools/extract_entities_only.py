@@ -727,12 +727,12 @@ async def extract_entities_only(
         error = (f"{len(failed)} of {len(documents)} pages failed: {failed[0]['name']}: {failed[0]['why']}"
                  + (f"; and {len(failed) - 1} more" if len(failed) > 1 else "")
                  + "; the names the other pages made are kept and marked partial")
-        with db.transaction():
-            for entity_id in dict.fromkeys(created_ids):
-                entity = db.get(KnowledgeEntity, entity_id)
-                if entity is not None:
-                    entity.metadata = {**(entity.metadata or {}), "partial_run": {"run_id": run_id, "error": error}}
-                    db.save(entity)
+        # One short commit per entity, never one transaction for the step (see `_one_page_of_writes`).
+        for entity_id in dict.fromkeys(created_ids):
+            entity = db.get(KnowledgeEntity, entity_id)
+            if entity is not None:
+                entity.metadata = {**(entity.metadata or {}), "partial_run": {"run_id": run_id, "error": error}}
+                db.save(entity)
         summary["partial"] = {"run_id": run_id, "error": error, "entity_ids": list(dict.fromkeys(created_ids))}
         summary["pages_failed"] = failed
         return {"error": error, "summary": summary, "count": processed}
