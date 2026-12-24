@@ -417,8 +417,10 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
 MAX_SEARCHES = 3  # culprit searches one train makes: the first red, then a rest that is still red, then once more
 
 
-def _held(res, t_start, row, out):
-    """A rerun that gave no verdict (`ok is None`, or runner trouble: `infra`): no test run is unresolved by tooling; any other is held, never a red."""
+def _held(res, t_start, row, out, late=False):
+    """A rerun that gave no verdict (`ok is None`, or runner trouble: `infra`): no test run is unresolved by tooling; any other is held, never a red.
+    #8309: a rerun that timed out, or that ended with the train past its deadline, is the train's `timeout` (it shrinks the next train), never `cancelled` or `infra`."""
+    if late or "the rerun timed out" in out: raise OutOfTime(res, t_start)  # noqa: E701
     if row.get("infra"): raise Infra(res, t_start, f"{row['name']}: {row['infra']}", row.get("runner") or "")  # noqa: E701 - runner trouble in a search is never the step's red
     if RERUN_NO_TEST in out:
         row["unresolved_by_tooling"] = True
@@ -476,7 +478,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             ok, out = rung(name, c, only=sorted(new))
             res.rungs.append(row := _row(rung, name, ok, out, round(clock() - t0, 1), "search", c))
             if ok is None or (ok is False and row.get("infra")):
-                _held(res, t_start, row, out)
+                _held(res, t_start, row, out, deadline is not None and clock() > deadline)
             res.bisect.append(f"{s['key']} alone, {f'the {len(new)} new case(s)' if new else 'the suites its diff affects'}: {'green' if ok else 'red'}")
             if not ok:
                 culprit = s
@@ -497,7 +499,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
             ok, out = rung(name, cur[0], only=sorted(new))
             res.rungs.append(row := credit_dirs(_row(rung, name, ok, out, round(clock() - t0, 1), "flaky", cur[0]), res.rungs))
             if ok is None or (ok is False and row.get("infra")):
-                _held(res, t_start, row, out)
+                _held(res, t_start, row, out, deadline is not None and clock() > deadline)
             res.bisect.append(f"the {len(new)} new case(s) again on the full candidate: {'green: flaky' if ok else 'red'}")
             if ok:
                 if name == "swift-tests":

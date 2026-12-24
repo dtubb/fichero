@@ -293,7 +293,7 @@ def train_overdue() -> list[str]:
     for tid, th in ((FIRST_TID[0], TRAIN_THREAD[0]), (SECOND.get("tid", ""), SECOND.get("thread")), (HOSTED.get("tid", ""), HOSTED.get("thread"))):
         if not tid or th is None or not th.is_alive() or tid in ABANDONED or tid not in TRAIN_STARTED:
             continue
-        t0, spec, *_ = TRAIN_STARTED[tid]
+        t0, spec, area, size, _left = TRAIN_STARTED[tid]
         if _now() - t0 < TRAIN[0].max_run_min * 60 + TRAIN_GRACE_S:
             continue
         ABANDONED.add(tid)
@@ -308,6 +308,8 @@ def train_overdue() -> list[str]:
                        detail=f"the loop timed out the train thread {th.name}: alive past {TRAIN[0].max_run_min:g} min with no verdict")
         alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict (its thread hung; the loop "
               f"timed it out); its {len(keys)} step(s) wait for the next train", str(journal.path()), [])
+        train_size.remember(_mem(area), size, res, TRAIN[0], area)  # #8309: a train the loop timed out shrinks the next one, kept across a restart
+        _train_memory(save_it=True)
         TRAIN_DONE[tid] = res
         apply_train(res, spec)
         out.append(tid)
@@ -4270,10 +4272,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
             del g[:-5]
             _train_memory(save_it=True)
         if res.result not in train.NO_VERDICT and not res.aside and not config_error:  # the loop's own rules error says nothing about the steps
-            sizes, recent = _mem(area)
-            recent.append(train.verdict(res))
-            del recent[:-5]
-            sizes[0] = train.size_after(size, res, TRAIN[0], area)
+            train_size.remember(_mem(area), size, res, TRAIN[0], area)
             _train_memory(save_it=True)
         apply_train(res, spec, procs)
         area_trains.rebase(TRAIN[0], procs, tid, area, res, _live_train_ids(), TRAIN_STARTED, base_tid)

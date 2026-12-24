@@ -1,6 +1,8 @@
 """#8309: a train rung and a search step ship a delta bundle (since=base), never the full history."""
 import subprocess
 
+import pytest
+
 from fichero_builder import check_tool, journal, train
 
 
@@ -50,3 +52,14 @@ def test_the_whole_tests_step_search_tree_is_materialized_here_because_rerun_fil
     except Exception:  # the stub stops the rung after the tree is asked for
         pass
     assert made == [(False, base)], made
+
+
+@pytest.mark.parametrize("row,out,late", [({"name": "whole-tests"}, "whole-tests: NOT RUN: the rerun timed out\nx", False),
+                                          ({"name": "whole-tests", "infra": "ssh timed out", "runner": "m4"}, "", True)])
+def test_a_rerun_timeout_or_an_ssh_cut_at_the_deadline_ends_the_train_as_timeout(row, out, late):
+    """#8309: not `cancelled` and not `infra`: both say nothing to the size memory; `timeout` halves the next train."""
+    res = train.Result(id="t", steps=["a"])
+    with pytest.raises(train.OutOfTime) as e:
+        train._held(res, 0.0, row, out, late)
+    assert type(e.value) is train.OutOfTime and len(e.value.args) < 3
+    assert train._stopped(e.value, [{"key": "a"}], lambda: 5.0).result == "timeout"

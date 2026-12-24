@@ -32,6 +32,14 @@ def size_after(size: int, res, cfg, area: str = "") -> int:
     return size if res.base_red or res.tooling or res.result in ("infra", "interrupted") else next_size(size, verdict(res), cfg, area)
 
 
+def remember(mem: tuple, size: int, res, cfg, area: str = "") -> None:
+    """Put a train's verdict on the area's recent list (the last five) and its size_after in the size slot; `mem` is (size list, recent list)."""
+    sizes, recent = mem
+    recent.append(verdict(res))
+    del recent[:-5]
+    sizes[0] = size_after(size, res, cfg, area)
+
+
 def credit_dirs(row: dict, rows: list) -> dict:
     """#8422: a whole-tests rerun that came back green credits the dirs of the red whole-tests run on the same candidate (only flaky cases failed in it; the rerun of those cases records none)."""
     if row["name"] == "whole-tests" and row["ok"]:
