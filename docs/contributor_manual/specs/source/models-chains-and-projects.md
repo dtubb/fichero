@@ -4108,8 +4108,11 @@ Setup
   (`pick_candidates`, `plan_run`), pinned by `fichero-server/tests/unit/recipes/test_material_test_plan.py`; the scoring
   (`run_test`, `make_reference`): CER against a corrected reading, else against two readers with a third reviewing only
   their disagreements, cost and seconds per page, the script-sanity penalty added with its reason, the reading kept as
-  read, pinned by `test_material_test_scoring.py`. Left: the stored measurement, the readers (HF Jobs, OpenRouter), the
-  rate-limit fallback, the route and job.*
+  read, pinned by `test_material_test_scoring.py`; the stored measurement (`recipes/material_measurements.py`: one row per
+  model, languages, scripts and material in `recipe/measurements.yaml`, a newer run replacing the older, overlaid on the card
+  as `cer_measured_here` so it ranks before the coverage band, and served by `GET /api/recipes/candidates` as `measurement`
+  with score, CER, penalty and its reason, cost and seconds per page), pinned by `test_material_measurements.py`. Left: the
+  readers (HF Jobs, OpenRouter), the rate-limit fallback, the route and job that run it.
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
   normalising step by a language model is included only when the model's card lists the project's
   language; otherwise it is left out and the recipe says why. *Built: `assemble._refusal` refuses a
