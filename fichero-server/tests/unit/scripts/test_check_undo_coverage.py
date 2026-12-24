@@ -22,6 +22,7 @@ from pathlib import Path
 
 _SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "check_undo_coverage.py"
 sys.path.insert(0, str(_SCRIPT.parent))
+from _scan_files import scan_rglob  # noqa: E402
 _SPEC = importlib.util.spec_from_file_location("check_undo_coverage", _SCRIPT)
 assert _SPEC and _SPEC.loader
 check_undo_coverage = importlib.util.module_from_spec(_SPEC)
@@ -350,5 +351,5 @@ class TestTheScanSeesTheCorePackage:
     def test_a_core_package_file_is_scanned(self):
         core = check_undo_coverage.ROOT / "fichero" / "fichero-core" / "Sources"
         scanned = set(check_undo_coverage.SWIFT_SOURCES)
-        core_files = sorted(core.rglob("ModelsCatalogStore.swift"))
+        core_files = sorted(scan_rglob(core, "ModelsCatalogStore.swift"))
         assert core_files and all(path in scanned for path in core_files)
