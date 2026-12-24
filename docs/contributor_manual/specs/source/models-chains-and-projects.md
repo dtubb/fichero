@@ -4097,6 +4097,15 @@ Setup
 - `source.recipe.loove-tokenizer-only` — **[GAP]** (#4948) LOOVE tokenizer coverage filters and
   ranks only language and vision-language models; Kraken and Tesseract are judged on their
   character-set coverage; a measurement on the project's pages outranks both.
+  *Audit (2026-12-24): produce, cache and serve run end to end through `GET /api/model-comparison/language-fit`
+  (published coverage fetched once, written as JSON in the coverage directory, served from the file
+  after; a miss is `unknown`, never a guess), pinned by
+  `fichero-server/tests/unit/api/test_language_fit_route_end_to_end.py`. The route was `async def` around a
+  blocking 30 s fetch and stalled the event loop; it is now a plain `def` with an 8 s fetch timeout. The app's
+  `LooveCoverageService` calls that route once per language. Gaps: `GET /api/recipes/languages` serves names and
+  codes only, no coverage; model cards carry no coverage band and the candidate list does not filter or rank
+  by it; Kraken and Tesseract are not judged on their character set; no measurement outranks the band
+  (steps 2 and 3).*
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
   normalising step by a language model is included only when the model's card lists the project's
   language; otherwise it is left out and the recipe says why. *Built: `assemble._refusal` refuses a
