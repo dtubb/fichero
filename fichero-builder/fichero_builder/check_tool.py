@@ -1392,10 +1392,10 @@ def runner_trouble(res: dict) -> bool:
 
 
 def _local(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
-    prep = _materialize(root)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
-    env = _env(root, cfg, extra)
+    from . import test_slots
+    prep, env = _materialize(root), _env(root, cfg, extra)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
     try:
-        return {**run_command(name, argv, cwd or root, timeout_s, env, log=log), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
+        return {**test_slots.held_local(_JAIL, name, lambda: run_command(name, argv, cwd or root, timeout_s, env, log=log)), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
     finally:
         for d in (env["HOME"], env.get(cfg.base_path_env or "")):
             if d:
