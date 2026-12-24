@@ -56,9 +56,14 @@ class FicheroOpenProjectCommand: NSScriptCommand {
 class FicheroOpenNodeCommand: NSScriptCommand {
     override func performDefaultImplementation() -> Any? {
         guard let id = requiredText("Node id") else { return false }
-        return runVerb("open node \(id)") {
-            UIVerbs.openNode(id)
+        // The lookup is async: pump the run loop while it runs, never wait on the main thread (#8371).
+        do {
+            try runAsyncWithoutBlocking { try await UIVerbs.openKnownNode(id) }
             return true
+        } catch {
+            scriptErrorNumber = NSInternalScriptError
+            scriptErrorString = error.localizedDescription
+            return false
         }
     }
 }

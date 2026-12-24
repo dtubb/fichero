@@ -15,6 +15,7 @@ enum UIVerbs {
         case noLibrary
         case notAProject(String)
         case twoProjectsNamed(String)
+        case unknownNode(String)
 
         var errorDescription: String? {
             switch self {
@@ -26,6 +27,7 @@ enum UIVerbs {
             case .noLibrary: "The window's project is not open."
             case .notAProject(let text): "Not a project: \(text). Give a .fichero path, or the name of a project Fichero knows."
             case .twoProjectsNamed(let name): "Two projects are named \(name). Give its .fichero path."
+            case .unknownNode(let id): "No node has the id \(id) in an open project."
             }
         }
     }
@@ -69,6 +71,16 @@ enum UIVerbs {
     /// sidebar's reveal selects it and shows it.
     static func openNode(_ id: String) {
         NotificationCenter.default.post(name: .sidebarRevealDocument, object: nil, userInfo: ["documentId": id])
+    }
+
+    /// `openNode` for a script or an intent: refused with `unknownNode` when no open project knows the id, so
+    /// a bad id is an answer, not a silent no-op. The lookup is async; the caller never waits on the main thread.
+    static func openKnownNode(_ id: String, manager: LibraryManager = .shared) async throws {
+        for library in manager.openLibraries where await library.documentStore.sidebarRevealPath(to: id) != nil {
+            openNode(id)
+            return
+        }
+        throw Failure.unknownNode(id)
     }
 
     /// The Library's selection set to these nodes, as clicking (and ⌘-clicking) them sets it.

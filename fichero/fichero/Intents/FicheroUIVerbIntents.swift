@@ -28,7 +28,7 @@ struct OpenNodeIntent: AppIntent {
     var nodeId: String
 
     @MainActor func perform() async throws -> some IntentResult {
-        UIVerbs.openNode(nodeId)
+        try await UIVerbs.openKnownNode(nodeId)
         return .result()
     }
 }
