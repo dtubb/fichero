@@ -827,7 +827,7 @@ def try_compare(db: Database, page_id: str, stage: str, *, only: set[str] | None
 
 
 @router.get("/{page_id}/compare-readers", response_model=CompareReadersResponse)
-async def get_compare_readers(page_id: str, readers: Optional[str] = None, only_differing: bool = False,
+def get_compare_readers(page_id: str, readers: Optional[str] = None, only_differing: bool = False,
                               try_stage: Optional[str] = None,
                               db: Database = Depends(get_library_database)) -> CompareReadersResponse:
     """What this page's readers made of the same lines, for choosing between them (`source.compare.readers-answer`, #5900).
