@@ -33,7 +33,7 @@ import Testing
         let json = """
         {"id":"hub:reader","name":"A reader","source":"remote","offered_because":"","pin":{},
          "jobs":["read-a-line"],"open_licence":true,"size":"","measured":"","in_recipe_rules":true,
-         "runs_where":"here","availability":"download","availability_words":"Download","chosen":false\(field)}
+         "runs_where":"this_mac","availability":"download","availability_words":"Download","chosen":false\(field)}
         """
         return try JSONDecoder().decode(Components.Schemas.ModelCandidate.self, from: Data(json.utf8))
     }
