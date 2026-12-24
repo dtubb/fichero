@@ -87,7 +87,8 @@ struct TeachViewFacts: Equatable {
         return Point(model: model, date: json["at"] as? String ?? "", pages: json["pages"] as? Int ?? 0, errorPerStep: error,
                      range: band.flatMap { $0.count == 2 && $0[0] <= $0[1] ? $0[0]...$0[1] : nil },
                      worst: (json["worst_lines"] as? [[String: Any]] ?? []).map {
-                         WorstLine(segment: $0["segment"] as? String ?? "", truth: $0["truth"] as? String ?? "", reading: $0["reading"] as? String ?? "")
+                         WorstLine(segment: $0["segment"] as? String ?? "", truth: $0["truth"] as? String ?? "",
+                                   reading: $0["reading"] as? String ?? "")
                      })
     }
 
