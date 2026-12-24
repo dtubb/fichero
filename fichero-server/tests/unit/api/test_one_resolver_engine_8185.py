@@ -196,3 +196,27 @@ class TestAPageWhoseArtifactIsOlderThanItsSegments:
         assert set(route) == {s.id for s in _lines(db, page)}, "the page is served its segment records"
         assert route[line.id][0] == [0.05, 0.05, 0.3, 0.04], "the edited shape, not the artifact's box"
         _assert_one_answer(client, db, tmp_path, notebook, page.id)
+
+
+class TestOneOrderEverywhere:
+    def test_the_route_lists_a_pass_in_the_exports_box_order_not_the_order_it_was_drawn(self, client, db):
+        from fichero_server.models import DocType, Document, FileType, Status
+        from fichero_server.models.anchors import SourceAnchor
+
+        doc = Document(name="drawn.jpg", doc_type=DocType.file, file_type=FileType.image, path="/p/drawn.jpg",
+                       status=Status.completed)
+        db.save(doc)
+        pass_id = registry.invoke(db, "segment.pass_create", {"document_id": doc.id, "name": "drawn"}, BOOT).result["id"]
+        drawn = []
+        for i, y in enumerate([0.7, 0.4, 0.1]):  # drawn from the foot of the page up
+            anchor = SourceAnchor(document_id=doc.id, rect=[0.1, y, 0.6, 0.05]).model_dump(mode="json")
+            drawn.append(registry.invoke(db, "segment.create", {"document_id": doc.id, "pass_id": pass_id,
+                                                                "kind": "line", "anchor": anchor}, BOOT).result["segment_ids"][0])
+            registry.invoke(db, "representation.create", {"document_id": doc.id, "segment_id": drawn[-1],
+                                                          "kind": "transcription", "content": f"line {i}"}, BOOT)
+
+        body = client.get(f"/api/segments/document/{doc.id}", params={"pass_id": pass_id}).json()
+        listed = [s["id"] for s in body["segments"]]
+        exported = [s.ref for s in page_from_library(db, doc.id, pass_id=pass_id)[0].segments]
+        assert listed == exported == list(reversed(drawn)), "down the page, in the route and the export alike"
+        assert [s["text"] for s in body["segments"]] == ["line 2", "line 1", "line 0"]

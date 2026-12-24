@@ -397,7 +397,7 @@ Direction
   `ttb-lr`. No composer orders by a direction of its own (today the line composer in `segment_readings.py` reorders the words of an `rtl` line only). Acceptance:
   an Arabic line, a Japanese page of right-to-left columns and a Mongolian page of left-to-right columns, each with
   its words stored out of order, compose in reading order. *Test (to write):*
-  `test_order_follows_the_resolved_direction_8185.py`.
+  `test_order_follows_the_resolved_direction_8185.py`. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.dir.ttb-lr` — **[PARTIAL]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
   is vertical with columns advancing right to left (Chinese, Japanese, Korean; `vertical-rl`), and
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;
