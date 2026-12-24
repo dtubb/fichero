@@ -18,10 +18,13 @@ public enum ToolLauncher: Equatable, Sendable {
         let binary = bundlePath + "/Contents/Resources/Fichero Server.app/Contents/MacOS/Fichero Server"
         if fileExists(binary) { return .embedded(binary: binary) }
         guard let checkout, !checkout.isEmpty else {
-            return .unavailable(reason: "This build has no embedded Fichero Server and no dev checkout, so the tools would not run.")
+            return .unavailable(
+                reason: "This build has no embedded Fichero Server and no dev checkout, so the tools would not run.")
         }
         guard let python, !python.isEmpty, fileExists(python) else {
-            return .unavailable(reason: "This Dev Local build has no working engine Python; set FICHERO_PYTHON_BIN or create \(checkout)/fichero-server/.venv.")
+            return .unavailable(
+                reason: "This Dev Local build has no working engine Python; "
+                    + "set FICHERO_PYTHON_BIN or create \(checkout)/fichero-server/.venv.")
         }
         return .devLocal(python: python, checkout: checkout)
     }
@@ -33,12 +36,14 @@ public enum ToolLauncher: Equatable, Sendable {
 
     /// The wrapper's text for `module` (`fichero_cli` or `fichero_mcp.server`); nil when unavailable.
     public func script(module: String, bundlePath: String) -> String? {
-        let header = "#!/bin/sh\n# Installed by Fichero (\(bundlePath)).\n# Re-run Fichero ▸ Install Command-Line & MCP Tools… after moving the app.\n"
+        let header = "#!/bin/sh\n# Installed by Fichero (\(bundlePath)).\n"
+            + "# Re-run Fichero ▸ Install Command-Line & MCP Tools… after moving the app.\n"
         switch self {
         case .embedded(let binary):
             return header + "export FICHERO_RUN_MODULE=\(module)\nexec \"\(binary)\" \"$@\"\n"
         case .devLocal(let python, let checkout):
-            let paths = ["fichero-cli", "fichero-mcp", "fichero-server"].map { "\(checkout)/\($0)/src" }.joined(separator: ":")
+            let paths = ["fichero-cli", "fichero-mcp", "fichero-server"]
+                .map { "\(checkout)/\($0)/src" }.joined(separator: ":")
             return header + "export PYTHONPATH=\"\(paths)\"\nexec \"\(python)\" -m \(module) \"$@\"\n"
         case .unavailable:
             return nil
@@ -46,17 +51,18 @@ public enum ToolLauncher: Equatable, Sendable {
     }
 
     /// The MCP `initialize` request the post-install handshake sends on stdin.
-    public static let mcpInitializeRequest =
-        #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"fichero-install-check","version":"1"}}}"#
+    public static let mcpInitializeRequest = #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"#
+        + #""protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"fichero-install-check","version":"1"}}}"#
 
     /// Whether the CLI's `--version` run succeeded; else the exact failure.
     public static func cliCheck(status: Int32, output: String) -> String? {
-        status == 0 && !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? nil : "`fichero --version` failed (exit \(status)): \(output.trimmingCharacters(in: .whitespacesAndNewlines))"
+        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return status == 0 && !text.isEmpty ? nil : "`fichero --version` failed (exit \(status)): \(text)"
     }
 
     /// Whether the MCP server answered `initialize`; else the exact failure.
     public static func mcpCheck(output: String) -> String? {
-        output.contains("\"result\"") ? nil : "`fichero-mcp` gave no initialize answer: \(output.trimmingCharacters(in: .whitespacesAndNewlines))"
+        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return output.contains("\"result\"") ? nil : "`fichero-mcp` gave no initialize answer: \(text)"
     }
 }

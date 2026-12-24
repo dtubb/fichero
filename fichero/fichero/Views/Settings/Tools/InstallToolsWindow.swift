@@ -172,7 +172,7 @@ struct InstallToolsWindow: View {
         while process.isRunning, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
         if process.isRunning { process.terminate() }
         let data = out.fileHandleForReading.availableData
-        return (process.isRunning ? 124 : process.terminationStatus, String(decoding: data, as: UTF8.self))
+        return (process.isRunning ? 124 : process.terminationStatus, String(bytes: data, encoding: .utf8) ?? "")
     }
 
     /// Runs the installed wrapper once: `fichero --version`, or the MCP `initialize` handshake. Nil when it works.
