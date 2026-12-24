@@ -80,3 +80,42 @@ def test_a_poll_does_not_open_a_checkpointer_per_call(db, monkeypatch):
     for _ in range(5):
         asyncio.run(run_account._checkpoint(db, "thread-x"))
     assert len(opened) == 1
+
+
+def test_closing_a_library_releases_its_kept_reader(db):
+    from fichero_server.workflows import run_account
+
+    run_account._READERS.clear()
+    asyncio.run(run_account._checkpoint(db, "thread-x"))
+    assert len(run_account._READERS) == 1
+    reader = next(iter(run_account._READERS.values()))
+    run_account.release_readers(db.path)
+    assert not run_account._READERS
+    import duckdb
+    try:
+        reader.conn.execute("SELECT 1")
+    except duckdb.Error:
+        pass
+    else:
+        raise AssertionError("the reader's connection is still open")
+
+
+def test_a_last_good_answer_too_old_is_not_served_as_stale(monkeypatch):
+    monkeypatch.setattr(single_flight_module, "DEADLINE_S", 0.1)
+    monkeypatch.setattr(single_flight_module, "STALE_MAX_AGE_S", 0.0)
+    delay = {"s": 0.0}
+
+    @single_flight
+    async def slow(key: str = "a") -> dict:
+        await asyncio.sleep(delay["s"])
+        return {"key": key}
+
+    async def aged():
+        await slow(key="a")
+        delay["s"] = 0.5
+        started = time.monotonic()
+        answer = await slow(key="a")
+        return answer, time.monotonic() - started
+
+    answer, took = asyncio.run(aged())
+    assert "stale" not in answer and took >= 0.4  # waited for the fresh answer: the old one was too old to serve

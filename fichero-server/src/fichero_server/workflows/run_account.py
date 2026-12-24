@@ -285,9 +285,25 @@ _FINISHED: dict[str, RunAccount] = {}
 _FINISHED_LIMIT = 500
 
 
-#: One reader per library file, kept for the process: a poll reads each live run's checkpoint, and a new connection per
+#: One reader per open library, closed when the library closes (`release_readers`, from `_stop_jobs`): a poll reads each live run's checkpoint, and a new connection per
 #: run per poll was 4,539 initialisations an hour (#8457). The checkpointer serialises its own access on its lock.
 _READERS: dict[str, Any] = {}
+
+
+def _reader_key(path: Any) -> str:
+    from fichero_server.db.manager import DatabaseManager
+
+    return DatabaseManager._cache_key(path)
+
+
+def release_readers(path: Any = None) -> None:
+    """Close and drop a library's kept reader (every library's when `path` is None): a held connection would block the
+    library from being moved, restored or deleted, and would read a replaced file's old handle (#8457)."""
+    keys = list(_READERS) if path is None else [_reader_key(path)]
+    for key in keys:
+        reader = _READERS.pop(key, None)
+        if reader is not None:
+            reader.__exit__()
 
 
 async def _checkpoint(db: Any, thread_id: str) -> tuple[dict[str, Any], list[Any]]:
@@ -295,7 +311,7 @@ async def _checkpoint(db: Any, thread_id: str) -> tuple[dict[str, Any], list[Any
 
     import asyncio
 
-    key = str(db.path)
+    key = _reader_key(db.path)
     checkpointer = _READERS.get(key)
     if checkpointer is None:
         # Opened off the loop (the connect and the table setup wait on the database), once per library.

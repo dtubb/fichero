@@ -14,6 +14,7 @@ import functools
 import inspect
 import logging
 import time
+from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
 
@@ -21,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 SLOW_MS = 200
 DEADLINE_S = 2.0  # a caller waits this long for a running flight, then takes the last good answer marked stale (#8457)
+STALE_KEYS = 32  # last good answers kept, least recently used dropped
+STALE_MAX_AGE_S = 5 * DEADLINE_S  # an older answer is never served as stale
 WARN_MS = 1000  # a poll this slow is a warning naming the library (#6446)
 
 
@@ -57,7 +60,7 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
     route = f"{fn.__module__.rsplit('.', 1)[-1]}.{fn.__name__}"
     flights: dict[tuple[Any, ...], asyncio.Future] = {}
     stats = {"served": 0}
-    last_good: dict[tuple[Any, ...], Any] = {}
+    last_good: OrderedDict[tuple[Any, ...], tuple[float, Any]] = OrderedDict()
 
     async def run(args: tuple[Any, ...], kwargs: dict[str, Any], key: tuple[Any, ...]) -> Any:
         started = time.monotonic()
@@ -69,7 +72,10 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
         finally:
             flights.pop(key, None)
         if key[0] != "positional":
-            last_good[key] = result
+            last_good[key] = (time.monotonic(), result)
+            last_good.move_to_end(key)
+            while len(last_good) > STALE_KEYS:
+                last_good.popitem(last=False)
         ms = (time.monotonic() - started) * 1000
         if ms > WARN_MS:
             db = kwargs.get("db")
@@ -89,7 +95,11 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
             flight = flights[key] = asyncio.ensure_future(run(args, kwargs, key))
         else:
             stats["served"] += 1
-        stale = _stale(last_good[key]) if key in last_good else None
+        kept = last_good.get(key)
+        if kept is not None and time.monotonic() - kept[0] > STALE_MAX_AGE_S:
+            del last_good[key]
+            kept = None
+        stale = _stale(kept[1]) if kept is not None else None
         if stale is None:
             return await asyncio.shield(flight)
         try:
