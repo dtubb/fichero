@@ -228,6 +228,13 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   (`source.job.find-statements.not-a-date-or-swapped`). *Tests:*
   `fichero-server/tests/unit/workflows/test_statements_dates_not_subjects.py`,
   `fichero-server/tests/unit/knowledge/test_name_quality.py`.
+- `kg.statement.source-is-the-line` — **[PARTIAL]** (#8577) a statement is written only with the
+  anchor to the line or span it was read from: `save_claim` given a character span of a page that
+  has a reading order, and no anchor, resolves the line (segment, reading and span in it) through
+  the page's line map. Every statement links to the line and page it came from; a statement whose
+  evidence cannot be placed is stored as unplaced and shown as such, never with its own predicate as
+  the source. *Built:* the write-time resolution; the unplaced marking and the predicate fallback
+  follow. *Test:* `fichero-server/tests/unit/workflows/test_kg_source_c.py`.
 - `kg.statements.grounded` — **[OK]** the verb and object are spans on the page, the object
   at most 25 words, a place or date is kept only when the page states it
   (`svo_quality.claim_rejection`, `ungrounded_span`, `_date_is_on_the_page`). *Test:*
