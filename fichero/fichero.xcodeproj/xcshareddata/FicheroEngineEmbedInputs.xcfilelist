@@ -629,6 +629,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/language_guess.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/layers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/leave_out.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/live_stages.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/material_job.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/material_measurements.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/material_test.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/names.py

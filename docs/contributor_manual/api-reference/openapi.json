@@ -24392,6 +24392,129 @@
         }
       }
     },
+    "/api/recipes/project/material-tests": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Start Material Test",
+        "description": "Test on these pages (`source.try.test-on-your-material`): the best candidates by measurement then coverage band read the\ngiven corrected pages, each scored by CER against the correction and kept as its measurement for this language and script.\nRefused (422) in words, before any paid call, for a page with no corrected reading, no cap, an estimate over the cap, or a\npaid model with no listed price that was not accepted.",
+        "operationId": "start_material_test_api_recipes_project_material_tests_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialTestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialTestStarted"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "refused in one sentence, nothing sent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recipes/project/material-tests/{job_id}": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Material Test Status",
+        "description": "The run's state and, once it ends, each model's score, cost and seconds a page, and the models skipped with why.",
+        "operationId": "material_test_status_api_recipes_project_material_tests__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Material Test Status Api Recipes Project Material Tests  Job Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/recipes/project/bakeoffs/{bakeoff_id}": {
       "get": {
         "tags": [
@@ -70930,6 +71053,66 @@
         "title": "CandidateDownload",
         "description": "The action that downloads a candidate's model (as `StartDownload.action`/`params`)."
       },
+      "CandidateMeasurement": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "the model's score, lower is better: CER plus the script-sanity penalty (at most 1); it outranks the coverage band"
+          },
+          "cer": {
+            "type": "number",
+            "title": "Cer",
+            "description": "the character error rate against the corrected reading, or against the two readers' reference"
+          },
+          "penalty": {
+            "type": "number",
+            "title": "Penalty",
+            "description": "the share of characters the script-sanity check flagged, added to the CER"
+          },
+          "penalty_reason": {
+            "type": "string",
+            "title": "Penalty Reason",
+            "description": "what was flagged, in words; empty when nothing was"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "cost_per_page": {
+            "type": "number",
+            "title": "Cost Per Page",
+            "description": "US$ a page cost in the test; 0 on this Mac"
+          },
+          "seconds_per_page": {
+            "type": "number",
+            "title": "Seconds Per Page"
+          },
+          "reference": {
+            "type": "string",
+            "title": "Reference",
+            "description": "corrected (against a person's corrected reading), consensus (two readers and a reviewer) or mixed"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "cer",
+          "penalty",
+          "penalty_reason",
+          "pages",
+          "cost_per_page",
+          "seconds_per_page",
+          "reference",
+          "date"
+        ],
+        "title": "CandidateMeasurement",
+        "description": "What \"Test on these pages\" measured for this model, for the project's language and script (`source.try.test-on-your-material`)."
+      },
       "CandidatePlace": {
         "type": "string",
         "enum": [
@@ -95834,6 +96017,92 @@
         ],
         "title": "MarkdownFolderExportResponse"
       },
+      "MaterialTestRequest": {
+        "properties": {
+          "pages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Pages",
+            "description": "the pages to read: each needs a corrected reading, the right answer it is scored against"
+          },
+          "top_n": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Top N",
+            "description": "how many candidates to test, the best by measurement then coverage band",
+            "default": 3
+          },
+          "cap_usd": {
+            "type": "number",
+            "minimum": 0.0,
+            "nullable": true,
+            "title": "Cap Usd",
+            "description": "the most this run may spend, in US$ (0 is a cap); required: a run without one is refused before any call"
+          },
+          "accept_unpriced": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Accept Unpriced",
+            "description": "card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pages"
+        ],
+        "title": "MaterialTestRequest"
+      },
+      "MaterialTestStarted": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "candidates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "spares": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Spares"
+          },
+          "estimated_cost_usd": {
+            "type": "number",
+            "title": "Estimated Cost Usd"
+          },
+          "cap_usd": {
+            "type": "number",
+            "title": "Cap Usd"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "candidates",
+          "spares",
+          "estimated_cost_usd",
+          "cap_usd",
+          "pages"
+        ],
+        "title": "MaterialTestStarted"
+      },
       "MembershipBody": {
         "properties": {
           "category_key": {
@@ -96605,6 +96874,29 @@
             "type": "string",
             "title": "Size",
             "description": "its size in words: '1.2 GB', or 'size not stated' (never 0.0 GB, #5594)"
+          },
+          "measurement": {
+            "$ref": "#/components/schemas/CandidateMeasurement",
+            "nullable": true,
+            "description": "its measurement on the project's pages from Test on these pages, for the project's languages and scripts; null: not tested (source.try.test-on-your-material)"
+          },
+          "coverage": {
+            "type": "string",
+            "title": "Coverage",
+            "description": "its coverage band for the project's languages and scripts: covered, unknown or poor (designer.filter.coverage-band, #4948)",
+            "default": "unknown"
+          },
+          "coverage_source": {
+            "type": "string",
+            "title": "Coverage Source",
+            "description": "where the band came from: loove (tokenizer coverage), character-set (a codec against the glyphs) or heuristic (unknown)",
+            "default": "heuristic"
+          },
+          "coverage_words": {
+            "type": "string",
+            "title": "Coverage Words",
+            "description": "the band in one sentence, with its source",
+            "default": ""
           },
           "cer_published": {
             "type": "number",

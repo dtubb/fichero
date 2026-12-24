@@ -127,6 +127,10 @@ class RateLimited(RuntimeError):
     """A reader's provider answered "too many requests" (429): back off and try again, then fall back."""
 
 
+class ReaderFailed(RuntimeError):
+    """A reader that cannot read these pages at all (no reader for the card, the provider refused): the model is skipped, with why."""
+
+
 class _Skip(Exception):
     """A candidate that cannot be scored, and why (kept in `Outcome.skipped`)."""
 
@@ -188,6 +192,8 @@ def run_test(plan: Plan, pages: list[str], read: Read, *, truth: dict[str, list[
                 raise _Skip(f"another read would pass this run's cap of ${plan.cap_usd:.2f}")
             try:
                 got = read(card, page)
+            except ReaderFailed as why:
+                raise _Skip(str(why)) from None
             except RateLimited:
                 if attempt == retries:
                     raise _Skip(f"rate limited: gave up after {retries} retries on page {page}") from None

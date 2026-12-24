@@ -4134,6 +4134,11 @@ Setup
   `seed/not-a-default-words.txt` such as Pro, offered by `discovery.remote_reader_cards`), and a card the finder only
   offers is still a candidate to test (`test_open_weight_catalog_8572.py`, `test_material_test_plan.py`). A Hugging Face
   hosted model is refused unpriced and accepted by its card id in `plan_run(accept_unpriced=)`, the same as any paid model.
+  The job is `recipes/material_job.py` (`POST /api/recipes/project/material-tests`, status at `GET .../material-tests/{id}`):
+  it refuses in words before any call, reads with the cloud candidates through the bake-off's page reader, keeps each
+  measurement, and lists the models it skipped and why (`test_material_job.py`). Ruled 2026-12-24: cloud readers first, then
+  open weights through the Hugging Face router priced by `llm/hf_listing_prices.py` with back-off and fallback on a 429, then
+  an HF Jobs batch runner for models not on the router.
   Left: adding an OpenRouter model by its address (a `provider:model` address is still refused with "add it on the
   provider's page"), the readers themselves (HF Jobs, OpenRouter), and the route and job that run it.
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or

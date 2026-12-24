@@ -10598,6 +10598,28 @@
       },
       {
         "method": "POST",
+        "path": "/recipes/project/material-tests",
+        "operation_id": "start_material_test_api_recipes_project_material_tests_post",
+        "summary": "Start Material Test",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "MaterialTestRequest",
+        "response_model": "MaterialTestStarted"
+      },
+      {
+        "method": "GET",
+        "path": "/recipes/project/material-tests/{job_id}",
+        "operation_id": "material_test_status_api_recipes_project_material_tests__job_id__get",
+        "summary": "Material Test Status",
+        "path_params": [
+          "job_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": null
+      },
+      {
+        "method": "POST",
         "path": "/recipes/project/reread-edited",
         "operation_id": "reread_edited_segments_api_recipes_project_reread_edited_post",
         "summary": "Reread Edited Segments",
