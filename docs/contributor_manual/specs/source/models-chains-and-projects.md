@@ -4093,6 +4093,20 @@ Setup
   codes only, no coverage; model cards carry no coverage band and the candidate list does not filter or rank
   by it; Kraken and Tesseract are not judged on their character set; no measurement outranks the band
   (steps 2 and 3).*
+- `source.try.test-on-your-material` — **[GAP]** (#2116, #8572) a person tests the best candidates on their own pages:
+  a job takes a few pages (from a folder or a corpus) and the top N candidates by coverage band, reads the pages with
+  each (open-weight models on Hugging Face Jobs, frontier models on OpenRouter, never Fable, Opus or Argon there), scores
+  with two readers per page and a third reviewing only the lines where they disagree, against a corrected reading when
+  one exists (by CER), records cost per page and seconds, and keeps the result as a measurement on each model's card for
+  the project's language and script, which outranks the band (`source.recipe.loove-tokenizer-only`). The script-sanity
+  flags (`designer.check.script-sanity`) count against a model as a penalty with its reason. A hard spend cap per run:
+  a run whose estimated cost passes its cap, a run without a cap, and a paid model with no listed price (unless the
+  person accepted it: `cloud.accept_unpriced`, which also covers a Hugging Face model) are refused before any paid call.
+  A rate limit backs off, then falls back to the next candidate, the reason recorded (#8572). Open-weight vision models
+  are in the OpenRouter candidate list and one can be added by its address, with cheap defaults, not Pro (#8572).
+  *Built (piece 3a): the choice of candidates and the refusal before any call, `recipes/material_test.py`
+  (`pick_candidates`, `plan_run`), pinned by `fichero-server/tests/unit/recipes/test_material_test_plan.py`. Left: the
+  scoring, the stored measurement, the readers (HF Jobs, OpenRouter), the rate-limit fallback, the route and job.*
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
   normalising step by a language model is included only when the model's card lists the project's
   language; otherwise it is left out and the recipe says why. *Built: `assemble._refusal` refuses a
