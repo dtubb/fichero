@@ -1037,6 +1037,8 @@ def list_document_segments(
         a for a in artifacts_by_id.values()
         if a.ocr_geometry and (not artifact_id or a.id == artifact_id)
     ]
+    from fichero_server.maintenance.project_conversion import page_conversion_failures
+    failures = page_conversion_failures(db, doc_id) if artifacts else []   # read once for every result on the page
     for artifact in artifacts:
         # Slice 6 (#4924): an artifact whose boxes have BECOME rows is served
         # by the loop above, never here. Without this one `if`, a converted
@@ -1062,9 +1064,7 @@ def list_document_segments(
             model=artifact.model, run_id=artifact.run_id, created_at=artifact.created_at,
             artifact_type=artifact.artifact_type,
         )
-        from fichero_server.maintenance.project_conversion import page_conversion_problem
-
-        pass_read.conversion_problem = page_conversion_problem(db, doc_id, artifact.id)
+        pass_read.conversion_problem = next((why for named, why in failures if named in (None, artifact.id)), None)
         if kind:
             artifact_segments = [s for s in artifact_segments if s.kind == kind]
         if area_rect:

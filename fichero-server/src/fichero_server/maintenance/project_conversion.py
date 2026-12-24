@@ -493,14 +493,11 @@ def convert_new_results(db: Any, document_id: str, *, run_id: str | None = None,
         return "failed"
 
 
-def page_conversion_problem(db: Any, document_id: str, artifact_id: str) -> str | None:
-    """Why a page is still unconverted: the reason the newest conversion run that failed it gave, when that failure
-    named this result or none (`source.store.one-resolver`, #8185). None when no run failed it."""
-    for run in sorted(db.query(ConversionRun), key=lambda run: run.started_at, reverse=True):
-        for failure in run.failures:
-            if failure.document_id == document_id and failure.artifact_id in (None, artifact_id):
-                return failure.reason
-    return None
+def page_conversion_failures(db: Any, document_id: str) -> list[tuple[str | None, str]]:
+    """Why a page is still unconverted: each conversion run's failure of it, newest run first, as (the result it named
+    or None, the reason) (`source.store.one-resolver`, #8185). Read once for the page: the runs are one query."""
+    runs = sorted(db.query(ConversionRun), key=lambda run: run.started_at, reverse=True)
+    return [(f.artifact_id, f.reason) for run in runs for f in run.failures if f.document_id == document_id]
 
 
 def _queue_tie(db: Any, document_id: str) -> bool:
