@@ -995,10 +995,9 @@ def list_document_segments(
         rows.sort(key=_segment_row_sort_key)
         # A pass made from an artifact carries that artifact's type (test-audit
         # B2, App slice A stage 2's notes) -- looked up here, since
-        # `pass_read_from_row` has no `db` of its own. Slice 6 (#4924) reads
-        # the SAME artifact once more for the words: until readings hang on
-        # segments (slice 8), a converted box's text and its pass's text still
-        # live in the artifact's kept `ocr_geometry` block.
+        # `pass_read_from_row` has no `db` of its own. The pass's text (the result's own string, which its char
+        # spans index into) is read from the SAME artifact; its segments' words are their readings, never the
+        # artifact's boxes (`source.store.authoritative-record`, #8185).
         pass_artifact_type = None
         source_block = None
         if pass_row.source_artifact_id:
@@ -1008,7 +1007,7 @@ def list_document_segments(
             source_artifact = artifacts_by_id.get(pass_row.source_artifact_id)
             if source_artifact is not None:
                 pass_artifact_type = source_artifact.artifact_type
-                source_block = source_artifact.ocr_geometry  # raw-geometry-ok: the words' one home until slice 8
+                source_block = source_artifact.ocr_geometry  # raw-geometry-ok: the pass's text only, never its boxes
             elif pass_row.source_artifact_type is not None:
                 # The result was deleted (#5066): its type was kept on the pass, and the words are the
                 # segments' own readings now.
@@ -1026,7 +1025,6 @@ def list_document_segments(
             segment_read_from_row(
                 row,
                 box_index=index,
-                source_block=source_block,
                 source_artifact_id=pass_row.source_artifact_id,
             )
             for index, row in enumerate(rows)

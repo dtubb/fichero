@@ -1043,7 +1043,7 @@ pass. Everything else is in the slices.
   addressed by a `SourceAnchor` naming the same segment and the same span, no record keeps the old address, the
   migration run a second time changes nothing, and a reopened library answers the same. *Test (to write):*
   `test_anchor_migration_8185.py`.
-- `source.store.authoritative-record` — **[PARTIAL]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
+- `source.store.authoritative-record` — **[OK]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
   two lines) a segment's shape, kind, parent, order and readings are kept in the engine's segment records and nowhere
   else. A reader's page artifact is an input: converting the page turns its boxes into segments, and once a page is
   converted no code reads its segments from the artifact. A conversion that fails leaves the page unconverted, says
@@ -1052,10 +1052,14 @@ pass. Everything else is in the slices.
   *Test:* `fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py`.
   **Built 2026-12-23:** a page whose conversion fails at its last write (the box origins) has no pass or segment
   records, its artifact is unchanged, the run names the page and the reason, and the page reads as before from its
-  result; a converted page reads the same through the segments route after its artifact's boxes are changed.
-  **Not yet:** the route still reads a converted row's words from the artifact's block where no reading counts
-  (rows converted before readings were written on conversion, and a combined segment's joined words), so the
-  artifact is still a second home for those words.
+  result. The segments route no longer reads a converted row's words from the artifact's boxes: they are its
+  readings, so a converted line with no reading shows no words, and changing the artifact's boxes under a converted
+  page changes nothing the route serves. Rows converted before the conversion wrote readings get their words as a
+  reading once, when the running engine opens the library (`maintenance/converted_readings.py`,
+  `record_missing_readings`, a combined row its members' words joined; marked done in `librarysettings`); the
+  conversion and that backfill build the reading with one helper (`converted_reading`). A combined segment shows the
+  merge's joined reading. The pass's own text (the result's string its char spans index into) is still read from
+  the artifact; that is not its boxes. (Ruled by the manager 2026-12-23: one source of truth.)
 - `source.store.one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19; split from
   `source.store.read-through-one-resolver` by the source-ready edits 2026-12-20) the engine has one resolver that
   returns a page's segments: their ids, geometry, kinds, parents, order and chosen readings. A page not yet converted

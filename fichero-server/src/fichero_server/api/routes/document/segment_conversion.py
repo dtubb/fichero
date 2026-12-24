@@ -752,45 +752,16 @@ def _readings_from_conversion(
     full-page Kraken read) go on its reading when there is one per character
     (`segment-editor.char-positions-kept`).
     """
-    from fichero_server.models import ContentRepresentation
-    from fichero_server.models.readings import reading_kinds
+    from fichero_server.maintenance.converted_readings import converted_reading, converted_reading_kind
 
-    # What KIND of reading a converted box's words are. If the result's own type
-    # is a reading kind (a `translation` result's boxes hold translations), that
-    # is the kind. Otherwise the words are a TRANSCRIPTION of that line, whatever
-    # tool produced them — a `text_geometry` result read out of a PDF's own text
-    # layer is not a kind of reading, but its words are still what the line says.
-    allowed = reading_kinds(db)
-    kind = artifact.artifact_type if artifact.artifact_type in allowed else "transcription"
-
-    readings: list[ContentRepresentation] = []
-    for row, read in zip(rows, segment_reads):
-        text = read.text
-        if not text:
-            continue
-        positions = boxes[read.box_index].metadata.get("char_positions")
-        readings.append(
-            ContentRepresentation(
-                document_id=row.document_id,
-                segment_id=row.id,
-                kind=kind,
-                content=text,
-                language=artifact.language if hasattr(artifact, "language") else None,
-                source_anchor=row.anchor.model_copy(update={"segment_id": row.id}),
-                # CONVERTING IS NOT AUTHORSHIP, and a reading inherits that:
-                # the row's own maker wrote these words, not whoever's open
-                # project the background runner happened to be converting
-                # (`source.store.converted-boxes-keep-their-maker`).
-                provenance_kind=row.provenance_kind,
-                created_by=row.created_by,
-                producer_run_id=artifact.run_id,
-                producer_tool=artifact.artifact_type,
-                producer_model=artifact.model,
-                derived_from_artifact_id=artifact.id,
-                read_from_rendition_id=row.anchor.rendition_id,
-                char_positions=positions if positions and len(positions) == len(text) else None,
-            )
-        )
+    # What KIND of reading a converted box's words are, and the reading itself: the one builder the backfill of
+    # rows converted before this wrote readings shares (`source.store.authoritative-record`, #8185).
+    kind = converted_reading_kind(db, artifact)
+    readings = [
+        converted_reading(artifact, row, read.text, kind, boxes[read.box_index].metadata.get("char_positions"))
+        for row, read in zip(rows, segment_reads)
+        if read.text
+    ]
     if readings:
         # ONE batch, for the same reason the rows are: a dense page is 20,000
         # segments and therefore 20,000 readings, and they must commit with the

@@ -312,7 +312,7 @@ class TestUndoOfACombinePutsThePageBack:
         _edit(client, artifact.id, {"op": "combine", "indices": [2, 3, 4]})
         combined = self._seam(client, doc.id)
         assert len(combined["segments"]) == len(before["segments"]) - 2
-        assert any(s["text"] == "w2\nw3\nw4" for s in combined["segments"])
+        assert any(s["text"] == "w2 w3 w4" for s in combined["segments"]), "the merge's joined reading, the one answer"
 
         self._undo_latest(db, client)
         after_undo = self._seam(client, doc.id)

@@ -92,3 +92,59 @@ class TestAConvertedPageReadsOnlyItsSegments:
         db.save(kept)
 
         assert _served(client, doc.id) == served
+
+    def test_a_converted_line_with_no_reading_shows_no_words_rather_than_the_artifacts(self, client, db, monkeypatch):
+        from fichero_server.models import ContentRepresentation
+
+        doc, _ = _page(db)
+        _convert(db, monkeypatch)
+        first = _served(client, doc.id)[0][0]
+        for reading in db.query(ContentRepresentation, segment_id=first):
+            db.delete(reading)
+        assert [row[5] for row in _served(client, doc.id)] == [None, "quinto die"], \
+            "the line's words are its readings; the artifact's box is not a second home for them"
+
+
+def _converted_before_readings(db) -> tuple[Document, list[Segment]]:
+    """A page converted the way conversion ran before it wrote readings (slice 8b): rows, no readings. Its first row
+    combined both boxes, so its words are the two boxes' joined."""
+    from fichero_server.models.segments import rows_from_reads, segments_from_result
+
+    doc, artifact = _page(db)
+    pass_row, rows = rows_from_reads(*segments_from_result(
+        document_id=doc.id, artifact_id=artifact.id, result=artifact.ocr_geometry, provider=artifact.provider,
+        model=artifact.model, run_id=artifact.run_id, created_at=artifact.created_at,
+        artifact_type=artifact.artifact_type))
+    rows[0].metadata = {**rows[0].metadata, "member_box_indexes": [0, 1]}
+    db.save(pass_row)
+    db.save_many(rows)
+    artifact.geometry_superseded_by_pass_id = pass_row.id
+    db.save(artifact)
+    return doc, rows
+
+
+class TestRowsConvertedBeforeReadingsGetThem:
+    def test_each_row_gets_its_words_as_a_reading_once(self, client, db):
+        from fichero_server.maintenance.converted_readings import record_missing_readings
+        from fichero_server.models import ContentRepresentation
+
+        doc, rows = _converted_before_readings(db)
+        assert [row[5] for row in _served(client, doc.id)] == [None, None], "no reading: the route shows no words"
+
+        assert record_missing_readings(db) == 2
+        readings = {rep.segment_id: rep for rep in db.query(ContentRepresentation, document_id=doc.id)}
+        assert readings[rows[0].id].content == "Anno domini\nquinto die", "a combined row: its members' words joined"
+        assert readings[rows[1].id].content == "quinto die"
+        [artifact] = db.query(Artifact, document_id=doc.id)
+        assert {(rep.kind, rep.derived_from_artifact_id) for rep in readings.values()} == {("transcription", artifact.id)}
+        assert [row[5] for row in _served(client, doc.id)] == ["Anno domini\nquinto die", "quinto die"]
+        assert record_missing_readings(db) == 0, "marked done: a later open reads one setting"
+
+    def test_an_open_records_them(self, client, db, monkeypatch):
+        from fichero_server.maintenance import conversion_on_open
+
+        doc, _ = _converted_before_readings(db)
+        monkeypatch.setenv("FICHERO_CONVERSION_START_DELAY_SECONDS", "0")
+        monkeypatch.setattr("fichero_server.maintenance.project_conversion.convert_project", lambda *_a, **_k: None)
+        conversion_on_open._run(db, db.path.parent, __import__("threading").Event())
+        assert [row[5] for row in _served(client, doc.id)] == ["Anno domini\nquinto die", "quinto die"]
