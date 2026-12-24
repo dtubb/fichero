@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from PIL import Image
 
-from fichero_server.llm import kraken_runtime, region_lines
+from fichero_server.llm import region_lines
 
 
 def _region(rid: str, x: float, y: float, w: float, h: float) -> dict:
