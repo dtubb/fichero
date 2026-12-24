@@ -14,11 +14,6 @@ let package = Package(
         ),
     ],
     dependencies: [
-        // Below 1.13.0 until apple/swift-openapi-generator#947 ships: 1.13 emits `public import` in every generated file
-        // and the protocol-only Types.swift warns UnusedImportAccess four times (#968). Lift the cap and re-baseline the
-        // generated bucket of check_swift_compiler_warning_ratchet in one commit
-        // (spec code-org.ratchet.generated-warnings-fixed-at-source).
-        .package(url: "https://github.com/apple/swift-openapi-generator", "1.6.0"..<"1.13.0"),
         .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.7.0"),
         .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.0.0"),
         .package(url: "https://github.com/apple/swift-http-types", from: "1.0.0"),
@@ -45,9 +40,10 @@ let package = Package(
                 .product(name: "AsyncHTTPClient", package: "async-http-client"),
                 .product(name: "NIOPosix", package: "swift-nio"),
             ],
-            plugins: [
-                .plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")
-            ]
+            // Client.swift and Types.swift under Generated/ are committed output of the pinned generator in
+            // tools/openapi-generator (tools/openapi-generator/regenerate.sh); no build step writes them. The
+            // contract and generator config are its inputs, not resources.
+            exclude: ["openapi.json", "openapi-generator-config.yaml"]
         ),
         .testTarget(
             name: "FicheroAPIClientTests",
