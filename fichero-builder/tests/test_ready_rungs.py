@@ -54,3 +54,12 @@ def test_a_diff_over_the_bound_is_not_ready_with_its_size(tmp_path):
 def test_the_ladders_own_ready_rung_skips_both_since_it_runs_them_itself(tmp_path):
     rc, out = _ready(tmp_path, {f"pkg/f{i}.txt": "x\n" for i in range(30)}, env={"FICHERO_LADDER_RUNGS": "1"})
     assert rc == 0, out
+
+
+def test_the_ladders_ready_rung_passes_the_skip_since_its_own_rungs_follow(monkeypatch, tmp_path):
+    from fichero_builder import check_tool
+    seen = {}
+    monkeypatch.setattr(check_tool, "_run", lambda name, argv, root, t, cfg, extra=None, **k: seen.update(name=name, extra=extra) or {"ok": True})
+    check_tool.ready(tmp_path, check_tool.Config(ready=("scripts/lane_ready_check.sh", "--no-guards", "HEAD")))
+    assert seen == {"name": "ready", "extra": {"FICHERO_LADDER_RUNGS": "1"}}
+    assert {"diff-bound", "spec-touched"} <= set(check_tool.RUNGS), "the ladder runs both rungs itself"

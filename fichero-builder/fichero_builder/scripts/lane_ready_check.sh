@@ -17,7 +17,8 @@ run_lint() {  # $1 = ruff|swiftlint, file names on stdin: the ratchet runs from 
   rm -rf "$d"; return $rc
 }
 
-pick_py() {  # tomllib is Python 3.11+: the system python3 may be older, so take the first interpreter that has it
+pick_py() {  # tomllib is Python 3.11+: the system python3 may be older, so take the first interpreter that has it (run_fast_guards keeps
+  # its own copy of this loop: a test cuts that function out of this file and runs it alone)
   local py
   for py in "${FICHERO_PYTHON_BIN:-}" python3.13 python3.12 python3.11 python3; do
     [ -n "$py" ] && command -v "$py" >/dev/null && "$py" -c 'import tomllib' 2>/dev/null && { echo "$py"; return 0; }; done
@@ -42,7 +43,11 @@ PYEOF
 }
 
 run_fast_guards() {  # prints each red guard with its output tail; returns 1 if any is red
-  local py; py=$(pick_py) || { echo "FAIL: no python with tomllib (3.11+) to read pipeline/projects/fichero.toml"; return 1; }
+  # tomllib is Python 3.11+: the system python3 may be older, so take the first interpreter that has it
+  local py
+  for py in "${FICHERO_PYTHON_BIN:-}" python3.13 python3.12 python3.11 python3; do
+    [ -n "$py" ] && command -v "$py" >/dev/null && "$py" -c 'import tomllib' 2>/dev/null && break; py=""; done
+  [ -n "$py" ] || { echo "FAIL: no python with tomllib (3.11+) to read pipeline/projects/fichero.toml"; return 1; }
   "$py" - <<'PYEOF'
 import glob, os, subprocess, sys, tomllib
 cfg = tomllib.load(open("pipeline/projects/fichero.toml", "rb"))
