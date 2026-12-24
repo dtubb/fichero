@@ -1797,7 +1797,7 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   rung that gets the lock meanwhile lets it go at once, with one `check` row `build-lock-yield`, and tries again. A wait file
   of a process that is gone is removed. `Procs.build_free` (`local.train.second-train-on-the-first`) is true only when no
   build holds the lock and no train waits for it. After a train's rung under the lock it leaves a `-linger` file, and for
-  `TRAIN_LINGER_S` (15 s, #8279; was 180 s) after that a lane's build rung still yields. With no `[check].build_lock` both are as before. On whenever the train
+  `TRAIN_LINGER_S` (15 s, #8279; was 180 s) after that a lane's build rung still yields. *Built (#8306):* the background Swift probe and canary hold the lock as `swift-probe` and `swift-canary`, and a holder with no ladder key is named by its thread, never `unnamed`; both wait in line behind a waiting train. *Test:* test_lock_holder_names.py. With no `[check].build_lock` both are as before. On whenever the train
   runs (no key). Tests: `fichero-builder/tests/test_heavy_lock.py::test_a_train_waiting_for_the_build_lock_builds_before_a_lane_that_waited_longer`, `fichero-builder/tests/test_heavy_lock.py::test_a_second_train_sees_the_build_runner_busy_while_a_build_holds_the_lock`, `fichero-builder/tests/test_heavy_lock.py::test_after_a_trains_rung_its_next_swift_rung_goes_before_a_checks_build_for_train_linger_s`, `fichero-builder/tests/test_heavy_lock.py::test_a_trains_linger_holds_the_build_lock_for_15_s_by_default`. Serves: fast.
 
 #### Hosted CI in the flow: the train's candidate is checked on GitHub Actions and Xcode Cloud (owner 2026-11-26, #6589)
