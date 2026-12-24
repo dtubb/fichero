@@ -1165,3 +1165,23 @@ def test_a_newer_row_that_ran_nothing_does_not_erase_a_machines_earlier_runner_f
 def test_a_runner_fault_row_with_a_malformed_timestamp_benches_nothing_and_raises_nothing(state):
     journal.append("check", rung="swift-tests", runner="imac:~/g", state="not-run", runner_fault=True, reason="x", ts="not a time")
     assert check_tool.swift_benched() == {}
+
+
+def test_a_runner_the_train_marks_dead_keeps_the_trains_reason_for_the_next_rungs_not_run(state, monkeypatch):
+    """#8559 review: train.mark_infra (here a stuck Swift run in an infra train) marks its runner dead; the reason must survive to the
+    next rung, which refuses the runner as "marked down: <reason>" and names it in its NOT RUN, never "no reason was recorded"."""
+    from fichero_builder import runner_wait
+    r, pinned, base = _repo(state)
+    monkeypatch.setattr(runner_wait, "WHY", {})
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+    monkeypatch.setattr(check_tool, "swift_tests", lambda tree, cfg, only=(), timeout_s=None: {"ok": False, "skipped": False, "not_run": True, "stuck": "idle",
+                        "results": [], "stdout_tail": "NOT RUN: the Swift tests stopped: idle; waits on: pid 9 U 0.4% ld"})
+    rung = train.real_runners(r, "integration", str(pinned), "t-1", base=base, infra=True, deadline=time.time() + 3600)[1]
+    assert rung("swift-tests", base, only=["FicheroTests/ATests"])[0] is False
+    (dead,) = check_tool._DEAD
+    assert "waits on: pid 9" in runner_wait.WHY.get(dead, ""), runner_wait.WHY
+    cfg = check_tool.Config(remote=dead, remotes=(dead,))
+    assert check_tool.refusal(cfg, dead, {}, time.time(), need_row=False).startswith("marked down: NOT RUN: the Swift tests stopped")
+    assert "waits on: pid 9" in runner_wait.why([dead], [])
