@@ -571,7 +571,7 @@ def fichero_agent_memory_create_note(
     actor: Annotated[dict[str, Any], Field(description='Who wrote the agent note — explicit, transparent attribution (#2152).')],
     body: Annotated[str, Field(description='Body.')],
     kind: Annotated[Optional[str], Field(description='Kind.')] = None,
-    source_anchor: Annotated[dict[str, Any], Field(description='User-visible provenance anchor for AI working-memory notes (#2152).')],
+    source_anchor: Annotated[Any, Field(description='Source Anchor.')],
     tags: Annotated[Optional[list[Any]], Field(description='Tags.')] = None,
 ) -> Any:
     'Create Agent Note\n\nRoute: POST /api/agent-memory (toolset `agent-memory`; changes data, as the agent account when one exists).'
@@ -600,7 +600,7 @@ def fichero_agent_memory_patch_note(
     actor: Annotated[Optional[dict[str, Any]], Field(description='Who wrote the agent note — explicit, transparent attribution (#2152).')] = None,
     body: Annotated[Optional[str], Field(description='Body.')] = None,
     kind: Annotated[Optional[str], Field(description='Kind.')] = None,
-    source_anchor: Annotated[Optional[dict[str, Any]], Field(description='User-visible provenance anchor for AI working-memory notes (#2152).')] = None,
+    source_anchor: Annotated[Optional[Any], Field(description='Source Anchor.')] = None,
     tags: Annotated[Optional[list[Any]], Field(description='Tags.')] = None,
 ) -> Any:
     'Patch Agent Note\n\nRoute: PATCH /api/agent-memory/{note_id} (toolset `agent-memory`; changes data, as the agent account when one exists).'

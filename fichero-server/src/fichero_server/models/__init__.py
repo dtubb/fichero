@@ -1513,7 +1513,7 @@ class DocumentNote(BaseModel):
 
 
 class AgentNoteSourceAnchor(BaseModel):
-    """User-visible provenance anchor for AI working-memory notes (#2152)."""
+    """An agent note's OLD anchor (#2152): read and converted to a `SourceAnchor` for one release (#8185)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -1542,7 +1542,7 @@ class AgentNote(BaseModel):
 
     id: str = Field(default_factory=_new_id)
     body: str
-    source_anchor: AgentNoteSourceAnchor
+    source_anchor: SourceAnchor | AgentNoteSourceAnchor = Field(union_mode="left_to_right")
     actor: AgentNoteActor
     kind: str | None = None
     tags: list[str] = Field(default_factory=list)

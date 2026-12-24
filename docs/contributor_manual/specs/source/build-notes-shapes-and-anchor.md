@@ -90,6 +90,10 @@ note above document level is deliberate, not an accident to be tidied away.
 
 Nothing is owed here. If notes ever genuinely move to documents, this becomes a real contract
 change and needs its own slice.
+**Superseded by the manager ruling of 2026-12-24 (#8185, `source.builds-on-the-anchor`):** notes now take a
+`SourceAnchor`, and `SourceAnchor.document_id` stays required: a note on a case file is a page-less anchor on the
+case file's folder, which is a document, with the case file kept as an extra field. The old shape is accepted and
+converted for one release.
 
 ### A segment's picture, cut to its shape
 

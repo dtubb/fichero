@@ -8751,16 +8751,13 @@ class Database(DatabaseEmbeddingMixin):
             # come back as raw JSON strings and fail Pydantic validation
             # on load. Save side already JSON-encodes BaseModel via the
             # `_json_safe` recursion in `Database.save`; this is the
-            # symmetric read-side handling.
+            # symmetric read-side handling. The dict is typed by the row's own validation, which also tries each
+            # model of a union in turn (`AgentNote.source_anchor`, #8185) where the first alone would refuse a row.
             elif kind == "model":
                 if isinstance(value, str):
                     try:
                         parsed = json.loads(value)
-                        result[name] = (
-                            annotation.model_validate(parsed)
-                            if isinstance(parsed, dict)
-                            else value
-                        )
+                        result[name] = parsed if isinstance(parsed, dict) else value
                     except (json.JSONDecodeError, TypeError):
                         result[name] = value
                 else:

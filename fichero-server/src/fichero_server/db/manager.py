@@ -337,6 +337,15 @@ class DatabaseManager:
                     except Exception:
                         logger.exception("Packed word index could not be backfilled")
 
+                    # Agent notes stored with the old anchor shape are anchored on the source (#8185), once.
+                    try:
+                        from fichero_server.maintenance.agent_note_anchors import migrate_agent_note_anchors
+
+                        if moved := migrate_agent_note_anchors(db):
+                            logger.info("Agent notes: %d anchor(s) moved onto the source", moved)
+                    except Exception:
+                        logger.exception("Agent note anchors could not be migrated")
+
                     # The text a reading's document field lost to the artifact's provenance: a background job, never in the open
                     # (queue_if_needed reads one setting and never raises).
                     from fichero_server.maintenance import image_marker_repair

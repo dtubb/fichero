@@ -1232,7 +1232,7 @@ def register_generated_openapi_commands(
         actor: str = typer.Option(..., '--actor', help='Who wrote the agent note — explicit, transparent attribution (#2152). JSON.'),
         body_2: str = typer.Option(..., '--body', help='Body.'),
         kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
-        source_anchor: str = typer.Option(..., '--source-anchor', help='User-visible provenance anchor for AI working-memory notes (#2152). JSON.'),
+        source_anchor: str = typer.Option(..., '--source-anchor', help='Source Anchor. JSON.'),
         tags: Optional[list[str]] = typer.Option(None, '--tags', help='Tags. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
     ) -> None:
         """Create Agent Note (POST /api/agent-memory)."""
@@ -1249,7 +1249,7 @@ def register_generated_openapi_commands(
                 "actor": {'properties': {'actor_id': {'type': 'string', 'title': 'Actor Id'}, 'model_name': {'type': 'string', 'nullable': True, 'title': 'Model Name'}, 'run_id': {'type': 'string', 'nullable': True, 'title': 'Run Id'}}, 'type': 'object', 'required': ['actor_id'], 'title': 'AgentNoteActor', 'description': 'Who wrote the agent note — explicit, transparent attribution (#2152).', 'x-cli-required': True},
                 "body": {'type': 'string', 'title': 'Body', 'x-cli-required': True},
                 "kind": {'type': 'string', 'nullable': True, 'title': 'Kind', 'x-cli-required': False},
-                "source_anchor": {'properties': {'document_id': {'type': 'string', 'nullable': True, 'title': 'Document Id'}, 'page_id': {'type': 'string', 'nullable': True, 'title': 'Page Id'}, 'expediente': {'type': 'string', 'nullable': True, 'title': 'Expediente'}, 'page_label': {'type': 'string', 'nullable': True, 'title': 'Page Label'}, 'char_start': {'type': 'integer', 'nullable': True, 'title': 'Char Start'}, 'char_end': {'type': 'integer', 'nullable': True, 'title': 'Char End'}}, 'type': 'object', 'title': 'AgentNoteSourceAnchor', 'description': 'User-visible provenance anchor for AI working-memory notes (#2152).', 'x-cli-required': True},
+                "source_anchor": {'anyOf': [{'$ref': '#/components/schemas/SourceAnchor-Input', 'description': 'Where the segment sits on the page: a box or polygon in page coordinates.'}, {'$ref': '#/components/schemas/AgentNoteSourceAnchor'}], 'title': 'Source Anchor', 'x-cli-required': True},
                 "tags": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Tags', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
@@ -1289,7 +1289,7 @@ def register_generated_openapi_commands(
         actor: Optional[str] = typer.Option(None, '--actor', help='Who wrote the agent note — explicit, transparent attribution (#2152). JSON.'),
         body_2: Optional[str] = typer.Option(None, '--body', help='Body.'),
         kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
-        source_anchor: Optional[str] = typer.Option(None, '--source-anchor', help='User-visible provenance anchor for AI working-memory notes (#2152). JSON.'),
+        source_anchor: Optional[str] = typer.Option(None, '--source-anchor', help='Source Anchor. JSON.'),
         tags: Optional[list[str]] = typer.Option(None, '--tags', help='Tags. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
     ) -> None:
         """Patch Agent Note (PATCH /api/agent-memory/{note_id})."""
@@ -1306,7 +1306,7 @@ def register_generated_openapi_commands(
                 "actor": {'properties': {'actor_id': {'type': 'string', 'title': 'Actor Id'}, 'model_name': {'type': 'string', 'nullable': True, 'title': 'Model Name'}, 'run_id': {'type': 'string', 'nullable': True, 'title': 'Run Id'}}, 'type': 'object', 'required': ['actor_id'], 'title': 'AgentNoteActor', 'description': 'Who wrote the agent note — explicit, transparent attribution (#2152).', 'x-cli-required': False},
                 "body": {'type': 'string', 'nullable': True, 'title': 'Body', 'x-cli-required': False},
                 "kind": {'type': 'string', 'nullable': True, 'title': 'Kind', 'x-cli-required': False},
-                "source_anchor": {'properties': {'document_id': {'type': 'string', 'nullable': True, 'title': 'Document Id'}, 'page_id': {'type': 'string', 'nullable': True, 'title': 'Page Id'}, 'expediente': {'type': 'string', 'nullable': True, 'title': 'Expediente'}, 'page_label': {'type': 'string', 'nullable': True, 'title': 'Page Label'}, 'char_start': {'type': 'integer', 'nullable': True, 'title': 'Char Start'}, 'char_end': {'type': 'integer', 'nullable': True, 'title': 'Char End'}}, 'type': 'object', 'title': 'AgentNoteSourceAnchor', 'description': 'User-visible provenance anchor for AI working-memory notes (#2152).', 'x-cli-required': False},
+                "source_anchor": {'oneOf': [{'$ref': '#/components/schemas/SourceAnchor-Input', 'description': 'Where the segment sits on the page: a box or polygon in page coordinates.'}, {'$ref': '#/components/schemas/AgentNoteSourceAnchor'}], 'nullable': True, 'title': 'Source Anchor', 'x-cli-required': False},
                 "tags": {'items': {'type': 'string'}, 'type': 'array', 'nullable': True, 'title': 'Tags', 'x-cli-required': False},
             }, required=True)
             return client.request("PATCH", endpoint_path, params=params, json=payload)

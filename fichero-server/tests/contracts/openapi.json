@@ -65132,7 +65132,16 @@
             "title": "Body"
           },
           "source_anchor": {
-            "$ref": "#/components/schemas/AgentNoteSourceAnchor"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAnchor-Output",
+                "description": "Where the segment sits on the page: a box or polygon in page coordinates."
+              },
+              {
+                "$ref": "#/components/schemas/AgentNoteSourceAnchor"
+              }
+            ],
+            "title": "Source Anchor"
           },
           "actor": {
             "$ref": "#/components/schemas/AgentNoteActor"
@@ -65201,7 +65210,16 @@
             "title": "Body"
           },
           "source_anchor": {
-            "$ref": "#/components/schemas/AgentNoteSourceAnchor"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAnchor-Input",
+                "description": "Where the segment sits on the page: a box or polygon in page coordinates."
+              },
+              {
+                "$ref": "#/components/schemas/AgentNoteSourceAnchor"
+              }
+            ],
+            "title": "Source Anchor"
           },
           "actor": {
             "$ref": "#/components/schemas/AgentNoteActor"
@@ -65255,8 +65273,17 @@
             "title": "Body"
           },
           "source_anchor": {
-            "$ref": "#/components/schemas/AgentNoteSourceAnchor",
-            "nullable": true
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceAnchor-Input",
+                "description": "Where the segment sits on the page: a box or polygon in page coordinates."
+              },
+              {
+                "$ref": "#/components/schemas/AgentNoteSourceAnchor"
+              }
+            ],
+            "nullable": true,
+            "title": "Source Anchor"
           },
           "actor": {
             "$ref": "#/components/schemas/AgentNoteActor",
@@ -65314,7 +65341,7 @@
         },
         "type": "object",
         "title": "AgentNoteSourceAnchor",
-        "description": "User-visible provenance anchor for AI working-memory notes (#2152)."
+        "description": "An agent note's OLD anchor (#2152): read and converted to a `SourceAnchor` for one release (#8185)."
       },
       "AgentWorkspace": {
         "properties": {

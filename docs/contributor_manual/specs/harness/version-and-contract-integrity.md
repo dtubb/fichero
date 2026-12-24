@@ -191,6 +191,10 @@ sees known fields — so "blind" and "satisfied" cannot look alike.
 Related ruling, `#5044`: `AgentNoteSourceAnchor` is **kept** and the spec corrected. The
 "subset" claim is a factual error, and anchoring a note to a page or expediente with no
 document is deliberate. `SourceAnchor.document_id` stays required.
+**Superseded by the manager ruling of 2026-12-24 (#8185, `source.builds-on-the-anchor`):** notes now take a
+`SourceAnchor`, and `SourceAnchor.document_id` stays required: a note on a case file is a page-less anchor on the
+case file's folder, which is a document, with the case file kept as an extra field. The old shape is accepted and
+converted for one release.
 
 ## Triaged from the backlog (2026-10-04)
 - `contract.no-interpolated-api-paths` — **[GAP]** (#4526) the ~60 interpolated "/api/..." strings sent through requestData in EntityService+* and ImageEditingService are replaced by generated typed operations. Not yet: on 2026-12-03, 88 `endpointData(path: "/api/…")` calls remain, most in `EntityService+KnowledgeGraph.swift` and `EntityService+Claims.swift`; #1406 asked the same and closes as its duplicate.

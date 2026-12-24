@@ -499,6 +499,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/loaders/unified.py
 $(SRCROOT)/../fichero-server/src/fichero_server/loaders/xlsx_reader.py
 $(SRCROOT)/../fichero-server/src/fichero_server/loaders/xmp_loader.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/__init__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/maintenance/agent_note_anchors.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/conversion_on_open.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/converted_readings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/maintenance/image_marker_repair.py

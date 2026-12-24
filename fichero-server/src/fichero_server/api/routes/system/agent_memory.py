@@ -21,13 +21,17 @@ from fichero_server.models import (
     Document,
     DocType,
 )
+from fichero_server.models.anchors import SourceAnchor
+
+#: A note's anchor: a `SourceAnchor`, or the old shape, accepted and converted for one release (#8185).
+NoteAnchor = SourceAnchor | AgentNoteSourceAnchor
 
 router = APIRouter(prefix="/agent-memory")
 
 
 class AgentNoteCreateRequest(BaseModel):
     body: str
-    source_anchor: AgentNoteSourceAnchor
+    source_anchor: NoteAnchor = Field(union_mode="left_to_right")
     actor: AgentNoteActor
     kind: str | None = None
     tags: list[str] = Field(default_factory=list)
@@ -35,7 +39,7 @@ class AgentNoteCreateRequest(BaseModel):
 
 class AgentNotePatchRequest(BaseModel):
     body: str | None = None
-    source_anchor: AgentNoteSourceAnchor | None = None
+    source_anchor: NoteAnchor | None = Field(default=None, union_mode="left_to_right")
     actor: AgentNoteActor | None = None
     kind: str | None = None
     tags: list[str] | None = None
@@ -54,14 +58,14 @@ class AgentNoteRestoreParams(BaseModel):
     snapshot: dict = Field(description="AgentNote.model_dump snapshot")
 
 
-def _anchor_document_ids(anchor: AgentNoteSourceAnchor | None) -> list[str]:
+def _anchor_document_ids(anchor: NoteAnchor | None) -> list[str]:
     if anchor is None:
         return []
     return [doc_id for doc_id in {anchor.document_id, anchor.page_id} if doc_id]
 
 
-def _validate_anchor(db: Database, anchor: AgentNoteSourceAnchor) -> None:
-    if not any([anchor.document_id, anchor.page_id, anchor.expediente]):
+def _validate_anchor(db: Database, anchor: NoteAnchor) -> None:
+    if not any([anchor.document_id, anchor.page_id, getattr(anchor, "expediente", None)]):
         raise HTTPException(
             status_code=422,
             detail="source_anchor must include document_id, page_id, or expediente",
@@ -90,9 +94,20 @@ def _validate_anchor(db: Database, anchor: AgentNoteSourceAnchor) -> None:
             raise HTTPException(400, f"Document {anchor.page_id} is not a page")
 
 
+def _converted(db: Database, anchor: NoteAnchor) -> SourceAnchor:
+    """The anchor as a `SourceAnchor`, placed on its line where its span lies in one (`note_anchor`, #8185)."""
+    from fichero_server.maintenance.agent_note_anchors import CaseFileNotFound, note_anchor
+
+    try:
+        return note_anchor(db, anchor)
+    except CaseFileNotFound as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 def create_agent_note_impl(db: Database, request: AgentNoteCreateRequest) -> AgentNote:
     _validate_anchor(db, request.source_anchor)
     note = AgentNote(**request.model_dump())
+    note.source_anchor = _converted(db, request.source_anchor)
     db.save(note)
     return note
 
@@ -107,14 +122,10 @@ def patch_agent_note_impl(
         raise HTTPException(404, f"Agent note not found: {note_id}")
     before = note.model_dump(mode="json")
     updates = request.model_dump(exclude_unset=True)
-    next_anchor = (
-        AgentNoteSourceAnchor.model_validate(updates["source_anchor"])
-        if "source_anchor" in updates
-        else note.source_anchor
-    )
+    next_anchor = request.source_anchor if "source_anchor" in updates else note.source_anchor
     _validate_anchor(db, next_anchor)
     if "source_anchor" in updates:
-        updates["source_anchor"] = next_anchor
+        updates["source_anchor"] = _converted(db, next_anchor)
     if "actor" in updates:
         updates["actor"] = AgentNoteActor.model_validate(updates["actor"])
     for field, value in updates.items():
@@ -199,7 +210,7 @@ async def list_agent_notes(
     if page_id is not None:
         rows = [row for row in rows if row.source_anchor.page_id == page_id]
     if expediente is not None:
-        rows = [row for row in rows if row.source_anchor.expediente == expediente]
+        rows = [row for row in rows if getattr(row.source_anchor, "expediente", None) == expediente]
     rows.sort(key=lambda row: row.updated_at, reverse=True)
     return AgentNoteListResponse(items=rows, count=len(rows))
 
