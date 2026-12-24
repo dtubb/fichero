@@ -1039,7 +1039,7 @@ def roadmap_refresh() -> None:
     from fichero_builder import burn, eta
     try:
         today = time.strftime("%Y-%m-%d")
-        rows = journal.rows()
+        rows = journal.roadmap_rows()  # the full 90 days, not the row cap (#8550)
         try:  # builder-console.roadmap.eta: each phase too, once roadmap.yaml can be read
             from fichero_builder import roadmap
             groups = roadmap.groups(roadmap.load(ROOT))

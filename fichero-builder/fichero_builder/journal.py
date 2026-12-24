@@ -105,6 +105,14 @@ def velocity_rows() -> list[dict]:
     return list(heapq.merge(other, read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP), key=lambda r: r.get("ts", "")))
 
 
+def roadmap_rows(days: int = 90) -> list[dict]:
+    """The Roadmap's rows: the `landed` queue rows, `eta` rows and applied `burn-verdict` rows of the last `days` days, a time window and no row
+    cap (#8550: the 100,000-row cap of `rows()` cut the page's 90 days short). Few rows: only those three kinds are kept, parsed or cached."""
+    cut = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - days * 86400))
+    keep = lambda r: (r.get("event") == "queue" and r.get("state") == "landed") or r.get("event") in ("eta", "burn-verdict")  # noqa: E731
+    return [r for r in read_cached(markers=(b'"event": "queue"', b'"event": "eta"', b'"event": "burn-verdict"'), keep=keep) if r.get("ts", "") >= cut]
+
+
 def cost_rows() -> list[dict]:
     """The `cost` rows (spend today and this week), cached and capped."""
     return read_cached(markers=(b'"event": "cost"',), cap=ROWS_CAP)

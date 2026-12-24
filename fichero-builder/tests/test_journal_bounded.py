@@ -78,3 +78,17 @@ def test_the_tick_path_readers_never_read_the_whole_file(state, monkeypatch):
     assert not any(r.get("state") == "velocity-error" for r in journal.rows() + journal.read_cached(markers=(b'"velocity-error"',)))
     assert run._spent_today("n") >= 0.0
     assert run._spent_week("p") >= 0.0
+
+
+def test_the_roadmap_keeps_a_90_day_old_landing_past_the_row_cap(state):
+    day = lambda n: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - n * 86400))  # noqa: E731
+    with journal.path().open("w") as f:
+        for ts, ev in ((day(89), {"event": "queue", "lane": "l", "state": "landed"}), (day(120), {"event": "queue", "lane": "l", "state": "landed"}),
+                       (day(60), {"event": "eta", "p50": {}})):
+            f.write(json.dumps({"ts": ts, **ev}, sort_keys=True) + "\n")
+        for i in range(2000):  # more recent rows than ROWS_CAP: rows() drops the 89-day-old landing
+            f.write(json.dumps({"ts": day(1), "event": "check", "i": i}, sort_keys=True) + "\n")
+    assert not any(r.get("state") == "landed" for r in journal.rows()), "the row cap cuts it"
+    got = journal.roadmap_rows()
+    assert [r["ts"] for r in got if r["event"] == "queue"] == [day(89)]
+    assert any(r["event"] == "eta" for r in got) and all(r["ts"] >= day(91) for r in got), "inside 90 days, nothing older"

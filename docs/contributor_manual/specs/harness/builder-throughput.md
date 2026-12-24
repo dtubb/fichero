@@ -388,6 +388,8 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   `journal.read()`. Test: `fichero-builder/tests/test_journal_bounded.py` (`test_cached_rows_stay_under_the_cap_over_many_ticks_and_renders`,
   `test_a_cap_keeps_the_newest_rows_and_new_bytes_still_parse`, `test_the_rendered_rows_are_in_time_order`,
   `test_the_tick_path_readers_never_read_the_whole_file`).
+  The Roadmap keeps its full 90 days: `journal.roadmap_rows()` reads only `landed` queue, `eta` and `burn-verdict` rows by a 90-day time window, never the row cap.
+  Test: `test_the_roadmap_keeps_a_90_day_old_landing_past_the_row_cap`.
   Decisions: bounded journal cache, owner 2026-12-23 (#8550).
 - `local.flow.blocked-is-seen-and-holds-what-depends` [GAP] (#7762) — this corrects
   `local.speed.blocked-is-set-aside`, which parks with no word to anyone. A turn is BLOCKED only when the turn's last
