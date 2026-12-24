@@ -235,10 +235,12 @@ def spec_state(lanes: list[dict], ref: str) -> str:
 def sweep(root, ask=None) -> list[str]:
     """One pass over the queue; returns one line per act (`lane step: action`)."""
     ask, branch, rows, out, costly, left = ask or answer_session._ask, client.land_branch(root), journal.read(), [], 0, 0
-    alerts, tried, finished = {}, {}, set()
+    alerts, tried, finished, uncovered = {}, {}, set(), set()
     for r in rows:
         if r.get("event") == "alert":
             alerts[(r.get("lane"), r.get("step"))] = r
+            if r.get("what", "").startswith(waiting.QUESTION_HEADS[1]):  # the answer session found no ruling and passed it to the manager (#8491)
+                uncovered.add((r.get("lane"), r.get("step")))
         elif r.get("event") == "sweep-parked" and r.get("ok"):
             tried.setdefault((r.get("lane"), r.get("step")), []).append(r.get("action"))
     lanes = queue.load()
@@ -332,8 +334,9 @@ def sweep(root, ask=None) -> list[str]:
                 question = findings_of(lane["id"], s) or text.strip()
                 asked = {"id": (a or {}).get("id", ""), "lane": lane["id"], "step": s["step"], "what": (a or {}).get("what") or s.get("why", ""),
                          "evidence": (a or {}).get("evidence", "")}
-                # a question the answer session already found no ruling for, or a second time round: straight to the spec writer
-                verb, said = ("none", "") if "spec" in facts["tried"] or s.get("why", "").startswith("no ruling covers") else answer_from_specs(root, asked, s, ask)
+                # a question the answer session already found no ruling for (its alert to the manager, or an older park's why), or a second
+                # time round: straight to the spec writer
+                verb, said = ("none", "") if "spec" in facts["tried"] or key in uncovered or s.get("why", "").startswith("no ruling covers") else answer_from_specs(root, asked, s, ask)
                 if verb != "none":
                     ok = _retry(lane["id"], s, a, said, verb)
                     row(*key, "spec", ok, f"answered from the specs ({verb}): {said}")

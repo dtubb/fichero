@@ -224,6 +224,21 @@ def test_an_alert_a_rule_covers_is_answered_by_the_rule(repo):
     assert the()["state"] == "queued" and "test_q.py::test_one" in Path(the()["resume_brief"]).read_text(), "the train's findings are attached"
 
 
+def test_a_question_the_answer_session_passed_to_the_manager_is_not_asked_again_once_parked(repo):
+    """local.queue.auto-answer-questions (#8491, review of 7ab4e77): an uncovered question is an alert "for the manager: no ruling
+    covers the question; ..." and the step stays blocked; parked by the manager later, its `why` is the manager's, so the sweep knows
+    it by that alert and goes straight to a spec writer, never asking the answer session the same question again."""
+    step(repo, "1.3", state="parked", why="parked by the manager")
+    queue.alert("a", "1.3", "for the manager: no ruling covers the question; which size?", "", ["send-back", "retry", "park"])
+    prompts = []
+
+    def ask(root, prompt, model):
+        prompts.append(prompt)
+        return "ACTION: send-back\nTEXT: medium (docs/contributor_manual/specs/x.md line 3)"
+    assert sweep_parked.sweep(repo / "root", ask=ask) == ["a 1.3: spec-step"]
+    assert prompts == [], "the answer session already found no ruling: not asked again"
+
+
 def test_a_question_is_answered_from_the_specs_or_a_spec_step_is_queued_and_waited_for(repo):
     step(repo, state="blocked", waiting="is the canvas in scope?", why="WAITING: is the canvas in scope?")
     step(repo, "1.2", state="parked", why="no ruling covers the question: which colour?")
