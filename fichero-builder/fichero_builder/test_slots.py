@@ -8,13 +8,17 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import os
+import shlex
+import stat
 import subprocess
 import sys
 import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 WAIT_SAY_S = 30.0
 POLL_S = 1.0
+_installed: set[tuple[str, int]] = set()  # wrappers already written by this process
 
 
 def _holders(d: Path, n: int) -> str:
@@ -27,17 +31,22 @@ def _holders(d: Path, n: int) -> str:
 
 
 @contextlib.contextmanager
-def slot(d, n: int, what: str, say=lambda s: print(s, file=sys.stderr, flush=True), clock=time.time, sleep=time.sleep):
+def slot(d, n: int, what: str, say: Callable[[str], object] = lambda s: print(s, file=sys.stderr, flush=True),
+         clock: Callable[[], float] = time.time, sleep: Callable[[float], object] = time.sleep) -> Iterator[int]:
     """One of `n` slots under `d`, held for the block; waits (and says so) while all are taken."""
     d = Path(d)
     d.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(OSError):
-        d.chmod(0o777)
+        d.chmod(0o1777)  # sticky: the jail user cannot remove or rename the owner's slot files
     t0 = last = clock()
     first = True
     while True:
         for i in range(1, n + 1):
-            fd = os.open(d / f"slot-{i}", os.O_RDWR | os.O_CREAT, 0o666)
+            # the workroot is writable by the jail user: never follow a planted symlink (the owner's process truncates and writes this file)
+            fd = os.open(d / f"slot-{i}", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666)
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                os.close(fd)
+                raise OSError(f"{d / f'slot-{i}'} is not a regular file")
             with contextlib.suppress(OSError):
                 os.fchmod(fd, 0o666)  # the owner's and the jail user's runs share the file
             try:
@@ -61,14 +70,14 @@ def slot(d, n: int, what: str, say=lambda s: print(s, file=sys.stderr, flush=Tru
         sleep(POLL_S)
 
 
-def hold(root, what: str):
+def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
     """A slot as the harness at `root` configures it ([jail].workroot, [jail].test_slots); no workroot = no semaphore. A wait is a journal row too."""
     from fichero_builder import jail, journal
     j = jail.load(root)
     if j is None or not j.workroot:
         return contextlib.nullcontext()
 
-    def say(s):
+    def say(s: str) -> None:
         print(s, file=sys.stderr, flush=True)
         with contextlib.suppress(OSError):
             journal.append("lock", state="waiting", name="test-slot", what=what, detail=s)
@@ -76,19 +85,31 @@ def hold(root, what: str):
 
 
 def install_wrapper(workroot: str, n: int) -> str:
-    """Write the workroot's `.bin/pytest` (and the copy of this file it runs); returns the dir to put first on a jailed PATH. Rewritten only when it differs."""
+    """Write the workroot's `.bin/pytest` (and the copy of this file it runs); returns the dir to put first on a jailed PATH.
+    Written once per process and workroot. The workroot is writable by the jail user, so `.bin` must be a real directory of this user's and each file
+    is written through a temp name and `os.replace` (which replaces a planted symlink, never follows it)."""
     b = Path(workroot) / ".bin"
+    if (workroot, n) in _installed:
+        return str(b)
     b.mkdir(parents=True, exist_ok=True)
+    st = os.lstat(b)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        raise OSError(f"{b} is not a directory of this user's: refusing to write the test-slot wrapper there")
     script = ("#!/bin/sh\n"
               'd=$(cd "$(dirname "$0")" && pwd)\n'
               'rest=$(printf %s "$PATH" | tr ":" "\\n" | grep -vxF "$d" | paste -sd: -)\n'
               'real=$(PATH="$rest" command -v pytest) || { echo "pytest: not found on PATH" >&2; exit 127; }\n'
-              f'exec {sys.executable} "$d/test_slots.py" run "$d/../.test-slots" {n} -- "$real" "$@"\n')
+              f'exec {shlex.quote(sys.executable)} "$d/test_slots.py" run "$d/../.test-slots" {n} -- "$real" "$@"\n')
     for name, text, mode in (("test_slots.py", Path(__file__).read_text(), 0o644), ("pytest", script, 0o755)):
         f = b / name
-        if not f.is_file() or f.read_text() != text:
-            f.write_text(text)
-            f.chmod(mode)
+        if f.is_symlink() or not f.is_file() or f.read_text() != text:
+            tmp = b / f".{name}.{os.getpid()}"
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
+            with os.fdopen(fd, "w") as w:
+                w.write(text)
+                os.fchmod(w.fileno(), mode)
+            os.replace(tmp, f)
+    _installed.add((workroot, n))
     return str(b)
 
 
