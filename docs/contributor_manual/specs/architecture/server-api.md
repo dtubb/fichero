@@ -162,6 +162,7 @@ entries.
   ledger fails the guard, so a new route arrives wired or listed. *Tests:*
   `fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py`,
   `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`.
+  Built note (#8071): the scan also reads `fichero/fichero-core/Sources`; the matrix test pins it through `scan_rglob`.
 - `server-api.guard.four-classes` — **[GAP]** (#1925) every ledger entry is an object with `class`, `area` and `why`,
   and the class is one of four: **app-todo** (a capability the app should offer: `spec`, a file that exists or the
   words `no spec`, and `surface`, where it will show), **not-for-app** (by design: `user`, who calls it, and
