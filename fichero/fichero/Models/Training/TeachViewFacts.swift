@@ -68,17 +68,15 @@ struct TeachViewFacts: Equatable {
             Line(points: (line["points"] as? [[String: Any]] ?? []).compactMap(Self.point), newBecause: line["new_because"] as? String)
         }
         switches = (trend?["switches"] as? [[String: Any]] ?? []).map {
-            Switch(date: $0["at"] as? String ?? "", from: $0["from"] as? String ?? "",
-                   replacement: $0["to"] as? String ?? "", madeBy: $0["by"] as? String ?? "")
+            Switch(date: $0["at"] as? String ?? "", from: Self.modelName($0["from"]),
+                   replacement: Self.modelName($0["to"]), madeBy: $0["by"] as? String ?? "")
         }
     }
 
-    init?<Tree: Encodable, Trend: Encodable>(tree: Tree, trend: Trend?, stepName: String) {
-        func json(_ value: some Encodable) -> [String: Any]? {
-            (try? JSONEncoder().encode(value)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-        }
-        guard let treeJSON = json(tree) else { return nil }
-        self.init(tree: treeJSON, trend: trend.flatMap { json($0) }, stepName: stepName)
+    /// A model pin as the engine sends it: `{"trained": "<model>"}`, or a bare name.
+    private static func modelName(_ pin: Any?) -> String {
+        if let name = pin as? String { return name }
+        return (pin as? [String: Any])?.values.compactMap { $0 as? String }.first ?? ""
     }
 
     private static func point(_ json: [String: Any]) -> Point? {
