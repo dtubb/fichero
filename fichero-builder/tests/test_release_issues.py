@@ -187,3 +187,29 @@ def test_a_release_neither_labels_nor_comments_a_needs_your_test_issue(repo):
     assert not [c for c in gh.calls if c[:3] in (("issue", "edit", "7"), ("issue", "comment", "7"), ("issue", "close", "7"))], gh.calls
     assert any(c[:3] == ("issue", "comment", "8") for c in gh.calls)
     assert any(x.startswith("#7 held") for x in out)
+
+
+def test_a_release_whose_label_read_fails_stops_and_touches_nothing(repo):
+    """#8414: an unread label list is never read as no labels: the pass stops before any edit, comment or close."""
+    class Failing(GH):
+        def __call__(self, *a):
+            self.calls.append(a)
+            return (1, "HTTP 502") if a[:2] == ("issue", "view") else (0, "")
+    gh = Failing()
+    with pytest.raises(RuntimeError, match="labels"):
+        release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
+    assert not [c for c in gh.calls if c[:2] in (("issue", "edit"), ("issue", "comment"), ("issue", "close"))]
+
+
+def test_the_owners_works_tick_reads_the_labels_and_a_residue_keeps_the_issue_open(repo, monkeypatch):
+    class Residue(GH):
+        def __call__(self, *a):
+            self.calls.append(a)
+            return (0, "residue") if a[:2] == ("issue", "view") else (0, "")
+    gh = Residue()
+    monkeypatch.setattr(review_page, "_gh", gh)
+    monkeypatch.setattr(release_issues, "ROOT", repo)
+    _listed(7)
+    review_page.set_item("rel-2026.12.10-7", status="works")
+    assert not any(c[:2] == ("issue", "close") for c in gh.calls)
+    assert any(c[:3] == ("issue", "comment", "7") and "residue" in c[4] for c in gh.calls)

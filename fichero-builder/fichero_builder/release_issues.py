@@ -68,7 +68,9 @@ def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
                     raise RuntimeError(f"gh label create {label} failed: {text[-200:]}")
                 made = True
             rc, names = gh("issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name")
-            if (d := closure.decide(labels=names.split() if not rc else [], why="release", closing="landed" in names.split())).action == "hold":
+            if rc:  # #8414: an unread label list is never read as no labels
+                raise RuntimeError(f"gh issue view #{n} labels failed: {names[-200:]}")
+            if (d := closure.decide(labels=names.split(), why="release", closing="landed" in names.split())).action == "hold":
                 out.append(f"#{n} held: needs-your-test closes only with the owner's tick")  # #8414: never labelled or commented either
                 continue
             for args in (("issue", "edit", str(n), "--add-label", label),
@@ -107,8 +109,11 @@ def _number(item: dict) -> int:
 def close_on_ok(item: dict) -> str:
     n, version = _number(item), item.get("release", "")
     own = closure.owning(ROOT).get(n, [])
-    if (d := closure.decide(labels=[], why="owner", behaviours=own)).action != "close":
-        left = [f"{b} {t}" for b, t in own if t not in closure.DONE_TAGS]
+    rc, names = review_page._gh("issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name")
+    if rc:  # #8414: the labels are read before the decision; a failed read closes nothing
+        raise RuntimeError(f"gh issue view #{n} labels failed: {names[-200:]}")
+    if (d := closure.decide(labels=names.split(), why="owner", behaviours=own)).action != "close":
+        left = [f"{b} {t}" for b, t in own if t not in closure.DONE_TAGS] + (["the residue label (part is still owed)"] if "residue" in names.split() else [])
         review_page._gh("issue", "comment", str(n), "--body", f"The owner marked this OK in dev release {version}, but the spec still has: {', '.join(left)}. Left open.")
         return f"#{n} kept open: {', '.join(left)}"
     rc, text = review_page._gh(*closure.close_argv(n, d, comment=f"Closed: in dev release {version} and the owner tested it (verdict: works)."))

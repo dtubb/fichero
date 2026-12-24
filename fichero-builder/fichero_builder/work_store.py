@@ -65,7 +65,8 @@ class GithubStore:
         self.run(*args)
 
     def close(self, issue: int, residue: str) -> None:
-        self.run(*closure.close_argv(issue, closure.decide(labels=[], why="work store"), comment=residue))
+        labels = self.run("issue", "view", str(issue), "--json", "labels", "--jq", ".labels[].name").split()  # #8414: decided on the labels read now
+        self.run(*closure.close_argv(issue, closure.decide(labels=labels, why="work store"), comment=residue))
 
     def create(self, milestone: str, title: str, body: str, labels: list[str]) -> int:
         args = ["issue", "create", "--milestone", milestone, "--title", title, "--body", body]

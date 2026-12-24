@@ -36,13 +36,15 @@ def test_close_is_refused_without_owner_approval_or_a_reason_and_calls_no_gh(gh,
 def test_an_approved_close_is_one_gh_call_with_the_reason_as_the_comment_and_one_row(gh):
     g, log = gh
     assert go(g, "--close", "6025", "--reason", "Not reproducible: no traceback since 10-22 (owner)", "--owner-approved") == 0
-    (call,) = [json.loads(x) for x in log.read_text().splitlines()]
+    calls = [json.loads(x) for x in log.read_text().splitlines()]
+    assert calls[0][:3] == ["issue", "view", "6025"] and "labels" in calls[0], "#8414: the labels are read first"
+    (call,) = [c for c in calls if c[1] == "close"]
     assert call[:5] == ["issue", "close", "6025", "--reason", "not planned"] and call[5] == "--comment"
     assert call[6].startswith("Not reproducible: no traceback since 10-22 (owner)") and "owner-approved" in call[6]
     (row,) = [r for r in journal.read() if r["event"] == "triage"]
     assert row["what"] == "close" and row["issue"] == 6025 and row["close_as"] == "not-planned" and row["dry"] is False
     assert go(g, "--close", "6026", "--reason", "a duplicate of #6025", "--as", "duplicate", "--owner-approved", "--dry") == 0
-    assert len(log.read_text().splitlines()) == 1, "--dry calls no gh"
+    assert len(log.read_text().splitlines()) == 2, "--dry calls no gh"
 
 
 def test_a_move_is_a_milestone_edit_and_a_comment_with_the_reason_and_one_row_never_a_close(gh, capsys):
@@ -56,3 +58,13 @@ def test_a_move_is_a_milestone_edit_and_a_comment_with_the_reason_and_one_row_ne
     assert not any(c[1] == "close" for c in calls), "a move never closes"
     (row,) = [r for r in journal.read() if r["event"] == "triage"]
     assert row["what"] == "move" and row["issue"] == 4917 and row["milestone"] == "multiuser-always-on"
+
+
+def test_an_approved_close_of_a_needs_your_test_issue_is_held(gh, capsys):
+    """#8414 rule (1): `builder triage --close` claims no done work, so a needs-your-test issue is held: only the owner's tick closes it."""
+    g, log = gh
+    g.with_suffix(".py").write_text(g.with_suffix(".py").read_text() + "print('needs-your-test' if 'labels' in sys.argv else '')\n")
+    assert go(g, "--close", "6025", "--reason", "not planned (owner)", "--owner-approved") == 0
+    calls = [json.loads(x) for x in log.read_text().splitlines()]
+    assert not [c for c in calls if c[1] == "close"] and "held" in capsys.readouterr().out
+    assert [r["what"] for r in journal.read() if r["event"] == "triage"] == ["held"]

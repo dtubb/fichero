@@ -315,8 +315,12 @@ def close(gh: str, n: int, reason: str, as_: str, approved: bool, dry: bool) -> 
     if not reason.strip():
         raise Refused("--reason is required: it is the issue's comment")
     body = f"{reason.strip()}\n\nClosed as {as_} through `builder triage --close` (owner-approved)."
+    labels = [] if dry else _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()  # #8414: rule (1) on the labels read now; --dry calls no gh
+    if (d := closure.decide(labels=labels, why=GH_REASON[as_])).action != "close":
+        journal.append("triage", what="held", dry=dry, issue=n, close_as=as_, reason=reason.strip())
+        return f"#{n} held: it is labelled {closure.HOLD_LABEL}, and only the owner's tick closes it"
     if not dry:
-        _gh(gh, *closure.close_argv(n, closure.decide(labels=[], why="owner"), reason=GH_REASON[as_], comment=body))
+        _gh(gh, *closure.close_argv(n, d, reason=GH_REASON[as_], comment=body))
     journal.append("triage", what="close", dry=dry, issue=n, close_as=as_, reason=reason.strip())
     return f"#{n} {'would close' if dry else 'closed'} as {as_}"
 
