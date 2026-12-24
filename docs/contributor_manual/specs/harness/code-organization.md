@@ -600,14 +600,15 @@ A move is a move: no behaviour changes in the batch that moves a file.
   file (Stage 5) frees more. The builder's status shows the number beside the Swift rung's wait (#1944; issue to
   file). Test (built): guard `check_swift_hostless_share` with a `--self-test` (a temp tree with three hosted tests
   and one package test prints 25 in 100; a baseline of 30 fails).
-- `code-org.core.cluster-first-leaves` [OK] — The first cluster proves the path end to end and is chosen to be
-  boring: thirteen files that name no other app file, each with a same-name test file that needs no app helper, about
+- `code-org.core.cluster-first-leaves` [PARTIAL] — The first cluster proves the path end to end and is chosen to be
+  boring: thirteen files that name no other app file, each with a same-name test file, eleven of which need no app
+  helper (`CanvasArrangementBounds` needs the app's `CanvasZoomRange` and `ReadySections` needs `RecipeSetupStore`), about
   166 tests: `SelectionGrammar`, `PaneList`, `SidebarColumnState`, `SegmentSelection`, `SegmentSelectionGestures`,
   `RegionEditTarget`, `CanvasArrangementBounds`, `BoxResize`, `CandidateFit`, `ReadySections`, `AccessError`,
   `EngineRestartPolicy` and `StaleEngineSweep`. The app builds, the hosted tests are green without them, and `swift test`
   is green with them (#1944).
-  Built: the thirteen sources are under `fichero/fichero-core/Sources/FicheroCore/` and their thirteen suites under
-  `fichero/fichero-core/Tests/FicheroCoreTests/` (`fichero/fichero-core/Tests/FicheroCoreTests/SelectionGrammarTests.swift` first); the hosted consumer of a moved type, `fichero/Tests/Unit/general/Models/SegmentEditCommandTests.swift`, still runs against it through the app's one import; `CoreTestTags.swift` holds the
+  Built: the thirteen sources are under `fichero/fichero-core/Sources/FicheroCore/` and eleven of their suites under
+  `fichero/fichero-core/Tests/FicheroCoreTests/` (`fichero/fichero-core/Tests/FicheroCoreTests/SelectionGrammarTests.swift` first); the two suites that stay hosted are `fichero/Tests/Unit/general/Models/CanvasArrangementBoundsTests.swift` and `fichero/Tests/Unit/general/Models/ReadySectionsTests.swift` (they go back to the package when their app-only types move in, #8548); the hosted consumer of a moved type, `fichero/Tests/Unit/general/Models/SegmentEditCommandTests.swift`, still runs against it through the app's one import; `CoreTestTags.swift` holds the
   tag the hosted tree's `TestTags.swift` also declares, under a name no test file shares (#8260).
 - `code-org.core.cluster-engine-client` [GAP] — The client glue and the small shared rules every other cluster
   names: `Services/APIClient*.swift`, `EngineConfig`, `ChangeStreamTransport`, `LibraryChangeStream`,
