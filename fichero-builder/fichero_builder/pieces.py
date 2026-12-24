@@ -31,6 +31,15 @@ def tree_n(lane: dict, s: dict) -> str:
     return os.path.basename(s.get("land_tree", "")).removeprefix(f"land-{lane['id']}").removeprefix("-")
 
 
+def fresh_head(s: dict) -> None:
+    """Step `s` takes a new head: what its train, retry and settling said of the old one goes, and its rounds start again (#6506: a
+    fresh done is green-first again; #8553 review #8: a train-cleared piece re-taken by `stack` kept `train_cleared`, and its unchecked
+    rewrite landed on the next tick). `queue.done` and `stack` both call it."""
+    for k in ("settling", "retry_of", "train_cleared", "train_id", "train_back", "train_since", "owed_not_run", "owed_wait_until"):
+        s.pop(k, None)
+    s.update(rounds=0, restarts=0)
+
+
 def retake(s: dict, tree: str, sha: str, base: str) -> str:
     """`sha` is step `s`'s new head. A piece that went on alone without the piece under it (`planted_on`) is replanted the same way,
     its `piece_head` the writer's head (#8553 review #5: a stale piece_head made the next piece read as its rewrite, and the rewrite
@@ -76,6 +85,7 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
         if new:
             steps.remove(last)
         return why, None
+    fresh_head(last)
     last.update(state="done", land_tree=path, why=f"DONE {sha} (external)" + ("" if last is cur else f", queued behind {cur['step']}"), entered_at=now)
     save()
     return "", last

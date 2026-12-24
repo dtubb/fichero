@@ -3758,6 +3758,26 @@ def test_a_rewrite_of_the_cursor_piece_re_takes_it_in_every_state_never_the_boun
     assert by["batch-2"]["state"] == "blocked" and by["batch-2"]["head"] == heads[1], "the bounced piece keeps its head"
 
 
+@pytest.mark.parametrize("cursor_state", ["done", "blocked"])
+def test_a_rewrite_that_re_takes_the_cursor_piece_drops_what_its_train_and_retry_said_of_the_old_head(state, tmp_path, cursor_state):
+    """#8553 review #8: stack re-took the cursor piece without done's new-head reset, so a piece a train had cleared kept
+    `train_cleared` and its unchecked rewrite landed on the next tick. Both re-take paths share `pieces.fresh_head`."""
+    from fichero_builder import pieces
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state=cursor_state, train_cleared=heads[0], train_id="t-1", retry_of=heads[0], rounds=3, restarts=2)
+    queue.save(lanes)
+    g(wt, "checkout", "-q", heads[0])
+    g(wt, "commit", "-q", "--amend", "-m", "p1, reworded (#8553)")
+    rewrite = g(wt, "rev-parse", "HEAD")
+    assert queue.done("ext", rewrite) == ""
+    cur = steps_of("ext")[0]
+    assert cur["head"] == rewrite and cur["state"] == "done", cur
+    assert not {"train_cleared", "train_id", "retry_of"} & set(cur), cur
+    assert (cur["rounds"], cur["restarts"]) == (0, 0)
+
+
 def test_every_landed_pieces_own_land_tree_is_cleaned_up_not_only_land_lane(state, tmp_path):
     """#8553 review #5: each stacked piece adds a `land-<lane>-<n>` worktree; once its piece lands, the clean-up removes it as it does
     `land-<lane>`, so the lane's trees do not grow with every piece."""

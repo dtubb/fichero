@@ -2115,11 +2115,8 @@ def done(lane_id: str, sha: str = "") -> str:
                     s.pop(k, None)
                 journal.append("queue", lane=lane_id, step=s["step"], state="superseded", detail=f"{old_head[:9]} by {sha[:9]}: its check is cancelled")
             if not why:
-                s.pop("settling", None)
-                s.pop("retry_of", None)  # #6506: a fresh done is green-first again
-                for k in ("train_cleared", "train_id", "train_back", "train_since", "owed_not_run", "owed_wait_until"):  # a new head is not the one a train judged
-                    s.pop(k, None)
-                s.update(state="done", why=f"DONE {sha} (external)", rounds=0, restarts=0, **({"land_tree": path} if path else {}))
+                pieces.fresh_head(s)  # a new head is not the one a train or a retry judged
+                s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}))
                 save(lanes)
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
