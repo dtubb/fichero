@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -4412,10 +4412,10 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
                     st.pop("train_id", None)
                     if res.result == "unresolved" and not res.tooling:  # local.train.unresolved-rides-alone: it boards alone next (a tooling result judged nothing)
                         st["train_unresolved_head"] = st["head"]
-                    if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
-                        st["train_due"] = res.id
-                    elif res.result == "swift-held":  # no runner fits: it waits for one, never at once (local.reliable.swift-held-is-its-own-result)
-                        st["waits_for"], st["waits_why"] = "swift-runner", res.why[:200]
+                    # cancelled: its base did not land, it boards the next train at once (speed idea 4); swift-held: no runner fits, it waits for one
+                    # (local.reliable.swift-held-is-its-own-result); infra: it re-boards after a back-off (local.train.dead-runners-are-probed-again, #8552)
+                    st.update({"cancelled": {"train_due": res.id}, "swift-held": {"waits_for": "swift-runner", "waits_why": res.why[:200]},
+                               "infra": {"owed_wait_until": _now() + runner_wait.REBOARD_S}}.get(res.result, {}))
                     continue
                 journal.append("queue", lane=lane["id"], step=st["step"], state="train-cleared" if key in res.landed else "train-sent-back",
                                detail=f"{res.id}: " + ("green; lands in train order" if key in res.landed else res.back[key]["why"][:200]))
