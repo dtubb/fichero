@@ -660,21 +660,18 @@ EXPECTED = """### What's new
 
 ### sharing-two-macs
 
-- Sharing asks which library to open (#10), closed
-- Pairing code is shown larger (#11), closed
+- Sharing asks which library to open (#10)
+- Pairing code is shown larger (#11)
 
 ### sidebar-crud
 
-- Sidebar rows scroll smoothly (#30), closed
-
-### importer
-
-- Importer keeps file dates (#20), in progress
+- Sidebar rows scroll smoothly (#30)
 
 ### Other changes
 
-- fix: a crash on launch
-- perf: faster open
+- Fixed: a crash on launch
+- Improved: faster open
+- Builder and test improvements: 1 change.
 
 ### Specs
 
@@ -684,6 +681,10 @@ EXPECTED = """### What's new
 ### Test this
 
 - Sharing asks which library to open (#10)
+
+### Still being worked on
+
+- importer: 0 of 1 done.
 """
 
 
@@ -791,18 +792,49 @@ def test_milestones_without_a_build_order_go_by_commit_count_and_the_order_is_re
         {"subject": "fix: b (#30)", "body": ""},
         {"subject": "fix: c (#30)", "body": "Part of #30"},
     ]
-    body = rg.build_notes(commits, ISSUES, [], [])
+    issues = {**ISSUES, 20: {**ISSUES[20], "state": "closed"}}
+    body = rg.build_notes(commits, issues, [], [])
     assert body.index("### sidebar-crud") < body.index("### importer")
     assert rg.milestone_order(
         "1. `dev-workflows` — x\n2. `importer` — y\n- `no` — z\n"
     ) == ["dev-workflows", "importer"]
 
 
+def test_builder_work_is_one_count_line_and_an_open_milestone_is_progress_not_a_change():
+    issues = {
+        40: {"title": "Runner caches the wheel", "state": "closed",
+             "milestone": "Dev & Build Harness", "labels": []},
+        41: {"title": "Lint gate is quicker", "state": "closed",
+             "milestone": "Dev & Build Harness", "labels": []},
+        50: {"title": "Mac app opens faster", "state": "closed",
+             "milestone": "fast-start", "labels": []},
+        51: {"title": "Mac app stays fast", "state": "open",
+             "milestone": "fast-start", "labels": []},
+        52: {"title": "Mac app restores tabs", "state": "open",
+             "milestone": "fast-start", "labels": []},
+    }
+    commits = [
+        {"subject": "ci: cache the wheel (#40)", "body": ""},
+        {"subject": "test(lint): quicker gate (#41)", "body": ""},
+        {"subject": "build(harness): pin the tool", "body": ""},
+        {"subject": "fix(start): opens faster (#50)", "body": ""},
+        {"subject": "feat(start): stays fast (#51)", "body": ""},
+        {"subject": "feat(start): restores tabs (#52)", "body": "Part of #52"},
+    ]
+    body = rg.build_notes(commits, issues, [], [])
+    assert "- Mac app opens faster (#50)\n" in body
+    assert "- Builder and test improvements: 3 changes.\n" in body
+    assert "Dev & Build Harness" not in body
+    assert "Mac app stays fast" not in body and "Mac app restores tabs" not in body
+    assert ", closed" not in body and ", in progress" not in body
+    assert body.endswith("### Still being worked on\n\n- fast-start: 1 of 3 done.\n")
+
+
 def test_offline_the_notes_say_the_issues_were_not_read_and_keep_the_commits():
     commits = [{"subject": "fix(sharing): bigger code (#11)", "body": ""}]
     body = rg.build_notes(commits, None, [], [])
     assert "### Issues not read" in body and "#11" in body
-    assert "- fix: sharing: bigger code (#11)" in body
+    assert "- Fixed: bigger code (#11)" in body
 
 
 def test_the_issue_reader_batches_one_query_caches_closed_issues_and_offline_is_none(
