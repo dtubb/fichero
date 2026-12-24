@@ -867,8 +867,8 @@ def _claim_payload(
             "source_page_label": claim.source_page_label,
             "page_number": _page_number(claim.source_page_label),
             "source_excerpt": claim.source_excerpt,
-            "source_char_start": span(claim)[0],
-            "source_char_end": span(claim)[1],
+            "source_char_start": start,
+            "source_char_end": end,
             "entity_ids": list(claim.entity_ids or []),
             "subject_entity_id": claim.subject_entity_id,
             "subject_canonical": claim.subject_canonical,
@@ -921,7 +921,7 @@ def _claim_payload(
                 if entity_id in entities_by_id
             ],
         }
-        for claim in claims
+        for claim, (start, end) in ((claim, span(claim)) for claim in claims)
     ]
 
 
