@@ -692,11 +692,12 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   policy and one word edit distance under the same policy, and every figure in the engine calls them. *Today:* a
   second CER with no policy scores a training package (`fichero-server/src/fichero_server/training/one_trainer.py:26-30`),
   the compare-readings route sums raw distances of its own
-  (`fichero-server/src/fichero_server/api/routes/document/compare_readings.py:282`, `:315`; #8430 only filters out readings marked `wrong_script` before the page's agreement, it adds no distance), and the word distance
+  (`fichero-server/src/fichero_server/api/routes/document/compare_readings.py:280`, `:313`), and the word distance
   exists twice (`training.eval.wer-beside-cer`). Acceptance: a test that walks the engine's source finds one caller
   of the raw distance outside `transcription_accuracy.py`: none; the same two strings score the same CER from the
   evaluation, the stage comparison, the compare-readings route and the training package. *Tests (to write):*
-  `test_one_distance_everywhere.py`.
+  `test_one_distance_everywhere.py`. Built note (#8430): `compare_readings.py` now drops readings marked `wrong_script`
+  before the page's agreement; it adds no distance (its raw-distance lines moved to `:282`, `:315`).
 - `training.eval.chrf` — **[GAP]** (#5545, #6052) chrF is computed by one function in `transcription_accuracy.py`
   (character n-grams to 6, β = 2, under the same named policies; no new dependency), kept beside CER on every
   evaluation row of a text step, and is the measure of a translation step (`designer.translate.measured-with-chrf`

@@ -3518,9 +3518,7 @@ def _flag_for_read(
     carried = geometry.metadata.get(READ_FLAG_KEY) if geometry is not None else None
     if isinstance(carried, dict):
         return carried
-    flag = (check_read(text or "", finish_reason=finish_reason, line_count=line_count, model=model)
-            or check_script(text or "", expected_script, model=model)
-            or script_mark(text or "", expected_script, model=model))  # #8430: a mark, never a page failure
+    flag = check_read(text or "", finish_reason=finish_reason, line_count=line_count, model=model) or check_script(text or "", expected_script, model=model) or script_mark(text or "", expected_script, model=model)  # #8430 mark
     return flag.as_data() if flag is not None else None
 
 
