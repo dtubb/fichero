@@ -12304,7 +12304,7 @@ def register_generated_openapi_commands(
     def migrations_run_post(
         ctx: typer.Context,
         batch_size: Optional[int] = typer.Option(None, '--batch-size', help='Process in batches.'),
-        command: str = typer.Option(..., '--command', help='Available migration commands. One of: migrate_claims_to_multi_source, backfill_claim_source_metadata, repair_orphaned_claim_links, repair_kg_svo_repr_leak, repair_rtf_escapes.'),
+        command: str = typer.Option(..., '--command', help='Available migration commands. One of: migrate_claims_to_multi_source, backfill_claim_source_metadata, repair_orphaned_claim_links, repair_kg_svo_repr_leak, repair_rtf_escapes, anchor_page_only_claims.'),
         dry_run: Optional[bool] = typer.Option(None, '--dry-run/--no-dry-run', help='Validate without making changes. Default: false.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Maximum items to process.'),
     ) -> None:
@@ -12319,7 +12319,7 @@ def register_generated_openapi_commands(
                 "limit": limit,
             }, {
                 "batch_size": {'type': 'integer', 'minimum': 1.0, 'nullable': True, 'title': 'Batch Size', 'description': 'Process in batches', 'x-cli-required': False},
-                "command": {'type': 'string', 'enum': ['migrate_claims_to_multi_source', 'backfill_claim_source_metadata', 'repair_orphaned_claim_links', 'repair_kg_svo_repr_leak', 'repair_rtf_escapes'], 'title': 'MigrationCommand', 'description': 'Available migration commands.', 'x-cli-required': True},
+                "command": {'type': 'string', 'enum': ['migrate_claims_to_multi_source', 'backfill_claim_source_metadata', 'repair_orphaned_claim_links', 'repair_kg_svo_repr_leak', 'repair_rtf_escapes', 'anchor_page_only_claims'], 'title': 'MigrationCommand', 'description': 'Available migration commands.', 'x-cli-required': True},
                 "dry_run": {'type': 'boolean', 'title': 'Dry Run', 'description': 'Validate without making changes', 'default': False, 'x-cli-required': False},
                 "limit": {'type': 'integer', 'minimum': 1.0, 'nullable': True, 'title': 'Limit', 'description': 'Maximum items to process', 'x-cli-required': False},
             }, required=True)
@@ -12341,7 +12341,7 @@ def register_generated_openapi_commands(
     @target_app.command("validate")
     def migrations_validate_post(
         ctx: typer.Context,
-        command: str = typer.Option(..., '--command', help='Available migration commands. One of: migrate_claims_to_multi_source, backfill_claim_source_metadata, repair_orphaned_claim_links, repair_kg_svo_repr_leak, repair_rtf_escapes.'),
+        command: str = typer.Option(..., '--command', help='Available migration commands. One of: migrate_claims_to_multi_source, backfill_claim_source_metadata, repair_orphaned_claim_links, repair_kg_svo_repr_leak, repair_rtf_escapes, anchor_page_only_claims.'),
         sample_size: Optional[int] = typer.Option(None, '--sample-size', help='Sample Size. Default: 100.'),
     ) -> None:
         """Validate Migration (POST /api/migrations/validate)."""
@@ -12352,7 +12352,7 @@ def register_generated_openapi_commands(
                 "command": command,
                 "sample_size": sample_size,
             }, {
-                "command": {'type': 'string', 'enum': ['migrate_claims_to_multi_source', 'backfill_claim_source_metadata', 'repair_orphaned_claim_links', 'repair_kg_svo_repr_leak', 'repair_rtf_escapes'], 'title': 'MigrationCommand', 'description': 'Available migration commands.', 'x-cli-required': True},
+                "command": {'type': 'string', 'enum': ['migrate_claims_to_multi_source', 'backfill_claim_source_metadata', 'repair_orphaned_claim_links', 'repair_kg_svo_repr_leak', 'repair_rtf_escapes', 'anchor_page_only_claims'], 'title': 'MigrationCommand', 'description': 'Available migration commands.', 'x-cli-required': True},
                 "sample_size": {'type': 'integer', 'maximum': 1000.0, 'minimum': 1.0, 'title': 'Sample Size', 'default': 100, 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
