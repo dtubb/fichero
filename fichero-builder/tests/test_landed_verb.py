@@ -977,9 +977,9 @@ def test_a_pin_prune_keeps_the_pin_a_lanes_session_runs_from_when_its_steps_carr
     shas = []
     for i in range(6):
         (world.seed / f"s{i}").write_text(str(i))
-        _g(world.seed, "add", f"s{i}"), _g(world.seed, "commit", "-qm", f"s{i}")
+        _g(world.seed, "add", f"s{i}")
         env = {**os.environ, "GIT_COMMITTER_DATE": f"2026-11-0{i + 1}T00:00:00"}
-        subprocess.run(["git", "-C", str(world.seed), "commit", "--amend", "-q", "--no-edit"], env=env, check=True)
+        subprocess.run(["git", "-C", str(world.seed), "commit", "-qm", f"s{i}"], env=env, check=True)
         shas.append(_g(world.seed, "rev-parse", "HEAD"))
     _g(world.engine, "fetch", "-q", str(world.seed), "+refs/heads/lane:refs/heads/work-s")
     world.pinned_dir.mkdir(exist_ok=True)

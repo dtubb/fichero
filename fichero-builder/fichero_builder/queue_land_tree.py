@@ -43,7 +43,7 @@ def _land_access(path: str) -> str:
 def land_tree(lane: dict, sha: str, n: str = "") -> tuple[str, str]:
     """(path, '') of `land-<lane>` (a queued piece's: `land-<lane>-<n>`, #8553) beside the lane's worktree, made or reset at `sha` as the owner; the lane's own tree and
     branch are never touched (its agent works there). ('', why) when git refuses or this user cannot write the tree's git state.
-    A new tree is made group-writable (umask 002, core.sharedRepository=group, its admin dir g+rwX; #8496)."""
+    A new tree is made group-writable (umask 002 passed to the two git calls, never the process-wide umask; core.sharedRepository=group, its admin dir g+rwX; #8496)."""
     path = str(Path(lane["worktree"]).resolve().parent / (name := f"land-{lane['id']}" + (f"-{n}" if n else "")))
     g = ["git", "-c", "safe.directory=*"]
     if Path(path).is_dir():
@@ -51,12 +51,8 @@ def land_tree(lane: dict, sha: str, n: str = "") -> tuple[str, str]:
             return "", why
         r = subprocess.run(g + ["-C", path, "checkout", "-q", "-f", "-B", name, sha], capture_output=True, text=True)
     else:
-        old = os.umask(0o002)
-        try:
-            subprocess.run(g + ["-C", lane["worktree"], "config", "core.sharedRepository", "group"], capture_output=True, text=True)
-            r = subprocess.run(g + ["-C", lane["worktree"], "worktree", "add", "-q", "-f", "-B", name, path, sha], capture_output=True, text=True)
-        finally:
-            os.umask(old)
+        subprocess.run(g + ["-C", lane["worktree"], "config", "core.sharedRepository", "group"], capture_output=True, text=True, umask=0o002)
+        r = subprocess.run(g + ["-C", lane["worktree"], "worktree", "add", "-q", "-f", "-B", name, path, sha], capture_output=True, text=True, umask=0o002)
         if r.returncode == 0:
             admin = subprocess.run(g + ["-C", path, "rev-parse", "--git-dir"], capture_output=True, text=True).stdout.strip()
             subprocess.run(["chmod", "-R", "g+rwX", str(Path(path, admin).resolve())], capture_output=True)
