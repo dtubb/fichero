@@ -27,6 +27,39 @@ def person_regions(db: Any, document_id: str | None) -> list[dict[str, Any]]:
             for i, x, y, w, h in db.execute_fetchall(_PERSON_REGIONS, [document_id])]
 
 
+def choose_regions(regions: list[dict[str, Any]], ids: list[str] | str | None) -> list[dict[str, Any]]:
+    """The regions named by `ids` (`segmentation.lines-in-region`, #8433), in the order they were given. `None` or
+    "all" (the choice "all regions") is every region. An id that is not one of `regions` is refused, by name."""
+    if ids is None or ids == "all":
+        return list(regions)
+    by_id = {r["id"]: r for r in regions}
+    missing = [i for i in ids if i not in by_id]
+    if missing:
+        raise ValueError(f"no region {', '.join(missing)} on this page")
+    return [by_id[i] for i in ids]
+
+
+def ordered_regions(regions: list[dict[str, Any]], direction: str | None = None) -> list[dict[str, Any]]:
+    """The regions in reading order (`media/layout_order`): columns run right to left on an rtl page, as the
+    segmenter's own regions do."""
+    from fichero_server.media.layout_order import reading_order
+
+    rects = [(x, y, x + w, y + h) for x, y, w, h in (r["rect"] for r in regions)]
+    return [regions[i] for i in reading_order(rects, direction=direction)]
+
+
+def replace_lines_in_regions(existing: list[dict[str, Any]], found: list[dict[str, Any]],
+                             chosen: list[str], region_order: list[str]) -> list[dict[str, Any]]:
+    """The page's lines after a run over the regions `chosen`: every line of another region (or of no region) is kept
+    as it was, the same objects; the lines found now are added after them, in `region_order`, each region's in the
+    order the finder gave them."""
+    chosen_set = set(chosen)
+    kept = [line for line in existing if line.get("region") not in chosen_set]
+    rank = {rid: i for i, rid in enumerate(region_order)}
+    fresh = sorted(enumerate(found), key=lambda pair: (rank.get(pair[1].get("region"), len(rank)), pair[0]))
+    return kept + [line for _, line in fresh]
+
+
 def segment_in_regions(
     image_path: str | Path, regions: list[dict[str, Any]], segment: Callable[[str], dict[str, Any]],
 ) -> dict[str, Any]:
