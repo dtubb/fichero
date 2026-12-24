@@ -96109,7 +96109,8 @@
           "backfill_claim_source_metadata",
           "repair_orphaned_claim_links",
           "repair_kg_svo_repr_leak",
-          "repair_rtf_escapes"
+          "repair_rtf_escapes",
+          "anchor_page_only_claims"
         ],
         "title": "MigrationCommand",
         "description": "Available migration commands."

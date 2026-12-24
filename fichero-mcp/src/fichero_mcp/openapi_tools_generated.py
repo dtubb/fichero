@@ -5834,7 +5834,7 @@ def fichero_migrations_rollback(
 def fichero_migrations_run(
     *,
     batch_size: Annotated[Optional[int], Field(description='Process in batches.')] = None,
-    command: Annotated[str, Field(description='Available migration commands. One of: migrate_claims_to_multi_source, backfill_claim_source_metadata, repair_orphaned_claim_links, repair_kg_svo_repr_leak, repair_rtf_escapes.')],
+    command: Annotated[str, Field(description='Available migration commands. One of: migrate_claims_to_multi_source, backfill_claim_source_metadata, repair_orphaned_claim_links, repair_kg_svo_repr_leak, repair_rtf_escapes, anchor_page_only_claims.')],
     dry_run: Annotated[Optional[bool], Field(description='Validate without making changes. Default: false.')] = None,
     limit: Annotated[Optional[int], Field(description='Maximum items to process.')] = None,
 ) -> Any:
@@ -5852,7 +5852,7 @@ def fichero_migrations_get_status(
 
 def fichero_migrations_validate(
     *,
-    command: Annotated[str, Field(description='Available migration commands. One of: migrate_claims_to_multi_source, backfill_claim_source_metadata, repair_orphaned_claim_links, repair_kg_svo_repr_leak, repair_rtf_escapes.')],
+    command: Annotated[str, Field(description='Available migration commands. One of: migrate_claims_to_multi_source, backfill_claim_source_metadata, repair_orphaned_claim_links, repair_kg_svo_repr_leak, repair_rtf_escapes, anchor_page_only_claims.')],
     sample_size: Annotated[Optional[int], Field(description='Sample Size. Default: 100.')] = None,
 ) -> Any:
     'Validate Migration\n\nValidate if a migration can run safely on the current data.\n\nPerforms pre-flight checks on a sample of data and returns\nany warnings or errors that would prevent safe execution.\n\nRoute: POST /api/migrations/validate (toolset `migrations`; changes data, as the agent account when one exists).'
