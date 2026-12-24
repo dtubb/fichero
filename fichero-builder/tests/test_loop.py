@@ -765,10 +765,11 @@ def test_a_send_back_or_fix_brief_reaches_a_live_session_not_the_original_brief(
     assert fake.sent == ["FIX: the manager's finding"], fake.sent
 
 
-def test_a_newer_head_of_the_same_work_supersedes_a_batch_in_the_ladder_and_an_unrelated_one_is_refused(state, tmp_path):
-    """Manager 2026-11-02 (lane-onboard replaced its batch while it was checked: `done` refused): a head that descends from, or
-    rewrites, the head in the ladder takes its place: the old check is cancelled (cancel-<head>), its approvals and alerts end,
-    the step is `done` at the new head. Anything unrelated still waits its turn."""
+def test_a_rewrite_of_the_batch_in_the_ladder_supersedes_it_and_a_descendant_or_unrelated_head_is_the_next_piece(state, tmp_path):
+    """Manager 2026-11-02 (lane-onboard replaced its batch while it was checked: `done` refused): a head that rewrites the head in
+    the ladder takes its place: the old check is cancelled (cancel-<head>), its approvals and alerts end, the step is `done` at the
+    new head. dev-workflows.run.piece-by-piece-landing (#8553, manager ruling (a)): a descendant or an unrelated head is the next
+    piece, queued behind it, never refused."""
     import subprocess as sp
 
     def g(*a, cwd=None):
@@ -784,16 +785,20 @@ def test_a_newer_head_of_the_same_work_supersedes_a_batch_in_the_ladder_and_an_u
     child = g("rev-parse", "HEAD")
     g("checkout", "-q", "--orphan", "other"), commit("c", "3")
     stranger = g("rev-parse", "HEAD")
+    g("checkout", "-q", "--orphan", "rw"), g("rm", "-q", "-r", "--cached", "."), (repo / "a").write_text("1"), g("add", "a"), g("commit", "-q", "-m", "a, reworded")
+    rewrite = g("rev-parse", "HEAD")  # old's one patch, not descended from it
     queue.add("ext", str(repo), "batch-1", str(state / "b1.1"), [], kind="external")
     lanes = queue.load()
     lanes[0]["steps"][0].update(state="checking", head=old, approve_red=True, approved_head=old, approved_tests=["t.py"], approvals=["approve_red"])
     queue.save(lanes)
     aid = queue.alert("ext", "batch-1", "red-on-base at old", "/l.json", ["approve"])
-    assert "one at a time" in queue.done("ext", stranger) and steps()["batch-1"]["head"] == old, "an unrelated head waits"
-    assert queue.done("ext", child) == ""
+    assert queue.done("ext", stranger) == "" and steps()["batch-1"]["head"] == old, "an unrelated head is queued, the batch stays"
+    assert steps()["batch-2"]["head"] == stranger and steps()["batch-2"]["state"] == "done"
+    assert queue.done("ext", child) == "" and steps()["batch-3"]["head"] == child, "a descendant is the next piece too"
+    assert queue.done("ext", rewrite) == ""
     s = steps()["batch-1"]
-    assert s["state"] == "done" and s["head"] == child and not any(k in s for k in queue.APPROVALS)
-    assert (journal.STATE / f"cancel-{old[:9]}").read_text() == child
+    assert s["state"] == "done" and s["head"] == rewrite and not any(k in s for k in queue.APPROVALS)
+    assert (journal.STATE / f"cancel-{old[:9]}").read_text() == rewrite
     assert any(r.get("event") == "alert-answer" and r["id"] == aid and r["action"] == "superseded" for r in journal.read())
     assert any(r.get("state") == "superseded" for r in journal.read() if r["event"] == "queue")
 
@@ -936,6 +941,7 @@ def test_an_old_chains_stage_callback_never_writes_its_stale_step_over_a_newer_d
     (repo / "a").write_text("1")
     g("init", "-q", "-b", "main"), g("add", "a"), g("commit", "-q", "-m", "a")
     old = g("rev-parse", "HEAD")
+    g("commit", "-q", "--amend", "-m", "a, reworded")  # a rewrite supersedes; a descendant would be the next piece (#8553)
     (repo / "b").write_text("2")
     g("add", "b"), g("commit", "-q", "-m", "b")
     child = g("rev-parse", "HEAD")
@@ -993,9 +999,60 @@ def _two_commit_repo(tmp_path):
     (tmp_path / "ext" / "a").write_text("1")
     g("init", "-q", "-b", "main"), g("add", "a"), g("commit", "-q", "-m", "a")
     old = g("rev-parse", "HEAD")
+    g("commit", "-q", "--amend", "-m", "a, reworded")  # the newer head rewrites old (#8553: only a rewrite supersedes; a descendant is the next piece)
     (tmp_path / "ext" / "b").write_text("2")
     g("add", "b"), g("commit", "-q", "-m", "b")
     return old, g("rev-parse", "HEAD")
+
+
+def test_a_descendant_of_the_batch_in_the_ladder_is_queued_with_its_own_snapshot_and_starts_when_the_one_under_it_lands(state, tmp_path):
+    """dev-workflows.run.piece-by-piece-landing (#8553): the writer hands piece 2 on top of piece 1 while piece 1 is checked; piece 2
+    is `batch-2`, `done` at its head in `land-ext-2` (piece 1's `land-ext` stays at its head), a third piece queues after it, and when
+    piece 1 lands the cursor is on piece 2."""
+    import subprocess as sp
+    _, old = _two_commit_repo(tmp_path)
+    ext = tmp_path / "ext"
+
+    def piece(name):
+        (ext / name).write_text(name)
+        sp.run(["git", "add", name], cwd=ext, check=True)
+        sp.run(["git", "-c", "user.email=t@e", "-c", "user.name=t", "commit", "-qm", name], cwd=ext, check=True)
+        return sp.run(["git", "rev-parse", "HEAD"], cwd=ext, capture_output=True, text=True).stdout.strip()
+    child, third = piece("c"), piece("d")
+    queue.add("ext", str(ext), "batch-1", str(state / "b1.1"), [], kind="external")
+    assert queue.done("ext", old) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    assert queue.done("ext", child) == "" and queue.done("ext", third) == ""
+    s = steps_of("ext")
+    assert [(x["step"], x["state"], x["head"]) for x in s] == [("batch-1", "checking", old), ("batch-2", "done", child), ("batch-3", "done", third)]
+    assert s[1]["land_tree"] != s[0]["land_tree"] != s[2]["land_tree"] != s[1]["land_tree"]
+    for x in s:
+        assert sp.run(["git", "-C", x["land_tree"], "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() == x["head"]
+    assert not (journal.STATE / f"cancel-{old[:9]}").exists(), "piece 1's check goes on"
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "done"
+    queue.save(lanes)
+    queue.run(Fake().procs, workers_n=1, push=True, once=True, out=lambda s: None)
+    lane_ = next(x for x in queue.load() if x["id"] == "ext")
+    assert lane_["steps"][0]["state"] == "landed" and lane_["steps"][lane_["cursor"]]["step"] == "batch-2"
+
+
+def test_a_step_added_with_no_head_behind_the_batch_in_the_ladder_takes_the_queued_head(state, tmp_path):
+    """dev-workflows.run.piece-by-piece-landing (#8553): `builder order` adds its step, then runs done; behind a batch in the ladder
+    that step is the queued piece, never a second `batch-N` beside a step with no head."""
+    _, old = _two_commit_repo(tmp_path)
+    queue.add("ext", str(tmp_path / "ext"), "batch-1", str(state / "b1.1"), [], kind="external")
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="reviewing", head=old)
+    queue.save(lanes)
+    queue.add("ext", str(tmp_path / "ext"), "reorder-1", str(state / "b1.2"), [], kind="external")
+    import subprocess as sp
+    sp.run(["git", "-c", "user.email=t@e", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "order"], cwd=tmp_path / "ext", check=True)
+    head = sp.run(["git", "rev-parse", "HEAD"], cwd=tmp_path / "ext", capture_output=True, text=True).stdout.strip()
+    assert queue.done("ext", head) == ""
+    assert [(x["step"], x["state"], x["head"]) for x in steps_of("ext")] == [("batch-1", "reviewing", old), ("reorder-1", "done", head)]
 
 
 def test_a_done_while_the_batch_is_landing_is_refused_and_the_landing_keeps_its_step(state, tmp_path):
@@ -1522,8 +1579,9 @@ def test_a_red_on_base_approve_is_bound_to_the_test_files_blob_and_holds_at_ever
     lanes = queue.load()
     s = lanes[0]["steps"][0]
     assert s["approved_test_blobs"] == {"tests/test_x.py": {"base": "", "head": g(wt, "rev-parse", f"{head_a}:tests/test_x.py"), "kind": "approve_red"}}
-    s["state"] = "checking"  # the chain is running when the lane's next done arrives: the new head supersedes it
+    s["state"] = "checking"  # the chain is running when the lane's next done arrives: the new head rewrites it, so supersedes it (#8553)
     queue.save(lanes)
+    g(wt, "commit", "--amend", "-qm", "a test that passes on base, reworded")
     (wt / "other").write_text("o")
     g(wt, "add", "."), g(wt, "commit", "-qm", "later, same test")
     head_b = g(wt, "rev-parse", "HEAD")
