@@ -1001,6 +1001,11 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 - Size: S
 Tests: fichero-server/tests/unit/scripts/test_check_dead_files.py, <fichero-server/tests/unit/scripts/test_check_floor.py>
 
+#### Step 1.6 — every fixture has a provenance note (#8187)
+- Behaviours: `code-org.folders.fixture-provenance`
+- Tests: fichero-server/tests/unit/scripts/test_check_fixture_provenance_8187.py; `scripts/check_fixture_provenance.py` on the real tree
+- Size: S
+
 ### Stage 2 — the tree (one review batch per step; the review names the files)
 
 #### Step 2.1 — shims out of `api/routes`
