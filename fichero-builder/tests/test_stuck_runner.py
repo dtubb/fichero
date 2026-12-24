@@ -340,7 +340,7 @@ def _scripted_watch(monkeypatch, trees):
     monkeypatch.setattr(check_tool, "IDLE_KILL_S", 600.0)
     monkeypatch.setattr(check_tool, "time", type("T", (), {"time": staticmethod(lambda: clock[0])}))
     monkeypatch.setattr(check_tool, "tree_cpu", lambda host, derived: left.pop(0))
-    monkeypatch.setattr(check_tool.stuck_why, "kill", lambda ssh, host, pids: (kills.append(pids) or True, [{"pid": p} for p in pids]))
+    monkeypatch.setattr(check_tool.stuck_why, "kill", lambda ssh, host, pids: (kills.append(pids) or True, [{"pid": p} for p in pids], "waits on: pid 4242"))
     monkeypatch.setattr(check_tool, "mark_test_host_stale", lambda host, why: None)
 
     class Stop:
