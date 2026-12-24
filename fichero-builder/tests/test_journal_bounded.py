@@ -92,3 +92,17 @@ def test_the_roadmap_keeps_a_90_day_old_landing_past_the_row_cap(state):
     got = journal.roadmap_rows()
     assert [r["ts"] for r in got if r["event"] == "queue"] == [day(89)]
     assert any(r["event"] == "eta" for r in got) and all(r["ts"] >= day(91) for r in got), "inside 90 days, nothing older"
+
+
+def test_a_new_alert_id_is_never_one_used_before_even_when_old_alerts_age_out_of_the_cap(state, monkeypatch):
+    """#8550: the alert's number was a count of `rows()`; with the row cap in force old alerts aged out, the count fell back and a new
+    alert reused an old id (and was read as already answered)."""
+    monkeypatch.setattr(journal, "ROWS_CAP", 50)
+    monkeypatch.setattr(journal, "KEY_CAP", 50)
+    old = [queue.alert("l", "s", f"old {i}", "e", ["retry"]) for i in range(5)]
+    for i in range(200):  # pushes every old alert beyond the cap of `rows()`
+        journal.append("check", state=f"x{i}")
+    assert not [r for r in journal.rows() if r.get("event") == "alert"], "the old alerts are past the cap"
+    new = [queue.alert("l", "s", f"new {i}", "e", ["retry"]) for i in range(3)]
+    ids = old + new
+    assert len(set(ids)) == len(ids), ids
