@@ -33,25 +33,25 @@ public final class SegmentSelection {
     /// the person did, not a claim about reading order. A verb that needs reading order
     /// asks the engine's named order; combine does exactly that server-side, so click
     /// order stays free to mean "what I picked, when".
-    private(set) var segmentIds: [String] = []
+    public private(set) var segmentIds: [String] = []
 
     /// The document the selection belongs to. A selection NEVER spans documents: two
     /// pages share no coordinate frame, no pass and no reading order, and a verb sent
     /// with ids from two pages would be one audited action claiming to be about a page
     /// it is not.
-    private(set) var documentId: String?
+    public private(set) var documentId: String?
 
     /// The pass the selected segments were read from, when the caller knows it. Kept
     /// because `source.app.edits-name-the-chosen-pass` is about exactly this: an edit
     /// goes to the result the SHOWN pass came from. A selection that cannot say which
     /// pass it was made in cannot answer that, and a verb should refuse rather than
     /// guess.
-    private(set) var passId: String?
+    public private(set) var passId: String?
 
     /// The version each selected segment had when it was selected, so a verb can send
     /// `expected_version` without re-reading — and so a stale selection is REFUSED by
     /// the engine's compare-and-set rather than overwriting somebody's edit.
-    private(set) var versions: [String: Int] = [:]
+    public private(set) var versions: [String: Int] = [:]
 
     public init() {}
 
