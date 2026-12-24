@@ -433,9 +433,9 @@ what the loss report named), one for each format that goes both ways:
   sequence and position — the rule that already applies everywhere, made unavoidable here. Pinned by
   `test_hocr_and_yolo.py::TestYoloIsHonestAboutLosingAlmostEverything::test_the_geometry_survives_and_that_is_what_round_trips`
   and `::test_the_centre_first_conversion_is_not_off_by_half_a_box`.
-- `source.format.round-trip-columnar` — **[OK]** (#4946) the columnar round trip holds: every record the
-  Parquet bundle was written from reads back from it, and the manifest names each file by its stem with
-  the count read back. Built: `export_service.export_parquet`. Pinned by
+- `source.format.round-trip-columnar` — **[OK]** (#4946) the columnar round trip holds.
+  Built: every record the Parquet bundle was written from reads back from it, and the manifest names each
+  file by its stem with the count read back (`export_service.export_parquet`). Pinned by
   `tests/unit/formats/test_round_trip_columnar_4946.py`.
 - `source.format.export-choices` — **[OK]** (→ #4943) an export names the pass, reading order and reading kind
   it writes, with defaults. Pinned by
