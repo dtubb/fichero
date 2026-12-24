@@ -35,9 +35,7 @@ from fichero_server.workflows.run_status import (
     is_terminal,
     normalize_status,
 )
-from fichero_server.execution.cancellation import request_cancellation
-
-
+from fichero_server.execution.cancellation import recipe_step_run, request_cancellation
 from .schemas import ThreadListResponse, workflow_internal_error
 from .core import get_thread_status
 
@@ -1209,22 +1207,6 @@ async def _cancel_settled_run(
         )
 
 
-def _recipe_step_run(db: Database, thread_id: str) -> str | None:
-    """The step run a `run-a-recipe` job is waiting on (its running child job), or None when the id is no recipe job (#8505)."""
-    from fichero_server.execution import jobs  # noqa: PLC0415
-
-    try:
-        kind, _state = jobs._job_row(db, thread_id)
-    except KeyError:
-        return None
-    except Exception as lookup_exc:  # pragma: no cover - defensive, as the run lookup above
-        logger.debug("cancel_workflow: recipe lookup failed for %s: %s", thread_id, lookup_exc)
-        return None
-    if kind != "run-a-recipe":
-        return None
-    return jobs.running_child(db, thread_id)
-
-
 @router.post("/threads/{thread_id}/cancel", response_model=CancelResponse)
 async def cancel_workflow(
     thread_id: str,
@@ -1263,10 +1245,8 @@ async def cancel_workflow(
         if run
         else None
     )
-    if current is None and (step_run := _recipe_step_run(db, thread_id)) is not None:
-        # #8505: a recipe's id is not a workflow thread. The step run it is parked on is the run a Stop must reach.
-        settled = await cancel_workflow(step_run, db=db)
-        return settled.model_copy(update={"thread_id": thread_id})
+    if current is None and (step_run := recipe_step_run(db, thread_id)) is not None:
+        return (await cancel_workflow(step_run, db=db)).model_copy(update={"thread_id": thread_id})
     if current is None:
         return CancelResponse(
             thread_id=thread_id,

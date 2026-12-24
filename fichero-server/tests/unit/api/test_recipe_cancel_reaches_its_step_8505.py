@@ -33,7 +33,7 @@ async def test_a_stop_on_a_paused_recipe_job_settles_the_step_run_it_waits_on():
     tracker.store.get_workflow_run = AsyncMock(return_value=None)
 
     with (
-        patch.object(threads, "_recipe_step_run", return_value=STEP_RUN),
+        patch.object(threads, "recipe_step_run", return_value=STEP_RUN),
         patch("fichero_server.execution.runner._get_workflow_state", side_effect=state_for),
         patch.object(threads, "_cancel_settled_run", settle),
         patch.object(threads, "get_activity_tracker", return_value=tracker),
@@ -53,7 +53,7 @@ async def test_an_unknown_id_that_is_no_recipe_job_is_still_not_running():
     tracker.store.get_workflow_run = AsyncMock(return_value=None)
 
     with (
-        patch.object(threads, "_recipe_step_run", return_value=None),
+        patch.object(threads, "recipe_step_run", return_value=None),
         patch("fichero_server.execution.runner._get_workflow_state", return_value=None),
         patch.object(threads, "get_activity_tracker", return_value=tracker),
     ):
