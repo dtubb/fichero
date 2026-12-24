@@ -41,6 +41,8 @@ struct PageAndProjectMenuCommands: Commands {
                 Button("Manage Orders…") { NotificationCenter.default.post(name: .manageOrders, object: nil) }
             }
 
+            Button("Categories…") { NotificationCenter.default.post(name: .showTaxonomyBrowser, object: nil) }
+
             Divider()
             RotateImageMenuSection()
 
