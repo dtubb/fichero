@@ -219,11 +219,13 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   there is none. A friendly command that takes a library by argument (`library snapshot`) resolves a project
   name the same way the global option does. Test: `fichero-cli/tests/test_cli_library_option_8442.py`,
   `fichero-mcp/tests/test_mcp_library_option_8442.py`.
-- `openapi.cli.enum-values-in-help` **[GAP]** (#8442) a query parameter or request field whose schema is an
+- `openapi.cli.enum-values-in-help` **[OK]** (#8442) a query parameter or request field whose schema is an
   enum (a `$ref` to a named enum, as `initiator` of `POST /api/storage/snapshots`) says its values in its
-  `--help` and its MCP parameter doc: `One of: user, ai, system.`. Test:
+  `--help` and its MCP parameter doc: `One of: user, ai, system.` Built: `fichero-server/scripts/openapi_operations.py`
+  resolves a parameter's `$ref` schema and names its enum values; the CLI and MCP generators regenerate from it.
+  Test:
   `fichero-cli/tests/test_cli_library_option_8442.py::test_generated_enum_flag_lists_its_values_in_help`,
-  `fichero-mcp/tests/test_mcp_library_option_8442.py`.
+  `fichero-mcp/tests/test_mcp_library_option_8442.py::test_enum_parameter_doc_lists_its_values`.
 - `openapi.cli.docs-list-answers` **[GAP]** (#8442) `docs list` asks the engine for a lean answer (no page
   text) so a whole library (about 1,900 documents) comes back in one answer; `--full` asks for the page text
   too. An empty listing is said in words (`No documents.`), never silence. Test:

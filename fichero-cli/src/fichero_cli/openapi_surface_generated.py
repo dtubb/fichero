@@ -926,8 +926,8 @@ def register_generated_openapi_commands(
     def activity_get_job_log_get(
         ctx: typer.Context,
         job_id: str = typer.Argument(..., help='Job Id'),
-        detail: Optional[str] = typer.Option(None, '--detail', help='developer adds the debug lines.'),
-        level: Optional[str] = typer.Option(None, '--level', help='problems: warnings and errors only, newest last.'),
+        detail: Optional[str] = typer.Option(None, '--detail', help='developer adds the debug lines. One of: person, developer.'),
+        level: Optional[str] = typer.Option(None, '--level', help='problems: warnings and errors only, newest last. One of: all, problems.'),
     ) -> None:
         """Get Job Log (GET /api/activity/jobs/{job_id}/log)."""
         def op_call(client: FicheroClient) -> Any:
@@ -1396,7 +1396,7 @@ def register_generated_openapi_commands(
         entity_type: Optional[str] = typer.Option(None, '--entity-type', help='Filter by entity type.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
-        state: Optional[str] = typer.Option(None, '--state', help='Filter by approval state.'),
+        state: Optional[str] = typer.Option(None, '--state', help='Filter by approval state. One of: pending, approved, rejected, auto_approved, auto_rejected.'),
     ) -> None:
         """Get agent write audit history (GET /api/agents/write/audit)."""
         def op_call(client: FicheroClient) -> Any:
@@ -1476,7 +1476,7 @@ def register_generated_openapi_commands(
         document_id: Optional[str] = typer.Option(None, '--document-id', help='Document Id.'),
         folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
         ids: Optional[list[str]] = typer.Option(None, '--ids', help="only these row ids (a change event's annotation_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
-        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='User annotation kinds (#914). Each kind has slightly different rendering + payload conventions: - highlight: coloured tint over a span; ``color`` + ``rating`` carry weight - note: margin/sticky note; ``text`` is the body - rating: 1-5 importance flag; ``rating`` carries weight - bookmark: navigation marker; ``text`` optional label - comment: threaded discussion (future); ``text`` is the body. One of: highlight, note, rating, bookmark, comment, line, underline, strikethrough.'),
         min_rating: Optional[int] = typer.Option(None, '--min-rating', help='Min Rating.'),
         page_id: Optional[str] = typer.Option(None, '--page-id', help='Page Id.'),
         tag: Optional[str] = typer.Option(None, '--tag', help='Tag.'),
@@ -3018,7 +3018,7 @@ def register_generated_openapi_commands(
     def canvas_list_folder_items_get(
         ctx: typer.Context,
         folder_id: str = typer.Argument(..., help='Folder Id'),
-        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.'),
     ) -> None:
         """List Folder Canvas Items (GET /api/canvas/folders/{folder_id}/canvas-items)."""
         def op_call(client: FicheroClient) -> Any:
@@ -3801,7 +3801,7 @@ def register_generated_openapi_commands(
     def citations_cite_document_get(
         ctx: typer.Context,
         document_id: str = typer.Argument(..., help='Document Id'),
-        style: Optional[str] = typer.Option(None, '--style', help='Citation style: bibtex | chicago | apa | mla.'),
+        style: Optional[str] = typer.Option(None, '--style', help='Citation style: bibtex | chicago | apa | mla. One of: bibtex, chicago, apa, mla.'),
     ) -> None:
         """Render a document's citation in one of the supported styles (GET /api/citations/document/{document_id})."""
         def op_call(client: FicheroClient) -> Any:
@@ -4052,11 +4052,11 @@ def register_generated_openapi_commands(
     @target_app.command("list-claims")
     def claims_list_claims_get(
         ctx: typer.Context,
-        claim_type: Optional[str] = typer.Option(None, '--claim-type', help='Claim Type.'),
+        claim_type: Optional[str] = typer.Option(None, '--claim-type', help='ClaimType. One of: fact, analysis, interpretation, argument, historiography, theory.'),
         curated_only: Optional[bool] = typer.Option(None, '--curated-only/--no-curated-only', help='Curated Only.'),
-        curation_state: Optional[str] = typer.Option(None, '--curation-state', help='Curation State.'),
+        curation_state: Optional[str] = typer.Option(None, '--curation-state', help='ClaimCurationState. One of: unreviewed, shortlisted, curated, rejected.'),
         entity_id: Optional[str] = typer.Option(None, '--entity-id', help='Entity Id.'),
-        epistemic_status: Optional[str] = typer.Option(None, '--epistemic-status', help='Epistemic Status.'),
+        epistemic_status: Optional[str] = typer.Option(None, '--epistemic-status', help='EpistemicStatus. One of: tentative, confirmed, rejected.'),
         ids: Optional[list[str]] = typer.Option(None, '--ids', help="Only these claim ids (a change event's claim_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
         include_descendants: Optional[bool] = typer.Option(None, '--include-descendants/--no-include-descendants', help='Include Descendants.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
@@ -4064,7 +4064,7 @@ def register_generated_openapi_commands(
         q: Optional[str] = typer.Option(None, '--q', help='Q.'),
         source_document_id: Optional[str] = typer.Option(None, '--source-document-id', help='Source Document Id.'),
         source_language: Optional[str] = typer.Option(None, '--source-language', help='Source Language.'),
-        source_type: Optional[str] = typer.Option(None, '--source-type', help='Source Type.'),
+        source_type: Optional[str] = typer.Option(None, '--source-type', help='SourceType. One of: document, claim, multiple, synthesis.'),
     ) -> None:
         """List Claims (GET /api/claims)."""
         def op_call(client: FicheroClient) -> Any:
@@ -4669,7 +4669,7 @@ def register_generated_openapi_commands(
     def claims_get_related_get(
         ctx: typer.Context,
         claim_id: str = typer.Argument(..., help='Claim Id'),
-        relation_type: Optional[str] = typer.Option(None, '--relation-type', help='Relation Type.'),
+        relation_type: Optional[str] = typer.Option(None, '--relation-type', help="Typed relationship kinds for KnowledgeClaimLink (#1123 Phase B). Originally four kinds (supports / contradicts / refines / duplicate_of). #1123 extends with five new dimensions plus ``related_to`` (the generic fallback used by ``kg_predictions._record_predictions`` when a model surfaces a relation outside the curated set): - ``corroborates`` — independent evidence agreeing with the source claim. Distinct from ``supports`` (which just reinforces with additional evidence drawn from the same line of reasoning). - ``derives_from`` — claim B is inferred from / built on claim A; removing A invalidates B. Stronger than ``cites``. - ``cites`` — B references A as a source. Bibliographic / citation graph use. - ``follows`` — temporal sequence (A then B). Doesn't imply causation; ``caused_by`` is the explicit causal claim. - ``caused_by`` — A is the cause of B. Strong claim; reviewers should treat with corroboration. - ``related_to`` — generic fallback when the typed kinds don't fit. Closes the latent crash in ``kg_predictions.py:269`` where the relation_map fallback referenced this value before it existed. Note: ``contests`` was considered as a synonym for ``contradicts`` but excluded — same semantic, different word, doesn't earn a separate enum slot. Writers should keep using ``contradicts``. One of: supports, contradicts, refines, duplicate_of, corroborates, derives_from, cites, follows, caused_by, related_to."),
     ) -> None:
         """Get Related Claims (GET /api/claims/{claim_id}/related)."""
         def op_call(client: FicheroClient) -> Any:
@@ -4715,7 +4715,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-values")
     def classifications_list_values_get(
         ctx: typer.Context,
-        dimension: Optional[str] = typer.Option(None, '--dimension', help='Dimension.'),
+        dimension: Optional[str] = typer.Option(None, '--dimension', help='Which classification axis a registry value belongs to (#915). ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for workspace curated items; values key off ``ClassificationValue.key``. One of: epistemic_status, claim_type, entity_type, document_prototype, node_class, thing_category, person_category.'),
     ) -> None:
         """List classification values (filter by dimension) (GET /api/classifications)."""
         def op_call(client: FicheroClient) -> Any:
@@ -5051,15 +5051,15 @@ def register_generated_openapi_commands(
     @target_app.command("list-documents")
     def documents_list_documents_get(
         ctx: typer.Context,
-        doc_type: Optional[str] = typer.Option(None, '--doc-type', help='Filter by document type.'),
-        file_type: Optional[str] = typer.Option(None, '--file-type', help='Filter by file type.'),
+        doc_type: Optional[str] = typer.Option(None, '--doc-type', help='Filter by document type. One of: folder, group, file, page, chunk.'),
+        file_type: Optional[str] = typer.Option(None, '--file-type', help='Filter by file type. One of: image, pdf, audio, video, text, word, docx, epub, spreadsheet, presentation, other.'),
         ids: Optional[str] = typer.Option(None, '--ids', help="Comma-separated document ids — fetch exactly these rows in one round-trip. The client's change-stream patch flush used to issue one GET per id (measured 2026-08-19: 1,001 requests in a session). Combines with the other filters."),
         include_deleted: Optional[bool] = typer.Option(None, '--include-deleted/--no-include-deleted', help='Include soft-deleted rows in the response.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Max results (no limit if not specified)'),
         node_kind: Optional[str] = typer.Option(None, '--node-kind', help='Filter by node kind.'),
         offset: Optional[int] = typer.Option(None, '--offset', help='Offset for pagination.'),
         parent_id: Optional[str] = typer.Option(None, '--parent-id', help='Filter by parent ID.'),
-        status: Optional[str] = typer.Option(None, '--status', help='Filter by status.'),
+        status: Optional[str] = typer.Option(None, '--status', help='Filter by status. One of: pending, processing, active, completed, failed.'),
         summary: Optional[bool] = typer.Option(None, '--summary/--no-summary', help='a lean answer for an agent: each item without its text (page_content), its workflow runs or long metadata values such as a transcription; the whole record is one GET away (openapi.mcp.answers-fit-an-agent)'),
     ) -> None:
         """List Documents (GET /api/documents)."""
@@ -5757,7 +5757,7 @@ def register_generated_openapi_commands(
     def documents_get_children_get(
         ctx: typer.Context,
         doc_id: str = typer.Argument(..., help='Doc Id'),
-        level: Optional[str] = typer.Option(None, '--level', help="Which tier to return. 'stored' (default) is the tree as held — openings AND whole pages side by side. 'content' looks THROUGH containers to their pages, passing un-split pages through unchanged."),
+        level: Optional[str] = typer.Option(None, '--level', help="Which tier to return. 'stored' (default) is the tree as held — openings AND whole pages side by side. 'content' looks THROUGH containers to their pages, passing un-split pages through unchanged. One of: stored, content."),
         limit: Optional[int] = typer.Option(None, '--limit', help='Max results (no limit if not specified)'),
         sort_by: Optional[str] = typer.Option(None, '--sort-by', help="Optional server-side ordering; only 'document_date'."),
         sort_direction: Optional[str] = typer.Option(None, '--sort-direction', help="'asc' or 'desc'."),
@@ -6126,7 +6126,7 @@ def register_generated_openapi_commands(
         doc_id: str = typer.Argument(..., help='Doc Id'),
         attachments: Optional[bool] = typer.Option(None, '--attachments/--no-attachments', help="Include the anchor's attachment summary."),
         children: Optional[bool] = typer.Option(None, '--children/--no-children', help='Include the children list.'),
-        level: Optional[str] = typer.Option(None, '--level', help="Which tier `children` returns. 'stored' (default) is the tree as held — the sidebar's STRUCTURAL view (ruled 2026-08-24); 'content' looks through containers to their pages, the grid's view."),
+        level: Optional[str] = typer.Option(None, '--level', help="Which tier `children` returns. 'stored' (default) is the tree as held — the sidebar's STRUCTURAL view (ruled 2026-08-24); 'content' looks through containers to their pages, the grid's view. One of: stored, content."),
         sort_by: Optional[str] = typer.Option(None, '--sort-by', help="Optional server-side child ordering; only 'document_date' (#3322 — same contract as /children, so the grid can migrate without losing its listing sort)."),
         sort_direction: Optional[str] = typer.Option(None, '--sort-direction', help="'asc' or 'desc'."),
     ) -> None:
@@ -6422,7 +6422,7 @@ def register_generated_openapi_commands(
     def entities_list_get(
         ctx: typer.Context,
         document_id: Optional[str] = typer.Option(None, '--document-id', help='Document Id.'),
-        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='Entity Type.'),
+        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='EntityType. One of: person, location, organization, event, concept, citation, other.'),
         include_descendants: Optional[bool] = typer.Option(None, '--include-descendants/--no-include-descendants', help='Include Descendants.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
@@ -6552,7 +6552,7 @@ def register_generated_openapi_commands(
     @target_app.command("top-entities-top")
     def entities_top_entities_top_get(
         ctx: typer.Context,
-        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='Entity Type.'),
+        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='EntityType. One of: person, location, organization, event, concept, citation, other.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
     ) -> None:
         """Top Entities (GET /api/entities/top)."""
@@ -6719,7 +6719,7 @@ def register_generated_openapi_commands(
     def entities_export_biography_get(
         ctx: typer.Context,
         entity_id: str = typer.Argument(..., help='Entity Id'),
-        format: Optional[str] = typer.Option(None, '--format', help='Format.'),
+        format: Optional[str] = typer.Option(None, '--format', help='Format. One of: markdown, text, json.'),
     ) -> None:
         """Download an entity biography (GET /api/entities/{entity_id}/export)."""
         def op_call(client: FicheroClient) -> Any:
@@ -6890,7 +6890,7 @@ def register_generated_openapi_commands(
     def evaluation_model_scores_get(
         ctx: typer.Context,
         model: str = typer.Option(..., '--model', help='The model id: a Kraken reader, or a vision model.'),
-        reader: Optional[str] = typer.Option(None, '--reader', help='Reader.'),
+        reader: Optional[str] = typer.Option(None, '--reader', help='Reader. One of: kraken, vision.'),
     ) -> None:
         """A model's held-out scores, as its card keeps them (GET /api/evaluation/scores)."""
         def op_call(client: FicheroClient) -> Any:
@@ -7473,7 +7473,7 @@ def register_generated_openapi_commands(
     @target_app.command("delete")
     def folders_delete_delete(
         ctx: typer.Context,
-        entity_type: str = typer.Argument(..., help='Path parameter: entity_type.'),
+        entity_type: str = typer.Argument(..., help='Type of entity for folder operations. One of: workflow, search, conversation.'),
         delete_contents: Optional[bool] = typer.Option(None, '--delete-contents/--no-delete-contents', help='Delete Contents.'),
         folder_path: str = typer.Option(..., '--folder-path', help='Folder Path.'),
         yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
@@ -7493,7 +7493,7 @@ def register_generated_openapi_commands(
     @target_app.command("list")
     def folders_list_get(
         ctx: typer.Context,
-        entity_type: str = typer.Argument(..., help='Path parameter: entity_type.'),
+        entity_type: str = typer.Argument(..., help='Type of entity for folder operations. One of: workflow, search, conversation.'),
         parent_path: Optional[str] = typer.Option(None, '--parent-path', help='Parent Path.'),
     ) -> None:
         """List Folders (GET /api/folders/{entity_type}/folders)."""
@@ -7508,7 +7508,7 @@ def register_generated_openapi_commands(
     @target_app.command("create")
     def folders_create_post(
         ctx: typer.Context,
-        entity_type: str = typer.Argument(..., help='Path parameter: entity_type.'),
+        entity_type: str = typer.Argument(..., help='Type of entity for folder operations. One of: workflow, search, conversation.'),
         folder_path: str = typer.Option(..., '--folder-path', help='Folder Path.'),
     ) -> None:
         """Create Folder (POST /api/folders/{entity_type}/folders)."""
@@ -7523,7 +7523,7 @@ def register_generated_openapi_commands(
     @target_app.command("rename")
     def folders_rename_put(
         ctx: typer.Context,
-        entity_type: str = typer.Argument(..., help='Path parameter: entity_type.'),
+        entity_type: str = typer.Argument(..., help='Type of entity for folder operations. One of: workflow, search, conversation.'),
         new_path: str = typer.Option(..., '--new-path', help='New Path.'),
         old_path: str = typer.Option(..., '--old-path', help='Old Path.'),
     ) -> None:
@@ -7544,7 +7544,7 @@ def register_generated_openapi_commands(
     @target_app.command("move-items")
     def folders_move_items_put(
         ctx: typer.Context,
-        entity_type: str = typer.Argument(..., help='Path parameter: entity_type.'),
+        entity_type: str = typer.Argument(..., help='Type of entity for folder operations. One of: workflow, search, conversation.'),
         folder_path: str = typer.Option(..., '--folder-path', help='Folder Path.'),
         item_ids: list[str] = typer.Option(..., '--item-ids', help='Item Ids. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
     ) -> None:
@@ -7953,7 +7953,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-frameworks")
     def hermeneutics_list_frameworks_get(
         ctx: typer.Context,
-        framework_type: Optional[str] = typer.Option(None, '--framework-type', help='Framework Type.'),
+        framework_type: Optional[str] = typer.Option(None, '--framework-type', help='Interpretive lens categories. One of: historical, disciplinary, thematic, methodological, theoretical, narrative.'),
         is_active: Optional[bool] = typer.Option(None, '--is-active/--no-is-active', help='Is Active.'),
     ) -> None:
         """List Frameworks (GET /api/hermeneutics/frameworks)."""
@@ -8088,7 +8088,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-interpretations")
     def hermeneutics_list_interpretations_get(
         ctx: typer.Context,
-        act: Optional[str] = typer.Option(None, '--act', help='Act.'),
+        act: Optional[str] = typer.Option(None, '--act', help='Types of interpretive operations. One of: reading, translating, contextualizing, synthesizing, critiquing, applying.'),
         claim_id: Optional[str] = typer.Option(None, '--claim-id', help='Claim Id.'),
         document_id: Optional[str] = typer.Option(None, '--document-id', help='Document Id.'),
         framework_id: Optional[str] = typer.Option(None, '--framework-id', help='Framework Id.'),
@@ -8216,7 +8216,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         framework_id: Optional[str] = typer.Option(None, '--framework-id', help='Framework Id.'),
         pattern_type: Optional[str] = typer.Option(None, '--pattern-type', help='Pattern Type.'),
-        status: Optional[str] = typer.Option(None, '--status', help='Status.'),
+        status: Optional[str] = typer.Option(None, '--status', help='Lifecycle state of a recognized pattern. One of: tentative, confirmed, superseded.'),
     ) -> None:
         """List Patterns (GET /api/hermeneutics/patterns)."""
         def op_call(client: FicheroClient) -> Any:
@@ -9694,8 +9694,8 @@ def register_generated_openapi_commands(
     @target_app.command("search-claims-semantic")
     def kg_search_claims_semantic_get(
         ctx: typer.Context,
-        claim_type: Optional[str] = typer.Option(None, '--claim-type', help='Claim Type.'),
-        curation_state: Optional[str] = typer.Option(None, '--curation-state', help='Curation State.'),
+        claim_type: Optional[str] = typer.Option(None, '--claim-type', help='ClaimType. One of: fact, analysis, interpretation, argument, historiography, theory.'),
+        curation_state: Optional[str] = typer.Option(None, '--curation-state', help='ClaimCurationState. One of: unreviewed, shortlisted, curated, rejected.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         q: str = typer.Option(..., '--q', help='Natural language query.'),
     ) -> None:
@@ -10184,7 +10184,7 @@ def register_generated_openapi_commands(
         folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
         min_jaccard: Optional[float] = typer.Option(None, '--min-jaccard', help='Min Jaccard.'),
         same_type_only: Optional[bool] = typer.Option(None, '--same-type-only/--no-same-type-only', help='Same Type Only.'),
-        scope: Optional[str] = typer.Option(None, '--scope', help='Scope.'),
+        scope: Optional[str] = typer.Option(None, '--scope', help='Scope. One of: library, folder, cross-library, external-authority.'),
         top_k: Optional[int] = typer.Option(None, '--top-k', help='Top K.'),
     ) -> None:
         """Graph-context merge candidates (Jaccard over co-occurrence neighborhoods) (GET /api/kg/entity-curation/candidates)."""
@@ -10305,7 +10305,7 @@ def register_generated_openapi_commands(
     @target_app.command("search-entities-semantic")
     def kg_search_entities_semantic_get(
         ctx: typer.Context,
-        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='Entity Type.'),
+        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='EntityType. One of: person, location, organization, event, concept, citation, other.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         q: str = typer.Option(..., '--q', help='Natural language query.'),
     ) -> None:
@@ -10365,7 +10365,7 @@ def register_generated_openapi_commands(
     def kg_export_rdf_get(
         ctx: typer.Context,
         context: Optional[str] = typer.Option(None, '--context', help='Named @context profile for json-ld output. Ignored for other formats.'),
-        format: Optional[str] = typer.Option(None, '--format', help='RDF serialization format.'),
+        format: Optional[str] = typer.Option(None, '--format', help='RDF serialization format. One of: nt, turtle, json-ld, xml.'),
     ) -> None:
         """Export the library knowledge graph as RDF (GET /api/kg/export/rdf)."""
         def op_call(client: FicheroClient) -> Any:
@@ -10567,7 +10567,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-inclusion")
     def kg_list_inclusion_get(
         ctx: typer.Context,
-        scope_type: Optional[str] = typer.Option(None, '--scope-type', help='Scope Type.'),
+        scope_type: Optional[str] = typer.Option(None, '--scope-type', help='InclusionScopeType. One of: library, folder, document.'),
         target_id: Optional[str] = typer.Option(None, '--target-id', help='Target Id.'),
     ) -> None:
         """List Inclusion (GET /api/kg/inclusion)."""
@@ -10697,7 +10697,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-prediction-reviews")
     def kg_list_prediction_reviews_get(
         ctx: typer.Context,
-        state: Optional[str] = typer.Option(None, '--state', help='State.'),
+        state: Optional[str] = typer.Option(None, '--state', help='PredictionReviewState. One of: pending, accepted, rejected, deferred.'),
     ) -> None:
         """List Prediction Reviews (GET /api/kg/pykeen/reviews)."""
         def op_call(client: FicheroClient) -> Any:
@@ -10992,7 +10992,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-labels")
     def kg_list_labels_get(
         ctx: typer.Context,
-        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='Kind. One of: pair, name, statement, link, all.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
         priors: Optional[bool] = typer.Option(None, '--priors/--no-priors', help='Return the share of positive labels per kind, maker and category.'),
@@ -11096,7 +11096,7 @@ def register_generated_openapi_commands(
     @target_app.command("search-kg-search")
     def kg_search_kg_search_get(
         ctx: typer.Context,
-        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='Entities of this type only.'),
+        entity_type: Optional[str] = typer.Option(None, '--entity-type', help='Entities of this type only. One of: person, location, organization, event, concept, citation, other.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         min_confidence: Optional[float] = typer.Option(None, '--min-confidence', help='Statements at or above this confidence; one with no figure is left out.'),
         q: str = typer.Option(..., '--q', help='Q.'),
@@ -11323,7 +11323,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-links")
     def library_list_links_get(
         ctx: typer.Context,
-        relation_type: Optional[str] = typer.Option(None, '--relation-type', help='Relation Type.'),
+        relation_type: Optional[str] = typer.Option(None, '--relation-type', help="Typed relationship kinds for KnowledgeClaimLink (#1123 Phase B). Originally four kinds (supports / contradicts / refines / duplicate_of). #1123 extends with five new dimensions plus ``related_to`` (the generic fallback used by ``kg_predictions._record_predictions`` when a model surfaces a relation outside the curated set): - ``corroborates`` — independent evidence agreeing with the source claim. Distinct from ``supports`` (which just reinforces with additional evidence drawn from the same line of reasoning). - ``derives_from`` — claim B is inferred from / built on claim A; removing A invalidates B. Stronger than ``cites``. - ``cites`` — B references A as a source. Bibliographic / citation graph use. - ``follows`` — temporal sequence (A then B). Doesn't imply causation; ``caused_by`` is the explicit causal claim. - ``caused_by`` — A is the cause of B. Strong claim; reviewers should treat with corroboration. - ``related_to`` — generic fallback when the typed kinds don't fit. Closes the latent crash in ``kg_predictions.py:269`` where the relation_map fallback referenced this value before it existed. Note: ``contests`` was considered as a synonym for ``contradicts`` but excluded — same semantic, different word, doesn't earn a separate enum slot. Writers should keep using ``contradicts``. One of: supports, contradicts, refines, duplicate_of, corroborates, derives_from, cites, follows, caused_by, related_to."),
         source_id: Optional[str] = typer.Option(None, '--source-id', help='Source Id.'),
         target_id: Optional[str] = typer.Option(None, '--target-id', help='Target Id.'),
     ) -> None:
@@ -12895,7 +12895,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
         ids: Optional[list[str]] = typer.Option(None, '--ids', help="only these row ids (a change event's note_ids) A list: repeat the flag, or give the values comma-separated, or as JSON."),
-        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='Zettelkasten note kinds (#917). One of: zettel, reference, hub, inbox, fleeting, permanent.'),
         linked_claim_id: Optional[str] = typer.Option(None, '--linked-claim-id', help='Linked Claim Id.'),
         linked_document_id: Optional[str] = typer.Option(None, '--linked-document-id', help='Linked Document Id.'),
         linked_entity_id: Optional[str] = typer.Option(None, '--linked-entity-id', help='Linked Entity Id.'),
@@ -13335,7 +13335,7 @@ def register_generated_openapi_commands(
     def pages_read_checked_get(
         ctx: typer.Context,
         document_id: str = typer.Argument(..., help='Document Id'),
-        work: Optional[str] = typer.Option(None, '--work', help='Work.'),
+        work: Optional[str] = typer.Option(None, '--work', help='Work. One of: names, statements.'),
     ) -> None:
         """Read Page Checked (GET /api/pages/{document_id}/checked)."""
         def op_call(client: FicheroClient) -> Any:
@@ -13775,7 +13775,7 @@ def register_generated_openapi_commands(
     @target_app.command("list")
     def projects_list_get(
         ctx: typer.Context,
-        status: Optional[str] = typer.Option(None, '--status', help='Status.'),
+        status: Optional[str] = typer.Option(None, '--status', help='Lifecycle of a research workspace (#918). One of: active, archived, shipped.'),
     ) -> None:
         """List Projects (GET /api/projects)."""
         def op_call(client: FicheroClient) -> Any:
@@ -15625,11 +15625,11 @@ def register_generated_openapi_commands(
     @target_app.command("list")
     def references_list_get(
         ctx: typer.Context,
-        kind: Optional[str] = typer.Option(None, '--kind', help='Kind.'),
+        kind: Optional[str] = typer.Option(None, '--kind', help='Standard BibTeX entry types for first-class references. One of: article, book, booklet, inbook, incollection, inproceedings, manual, mastersthesis, misc, phdthesis, proceedings, techreport, unpublished.'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
         offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
         q: Optional[str] = typer.Option(None, '--q', help='Free-text search over reference fields.'),
-        status: Optional[str] = typer.Option(None, '--status', help='Status.'),
+        status: Optional[str] = typer.Option(None, '--status', help='Lifecycle for a bibliographic reference. One of: to_find, searching, found_external, unavailable, verified, duplicate, ignore.'),
         unbacked: Optional[bool] = typer.Option(None, '--unbacked/--no-unbacked', help='Unbacked.'),
         verified: Optional[bool] = typer.Option(None, '--verified/--no-verified', help='Verified.'),
         year_from: Optional[int] = typer.Option(None, '--year-from', help='Year From.'),
@@ -16324,7 +16324,7 @@ def register_generated_openapi_commands(
     @target_app.command("list-projects")
     def research_list_projects_get(
         ctx: typer.Context,
-        status: Optional[str] = typer.Option(None, '--status', help='Status.'),
+        status: Optional[str] = typer.Option(None, '--status', help='ProjectStatus. One of: active, paused, completed, archived.'),
     ) -> None:
         """List Projects (GET /api/research/projects)."""
         def op_call(client: FicheroClient) -> Any:
@@ -16863,7 +16863,7 @@ def register_generated_openapi_commands(
     def rights_get_effective_get(
         ctx: typer.Context,
         target_id: Optional[str] = typer.Option(None, '--target-id', help='Target Id.'),
-        target_kind: str = typer.Option(..., '--target-kind', help='Query parameter: target_kind.'),
+        target_kind: str = typer.Option(..., '--target-kind', help='RightsTarget. One of: library, document, segment.'),
     ) -> None:
         """Get Effective Rights (GET /api/rights/effective)."""
         def op_call(client: FicheroClient) -> Any:
@@ -17304,8 +17304,8 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         query: str = typer.Argument(..., help='Query'),
         limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
-        rag_mode: Optional[str] = typer.Option(None, '--rag-mode', help='Query parameter: rag_mode.'),
-        search_type: Optional[str] = typer.Option(None, '--search-type', help='Query parameter: search_type.'),
+        rag_mode: Optional[str] = typer.Option(None, '--rag-mode', help='RAG search modes with different precision/recall tradeoffs. One of: conservative, balanced, speculative.'),
+        search_type: Optional[str] = typer.Option(None, '--search-type', help='Types of search performed. One of: semantic, fulltext, hybrid.'),
     ) -> None:
         """Explain search by path (GET /api/search/explain/{query})."""
         def op_call(client: FicheroClient) -> Any:
@@ -19066,7 +19066,7 @@ def register_generated_openapi_commands(
     def storage_create_snapshot_post(
         ctx: typer.Context,
         auto_expire_days: Optional[int] = typer.Option(None, '--auto-expire-days', help='Auto Expire Days.'),
-        initiator: Optional[str] = typer.Option(None, '--initiator', help='Query parameter: initiator.'),
+        initiator: Optional[str] = typer.Option(None, '--initiator', help='Who or what created the snapshot. One of: user, ai, system.'),
         initiator_id: Optional[str] = typer.Option(None, '--initiator-id', help='Initiator Id.'),
         library_path: str = typer.Option(..., '--library-path', help='Path to the .fichero package.'),
         reason: Optional[str] = typer.Option(None, '--reason', help='Reason for the snapshot.'),
@@ -19713,7 +19713,7 @@ def register_generated_openapi_commands(
     @target_app.command("tree-with-counts")
     def taxonomy_tree_with_counts_get(
         ctx: typer.Context,
-        tree: str = typer.Argument(..., help='Path parameter: tree.'),
+        tree: str = typer.Argument(..., help='Which classification axis a registry value belongs to (#915). ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for workspace curated items; values key off ``ClassificationValue.key``. One of: epistemic_status, claim_type, entity_type, document_prototype, node_class, thing_category, person_category.'),
     ) -> None:
         """A tree of categories with its counts (accepted, beneath, proposed) (GET /api/taxonomy/trees/{tree})."""
         def op_call(client: FicheroClient) -> Any:
@@ -21049,7 +21049,7 @@ def register_generated_openapi_commands(
     def workflow_execution_get_thread_status_get(
         ctx: typer.Context,
         thread_id: str = typer.Argument(..., help='Thread Id'),
-        view: Optional[str] = typer.Option(None, '--view', help="`summary` leaves out the run's whole state (hundreds of KB for a fanned-out run) and keeps `progress`: the current step and per-file outcome counts (#5401)."),
+        view: Optional[str] = typer.Option(None, '--view', help="`summary` leaves out the run's whole state (hundreds of KB for a fanned-out run) and keeps `progress`: the current step and per-file outcome counts (#5401). One of: full, summary."),
     ) -> None:
         """Get Thread Status (GET /api/workflow-execution/threads/{thread_id}/status)."""
         def op_call(client: FicheroClient) -> Any:

@@ -178,9 +178,15 @@ def _function_name(path: str, method: str, operation_id: str) -> str:
     return operation_id[: -len(suffix)] if operation_id.endswith(suffix) else operation_id
 
 
-def _param_description(param: dict) -> str:
-    schema = param.get("schema") or {}
-    return " ".join(str(param.get("description") or schema.get("description") or schema.get("title") or "").split())
+def _param_description(param: dict, components: dict[str, dict] | None = None) -> str:
+    """A parameter's help in words; a `$ref` schema (an enum) is resolved, so its choices are named too (#8442)."""
+    schema = _resolve_schema(param.get("schema") or {}, components or {})
+    text = " ".join(str(param.get("description") or schema.get("description") or schema.get("title") or "").split())
+    if schema.get("enum"):
+        if text and not text.endswith((".", "?", "!", ")")):
+            text += "."
+        text = (text + " " if text else "") + "One of: " + ", ".join(str(v) for v in schema["enum"]) + "."
+    return text
 
 
 def _build_operations(openapi: dict | None = None) -> list[Operation]:
@@ -204,8 +210,8 @@ def _build_operations(openapi: dict | None = None) -> list[Operation]:
                         QueryParam(
                             name=param["name"],
                             required=bool(param.get("required")),
-                            schema_type=param.get("schema", {}).get("type", "string"),
-                            description=_param_description(param),
+                            schema_type=_resolve_schema(param.get("schema") or {}, components).get("type", "string"),
+                            description=_param_description(param, components),
                         )
                     )
             # Every `{name}` in the path, a whole segment or not (`{document_id}.bib`): each is a positional
@@ -230,7 +236,7 @@ def _build_operations(openapi: dict | None = None) -> list[Operation]:
                     description=(details.get("description") or "").strip(),
                     function_name=_function_name(path, method, operation_id),
                     path_param_descriptions=tuple(
-                        _param_description(declared.get(name, {})) for name in path_params
+                        _param_description(declared.get(name, {}), components) for name in path_params
                     ),
                     reads=method.upper() == "GET" or bool(details.get("x-fichero-reads")),
                     agent_defaults=tuple(sorted((details.get("x-fichero-agent-defaults") or {}).items())),
