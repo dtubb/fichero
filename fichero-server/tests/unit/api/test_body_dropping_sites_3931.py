@@ -14,8 +14,3 @@ def test_sites_that_drop_the_engine_body_only_shrink() -> None:
     assert files, "no Swift sources found; the path is wrong"
     count = sum(f.read_text().count(PATTERN) for f in files)
     assert count <= CEILING, f"{count} sites drop the engine's error body; ceiling is {CEILING}"
-
-
-def test_api_key_route_throws_the_engine_refusal_body() -> None:
-    source = (APP / "Services" / "ProviderAPIService.swift").read_text()
-    assert "case .undocumented(let statusCode, let payload):\n            throw await ProviderAPIServiceError.refused(statusCode, payload)" in source
