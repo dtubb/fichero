@@ -355,7 +355,7 @@ Tests for `distill.reasoning.*` and `distill.set.keeps-reasons`:
   mechanism: it is the check job's readings card (`source.check.readings-card`).
 - `distill.reasoning.answer-is-checked` — **[OK]** (#4642; `training/line_pairs.arms_for`; `max_trace_cer` (0.10 by default) and the drops on the set) in a reasoning set the answer is always the
   person's checked transcription; a trace is kept only where the teacher's own reading is within
-  the set CER of it, and the count dropped is stated on the set. **Not built 2026-12-24:** `training/line_pairs.py`'s `lines_with_ids` now reads a line's text from its first `TextEquiv` (the chosen reading) instead of every `Unicode` under the line run together (#8185, `source.store.one-resolver`); a line written with one reading reads the same, so this bullet is unchanged.
+  the set CER of it, and the count dropped is stated on the set.
 - `distill.reasoning.two-arms` — **[OK]** (#4642, #5337; `in_every_arm` and the trainer's `--arm`; `--all-lines` to opt out) the same base, lines, split and settings train an
   answer-only student and a reasoning-and-answer student, so the A/B measures the reasons alone.
 - `distill.reasoning.ab-decides` — **[PARTIAL]** (#4642, #5337; built: `training/reasons_ab.py` and `POST /api/training/reasons-ab` (one CER, WER, seconds a line, reasoning on and off, errors on uncertain lines, the noise band, both cards); not yet: peak memory on a 16 GB Mac (the model runs in the MLX server) and the cost of traces and training) both students, the teacher and the cheap baseline
