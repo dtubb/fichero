@@ -296,12 +296,14 @@ disagree: where a field shows a fact, it reads the fact.
   the kind its folder declares by the kind walk. *Test:*
   `fichero-server/tests/unit/models/test_prototype_cascade_kind.py`; test_record_kinds_8364.py,
   test_an_entry_takes_the_record_kind_its_folder_declares (to write).
-- `source.records.shipped-record-kinds` — **[GAP]** (#8364, #5365; Fichero Server; with
+- `source.records.shipped-record-kinds` — **[PARTIAL]** (#8364, #5365; Fichero Server; with
   `structured.schema.inventory-set-ships` and `catalogue.recipes-ship-prototypes`) the record kinds the ruling names
   ship as prototypes with their fields: auction lot, account entry, inventory line, letter, archival description.
-  Today letter and the three EAP kinds ship; the other four do not. *Test:*
-  `fichero-server/tests/unit/models/test_shipped_prototypes.py` (what ships); test_record_kinds_8364.py,
-  test_the_five_record_kinds_ship_with_their_fields (to write).
+  *Built:* auction lot (`auction_lot`), account entry (`account_entry`), inventory line (`inventory_line`) and letter
+  (`letter`) ship as JSON files in `resources/prototypes/`, with their fields in order, a heading per field, a date
+  role on the date and entity links on people. *Not built:* the archival description kind (#8369), the prototype
+  and record command group in the CLI. *Test:*
+  `fichero-server/tests/unit/models/test_shipped_prototypes.py` (what ships); `test_record_kinds_8364.py`.
 - `source.records.a-step-fills-the-fields` — **[PARTIAL]** (#8369, #5636; Fichero Server) a recipe step fills a
   record's fields from its lines: the model proposes each value with what it read it from, and nothing is a value
   until a person accepts it. *Built:* a run's answers to a prototype's fields with their sources

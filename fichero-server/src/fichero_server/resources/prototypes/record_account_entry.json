@@ -1,0 +1,56 @@
+{
+ "key": "account_entry",
+ "label": "Account entry",
+ "parent_key": null,
+ "attributes": {
+  "date": {
+   "type": "date",
+   "labels": {
+    "en": "Date",
+    "es": "Fecha"
+   },
+   "role": "date",
+   "order": 1
+  },
+  "payer_or_payee": {
+   "type": "entity_ref",
+   "labels": {
+    "en": "Payer or payee",
+    "es": "Pagador o receptor"
+   },
+   "order": 2
+  },
+  "concept": {
+   "type": "long_text",
+   "labels": {
+    "en": "Concept",
+    "es": "Concepto"
+   },
+   "order": 3
+  },
+  "amount": {
+   "type": "number",
+   "labels": {
+    "en": "Amount",
+    "es": "Importe"
+   },
+   "order": 4
+  },
+  "currency": {
+   "type": "text",
+   "labels": {
+    "en": "Currency",
+    "es": "Moneda"
+   },
+   "order": 5
+  },
+  "folio": {
+   "type": "text",
+   "labels": {
+    "en": "Folio",
+    "es": "Folio"
+   },
+   "order": 6
+  }
+ }
+}
