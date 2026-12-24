@@ -132,15 +132,25 @@ def test_a_name_broken_over_two_lines_is_two_anchors_listed_before_the_buyer(cli
     assert "Pérez y vendió la casa a" in [said(a) for a in claim["evidence_anchors"]]
 
 
-def test_a_statement_on_a_page_not_tied_to_lines_has_no_evidence_anchors(db, page):
-    """A page with no tied lines has no line to put an anchor on: the list stays empty, never guessed."""
-    joined = join_page(page["text"])
+def test_a_statement_on_a_page_with_no_lines_has_no_evidence_anchors(db, tmp_path):
+    """A page with no lines (no segmentation, no PAGE file: its words only in a whole-page reading) has no line
+    to put an anchor on: the list stays empty, never guessed."""
+    photo = tmp_path / "venta.jpg"
+    Image.new("RGB", (600, 240), (220, 220, 210)).save(photo)
+    doc = Document(name="venta.jpg", doc_type=DocType.file, file_type=FileType.image, path=str(photo),
+                   status=Status.completed)
+    db.save(doc)
+    text = "\n".join(LINES)
+    db.save(Artifact(document_id=doc.id, artifact_type="transcription", content=text, model=TEACHER,
+                     provider="openrouter"))
+    assert list(db.query(SegmentPass, document_id=doc.id)) == []
+    joined = join_page(text)
     _write_kg_rows(db, {"name": "people", "entity_type": EntityType.person}, [{
         "name": SELLER, "verb": "vendió", "object": f"la casa a {BUYER}",
-        "source_text": f"{SELLER} y vendió la casa a {BUYER}"}], page["doc"].id,
+        "source_text": f"{SELLER} y vendió la casa a {BUYER}"}], doc.id,
         page_label="1", source_excerpt=joined.text[:500], provider="fixture", model="fixture-v1",
         grounding_text=joined.text, joined=joined)
-    (row,) = [c for c in db.query(KnowledgeClaim, source_document_id=page["doc"].id)
+    (row,) = [c for c in db.query(KnowledgeClaim, source_document_id=doc.id)
               if c.subject_canonical == SELLER]
     assert row.source_char_start is not None
     assert row.evidence_anchors == [] and row.component_anchors == {}
