@@ -120,5 +120,23 @@ def test_the_other_alert_raisers_number_past_the_cap_too(state, monkeypatch):
     queue.stray_alert("l", "s2", ["a"])
     check_tool._rung_alert("perf", "perf would be red")
     queue.stray_alert("l", "s3", ["b"])
-    all_ids = [r["id"] for r in journal.alert_rows()]
+    all_ids = [r["id"] for r in journal.alert_rows() if r["event"] == "alert"]
     assert [i.rsplit("-", 1)[1] for i in all_ids] == ["1", "2", "3", "4", "5", "6", "7"], all_ids  # the exact numbers: a count of capped rows repeats 1
+
+
+def test_an_unanswered_alert_older_than_the_caps_is_listed_open_and_answerable(state, monkeypatch):
+    """#8550: the capped rows() and status_rows() hid an old open alert from the console, and queue.answer refused it."""
+    monkeypatch.setattr(journal, "ROWS_CAP", 50)
+    monkeypatch.setattr(journal, "KEY_CAP", 50)
+    monkeypatch.setattr(journal, "TAIL_ROWS", 50)
+    (state / "harness.toml").write_text("")
+    old = queue.alert("l", "s", "old open", "e", ["dismiss"])
+    done = queue.alert("l", "s2", "old answered", "e", ["dismiss"])
+    journal.append("alert-answer", id=done, action="dismiss", ok=True, detail="x")
+    for i in range(150):
+        journal.append("check", state=f"x{i}")
+    assert not [r for r in journal.rows() if r.get("event") == "alert"], "the alerts are past the caps"
+    opened = console.open_alerts(console.rows_of(state))
+    assert [a["id"] for a in opened] == [old], opened
+    assert queue.answer(old, "dismiss") == (0, f"{old}: dismissed")
+    assert console.open_alerts(console.rows_of(state)) == []

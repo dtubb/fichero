@@ -106,15 +106,16 @@ def velocity_rows() -> list[dict]:
 
 
 def alert_rows() -> list[dict]:
-    """The `alert` rows only (the newest KEY_CAP), from their own small cache: `queue.alert` numbers a new alert from them, so its id
-    never depends on how many rows the cap of `rows()` still holds (#8550)."""
-    return read_cached(markers=(b'"event": "alert"',), keep=lambda r: r.get("event") == "alert", cap=KEY_CAP)
+    """Every `alert` and `alert-answer` row, in file order, read by marker with no row cap, from their own small cache: the console's
+    open-alert list, `queue.answer`'s lookup and `next_alert_number` read them, so an alert older than the cap of `rows()` is still shown
+    and answerable, and an id is never used twice (#8550)."""
+    return read_cached(markers=(b'"event": "alert',), keep=lambda r: r.get("event") in ("alert", "alert-answer"))
 
 
 def next_alert_number() -> int:
     """One more than the highest number any alert id ends in: the number of the next alert. Not a count of rows, which the cap of
-    `rows()` shrinks as old alerts age out, so an id is never used twice (#8550). Reads `alert_rows()`, bounded."""
-    return 1 + max((int(m.group(1)) for r in alert_rows() if (m := re.search(r"-(\d+)$", str(r.get("id", ""))))), default=0)
+    `rows()` shrinks as old alerts age out, so an id is never used twice (#8550). Reads `alert_rows()`."""
+    return 1 + max((int(m.group(1)) for r in alert_rows() if r.get("event") == "alert" and (m := re.search(r"-(\d+)$", str(r.get("id", ""))))), default=0)
 
 
 def roadmap_rows(days: int = 90) -> list[dict]:

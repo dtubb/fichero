@@ -2350,7 +2350,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
     """The manager's one verb: retry or approve re-run the step, send-back gives it to a new session with the finding,
     park leaves it, ask-owner puts it on GitHub for the owner. An action the alert does not offer is refused, with a row.
     `only` (local.queue.nothing-stays-parked): the step states the caller may act on, judged under the lock; any other is refused."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no row cap: an alert older than the cap of `rows()` is still answerable
     if alert_id == "all" and action == "dismiss":  # owner 2026-11-08: Dismiss All answers every open alert at once
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
         ids = list(dict.fromkeys(r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered))

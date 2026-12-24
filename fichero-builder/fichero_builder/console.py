@@ -40,7 +40,7 @@ def rows_of(root) -> list[dict]:
     """The owner's journal (checks, landings) and the worker's under the shared state (runs), by time. From the shared file, which
     the worker can write, only run rows are read, so a worker cannot put a check or a landing on the console; a line that does not
     parse is skipped. A page of one file alone shows half of this."""
-    rows = journal.status_rows() + journal.ticks()  # the tail window, noise skipped; only the new bytes are parsed (2026-11-28: 102 MB, 1.7 s a request; #8550)
+    rows = [r for r in journal.status_rows() + journal.ticks() if not str(r.get("event", "")).startswith("alert")] + journal.alert_rows()  # alerts by marker, no cap: an old open alert still shows (#8550); # the tail window, noise skipped; only the new bytes are parsed (2026-11-28: 102 MB, 1.7 s a request; #8550)
     f = Path(root) / "harness.toml"
     workroot = tomllib.loads(f.read_text()).get("jail", {}).get("workroot") if f.is_file() else None
     shared = Path(workroot) / "state" / "journal.jsonl" if workroot else None

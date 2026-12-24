@@ -393,6 +393,8 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   The Roadmap keeps its full 90 days: `journal.roadmap_rows()` reads only `landed` queue, `eta` and `burn-verdict` rows by a 90-day time window, never the row cap.
   Test: `test_the_roadmap_keeps_a_90_day_old_landing_past_the_row_cap`.
   An old backlog-triage batch is still undone past the caps: `fichero-builder/tests/test_bulk_triage.py::test_undo_reaches_an_old_batch_beyond_the_journal_row_caps`.
+  Alert lookups read by marker, uncapped: the console's open-alert list and `queue.answer` read `journal.alert_rows()` (every `alert` and `alert-answer` row), so an alert older than the caps is still shown and answerable.
+  Test: `test_an_unanswered_alert_older_than_the_caps_is_listed_open_and_answerable`.
   Decisions: bounded journal cache, owner 2026-12-23 (#8550).
 - `local.flow.blocked-is-seen-and-holds-what-depends` [GAP] (#7762) — this corrects
   `local.speed.blocked-is-set-aside`, which parks with no word to anyone. A turn is BLOCKED only when the turn's last
