@@ -18,7 +18,7 @@ gamma
 
 def test_rewrite_reorders_parks_and_unparks_keeping_the_comment_lines():
     # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
-    new = order.rewrite(TEXT, ["gamma", "alpha", "delta"], ["beta"], today="2026-11-02")
+    new = order.rewrite(TEXT, ["gamma", "alpha", "delta"], ["beta"])
     assert new.endswith("gamma\nalpha\ndelta\n"), new
     assert "# parked: delta" not in new and "# parked: Bugs - *" in new, "delta left the parked lines"
     assert "# parked: beta" in new and "# parked: cand 14" in new and new.startswith("# The target milestone list")

@@ -265,7 +265,7 @@ def _approve(repo, tmp_path, gh, *extra):
     from fichero_builder import __main__ as cli
 
     return cli.main(["review", "approve", "widgets", "--repo-dir", str(repo), "--state", str(tmp_path / "state"), "--gh", gh,
-                     "--milestone", "widgets", "--spec", SPEC_REL, "--written-by", WRITTEN_BY, "--desc", "the widget store", *extra])
+                     "--milestone", "widgets", "--spec", SPEC_REL, "--written-by", WRITTEN_BY, *extra])
 
 
 def test_approve_files_the_issues_maps_every_tag_numbers_the_steps_and_commits_two_files(tmp_path, monkeypatch, capsys):

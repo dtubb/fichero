@@ -206,10 +206,9 @@ def number_steps(spec: str, fixes: list[dict], nums: dict[str, int]) -> tuple[st
     return "\n".join(lines), bad
 
 
-def add_order_line(text: str, milestone: str, spec_rel: str = "", after: str = "", desc: str = "") -> str:
+def add_order_line(text: str, milestone: str, after: str = "") -> str:
     """milestones.txt with the milestone's name in build order (after `after`, else last); a name already there is left. The
-    spec's own `> Milestone:` line ties it to its spec, so `spec_rel` and `desc` are not written (one plan, #8514). Comment
-    lines are kept."""
+    spec's own `> Milestone:` line ties it to its spec (one plan, #8514). Comment lines are kept."""
     lines = text.rstrip("\n").split("\n")
     idx = [i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith("#")]
     names = [lines[i].strip() for i in idx]
@@ -281,7 +280,7 @@ def approve(a) -> tuple[int, str]:
     if not faults:  # a dry pass with placeholder numbers: nothing is filed unless the whole approve can finish
         faults += map_tags(spec, keys, owners_of(p["issues"]))[1] + number_steps(spec, p["fixes"], keys)[1]
         try:
-            add_order_line(order_text, a.milestone, spec_rel, a.after, a.desc)
+            add_order_line(order_text, a.milestone, a.after)
         except ValueError as e:
             faults.append(str(e))
     if faults:
@@ -326,7 +325,7 @@ def approve(a) -> tuple[int, str]:
     spec2, _ = map_tags(spec, nums, owners_of(p["issues"]))
     spec2, _ = number_steps(spec2, p["fixes"], nums)
     spec_f.write_text(spec2)
-    order_f.write_text(add_order_line(order_text, a.milestone, spec_rel, a.after, a.desc))
+    order_f.write_text(add_order_line(order_text, a.milestone, a.after))
     listing = state / f"review-{area}-issue-list.txt"
     listing.write_text("".join(f"#{n} {done['titles'][k]}\n" for k, n in nums.items()))
     _git(wt, "add", "--", a.spec, ORDER_FILE)

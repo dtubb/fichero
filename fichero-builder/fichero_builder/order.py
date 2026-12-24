@@ -17,10 +17,10 @@ FILE = Path(target_milestones.PATH)
 LANE = "build-order"
 
 
-def rewrite(text: str, order: list[str], parked: list[str], today: str = "") -> str:
+def rewrite(text: str, order: list[str], parked: list[str]) -> str:
     """milestones.txt with its names replaced by `order`, each newly parked milestone added as a `# parked:` line and a
     milestone in `order` taken off the parked lines; the other comment lines are kept, in place, above. Refuses (ValueError)
-    a name in both lists or listed twice. `today` is kept for the caller's signature: the commit carries the date."""
+    a name in both lists or listed twice."""
     if len(set(order)) != len(order) or set(order) & set(parked):
         raise ValueError("a milestone is listed twice, or both ordered and parked")
     lines = text.splitlines()
@@ -51,7 +51,7 @@ def save(root, order: list[str], parked: list[str], branch: str = "integration")
         _git(wt, "checkout", "-q", "-B", LANE, f"origin/{branch}")
     f = wt / FILE
     try:
-        new = rewrite(f.read_text(), order, parked, time.strftime("%Y-%m-%d"))
+        new = rewrite(f.read_text(), order, parked)
     except (OSError, ValueError) as e:
         return 1, str(e)
     if new == f.read_text():
